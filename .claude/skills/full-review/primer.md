@@ -76,7 +76,7 @@ Doc comments are dense English prose describing the music. The style is delibera
    - A stage reads only what earlier stages made.
    - Bars from the map, what plays where by `PlayingAt`, keep-outs by `Holds` (see above).
    - A draw after the notes that reads no note, which belongs before them (see *How a song is made*).
-   - A choice stored as an additive state, which a note's own choice would add to rather than replace.
+   - A choice stored as an additive state, which a note's own choice would add to rather than replace; and a value of an additive kind merged (`MergeWith`) into a note that may carry its own where it is meant to replace it, which `With` sets: an ending's hold merged into a pad's note, held to its next change, and a phrase's held last note added the two, the pad ringing 2-8 beats past the band's last chord in half the endings on one (fixed 2 November 2026).
    - A part made from another's notes (a doubling, a soloist's track, a hook intro) taking its source's whole state rather than what it plays as, and its source's choices only where it plays its line: `Solos` makes a soloist's track from the melody's, which keeps `Articulations.Choose` just before the notes.
 3. **Overengineering:** code that could be cut, merged with a sibling mechanism, made data, or simplified. Duplicated logic, above all a new device copying its neighbour's lines where a helper answers: a span cleared of a part's notes (`RealizedNotes.Cleared`, `EventTimeline.RemoveSpan`), the chords part's chord as it strikes it (`Realizer.ChordStateAt`), a pitch into a range by octaves (`Realizer.IntoRange`), a lift into a louder section (`SongDecisions.LiftsInto`), a guitar's program (`InstrumentTraits.IsGuitar`), a trade's turns (`SoloPlan.Turns`).
 4. **Optimization:**
@@ -86,7 +86,8 @@ Doc comments are dense English prose describing the music. The style is delibera
    - a chord's note taken from the chord's own notes (`Realizer.GetChordNotes`), never a fixed scale step that assumes a triad: a sus, power or shell chord has no third, and a step of 2 above its root plays the third it leaves out (a bass's inversions did, 13% of Chamber's bass over a sus4);
    - a line copied or moved in time (a doubling, an imitation, a quote, a polymeter's copy, a hook intro) judged against what sounds where it lands, the line it copies playing on there too, not only against the chord there (an imitation's notes a bar late rubbed against the melody, 16-18% of them);
    - a note's length against its part's next note, on an instrument that does not ring on: one held into the next overlaps itself (chords struck in 16ths kept their source chord's length, their cycles running together);
-   - anything reading the chord, the key or the harmony at a time, over a span no pitched part plays in (a drums' intro, a break, stop time): what it reads there.
+   - anything reading the chord, the key or the harmony at a time, over a span no pitched part plays in (a drums' intro, a break, stop time): what it reads there;
+   - a moment the band plays together, a final chord, a hit, a stop, let go of together: every part's note there ending with the others', none ringing on alone (`SongEndingTest.TheLastChord_IsLetGoOfTogether_ByEveryPart` keeps the last chord's).
 6. **Dead code and stale docs:** unused members, parameters always passed the same value, comments that no longer describe the code.
 7. **Tests** (when your slice is tests):
    - A test that holds only for the corpus's own songs (see *Tests* above).

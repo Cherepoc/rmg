@@ -244,7 +244,11 @@ package's commit with `status.py $R package <package> <commit> "<songs changed>"
   questions failed for causes found only by looking at the songs, neither the device's amount). Ask the first-ranked first, a round of ten at most, the answers
   collected from the test instance's dashboard (`/admin/api/summary`, its `verdicts`) before the next; a question
   needing code has it built only when its round comes. A question not asked by the record stays open in it, not
-  queued in the roadmap unasked. A **mistake** is fixed.
+  queued in the roadmap unasked. A question the owner answers in words rather than on the page, for its device or of a
+  fault heard in it, is answered by those words, recorded as its verdict; a fault heard is traced to its cause before
+  it is fixed, and looked for beyond the device asked about (the cadenza's last chord heard uneven, its bass cut short
+  under a ringing pad, was every ending's final chord, `film-cadenza`, 2 November 2026), and the device asked again
+  once fixed. A **mistake** is fixed.
 - A genre-fit change is data in `Client/genres.json`, the presets' choices named whole (a chances choice's every option,
   so that naming one does not switch the others off).
 - Every commit that changes songs reruns `ListeningQuestionsTest.Write` in the same commit, so that the listening

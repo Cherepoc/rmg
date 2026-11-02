@@ -188,7 +188,7 @@ cadence (`surf-andalusian`).
   back at the start (15-18%); one part alone (`orchestral-alone` heard better, 12 October 2026) or parts dropping out, leaned to the quieter sections (`TextureTest`).
   Decides the textures' weights and their lean.
 - **Tempo:** 13/16 too busy? Decides the odd meters' weights.
-- **The settings panel:** a song made again with changed settings sounding moved rather than jumped; the pad in 80% of
+- **The Composition and Parts panels:** a song made again with changed settings sounding moved rather than jumped; the pad in 80% of
   songs, the counter-melody in 60%, the drums in 95%. Decides the parts' chances.
 
 ### Harmony and lines
@@ -1287,6 +1287,10 @@ Ideas with a reason, not planned: none has shown a need. Taken up only when list
 
 ## Decided, and kept
 
+- **The song's settings in two panels, the mixer within Parts** (decided by the owner 2 November 2026): Composition, the
+  song's values, and Parts, whether each part plays and its instrument, the drums' pieces, the song volume and the mix,
+  each its own panel with its own count of what is given; the mixer kept in the parts' table rather than a panel of its
+  own, a part's row holding what it plays and how it is heard together, its faders given with the part as before.
 - **Djent's riffs no stepwiseness of their own** (decided 27 October 2026): Djent's riffs move as Metal's do but go back
   to their pedal from off it 35% of the time against 12% (`RiffIntervalsReportTest`), and off it both ways, by chromatic
   semitones and tones and by dissonant leaps past the octave; a stepwiseness leans one way and answers half of it, and
