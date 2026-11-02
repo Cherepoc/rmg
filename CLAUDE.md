@@ -56,7 +56,9 @@
   to keep it (draw orders kept by hand, helpers shaped round a draw, lookups left mixed); the change is made
   deliberately instead, and its commit says how many of 256 drawn songs it changed, their MIDI compared with the
   build's label, which names its commit, left out. A refactor may change songs by moving draws alone, every draw
-  from the same stream and nothing else played otherwise, the songs it changed counted and traced to the move.
+  from the same stream and nothing else played otherwise, the songs it changed counted and traced to the move. A
+  commit that changes songs writes the listening questions again with it (`ListeningQuestionsTest.Write`,
+  `Client/listening.json`), so that the questions' songs, places and measures are the songs it makes.
 - **Measure.** Measure a change in behaviour on the corpus before and after it (`TestCorpus`, explicit report
   tests), and tune it against the numbers. Tests read the trace's typed values (`StateTraceEntry.Value`,
   `TracePoints`), never its descriptions. A change that redraws the songs meets songs the tests never met, and some
