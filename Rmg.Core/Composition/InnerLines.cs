@@ -50,7 +50,7 @@ internal static class InnerLines
         var holds = draft.Holds(song);
         List<(double Start, double End, Meter Meter)> spans =
         [
-            ..map.Plays.Where(x => !x.IsEnding && lining[x.Span.SectionId] && !holds.Meets(Hold.Solo, map.Sections[x.Index].Start, map.Sections[x.Index].End))
+            ..map.Plays.Where(x => !x.IsEnding && lining[x.Span.SectionId] && !holds.Meets(Hold.Solo, x.Source.Start, x.Source.End))
                 .Select(x => (x.Span.Start, x.Span.End, x.Span.Meter))
         ];
         var held = spans

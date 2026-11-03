@@ -137,7 +137,7 @@ internal static partial class Articulations
             // a section's own stretch's last bar where the part builds out of it, held through and picked from the step it
             // picked at, or an 8th, to the finest of the song's steps
             (double From, ArticulationChoice Choice)? Built(Play play) =>
-                !play.IsEnding && building.GetValueOrDefault(play.Index) && Math.Abs(play.Span.Start - song.Form.Map.Sections[play.Index].Start) < 1e-9 && In(play) is var own
+                play.IsOwn && building.GetValueOrDefault(play.Index) && In(play) is var own
                     ? (play.Span.LastBar, new ArticulationChoice(own.Articulates | PartArticulation.Holds, steps[^1], own.TremoloStep > 0 ? own.TremoloStep : TremoloSteps[0]))
                     : null;
             ArticulationChoice At(double position) => song.Form.Map.PlayingAt(position) is { } play

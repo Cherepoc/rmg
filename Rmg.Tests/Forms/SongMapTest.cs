@@ -33,13 +33,13 @@ public sealed class SongMapTest
     public async Task APosition_PlaysAsItsSection_AnIntroAsItsSource_TheEndingAsTheLast()
     {
         // an entries intro the first section's first bars, its span moved to the song's start
-        await Assert.That(Map.PlayingAt(4)).IsEqualTo(new Play(0, Map.Sections[0] with { Start = 0, Duration = 8, Cut = 0 }, false));
-        await Assert.That(Map.PlayingAt(40)).IsEqualTo(new Play(1, Map.Sections[1], false));
-        await Assert.That(Map.PlayingAt(73)).IsEqualTo(new Play(1, Map.Sections[1] with { Start = 72, Duration = 4, Cut = 0 }, true));
+        await Assert.That(Map.PlayingAt(4)).IsEqualTo(new Play(0, Map.Sections[0] with { Start = 0, Duration = 8, Cut = 0 }, false, Map.Sections[0]));
+        await Assert.That(Map.PlayingAt(40)).IsEqualTo(new Play(1, Map.Sections[1], false, Map.Sections[1]));
+        await Assert.That(Map.PlayingAt(73)).IsEqualTo(new Play(1, Map.Sections[1] with { Start = 72, Duration = 4, Cut = 0 }, true, Map.Sections[1]));
 
         // a hook intro its chorus's, the second section here
         var hooked = Map with { Intro = new IntroSpan(IntroKind.Hook, 8, Source: 1) };
-        await Assert.That(hooked.PlayingAt(4)).IsEqualTo(new Play(1, Map.Sections[1] with { Start = 0, Duration = 8, Cut = 0 }, false));
+        await Assert.That(hooked.PlayingAt(4)).IsEqualTo(new Play(1, Map.Sections[1] with { Start = 0, Duration = 8, Cut = 0 }, false, Map.Sections[1]));
         // and an intro of its own none
         await Assert.That((Map with { Intro = new IntroSpan(IntroKind.CountIn, 8) }).PlayingAt(4)).IsNull();
     }

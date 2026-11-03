@@ -47,7 +47,7 @@ internal static class HatRolls
     {
         var rolls = new List<(double From, double To, int Rate)>();
         // the sections and an intro of entries' window, which plays as the first, its own sequence the first's
-        foreach (var (index, span, _) in song.Form.Map.Plays.Where(x => !x.IsEnding))
+        foreach (var (index, span, _, _) in song.Form.Map.Plays.Where(x => !x.IsEnding))
         {
             var context = song.AppearanceStream(SongStream.HatRolls, index);
             var groove = song.SectionOf(span.SectionId).Facets[Facet.Groove];

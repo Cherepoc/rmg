@@ -59,19 +59,18 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     ///     on, marked as such so that a stage that leaves a final chord alone may keep out of it. A stage of the sections
     ///     walks these, so that what is made from a section is treated as its source is.
     /// </summary>
-    public IEnumerable<Play> Plays
+    public ImmutableArray<Play> Plays => [..PlaysOf()];
+
+    private IEnumerable<Play> PlaysOf()
     {
-        get
-        {
-            if (Sections.IsEmpty)
-                yield break;
-            if (IntroPlay is { } intro)
-                yield return intro;
-            for (var i = 0; i < Sections.Length; i++)
-                yield return new Play(i, Sections[i], false);
-            if (Ending.Duration > 1e-9)
-                yield return new Play(Sections.Length - 1, Sections[^1] with { Start = Ending.Start, Duration = Ending.Duration, Cut = 0 }, true);
-        }
+        if (Sections.IsEmpty)
+            yield break;
+        if (IntroPlay is { } intro)
+            yield return intro;
+        for (var i = 0; i < Sections.Length; i++)
+            yield return new Play(i, Sections[i], false, Sections[i]);
+        if (Ending.Duration > 1e-9)
+            yield return new Play(Sections.Length - 1, Sections[^1] with { Start = Ending.Start, Duration = Ending.Duration, Cut = 0 }, true, Sections[^1]);
     }
 
     /// <summary>
@@ -79,8 +78,8 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     ///     source's span moved there (<see cref="Window" />); none for an intro of its own.
     /// </summary>
     private Play? IntroPlay =>
-        Intro.Kind == IntroKind.Hook && Origin > 1e-9 ? new Play(Intro.Source, Sections[Intro.Source] with { Start = 0, Duration = Origin, Cut = 0 }, false)
-        : Window is { } window ? new Play(0, window, false)
+        Intro.Kind == IntroKind.Hook && Origin > 1e-9 ? new Play(Intro.Source, Sections[Intro.Source] with { Start = 0, Duration = Origin, Cut = 0 }, false, Sections[Intro.Source])
+        : Window is { } window ? new Play(0, window, false, Sections[0])
         : null;
 
     /// <summary>The stretch a position plays in as a section (<see cref="Plays" />); none in an intro of its own, a count-in's or a cold one's.</summary>
@@ -91,8 +90,8 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
         if (position < Origin - 1e-9)
             return IntroPlay is { } intro && intro.Span.IsWithin(position) ? intro : null;
         if (SectionAt(position) is { } span)
-            return new Play(IndexAt(position + 1e-9), span, false);
-        return Ending.Duration > 1e-9 && position < Ending.Start + Ending.Duration - 1e-9 ? Plays.Last() : null;
+            return new Play(IndexAt(position + 1e-9), span, false, span);
+        return Ending.Duration > 1e-9 && position < Ending.Start + Ending.Duration - 1e-9 ? Plays[^1] : null;
     }
 
     /// <summary>How many times an appearance's section played before it, by its place among the song's appearances (<see cref="TimesBefore(IReadOnlyList{int}, int)" />).</summary>
@@ -210,9 +209,14 @@ public sealed record IntroSpan(IntroKind Kind, double Duration, IntroWindow Wind
 /// </summary>
 /// <summary>
 ///     A stretch the song plays as a section: the place of the section it plays as, that section's span moved to where the
-///     stretch plays it, whose bars count from there, and whether it is the ending, the last section's bars counted on.
+///     stretch plays it, whose bars count from there, whether it is the ending, the last section's bars counted on, and the
+///     section's own span, its source.
 /// </summary>
-public readonly record struct Play(int Index, SectionSpan Span, bool IsEnding);
+public readonly record struct Play(int Index, SectionSpan Span, bool IsEnding, SectionSpan Source)
+{
+    /// <summary>Whether the stretch is its section's own, rather than an intro or the ending playing it elsewhere.</summary>
+    public bool IsOwn => Math.Abs(Span.Start - Source.Start) < 1e-9;
+}
 
 /// <summary>A part of the band coming in, in an intro of entries.</summary>
 /// <param name="Tracks">The part's tracks.</param>

@@ -71,7 +71,7 @@ internal static class SoloAnswers
         double[] changes = [..song.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
         var melodyHeard = new Lazy<TimelineItem<StateMap>[]>(() => [..Realizer.GetNoteStates(melodyTrack, definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap)]);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord
-        foreach (var (index, span, traced) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, Math.Abs(x.Span.Start - map.Sections[x.Index].Start) < 1e-9)))
+        foreach (var (index, span, traced) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, x.IsOwn)))
         {
             var (context, voicing, motifs) = streams(index);
             var answering = context.TestProbability(Chance.At(melodyFacet(index), genre.Chance(GenreChoices.SoloAnswers, "sections")));
