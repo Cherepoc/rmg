@@ -428,6 +428,12 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   pattern's restatement. Put off: the guard, `SongMap.Sections` renamed so that a walk of the sections names itself (408
   uses, no behaviour), which only names the choice it would not stop; taken up should a review find the class a fourth
   time.
+- **A read of state the song no longer keeps** (#130): its known read fixed on 4 November 2026, a line's walk taking its
+  weak beat from its line's profile and the part's dynamics (233 of 256 songs). Left: the drum solo's keepers take out
+  an accent at the drums' dynamics, 1, where their section drew 0.7 to 1.4, which only the section's decisions know; and
+  the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's state is merged
+  from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only where both
+  merged maps carry it would miss the very reads it is for; scope would have to be tracked through every merge first.
 - **The final chord as a hold** (#123): built on 4 November 2026 where a stage edits notes, `Hold.Final`, which the
   pocket keeps together and the pushes keep out of, a cadenza's hold kept by the drum marks and the doubling. Left as
   walks: the 14 `!x.IsEnding` filters of stages walking the plays that are sections, which are a walk's choice rather
