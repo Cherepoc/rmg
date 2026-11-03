@@ -458,8 +458,8 @@ internal sealed class SectionGenerator
         // (SongDecisions), a genre's, from a sequence of its own
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
                  && plan.Role == SectionRole.Verse && _firstRole == SectionRole.Intro && !_firstLeavesRiff;
-        // the named progression it plays, none where it draws its own or vamps
-        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps ? name : null);
+        // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
+        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null);
         if (plan.KeepsSongScale)
             (_firstHarmony, _firstRole) = ((harmony, meter), plan.Role);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'

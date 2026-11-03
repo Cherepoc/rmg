@@ -23,7 +23,8 @@ public sealed class NamedProgressionTest
     ];
 
     /// <summary>
-    ///     A named progression plays only where the section's scale makes its chords: asked of every section, each template's
+    ///     A named progression plays only where the section's scale makes its chords, and plays its roots where it is named, so
+    ///     that a section whose chords plane is not named: asked of every section, each template's
     ///     roots their semitones above home, every chord major or minor as its scale makes it, a major fifth's raised so in
     ///     every chord on it; and each played in some of them.
     /// </summary>
@@ -47,6 +48,13 @@ public sealed class NamedProgressionTest
                 int Step(int step) => ((home + step) % 7 + 7) % 7;
                 int Above(int from, int step) => ((offsets[Step(step)] - offsets[Step(from)]) % 12 + 12) % 12;
                 var because = $"seed {song.Seed}, section {entry.Section} in {scales[entry.Section].Name} from step {home}";
+                // its roots the template's, as its chords start, its passing chords aside and a turnaround moving only the last bar's
+                var rhythm = song.Trace.Single(x => x.Point == TracePoints.HarmonicRhythm && x.Section == entry.Section).Value as HarmonicRhythm ?? throw new InvalidOperationException();
+                var roots = progressions[entry.Section].Where((_, i) => !rhythm.Passing.Any(p => Math.Abs(p - rhythm.Changes[i]) < 1e-9)).Select(x => (x % 7 + 7) % 7);
+                var (_, turned) = ((bool Turns, bool Changes))song.Trace.Single(x => x.Point == TracePoints.Turnaround && x.Section == entry.Section).Value!;
+                var compared = template.Steps.Length - (turned ? 1 : 0);
+                await Assert.That(roots.Take(compared).ToArray()).IsEquivalentTo(template.Steps.Take(compared).Select(x => (x % 7 + 7) % 7).ToArray(), CollectionOrdering.Matching)
+                    .Because($"{because}: {string.Join(" ", progressions[entry.Section])}");
                 await Assert.That(template.Steps.Select(x => Above(0, x)).ToArray()).IsEquivalentTo(template.Semitones.ToArray()).Because(because);
                 foreach (var step in template.Steps.Where(x => !(template.MajorFifth && x == 4)))
                     await Assert.That((Above(step, step + 2), Above(step, step + 4))).IsIn((4, 7), (3, 7)).Because($"{because}, its chord on {step}");
