@@ -140,6 +140,27 @@ public sealed class SongEndingTest
         await Assert.That(endings.Length).IsGreaterThan(8);
     }
 
+    /// <summary>
+    ///     The ending's final chord struck together by the band, as stop time's hits are: no part played ahead or behind
+    ///     the beat there, in the genres whose pocket lays back the most and the songs' own.
+    /// </summary>
+    [Test]
+    [Arguments(null)]
+    [Arguments("soul")]
+    [Arguments("hipHop")]
+    public async Task TheFinalChord_IsStruckTogether_OutOfThePocket(string? genre)
+    {
+        var overrides = new SongOverrides(Genre: genre is null ? null : GenrePresets.Genre(genre));
+        var endings = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, overrides)).Where(x => FormLayers.HasFinalChord(Ending(x).Kind)).ToArray();
+        foreach (var song in endings)
+        foreach (var (track, notes) in song.Song.Notes!)
+        foreach (var note in notes.Where(x => x.Position >= Ending(song).Start - 1e-9))
+            await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.TimingOffset)).IsEqualTo(0)
+                .Because($"{genre} seed {song.Seed}, {Ending(song).Kind}, {song.Song.TrackDefinitions[track].Role} at {note.Position}");
+
+        await Assert.That(endings.Length).IsGreaterThan(8);
+    }
+
     [Test]
     public async Task Stops_SilenceTheBand_BeforeTheFinalChord()
     {

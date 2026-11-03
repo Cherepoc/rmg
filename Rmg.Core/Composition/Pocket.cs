@@ -49,7 +49,7 @@ internal static class Pocket
         var notes = SongStages.NotesOf(draft);
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         var result = notes.ToBuilder();
-        // but stop time's hits and the ensemble hits, the band striking together
+        // but stop time's hits, the ensemble hits and the ending's final chord, the band striking together
         var holds = draft.Holds(song);
         foreach (var (track, timeline) in notes)
         {
@@ -64,7 +64,7 @@ internal static class Pocket
             // a drum in a fill or a drum solo, a run round the kit, all on the kick's time, so that its strokes keep together
             bool Runs(double position) => definition.Role == TrackRole.Drum && holds.At(Hold.Fill | Hold.DrumSolo, position, track);
             // in beats at the tempo where the note plays
-            double Beats(double position) => holds.At(Hold.Stop, position) ? 0 : (WithKick(position) || Runs(position) ? onKick : offset) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
+            double Beats(double position) => holds.At(Hold.Stop | Hold.Final, position) ? 0 : (WithKick(position) || Runs(position) ? onKick : offset) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
             result[track] = EventTimeline.Create(timeline.Duration, timeline.Select(note => Beats(note.Position) == 0
                 ? note
                 : (note.Value with { State = note.Value.State.With(CompositionStateKinds.TimingOffset, Beats(note.Position)) }).ToTimelineItem(note.Position)));

@@ -23,9 +23,13 @@ internal static class Pushes
     ///     Pushes: in a pushing section, every chord change on a bar's first beat but the section's first played an eighth
     ///     early by the band's harmony, as an anticipation: a part's notes there moved ahead and held to where they ended, a
     ///     bar at most, what they sound over in the eighth before taken out, where the part played the bar before; the kick
-    ///     and the crash pushing with it, the other drums keeping time under it and the lines going on; never in a solo or in stop time. A section's decision, from a
+    ///     and the crash pushing with it, the other drums keeping time under it and the lines going on; never in a solo, in stop time or in the
+    ///     ending's final chord. A section's decision, from a
     ///     sequence of its own.
     /// </summary>
+    /// <summary>What a pushing section's stretch keeps out of: a solo, a polymeter, whose cycle runs across the changes, and the ending's final chord.</summary>
+    internal const Hold KeepsOutOf = Hold.Solo | Hold.Polymeter | Hold.Final;
+
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var pushing = song.Pushing;
@@ -36,8 +40,9 @@ internal static class Pushes
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // nor into a kick-out, where the kick and the bass leave the change they would push
         var holds = draft.Holds(song);
-        // every stretch the song plays as a section, an intro's window and the ending as their sections
-        var pushes = song.Form.Map.Plays.Select(x => x.Span).Where(x => pushing[x.SectionId] && !holds.Meets(Hold.Solo | Hold.Polymeter, x.Start, x.End))
+        // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord, which the
+        // band strikes together where it lands, a cadenza's last chord among it
+        var pushes = song.Form.Map.Plays.Select(x => x.Span).Where(x => pushing[x.SectionId] && !holds.Meets(KeepsOutOf, x.Start, x.End))
             .SelectMany(span => changes.Where(x => span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
                 .Select(x => (At: x, span.Meter.BarDuration)))
             .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))

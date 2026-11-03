@@ -55,8 +55,8 @@ internal sealed record SongDraft(
     /// <summary>
     ///     What the song holds, which a stage keeps out of by the kinds it names (<see cref="Hold" />): what the stages wrote
     ///     (<see cref="Held" />), a fill, a kick-out, a polymeter's sections, a drum solo's turns and a calling verse's call
-    ///     and answer; a drop's build, its stop time as played, its solos, a cadenza's among them, and where the form stops a part
-    ///     (<see cref="TimelineEdits.StopsOf" />).
+    ///     and answer; a drop's build, its stop time as played, its solos, a cadenza's among them, the ending's final chord, and
+    ///     where the form stops a part (<see cref="TimelineEdits.StopsOf" />).
     /// </summary>
     public Holds Holds(SongDecisions song) => new(
     [
@@ -66,6 +66,11 @@ internal sealed record SongDraft(
         ..song.Solos.Keys.Select(x => song.Form.Map.Sections[x]).Select(x => new HeldSpan(Hold.Solo, x.Start, x.End, null)),
         // a cadenza's hold, the melody's solo over the band's held chord
         ..(song.Form.Map.Ending is { Kind: EndingKind.Cadenza } ending ? [new HeldSpan(Hold.Solo, ending.Start, ending.Start + ending.Held, null)] : Array.Empty<HeldSpan>()),
+        // the song's final chord, the band's last hit, a ring-out's held chord, a big ending's roll and a cadenza's hold and
+        // its last chord, as long as the ending plays
+        ..(FormLayers.HasFinalChord(song.Form.Map.Ending.Kind) && song.Form.Map.Ending is { Duration: > 1e-9 } last
+            ? [new HeldSpan(Hold.Final, last.Start, last.Start + last.Duration, null)]
+            : Array.Empty<HeldSpan>()),
         ..song.Tracks.Definitions.Keys.SelectMany(track => song.Form.Edits.StopsOf(track).Select(x => new HeldSpan(Hold.Cut, x.From, x.To, track)))
     ]);
 }
@@ -102,7 +107,10 @@ internal enum Hold
     Solo = 256,
 
     /// <summary>A section running a figure across its bar lines, its cycle kept (<see cref="SongDraft.Polymeters" />).</summary>
-    Polymeter = 512
+    Polymeter = 512,
+
+    /// <summary>The song's ending on a final chord, the whole of it (<see cref="FormLayers.HasFinalChord" />), which the band strikes together.</summary>
+    Final = 1024
 }
 
 /// <summary>A stretch the song holds, of a kind, a part's own or the whole band's.</summary>
