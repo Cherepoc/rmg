@@ -966,11 +966,13 @@ public sealed class SoloTest
     /// <summary>
     ///     Every solo of one soloist in the songs: its soloist's average velocity there as rendered, and the loudest other
     ///     pitched part's, the melody resting; a note of several pitches as loud as one, as its pitches are rendered the
-    ///     softer to sound so.
+    ///     softer to sound so. But a solo over a section with no melody, which leaves nothing to solo on, the parts playing
+    ///     as they would (<see cref="TracePoints.SoloLine" />).
     /// </summary>
     private static (int Seed, TrackRole Soloist, double Solo, double Band)[] Loudness(IEnumerable<CorpusSong> songs) =>
     [
-        ..songs.SelectMany(song => song.Solos.Where(x => !x.Value.IsDrumSolo && x.Value.Soloists.Length == 1).Select(x =>
+        ..songs.SelectMany(song => song.Solos.Where(x => !x.Value.IsDrumSolo && x.Value.Soloists.Length == 1
+                                                         && song.Trace.Any(t => t.Point == TracePoints.SoloLine && t.Value is (int index, int notes) && index == x.Key && notes > 0)).Select(x =>
         {
             var span = song.Map.Sections[x.Key];
             var parts = song.Song.Notes!.Where(n => song.Song.TrackDefinitions[n.Key] is PitchInstrumentTrack)

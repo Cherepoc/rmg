@@ -13,7 +13,7 @@ public sealed class StrumTest
     public async Task AGuitarsChord_IsStruckString_ByString_DownOnTheBeat_UpOffIt()
     {
         int strummed = 0, down = 0, rolled = 0, thinned = 0;
-        var strokes = new List<double>();
+        var strokes = new List<(double Length, string Where)>();
         foreach (var song in TestCorpus.Range(32))
         foreach (var (track, notes) in song.Song.Notes!)
         {
@@ -61,7 +61,7 @@ public sealed class StrumTest
                     continue;
                 var pitches = strings.Select(x => x.Offset).ToArray();
                 await Assert.That(pitches).IsEquivalentTo(strum > 0 ? pitches.Order() : pitches.OrderDescending(), CollectionOrdering.Matching);
-                strokes.Add(strings[^1].Shift - strings[0].Shift);
+                strokes.Add((strings[^1].Shift - strings[0].Shift, $"seed {song.Seed}, {part.Role} at {note.Position}, pitches {string.Join(",", note.Value.Pitches)}"));
             }
         }
 
@@ -71,7 +71,7 @@ public sealed class StrumTest
         await Assert.That(down / (double)strummed).IsBetween(0.3, 0.95);
         // most strokes' strings found and checked, the order and the time of each
         await Assert.That(strokes.Count).IsGreaterThan(strummed / 2);
-        await Assert.That(strokes.All(x => x is > 0 and < 0.2)).IsTrue();
+        await Assert.That(strokes.Where(x => x.Length is not (> 0 and < 0.2)).Select(x => $"{x.Where}: {x.Length}")).IsEmpty();
     }
 
     private static Swing Swing(Song song) => Rmg.Core.Rendering.Render.GetSwing(song);

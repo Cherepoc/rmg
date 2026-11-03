@@ -70,8 +70,16 @@ public sealed class BassLeadingTest
     [Test]
     public async Task ABassInversion_LandsOnANoteOfItsChord()
     {
+        // Chamber's songs, their chords' sus as often as triads, so that a sus chord's inversion is met at any offset, as
+        // Chamber's own few left it to a song or two
+        var chamber = GenrePresets.Genre("chamber");
+        var genre = chamber with
+        {
+            Choices = chamber.Choices.SetItem(GenreChoices.ChordShape.Name, ImmutableDictionary<string, ByConvention>.Empty
+                .Add("triad", new ByConvention(1, 1, 1)).Add("sus2", new ByConvention(1, 1, 1)).Add("sus4", new ByConvention(1, 1, 1)))
+        };
         var (landings, sus) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("chamber")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         foreach (var note in song.Song.Notes![song.Song.Track(TrackRole.Bass)].Where(x => (ChordArrival)x.Value.State.GetStateValue(StateKinds.ChordArrival) is ChordArrival.Third or ChordArrival.Fifth
                                                                                       && song.ChordChanges.Any(c => Math.Abs(c - x.Position) < 1e-9)
                                                                                       && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0

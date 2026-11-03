@@ -27,10 +27,13 @@ public sealed class TomGrooveTest
             led++;
             // its tom sounding in the section's appearances, where its drums groove, the kick and the snare a bar's worth at least
             // of their groove's notes, not a fill's, not where they rest but for a landing, nor a build's snare roll
-            int Notes(int track) => song.Song.Notes!.GetValueOrDefault(track)?.Count(x => song.Map.PlayingAt(x.Position)?.Span.SectionId == section) ?? 0;
+            // but a first section an intro of entries builds up, the band coming in part by part over it
+            var built = song.Map.Intro.Kind == IntroKind.Entries && !song.Map.Intro.Window.IsBefore ? song.Map.Sections[0] : null;
+            bool Grooves(SectionSpan span) => span.SectionId == section && span != built;
+            int Notes(int track) => song.Song.Notes!.GetValueOrDefault(track)?.Count(x => song.Map.PlayingAt(x.Position)?.Span is { } span && Grooves(span)) ?? 0;
             int Hits(int track) => song.Trace.Count(x => x.Point == TracePoints.Fill && x.Track == track && x.Section == section);
-            var bars = song.Map.Sections.Where(x => x.SectionId == section).Sum(x => x.BarCount);
-            if (new[] { DrumDefinitions.Kick, DrumDefinitions.AcousticSnare, DrumDefinitions.ElectricSnare }.Select(DrumGroups.GetTrackNumber).Sum(x => Notes(x) - Hits(x)) >= bars)
+            var bars = song.Map.Sections.Where(Grooves).Sum(x => x.BarCount);
+            if (bars > 0 && new[] { DrumDefinitions.Kick, DrumDefinitions.AcousticSnare, DrumDefinitions.ElectricSnare }.Select(DrumGroups.GetTrackNumber).Sum(x => Notes(x) - Hits(x)) >= bars)
                 await Assert.That(Notes(tom)).IsGreaterThan(0).Because($"seed {song.Seed}, section {section}");
         }
 

@@ -98,15 +98,17 @@ public sealed class CadenceRaisedStepTest
     [Test]
     public async Task ThePlainestCadences_RaiseTheSeventhWhereTheyCan_AndTheWildestNever()
     {
-        (int? Raisable, bool IsRaised)[] Raises(double @base) => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new Rmg.Core.Composition.SongOverrides(Base: @base)))
+        (int? Raisable, bool IsRaised)[] Raises(double @base) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new Rmg.Core.Composition.SongOverrides(Base: @base)))
             .SelectMany(song => song.Trace.Where(x => x.Point == Rmg.Core.Composition.TracePoints.CadenceRaise).Select(x => ((int?, bool))x.Value!))
             .Where(x => x.Item1 is not null)
             .ToArray();
 
+        // over 64 songs at each end, as a raisable cadence at the wild end is rare enough for 16 to find none
         var plain = Raises(0);
         await Assert.That(plain.Length).IsGreaterThan(0);
         await Assert.That(plain.All(x => x.IsRaised)).IsTrue();
         var wild = Raises(1);
+        Console.WriteLine($"{plain.Length} raisable cadences at the plain end, {wild.Length} at the wild");
         await Assert.That(wild.Length).IsGreaterThan(0);
         await Assert.That(wild.Any(x => x.IsRaised)).IsFalse();
     }

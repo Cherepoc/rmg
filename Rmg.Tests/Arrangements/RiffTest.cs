@@ -150,13 +150,20 @@ public sealed class RiffTest
             // rests the doubled part
             var pushes = song.Trace.Any(x => x.Point == TracePoints.Push && x.Section == span.SectionId && x.Value is true);
             var changes = song.ChordChanges.Concat(pushes ? song.ChordChanges.Select(x => x - Pushes.Early) : []).ToArray();
+            // nor after the doubled part's dive, a riff letting go of its notes for the rest of the bar, which the doubling part
+            // plays on through (Expression's dive)
+            var dive = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == source).Value
+                .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Dive)
+                .Select(x => x.Position).DefaultIfEmpty(double.PositiveInfinity).Min();
             bool InPlayedPattern(double position)
             {
+                if (position > dive + 1e-9)
+                    return false;
                 var start = span.Start + Math.Floor((position - span.Start) / span.Meter.PatternDuration + 1e-9) * span.Meter.PatternDuration;
                 return sourceAt.Any(y => y >= start - 1e-9 && y < start + span.Meter.PatternDuration - 1e-9);
             }
 
-            await Assert.That(targetAt.Where(InPlayedPattern).All(x => sourceAt.Concat(changes).Any(y => Math.Abs(x - y) < 1e-6))).IsTrue().Because($"seed {song.Seed}, section {index}");
+            await Assert.That(targetAt.Where(InPlayedPattern).Where(x => !sourceAt.Concat(changes).Any(y => Math.Abs(x - y) < 1e-6))).IsEmpty().Because($"seed {song.Seed}, section {index}, {source} doubled by {target}, {source} at {string.Join(",", sourceAt)}");
             // and in unison every note it doubles the doubled part's pitch class, a chromatic passing note's too
             if (step == 0)
             {

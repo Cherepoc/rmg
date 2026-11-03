@@ -60,7 +60,7 @@ public sealed class RiffSectionReportTest
         var over = 0;
         var bars = new List<(bool Rhythm, int Kept, int Notes)>();
         foreach (var genre in new[] { "metal", "rock", "thrash" })
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
         {
             // and its riff as heard the intro's, bar by bar
             bars.AddRange(Rmg.Tests.Melodies.LoopLineReportTest.Bars(song, TrackRole.Riff));
@@ -79,10 +79,10 @@ public sealed class RiffSectionReportTest
         await Assert.That(over).IsGreaterThan(5);
         var rhythm = bars.Count(x => x.Rhythm) / (double)Math.Max(1, bars.Count);
         Console.WriteLine($"{over} verses over the intro's riff, {bars.Count} of their riff's bars, {rhythm:P0} on the intro's rhythm, {bars.Sum(x => x.Kept) / (double)Math.Max(1, bars.Sum(x => x.Notes)):P0} of their notes its");
-        // a calibration, short of every bar as a figure answering the kick plays its own (measured: 76% of 38 bars and 100% of
-        // 19, at offsets 0 and a million)
-        await Assert.That(bars.Count).IsGreaterThan(10);
-        await Assert.That(rhythm).IsGreaterThan(0.5);
+        // a calibration, short of every bar as a figure answering the kick plays its own, over 128 songs a genre, as 64 left it
+        // to a few songs (measured: 64% to 79% of 62 to 104 bars, at offsets 0, a million, 930 and 947 million)
+        await Assert.That(bars.Count).IsGreaterThan(30);
+        await Assert.That(rhythm).IsGreaterThan(0.4);
     }
 
     /// <summary>A riff section plays its riff in most of its appearances, short of every one, as a section rests its riff now and then (seen 74% and 86% in 64 songs each of Rock and Metal).</summary>
