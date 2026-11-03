@@ -47,6 +47,35 @@ public sealed class MelodyFillTest
         await Assert.That(stepping / (double)walks).IsGreaterThan(0.85);
     }
 
+    /// <summary>
+    ///     A line's walk into a section played on a weak beat where its line plays one in the stretch it walks in, never as
+    ///     the strongest, a downbeat, every line's walk, the bass's, the melody's and the counter-melody's: the note it walks
+    ///     from's accent not kept. Later stages add notes of other ranks, so that the weakest is the walk's own, as placed.
+    /// </summary>
+    [Test]
+    public async Task AWalksNotes_AreOnAWeakBeat_NeverTheStrongest()
+    {
+        var (walked, weak) = (0, 0);
+        foreach (var song in TestCorpus.Stream(128))
+        foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
+        foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk) > 0))
+        {
+            // but in a solo, whose soloist plays a line of its own over the walk the melody had
+            if (song.Map.PlayingAt(note.Position) is not { Span: var stretch } || song.IsSolo(song.Map.Sections[song.Map.PlayingAt(note.Position)!.Value.Index]))
+                continue;
+            var weakest = notes.Where(x => x.IsWithin(stretch.Start, stretch.End) && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0)
+                .Select(x => x.Value.State.GetStateValue(CompositionStateKinds.BeatRank)).DefaultIfEmpty(0).Max();
+            walked++;
+            weak += weakest > 0 ? 1 : 0;
+            if (weakest > 0)
+                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.BeatRank)).IsGreaterThan(0)
+                    .Because($"seed {song.Seed}, {song.Song.TrackDefinitions[track].Role} at {note.Position}");
+        }
+
+        Console.WriteLine($"{walked} walks' notes, {weak} in a stretch whose line plays a weak beat");
+        await Assert.That(weak).IsGreaterThan(20);
+    }
+
     [Test]
     public async Task TheCounterMelody_LeadsIntoASection_WhereTheMelodyDoesNot()
     {

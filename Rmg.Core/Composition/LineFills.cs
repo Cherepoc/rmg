@@ -148,11 +148,12 @@ internal static class LineFills
         // from that note's and its place in the walk, going on in that note's phrase
         TimelineItem<StateMap> Place(TimelineItem<StateMap> before, double position, int pitch, int index)
         {
-            var section = common.GetEffectiveStateMapAt(position).MergeWith(track.StateTimelineMap.GetEffectiveStateMapAt(position));
-            var maxRank = section.GetStateValue(CompositionStateKinds.Rhythm.MaxRank);
+            // a weak beat of its line, as its profile has it, and the part's dynamics, as the song put together keeps neither a
+            // section's rhythm nor its dynamics, which its sections drew (Figures.Walked)
             var rank = before.Value.GetStateValue(CompositionStateKinds.BeatRank);
+            var maxRank = Profile(definition.Role).StrongestWeakRank + 1;
             var velocity = before.Value.GetStateValue(StateKinds.Velocity)
-                           + VelocityLayers.Note * BeatAccent.GetShift(Math.Min(rank, maxRank), maxRank, maxRank, section.GetStateValue(CompositionStateKinds.NoteDynamics));
+                           + VelocityLayers.Note * BeatAccent.GetShift(Math.Min(rank, maxRank), maxRank, maxRank, definition.StateMap.GetStateValue(CompositionStateKinds.NoteDynamics));
             var state = before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed])
                 .With(CompositionStateKinds.BeatRank, maxRank)
                 .With(StateKinds.Velocity, velocity)
@@ -162,6 +163,16 @@ internal static class LineFills
             return state.With(StateKinds.ScaleStep, LinePlacement.GetScaleStep(chord, pitch)).With(StateKinds.Alteration, 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
         }
     }
+
+    /// <summary>The profile of a line that walks, by its part.</summary>
+    private static LineProfile Profile(TrackRole role) => role switch
+    {
+        TrackRole.Bass => BassLeadingLayers.Line,
+        TrackRole.Melody => MelodyLayers.Line,
+        TrackRole.CounterMelody => CounterLayers.Line,
+        TrackRole.Riff => RiffLayers.Line,
+        _ => throw new ArgumentOutOfRangeException(nameof(role), role, "A part that plays no walk.")
+    };
 
     /// <summary>The run's notes, an 8th apart at the most, from its last back, so that the walk ends on the run's last.</summary>
     private static double[] Thin(IReadOnlyList<double> positions)
