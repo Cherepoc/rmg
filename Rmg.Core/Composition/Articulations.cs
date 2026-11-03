@@ -247,12 +247,14 @@ internal static partial class Articulations
                 }
                 // the stroke in beats at the tempo there
                 double Beats(double seconds) => seconds * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(note.Position));
-                if (note.Value.Pitches.Length > 1 && InstrumentTraits.Has(program, InstrumentTrait.Strums))
+                // but an ornamented note, whose quick notes are played on every pitch at once, an octave line's trill
+                var ornamented = !state.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty;
+                if (note.Value.Pitches.Length > 1 && !ornamented && InstrumentTraits.Has(program, InstrumentTrait.Strums))
                     // down on the grid's even steps and up on its odd, as the hand swings
                     state = state.With(CompositionStateKinds.Strum, (long)Math.Floor(song.Form.Map.BeatInBar(note.Position) / grid + 1e-9) % 2 == 0 ? Beats(stroke) : -Beats(stroke));
                 // a piano's chord held a beat or longer rolled upward, slower, where its part rolls, but where it stabs, which
                 // holds no chord that long
-                else if (rolls && !stabs && note.Value.Pitches.Length >= 3 && note.Value.Duration >= 1 - 1e-9 && InstrumentTraits.Has(program, InstrumentTrait.Rolls))
+                else if (rolls && !stabs && !ornamented && note.Value.Pitches.Length >= 3 && note.Value.Duration >= 1 - 1e-9 && InstrumentTraits.Has(program, InstrumentTrait.Rolls))
                     state = state.With(CompositionStateKinds.Strum, Beats(Roll));
 
                 // but the ending's final chord, held where the ending holds it, as the band holds it
