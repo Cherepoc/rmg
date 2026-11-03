@@ -1161,15 +1161,16 @@ internal sealed record GeneratedSection(
             ));
         }
 
-        // and a pitched part left alone in a phrase, every other resting or silent there, the drums too, played at a leading
-        // part's level, as a mix rides up the one part left, a pad's bed heard as the melody would be
+        // and a pitched part left alone in a phrase, every other part playing no note there, resting, silent or with none
+        // of its own, the drums too, played at a leading part's level, as a mix rides up the one part left, a pad's bed
+        // heard as the melody would be
         var phrases = (int)Math.Ceiling(Timeline.Duration / Meter.PhraseDuration - 1e-9);
         for (var phrase = 0; phrase < phrases; phrase++)
         {
-            TrackRole[] sounding = [..Roles.Values.Distinct().Except(Resting).Except(phrase < PhraseSilent.Length ? PhraseSilent[phrase] : [])];
+            var (from, to) = (phrase * Meter.PhraseDuration, Math.Min((phrase + 1) * Meter.PhraseDuration, Timeline.Duration));
+            TrackRole[] sounding = [..timeline.TrackTimelineMap.Where(x => x.Value.EventTimeline.Any(n => n.Position >= from - 1e-9 && n.Position < to - 1e-9)).Select(x => Roles[x.Key]).Distinct()];
             if (sounding is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone) <= 0)
                 continue;
-            var (from, to) = (phrase * Meter.PhraseDuration, Math.Min((phrase + 1) * Meter.PhraseDuration, Timeline.Duration));
             var lift = StateTimelineMap.Create(Timeline.Duration, [StateTimeline.Create(Timeline.Duration, StateKinds.Velocity,
                 [VelocityLayers.LoneLift(alone).ToTimelineItem(from), 0.0.ToTimelineItem(to)])]);
             timeline = TrackEventStateTimelineMap.Create(timeline.Duration, timeline.TrackTimelineMap.Select(x => Roles[x.Key] == alone
