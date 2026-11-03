@@ -896,7 +896,10 @@ internal static class Expression
             var pinchedPhrases = new HashSet<(int, int)>();
             // the widths the genre's vibratos take
             var widths = genre.Pool<Vibrato>(GenreChoices.VibratoWidth, NameOf);
-            foreach (var (span, index) in map.Sections.Select((x, i) => (x, i)))
+            // every stretch the song plays as a section, an intro's window and a hook intro as their sections, in the sound of
+            // the section they play, its gate among it; but the ending's final chord, which plays the last section's steady
+            // sound alone, none of a note's own gestures (below)
+            foreach (var (index, span, own) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, x.IsOwn)))
             {
                 var u = sound[index];
                 var bendChance = BendChance.At(u);
@@ -1085,7 +1088,8 @@ internal static class Expression
 
                     // the riff's longest note of its last bar before a louder section diving into it, where the song dives, the
                     // riff letting go of its notes after it, as a guitarist leaves the riff for the bar
-                    if (songDives && !echoes && role.Source() is TrackRole.Riff && !isSolo && Pinches(noteProgram) && note.Value.Pitches.Length <= 2
+                    // only in the section's own stretch, whose next appearance it dives into
+                    if (own && songDives && !echoes && role.Source() is TrackRole.Riff && !isSolo && Pinches(noteProgram) && note.Value.Pitches.Length <= 2
                         && note.Position >= span.LastBar - 1e-9 && LongestOfBar(timeline, i, span) && !holds.Meets(Hold.Stop, span.LastBar, span.End)
                         && index + 1 < energies.Count && energies[index + 1] > energies[index]
                         && note.Value.Duration >= 1 && note.Value.Duration * beatSeconds(note.Position) >= PinchShortest
@@ -1103,9 +1107,8 @@ internal static class Expression
                 }
             }
 
-            // an intro's notes before the first section, in the sound the part plays the section it is made of in, as the
-            // ending's below: a hook intro's last bar, which leads into the chorus as its own, and a hook not quoted, the
-            // chorus's; an intro's entries before the first section, the first's
+            // an intro's notes before the first section that no play walks, an intro of its own's, in the sound the part plays
+            // the section it is made of in, as the ending's below
             if (Array.FindIndex(states, x => x is not null) is var firstPlayed and >= 0
                 && Enumerable.Range(0, timeline.Count).FirstOrDefault(i => states[i] is not null && introSource.IsWithin(timeline[i].Position), firstPlayed) is var sourced)
                 for (var i = 0; i < timeline.Count && timeline[i].Position < map.Origin - 1e-9; i++)

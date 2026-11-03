@@ -53,6 +53,33 @@ public sealed class GateTest
         await Assert.That(gated).IsGreaterThan(10);
     }
 
+    /// <summary>
+    ///     An intro of entries' window gated as the first section it plays, its held chords chopped from the gated part's
+    ///     entry, rather than held unchopped until the first section.
+    /// </summary>
+    [Test]
+    public async Task AWindowOfEntries_IsGated_AsItsSection()
+    {
+        var genre = new Genre(Gating.Choices
+            .Add(GenreChoices.Intro.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("entries", new ByConvention(1, 1, 1)))
+            .Add(GenreChoices.IntroWindow.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("fourBars", new ByConvention(1, 1, 1))));
+        var windowed = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            if (song.Map.Window is not { } window
+                || song.Song.Notes!.Values.FirstOrDefault(n => n.Any(y => y.Value.State.GetStateValue(CompositionStateKinds.Gate) != 0)) is not { } gated)
+                continue;
+            var held = gated.Where(x => x.IsWithin(window.Start, window.End) && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0
+                                        && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0).ToArray();
+            windowed += held.Length > 0 ? 1 : 0;
+            foreach (var note in held)
+                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Gate)).IsNotEqualTo(0).Because($"seed {song.Seed} at {note.Position}");
+        }
+
+        Console.WriteLine($"{windowed} windows with the gated part's held chords");
+        await Assert.That(windowed).IsGreaterThan(2);
+    }
+
     [Test]
     public async Task AGatedPart_ChangesItsHeldChords_OnlyOnTheBarsBeats_AnArpeggioPlayingAsItFalls()
     {
