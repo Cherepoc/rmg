@@ -10,7 +10,10 @@ is removed once it is built, its leftovers kept under *Open work*.
    at 2300000000 four traced and fixed (28 October), at 3141000000 seven (1 November): a drum solo's first hit clearing
    the fill's kick before it, three tests reading what their rule is not about (a trade's other soloist, a pre-chorus
    played as a drum solo, a gated part's held chords) and three samples widened, at 4200000000 two (2 November), a
-   doubling cut at its last note and a sample widened; the suite at another offset now and then.
+   doubling cut at its last note and a sample widened, at 930000000 and 947000000 nine (3 November): a gated part's
+   chords held into the drums' turns, a build leaving out a line that improvises notes later, an ornamented note marked
+   strummed, three tests reading what their rule is not about (a solo over no melody, a riff's dive, an intro of
+   entries) and three samples widened or given their rare case; the suite at another offset now and then.
 2. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
    built by the rules of the full review's skill (a song without that changes the device alone, a difference measured
    before it is asked). The review of 16 October's queue (`rmg-reviews/2026-10-16/plan`, the package `listening`):
