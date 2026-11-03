@@ -413,6 +413,25 @@ internal static class Solos
             song = song.MapTrackEvents(moves);
         }
 
+        // and the ending, which plays as the last section: where that is a pitched solo the melody rests in, the melody's
+        // final note and a cadenza's run the first soloist's, as the solo's line takes the melody's, so that the song ends
+        // on its soloist rather than the melody coming back for its last chord
+        if (map.Plays is [.., { IsEnding: true, Index: var last, Span: var ending }] && solos.TryGetValue(last, out var closing) && !closing.IsDrumSolo
+            && !closing.Soloists.Contains(TrackRole.Melody) && song.TrackTimelineMap.ContainsKey(trackOf[closing.Soloists[0]]))
+        {
+            var melodyTrack = trackOf[TrackRole.Melody];
+            TimelineItem<StateMap>[] taken =
+            [
+                ..song.TrackTimelineMap[melodyTrack].EventTimeline.Where(x => x.IsWithin(ending.Start, ending.End))
+                    .Select(x => x.Value.With(CompositionStateKinds.LineSolo, 1).ToTimelineItem(x.Position))
+            ];
+            song = song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
+            {
+                [melodyTrack] = own => own.RemoveSpan(ending.Start, ending.End),
+                [trackOf[closing.Soloists[0]]] = own => EventTimeline.Create(own.Duration, own.Concat(taken).OrderBy(x => x.Position))
+            });
+        }
+
         return song;
     }
 

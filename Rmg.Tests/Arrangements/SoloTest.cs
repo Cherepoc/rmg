@@ -1537,4 +1537,32 @@ public sealed class SoloTest
                           $"several {solos.Count(x => x.Soloists.Length > 1)}, together {solos.Count(x => x.Soloists.Length > 1 && x.Mode == SoloMode.Together)}");
         await Task.CompletedTask;
     }
+
+    /// <summary>
+    ///     A song ending on a pitched solo the melody rests in ends on its soloist: the ending, which plays as the last
+    ///     section, its final note and a cadenza's run the first soloist's, the melody silent in it.
+    /// </summary>
+    [Test]
+    public async Task ASongEndingOnASolo_EndsOnItsSoloist()
+    {
+        var songs = TestCorpus.Stream(256).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("jazz")))));
+        var ending = 0;
+        foreach (var song in songs)
+        {
+            var last = song.Map.Sections.Length - 1;
+            if (song.Map.Ending.Duration <= 1e-9 || !song.Solos.TryGetValue(last, out var solo) || solo.IsDrumSolo || solo.Soloists.Contains(TrackRole.Melody)
+                || song.Song.TrackDefinitions.Values.All(x => x.Role != TrackRole.Melody))
+                continue;
+            var (start, end) = (song.Map.Ending.Start, song.Map.Ending.Start + song.Map.Ending.Duration);
+            int In(TrackRole role) => song.Song.Notes!.GetValueOrDefault(song.Track(role))?.Count(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9) ?? 0;
+            if (song.Trace.All(x => x.Point != TracePoints.SoloLine || x.Value is not (int index, int notes) || index != last || notes == 0))
+                continue;
+            ending++;
+            await Assert.That(In(TrackRole.Melody)).IsEqualTo(0).Because($"seed {song.Seed}, {song.Map.Ending.Kind}");
+            await Assert.That(In(solo.Soloists[0])).IsGreaterThan(0).Because($"seed {song.Seed}, {song.Map.Ending.Kind}, {solo.Soloists[0]}");
+        }
+
+        Console.WriteLine($"{ending} songs ending on a pitched solo");
+        await Assert.That(ending).IsGreaterThan(3);
+    }
 }
