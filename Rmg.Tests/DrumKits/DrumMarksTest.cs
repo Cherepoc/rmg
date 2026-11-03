@@ -47,6 +47,31 @@ public sealed class DrumMarksTest
         await Assert.That(marked).IsGreaterThan(0);
     }
 
+    /// <summary>
+    ///     An intro of entries' window of bars of its own marked as the first section it plays, its drums' entry heard,
+    ///     rather than its drums' notes taken out and nothing marking it.
+    /// </summary>
+    [Test]
+    public async Task AWindowOfEntries_IsMarked_AsItsSection()
+    {
+        var genre = new Genre(Marking().Choices
+            .Add(GenreChoices.Intro.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("entries", new ByConvention(1, 1, 1)))
+            .Add(GenreChoices.IntroWindow.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("fourBars", new ByConvention(1, 1, 1))));
+        var (windows, marked) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            if (song.Map.Window is not { } window)
+                continue;
+            windows++;
+            marked += song.Song.Notes!.Where(x => song.IsDrum(x.Key)).Any(x => x.Value.Any(n => n.IsWithin(window.Start, window.End))) ? 1 : 0;
+        }
+
+        Console.WriteLine($"{marked} of {windows} windows of entries marked");
+        await Assert.That(windows).IsGreaterThan(8);
+        // measured 16 of 32, against 6, the rolls and swells into the first section alone, where the window was not walked
+        await Assert.That(marked).IsGreaterThan(windows / 3);
+    }
+
     /// <summary>A song marking its form plays a kit that colours, the orchestra's where its genre names none, and of its genre's pool where it does.</summary>
     [Test]
     public async Task MarkingDrums_PlayAKitThatColours_NeverABands()

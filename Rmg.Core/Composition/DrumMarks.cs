@@ -98,34 +98,25 @@ internal static class DrumMarks
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // where the drums play in a section, which they mark only there
         bool Plays(SectionSpan span) => drums.Any(x => notes[x].Any(n => n.IsWithin(span.Start, span.End)));
-        // where the drums play at a place, the ending's as its own
-        bool PlaysAt(double at) => map.PlayingAt(at) is { } play && Plays(play.Span);
         var often = Tilt.Of(GenreOdds, song.Genre.Shift(GenreChoices.Marks, "often"));
         var swells = Tilt.Of(GenreOdds, song.Genre.Shift(GenreChoices.Marks, "swells"));
         var marks = marking.ToDictionary(x => x, _ => new List<TimelineItem<RealizedNote>>());
-        foreach (var (span, index) in map.Sections.Select((x, i) => (x, i)))
+        // every stretch the song plays as a section, an intro's window and the ending as their sections, each from its
+        // section's sequences, so that it marks as its section does; a cadenza's ending from its last chord, the melody
+        // running alone over the band's hold before it, the drums out
+        foreach (var play in map.Plays)
         {
+            var (index, span) = (play.Index, play.Span);
             var section = song.SectionOf(span.SectionId);
             var energy = section.EnergyTilt;
             var plays = Plays(span);
+            var from = play.IsEnding && map.Ending.Kind == EndingKind.Cadenza ? map.Ending.Start + map.Ending.Held : span.Start;
             // the section's places, each at its strongest: its start, its phrases' and its chords' changes
-            var places = new SortedDictionary<double, int> { [span.Start] = 0 };
-            foreach (var (_, at, _) in span.Phrases.Skip(1))
+            var places = new SortedDictionary<double, int> { [from] = 0 };
+            foreach (var (_, at, _) in span.Phrases.Skip(1).Where(x => x.Start > from + 1e-9))
                 places.TryAdd(at, 1);
-            foreach (var at in changes.Where(x => x > span.Start + 1e-9 && x < span.End - 1e-9))
+            foreach (var at in changes.Where(x => x > from + 1e-9 && x < span.End - 1e-9))
                 places.TryAdd(at, 2);
-            // and the ending, which plays as the last section, its phrases and its chords' changes too; a cadenza's from its last
-            // chord, the melody running alone over the band's hold before it, the drums out
-            if (index == map.Sections.Length - 1 && map.Ending.Duration > 0)
-            {
-                var ending = map.Plays.Last().Span;
-                var from = map.Ending.Kind == EndingKind.Cadenza ? map.Ending.Start + map.Ending.Held : ending.Start;
-                places.TryAdd(from, 0);
-                foreach (var (_, at, _) in ending.Phrases.Skip(1).Where(x => x.Start > from + 1e-9))
-                    places.TryAdd(at, 1);
-                foreach (var at in changes.Where(x => x > from + 1e-9 && x < ending.End - 1e-9))
-                    places.TryAdd(at, 2);
-            }
 
             // a section's start and the ending swelling, from a sequence of the section's own, so that the strikes' draws stay
             var swelling = song.AppearanceStream(SongStream.DrumMarks, index);
@@ -139,13 +130,12 @@ internal static class DrumMarks
                 var (chance, loudness) = Places[strength];
                 var (hits, drum) = (striking.TestProbability(often.Chance(energy.Chance(chance, 1), 1)), marking[striking.GenerateInt(0, marking.Length)]);
                 var (swell, swellRate) = (swelling.TestProbability(swells.Chance(SwellChance, 1)), swelling.Pick(RollRates));
-                var here = at < span.End - 1e-9 ? plays : PlaysAt(at);
-                if (hits && here && strength == 0 && swell && at >= SwellBeats)
+                if (hits && plays && strength == 0 && swell && at >= SwellBeats)
                 {
                     marks[drum].AddRange(Roll(Typical(drum, span), at, SwellBeats, SwellBeats, swellRate));
                     swelled = Math.Abs(at - span.Start) < 1e-9 ? drum : swelled;
                 }
-                else if (hits && here)
+                else if (hits && plays)
                 {
                     var note = Typical(drum, span);
                     marks[drum].Add(note.WithVelocity(Render.ScaleLoudness(note.Velocity, loudness)).ToTimelineItem(at));
