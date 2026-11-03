@@ -56,8 +56,8 @@ CELL = 11
 
 def cell(text):
     text = text.strip()
-    m = re.fullmatch(r'(-?\d+(?:\.\d+)?)%?(\*?)', text)
-    return (float(m.group(1)), m.group(2) == '*') if m else (None, text.endswith('*'))
+    m = re.fullmatch(r'(-?\d+(?:[.,]\d+)?)\s*%?(\*?)', text)
+    return (float(m.group(1).replace(',', '.')), m.group(2) == '*') if m else (None, text.endswith('*'))
 
 
 if os.path.exists(report):

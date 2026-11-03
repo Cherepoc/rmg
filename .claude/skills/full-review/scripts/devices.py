@@ -25,7 +25,7 @@ FAMILIES = {
         'stages': 'Stop time|Pushes|Silent start|Lift cues|Risers|Surf drops|Key changes|Hook intro',
     },
     'harmony': {
-        'choices': 'rootMotion rootDegree cadenceDegree cadenceRaise sectionHome chordScales ownMode passingChords passingKind planing harmonyDevices '
+        'choices': 'rootMotion progression rootDegree cadenceDegree cadenceRaise sectionHome chordScales ownMode passingChords passingKind planing harmonyDevices '
                    'turnaround vamp reharmonisation keyChanges keyLift sectionKey sectionPedal harmonicRhythm scale chordShape colour arpeggio gateParts '
                    'harmonyInterval strictness darkness',
         'stages': 'Reharmonisation|Inner lines|Pedal|Line chords',

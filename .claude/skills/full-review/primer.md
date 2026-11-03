@@ -19,7 +19,7 @@ RMG (`/home/glyge/Projects/sw/rmg`) is a random music generator in C# .NET 10 wi
 2. **Assembly.** `SongFormGenerator` places sections, the intro and the ending into a `SongMap`.
 3. **Stages.** `SongStages.All` runs the ordered stages listed in the review folder's `stages.txt`. Each takes `(SongDecisions, SongDraft)` and returns a `SongDraft`.
    - Stages before "Notes" edit state. "Notes" is `Realizer`, which chooses pitches and registers.
-   - Stages after "Notes" edit `RealizedNote`s, and draw only what reads them (a grace note's neighbour, a stopped bar's carrier). A choice made of the form alone is made before the notes: as a part's state (`Articulations.Choose`, a part's `ArticulationChoice` along the song, played by "Articulation"), or as the song's decision, a cached `SongDecisions` property the stage plays (`StopTime`, `Pushing`, `SurfDrops`, `HatRolls`, `Ghosts`, `Rudiments`, `Ornaments`). Drum marks is the one stage left drawing after the notes without reading them, recorded in `ROADMAP.md`.
+   - Stages after "Notes" edit `RealizedNote`s, and draw only what reads them (a grace note's neighbour, a stopped bar's carrier). A choice made of the form alone is made before the notes: as a part's state (`Articulations.Choose`, a part's `ArticulationChoice` along the song, played by "Articulation"), as the parts' instruments and expression planned before the notes ("Instrument choices", "Expression choices", and the "Mix filter"), or as the song's decision, a cached `SongDecisions` property the stage plays (`StopTime`, `Pushing`, `SurfDrops`, `HatRolls`, `Ghosts`, `Rudiments`, `Ornaments`). Drum marks is the one stage left drawing after the notes without reading them, recorded in `ROADMAP.md`.
    - A choice is its deepest layer's (`StateKinds.CreateLowestLayerWins`, by `StateDepths`): a note's own over its part's track's and its section's. Only an amount that adds (a velocity, an offset) is additive.
 4. **Rendering.** `Render` turns the song into a `RenderedSong`. Velocity there is a sum mapped through a tanh curve (`Render.ToMidiVelocity`), so scaling a velocity sum by a factor does not scale loudness: `Render.ScaleLoudness` scales it on the heard scale. `Midi.cs` writes the file.
 
@@ -35,6 +35,18 @@ the listener heard there.
 A section's texture leaves parts out by its phrases (`GeneratedSection.PhraseSilent`), not by its pattern's plays: a
 stage asking where a part plays in a section asks it phrase by phrase (`SectionSpan.Phrases`), as one asking by
 pattern doubled silence into a phrase its source sat out.
+
+### Since the review of 22 October 2026
+New devices a reviewer reads against the mechanisms above, as the last review's newest devices were found copying
+their neighbours: the cadenza (the band holding the last chord, the melody alone over it, `SongFormGenerator`,
+`FormLayers`), the walking bass (`Figures`' walk, `Figure.Walks`), named progressions (`GenreChoices.Progression`,
+`Progressions.Templates`), the tempo at a phrase's edges (`Rubato`), the tremolo following the energy, its build into a
+louder section and its carrying through rests (`Articulations`, `articulation.tremoloBuild`, `tremoloThrough`), a
+genre's tuning (`Registers.TuningOn`), a heavy appearance only where it comes back louder (`louderForms`), a form as a
+cycle (`WrittenForm.Repeats`, `vvbv+`) and a head played out, a club intro of entries (`introWindow`), a part alone at
+a leading part's level, a doubling to its last note's phrase's end (`LineDoubling`), a kit's solo over the band's hits,
+the comp in clave, 6/8's frame, a tom groove, a fill's feet, a jazz drummer's comping, the banjo's roll, and the song's
+energy by its intensity (`moodEnergy`).
 
 ### What the song holds
 `SongDraft.Holds(song)` lists the stretches the song holds (`HeldSpan`, by kind `Hold`: every fill, a kick-out, a drop's build, stop time as played and its ensemble hits, a solo, a drum solo's turns, a polymeter's sections, a part cut by the form, a call and its answer), and a stage keeps out of the kinds it names (`Holds.Meets`, `At`, `NextAfter`, `Of`). A stage that makes such a stretch writes it to `SongDraft.Held` (the fills, the kick-outs, the polymeter, the drum solos do); the form's own (a build, a cut) come from the assembly. A stage keeping out of a stretch by a list of its own, or one making a stretch others should keep out of without writing it, is a finding; `HoldsTest` reads each stage's own kinds (figures, mutations, ghosts, hat rolls, drum ornaments, surf drops) against the song's whole holds, so a stage that adds notes is added to it.
