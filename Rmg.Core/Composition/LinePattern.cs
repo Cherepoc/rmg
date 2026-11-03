@@ -223,7 +223,8 @@ internal sealed class LinePattern
     {
         var at = notes.Select((x, i) => (Position: Math.Round(x.Note.Position, 6), i)).GroupBy(x => x.Position).ToDictionary(x => x.Key, x => x.First().i);
 
-        foreach (var span in map.Sections.Where(x => x.Meter.Phrases > 2))
+        // in every stretch the song plays as a section, a hook intro as its chorus, but the ending's final chord
+        foreach (var span in map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => x.Meter.Phrases > 2))
         {
             var phrase = span.Meter.PhraseDuration;
             foreach (var start in span.Patterns.Select(x => x.Start))

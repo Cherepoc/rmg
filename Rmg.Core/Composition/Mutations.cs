@@ -81,7 +81,9 @@ internal static class Mutations
         var any = false;
         var claves = DrumGroups.GetTrackNumber(DrumDefinitions.Claves);
         var holds = draft.Holds(song);
-        foreach (var (span, index) in song.Form.Map.Sections.Select((x, i) => (x, i)))
+        // every stretch the song plays as a section, an intro's window and a hook intro as their sections, from their sections'
+        // sequences, but the ending's final chord
+        foreach (var (span, index) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index)))
         {
             var section = song.SectionOf(span.SectionId);
             // the drums playing their own rhythm alone: not a figure's or one a figure follows, a cycle's run across the bar lines, one bound to a lead or a lead
