@@ -53,12 +53,13 @@ public sealed class CadenzaTest
                 if (song.IsDrum(track))
                     await Assert.That(notes.Where(x => x.Position >= start - 1e-6 && x.Position < hit - 1e-6).Select(x => x.Position)).IsEmpty()
                         .Because($"seed {song.Seed}, a drum in the hold from {start} to {hit}, track {track}");
-                else if (Holding.Contains(role))
+                else if (Holding.Contains(role) && role != SongEndingTest.LineAtTheEnd(song))
                     await Assert.That(notes.Count(x => Within(x.Position))).IsEqualTo(0).Because($"seed {song.Seed}, the {role} striking again in the hold");
             }
 
+            // the run the melody's, or its soloist's where the song ends on a solo
             if (song.Song.TrackDefinitions.Values.Any(x => x.Role == TrackRole.Melody))
-                await Assert.That(song.Song.Notes![song.Track(TrackRole.Melody)].Count(x => Within(x.Position))).IsGreaterThan(2).Because($"seed {song.Seed}, the melody's run");
+                await Assert.That(song.Song.Notes![song.Track(SongEndingTest.LineAtTheEnd(song))].Count(x => Within(x.Position))).IsGreaterThan(2).Because($"seed {song.Seed}, the melody's run");
             var last = song.Song.Notes!.Where(x => !song.IsDrum(x.Key)).SelectMany(x => x.Value).Where(n => Math.Abs(n.Position - hit) < 1e-6).ToArray();
             await Assert.That(last).IsNotEmpty().Because($"seed {song.Seed}, its last chord at {hit}");
             await Assert.That(last.All(n => Math.Abs(n.Position + n.Value.Duration - song.Song.Duration) < 1e-6)).IsTrue().Because($"seed {song.Seed}, its last chord held to the end");

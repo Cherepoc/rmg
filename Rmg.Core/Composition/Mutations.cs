@@ -83,7 +83,7 @@ internal static class Mutations
         var holds = draft.Holds(song);
         // every stretch the song plays as a section, an intro's window and a hook intro as their sections, from their sections'
         // sequences, but the ending's final chord
-        foreach (var (span, index) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index)))
+        foreach (var (span, index, isOwn) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index, x.IsOwn)))
         {
             var section = song.SectionOf(span.SectionId);
             // the drums playing their own rhythm alone: not a figure's or one a figure follows, a cycle's run across the bar lines, one bound to a lead or a lead
@@ -126,7 +126,9 @@ internal static class Mutations
                 any |= edits.Count > 0;
             }
 
-            StateTrace.RecordSection(TracePoints.Mutations, FillGenerator.DrumsTrace, span.SectionId, $"{made} edits", (index, made));
+            // traced by the appearance, its own stretch's, which a window plays the first bars of from the same sequence
+            if (isOwn)
+                StateTrace.RecordSection(TracePoints.Mutations, FillGenerator.DrumsTrace, span.SectionId, $"{made} edits", (index, made));
         }
 
         if (!any)
