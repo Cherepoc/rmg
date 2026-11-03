@@ -2716,6 +2716,7 @@
       "parts": { "melody": 100, "chords": 100, "bass": 100, "pad": [30, 40, 50], "counterMelody": [40, 50, 60], "drum": 100, "riff": [20, 30, 40], "riffTwin": 0, "rhythm": [60, 60, 60], "solo": 0 },
       "instrument": { "melody": { "electricGuitarClean": 100, "acousticGrandPiano": [20, 20, 30], "glockenspiel": [20, 20, 30], "violin": [10, 15, 20], "trumpet": [0, 10, 15] }, "chords": { "electricGuitarClean": 100, "acousticGrandPiano": [15, 15, 20] }, "bass": { "electricBassFinger": 100, "electricBassPick": [60, 60, 60] }, "pad": { "stringEnsemble1": 100, "pad2Warm": 60, "choirAahs": [20, 20, 30], "synthStrings1": [20, 20, 30] }, "counterMelody": { "electricGuitarClean": 100, "cello": [30, 30, 40], "violin": [20, 20, 30], "glockenspiel": [20, 20, 30] }, "riff": { "electricGuitarClean": 100 }, "rhythm": { "electricGuitarClean": 100 } },
       "kit": { "standard": 100, "room": 60 },
+      "drumSetup": { "kit": 100 },
       "drumPieces": { "kick": 100, "acousticSnare": 100, "hiHat": 100, "ride": 80, "tom": 90, "cymbal": 100 },
       "intro": { "entries": 100, "cold": [20, 20, 30] },
       "texture": { "steady": [60, 50, 40], "build": [100, 100, 90], "thin": [30, 30, 40], "alone": [10, 15, 20] },
