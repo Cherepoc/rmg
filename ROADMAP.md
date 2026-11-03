@@ -421,6 +421,17 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   on the jazz guitar in 31 of 64 songs, the organ 19, the muted guitar 14; Post-rock's piano 12 of 64 from 41); the
   mechanism, a lean down of the melody's program rather than its exclusion, redraws every genre's instruments and is
   put off until a listening question asks whether two parts on one guitar sound, as both styles play them.
+- **The plays as the only walk** (#137): built on 4 November 2026 but its guard. A play knows its section's span and
+  whether it is its own (`Play.Source`, `Play.IsOwn`), and the five stages that walked the sections where they edit notes
+  walk the plays: the drum marks (an intro of entries' window marked, 16 of 32 against 6), the solos (a song ending on
+  a solo ends on its soloist), the expression (a window gated and swelling as its section), the mutations and a long
+  pattern's restatement. Put off: the guard, `SongMap.Sections` renamed so that a walk of the sections names itself (408
+  uses, no behaviour), which only names the choice it would not stop; taken up should a review find the class a fourth
+  time.
+- **The final chord as a hold** (#123): built on 4 November 2026 where a stage edits notes, `Hold.Final`, which the
+  pocket keeps together and the pushes keep out of, a cadenza's hold kept by the drum marks and the doubling. Left as
+  walks: the 14 `!x.IsEnding` filters of stages walking the plays that are sections, which are a walk's choice rather
+  than a stretch kept out of, and belong with the walk's guard above.
 
 ### Genre conventions (the listening review of 19 October 2026)
 
