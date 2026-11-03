@@ -114,14 +114,16 @@ internal static class DrumMarks
                 places.TryAdd(at, 1);
             foreach (var at in changes.Where(x => x > span.Start + 1e-9 && x < span.End - 1e-9))
                 places.TryAdd(at, 2);
-            // and the ending, which plays as the last section, its phrases and its chords' changes too
+            // and the ending, which plays as the last section, its phrases and its chords' changes too; a cadenza's from its last
+            // chord, the melody running alone over the band's hold before it, the drums out
             if (index == map.Sections.Length - 1 && map.Ending.Duration > 0)
             {
                 var ending = map.Plays.Last().Span;
-                places.TryAdd(ending.Start, 0);
-                foreach (var (_, at, _) in ending.Phrases.Skip(1))
+                var from = map.Ending.Kind == EndingKind.Cadenza ? map.Ending.Start + map.Ending.Held : ending.Start;
+                places.TryAdd(from, 0);
+                foreach (var (_, at, _) in ending.Phrases.Skip(1).Where(x => x.Start > from + 1e-9))
                     places.TryAdd(at, 1);
-                foreach (var at in changes.Where(x => x > ending.Start + 1e-9 && x < ending.End - 1e-9))
+                foreach (var at in changes.Where(x => x > from + 1e-9 && x < ending.End - 1e-9))
                     places.TryAdd(at, 2);
             }
 
@@ -156,12 +158,16 @@ internal static class DrumMarks
                 marks[roller].AddRange(Roll(Typical(roller, span), span.Start, 1, 0, rate));
         }
 
-        // none in a part the form stops, a stop ending's silence, which a swell into it rolls up to
+        // none in a part the form stops, a stop ending's silence, which a swell into it rolls up to, nor in a cadenza's hold,
+        // the drums out while the melody runs alone, a swell into its last chord struck on it alone
         var holds = draft.Holds(song);
+        bool InCadenza(double position) => map.Ending.Kind == EndingKind.Cadenza && position >= map.Ending.Start - 1e-9 && position < map.Ending.Start + map.Ending.Held - 1e-9;
         var result = notes.ToBuilder();
         foreach (var track in drums)
             result[track] = EventTimeline.Create<RealizedNote>(notes[track].Duration,
-                marks.TryGetValue(track, out var own) ? own.Where(x => !holds.At(Hold.Cut, x.Position, track)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position) : []);
+                marks.TryGetValue(track, out var own)
+                    ? own.Where(x => !holds.At(Hold.Cut, x.Position, track) && !InCadenza(x.Position)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position)
+                    : []);
         StateTrace.RecordSong(TracePoints.DrumMarks, string.Join(", ", marking), marking.ToImmutableArray());
         return draft with { Notes = result.ToImmutable() };
 

@@ -145,6 +145,7 @@ internal static class LineDoubling
     /// <param name="blocks">A section's sequence of whether its harmonised melody plays in a block, by the section's place.</param>
     /// <param name="twinRaise">How many octaves the riff and its twin play up where the twin plays, as many as the genre tunes its riff down.</param>
     /// <param name="genre">The genre whose chances of the doublings a section draws (<see cref="GenreChoices.Doubling" />).</param>
+    /// <param name="holds">What the song holds: a final chord a solo runs over, a cadenza's, where the melody runs alone and nothing doubles it.</param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
@@ -162,7 +163,8 @@ internal static class LineDoubling
         Func<int, int, bool> bassSilent,
         int twinRaise,
         Genre genre,
-        IReadOnlyDictionary<int, IInstrumentTrack> definitions
+        IReadOnlyDictionary<int, IInstrumentTrack> definitions,
+        Holds holds
     )
     {
         var trackOf = roles.TrackOf();
@@ -215,6 +217,9 @@ internal static class LineDoubling
                 if (!allowed)
                     continue;
                 var step = context.Pick(ByConvention.Lean(steps, melody, intervals));
+                // nor a final chord a solo runs over, a cadenza's, the melody running alone over the band's hold
+                if (holds.Meets(Hold.Final, span.Start, span.End) && holds.Meets(Hold.Solo, span.Start, span.End))
+                    continue;
                 var events = song.TrackTimelineMap;
                 bool Plays(int track) => events[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));
                 // a twin in the sections it leads alone, but an appearance that leaves it out, a calm section's

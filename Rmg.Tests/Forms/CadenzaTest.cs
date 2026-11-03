@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Rmg.Core;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
@@ -13,11 +14,20 @@ public sealed class CadenzaTest
 {
     private const int SongCount = 64;
 
-    private static IEnumerable<CorpusSong> Songs => TestCorpus.Streamed(Enumerable.Range(0, SongCount),
-        seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Ending, GenreChoices.Name(nameof(EndingKind.Cadenza))))));
+    private static IEnumerable<CorpusSong> Songs => SongsOf(null);
 
-    /// <summary>The roles that hold the chord, which strike it once, as the hold starts.</summary>
-    private static readonly TrackRole[] Holding = [TrackRole.Chords, TrackRole.Pad, TrackRole.Bass];
+    /// <summary>The songs of a genre, the songs' own where none is named, every one ending on a cadenza.</summary>
+    private static IEnumerable<CorpusSong> SongsOf(string? preset)
+    {
+        var cadenza = ImmutableDictionary<string, Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(EndingKind.Cadenza)), new(1, 1, 1));
+        var genre = preset is null
+            ? TestCorpus.Always(GenreChoices.Ending, GenreChoices.Name(nameof(EndingKind.Cadenza)))
+            : Tests.Genres.GenrePresets.Genre(preset) is var named ? named with { Choices = named.Choices.SetItem(GenreChoices.Ending.Name, cadenza) } : null!;
+        return TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)));
+    }
+
+    /// <summary>The roles that hold the chord, which strike it once, as the hold starts, the counter-melody its note of it, doubling nothing of the melody's run.</summary>
+    private static readonly TrackRole[] Holding = [TrackRole.Chords, TrackRole.Pad, TrackRole.Bass, TrackRole.CounterMelody];
 
     /// <summary>
     ///     A cadenza's drums are silent over its hold, the chords, the pad and the bass strike its chord once as it starts,
@@ -25,10 +35,13 @@ public sealed class CadenzaTest
     ///     song's end.
     /// </summary>
     [Test]
-    public async Task ACadenza_HoldsTheBand_WhileTheMelodyRunsAlone()
+    [Arguments(null)]
+    [Arguments("orchestral")]
+    [Arguments("jazz")]
+    public async Task ACadenza_HoldsTheBand_WhileTheMelodyRunsAlone(string? preset)
     {
         var endings = 0;
-        foreach (var song in Songs)
+        foreach (var song in SongsOf(preset))
         {
             await Assert.That(song.Map.Ending.Kind).IsEqualTo(EndingKind.Cadenza).Because($"seed {song.Seed}");
             endings++;
@@ -38,7 +51,8 @@ public sealed class CadenzaTest
             {
                 var role = song.Song.TrackDefinitions[track].Role;
                 if (song.IsDrum(track))
-                    await Assert.That(notes.Count(x => x.Position >= start - 1e-6 && x.Position < hit - 1e-6)).IsEqualTo(0).Because($"seed {song.Seed}, a drum in the hold");
+                    await Assert.That(notes.Where(x => x.Position >= start - 1e-6 && x.Position < hit - 1e-6).Select(x => x.Position)).IsEmpty()
+                        .Because($"seed {song.Seed}, a drum in the hold from {start} to {hit}, track {track}");
                 else if (Holding.Contains(role))
                     await Assert.That(notes.Count(x => Within(x.Position))).IsEqualTo(0).Because($"seed {song.Seed}, the {role} striking again in the hold");
             }

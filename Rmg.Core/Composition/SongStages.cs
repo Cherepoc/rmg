@@ -402,7 +402,8 @@ internal static class SongStages
                 (index, phrase) => song.Sections[index].PhraseSilent is var silent && phrase < silent.Length && silent[phrase].Contains(TrackRole.Bass),
                 Math.Max(0, -Registers.OctavesOf(song.Genre, TrackRole.Riff)),
                 song.Genre,
-                song.Tracks.Definitions
+                song.Tracks.Definitions,
+                draft.Holds(song)
             )
         };
 
