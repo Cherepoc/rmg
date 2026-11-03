@@ -109,6 +109,49 @@ public sealed class AskingTest(Site site)
         await Assert.That(await page.Given()).IsEqualTo("1 given");
     }
 
+    /// <summary>An ask that fails, here turned away every time, leaves the page as a Stop does, with the settings of the song on it.</summary>
+    [Test]
+    public async Task AFailedAskForASeedFromTheList_PutsBackTheSettingsOfTheSongOnThePage()
+    {
+        await using var page = await WithTwoSongs();
+        var current = await page.Seed();
+        var first = (await page.History()).First(x => x != current);
+        await page.SetSetting("feel", 10);
+        await page.Until(async () => page.Requests.Count == 3 && page.Requests[^1].Ended == "200", "the song remade with its feel given");
+
+        page.Busy = 10;
+        await page.HistoryItem(first).ClickAsync();
+        await page.Until(async () => (await page.Status()).Contains("Could not generate"), "the page giving up", 15);
+
+        await Assert.That(await page.Seed()).IsEqualTo(current);
+        await Assert.That(await page.Given()).IsEqualTo("1 given");
+    }
+
+    /// <summary>
+    ///     While a new song is on its way the page's settings are already its, but the song on the page is the one before,
+    ///     so Share and Export wait for it rather than pair the old seed with the new settings.
+    /// </summary>
+    [Test]
+    public async Task WhileASongIsOnItsWay_ShareAndExport_WaitForIt()
+    {
+        await using var page = await WithTwoSongs();
+        await page.Playable();
+        var current = await page.Seed();
+        var first = (await page.History()).First(x => x != current);
+        await Assert.That(await page.Page.Locator("#share").IsEnabledAsync()).IsTrue();
+
+        page.Slow = Held;
+        await page.HistoryItem(first).ClickAsync();
+        await page.OnItsWay();
+        await Assert.That(await page.Page.Locator("#share").IsDisabledAsync()).IsTrue();
+        await Assert.That(await page.Page.Locator("#export-mp3").IsDisabledAsync()).IsTrue();
+
+        await page.Settled();
+        await page.Until(() => page.Page.Locator("#share").IsEnabledAsync(), "Share back once the song came");
+        await page.Until(() => page.Page.Locator("#export-mp3").IsEnabledAsync(), "Export back once the song came");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task TheSameSeedAskedForTwice_WhileItIsOnItsWay_IsAskedForOnce()
     {

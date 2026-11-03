@@ -114,8 +114,8 @@ const muted = new Set();
 const soloed = new Set();
 const rows = new Map();
 
-// the settings every song is asked for with, and the one on the page heard with (song-settings.js): every value given,
-// or as the song on the page drew it; kept in this browser for the next visit
+// the settings every song is asked for with, and the one on the page heard with, its mix (song-settings.js): every value
+// given, or as the song on the page drew it; kept in this browser for the next visit
 let settings = restoreSettings();
 /** Whether every new song is asked for in a preset drawn for it, the list's Any genre, which this browser keeps. */
 let isAnyGenre = recallAnyGenre();
@@ -124,6 +124,8 @@ let isAnyGenre = recallAnyGenre();
 let songSeed = null;
 // and the key its genre is kept by on the server, which a link to it carries: null for a song of no genre
 let songGenreKey = null;
+// and the settings it was made with, its mix as it arrived, which name it and its events while the page's change for the next
+let songSettings = null;
 
 // what the song on the page is made of, as the server said: the channel every part plays on in the file the player
 // has, null where it is not written, whether each part is in the song, the drum groups it plays and its drum pieces
@@ -210,8 +212,6 @@ let playRequest = 0;
 let isListening = false;
 // whether the page asks a listening question, whose songs, A and B and the next, keep the mutes and solos pressed
 let asksQuestion = false;
-/** The settings the song playing was made with, where a new one's asked for replaced them before its listening was told; null otherwise. */
-let heardSettings = null;
 let downloadUrl = null;
 let exportUrl = null;
 let frame = null;
@@ -261,12 +261,13 @@ function updateTransport() {
     elements.stop.disabled = !isReady;
     elements.seek.disabled = !isReady;
 
-    // an export is the song rendered through the soundfont, so it wants both of them as much as playing does
-    elements.exportMp3.disabled = !isReady || isExporting;
+    // an export is the song rendered through the soundfont, so it wants both of them as much as playing does; and the
+    // song on the page, which the settings name again only once a new one on its way has come
+    elements.exportMp3.disabled = !isReady || isExporting || arrival !== null;
 
     // sharing is only a seed, which the server has already answered with: no sound is needed to pass it on, but a song
     // no link names would be passed on as another (isNamed)
-    elements.share.disabled = !hasSong || !isNamed();
+    elements.share.disabled = !hasSong || !isNamed() || arrival !== null;
     elements.share.title = hasSong && !isNamed() ? "No link names this song: its genre was not kept, or a stage was left out" : "";
 
     // nor is rating it, though it is mostly done while it plays
@@ -887,7 +888,7 @@ function rememberSong(wasRolled = history.state?.rolled === true) {
  *     carry: not one with stages left out, a listening question's without, nor one in a genre the server did not keep.
  */
 function isNamed() {
-    return songSkipped.length === 0 && (songGenreKey !== null || !sendsAGenre(settings.genre));
+    return songSkipped.length === 0 && (songGenreKey !== null || !sendsAGenre(songSettings.genre));
 }
 
 /** Whether settings send a genre with the song: one naming a choice, as a genre of a name alone is sent as none. */
@@ -916,7 +917,7 @@ function aboutSong(measurements = {}) {
     return {
         seed: named ? songSeed : null,
         version: songVersion,
-        settings: named ? formatSettings(settings) : null,
+        settings: named ? formatSettings(songSettings) : null,
         genre: named ? songGenreKey : null,
         ...measurements,
     };
@@ -934,7 +935,7 @@ function songName(seed, songSettings, genreKey) {
 
 /** The song on the page, as the page names it; null before the first. */
 function currentSong() {
-    return songSeed === null ? null : songName(songSeed, settings, songGenreKey);
+    return songSeed === null ? null : songName(songSeed, songSettings, songGenreKey);
 }
 
 /** The name the song on the page is downloaded under: its name, as a link names it, its genre's key among it. */
@@ -994,14 +995,13 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         arrival = ask;
         signal = ask.controller.signal;
         if (asked !== settings) {
-            // the song playing was heard with the settings it was made with, which its listening reports at the next one's arrival
-            if (startedListening !== null && heardSettings === null) heardSettings = formatSettings(settings);
             settings = asked;
             keepCurrentSettings();
             showSettings();
         }
 
         updateGenerateButtons();
+        updateTransport();
         cancelRegeneration();
         cancelDownloadRefresh();
         setStatus("");
@@ -1009,6 +1009,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
 
     songsComing++;
     showWork(elements.nowPlaying, "Making the song");
+    // whether the song came and took the page's, which one that did not leaves to the song it has
+    let isCommitted = false;
     try {
         // a new song's stages as asked, a remake's as its song's
         const skip = isRemade ? songSkipped : skipped;
@@ -1047,6 +1049,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         drumGroupsPresent = made.drumGroups;
         drumPiecesPlayed = made.drumPieces;
         songSeed = response.headers.get("X-Song-Seed") ?? seed;
+        songSettings = structuredClone(settings);
+        isCommitted = true;
         songHarmony = readHarmony(song);
         playedSeconds = 0;
         pendingPlace = null;
@@ -1108,19 +1112,18 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
     } finally {
         if (--songsComing === 0) hideWork(elements.nowPlaying);
 
-        // one let go of for a newer song leaves the page to that one, and one stopped leaves it as it was, with the
-        // settings of the song on it
+        // one let go of for a newer song leaves the page to that one, and one stopped or failed leaves it as it was,
+        // with the settings of the song on it
         if (ask !== null && arrival === ask) {
-            if (signal.aborted) {
-                if (settings !== ask.restore) {
-                    settings = ask.restore;
-                    keepCurrentSettings();
-                    showSettings();
-                }
-                setStatus("");
+            if (!isCommitted && settings !== ask.restore) {
+                settings = ask.restore;
+                keepCurrentSettings();
+                showSettings();
             }
+            if (signal.aborted) setStatus("");
             arrival = null;
             updateGenerateButtons();
+            updateTransport();
         }
     }
 }
@@ -1304,7 +1307,7 @@ elements.clearHistory.addEventListener("click", () => {
  */
 function addToHistory(isRemade, keepsPlace) {
     const name = currentSong();
-    const entry = `${songSeed}:${formatSettings(givenOnly(settings))}${songGenreKey === null ? "" : `:${songGenreKey}`}`;
+    const entry = `${songSeed}:${formatSettings(givenOnly(songSettings))}${songGenreKey === null ? "" : `:${songGenreKey}`}`;
     const current = elements.history.querySelector("[aria-current]");
     const earlier = [...elements.history.children].filter((item) => item.dataset.song === name || (isRemade && item === current));
     const place = isRemade || keepsPlace ? (earlier.includes(current) ? current : earlier[0]) : undefined;
@@ -1712,16 +1715,14 @@ function showMedia(player, position = player.currentTime) {
  *     How long the last unbroken stretch of playing lasted. Reported when it stops rather than while it
  *     runs, so listening costs one event however long it goes on for.
  */
-function reportListening(heard = null) {
+function reportListening(heard = aboutSong()) {
     if (startedListening === null) return;
 
     const seconds = (performance.now() - startedListening) / 1000;
     startedListening = null;
 
-    // the song heard as it was named, a remade one's before it was made again
-    const about = heard !== null ? { ...heard, seconds } : heardSettings === null ? aboutSong({ seconds }) : { ...aboutSong({ seconds }), settings: heardSettings };
-    heardSettings = null;
-    if (seconds >= 1) track("listened", about);
+    // the song heard as it arrived, a remade one's as it was before it was made again
+    if (seconds >= 1) track("listened", { ...heard, seconds });
 }
 
 elements.stop.addEventListener("click", async () => {
@@ -2627,7 +2628,8 @@ let rememberTimer = 0;
 function rest() {
     rememberTimer = 0;
     keepCurrentSettings();
-    rememberSong();
+    // the address on the song on the page, which one on its way rewrites when it comes
+    if (arrival === null) rememberSong();
 }
 
 // and at once where the page is left before they rest
@@ -2882,7 +2884,7 @@ function stopTicking() {
 }
 
 // closing the tab is the commonest way listening ends, and the last event is the one worth having
-window.addEventListener("pagehide", reportListening);
+window.addEventListener("pagehide", () => reportListening());
 
 /**
  *     The song rated, liked or not, which is what tells one version of the songs from another better than how long
