@@ -1104,7 +1104,7 @@ internal sealed record GeneratedSection(
         // of the parts that have notes in the section, so that a part alone is never one that has none
         var playing = Roles.Values.Distinct().Where(x => !resting.Contains(x) && HasNotes(x)).ToArray();
         var phrases = Plays * Meter.Phrases;
-        var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, appearance), TextureStream)), Facets[Facet.Form], phrases, playing, Genre,
+        var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, appearance), TextureStream)), Facets[Facet.Form], phrases, playing, [..playing, ..Lines.Select(x => Roles[x.Track])], Genre,
             tilt, DrumJob == DrumJob.Marks, Role, breakdownChorus);
         ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
         // a breakdown played steady, its riff through

@@ -60,6 +60,11 @@ internal static class Texture
     /// <param name="form">The form facet of the section's unconventionality.</param>
     /// <param name="phrases">How many phrases the appearance plays, its pattern's every play's.</param>
     /// <param name="playing">The parts the appearance plays, of those the song has.</param>
+    /// <param name="all">
+    ///     The parts that may play in the appearance, those playing and the section's lines, which a build, a thinning and a
+    ///     part alone leave out where they do not play, so that a part it never brings in, a line whose first pattern rests
+    ///     and whose later appearance improvises notes, stays out rather than playing over a part alone.
+    /// </param>
     /// <param name="genre">The genre whose pool of textures it is drawn among, where it names one.</param>
     /// <param name="energy">The appearance's energy, which the textures of fewer parts lean against.</param>
     /// <param name="drumsMark">Whether the song's drums only mark its form, which leaves them no part to play alone.</param>
@@ -73,6 +78,7 @@ internal static class Texture
         double form,
         int phrases,
         IReadOnlyCollection<TrackRole> playing,
+        IReadOnlyCollection<TrackRole> all,
         Genre genre,
         Tilt energy,
         bool drumsMark,
@@ -132,7 +138,7 @@ internal static class Texture
                 int Playing(int phrase) => voiceFirst
                     ? 1 + (int)Math.Ceiling(phrase * (parts.Length - 1) / (double)(phrases - 1))
                     : (int)Math.Ceiling((phrase + 1) * parts.Length / (double)phrases);
-                var silent = Enumerable.Range(0, phrases).Select(phrase => parts.Skip(Playing(phrase)).ToImmutableHashSet()).ToArray();
+                var silent = Enumerable.Range(0, phrases).Select(phrase => parts.Skip(Playing(phrase)).Union(all.Except(playing)).ToImmutableHashSet()).ToArray();
                 if (kind == TextureKind.Thin)
                     Array.Reverse(silent);
                 return (kind, ImmutableHashSet<TrackRole>.Empty, [..silent]);
@@ -141,7 +147,7 @@ internal static class Texture
             // whole of an appearance of one phrase
             case TextureKind.Alone when playing.Count >= 2 && alone is not null:
                 return phrases >= 2
-                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..playing.Where(x => x != alone)], ..none.Skip(1)])
+                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => x != alone)], ..none.Skip(1)])
                     : (kind, [..playing.Where(x => x != alone)], none);
             default:
                 return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none);
