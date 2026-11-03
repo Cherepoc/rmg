@@ -50,17 +50,30 @@ public sealed class ShapeTimingTest
         }
     }
 
-    /// <summary>How long a bend takes to land, in seconds: to its top, a bend and release's, or onto the note, a scoop's, a slide's or a prebend's.</summary>
-    internal static double? Lands(Shaped note)
+    /// <summary>
+    ///     How long a bend takes to land, in seconds: to its top, a bend and release's, or onto the note, a scoop's, a
+    ///     slide's or a prebend's; none for a bend of another kind or written nowhere, and none for a scoop already on its
+    ///     note at its first sample, whose dip is not written.
+    /// </summary>
+    internal static double? Lands(Shaped note) =>
+        Landing(note) is { } landed && (landed.At > 0 || landed != note.Pitch[0] || note.Kind is BendKind.BendAndRelease or BendKind.ReleaseAndBend) ? landed.At : null;
+
+    /// <summary>Whether a bend written in samples never lands, none of them at its top or on its note.</summary>
+    internal static bool NeverLands(Shaped note) => Lands(note.Kind) && note.Pitch.Length > 0 && Landing(note) is null;
+
+    private static bool Lands(BendKind kind) => kind is BendKind.BendAndRelease or BendKind.ReleaseAndBend or BendKind.Scoop or BendKind.Slide or BendKind.PrebendRelease;
+
+    /// <summary>The first sample a bend lands at, none where none does.</summary>
+    private static (double At, double Semitones)? Landing(Shaped note)
     {
         var depth = Math.Abs(note.Depth);
-        (double At, double Semitones)? landed = note.Kind switch
+        Func<(double At, double Semitones), bool>? landed = note.Kind switch
         {
-            BendKind.BendAndRelease or BendKind.ReleaseAndBend => note.Pitch.FirstOrDefault(x => Math.Abs(x.Semitones) >= 0.9 * depth),
-            BendKind.Scoop or BendKind.Slide or BendKind.PrebendRelease => note.Pitch.FirstOrDefault(x => Math.Abs(x.Semitones) <= 0.1 * depth),
+            BendKind.BendAndRelease or BendKind.ReleaseAndBend => x => Math.Abs(x.Semitones) >= 0.9 * depth,
+            BendKind.Scoop or BendKind.Slide or BendKind.PrebendRelease => x => Math.Abs(x.Semitones) <= 0.1 * depth,
             _ => null
         };
-        return landed is { At: var at } && (at > 0 || note.Pitch.Length > 0 && landed != note.Pitch[0] || note.Kind is BendKind.BendAndRelease or BendKind.ReleaseAndBend) ? at : null;
+        return landed is null ? null : note.Pitch.Where(landed).Select(x => ((double, double)?)x).FirstOrDefault();
     }
 
     /// <summary>The songs a rule is held to: the corpus's, and Metal's and Blues', which bend and shake the most, and Surf's, whose whammy dips.</summary>
@@ -183,7 +196,8 @@ public sealed class ShapeTimingTest
             // quick, or an 8th where that is slower
             await Assert.That(note.Rise is >= Expression.QuickestRise - 1e-3 and <= Expression.SlowestQuickRise + 1e-3 || Math.Abs(note.Rise - note.Eighth) < 1e-3).IsTrue().Because(because);
             await Assert.That(Expression.Fits(note.Kind, note.Rise, note.Decided, note.Eighth)).IsTrue().Because(because);
-            // within the 32nd of a beat the pitch is written at
+            // landing, where it is written, within the 32nd of a beat the pitch is written at
+            await Assert.That(NeverLands(note)).IsFalse().Because(because);
             if (Lands(note) is { } lands)
                 await Assert.That(lands).IsLessThanOrEqualTo((note.Kind == BendKind.PrebendRelease ? note.Rise + Math.Max(note.Eighth, note.Rise) : note.Rise) + note.Eighth / 16).Because(because);
         }
