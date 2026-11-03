@@ -15,7 +15,7 @@ public sealed class ToneTest
     public async Task ATone_IsNeverADrums_AndWithinItsReach()
     {
         var toned = 0;
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var (_, role, _, note) in Toned(song))
         {
             toned++;
@@ -29,7 +29,7 @@ public sealed class ToneTest
     [Test]
     public async Task APartsBrightness_NeverFallsBelowTheFiltersReach_AndADrumsMovesOnlyWithTheMix()
     {
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var track in song.Rendered.Tracks)
         {
             var values = track.Controllers.Where(c => c.Controller == ExpressionRender.BrightnessController).Select(c => c.Value).ToArray();

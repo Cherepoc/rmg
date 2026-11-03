@@ -17,7 +17,7 @@ public sealed class DoublingTest
     {
         var checkedNotes = 0;
         int accentNotes = 0, accentedLeadNotes = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Doubles))
         foreach (var (track, doubling) in ((ImmutableDictionary<int, Doubling>)entry.Value!).Where(x => x.Value.Binding != DrumBinding.Figure))
         // but a section in stop time, whose drums keeping time play on through the stops where the lead is left out, and an
@@ -61,7 +61,7 @@ public sealed class DoublingTest
     public async Task ADrumThatAccentsALead_PlaysWhereTheLeadPlaysItsStrongBeats_HoweverPlainTheSection()
     {
         var accents = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Doubles))
         foreach (var (track, doubling) in ((ImmutableDictionary<int, Doubling>)entry.Value!).Where(x => x.Value.Binding == DrumBinding.Accent))
         // nor an appearance of a drum solo, whose strokes are the drummer's own
@@ -98,7 +98,7 @@ public sealed class DoublingTest
     public async Task ADrumOnItsLeadsFeel_PlaysItsTuplet_EveryBar_TheBoundAlways_MostColouringOnes()
     {
         int bars = 0, colours = 0, following = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             var patterns = song.Trace.Where(x => x.Point == TracePoints.BarPattern)
                 .GroupBy(x => (x.Section, x.Track, x.Bar))

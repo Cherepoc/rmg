@@ -26,7 +26,7 @@ public sealed class RiffTest
     public async Task ARiff_StacksANote_OnlyWhereASectionStarts_OnAnInstrumentThatPlaysChords()
     {
         var (starts, stacked) = (0, 0);
-        foreach (var song in TestCorpus.Range(256).Where(x => !x.Absent.Contains(TrackRole.Riff)))
+        foreach (var song in TestCorpus.Stream(256).Where(x => !x.Absent.Contains(TrackRole.Riff)))
         {
             var riff = (PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)];
             // where a section starts, or an intro that plays as one, as its source
@@ -60,7 +60,7 @@ public sealed class RiffTest
     public async Task AMelodyOnAChordInstrument_LeansOnDoubleStops_OnItsBarsDownbeats_InAQuarterOfItsSections()
     {
         var (sections, stacking) = (0, 0);
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var melody = (PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Melody)];
             if (!Rmg.Core.Composition.InstrumentRoles.PlaysChords(melody.InstrumentCode))
@@ -88,7 +88,7 @@ public sealed class RiffTest
     public async Task ACounterMelodyHarmonisingTheMelody_PlaysInItsSound_HalfTheTime()
     {
         var (doubled, inTimbre) = (0, 0);
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var program = (int track, TimelineItem<RealizedNote> note) => InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[track]).InstrumentCode);
             var melody = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Melody), Rmg.Core.Events.EventTimeline.Create<RealizedNote>(0));
@@ -127,7 +127,7 @@ public sealed class RiffTest
     public async Task ADoubledLine_PlaysTheOthersNotes_AtTheirPlaces()
     {
         var (doubled, unison, unisonSame) = (0, 0, 0);
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var (index, source, target, step) in Doublings(song))
         {
             var span = song.Map.Sections[index];

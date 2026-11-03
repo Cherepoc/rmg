@@ -87,7 +87,7 @@ public sealed class GivenDrumPiecesTest
     [Test]
     public async Task TheDrumsDrawn_MakeTheSetupDrawn()
     {
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
             await Assert.That(DrumPieces.SetupOf(Drums(song))).IsEqualTo((DrumSetup)song.Trace.Single(x => x.Point == TracePoints.DrumSetup).Value!).Because($"seed {song.Seed}");
     }
 

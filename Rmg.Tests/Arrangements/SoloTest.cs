@@ -941,7 +941,7 @@ public sealed class SoloTest
     public async Task ASolo_PlaysOverItsBand_WhateverPartSolos()
     {
         var (above, solos) = (0, 0);
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var band = song.Rendered.Tracks.Where(t => t.Role is TrackRole.Chords or TrackRole.Drum or TrackRole.Bass).ToArray();
             foreach (var (index, solo) in song.Solos.Where(x => !x.Value.IsDrumSolo))

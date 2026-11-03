@@ -56,6 +56,13 @@ internal static class TestCorpus
     public static CorpusSong[] Range(int count) => InParallel(Enumerable.Range(0, count), Get);
 
     /// <summary>
+    ///     The songs of seeds 0 to <paramref name="count" /> - 1, in order, as <see cref="Range" /> makes them, but handed over
+    ///     a few at a time as they are read (<see cref="Streamed{T}" />), for a test that reads them once, so that it holds a
+    ///     few songs rather than all of them, some 3 MB each, while the suite runs four tests at a time.
+    /// </summary>
+    public static IEnumerable<CorpusSong> Stream(int count) => Streamed(Enumerable.Range(0, count), Get);
+
+    /// <summary>
     ///     A measure of every song of seeds 0 to <paramref name="count" /> - 1, in the seeds' order, each song made and
     ///     measured in parallel with the others, so that a report adds its measures up in the same order every run.
     /// </summary>
@@ -63,10 +70,15 @@ internal static class TestCorpus
 
     /// <summary>
     ///     The work of every seed, in the seeds' order, done in parallel, each in a flow of execution of its own, so that
-    ///     a trace it starts is its own, such as a test's that explains the states of songs it makes itself.
+    ///     a trace it starts is its own, such as a test's that explains the states of songs it makes itself; on half the
+    ///     cores, as the suite runs four tests at a time (test.sh), whose songs on every core each were twice the cores'
+    ///     songs in the making at once, in memory, and no faster.
     /// </summary>
     public static T[] InParallel<T>(IEnumerable<int> seeds, Func<int, T> work) =>
-        seeds.AsParallel().AsOrdered().Select(seed => Isolated(() => work(seed))).ToArray();
+        seeds.AsParallel().AsOrdered().WithDegreeOfParallelism(Parallelism).Select(seed => Isolated(() => work(seed))).ToArray();
+
+    /// <summary>How many songs a test makes at once: half the cores (<see cref="InParallel{T}" />).</summary>
+    private static readonly int Parallelism = Math.Max(1, Environment.ProcessorCount / 2);
 
     /// <summary>
     ///     The work of every seed, in the seeds' order, as <see cref="InParallel{T}" /> does it, but handed over a core's
@@ -74,7 +86,7 @@ internal static class TestCorpus
     ///     a song with its trace is some 3 MB, and the suite's tests run four at a time (test.sh).
     /// </summary>
     public static IEnumerable<T> Streamed<T>(IEnumerable<int> seeds, Func<int, T> work) =>
-        seeds.Chunk(Environment.ProcessorCount).SelectMany(chunk => InParallel(chunk, work));
+        seeds.Chunk(Parallelism).SelectMany(chunk => InParallel(chunk, work));
 
     /// <summary>The song of the seed with its bars in the meter given instead of its own, made afresh, as the suite asks each once.</summary>
     public static CorpusSong Get(int seed, Meter meter) => Generate(seed, new SongOverrides(Meter: meter));

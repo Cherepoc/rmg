@@ -12,7 +12,7 @@ public sealed class SongDescriptionsTest
     [Test]
     public async Task ASong_IsDescribedSectionBySection_AsItsTracePlaysIt()
     {
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var description = Describe(song);
             var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
@@ -41,7 +41,7 @@ public sealed class SongDescriptionsTest
     public async Task ASectionsChords_AreItsProgressions_EveryOneNamed_WhereTheChordsPlay()
     {
         var named = 0;
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var description = Describe(song);
             var progressions = song.Trace.Where(x => x.Point == TracePoints.Progression).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((System.Collections.Immutable.ImmutableArray<int>)x.First().Value!).Length);
@@ -72,7 +72,7 @@ public sealed class SongDescriptionsTest
     public async Task TheLoudestSection_IsLoud_AndTheQuietestQuiet()
     {
         var checkedSongs = 0;
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((SectionEnergyTrace)x.First().Value!).Energy);
             if (energies.Values.Distinct().Count() < 3)
@@ -124,7 +124,7 @@ public sealed class SongDescriptionsTest
     public async Task TheBusiestSection_IsBusy_AndTheSparsestSparse()
     {
         var checkedSongs = 0;
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var densities = song.Map.Sections.Select(span => song.Song.Notes!.Values.Sum(x => x.Count(n => n.Position >= span.Start && n.Position < span.End)) / span.Duration).ToArray();
             if (densities.Distinct().Count() < 3)
@@ -143,7 +143,7 @@ public sealed class SongDescriptionsTest
     public async Task ABurst_IsWhereAPartRunsFourNotesEvenly_FasterThan16ths_AndTheSongsFastestRunsAtLeastAsFast()
     {
         var bursts = 0;
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         {
             var description = Describe(song);
             foreach (var (section, span) in description.Sections.Zip(song.Map.Sections))

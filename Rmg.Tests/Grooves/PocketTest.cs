@@ -44,7 +44,7 @@ public sealed class PocketTest
     public async Task ADrumsPocket_IsItsRolesWay()
     {
         var offset = 0;
-        foreach (var song in TestCorpus.Range(16))
+        foreach (var song in TestCorpus.Stream(16))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.IsDrum(x.Key)))
         {
             var role = DrumRoles.Of(song.Song.TrackDefinitions[track].StateMap);

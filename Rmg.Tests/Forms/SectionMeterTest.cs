@@ -13,7 +13,7 @@ public sealed class SectionMeterTest
     public async Task ASection_PlaysWholePatternsOfItsMeter_TheFileSigningEveryChange()
     {
         var changing = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             var meters = Meters(song);
             await Assert.That(meters[song.Map.Sections[0].SectionId]).IsEqualTo(song.Map.Meter);

@@ -47,7 +47,7 @@ public sealed class SongHarmonyTest
     [Test]
     public async Task EverySongsHarmony_NamesAKeyAndAChord_InOrder_MarkedInItsFile()
     {
-        foreach (var song in TestCorpus.Range(64).Concat(GenrePresets.All.Select(x => TestCorpus.Get(1, new SongOverrides(Genre: GenrePresets.Genre(x))))))
+        foreach (var song in TestCorpus.Stream(64).Concat(GenrePresets.All.Select(x => TestCorpus.Get(1, new SongOverrides(Genre: GenrePresets.Genre(x))))))
         {
             var harmony = song.Rendered.Harmony;
             await Assert.That(harmony.Length).IsGreaterThan(0).Because($"seed {song.Seed}");

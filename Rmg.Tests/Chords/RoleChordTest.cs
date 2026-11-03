@@ -70,7 +70,7 @@ public sealed class RoleChordTest
     public async Task Songs_PlayRoleChordsInTheHomeAndCadenceChords_AndPoolChordsBetween()
     {
         var entries = 0;
-        foreach (var song in TestCorpus.Range(8))
+        foreach (var song in TestCorpus.Stream(8))
         {
             var rhythms = song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).ToDictionary(x => x.Section, x => (HarmonicRhythm)x.Value!);
             // a planed section's chords all the home's (PlaningTest)

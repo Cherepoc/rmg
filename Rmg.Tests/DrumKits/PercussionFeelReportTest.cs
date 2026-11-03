@@ -29,7 +29,7 @@ public sealed class PercussionFeelReportTest
         var crossing = new Tally();
         var figures = new Tally();
         int colours = 0, follows = 0;
-        foreach (var song in TestCorpus.Range(SongCount))
+        foreach (var song in TestCorpus.Stream(SongCount))
         {
             var patterns = song.Trace.Where(x => x.Point == TracePoints.BarPattern)
                 .GroupBy(x => (x.Section, x.Track, x.Bar))

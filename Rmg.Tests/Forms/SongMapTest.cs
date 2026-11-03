@@ -94,7 +94,7 @@ public sealed class SongMapTest
     public async Task ThePlays_AreTheSections_AnIntroAndTheEnding_AsTheirSources()
     {
         var (intros, endings) = (0, 0);
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         {
             var map = song.Map;
             var plays = map.Plays.ToArray();

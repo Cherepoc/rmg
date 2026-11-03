@@ -15,7 +15,7 @@ public sealed class SectionTempoTest
     public async Task AnAppearance_PlaysAtTheSongsTempoTimesItsOwn_TheFirstSectionAtTheSongs()
     {
         var changed = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             var tempos = Tempos(song);
             var tempo = song.Rendered.TempoTimeline;

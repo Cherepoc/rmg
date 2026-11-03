@@ -16,7 +16,7 @@ public sealed class SongGeneratorScaleTest
     [Test]
     public async Task EveryChordNote_IsInItsSectionsScale()
     {
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var scales = SectionScales(song);
             // but where the chords solo, their notes a solo's line in a line scale of its own (LineScales)
@@ -41,7 +41,7 @@ public sealed class SongGeneratorScaleTest
         var brighter = new List<double>();
         var darker = new List<double>();
         var sections = 0;
-        foreach (var song in TestCorpus.Range(SongCount))
+        foreach (var song in TestCorpus.Stream(SongCount))
         {
             var scales = SectionScales(song);
             var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy)

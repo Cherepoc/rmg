@@ -11,7 +11,7 @@ public sealed class ArrangementReportTest
     public async Task ARestingPart_PlaysNoNotes_AndASectionKeepsItsHarmony()
     {
         var rests = 0;
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         foreach (var span in song.Map.Sections)
         {
             var resting = song.Resting(span);
@@ -37,7 +37,7 @@ public sealed class ArrangementReportTest
     public async Task Report()
     {
         var rows = new List<(double Energy, SectionRole Role, ImmutableHashSet<TrackRole> Resting)>();
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             var energy = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).ToDictionary(x => x.Section, x => ((SectionEnergyTrace)x.Value!).Energy);
@@ -59,7 +59,7 @@ public sealed class ArrangementReportTest
 
         // the parts a recurring section plays its first time and its last, as parts only join
         var (first, last, recurring, grown) = (0.0, 0.0, 0, 0);
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             // the parts the song has, which its sections play or rest
             var parts = song.Song.Notes!.Where(x => x.Value.Count > 0).Select(x => song.Song.TrackDefinitions[x.Key].Role).ToHashSet();

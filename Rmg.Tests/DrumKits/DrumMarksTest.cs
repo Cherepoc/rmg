@@ -18,7 +18,7 @@ public sealed class DrumMarksTest
     [Test]
     public async Task TheSongs_KeepTime_Always()
     {
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
             await Assert.That(Job(song)).IsEqualTo(DrumJob.Groove);
     }
 

@@ -44,36 +44,32 @@ public sealed class HoldsTest
                 : []
             : draft.Timeline.TrackTimelineMap.TryGetValue(track, out var map) ? [..map.EventTimeline.Select(x => Math.Round(x.Position, 6))] : [];
 
-    /// <summary>Every stage's added notes in a genre's song, and those in a stretch the stage keeps out of.</summary>
+    /// <summary>Every stage's added notes in a genre's song, and those in a stretch the stage keeps out of, each stage's checked as it is made, so that only the draft before it is kept.</summary>
     private static (Dictionary<string, int> Added, List<string> Within) Added(string genre, int seed)
     {
         var overrides = new SongOverrides(Genre: GenrePresets.Genre(genre));
         var song = SongDecisions.Draw(TestCorpus.SongSeed(seed), overrides, false, CancellationToken.None);
-        var drafts = new Dictionary<string, SongDraft>();
-        string? last = null;
-        SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), overrides, ImmutableHashSet<string>.Empty, (stage, draft) =>
-        {
-            if (last is not null && Adders.Any(x => x.Stage == stage))
-                drafts[stage + " before"] = drafts[last];
-            drafts[stage] = draft;
-            last = stage;
-        }, CancellationToken.None);
         var (added, within) = (Adders.ToDictionary(x => x.Stage, _ => 0), new List<string>());
-        foreach (var (stage, kinds, drums, ownTrack) in Adders)
+        SongDraft? before = null;
+        SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), overrides, ImmutableHashSet<string>.Empty, (stage, after) =>
         {
-            var (before, after) = (drafts[stage + " before"], drafts[stage]);
-            var holds = after.Holds(song);
-            foreach (var track in song.Tracks.Definitions.Keys.Where(x => !drums || song.Tracks.Definitions[x].Role == TrackRole.Drum))
+            if (before is not null && Adders.FirstOrDefault(x => x.Stage == stage) is { Stage: not null } adder)
             {
-                var had = Positions(before, track, stage).ToHashSet();
-                foreach (var position in Positions(after, track, stage).Where(x => !had.Contains(x)))
+                var holds = after.Holds(song);
+                foreach (var track in song.Tracks.Definitions.Keys.Where(x => !adder.Drums || song.Tracks.Definitions[x].Role == TrackRole.Drum))
                 {
-                    added[stage]++;
-                    if (holds.Of(kinds, ownTrack ? track : null).Any(x => position >= x.Start + 1e-9 && position < x.End - 1e-9))
-                        within.Add($"{genre} seed {seed}, {stage} at {position} on track {track}");
+                    var had = Positions(before, track, stage).ToHashSet();
+                    foreach (var position in Positions(after, track, stage).Where(x => !had.Contains(x)))
+                    {
+                        added[stage]++;
+                        if (holds.Of(adder.Kinds, adder.OwnTrack ? track : null).Any(x => position >= x.Start + 1e-9 && position < x.End - 1e-9))
+                            within.Add($"{genre} seed {seed}, {stage} at {position} on track {track}");
+                    }
                 }
             }
-        }
+
+            before = after;
+        }, CancellationToken.None);
 
         return (added, within);
     }

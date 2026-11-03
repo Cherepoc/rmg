@@ -16,7 +16,7 @@ public sealed class SingleValuedListsTest
     {
         var maxChordSize = ChordShapes.All.Max(x => x.Targets.Length);
         var checkedNotes = 0;
-        foreach (var song in TestCorpus.Range(16))
+        foreach (var song in TestCorpus.Stream(16))
         foreach (var (track, notes) in song.Song.Notes!)
         foreach (var note in notes)
         {

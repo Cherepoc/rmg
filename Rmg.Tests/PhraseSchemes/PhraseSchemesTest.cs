@@ -89,7 +89,7 @@ public sealed class PhraseSchemesTest
         }
 
         await Assert.That(riffs).IsGreaterThan(0);
-        foreach (var corpusSong in TestCorpus.Range(16))
+        foreach (var corpusSong in TestCorpus.Stream(16))
         foreach (var section in corpusSong.Trace.Where(x => x.Point == TracePoints.BarPattern && x.Track != corpusSong.Track(TrackRole.Riff)).GroupBy(x => x.Section))
         {
             var phrases = section.Select(x => (PhraseScheme)x.Value!).DistinctBy(x => string.Join(",", x.Letters)).ToArray();

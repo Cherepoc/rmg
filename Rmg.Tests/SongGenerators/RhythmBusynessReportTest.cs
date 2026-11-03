@@ -20,7 +20,7 @@ public sealed class RhythmBusynessReportTest
     public async Task Report()
     {
         var bands = Bands.ToDictionary(x => x.Name, _ => (Bars: 0, Drums: 0, Pitched: 0, OffEighths: 0, OffSixteenths: 0, FillNotes: 0, FillBeats: 0.0));
-        foreach (var song in TestCorpus.Range(SongCount))
+        foreach (var song in TestCorpus.Stream(SongCount))
         {
             var grooves = song.Trace.Where(x => x.Point == TracePoints.SectionUnconventionality).ToDictionary(x => x.Section, x => ((Unconventionality)x.Value!)[Facet.Groove]);
             string Band(int sectionId) => Bands.First(x => grooves[sectionId] >= x.From && grooves[sectionId] < x.To).Name;

@@ -132,7 +132,7 @@ public sealed class VoiceLeaderTest
     public async Task Songs_ChordTracksRarelyJumpRegister()
     {
         int changes = 0, jumps = 0;
-        foreach (var corpusSong in TestCorpus.Range(64))
+        foreach (var corpusSong in TestCorpus.Stream(64))
         {
             var chords = corpusSong.Rendered.Tracks
                 .First(x => x.Role == TrackRole.Chords && !x.IsDouble)
@@ -160,7 +160,7 @@ public sealed class VoiceLeaderTest
     {
         var byInstrument = new Dictionary<double, List<double>>();
         var songsVaryingBySection = 0;
-        foreach (var corpusSong in TestCorpus.Range(64))
+        foreach (var corpusSong in TestCorpus.Stream(64))
         {
             var song = corpusSong.Song;
             var definition = (PitchInstrumentTrack)song.TrackDefinitions[song.Track(TrackRole.Chords)];

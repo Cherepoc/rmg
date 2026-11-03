@@ -16,7 +16,7 @@ public sealed class TwoBarCyclesTest
     public async Task ReportSlowPatterns()
     {
         var counts = new Dictionary<string, (int All, int Slow)>();
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.BarPattern && song.Song.TrackDefinitions.ContainsKey(x.Track)))
         {
             var part = song.Song.TrackDefinitions[entry.Track] is PitchInstrumentTrack pitched ? pitched.Role.ToString() : "Drum";
@@ -39,7 +39,7 @@ public sealed class TwoBarCyclesTest
     public async Task ReportBarsByPlace()
     {
         var counts = new Dictionary<(TrackRole, int), (int Bars, int Struck, int Sounding, int Downbeats)>();
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var span in song.Map.Sections)
         foreach (var (track, definition) in song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack))
         {

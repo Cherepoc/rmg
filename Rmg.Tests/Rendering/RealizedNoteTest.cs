@@ -43,7 +43,7 @@ public sealed class RealizedNoteTest
     public async Task Notes_AreSingleForTheMelodyAndTheBass_ButInOctaves_AndMayBeChordsForTheChords()
     {
         var stacked = 0;
-        foreach (var corpusSong in TestCorpus.Range(8))
+        foreach (var corpusSong in TestCorpus.Stream(8))
         {
             var notes = corpusSong.Song.Notes!;
 

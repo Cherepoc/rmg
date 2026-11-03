@@ -16,7 +16,7 @@ public sealed class MelodyFillTest
     public async Task TheMelody_LeadsIntoASection_OnlyWhereItRests_ByStepIntoItsNote()
     {
         var (walks, stepping) = (0, 0);
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var melody = song.Song.Notes![song.Song.Track(TrackRole.Melody)].OrderBy(x => x.Position).ToArray();
             foreach (var (line, positions) in Walks(song))
@@ -51,7 +51,7 @@ public sealed class MelodyFillTest
     public async Task TheCounterMelody_LeadsIntoASection_WhereTheMelodyDoesNot()
     {
         var walks = 0;
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             double[] Lines(int track) => [..song.Trace.Where(x => x.Point == TracePoints.LineFill && x.Track == track).Select(x => (((double Line, double[]))x.Value!).Line)];
             var counter = Lines(song.Track(TrackRole.CounterMelody));

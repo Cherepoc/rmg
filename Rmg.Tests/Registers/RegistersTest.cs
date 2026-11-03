@@ -8,7 +8,7 @@ public sealed class RegistersTest
     [Test]
     public async Task EveryPart_SitsInItsInstrumentsOctaves()
     {
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var part in song.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>())
         {
             var (low, high) = Rmg.Core.Composition.Registers.OctavesOf(part.InstrumentCode);
@@ -24,7 +24,7 @@ public sealed class RegistersTest
     [Test]
     public async Task EveryLinesNote_OnItsOwnInstrument_IsInTheInstrumentsRange()
     {
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var (track, notes) in song.Song.Notes!)
         {
             if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack part || !part.Role.PlaysLine())

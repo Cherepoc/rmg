@@ -77,7 +77,7 @@ public sealed class SongFormReportTest
     public async Task ASongOfAForm_PlaysASectionForEveryRole_NoneFollowingItself()
     {
         var formed = 0;
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             // an intro and an outro of their own around the form

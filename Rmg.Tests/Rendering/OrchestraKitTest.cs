@@ -40,7 +40,7 @@ public sealed class OrchestraKitTest
         var (hats, rides, tuned) = (0, 0, 0);
         var orchestra = new Rmg.Core.Rendering.SongMix(1, System.Collections.Immutable.ImmutableDictionary<Rmg.Core.Songs.TrackRole, Rmg.Core.Rendering.PartMix>.Empty
             .Add(Rmg.Core.Songs.TrackRole.Drum, new Rmg.Core.Rendering.PartMix(48, 1, null)), System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Rendering.DrumGroupMix>.Empty);
-        foreach (var song in TestCorpus.Range(16).Where(x => x.Song.Draws?.Kit != 48))
+        foreach (var song in TestCorpus.Stream(16).Where(x => x.Song.Draws?.Kit != 48))
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
             var chords = song.Song.Notes!.Where(x => song.IsDrum(x.Key)).SelectMany(x => x.Value)

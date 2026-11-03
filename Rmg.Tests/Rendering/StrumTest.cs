@@ -14,7 +14,7 @@ public sealed class StrumTest
     {
         int strummed = 0, down = 0, rolled = 0, thinned = 0;
         var strokes = new List<(double Length, string Where)>();
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         foreach (var (track, notes) in song.Song.Notes!)
         {
             if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack part)

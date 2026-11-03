@@ -37,7 +37,7 @@ public sealed class PolymeterTest
     public async Task APolymetricPart_PlaysItsCycleCellByCellAcrossTheBars_FromEveryFramesStart_EachCellItsFirstsMotifCut()
     {
         var (checkedSections, composite, frames) = (0, 0, 0);
-        foreach (var song in TestCorpus.Range(256).Where(x => !x.PolymeterPlans.IsEmpty))
+        foreach (var song in TestCorpus.Stream(256).Where(x => !x.PolymeterPlans.IsEmpty))
         {
             var plans = song.PolymeterPlans;
             foreach (var span in song.Map.Sections)

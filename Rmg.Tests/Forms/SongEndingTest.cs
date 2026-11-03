@@ -269,7 +269,7 @@ public sealed class SongEndingTest
     public async Task AnIntro_PlaysInThePartsSound()
     {
         var checkedNotes = 0;
-        foreach (var song in TestCorpus.Range(64).Where(x => x.Origin > 1e-9))
+        foreach (var song in TestCorpus.Stream(64).Where(x => x.Origin > 1e-9))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
         {
             var played = notes.FirstOrDefault(x => x.Position >= song.Origin - 1e-9);
@@ -291,7 +291,7 @@ public sealed class SongEndingTest
     public async Task TheFinalChord_KeepsTheLastSectionsSound()
     {
         var checkedNotes = 0;
-        foreach (var song in TestCorpus.Range(64).Where(x => x.Map.Ending.Duration > 0))
+        foreach (var song in TestCorpus.Stream(64).Where(x => x.Map.Ending.Duration > 0))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
         {
             var last = notes.LastOrDefault(x => x.IsWithin(song.Map.Sections[^1].Start, song.Map.Ending.Start));

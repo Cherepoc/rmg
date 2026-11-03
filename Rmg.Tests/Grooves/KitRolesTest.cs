@@ -24,7 +24,7 @@ public sealed class KitRolesTest
     public async Task ASection_LeadsEveryRoleItsFreeDrumsCanPlay_WithADrumPlayingIt()
     {
         var sections = 0;
-        foreach (var song in TestCorpus.Range(Count))
+        foreach (var song in TestCorpus.Stream(Count))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Kit))
         {
             var kit = (SectionKit)entry.Value!;

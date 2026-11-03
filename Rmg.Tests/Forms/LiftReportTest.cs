@@ -15,7 +15,7 @@ public sealed class LiftReportTest
         var (cues, opened) = (0, 0);
         var hiHat = DrumGroups.GetTrackNumber(DrumDefinitions.HiHat);
         int[] snares = [DrumGroups.GetTrackNumber(DrumDefinitions.AcousticSnare), DrumGroups.GetTrackNumber(DrumDefinitions.ElectricSnare)];
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             var lines = song.Trace.Where(x => x.Point == TracePoints.LiftCue).Select(x => (double)x.Value!).ToArray();
             foreach (var line in lines)

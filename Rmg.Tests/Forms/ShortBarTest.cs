@@ -21,7 +21,7 @@ public sealed class ShortBarTest
     public async Task ACutSection_EndsOnItsMetersShortBar_TheFileSigningIt()
     {
         var cut = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             var drawn = (System.Collections.Immutable.ImmutableHashSet<int>)song.Trace.Single(x => x.Point == TracePoints.ShortBars).Value!;
             var map = song.Map;

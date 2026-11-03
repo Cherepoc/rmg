@@ -24,7 +24,7 @@ public sealed class OctaveTest
     public async Task ANoteInOctaves_IsAPartsLine_TwoNotesAnOctaveApart()
     {
         var doubled = 0;
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var (track, notes) in song.Song.Notes!)
         foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Octave) > 0))
         {
@@ -66,7 +66,7 @@ public sealed class OctaveTest
         var (checkedOctaves, imitated) = (0, 0);
         // the songs' own, and Chamber's imitating every section it may, an imitation a doubling of the counter-melody's
         var chamber = Rmg.Tests.Genres.GenrePresets.With("chamber", GenreChoices.Doubling, ("imitation", 1));
-        foreach (var song in TestCorpus.Range(128).Concat(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))))
+        foreach (var song in TestCorpus.Stream(128).Concat(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))))
         {
             var octaves = song.Trace.Where(x => x.Point == TracePoints.Octave).Select(x => ((int Index, TrackRole Role, double, bool InOctaves))x.Value!).Where(x => x.InOctaves).ToArray();
             var imitations = song.Trace.Where(x => x.Point == TracePoints.Imitation).Select(x => ((int Index, TrackRole Source, int))x.Value!).ToArray();

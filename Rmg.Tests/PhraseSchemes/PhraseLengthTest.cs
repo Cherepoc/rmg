@@ -23,7 +23,7 @@ public sealed class PhraseLengthTest
     {
         var lengths = new Dictionary<int, int>();
         var extended = 0;
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         foreach (var id in song.Map.Sections.Select(x => x.SectionId).Distinct())
         {
             var meter = song.MeterOf(id);

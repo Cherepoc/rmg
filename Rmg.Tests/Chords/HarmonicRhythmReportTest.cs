@@ -13,7 +13,7 @@ public sealed class HarmonicRhythmReportTest
     [Test]
     public async Task EverySection_ChangesItsChordsWhereItsSpanSays()
     {
-        foreach (var song in TestCorpus.Range(16))
+        foreach (var song in TestCorpus.Stream(16))
         {
             var bars = song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).Select(x => ((HarmonicRhythm)x.Value!).Bars).ToArray();
             await Assert.That(bars.All(x => x is 0.5 or 1 or 2)).IsTrue();
@@ -44,7 +44,7 @@ public sealed class HarmonicRhythmReportTest
     public async Task TheChordsAndTheBass_StrikeMostChanges_InTheirRange()
     {
         var (played, struck) = (0, 0);
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         foreach (var track in new[] { song.Track(TrackRole.Chords), song.Track(TrackRole.Bass) })
         {
             var notes = song.Song.Notes![track];
@@ -71,7 +71,7 @@ public sealed class HarmonicRhythmReportTest
         var (longer, heldHome) = (0, 0);
         var notes = new Dictionary<int, (int All, int Crossing)>();
         var struckChanges = new Dictionary<int, (int All, int Struck)>();
-        foreach (var song in TestCorpus.Range(256))
+        foreach (var song in TestCorpus.Stream(256))
         {
             var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy)
                 .ToDictionary(x => x.Section, x => ((SectionEnergyTrace)x.Value!).Energy);

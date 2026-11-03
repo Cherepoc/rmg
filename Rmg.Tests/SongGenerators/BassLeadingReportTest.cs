@@ -106,7 +106,7 @@ public sealed class BassArrivalReportTest
     public async Task Report()
     {
         var counts = new Dictionary<(double Leading, bool IsWild), (int Changes, int RootDrawn, int OnRoot, int Free, int FreeOnRoot)>();
-        foreach (var song in TestCorpus.Range(SongCount))
+        foreach (var song in TestCorpus.Stream(SongCount))
         {
             var program = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Bass)]).InstrumentCode;
             var leading = Core.Composition.InstrumentRoles.Bass.Instruments.Single(x => x.Program == program).Leading;
@@ -162,7 +162,7 @@ public sealed class BassLineReportTest
         var moves = new List<int>();
         var spans = new List<int>();
         int recurring = 0, recurringSame = 0;
-        foreach (var song in TestCorpus.Range(SongCount))
+        foreach (var song in TestCorpus.Stream(SongCount))
         {
             var bass = song.Song.Notes![song.Song.Track(TrackRole.Bass)].ToArray();
             moves.AddRange(bass.Zip(bass.Skip(1), (a, b) => Math.Abs(b.Value.Pitches[0] - a.Value.Pitches[0])));

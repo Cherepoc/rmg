@@ -336,7 +336,7 @@ public sealed class MelodyRepetitionTest
     public async Task ImprovisationByPlaceReport()
     {
         int[] notes = new int[3], same = new int[3];
-        foreach (var song in TestCorpus.Range(128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             if ((double)song.Trace.Single(x => x.Point == TracePoints.MelodyImprovisation).Value! <= 0)
                 continue;

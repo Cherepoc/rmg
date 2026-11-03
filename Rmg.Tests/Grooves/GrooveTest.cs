@@ -54,7 +54,7 @@ public sealed class GrooveTest
     [Test]
     public async Task ASong_SwingsItsNotesAsItsSwingSays()
     {
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var swing = Render.GetSwing(song.Song);
             var drawn = (Swing)song.Trace.Single(x => x.Point == TracePoints.Swing).Value!;
@@ -74,7 +74,7 @@ public sealed class GrooveTest
     [Test]
     public async Task TheBassPlaysInTheMiddle_TheMelodyNearIt_TheTwoChordPartsOnSidesApart()
     {
-        foreach (var song in TestCorpus.Range(32))
+        foreach (var song in TestCorpus.Stream(32))
         {
             var pans = (ImmutableDictionary<int, double>)song.Trace.Single(x => x.Point == TracePoints.Panning).Value!;
             await Assert.That(pans[song.Track(TrackRole.Bass)]).IsEqualTo(0);

@@ -30,7 +30,7 @@ public sealed class SungEighthsTest
     public async Task ASectionSungInEighths_PlaysItsNotesAnEighthApart()
     {
         var (sung, unsung) = (new List<bool>(), new List<bool>());
-        foreach (var song in TestCorpus.Range(64))
+        foreach (var song in TestCorpus.Stream(64))
         {
             var sections = song.Trace.Where(x => x.Point == TracePoints.SungEighths).ToDictionary(x => x.Section, x => (bool)x.Value!);
             var melody = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Melody))?
