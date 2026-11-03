@@ -27,7 +27,10 @@ internal static class GatedChords
     /// </summary>
     /// <param name="changes">Where the chords change, in order.</param>
     /// <param name="cuts">Where the band stops, as at a drop, which a held chord ends by.</param>
-    /// <param name="stopTime">The spans played in stop time, whose notes stay as they are and which a held chord ends by.</param>
+    /// <param name="stopTime">
+    ///     The spans the band stops in, stop time and the drums' turns of a solo, whose notes stay as they are, the band's
+    ///     none in a drums' turn, and which a held chord ends by rather than being held, or pushed on its beat, into.
+    /// </param>
     /// <param name="decays">Whether a note's instrument dies away as it rings (<see cref="InstrumentTrait.Decays" />).</param>
     public static EventTimeline<RealizedNote> Hold(
         EventTimeline<RealizedNote> timeline,

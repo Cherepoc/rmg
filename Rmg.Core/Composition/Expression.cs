@@ -841,7 +841,7 @@ internal static class Expression
         // a gated part holding its chords, which the gate chops in time, where it plays at all, a riff's twin with it
         if (carriers.TryGetValue(StrongEffect.Gate, out var gateCarrier))
             foreach (var gated in notes.Keys.Where(x => drawsAs(x) == gateCarrier).ToArray())
-                notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop).Select(x => (x.Start, x.End))],
+                notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop | Hold.DrumSolo).Select(x => (x.Start, x.End))],
                     note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays)));
 
         // the snares, which echo with a comping part's echo, at its delay, the drums' tracks coming after the pitched parts'
