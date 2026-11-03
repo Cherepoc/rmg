@@ -381,8 +381,9 @@ internal static partial class Articulations
             var end = Math.Min(Math.Min(next, phrase), Math.Min(change, silent));
             if (end - note.Position > note.Value.Duration + 1e-9)
                 notes[i] = (note.Value with { Duration = end - note.Position }).ToTimelineItem(note.Position);
-            // the next note struck at the change it waits after, where it is held too and no other change or silence comes first
-            if (nextAt >= 0 && change < next - 1e-9 && change < phrase - 1e-9 && change < silent - 1e-9 && held(notes[nextAt].Value)
+            // the next note struck at the change it waits after, where it is held too and no other change or silence comes first;
+            // but a build's, which picks faster by the quarters of its own bar
+            if (nextAt >= 0 && change < next - 1e-9 && change < phrase - 1e-9 && change < silent - 1e-9 && held(notes[nextAt].Value) && ChoiceOf(notes[nextAt].Value).BuildFrom <= 0
                 && !changes.Any(x => x > change + 1e-9 && x <= next + 1e-9) && heldFrom(change) > next - 1e-9)
             {
                 var moved = notes[nextAt];

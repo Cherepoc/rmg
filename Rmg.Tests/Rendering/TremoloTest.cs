@@ -121,4 +121,76 @@ public sealed class TremoloTest
         foreach (var (a, b) in picked.Zip(picked.Skip(1)))
             await Assert.That(b.Position - a.Position).IsEqualTo(steps[(int)Math.Floor(a.Position + 1e-9)]).Within(1e-9).Because($"at {a.Position}");
     }
+
+    /// <summary>A genre's preset with an articulation's chance at every end, the rest of its own.</summary>
+    private static Genre WithArticulation(string preset, string option)
+    {
+        var genre = GenrePresets.Genre(preset);
+        return genre with
+        {
+            Choices = genre.Choices.SetItem(GenreChoices.Articulation.Name,
+                genre.Choices[GenreChoices.Articulation.Name].SetItem(option, new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))
+        };
+    }
+
+    /// <summary>
+    ///     A build into a louder appearance, every time a part may: its notes only in the last bar of an appearance the song
+    ///     lifts out of into the next, never a calm one's nor the last before the ending, and some in every genre's songs.
+    /// </summary>
+    [Test]
+    [Arguments("postRock")]
+    [Arguments("blackMetal")]
+    public async Task ABuild_PlaysOnlyInTheLastBar_BeforeALouderAppearance(string preset)
+    {
+        var genre = WithArticulation(preset, "tremoloBuild");
+        var built = 0;
+        foreach (var seed in Enumerable.Range(0, 64))
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+            var decisions = SongDecisions.Draw(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), false, CancellationToken.None);
+            foreach (var (_, timeline) in song.Song.Notes!)
+            foreach (var note in timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildFrom > 0))
+            {
+                built++;
+                var because = $"seed {seed} at {note.Position}";
+                var play = song.Map.PlayingAt(note.Position) ?? throw new InvalidOperationException(because);
+                var section = song.Map.Sections[play.Index];
+                await Assert.That(play.IsEnding).IsFalse().Because(because);
+                await Assert.That(note.Position).IsGreaterThanOrEqualTo(section.LastBar - 1e-9).Because(because);
+                await Assert.That(play.Index + 1).IsLessThan(song.Map.Sections.Length).Because(because);
+                await Assert.That(decisions.LiftsInto(play.Index)).IsTrue().Because(because);
+                await Assert.That(decisions.SectionOf(section.SectionId).Form.Kind).IsNotEqualTo(SectionFormKind.Calm).Because(because);
+            }
+        }
+
+        await Assert.That(built).IsGreaterThan(0).Because(preset);
+    }
+
+    /// <summary>
+    ///     A part picks in its appearances of more energy (<see cref="Articulations.TremoloLean" />): the energy of those it picks
+    ///     in above the energy of those it plays plain, on average, over the songs' parts that pick at all; a calibration.
+    /// </summary>
+    [Test]
+    public async Task APart_PicksInItsLouderAppearances()
+    {
+        var differences = new[] { "postRock", "blackMetal" }.SelectMany(preset => TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)));
+            // every appearance's energy, its section's, as the trace records it
+            var bySection = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((SectionEnergyTrace)x.First().Value!).Energy);
+            double[] energies = [..song.Map.Sections.Select(x => bySection[x.SectionId])];
+            return song.Trace.Where(x => x.Point == TracePoints.Tremolo).GroupBy(x => x.Track).Select(track =>
+            {
+                var picked = track.Select(x => (((int Index, double Step))x.Value!).Index).ToHashSet();
+                var plain = Enumerable.Range(0, energies.Length).Where(x => !picked.Contains(x)).ToArray();
+                return plain.Length == 0 ? double.NaN : picked.Average(x => energies[x]) - plain.Average(x => energies[x]);
+            }).Where(x => !double.IsNaN(x)).ToArray();
+        }).SelectMany(x => x)).ToArray();
+
+        var louder = differences.Count(x => x > 0) / (double)Math.Max(1, differences.Length);
+        Console.WriteLine($"{differences.Length} picking parts, {louder:P0} picking in appearances of more energy than their plain ones, by {differences.DefaultIfEmpty(0).Average():F3} on average");
+        await Assert.That(differences.Length).IsGreaterThan(20);
+        // measured over 347 parts: 94%, by 0.866, and 53%, by 0.005, with the lean off (3 November 2026)
+        await Assert.That(louder).IsGreaterThan(0.75);
+    }
 }
