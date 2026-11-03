@@ -265,22 +265,22 @@
         ]
       },
       {
+        "seed": "b",
+        "at": 108.7,
+        "from": 107.3,
+        "listen": [
+          "Rhythm part (Electric Guitar (muted))",
+          "Melody (Electric Guitar (clean))",
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
         "seed": "s",
         "at": 22.3,
         "from": 20.9,
         "listen": [
           "Rhythm part (Electric Guitar (muted))",
           "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "u",
-        "at": 64.4,
-        "from": 62.9,
-        "listen": [
-          "Riff (Electric Guitar (clean))",
-          "Melody (Electric Guitar (clean))",
-          "Chords (Electric Guitar (muted))"
         ]
       },
       {

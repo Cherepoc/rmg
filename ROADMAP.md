@@ -410,6 +410,18 @@ The review's fixes are its plan (`rmg-reviews/2026-10-22/plan/plan.md`). Its pro
 - **Put off:** the game loop (#369), the body replayed from its loop point into the fade as `PlayAt` plays a source:
   two presets, whose fade already replays their last section; taken up should listening ask for the loop.
 
+### From the review of 3 November 2026
+
+The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes and its genres' frames built on
+3 November 2026. Left:
+
+- **A part kept apart from the melody's instrument outright** (#51, `InstrumentRoles.Pick`): where a role's pool weighs
+  the melody's program first, the part takes the pool's next whatever its weight, Surf's chords the muted guitar in
+  every song and Post-rock's the piano in 60%. Their pools given a second clean guitar (3 November 2026: Surf's chords
+  on the jazz guitar in 31 of 64 songs, the organ 19, the muted guitar 14; Post-rock's piano 12 of 64 from 41); the
+  mechanism, a lean down of the melody's program rather than its exclusion, redraws every genre's instruments and is
+  put off until a listening question asks whether two parts on one guitar sound, as both styles play them.
+
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19
