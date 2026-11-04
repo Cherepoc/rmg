@@ -455,6 +455,22 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's state is merged
   from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only where both
   merged maps carry it would miss the very reads it is for; scope would have to be tracked through every merge first.
+- **Kinds that hold a choice declared additive** (#129, #13): `HeldDuration`, `ScaleStep`, `ArticulationIndex`,
+  `ChordApproach`, `ChordArrival`, `ChordVoicingFixed`, `Program` and `SoundsAs` set a value outright but sum where two
+  layers carry them, the class of `HeldDuration`'s fix of 2 November. To be lowest-layer-wins kinds (`LayerValue`), as
+  `DrumStroke` and `ScaleAlterations` are, a deeper layer replacing and two of a depth failing; put off as a migration of
+  its own, every read site of eight kinds and their layers' depths, each kind a commit, songs counted, rather than within
+  a review's fixes.
+- **The parts' instruments planned before the doubling** (#125): the bass under a driven riff decided by the section
+  form's program or the riff's own, as the instruments are planned two stages later, so a riff switched along the song
+  onto or off a driven guitar gets the bass of the instrument it no longer plays. To be the stages' order, `Instrument
+  choices` before `Doubling`, reading the planned program; put off as the order moves every later stage's draws,
+  measured on its own.
+- **The ending's final chord from a solo's notes** (#115): `CreateEnding` and `CreateCadenza` take the final chord from the
+  last section as generated, whose melody notes a pitched solo then replaces within its span alone, so a song ending in a
+  solo builds its last chord from the melody's state. The solo's own ending (1933dfef) takes its soloist's note; left: the
+  other parts' shapes read where the melody stood, to read the solo's chord or the chords part's, should a song ending in
+  a solo be heard to end off its chord.
 - **An imitation under call and response** (#10): a part doubling the melody rests with it, and holds its copy of the
   call's last note, by its copy's own position, which for an imitation, a bar after the melody, lands its rests and its
   held note a bar off. Medieval's, Orchestral's and Chamber's imitate and name no call and response, taking the songs'
