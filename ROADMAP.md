@@ -452,6 +452,39 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   walks: the 14 `!x.IsEnding` filters of stages walking the plays that are sections, which are a walk's choice rather
   than a stretch kept out of, and belong with the walk's guard above.
 
+Its proposals, reviewed as plans on 5 November 2026, each against how the idiom is played and what it would cost:
+
+- **A progression drawn from a template of places** (#80, the foundations reviewer): every progression, the songs'
+  phrase, the blues' twelve bars and a genre's loop, one data form of places drawn by one loop, a named loop then leaned
+  by the strictness, the motions and the mood as drawn chords are. Kept as an experiment, not built: every template so
+  far was heard and kept as played exactly (`rock-loop`, `pop-axis`, `trance-minor-axis`, `surf-andalusian`, 6 to none
+  each), so the case for a loop that drifts is untested, and the migration redraws every section's chords. Its first
+  step, should a template need to vary or the templates pass about a dozen: Pop's axis as places beside the template,
+  asked against it at a middling strictness; until then a loop is a template's data.
+- **Three more templates, data only** (#302 the aeolian climb i–♭VI–♭VII–i, #314 the two-chord loops i–♭VI, i–♭II and
+  I–IV / i–iv, #324 the circle I–vi–ii–V and the fifties I–vi–IV–V): to build, each its genres' as the review names them,
+  measured by `NamedProgressionTest` and asked against the chords drawn, as the four before.
+- **The verse palm-muted, the chorus open** (#276): accepted, an option of `louderForms` ("muted"), a quieter appearance's
+  driven chords and rhythm part chugging muted 8ths, its louder ones open, by the heavy return's own Appear rule; the
+  rock family's and Punk's, Power ballad's and Pop's. To build after the templates.
+- **A beat's gap before the lift** (#284 and #298, one device): accepted, a third `dropKind`, the band resting the bar's
+  last group into the lift, the melody's pickup and the drums' last hit kept, the silent bar's edit over a shorter span;
+  Hip-hop's and Trap's first, Pop's, Rock's, Punk's, Soul's, Country's and Funk's beside the whole bar.
+- **The vamp-out ad lib** (#311): accepted, a chance of the ending that the fade's replay is a solo on the melody's own
+  tune (`IsOwn` false), Disco's, Soul's and Funk's about 60, no more apt wild than middling (CLAUDE.md), its own stream.
+- **The Picardy third** (#333): accepted, a chance of the ending giving a minor song's final chord the parallel major's
+  scale, as a borrowed chord's scale is set; Chamber, Medieval and Orchestral at their plain ends.
+- **Open and closed endings** (#292): accepted, a phrase pair's first cadencing on the fifth and its second home, a chance
+  of the cadence by the phrase's place in its pair, Celtic's, Bluegrass's, Folk's, Medieval's and Jazz's AABA.
+- **The tresillo for the chords and the riff** (#281): accepted, two rows of `Figures.All` (3+3+2 a half bar, 3+3+3+3+4 a
+  bar) for the chords and the riff, House's, Trance's, Synthwave's and Pop's to name.
+- **Call and response beyond the verse** (#317): accepted as an extension of `CallAndResponse`, any section by a genre's
+  lean and the riff calling where no melody plays, bar by bar at the wild end; Psytrance's description promises it.
+- **The echo throw** (#286), **the solo break** (#279), **a calm intro** (#301), **a bowed double stop** (#328) and **the
+  tune handed between instruments by phrase** (#330): accepted, each a genre's option of an existing choice (the echo's
+  sends, `soloStyle`, an `IntroKind` played as its section's calm form, a `LineChords` way, `instrumentSwitches` by
+  phrase), none a stage; taken up after the ones above, in this order, each asked against none once built.
+
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19
