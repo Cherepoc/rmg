@@ -462,8 +462,11 @@ Its proposals, reviewed as plans on 5 November 2026, each against how the idiom 
   step, should a template need to vary or the templates pass about a dozen: Pop's axis as places beside the template,
   asked against it at a middling strictness; until then a loop is a template's data.
 - **Three more templates, data only** (#302 the aeolian climb i–♭VI–♭VII–i, #314 the two-chord loops i–♭VI, i–♭II and
-  I–IV / i–iv, #324 the circle I–vi–ii–V and the fifties I–vi–IV–V): to build, each its genres' as the review names them,
-  measured by `NamedProgressionTest` and asked against the chords drawn, as the four before.
+  I–IV / i–iv, #324 the circle I–vi–ii–V and the fifties I–vi–IV–V): built on 5 November 2026, each its genres' as the
+  review names them, a major fifth now playing where the scale makes it major as well as where it is raised. Over 64
+  songs each (`NamedProgressionTest`): Metal's climb in 7% of its sections, Symphonic's 5%; Trap's i–♭VI 22% and i–♭II
+  4%; Jazz's circle 4%, Soul's 7% and its fifties 2%; Pop's, Punk's, Country's and Ska's fifties 1-3%. Left: each asked
+  against the chords drawn, as the four before; `plagalTwo` named by no preset yet.
 - **The verse palm-muted, the chorus open** (#276): accepted, an option of `louderForms` ("muted"), a quieter appearance's
   driven chords and rhythm part chugging muted 8ths, its louder ones open, by the heavy return's own Appear rule; the
   rock family's and Punk's, Power ballad's and Pop's. To build after the templates.

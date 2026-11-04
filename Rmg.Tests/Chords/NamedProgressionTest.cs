@@ -18,8 +18,10 @@ public sealed class NamedProgressionTest
     /// <summary>The genres that name a template, and the templates each names.</summary>
     private static readonly (string Genre, string[] Templates)[] Named =
     [
-        ("rock", ["rockLoop"]), ("pop", ["axis", "minorAxis"]), ("ballad", ["axis", "minorAxis"]), ("punk", ["axis"]), ("trance", ["minorAxis"]),
-        ("synthwave", ["minorAxis"]), ("surf", ["andalusian"]), ("latin", ["andalusian"]), ("metal", ["andalusian"]), ("dungeon", ["andalusian"])
+        ("rock", ["rockLoop"]), ("pop", ["axis", "minorAxis", "fifties"]), ("ballad", ["axis", "minorAxis", "aeolianClimb", "fifties"]), ("punk", ["axis", "fifties"]),
+        ("trance", ["minorAxis", "aeolianClimb"]), ("synthwave", ["minorAxis"]), ("surf", ["andalusian", "fifties"]), ("latin", ["andalusian"]),
+        ("metal", ["andalusian", "aeolianClimb"]), ("dungeon", ["andalusian"]), ("symphonic", ["aeolianClimb"]), ("trap", ["minorTwo", "phrygianTwo"]),
+        ("jazz", ["circle"]), ("soul", ["fifties", "circle"]), ("country", ["fifties"]), ("ska", ["fifties"])
     ];
 
     /// <summary>
@@ -60,9 +62,9 @@ public sealed class NamedProgressionTest
                     await Assert.That((Above(step, step + 2), Above(step, step + 4))).IsIn((4, 7), (3, 7)).Because($"{because}, its chord on {step}");
                 if (template.MajorFifth)
                 {
-                    // raised, or a passing chord's dominant, major as well
+                    // major as the scale makes it, or raised, or a passing chord's dominant, major as well
                     var fifths = progressions[entry.Section].Select((root, i) => (root, i)).Where(x => (x.root % 7 + 7) % 7 == 4).ToArray();
-                    await Assert.That(fifths.All(x => chordScales[entry.Section][x.i].Kind is ChordScaleKind.Cadence or ChordScaleKind.Applied)).IsTrue().Because($"{because}, its fifths raised");
+                    await Assert.That(Above(4, 6) == 4 || fifths.All(x => chordScales[entry.Section][x.i].Kind is ChordScaleKind.Cadence or ChordScaleKind.Applied)).IsTrue().Because($"{because}, its fifths raised");
                 }
             }
         }

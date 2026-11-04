@@ -83,7 +83,16 @@ internal static class Progressions
         new("rockLoop", "I–♭VII–IV–I, rock's loop", [0, 6, 3, 0], [0, 10, 5, 0], false),
         new("axis", "I–V–vi–IV, pop's axis", [0, 4, 5, 3], [0, 7, 9, 5], false),
         new("minorAxis", "i–♭VI–♭III–♭VII, the axis in minor", [0, 5, 2, 6], [0, 8, 3, 10], false),
-        new("andalusian", "i–♭VII–♭VI–V, the Andalusian cadence", [0, 6, 5, 4], [0, 10, 8, 7], true)
+        new("andalusian", "i–♭VII–♭VI–V, the Andalusian cadence", [0, 6, 5, 4], [0, 10, 8, 7], true),
+        new("aeolianClimb", "i–♭VI–♭VII–i, the climb", [0, 5, 6, 0], [0, 8, 10, 0], false),
+        // a loop of two chords, a section's pattern playing it over and over: the minor's i–♭VI, Phrygian's i–♭II and the
+        // fourth's, I–IV in major and i–iv in minor as the scale makes its third
+        new("minorTwo", "i–♭VI, two chords", [0, 5], [0, 8], false),
+        new("phrygianTwo", "i–♭II, Phrygian's two chords", [0, 1], [0, 1], false),
+        new("plagalTwo", "I–IV or i–iv, two chords", [0, 3], [0, 5], false),
+        // the circle round to the fifth, a standard's A and a doo-wop ballad's, and its sibling through IV, their V major
+        new("circle", "I–vi–ii–V, the circle", [0, 5, 1, 4], [0, 9, 2, 7], true),
+        new("fifties", "I–vi–IV–V, the fifties' progression", [0, 5, 3, 4], [0, 9, 5, 7], true)
     ];
 
     /// <summary>A progression drawn as the songs draw theirs, by its motions and its roots' places, a pool's name for none of the templates.</summary>
@@ -103,8 +112,11 @@ internal static class Progressions
         if (name == Drawn)
             return null;
         var template = Templates.Single(x => x.Name == name);
-        // its fifth major where it names it so, raised as a cadence raises it, every chord else as the scale makes it, never diminished
-        bool Plays(int step) => template.MajorFifth && Mod(step) == 4 ? GetCadenceRaisedStep(scale.Offsets, home, step) is not null : GetQuality(scale.Offsets, home + step) != TriadQuality.Other;
+        // its fifth major where it names it so, as the scale makes it or raised as a cadence raises it, every chord else as
+        // the scale makes it, never diminished
+        bool Plays(int step) => template.MajorFifth && Mod(step) == 4
+            ? GetQuality(scale.Offsets, home + step) == TriadQuality.Major || GetCadenceRaisedStep(scale.Offsets, home, step) is not null
+            : GetQuality(scale.Offsets, home + step) != TriadQuality.Other;
         if (count % template.Steps.Length != 0 || template.Steps.Zip(template.Semitones).Any(x => GetInterval(scale.Offsets, home, home + x.First) != x.Second || !Plays(x.First)))
             return null;
         return [..Enumerable.Range(0, count).Select(i => Normalize(template.Steps[i % template.Steps.Length]))];
