@@ -9,7 +9,7 @@ public sealed class ImitationTest
 {
     /// <summary>
     ///     In a section Chamber's counter-melody imitates, its notes start where the melody's did a bar before, and each on the
-    ///     same step above its chord, an octave below; the songs' own imitate nothing.
+    ///     same step above its chord, an octave below, none in the section's first bar; the songs' own imitate nothing.
     /// </summary>
     [Test]
     public async Task AnImitation_PlaysTheMelodysRhythmABarLater()
@@ -24,6 +24,10 @@ public sealed class ImitationTest
             var span = song.Map.Sections[index];
             var bar = bars * span.Meter.BarDuration;
             var melody = song.Song.Notes![song.Track(TrackRole.Melody)].Where(x => x.Position >= span.Start && x.Position < span.End).Select(x => Math.Round(x.Position, 3)).ToHashSet();
+            // and none in the section's first bars, before its leader's first bar is answered, not the section before's tail
+            await Assert.That(song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.Start + bar - 1e-9
+                                                                                           && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0)).IsEmpty()
+                .Because($"seed {song.Seed}, section {index}");
             foreach (var note in song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start + bar && x.Position < span.End - 1e-9
                                                                                                 && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0))
             {

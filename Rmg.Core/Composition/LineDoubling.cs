@@ -267,10 +267,12 @@ internal static class LineDoubling
                 var walkedInto = events[targetTrack].EventTimeline.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0;
                 bool Doubles(double position) => position >= from - 1e-9 && position < to - 1e-9 && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
                                                  && phrases.Any(p => position >= p.Start - 1e-9 && position < p.End - 1e-9);
-                // in unison the source's alteration as it is, a chromatic riff's passing note too; a harmony a step away on the
-                // scale, off a third its chord leaves out, but a twin's, which keeps its step all the way
+                // the source's notes in the section alone, so that an imitation's first bar rests, as a canon's answer enters a
+                // bar after its leader, rather than playing the section before's last bar; in unison the source's alteration as
+                // it is, a chromatic riff's passing note too; a harmony a step away on the scale, off a third its chord leaves
+                // out, but a twin's, which keeps its step all the way
                 var doubled = events[sourceTrack].EventTimeline
-                    .Where(x => Doubles(x.Position + delay))
+                    .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
                     .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
                         .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
                         .With(CompositionStateKinds.Doubled, (int)source + 1)
