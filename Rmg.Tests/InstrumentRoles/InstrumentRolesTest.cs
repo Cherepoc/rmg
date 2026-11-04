@@ -96,7 +96,7 @@ public sealed class InstrumentRolesTest
     [Test]
     public async Task Pick_WithEveryInstrumentExcluded_ResultsIn_InvalidOperation()
     {
-        var role = new InstrumentRole("Solo", [new RoleInstrument(0, "Piano", 1)]);
+        var role = new InstrumentRole("Solo", [new RoleInstrument(0, "Piano", 1)], VoiceLeadingLayers.Piano);
 
         await Assert.That(() => role.Pick(new GenerationContext(0), 0.5, null, 0)).Throws<InvalidOperationException>();
     }
@@ -108,7 +108,7 @@ public sealed class InstrumentRolesTest
     [Test]
     public async Task Pick_WithAPoolOfNothingElse_SharesTheLastGivensSound_NeverTheFirsts()
     {
-        var role = new InstrumentRole("Riff", [new RoleInstrument(29, "Overdriven Guitar", 1), new RoleInstrument(30, "Distortion Guitar", 1)]);
+        var role = new InstrumentRole("Riff", [new RoleInstrument(29, "Overdriven Guitar", 1), new RoleInstrument(30, "Distortion Guitar", 1)], VoiceLeadingLayers.Piano);
         var context = new GenerationContext(0);
         var picks = Enumerable.Range(0, 64).Select(_ => role.Pick(context, 0.5, x => x.Program is 29 or 30 ? 1 : 0, 29, 30).Program).ToHashSet();
 

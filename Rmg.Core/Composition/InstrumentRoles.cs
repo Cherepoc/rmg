@@ -39,7 +39,7 @@ public sealed class InstrumentRole
     ///     How an instrument the role does not list moves its part, its <see cref="RoleInstrument.Leading" />, where none
     ///     of its family is listed either.
     /// </param>
-    public InstrumentRole(string name, ImmutableArray<RoleInstrument> instruments, double leading = VoiceLeadingLayers.Piano)
+    public InstrumentRole(string name, ImmutableArray<RoleInstrument> instruments, double leading)
     {
         if (instruments.IsDefaultOrEmpty)
             throw new ArgumentException("A role needs instruments.", nameof(instruments));
@@ -149,7 +149,8 @@ internal static class InstrumentRoles
             new(55, "Orchestra Hit", new ByConvention(0, 0.02, 0.2)),
             new(62, "Synth Brass 1", new ByConvention(0, 0.15, 0.3), VoiceLeadingLayers.Sustained),
             new(63, "Synth Brass 2", new ByConvention(0, 0.1, 0.3), VoiceLeadingLayers.Sustained)
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     /// <summary>The sustained sounds that hold chords under the band: strings, a choir, synth pads, an organ.</summary>
@@ -181,7 +182,8 @@ internal static class InstrumentRoles
             new(101, "Goblins (FX 6)", new ByConvention(0, 0, 0.2), VoiceLeadingLayers.Sustained),
             new(102, "Echoes (FX 7)", new ByConvention(0, 0.05, 0.4), VoiceLeadingLayers.Sustained),
             new(103, "Sci-fi (FX 8)", new ByConvention(0, 0, 0.2), VoiceLeadingLayers.Sustained)
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     /// <summary>The instruments that comp beside the chords: guitars most, a clavinet, an electric piano, an organ, a banjo.</summary>
@@ -201,7 +203,8 @@ internal static class InstrumentRoles
             new(105, "Banjo", new ByConvention(0, 0.1, 0.1), VoiceLeadingLayers.Guitar),
             new(3, "Honky-tonk Piano", new ByConvention(0, 0.08, 0.2)),
             new(23, "Tango Accordion", new ByConvention(0, 0.03, 0.15), VoiceLeadingLayers.Sustained)
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     /// <summary>
@@ -226,7 +229,8 @@ internal static class InstrumentRoles
             new(80, "Lead 1 (square)", 0.3),
             new(81, "Lead 2 (sawtooth)", 0.4),
             new(84, "Lead 5 (charang)", 0.2)
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     /// <summary>The instruments that play a riff: guitars, overdriven or clean, a clavinet, synth leads, a baritone sax, brass.</summary>
@@ -248,7 +252,8 @@ internal static class InstrumentRoles
             new(55, "Orchestra Hit", new ByConvention(0, 0.03, 0.2)),
             new(87, "Lead 8 (bass and lead)", new ByConvention(0, 0.05, 0.2)),
             new(114, "Steel Drums", new ByConvention(0, 0.03, 0.2))
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     /// <summary>The instruments that play a line under the melody: strings, horns, reeds, a clean guitar, an organ, a synth.</summary>
@@ -272,7 +277,8 @@ internal static class InstrumentRoles
             new(45, "Pizzicato Strings", new ByConvention(0, 0.1, 0.3)),
             new(62, "Synth Brass 1", new ByConvention(0, 0.1, 0.3)),
             new(85, "Lead 6 (voice)", new ByConvention(0, 0.05, 0.2))
-        ]
+        ],
+        VoiceLeadingLayers.Piano
     );
 
     public static InstrumentRole Melody { get; } = new(
@@ -345,6 +351,7 @@ internal static class InstrumentRoles
             new(43, "Contrabass", 0.3, BassLeadingLayers.Walking),
             new(58, "Tuba", 0.1, BassLeadingLayers.Moderate),
             new(70, "Bassoon", 0.1, BassLeadingLayers.Moderate)
-        ]
+        ],
+        BassLeadingLayers.Moderate
     );
 }
