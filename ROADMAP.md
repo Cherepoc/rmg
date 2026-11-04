@@ -101,7 +101,7 @@ to its next change and a phrase's held last note added their own hold to the end
 the cadenza's last chord then held its bar by the whole band rather than struck as a button, and asked again. The
 twelfth round (2 November 2026) asks it (`film-cadenza`) and three of the named progressions built the same day, each
 against its chords drawn: Pop's axis (`pop-axis`), Trance's axis in minor (`trance-minor-axis`) and Surf's Andalusian
-cadence (`surf-andalusian`).
+cadence (`surf-andalusian`); answered on 5 November 2026, each kept 6 to none, and retired.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -140,7 +140,9 @@ cadence (`surf-andalusian`).
   louder turned: Post-rock's guitars driven at the return (`postrock-heavy-return`, 6 to none) and Cinematic piano's
   held strings bowed in tremolo (`film-bowed`, 5 to none, one the same); and of its eleventh round (2 November 2026),
   Doom tuned down to C (`doom-tuning`), Jazz's walking bass (`jazz-walk`) and Rock's I–♭VII–IV–I (`rock-loop`), each 6
-  to none.
+  to none; and of its twelfth round (5 November 2026), the cadenza, its last chord held (`film-cadenza`), Pop's axis
+  (`pop-axis`), Trance's axis in minor (`trance-minor-axis`) and Surf's Andalusian cadence (`surf-andalusian`), each 6 to
+  none.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -401,7 +403,8 @@ The review's fixes are its plan (`rmg-reviews/2026-10-22/plan/plan.md`). Its pro
   holding the last chord it played for a bar or two, struck once, the drums out, while the melody runs alone over it in
   8ths, a chord's note on the beat and its scale's between, sweeping on an arch of aims to the far edge of its range and
   back, slowing into the band's last chord together, held its bar by every part (2 November 2026, the eleventh round
-  hearing its button's bass cut short under a pad ringing on); its hold a solo (`Hold.Solo`), which the pushes keep out of.
+  hearing its button's bass cut short under a pad ringing on), kept on listening so, 6 to none (`film-cadenza`, 5
+  November 2026); its hold a solo (`Hold.Solo`), which the pushes keep out of.
   A genre's alone: Jazz's, Orchestral's and Chamber's 10-20-30, Film piano's 20-30-40. Over 64 songs that always end so
   (`CadenzaTest`): held 5.7 beats, the runs 11.3 notes, 66% on the chord, 32% of its scale, 66% by step. Left: the held
   chord is the cadence's dominant in 28% of them, the section closing on IV, ii or home in the rest, over which it runs as
@@ -468,7 +471,8 @@ each moved). Put off, each its own plan:
   70-50-40, Latin's 30-25-20, Metal's 20-15-10, Dungeon's 20-20-15). Over 64 songs each, none of them heard before:
   the axis in 18% of Pop's major sections and 14-16% of Punk's, the axis in minor in 9-13% of Trance's and Synthwave's
   minor ones, the Andalusian in 20% of Surf's, 7% of Metal's and Latin's and 2% of Dungeon's, whose harmonic minor and
-  Phrygian it never plays over. Left: Phrygian dominant's own iv–♭III–♭II–I, should Surf or Latin want it.
+  Phrygian it never plays over. Pop's axis, Trance's axis in minor and Surf's Andalusian kept on listening, each 6 to
+  none (5 November 2026). Left: Phrygian dominant's own iv–♭III–♭II–I, should Surf or Latin want it.
 - **A key change's preparation as a genre's choice** (`KeyChange.PrepareChance`, 0.5 for every song): Black metal's
   jumps; put off until its key changes, named without a lift on 19 October, are heard.
 

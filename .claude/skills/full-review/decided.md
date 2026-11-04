@@ -176,3 +176,7 @@ rejected while fixing: the place, what was decided, why.
 - Doom tuned down to C (`tuning`, Doom's 42-33-25) kept on listening, 6 to none (`doom-tuning`, 2 November 2026): not a cut candidate again.
 - Jazz's walking bass (`figure.bass`'s walk) kept on listening, 6 to none (`jazz-walk`, 2 November 2026): not a cut candidate again.
 - Rock's I–♭VII–IV–I (`progression`'s rockLoop) kept on listening, 6 to none (`rock-loop`, 2 November 2026): not a cut candidate again.
+- The cadenza (`ending`'s cadenza, Cinematic piano's 20-30-40), its last chord held its bar by the whole band, kept on listening, 6 to none (`film-cadenza`, 5 November 2026), after its button's uneven last hit was fixed: not a cut candidate again.
+- Pop's axis, I–V–vi–IV (`progression`'s axis, 70-50-30) kept on listening, 6 to none (`pop-axis`, 5 November 2026): not a cut candidate again.
+- Trance's axis in minor, i–♭VI–♭III–♭VII (`progression`'s minorAxis, 50-40-30) kept on listening, 6 to none (`trance-minor-axis`, 5 November 2026): not a cut candidate again.
+- Surf's Andalusian cadence, i–♭VII–♭VI–V (`progression`'s andalusian, 70-50-40) kept on listening, 6 to none (`surf-andalusian`, 5 November 2026): not a cut candidate again.

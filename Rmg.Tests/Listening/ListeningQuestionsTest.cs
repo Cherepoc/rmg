@@ -57,32 +57,7 @@ public sealed class ListeningQuestionsTest
         Func<CorpusSong, double?>? Contrast = null
     );
 
-    private static readonly Question[] Questions =
-    [
-        new("film-cadenza", "A Cinematic piano piece ending with the band holding its last chord while the tune runs alone over it, slowing into a last chord the whole band holds, against its ending as it was: a flourish, or a detour before the end?",
-            "Whether a genre ends now and then on a cadenza (ending's cadenza, Cinematic piano's 20-30-40, Jazz's, Orchestral's and Chamber's 10-20-30), its last chord now held its bar by every part, against the genre's other endings; heard a detour, none.", "filmPiano", [],
-            new() { ["ending"] = new() { ["cadenza"] = 0 } },
-            x => x.Map.Ending.Kind == EndingKind.Cadenza ? x.Map.Ending.Start : null, Places: x => x.Map.Ending.Kind == EndingKind.Cadenza ? [x.Map.Ending.Start] : []),
-        new("pop-axis", "A Pop section looping I–V–vi–IV, against its chords drawn as before: pop's own four chords, or a cliché?",
-            "Whether Pop plays the axis progression (progression's axis, I–V–vi–IV where its scale makes every chord major or minor, 70-50-30), against its chords drawn; heard a cliché, lowered.", "pop", [],
-            new() { ["progression"] = new() { ["axis"] = 0 } },
-            x => Looped(x, "axis").Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Looped(x, "axis").Contains(span)),
-        new("trance-minor-axis", "A Trance section looping i–♭VI–♭III–♭VII, against its chords drawn as before: the anthem's minor loop, or a cliché?",
-            "Whether Trance plays the axis in minor (progression's minorAxis, i–♭VI–♭III–♭VII over a minor section, 50-40-30), against its chords drawn; heard a cliché, lowered.", "trance", [],
-            new() { ["progression"] = new() { ["minorAxis"] = 0 } },
-            x => Looped(x, "minorAxis").Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Looped(x, "minorAxis").Contains(span)),
-        new("surf-andalusian", "A Surf section descending i–♭VII–♭VI–V, its V major every time, against its chords drawn as before: the Andalusian cadence surf wants, or a cliché?",
-            "Whether Surf plays the Andalusian cadence (progression's andalusian, i–♭VII–♭VI–V over a natural minor, its V raised, 70-50-40), against its chords drawn; heard a cliché, lowered.", "surf", [],
-            new() { ["progression"] = new() { ["andalusian"] = 0 } },
-            x => Looped(x, "andalusian").Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Looped(x, "andalusian").Contains(span))
-    ];
-
-    /// <summary>The sections that play the named progression (<see cref="TracePoints.NamedProgression" />), in order.</summary>
-    private static SectionSpan[] Looped(CorpusSong song, string name)
-    {
-        var named = song.Trace.Where(x => x.Point == TracePoints.NamedProgression && (string?)x.Value == name).Select(x => x.Section).ToHashSet();
-        return [..song.Map.Sections.Where(x => named.Contains(x.SectionId))];
-    }
+    private static readonly Question[] Questions = [];
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()
