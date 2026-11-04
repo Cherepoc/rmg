@@ -82,14 +82,33 @@ public readonly record struct ByConvention(double Plain, double Tuned, double Wi
         if (lean is null)
             return Weigh(options, conventionality);
 
-        static double Times(double own, double pool, double songs) => songs > 0 ? own * pool / songs : pool;
-        var kept = options.Select(x => (x.Option, x.Weight, Lean: lean(x.Option))).Where(x => x.Lean is not null)
-            .Select(x => (x.Option, new ByConvention(Times(x.Weight.Plain, x.Lean!.Value.Pool.Plain, x.Lean.Value.Songs.Plain),
-                Times(x.Weight.Tuned, x.Lean.Value.Pool.Tuned, x.Lean.Value.Songs.Tuned), Times(x.Weight.Wild, x.Lean.Value.Pool.Wild, x.Lean.Value.Songs.Wild))))
-            .ToArray();
+        var kept = Leaned(options, lean);
         if (kept.Length == 0)
             throw new InvalidOperationException("The pool keeps none of the options.");
         return Weigh(Filled(kept), conventionality);
+    }
+
+    /// <summary>
+    ///     Whether a pool's lean leaves any of the options a weight at some end (<see cref="Lean{T}" />), so that a pick of them
+    ///     has one to play; a choice whose options are a role's own, such as a home chord's levels, asks it first and plays
+    ///     something else where it does not.
+    /// </summary>
+    public static bool Leans<T>(IEnumerable<(T Option, ByConvention Weight)> options, Func<T, (ByConvention Pool, ByConvention Songs)?> lean) =>
+        Leaned(options, lean).Any(x => IsWeighed(x.Weight));
+
+    /// <summary>Whether a pool, such as a genre's, weighs any of the options at some end, such as the vibratos an instrument can play.</summary>
+    public static bool Weighs<T>(IEnumerable<T> options, Func<T, ByConvention?> pool) => options.Any(x => pool(x) is { } weight && IsWeighed(weight));
+
+    private static bool IsWeighed(ByConvention weight) => weight.Plain > 0 || weight.Tuned > 0 || weight.Wild > 0;
+
+    // every end's own weight times the pool's over the songs' there, the pool's alone where the songs' is 0, an option it leaves out dropped
+    private static (T Option, ByConvention Weight)[] Leaned<T>(IEnumerable<(T Option, ByConvention Weight)> options, Func<T, (ByConvention Pool, ByConvention Songs)?> lean)
+    {
+        static double Times(double own, double pool, double songs) => songs > 0 ? own * pool / songs : pool;
+        return options.Select(x => (x.Option, x.Weight, Lean: lean(x.Option))).Where(x => x.Lean is not null)
+            .Select(x => (x.Option, new ByConvention(Times(x.Weight.Plain, x.Lean!.Value.Pool.Plain, x.Lean.Value.Songs.Plain),
+                Times(x.Weight.Tuned, x.Lean.Value.Pool.Tuned, x.Lean.Value.Songs.Tuned), Times(x.Weight.Wild, x.Lean.Value.Pool.Wild, x.Lean.Value.Songs.Wild))))
+            .ToArray();
     }
 
     /// <summary>
@@ -108,6 +127,10 @@ public readonly record struct ByConvention(double Plain, double Tuned, double Wi
     /// </summary>
     public static ImmutableArray<Weighted<T>> WeighFilled<T>(IEnumerable<(T Option, ByConvention Weight)> options, double conventionality) =>
         Weigh(Filled([..options]), conventionality);
+
+    /// <summary>A pool's options with an end where none weighs filled as a pick fills it (<see cref="Filled{T}" />), such as before it is blended with another.</summary>
+    public static ImmutableDictionary<TKey, ByConvention> Filled<TKey>(ImmutableDictionary<TKey, ByConvention> pool) where TKey : notnull =>
+        Filled(pool.Select(x => (x.Key, x.Value)).ToArray()).ToImmutableDictionary(x => x.Option, x => x.Weight);
 
     /// <summary>The chance at a conventionality, or a pool's, such as a genre's, in place of it; none for the chance as it is.</summary>
     public double At(double conventionality, ByConvention? pool) => (pool ?? this).At(conventionality);

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Probabilities;
 using Rmg.Core.Rendering;
 using Rmg.Core.Songs;
 
@@ -304,6 +305,35 @@ public sealed class ExpressionTest
         Console.WriteLine($"  kinds, sound 1 given: {KindShares(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Kinds(TestCorpus.Get(seed, Sound(1)))).SelectMany(x => x).ToArray())}");
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     A genre whose vibratos are the broad alone leaves a ringing part, such as the bass, none it suits: it sings a narrow
+    ///     one it can in its place, never a wide one, where the genre's widths had thrown.
+    /// </summary>
+    [Test]
+    public async Task AGenreOfTheBroadVibratoAlone_LeavesARingingPartANarrowOneItCan()
+    {
+        var genre = Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, ByConvention>> { ["vibratoWidth"] = new Dictionary<string, ByConvention> { ["broad"] = new(1, 1, 1) } }, out _)!;
+        var broad = Expression.Vibratos.Single(x => Expression.NameOf(x.Width) == "broad").Width;
+        var (ringing, sung) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Sound, 1))))))
+        foreach (var (track, notes) in song.Song.Notes!)
+        foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Vibrato) > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Pinch) == 0))
+        {
+            var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[track]).InstrumentCode);
+            await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.WideVibrato)).IsEqualTo(0).Because($"seed {song.Seed}, track {track}");
+            if (!Expression.Suits(broad, program))
+            {
+                ringing++;
+                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Vibrato)).IsLessThan(broad.Cents).Because($"seed {song.Seed}, track {track}");
+            }
+
+            sung++;
+        }
+
+        Console.WriteLine($"notes with a vibrato: {sung}, on an instrument the broad does not suit: {ringing}");
+        await Assert.That(ringing).IsGreaterThan(0);
     }
 
     [Test]

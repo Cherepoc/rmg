@@ -356,6 +356,19 @@ internal static class Expression
     /// <summary>The narrow vibrato a note plays in place of a wide one it cannot, a note off the scale or an instrument it does not suit: broad on a sound that sustains, medium on one that rings.</summary>
     private static Vibrato NarrowFor(int program) => Vibratos.Select(x => x.Width).Last(x => x.Steps == 0 && Suits(x, program));
 
+    /// <summary>
+    ///     A vibrato among those an instrument suits, within a genre's widths, leaned to the wider by a part's strength and
+    ///     its section's energy; the narrow one it plays in place of a wide one (<see cref="NarrowFor" />) where the genre's
+    ///     widths are none it suits, such as a bass in a genre of the wide alone.
+    /// </summary>
+    private static Vibrato PickVibrato(IGenerationContext context, Tilt lean, double conventionality, int program, Func<Vibrato, ByConvention?>? widths)
+    {
+        var suited = Vibratos.Where(x => Suits(x.Width, program)).ToArray();
+        return widths is not null && !ByConvention.Weighs(suited.Select(x => x.Width), widths)
+            ? NarrowFor(program)
+            : context.Pick(lean.Weigh(ByConvention.Weigh(suited, conventionality, widths), Lean));
+    }
+
     /// <summary>Whether a width suits an instrument: a wide one an electric guitar's or a synth lead's, and one needing a sound that sustains any but one that rings.</summary>
     public static bool Suits(Vibrato width, int program) =>
         (width.Steps == 0 || InstrumentTraits.Has(program, InstrumentTrait.VibratesWide)) && (!width.NeedsSustain || !InstrumentTraits.Rings(program));
@@ -791,7 +804,7 @@ internal static class Expression
                 {
                     var context = streams(span.SectionId, track);
                     var lean = new Tilt(Tilt.Of(StrengthOdds, strength).LogOdds + SectionEnergy.Tilt(energies[index], SizeCoupling).LogOdds);
-                    var vibrato = context.Pick(lean.Weigh(ByConvention.Weigh(Vibratos.Where(v => Suits(v.Width, program)), sound[index], widths), Lean));
+                    var vibrato = PickVibrato(context, lean, sound[index], program, widths);
                     return new SectionExpression(vibrato, context.GenerateSeed());
                 })
             ];
@@ -981,7 +994,7 @@ internal static class Expression
                     var glideLean = glides ? Tilt.Of(GlideOdds, (Math.Abs(from) >= GlideLeap ? 1 : 0) + (ends ? 1 : 0)) : new Tilt(0);
                     var slidesNow = drawing.TestProbability(soloist is null ? glideLean.Chance(slideRate, 1) : new Tilt(intensity.LogOdds + Tilt.Of(StrengthOdds, soloist.SlideLean - Soloist.ExpressionLean).LogOdds).Chance(SlideRate.At(songSound), 1));
                     // and its vibrato, a note at a time, the wide likelier the more intense
-                    var noteVibrato = soloist is null ? vibrato : drawing.Pick(soloLean.Weigh(ByConvention.Weigh(Vibratos.Where(x => Suits(x.Width, program)), u, widths), Lean));
+                    var noteVibrato = soloist is null ? vibrato : PickVibrato(drawing, soloLean, u, program, widths);
                     // how fast it bends or slides, quickly, a soloist the quicker the more intense, or slowly, in time
                     var slow = drawing.TestProbability(SlowBendChance.At(u, genre.Chance(GenreChoices.BendTiming, "slow")));
                     // in whole milliseconds, as the note keeps it

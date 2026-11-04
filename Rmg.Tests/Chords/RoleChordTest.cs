@@ -26,6 +26,30 @@ public sealed class RoleChordTest
         await Assert.That(levels.Max()).IsLessThanOrEqualTo(1);
     }
 
+    /// <summary>
+    ///     A genre whose shapes the home's levels lean none of, of level 2 alone, or beside a strange one named only at the
+    ///     plain end, where the home plays no strange level, plays a home of its shapes, where the home had thrown.
+    /// </summary>
+    [Test]
+    public async Task AGenreWhoseShapesTheHomeLeansNoneOf_PlaysItsShapesAtHome_HoweverPlainOrWild()
+    {
+        Dictionary<string, ByConvention>[] pools =
+        [
+            new() { ["ninth"] = new(1, 1, 1), ["shell"] = new(1, 1, 1), ["sevenSus4"] = new(1, 1, 1) },
+            new() { ["ninth"] = new(1, 1, 1), ["eleventh"] = new(1, 0, 0) }
+        ];
+        var context = new GenerationContext(1);
+        foreach (var pool in pools)
+        {
+            var genre = Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, ByConvention>> { ["chordShape"] = pool }, out _)!;
+            foreach (var chords in new[] { 0, 0.5, 1 })
+            {
+                var names = Enumerable.Range(0, 500).Select(_ => GenreChoices.Name(new HarmonicUnconventionality(chords, genre).GenerateHomeChord(context).Shape.Name)).ToHashSet();
+                await Assert.That(names.All(pool.ContainsKey)).IsTrue().Because($"chords {chords}: {string.Join(", ", names)}");
+            }
+        }
+    }
+
     [Test]
     public async Task TheWildestHomeChords_AreStrange()
     {

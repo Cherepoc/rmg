@@ -208,9 +208,10 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
             // a pool the darkness leans, past the genre's span, blended with the songs' own options that lean to the side
             // it passed, so that past its darkest a genre grows no brighter, where their own amounts are the songs' draw, as the
             // scales' are and the chord shapes', drawn by their levels first, are not; each pool's weights a share of its own
-            // at every end
+            // at every end, an end the genre leaves empty playing the nearer end's first, as a pick of it would, so that a
+            // step past the span reaches the songs' options a step and does not hand them that end
             else if (choice.Kind == GenreChoiceKind.Pool && asSongs && past > 0 && choice.Options.Any(x => lean(x.Name).Darkness != 0))
-                options = Blended(options, choice.Options.Where(x => Math.Sign(lean(x.Name).Darkness) == side).ToImmutableDictionary(x => x.Name, x => x.Own), past);
+                options = Blended(ByConvention.Filled(options), choice.Options.Where(x => Math.Sign(lean(x.Name).Darkness) == side).ToImmutableDictionary(x => x.Name, x => x.Own), past);
 
             ByConvention Each(ByConvention value, Func<double, double> at) => new(at(value.Plain), at(value.Tuned), at(value.Wild));
             options = choice.Kind switch

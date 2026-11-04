@@ -41,6 +41,25 @@ public sealed class MoodLeansTest
     }
 
     /// <summary>
+    ///     A genre's pool that leaves an end empty, which a pick fills from the nearer end, keeps that end its own a step past
+    ///     its span, the songs' scales reaching it only a step, where the blend had handed them the whole end.
+    /// </summary>
+    [Test]
+    public async Task AStepPastAGenresSpan_LeavesAnEndItLeftEmpty_ItsOwn()
+    {
+        var genre = Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, Rmg.Core.Probabilities.ByConvention>>
+        {
+            ["scale"] = new Dictionary<string, Rmg.Core.Probabilities.ByConvention> { ["dorian"] = new(0, 1, 1) },
+            ["darkness"] = new Dictionary<string, Rmg.Core.Probabilities.ByConvention> { ["from"] = new(0.3, 0.3, 0.3), ["to"] = new(0.6, 0.6, 0.6) }
+        }, out var error);
+        await Assert.That(genre).IsNotNull().Because(error ?? "");
+        var plain = genre!.AtMood(new Mood(Mood.OfAmount(0.62), 0), 0).Choices[GenreChoices.Scale.Name];
+        var total = plain.Sum(x => x.Value.Plain);
+        Console.WriteLine($"Dorian's share of the plain end: {plain["dorian"].Plain / total:P1}");
+        await Assert.That(plain["dorian"].Plain / total).IsGreaterThan(0.9);
+    }
+
+    /// <summary>
     ///     A mood past a dark genre's span on its bright side reaches the songs' brighter scales, whatever the mood's sign: a
     ///     darkness above 0 but brighter than the span, and the middle mood, (0, 0), which the page's middle step gives.
     /// </summary>

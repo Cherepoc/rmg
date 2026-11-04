@@ -174,7 +174,10 @@ internal static class ChordShapes
         if (pool is null)
             return Pick(context, context.Pick(ByConvention.Weigh(levels.Select(x => (x.Level, x.Weight)), unconventionality)), mood);
 
-        var shapes = levels.SelectMany(x => Shares(OfLevel(x.Level), x.Weight));
+        var shapes = levels.SelectMany(x => Shares(OfLevel(x.Level), x.Weight)).ToArray();
+        // a role's own levels the pool leans none of, such as a home among a pool of level 2 alone, drawn as a chord of it
+        if (isOwn && !ByConvention.Leans(shapes, pool.Lean))
+            return Pick(context, Levels, unconventionality, pool, isOwn: false, mood);
         return context.Pick(isOwn ? ByConvention.Lean(shapes, unconventionality, pool.Lean) : ByConvention.Weigh(shapes, unconventionality, pool.Middle));
     }
 
