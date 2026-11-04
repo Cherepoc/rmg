@@ -101,6 +101,9 @@ internal static class DrumMarks
         var often = Tilt.Of(GenreOdds, song.Genre.Shift(GenreChoices.Marks, "often"));
         var swells = Tilt.Of(GenreOdds, song.Genre.Shift(GenreChoices.Marks, "swells"));
         var marks = marking.ToDictionary(x => x, _ => new List<TimelineItem<RealizedNote>>());
+        // the strikes, and the swells' stretches, a swell's beats either side of its place, which no strike on its drum plays in
+        var strikes = new List<(int Drum, TimelineItem<RealizedNote> Note)>();
+        var swollen = new List<(int Drum, double From, double To)>();
         // every stretch the song plays as a section, an intro's window and the ending as their sections, each from its
         // section's sequences, so that it marks as its section does; a cadenza's ending from its last chord, the melody
         // running alone over the band's hold before it, the drums out
@@ -133,12 +136,13 @@ internal static class DrumMarks
                 if (hits && plays && strength == 0 && swell && at >= SwellBeats)
                 {
                     marks[drum].AddRange(Roll(Typical(drum, span), at, SwellBeats, SwellBeats, swellRate));
+                    swollen.Add((drum, at - SwellBeats, at + SwellBeats));
                     swelled = Math.Abs(at - span.Start) < 1e-9 ? drum : swelled;
                 }
                 else if (hits && plays)
                 {
                     var note = Typical(drum, span);
-                    marks[drum].Add(note.WithVelocity(Render.ScaleLoudness(note.Velocity, loudness)).ToTimelineItem(at));
+                    strikes.Add((drum, note.WithVelocity(Render.ScaleLoudness(note.Velocity, loudness)).ToTimelineItem(at)));
                 }
             }
 
@@ -147,6 +151,9 @@ internal static class DrumMarks
             if (rolls && plays && span.Start >= 1 && swelled != roller)
                 marks[roller].AddRange(Roll(Typical(roller, span), span.Start, 1, 0, rate));
         }
+
+        foreach (var (drum, strike) in strikes.Where(x => !swollen.Any(s => s.Drum == x.Drum && x.Note.Position > s.From - 1e-9 && x.Note.Position < s.To - 1e-9)))
+            marks[drum].Add(strike);
 
         // none in a part the form stops, a stop ending's silence, which a swell into it rolls up to, nor in a cadenza's hold,
         // the drums out while the melody runs alone, a swell into its last chord struck on it alone

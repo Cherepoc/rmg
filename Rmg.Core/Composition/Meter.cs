@@ -240,15 +240,13 @@ public sealed record Meter(ImmutableArray<int> Groups)
     private StrongBox<ImmutableArray<double>>? _backbeats;
 
     /// <summary>
-    ///     Where the bar's backbeat strikes in a time feel (<see cref="GeneratedSection.TimeFeel" />): its own in the song's
-    ///     time, once mid-bar in half time, 4/4's 3, and in double time twice as often, its backbeats pressed into each half.
+    ///     Where the bar's backbeat strikes in a time feel (<see cref="GeneratedSection.TimeFeel" />), as its own is found, half
+    ///     its cycle late, the cycle stretched or pressed by the feel's power of two, as the snare's own half or double time
+    ///     strikes: 4/4's 3 in half time, its 8ths' 2 and 4 of each half in double time.
     /// </summary>
-    public ImmutableArray<double> BackbeatsIn(int timeFeel) => timeFeel switch
-    {
-        0 => Backbeats,
-        > 0 => [BarDuration / 2],
-        < 0 => [..Backbeats.Select(x => x / 2).SelectMany(x => new[] { x, x + BarDuration / 2 })]
-    };
+    public ImmutableArray<double> BackbeatsIn(int timeFeel) => timeFeel == 0
+        ? Backbeats
+        : [..Probabilities.DyadicRankTimeline.GenerateSlots(BarDuration, GetCycles(2 * Math.Pow(2, timeFeel), Math.Pow(2, timeFeel)), 0).Select(x => x.Position)];
 
     /// <summary>How long a level's nodes most often are, in 16ths, the longer where two lengths are as common.</summary>
     private int ModeLength(int level) =>

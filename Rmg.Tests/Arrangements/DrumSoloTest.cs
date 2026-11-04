@@ -212,7 +212,9 @@ public sealed class DrumSoloTest
                 caught++;
                 var because = $"seed {song.Seed}, the hit at {at}";
                 await Assert.That(StrikesAt(kick, at) && StrikesAt(cymbal, at)).IsTrue().Because(because);
-                await Assert.That(song.Song.Notes!.Where(x => hands.Contains(x.Key)).SelectMany(x => x.Value).Any(x => Math.Abs(x.Position - at) < 0.25 - 1e-6)).IsFalse().Because(because);
+                // the hands clear of it within the solo, the section before's fill into its first hit kept
+                await Assert.That(song.Song.Notes!.Where(x => hands.Contains(x.Key)).SelectMany(x => x.Value)
+                    .Any(x => Math.Abs(x.Position - at) < 0.25 - 1e-6 && x.Position >= span.Start - 1e-9)).IsFalse().Because(because);
             }
         }
 

@@ -159,4 +159,19 @@ public sealed class MeterTreeTest
         await Assert.That(Meter.TwelveEight.PulseSixteenths).IsEqualTo(6);
         await Assert.That(Meter.FourFour.Backbeats).IsEquivalentTo([1.0, 3.0], CollectionOrdering.Matching);
     }
+
+    /// <summary>
+    ///     A time feel's backbeat found as the bar's own is, its cycle stretched or pressed: 4/4's 3 in half time and its 8ths'
+    ///     2 and 4 of each half in double time, as before, and a bar of 7/8 by its own groups rather than at its middle.
+    /// </summary>
+    [Test]
+    public async Task ATimeFeelsBackbeat_IsTheBarsCycleStretchedOrPressed()
+    {
+        await Assert.That(Meter.FourFour.BackbeatsIn(1)).IsEquivalentTo([2.0], CollectionOrdering.Matching);
+        await Assert.That(Meter.FourFour.BackbeatsIn(-1)).IsEquivalentTo([0.5, 1.5, 2.5, 3.5], CollectionOrdering.Matching);
+        await Assert.That(Meter.FourFour.BackbeatsIn(0)).IsEquivalentTo(Meter.FourFour.Backbeats, CollectionOrdering.Matching);
+        var seven = new Meter([4, 4, 6]);
+        Console.WriteLine($"7/8 in half time: {string.Join(", ", seven.BackbeatsIn(1))}, in double: {string.Join(", ", seven.BackbeatsIn(-1))}");
+        await Assert.That(seven.BackbeatsIn(1).All(x => x > 0 && x < seven.BarDuration)).IsTrue();
+    }
 }

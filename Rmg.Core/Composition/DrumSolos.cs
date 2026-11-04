@@ -724,7 +724,8 @@ internal static class DrumSolos
                 {
                     var level = playing.FirstOrDefault(x => at >= x.Start - 1e-9 && at < x.End - 1e-9)?.Intensity ?? 0;
                     foreach (var track in tracks.Where(x => !feetTracks.Contains(x) && x != kick?.Track))
-                        edits.Leave(track, at - HitClearance, at + HitClearance);
+                        // but never before the solo, whose section before's fill runs into it
+                        edits.Leave(track, Math.Max(whole.Start, at - HitClearance), at + HitClearance);
                     foreach (var sound in new[] { kick, crash }.OfType<RunSound>())
                     {
                         edits.Leave(sound.Track, at, at + 1e-6);

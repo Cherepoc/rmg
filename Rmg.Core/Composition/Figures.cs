@@ -424,8 +424,8 @@ internal static class Figures
 
     /// <summary>
     ///     A heavy figure's backbeat: the snare under it struck on its head, never its cross-stick, as a thrash or a
-    ///     breakdown's drummer hits it; and from a section's second phrase on, a bar the snare would leave empty under it
-    ///     given its backbeat, the meter's (2 and 4 in four), so that a double kick runs a phrase at most without one,
+    ///     breakdown's drummer hits it; and from a section's second phrase on, a bar the snares would leave empty under it
+    ///     given its backbeat on the snare's head, the meter's (2 and 4 in four), so that a double kick runs a phrase at most without one,
     ///     as a drummer brings the snare in, where the section's kit plays none too; only in a bar the other drums play,
     ///     never where the drums rest, as while a part opens the song alone or the drums come in late.
     /// </summary>
@@ -439,6 +439,10 @@ internal static class Figures
         // the other drums, which play where the drums do
         var others = draft.Timeline.TrackTimelineMap.Keys.Where(x => song.Tracks.Definitions[x].Role == TrackRole.Drum && !snares.Contains(x)).ToArray();
         bool DrumsPlay(double start, double end) => others.Any(t => draft.Timeline.TrackTimelineMap[t].EventTimeline.Any(x => x.IsWithin(start, end)));
+        // the backbeat added on one snare's head, the first the song plays, where no drum of the snare's group strikes in the
+        // bar, a clap's beside it neither doubling it nor taking one of its own
+        bool SnaresPlay(double start, double end) => snares.Any(t => draft.Timeline.TrackTimelineMap[t].EventTimeline.Any(x => x.IsWithin(start, end)));
+        var adding = DrumGroups.SnareHeads.FirstOrDefault(t => draft.Timeline.TrackTimelineMap.TryGetValue(t, out var head) && head.EventTimeline.Count > 0, -1);
         // and never in a part the form stops
         var holds = draft.Holds(song);
 
@@ -448,9 +452,9 @@ internal static class Figures
             {
                 var head = DrumStrokes.At(StateDepths.Note, 0);
                 var played = notes.Select(x => spans.Any(s => x.IsWithin(s.Start, s.End)) ? x.Value.MergeWith(head).ToTimelineItem(x.Position) : x).ToList();
-                // a snare the song never plays, which has no note to add
-                if (played.Count == 0)
-                    return notes;
+                // a snare the song never plays, which has no note to add, and the group's others, which add none
+                if (played.Count == 0 || track != adding)
+                    return EventTimeline.Create(notes.Duration, played);
                 foreach (var span in spans)
                 {
                     // the section's own snare note, its state, which a backbeat added plays, or the nearest the snare plays in the
@@ -459,7 +463,7 @@ internal static class Figures
                     for (var bar = span.Meter.PhraseBars; bar < span.BarCount; bar++)
                     {
                         var (start, end) = span.Bar(bar);
-                        if (played.Any(x => x.IsWithin(start, end)) || !DrumsPlay(start, end))
+                        if (SnaresPlay(start, end) || !DrumsPlay(start, end))
                             continue;
                         played.AddRange(span.Meter.BackbeatsIn(song.SectionOf(span.SectionId).TimeFeel).Select(x => start + x)
                             .Where(x => x < end - 1e-9 && !holds.At(Hold.Cut, x, track)).Select(x => own.MergeWith(head).ToTimelineItem(x)));

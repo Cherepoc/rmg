@@ -103,7 +103,8 @@ internal static class StopTime
 
     /// <summary>
     ///     Where the band strikes ensemble hits: a section's last bar before a louder section, its start, end and bar, but
-    ///     where a drop silences or filters it, stop time plays it, a solo plays or the song ends; a section's decision, from
+    ///     where a drop silences or filters it, stop time plays it, a solo plays, an intro brings the band in over it or the
+    ///     song ends; a section's decision, from
     ///     a sequence of its own, drawn for every section.
     /// </summary>
     internal static (double Start, double End, double BarDuration)[] HitBars(SongDecisions song)
@@ -113,10 +114,13 @@ internal static class StopTime
         var hits = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.EnsembleHits, id)
             .TestProbability(HitsChance.At(song.SectionOf(id).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops);
         var sections = song.Form.Map.Sections;
+        // nor the first section where an intro brings the band in part by part over it, as stop time leaves it
+        var intro = song.Form.Map.Intro;
+        var built = intro.Kind == IntroKind.Entries && !intro.Window.IsBefore ? 0 : -1;
         return
         [
             ..sections.Select((x, i) => (Span: x, Index: i))
-                .Where(x => x.Index + 1 < sections.Length && hits[x.Span.SectionId] && !song.Solos.ContainsKey(x.Index)
+                .Where(x => x.Index + 1 < sections.Length && hits[x.Span.SectionId] && !song.Solos.ContainsKey(x.Index) && x.Index != built
                             && song.LiftsInto(x.Index)
                             && !song.Form.Drops.Any(d => Math.Abs(d - sections[x.Index + 1].Start) < 1e-9))
                 .Select(x => (Bar: x.Span.Bar(x.Span.BarCount - 1), x.Span.Meter.BarDuration))

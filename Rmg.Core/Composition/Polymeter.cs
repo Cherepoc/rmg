@@ -174,8 +174,9 @@ internal static class Polymeter
                 parts = [..parts, TrackRole.Chords];
             var runsOn = context.TestProbability(RunsOnChance.At(unconventionality));
             var grows = context.TestProbability(GrowChance.At(unconventionality)) && cells.Length == 1;
-            // but a part the song pins, which keeps its figure, drawn for all the same so that the draws are as many
-            parts = [..parts.Where(x => GenreRhythm.PartOf(x) is not { } part || !pinned.Contains(part))];
+            // but a part the song pins, which keeps its figure, and one it leaves out, the bass where neither riff nor bass
+            // plays, drawn for all the same so that the draws are as many; none where no part plays the cycle
+            parts = [..parts.Where(x => !absent.Contains(x) && (GenreRhythm.PartOf(x) is not { } part || !pinned.Contains(part)))];
             if (parts.IsEmpty)
                 continue;
             var cycleKick = kick && !pinned.Contains(RhythmPart.Ground);
