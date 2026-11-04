@@ -158,6 +158,9 @@ internal sealed record Soloist(
     /// </summary>
     public static ByConvention ChordRates { get; } = new(0.25, 0.3, 0.35);
 
+    /// <summary>How far a soloist's own rate of stacking strays from its facet's, as odds, half or twice as likely at most.</summary>
+    public const double ChordSpreadOdds = 2;
+
     /// <summary>How many notes a soloist's stacked notes have, its own and the chord's under it: two or three the plainest, four the wilder.</summary>
     public static ImmutableArray<(int Voices, ByConvention Weight)> VoiceOptions { get; } =
     [
@@ -316,7 +319,8 @@ internal sealed record Soloist(
         var stamina = Math.Pow(2, StaminaPowers.At(melody) + StaminaSpread.At(melody) * Generators.SplineValue()(context));
         var phraseBars = Favourites(context, PhraseBarOptions, melody);
         var chordDraw = context.GenerateDouble();
-        var chordRate = InstrumentRoles.PlaysChords(program) ? ChordRates.At(melody) * (0.5 + chordDraw) : 0;
+        // its own rate about its facet's, spread in its odds, as a chance is
+        var chordRate = InstrumentRoles.PlaysChords(program) ? Tilt.Of(ChordSpreadOdds, 2 * chordDraw - 1).Chance(ChordRates.At(melody), 1) : 0;
         var voices = context.Pick(ByConvention.Weigh(VoiceOptions, melody));
         var planes = context.TestProbability(PlaneChance.At(melody));
         var octaves = context.TestProbability(OctaveChance.At(melody));
