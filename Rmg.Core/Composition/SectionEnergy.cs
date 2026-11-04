@@ -56,8 +56,11 @@ internal static class SectionEnergy
     /// <summary>How far the fiercest song's intensity moves every section's energy, and the calmest's the other way: a section's own step.</summary>
     public const double MoodStep = Section;
 
-    /// <summary>The chance a song's energy follows its intensity: every plain song's, and half the wildest, whose loud sections may be sparse.</summary>
-    public static ByConvention MoodChance { get; } = new(1, 1, 0.5);
+    /// <summary>
+    ///     The chance a song's energy follows its intensity, a conventional thing: every plain and every middling song's,
+    ///     falling to none at the wildest, whose fierce song may play its sections quiet and its calm one loud.
+    /// </summary>
+    public static ByConvention MoodChance { get; } = new(1, 1, 0);
 
     /// <summary>
     ///     The song's intensity as a layer of its energy, every section's moved by it (<see cref="MoodStep" />), where the song
