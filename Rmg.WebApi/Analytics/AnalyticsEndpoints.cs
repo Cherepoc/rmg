@@ -10,7 +10,7 @@ public static class AnalyticsEndpoints
     public const int DetailLength = 40;
 
     /// <summary>
-    ///     How many visitors' worth of events one network writes in a day at most, an IPv4 address or an IPv6 /64, so that
+    ///     How many visitors' worth of events one network writes in a day at most, an IPv4 address or an IPv6 /48, so that
     ///     a client changing its user agent or its address within its network cannot spend the day's cap for everyone; its
     ///     ratings and verdicts counted apart from what its pages tell by themselves, as a visitor's are, so that an office's
     ///     or a carrier's many listeners behind one address never lose what they tell on purpose to their pages' telemetry.
@@ -82,14 +82,20 @@ public static class AnalyticsEndpoints
     /// </summary>
     public sealed class NetworkCount
     {
+        /// <summary>
+        ///     The IPv6 network a day's share is counted by, wider than the /64 a home is given (<see cref="Songs.SongQueue.ClientOf" />),
+        ///     as anyone can be routed a /48 of 65,536 of them, and with them would spend the day's whole cap.
+        /// </summary>
+        public const int IPv6Prefix = 48;
+
         private readonly Dictionary<(string, bool), int> _counts = [];
         private string _day = "";
 
         /// <summary>Whether a network may write one more event today, counting it if it may.</summary>
         public bool Admit(string day, System.Net.IPAddress? address, bool deliberate, int most)
         {
-            // a network as the song queue tells a client, an IPv6 home's whole /64 one
-            var network = Songs.SongQueue.ClientOf(address);
+            // a network an IPv4 address, or an IPv6 /48 whichever of its /64s it writes from
+            var network = Songs.SongQueue.NetworkOf(address, IPv6Prefix);
             lock (_counts)
             {
                 if (_day != day)

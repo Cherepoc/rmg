@@ -51,6 +51,29 @@ public sealed class AdminTest(Site site)
         await waiting;
     }
 
+    /// <summary>A network's wrong guesses hold its own turn only, so that one guessing cannot keep the operator out from another.</summary>
+    [Test]
+    public async Task AWrongGuess_HoldsItsNetworksTurn_NotAnothers()
+    {
+        using var client = new HttpClient { BaseAddress = site.Address };
+        // the networks told by the address the loopback proxy forwards, which the server believes
+        HttpRequestMessage Asking(string password, string address)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, "admin/api/summary");
+            request.Headers.Authorization = new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"admin:{password}")));
+            request.Headers.Add("X-Forwarded-For", address);
+            return request;
+        }
+
+        var guesses = Enumerable.Range(0, 3).Select(_ => client.SendAsync(Asking("guess", "203.0.113.41"))).ToArray();
+        await Task.Delay(200);
+        var answering = System.Diagnostics.Stopwatch.StartNew();
+        await Assert.That((int)(await client.SendAsync(Asking(Site.Token, "198.51.100.41"))).StatusCode).IsEqualTo(200);
+        await Assert.That(answering.Elapsed).IsLessThan(TimeSpan.FromSeconds(0.6));
+        foreach (var guess in await Task.WhenAll(guesses))
+            await Assert.That((int)guess.StatusCode).IsEqualTo(401);
+    }
+
     [Test]
     public async Task TheAdminPage_LinksToTheDashboard()
     {

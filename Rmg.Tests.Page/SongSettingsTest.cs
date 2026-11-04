@@ -66,4 +66,33 @@ public sealed class SongSettingsTest(Site site)
         await Assert.That(await page.Page.Locator("#history button[data-entry]").First.GetAttributeAsync("data-song")).IsNotEqualTo(arrived);
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>A list's value given before the server lists its options is the song's own, not the list's first.</summary>
+    [Test]
+    public async Task AListGiven_BeforeItsOptionsCome_GivesWhatTheSongDrew()
+    {
+        // the lists' options never coming, as where the server's answer fails
+        await using var page = await SongPage.Open(site, script: """
+            const fetching = window.fetch;
+            window.fetch = (input, init) => String(input).includes("api/songs/options") ? Promise.reject(new TypeError("offline")) : fetching(input, init);
+            """);
+        await page.FirstSong();
+        await page.Settled();
+        // a song whose mode is not the list's first, so that the first given in its place shows
+        for (var i = 0; page.Requests[^1].Answered!.Value.GetProperty("mode").GetProperty("value").GetInt32() == 0; i++)
+        {
+            if (i == 20) throw new InvalidOperationException("No song drew a mode other than the first.");
+            await page.Generate();
+            await page.Settled();
+        }
+        var drawn = page.Requests[^1].Answered!.Value.GetProperty("mode").GetProperty("value").GetInt32();
+        await Assert.That(await page.Page.Locator("select[aria-label='Mode'] option").CountAsync()).IsEqualTo(0);
+
+        await page.Page.EvaluateAsync("() => document.getElementById('composition-panel').open = true");
+        var count = page.Requests.Count;
+        await page.Page.Locator(".setting:has(select[aria-label='Mode']) input[type=checkbox]").CheckAsync();
+        await page.Until(() => page.Requests.Count > count && page.Requests[^1].Body.TryGetProperty("mode", out _), "the song asked for with the mode given");
+        await Assert.That(page.Requests[^1].Body.GetProperty("mode").GetInt32()).IsEqualTo(drawn);
+        await Assert.That(page.Errors).IsEmpty();
+    }
 }

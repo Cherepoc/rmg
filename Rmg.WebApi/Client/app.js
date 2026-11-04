@@ -50,7 +50,7 @@ import {
     toStep,
 } from "./settings.js";
 import { applyReport, defaultSettings, givenOnly, isEveryPartOff, noGenre, requestFor } from "./song-settings.js";
-import { asGenre, byName, hasAGenre, isSameGenre, nestedChoices, presetById, presetOf, PRESETS, sameName } from "./genres.js";
+import { asGenre, byName, endsOf, hasAGenre, isSameGenre, nestedChoices, presetById, presetOf, PRESETS, sameName } from "./genres.js";
 import { createGenreEditor } from "./genre-editor.js";
 import { createGenreManager } from "./genre-manager.js";
 import { since, tell, track } from "./tally.js";
@@ -1966,7 +1966,8 @@ function createChoiceRow(key) {
     if (key === "key") select.append(...KEY_NAMES.map((x, i) => createOption(String(i), x)));
 
     given.addEventListener("change", () => {
-        setSetting(key, { isGiven: given.checked, value: Number(select.value || 0) });
+        // what the song drew where the list has no options yet to show it, as before the server answers with them
+        setSetting(key, { isGiven: given.checked, value: select.value === "" ? settingOf(key).value : Number(select.value) });
         showChoice(key);
         settingsChanged(true);
     });
@@ -3082,14 +3083,17 @@ function knowsChoice(name, option) {
 
 /** A genre without the choices and options the server no longer knows, renamed or taken out since it was kept. */
 function pruned(genre) {
-    // a choice left with none of the options it named, or a range without both its ends, left out, its songs playing it as
-    // the songs have it, as the server leaves it; one the genre named with none kept as it is
+    // a choice left with none of the options it named, a pool with none that weighs, or a range without both its ends, left
+    // out, its songs playing it as the songs have it, as the server leaves it; one the genre named with none kept as it is
     const isRange = (options) => "from" in options || "to" in options;
-    const kept = (before, after) => Object.keys(before).length === 0
-        || Object.keys(after).length > 0 && (!isRange(before) || "from" in after && "to" in after);
+    const isPool = (choice) => genreChoices.find((x) => x.name === choice).kind === "pool";
+    const weighs = (amount) => endsOf(amount).some((x) => typeof x === "number" && x > 0);
+    const kept = (choice, before, after) => Object.keys(before).length === 0
+        || Object.keys(after).length > 0 && (!isRange(before) || "from" in after && "to" in after)
+        && (!isPool(choice) || Object.values(after).some(weighs));
     const choices = Object.fromEntries(Object.entries(genre.choices).filter(([choice]) => knowsChoice(choice))
         .map(([choice, options]) => [choice, options, Object.fromEntries(Object.entries(options).filter(([option]) => knowsChoice(choice, option)))])
-        .filter(([, before, after]) => kept(before, after))
+        .filter(([choice, before, after]) => kept(choice, before, after))
         .map(([choice, , after]) => [choice, after]));
     return { ...genre, choices };
 }

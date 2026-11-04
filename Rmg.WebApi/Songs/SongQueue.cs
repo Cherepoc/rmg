@@ -127,15 +127,23 @@ public sealed class SongQueue(int running, int waiting, int waitingPerClient)
     ///     Who a request is from, as far as a turn goes: its address, and for IPv6 the network it is on, as one home or
     ///     phone is given a whole /64 of addresses to change between.
     /// </summary>
-    public static string ClientOf(IPAddress? address)
+    public static string ClientOf(IPAddress? address) => NetworkOf(address, 64);
+
+    /// <summary>
+    ///     The network an address is on: an IPv4 address itself, and an IPv6 one's first <paramref name="prefix" /> bits,
+    ///     a whole number of bytes.
+    /// </summary>
+    public static string NetworkOf(IPAddress? address, int prefix)
     {
+        if (prefix is < 8 or > 128 || prefix % 8 != 0)
+            throw new ArgumentOutOfRangeException(nameof(prefix), prefix, "An IPv6 network's prefix is a whole number of bytes.");
         if (address is null) return "unknown";
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
         if (address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6) return address.ToString();
 
         var bytes = address.GetAddressBytes();
-        Array.Clear(bytes, 8, 8);
-        return $"{new IPAddress(bytes)}/64";
+        Array.Clear(bytes, prefix / 8, 16 - prefix / 8);
+        return $"{new IPAddress(bytes)}/{prefix}";
     }
 
     /// <summary>Why a song was turned away: its client has as many waiting as it may, or the queue is full.</summary>

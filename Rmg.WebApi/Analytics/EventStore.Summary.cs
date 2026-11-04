@@ -18,6 +18,7 @@ public static class EventStoreSummary
         var ratings = Ratings(connection);
         var ratedVersion = ratings.Where(x => x.Likes + x.Dislikes > 0).Select(x => x.Version).Distinct().OrderByDescending(x => x, VersionOrder).FirstOrDefault();
         var (verdictVersion, verdicts) = LatestVerdicts(connection);
+        var listens = Listens(connection, since);
 
         return new AnalyticsSummary(
             days,
@@ -25,11 +26,11 @@ public static class EventStoreSummary
             Count(connection, $"SELECT COUNT(*) FROM events WHERE name = '{EventNames.PageOpen}' AND day >= $since", since),
             SpreadOf(connection, "ms", EventNames.SoundFontReady, since),
             SpreadOf(connection, "ms", EventNames.AudioReady, since),
-            SpreadOf(connection, "seconds", EventNames.Listened, since),
+            SpreadOf(listens.Select(x => x.Seconds)),
             Funnel(connection, since),
-            Daily(connection, since),
+            Daily(connection, since, EventStore.Day(now)),
             Seeds(connection, since),
-            Versions(connection, since, ratings),
+            Versions(connection, since, ratings, listens),
             ratedVersion,
             RatedSeeds(ratings, ratedVersion),
             ratings.Count(x => x.Version == ratedVersion && x.Likes + x.Dislikes > 0),
@@ -118,7 +119,11 @@ public static class EventStoreSummary
             .ToList();
     }
 
-    private static List<DayCount> Daily(SqliteConnection connection, string since)
+    /// <summary>
+    ///     Every day from the first counted in the window to <paramref name="today" />, a day nothing was counted on
+    ///     counted as nothing, so that a quiet day shows as one rather than the days either side of it meeting.
+    /// </summary>
+    private static List<DayCount> Daily(SqliteConnection connection, string since, string today)
     {
         using var command = connection.CreateCommand();
         command.CommandText = $"""
@@ -133,9 +138,18 @@ public static class EventStoreSummary
             """;
         command.Parameters.AddWithValue("$since", since);
 
+        var counted = new Dictionary<string, DayCount>();
+        using (var reader = command.ExecuteReader())
+            while (reader.Read()) counted[reader.GetString(0)] = new DayCount(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3));
+        if (counted.Count == 0) return [];
+
         var days = new List<DayCount>();
-        using var reader = command.ExecuteReader();
-        while (reader.Read()) days.Add(new DayCount(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3)));
+        var last = DateOnly.ParseExact(today, "yyyy-MM-dd");
+        for (var day = DateOnly.ParseExact(counted.Keys.Min()!, "yyyy-MM-dd"); day <= last; day = day.AddDays(1))
+        {
+            var key = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            days.Add(counted.GetValueOrDefault(key) ?? new DayCount(key, 0, 0, 0));
+        }
 
         return days;
     }
@@ -167,10 +181,30 @@ public static class EventStoreSummary
     private const int VersionsShown = 10;
 
     /// <summary>
-    ///     How each songs' version was listened to, so that a change to the songs shows in how they are heard. A
-    ///     listen is a visitor's song, its stretches of playing added up, so pausing does not count it twice.
+    ///     Every listen in the window, a visitor's song, its stretches of playing added up, so that pausing does not count
+    ///     it twice, and the songs' version it was heard as, if the page said.
     /// </summary>
-    private static List<VersionListening> Versions(SqliteConnection connection, string since, List<SongRating> ratings)
+    private static List<(string? Version, double Seconds)> Listens(SqliteConnection connection, string since)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT version, SUM(seconds)
+            FROM events
+            WHERE name = '{EventNames.Listened}' AND seed IS NOT NULL AND seconds IS NOT NULL AND day >= $since
+            GROUP BY version, visitor, seed, COALESCE(identity, ''), COALESCE(genre, '')
+            """;
+        command.Parameters.AddWithValue("$since", since);
+
+        var listens = new List<(string?, double)>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            listens.Add((reader.IsDBNull(0) ? null : reader.GetString(0), reader.GetDouble(1)));
+
+        return listens;
+    }
+
+    /// <summary>How each songs' version was listened to, so that a change to the songs shows in how they are heard.</summary>
+    private static List<VersionListening> Versions(SqliteConnection connection, string since, List<SongRating> ratings, List<(string? Version, double Seconds)> listened)
     {
         using var counting = connection.CreateCommand();
         counting.CommandText = $"""
@@ -189,30 +223,14 @@ public static class EventStoreSummary
             while (reader.Read())
                 counts.Add((reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
 
-        using var listening = connection.CreateCommand();
-        listening.CommandText = $"""
-            SELECT version, SUM(seconds)
-            FROM events
-            WHERE name = '{EventNames.Listened}' AND version IS NOT NULL AND seed IS NOT NULL AND seconds IS NOT NULL AND day >= $since
-            GROUP BY version, visitor, seed, COALESCE(identity, ''), COALESCE(genre, '')
-            """;
-        listening.Parameters.AddWithValue("$since", since);
-
-        var listens = new Dictionary<string, List<double>>();
-        using (var reader = listening.ExecuteReader())
-            while (reader.Read())
-            {
-                var version = reader.GetString(0);
-                if (!listens.TryGetValue(version, out var seconds)) listens[version] = seconds = [];
-                seconds.Add(reader.GetDouble(1));
-            }
+        var listens = listened.Where(x => x.Version is not null).ToLookup(x => x.Version!, x => x.Seconds);
 
         return counts
             .OrderByDescending(x => x.Version, VersionOrder)
             .Take(VersionsShown)
             .Select(x =>
             {
-                var seconds = listens.GetValueOrDefault(x.Version, []).Order().ToList();
+                var seconds = listens[x.Version].Order().ToList();
                 return new VersionListening(
                     x.Version,
                     x.FirstDay,

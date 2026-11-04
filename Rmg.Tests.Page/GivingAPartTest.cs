@@ -138,4 +138,22 @@ public sealed class GivingAPartTest(Site site)
         await Assert.That(released.GetProperty("volume").GetInt32()).IsEqualTo(61);
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>A part the song does not play still names its row's controls, so its name is muted and slanted, never faded below reading; only its pulse faded.</summary>
+    [Test]
+    public async Task AnAbsentPartsName_IsMuted_NotFaded()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        var style = await page.Page.EvaluateAsync<string[]>("""
+            () => {
+                const row = document.querySelector("#mixer tr.part");
+                row.classList.add("absent");
+                const [name, pulse] = [row.querySelector("th"), row.querySelector("td.pulse")].map(getComputedStyle);
+                return [name.opacity, name.fontStyle, pulse.opacity];
+            }
+            """);
+        await Assert.That(style).IsEquivalentTo(new[] { "1", "italic", "0.45" }, CollectionOrdering.Matching);
+        await Assert.That(page.Errors).IsEmpty();
+    }
 }

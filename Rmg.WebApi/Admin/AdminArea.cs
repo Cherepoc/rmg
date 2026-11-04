@@ -16,13 +16,15 @@ public static class AdminArea
     public const string User = "admin";
 
     /// <summary>
-    ///     How long a wrong password is answered after, every offered password checked one at a time for everyone, so that
-    ///     guessing it goes a guess a second however many are asked at once, should the area face the internet without a
-    ///     proxy's own limit.
+    ///     How long a wrong password is answered after, every password a network offers checked one at a time, so that
+    ///     guessing it goes a guess a second a network however many are asked at once, should the area face the internet
+    ///     without a proxy's own limit.
     /// </summary>
     public static readonly TimeSpan WrongPasswordPause = TimeSpan.FromSeconds(1);
 
-    private static readonly SemaphoreSlim Guessing = new(1, 1);
+    // each network's turn at offering a password, a network as the song queue tells a client, and how many of its
+    // requests hold or wait for it, forgotten when none does
+    private static readonly Dictionary<string, (SemaphoreSlim Turn, int Holders)> Guessing = [];
 
     /// <param name="password">The password, or null to serve nothing under <see cref="Path" />.</param>
     public static void UseAdmin(this WebApplication app, string? password)
@@ -43,22 +45,46 @@ public static class AdminArea
                 return;
             }
 
-            // every request offering credentials checked one at a time, a wrong one holding the turn for the pause whether
-            // its asker waits or not, so that a right guess sent beside wrong ones waits its turn as they do; a browser's
-            // first request, which offers none, answered at once
+            // every request of a network offering credentials checked one at a time, a wrong one holding its network's
+            // turn for the pause whether its asker waits or not, so that a right guess sent beside wrong ones waits its turn
+            // as they do, and a network guessing holds no other's; a browser's first request, which offers none, answered
+            // at once
             var allowed = false;
             if (context.Request.Headers.Authorization.Count > 0)
             {
-                await Guessing.WaitAsync(context.RequestAborted);
+                var network = Songs.SongQueue.ClientOf(context.Connection.RemoteIpAddress);
+                SemaphoreSlim turn;
+                lock (Guessing)
+                {
+                    var (held, holders) = Guessing.GetValueOrDefault(network, (new SemaphoreSlim(1, 1), 0));
+                    Guessing[network] = (held, holders + 1);
+                    turn = held;
+                }
+
                 try
                 {
-                    allowed = IsAllowed(context, password);
-                    if (!allowed)
-                        await Task.Delay(WrongPasswordPause, CancellationToken.None);
+                    await turn.WaitAsync(context.RequestAborted);
+                    try
+                    {
+                        allowed = IsAllowed(context, password);
+                        if (!allowed)
+                            await Task.Delay(WrongPasswordPause, CancellationToken.None);
+                    }
+                    finally
+                    {
+                        turn.Release();
+                    }
                 }
                 finally
                 {
-                    Guessing.Release();
+                    lock (Guessing)
+                    {
+                        var holders = Guessing[network].Holders - 1;
+                        if (holders == 0)
+                            Guessing.Remove(network);
+                        else
+                            Guessing[network] = (turn, holders);
+                    }
                 }
             }
 

@@ -132,15 +132,26 @@ export function createGenreTune() {
     dialog.addEventListener("pointerdown", (event) => {
         if (!popup.hidden && !pick.contains(event.target)) showPicks(false);
     });
-    dialog.addEventListener("cancel", (event) => {
-        if (popup.hidden) {
-            if (!mayLeave()) event.preventDefault();
-            return;
-        }
+    // Escape taken on its key, before it asks the browser to close the window, whose cancel the browser may not let be
+    // refused twice running; the cancel kept for a close asked for otherwise
+    dialog.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
+        if (mayEscape()) dialog.close();
+    });
+    dialog.addEventListener("cancel", (event) => {
+        if (!mayEscape()) event.preventDefault();
+    });
+    // the window closed, by Done or not, asks for no chart it would no longer show
+    dialog.addEventListener("close", () => clearTimeout(waiting));
+
+    /** Whether Escape may close the window: not while the list of the options to pick is open, which it closes instead. */
+    function mayEscape() {
+        if (popup.hidden) return mayLeave();
         showPicks(false);
         pickOpen.focus();
-    });
+        return false;
+    }
 
     const asOpened = () => JSON.stringify({ overridden, amounts });
 
@@ -614,6 +625,8 @@ export function createGenreTune() {
          *     as it is done: the amounts given back, none where it no longer overrides it.
          */
         open(bound, given, { allowed: isAllowed, start: startOf, title: titled }, onDone) {
+            // a chart asked for the last choice no longer asked
+            clearTimeout(waiting);
             choice = bound;
             title.textContent = titled;
             allowed = isAllowed;

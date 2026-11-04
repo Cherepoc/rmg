@@ -161,18 +161,34 @@ public sealed class EventStoreTest : IDisposable
         await Assert.That(spread.Worst).IsEqualTo(4200);
     }
 
+    /// <summary>The days are the window's from its first counted to today, in order, a quiet day between counted as nothing.</summary>
     [Test]
-    public async Task DaysAreReportedInOrder_AndOnlyTheDaysAsked()
+    public async Task DaysAreReportedInOrder_AndOnlyTheDaysAsked_AQuietDayAsNothing()
     {
         Write(EventNames.PageOpen, "old", Now.AddDays(-40));
-        Write(EventNames.PageOpen, "recent", Now.AddDays(-2));
+        Write(EventNames.PageOpen, "recent", Now.AddDays(-3));
         Write(EventNames.PageOpen, "today");
 
         var summary = _store.Summarise(Now, 7);
 
         await Check.That(summary.Daily.Select(day => day.Day))
-            .IsEquivalentTo(new[] { EventStore.Day(Now.AddDays(-2)), EventStore.Day(Now) }, CollectionOrdering.Matching);
+            .IsEquivalentTo(new[] { -3, -2, -1, 0 }.Select(x => EventStore.Day(Now.AddDays(x))), CollectionOrdering.Matching);
+        await Check.That(summary.Daily.Select(day => day.Visitors)).IsEquivalentTo(new[] { 1, 0, 0, 1 }, CollectionOrdering.Matching);
         await Assert.That(summary.Visitors).IsEqualTo(2);
+    }
+
+    /// <summary>How long songs were listened for is spread over listens, a visitor's song's stretches of playing added up, as the versions count them.</summary>
+    [Test]
+    public async Task ListeningsSpread_IsOverListens_AStretchPausedAndTakenUpOne()
+    {
+        Write(EventNames.Listened, seconds: 40, seed: 1, version: "0.5.000");
+        Write(EventNames.Listened, seconds: 40, seed: 1, version: "0.5.000");
+        Write(EventNames.Listened, "somebody else", seconds: 10, seed: 1, version: "0.5.000");
+
+        var spread = _store.Summarise(Now, 30).ListenedSeconds;
+
+        await Assert.That(spread.Count).IsEqualTo(2);
+        await Assert.That(spread.Worst).IsEqualTo(80);
     }
 
     [Test]
@@ -357,15 +373,15 @@ public sealed class EventStoreTest : IDisposable
         await Assert.That(count.Admit("next day", address, false, 3)).IsTrue();
     }
 
-    /// <summary>A network is an IPv6 home's /64, whichever address of it a phone takes, and an IPv4 address mapped into IPv6 its IPv4.</summary>
+    /// <summary>A network is an IPv6 /48, whichever of its /64s an address is on, as anyone can be routed one, and an IPv4 address mapped into IPv6 its IPv4.</summary>
     [Test]
-    public async Task ANetwork_IsAnIPv6Homes64_AndAMappedIPv4ItsAddress()
+    public async Task ANetwork_IsAnIPv6s48_AndAMappedIPv4ItsAddress()
     {
         var count = new AnalyticsEndpoints.NetworkCount();
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:2::1"), false, 2)).IsTrue();
-        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:2:ffff::9"), false, 2)).IsTrue();
-        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:2:abcd::5"), false, 2)).IsFalse();
-        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:3::1"), false, 2)).IsTrue();
+        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:3:ffff::9"), false, 2)).IsTrue();
+        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:ffff:abcd::5"), false, 2)).IsFalse();
+        await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:2::1"), false, 2)).IsTrue();
 
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("192.0.2.7"), false, 1)).IsTrue();
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("::ffff:192.0.2.7"), false, 1)).IsFalse();

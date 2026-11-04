@@ -26,7 +26,10 @@ public static partial class SongsVersion
         return Commit is null ? $"RMG {Number}, seed {name}" : $"RMG {Number} ({Commit[..Math.Min(7, Commit.Length)]}), seed {name}";
     }
 
-    /// <summary>Whether a text is a number of the version's form, in ASCII digits and nine at most a part.</summary>
+    /// <summary>
+    ///     Whether a text is a number of the version's form, in ASCII digits and nine at most a part, and written as the
+    ///     version writes it, no part led by a zero but the patch's padding to three, so that one number has one spelling.
+    /// </summary>
     public static bool IsNumber(string? text)
     {
         return text is not null && NumberPattern().IsMatch(text);
@@ -64,6 +67,6 @@ public static partial class SongsVersion
         return plus < 0 ? null : informational![(plus + 1)..];
     }
 
-    [GeneratedRegex(@"^[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{3,9}\z")]
+    [GeneratedRegex(@"^(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:[0-9]{3}|[1-9][0-9]{3,8})\z")]
     private static partial Regex NumberPattern();
 }

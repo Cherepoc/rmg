@@ -136,6 +136,25 @@ public sealed class GenreTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    /// <summary>A kept genre's pool left with options that weigh nothing, its weighing one taken out, is asked for without it, as no song could draw from it.</summary>
+    [Test]
+    public async Task AKeptGenre_WhosePoolKeepsNothingThatWeighs_PlaysWithoutIt()
+    {
+        await using var page = await SongPage.Open(site, script: """
+            if (!sessionStorage.getItem("seeded")) {
+                sessionStorage.setItem("seeded", "1");
+                localStorage.setItem("rmg.genre", JSON.stringify({ name: "Mine", choices: { meter: { "4/4": 0, "taken out": 60 }, push: { sections: 50 } } }));
+            }
+            """);
+        await page.FirstSong();
+        await page.Settled();
+        var asked = page.Requests[0].Body.GetProperty("genre");
+        await Assert.That(asked.TryGetProperty("meter", out _)).IsFalse();
+        await Assert.That(asked.GetProperty("push").GetProperty("sections").GetInt32()).IsEqualTo(50);
+        await Assert.That(page.Requests.All(x => x.Ended == "200")).IsTrue();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task AnyGenre_DrawsAPresetForEveryNewSong_NamedInItsLink_AndIsKept()
     {

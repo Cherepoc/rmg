@@ -1213,6 +1213,14 @@ public sealed class GenreEditorTest(Site site)
         await page.Page.Keyboard.PressAsync("Escape");
         await Assert.That(prompts).IsEqualTo(2);
         await Assert.That(await tune.IsVisibleAsync()).IsTrue();
+        // and again at once, and after the list of options to pick closed by Escape, which no browser's close may override
+        await page.Page.Keyboard.PressAsync("Escape");
+        await tune.Locator(".tune-pick-open").ClickAsync();
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(await tune.Locator(".tune-popup").IsHiddenAsync()).IsTrue();
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(prompts).IsEqualTo(4);
+        await Assert.That(await tune.IsVisibleAsync()).IsTrue();
 
         // the loss confirmed, closed, the editor's as it was
         accept = true;
@@ -1220,6 +1228,36 @@ public sealed class GenreEditorTest(Site site)
         await Assert.That(await tune.IsVisibleAsync()).IsFalse();
         var asked = (await Played(page, dialog)).GetProperty("genre").GetProperty("meter");
         await Assert.That(Ends(asked.GetProperty("4/4"))[1]).IsEqualTo(before);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>A change's chart, asked for a moment after it, is not asked once the window is closed, which would not show it.</summary>
+    [Test]
+    public async Task AChangeDoneAtOnce_AsksForNoChartAfterTheWindowCloses()
+    {
+        await using var page = await SongPage.Open(site, "?song=1");
+        var dialog = await OpenEditor(page);
+        var time = await Section(dialog, "Time and feel");
+        await Override(time, "meter").CheckAsync();
+        var tune = await Change(time, "meter");
+        await page.Page.WaitForTimeoutAsync(500);
+
+        var previews = 0;
+        page.Page.Request += (_, request) =>
+        {
+            // the window's own chart, not the editor's tiles' (api/genres/previews), which Done asks again
+            if (request.Url.EndsWith("api/genres/preview")) Interlocked.Increment(ref previews);
+        };
+        // a handle stepped and Done pressed in one go, well within the wait before its chart is asked for
+        await tune.EvaluateAsync("""
+            tune => {
+                tune.querySelector(".tune-handle[data-end='1']").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+                [...tune.querySelectorAll("footer button")].find((x) => x.textContent === "Done").click();
+            }
+            """);
+        await Assert.That(await tune.IsVisibleAsync()).IsFalse();
+        await page.Page.WaitForTimeoutAsync(500);
+        await Assert.That(previews).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
     }
 

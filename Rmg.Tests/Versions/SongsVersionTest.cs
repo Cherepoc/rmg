@@ -26,6 +26,10 @@ public sealed class SongsVersionTest
     [Arguments("0.5.\u0663\u0664\u0665", false)]
     [Arguments("0.5.0000000000000000000000", false)]
     [Arguments("0.5.000\n", false)]
+    [Arguments("0.5.0124", false)]
+    [Arguments("00.5.124", false)]
+    [Arguments("0.05.124", false)]
+    [Arguments("10.0.124", true)]
     public async Task IsNumber_TakesMajorMinorAndAPatchOfThreeToNineDigits(string text, bool expected)
     {
         await Assert.That(SongsVersion.IsNumber(text)).IsEqualTo(expected);

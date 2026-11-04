@@ -1243,8 +1243,13 @@ html:has(dialog:modal) {
     line-height: 1.15;
 }
 
-/* a part or drum group the song on the page does not play, still set here for the songs after it */
-.mixer tr.absent th,
+/* a part or drum group the song on the page does not play, still set here for the songs after it: its name muted and
+   slanted rather than faded, as it still names controls that set, and only its pulse, which shows nothing, faded */
+.mixer tr.absent th {
+    color: var(--muted);
+    font-style: italic;
+}
+
 .mixer tr.absent td.pulse {
     opacity: 0.45;
 }

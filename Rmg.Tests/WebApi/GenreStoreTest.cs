@@ -60,6 +60,10 @@ public sealed class GenreStoreTest
             await Assert.That(networks.Keep(Genre(3), other)).IsNotNull();
             // one kept already found whatever its network's share
             await Assert.That(networks.Keep(Genre(1), one)).IsEqualTo(GenreStore.KeyOf(Genre(1)));
+            // an IPv6 network's share its /48's, whichever of its /64s it keeps from
+            await Assert.That(networks.Keep(Genre(4), System.Net.IPAddress.Parse("2001:db8:1:1::1"))).IsNotNull();
+            await Assert.That(networks.Keep(Genre(5), System.Net.IPAddress.Parse("2001:db8:1:2::1"))).IsNotNull();
+            await Assert.That(networks.Keep(Genre(6), System.Net.IPAddress.Parse("2001:db8:1:3::1"))).IsNull();
             Directory.Delete(directory.FullName + "-networks", true);
         }
         finally
