@@ -70,6 +70,10 @@ internal static class Reharmonisation
         bool Own(double at) => common.GetEffectiveStateMapAt(at) is var state
                                && (state.GetStateValue(StateKinds.ChordShift) != 0 || state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own && own.Value != StepAlterations.None);
         var kept = leading.Concat(changes.Where((x, i) => Own(x) || i > 0 && Own(changes[i - 1]))).ToHashSet();
+        // and the last section's last chord where the song ends on a cadenza, which the band holds as it was written
+        // (SongFormGenerator.CreateCadenza), so that it holds the chord it played
+        if (map.Ending.Kind == EndingKind.Cadenza && last >= 0 && changes.Where(x => x >= sections[last].Start - 1e-9 && x < sections[last].End - 1e-9).ToArray() is { Length: > 0 } inLast)
+            kept.Add(inLast[^1]);
         var substituted = new List<(double At, double Next, int Step, StepAlterations? Scale)>();
         var weights = ByConvention.Weigh(Kinds, unconventionality, genre.Pool<ReharmonisationKind>(GenreChoices.ReharmonisedChords));
         // a section on one chord, a vamp, which a substitute would undo, left as it is, but the chords leading into a key change
@@ -144,7 +148,11 @@ internal static class Reharmonisation
                     if (step == 0 || next >= common.Duration - 1e-9 || Above(target, 4) == 6 || Own(next)
                         || into.GetStateValue(StateKinds.KeyOffset) != state.GetStateValue(StateKinds.KeyOffset) || !into.GetStateValue(StateKinds.ScaleOffsets).SequenceEqual(offsets))
                         return null;
-                    return (step, ChordScales.Toward(offsets, root + step, Scales.Mixolydian.Offsets, ChordScaleKind.Applied)?.Steps);
+                    // in a Mixolydian of its own, or the scale's own where it is one already; none where the scale cannot be
+                    // made one, whose chord there would be no dominant, a diminished one say
+                    if (ChordScales.Toward(offsets, root + step, Scales.Mixolydian.Offsets, ChordScaleKind.Applied) is { } mixolydian)
+                        return (step, mixolydian.Steps);
+                    return Above(root + step, 2) == 4 && Above(root + step, 4) == 7 && Above(root + step, 6) == 10 ? (step, null) : null;
                 }
                 case ReharmonisationKind.Borrowed:
                 {

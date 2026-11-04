@@ -188,7 +188,8 @@ internal static class SongForms
                 ..ids.SelectMany((id, i) => structure.Roles[id] == SectionRole.Chorus && i + 1 < ids.Length && structure.Roles[ids[i + 1]] == SectionRole.Verse ? [id, introId] : new[] { id }),
                 introId
             ];
-            return new SongStructure(returning, structure.Roles.Add(introId, SectionRole.Intro));
+            // the cycle's passes kept, so that a cycle with a riff section plays its head out as one without
+            return new SongStructure(returning, structure.Roles.Add(introId, SectionRole.Intro), structure.Pass);
         }
         return new SongStructure(
             [..(intro ? [introId] : Array.Empty<int>()), ..structure.SectionIds, ..(outro ? [outroId] : Array.Empty<int>())],

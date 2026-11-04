@@ -384,8 +384,11 @@ internal sealed record SongDecisions(
         StateTrace.RecordSong(TracePoints.BreakdownChorus, $"{breakdownChorus}", breakdownChorus);
         // the later in the song, the more, and with the energy of its own place in the song against the section's average,
         // its parts only joining as it comes back
+        // its section's arc measured as the section's energy measures it, by the form's places, a last repeat and a fade
+        // left out, so that each appearance's energy is its own place's in the played song
         double Place(int index) => played.Length > 1 ? index / (double)(played.Length - 1) : 0.5;
-        var averagePlaces = played.Select((id, index) => (id, index)).GroupBy(x => x.id).ToDictionary(x => x.Key, x => x.Average(y => Place(y.index)));
+        double FormPlace(int index) => sectionIds.Length > 1 ? index / (double)(sectionIds.Length - 1) : 0.5;
+        var averagePlaces = sectionIds.Select((id, index) => (id, index)).GroupBy(x => x.id).ToDictionary(x => x.Key, x => x.Average(y => FormPlace(y.index)));
         var restedBefore = new Dictionary<int, ImmutableHashSet<TrackRole>>();
         var solos = new Dictionary<int, SoloPlan>();
         var sections = new List<GeneratedSection>();

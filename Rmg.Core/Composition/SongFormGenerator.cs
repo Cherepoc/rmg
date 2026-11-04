@@ -220,8 +220,9 @@ internal sealed class SongFormGenerator
             IntroKind.Hook => hook.Section.Timeline.Trim(hook.Section.Meter.PhraseDuration),
             _ => null
         };
-        // its riff first where a verse plays over it, which the verse is then heard to play again
-        var riffFirst = first.Role == SectionRole.Intro && sections.Any(x => x.Role == SectionRole.Verse && x.LinesFrom is not null);
+        // its riff first where a later section plays its lines, which it is then heard to play again, as the song's decisions
+        // bring its riff in from the start (SongDecisions)
+        var riffFirst = first.Role == SectionRole.Intro && sections.Any(x => x.LinesFrom == sectionIds[0]);
         ImmutableArray<IntroEntry> entries = plan.Intro == IntroKind.Entries ? DrawEntries(first, plan.Window, plan.First, riffFirst) : [];
 
         // the first section starts after the intro's bars, and the ending after the last
@@ -471,7 +472,7 @@ internal sealed class SongFormGenerator
         List<(double Position, FillSection Ending, FillSection Next)> changes = [..map.Sections.Skip(1).Select((x, i) => (x.Start, fillSections[i], fillSections[i + 1]))];
         if (plan.Intro == IntroKind.Hook)
             changes.Insert(0, (origin, fillSections[hook.Index], fillSections[0]));
-        songState = songState.MergeWith(CreateLifts(changes, end, drops, Math.Pow(FormLayers.GenreLiftReach, _genre.Shift(GenreChoices.Dynamics, "lift")), map.BarBefore));
+        songState = songState.MergeWith(CreateLifts(changes, end, drops, Math.Pow(FormLayers.GenreLiftReach, _genre.Shift(GenreChoices.Dynamics, "lift")), map.BarBefore, map.Sections[0].Start));
 
         return new SongAssembly(map, blocks.ToImmutable(), lines.ToImmutable(), edits, songState, [..drops.Order()], [..filtered.Order()], [..builds]);
     }
@@ -520,7 +521,10 @@ internal sealed class SongFormGenerator
         order = [..alone, ..riff, ..order.Except(alone).Except(riff)];
 
         var inWindow = order.Count <= 1 ? order.Count : Generators.Int(1, order.Count)(new GenerationContext(countSeed));
-        var (unit, units) = window.Whole ? (first.Meter.PatternDuration, first.Plays) : (first.Meter.BarDuration, window.Bars);
+        // a part a pattern over the whole section, or a phrase where it plays its pattern fewer times than parts come in
+        var (unit, units) = window.Whole
+            ? first.Plays >= inWindow ? (first.Meter.PatternDuration, first.Plays) : (first.Meter.PhraseDuration, first.Plays * first.Meter.Phrases)
+            : (first.Meter.BarDuration, window.Bars);
         return
         [
             ..order.Select((part, i) => new IntroEntry(
@@ -700,8 +704,11 @@ internal sealed class SongFormGenerator
         var shape = timeline.TrackTimelineMap.Where(x => roles[x.Key] is not (TrackRole.Drum or TrackRole.Melody))
             .SelectMany(x => x.Value.EventTimeline.Where(n => n.Position >= lastChord - 1e-9)).OrderBy(x => x.Position)
             .Select(x => x.Value.Subset(shapeKinds)).FirstOrDefault();
-        // the 8ths of the hold, the beats of its meter strong, the 8ths between them weak, as the melody's line ranks them
+        // the 8ths of the hold, the pulses of its meter strong, the bars counted on from the hold's start, a dotted quarter's
+        // in 6/8, the 8ths between them weak, as the melody's line ranks them
         var (weak, count) = (MelodyLayers.Line.StrongestWeakRank + 1, (int)Math.Round(length * 2));
+        var meter = lastSection.Meter;
+        bool OnPulse(int i) => meter.Pulses.Any(p => Math.Abs((i * 0.5).Mod(meter.BarDuration) - p) < 1e-6);
         // how far the run moves where its note aims, an arch from where the melody aimed, its note's aim and its layers' added,
         // to the far edge of its range, the top from below its middle and the bottom from above it, and back
         double Arch(double aimed, int i) => ((aimed > 0 ? -1 : 1) * MelodyLayers.Line.RangeWidth / 2.0 - aimed) * Math.Sin(Math.PI * (i + 1) / (count + 1));
@@ -723,7 +730,7 @@ internal sealed class SongFormGenerator
                     : roles[x.Key] == TrackRole.Melody
                         ? Enumerable.Range(0, count).Select(i => (Seeds.Derive((ulong)last.Value.GetStateValue(CompositionStateKinds.NoteKey), i + 1), i)).Select(x => (shape is null ? last.Value : last.Value.Except(shapeKinds).MergeWith(shape))
                             .With(StateKinds.HeldDuration, 0)
-                            .With(CompositionStateKinds.BeatRank, x.i % 2 == 0 ? 0 : weak)
+                            .With(CompositionStateKinds.BeatRank, OnPulse(x.i) ? 0 : weak)
                             .With(CompositionStateKinds.LineStep, 1)
                             // going on the way the line goes, a run sweeping until its range turns it
                             .With(CompositionStateKinds.LineTurn, 0.0)
@@ -733,7 +740,9 @@ internal sealed class SongFormGenerator
                             .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None)
                             .With(CompositionStateKinds.LinePickup, 0)
                             .ToTimelineItem(x.i * 0.5))
-                        : [LandOnRoot(last.Value.With(StateKinds.HeldDuration, length)
+                        // every part's held note the held chord's shape, as the melody's run takes it, its last note perhaps
+                        // struck over the chord before
+                        : [LandOnRoot((shape is null ? last.Value : last.Value.Except(shapeKinds).MergeWith(shape)).With(StateKinds.HeldDuration, length)
                             .With(CompositionStateKinds.Arpeggio, new LayerValue<int>(StateDepths.Note, (int)ArpeggioPattern.None)).ToTimelineItem(0))];
                 // the part's own state as it plays at the last chord, held throughout
                 return new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key,
@@ -750,8 +759,9 @@ internal sealed class SongFormGenerator
     /// <param name="bars">How many bars a lift swells over, a genre's, where no drop builds to it.</param>
     /// <param name="barBefore">How long the bar before a position is, a short last bar's (<see cref="SongMap.BarBefore" />).</param>
     /// <param name="changes">The changes of section, in order: where each is, the section it ends and the one it leads into.</param>
+    /// <param name="origin">Where the first section starts, which a lift into the second never reaches back past, into an intro's bars; a hook intro's lift into it from the intro.</param>
     private static StateTimelineMap CreateLifts(IReadOnlyList<(double Position, FillSection Ending, FillSection Next)> changes, double end, IReadOnlySet<double> drops, double bars,
-        Func<double, double> barBefore)
+        Func<double, double> barBefore, double origin)
     {
         var items = new List<TimelineItem<double>>();
         for (var i = 0; i < changes.Count; i++)
@@ -765,7 +775,8 @@ internal sealed class SongFormGenerator
             // the last bar as long as it is, a short one's, and whole bars before it
             var reach = drops.Contains(position) ? FormLayers.BuildBars : bars;
             var length = reach >= 1 ? barBefore(position) + (reach - 1) * ending.Meter.BarDuration : reach * barBefore(position);
-            var start = Math.Max(position - length, i > 0 ? changes[i - 1].Position : 0);
+            // within the section it ends: the change before's, the first section's start, or a hook intro's, which leads into it
+            var start = Math.Max(position - length, i > 0 ? changes[i - 1].Position : position > origin + 1e-9 ? origin : 0);
             var count = (int)Math.Round((position - start) / FormLayers.FadeStep);
             items.AddRange(Enumerable.Range(1, count).Select(j => (FormLayers.LiftVelocity * lift * j / count).ToTimelineItem(start + j * FormLayers.FadeStep - FormLayers.FadeStep)));
             items.Add(0.0.ToTimelineItem(position));
