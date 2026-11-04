@@ -416,8 +416,11 @@ internal sealed record SongDecisions(
         // nor over the head played out, a cycle's last pass of three or more, the head, the solos and the head again, its body's
         // last sections, from a sequence of its own
         int[] body = [..played.Select((id, index) => (id, index)).Where(x => structure.Roles[x.id] is not (SectionRole.Intro or SectionRole.Outro)).Select(x => x.index)];
-        var headsOut = Stream(SongStream.HeadOut).TestProbability(SongForms.HeadOutChance.At(songUnconventionality[Facet.Form])) && structure.Pass > 0 && body.Length >= 3 * structure.Pass;
-        var head = headsOut ? body[^structure.Pass..].ToHashSet() : [];
+        // the head the form's own last pass, and every appearance the song adds after it, a last repeat's and a fade's,
+        // which replay it
+        var formBody = body.Where(x => x < sectionIds.Length).ToArray();
+        var headsOut = Stream(SongStream.HeadOut).TestProbability(SongForms.HeadOutChance.At(songUnconventionality[Facet.Form])) && structure.Pass > 0 && formBody.Length >= 3 * structure.Pass;
+        var head = headsOut ? formBody[^structure.Pass..].Concat(body.Where(x => x >= sectionIds.Length)).ToHashSet() : [];
         StateTrace.RecordSong(TracePoints.HeadOut, $"{headsOut}", headsOut);
         // nor over the appearances a stripped song adds for its ending, whose parts leave one by one, which a solo resting
         // them would leave none of

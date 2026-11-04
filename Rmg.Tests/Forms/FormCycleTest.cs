@@ -76,6 +76,32 @@ public sealed class FormCycleTest
     ///     within Jazz's range of lengths, the passes a cycle plays, the sections after the first soloed, and the songs whose
     ///     last pass of the form is sung, the head played out, rather than soloed.
     /// </summary>
+    /// <summary>
+    ///     A rule: a song playing its head out solos none of its form's last pass nor an appearance it adds after it, a last
+    ///     repeat's or a fade's, which replay the head, where a fading or repeating cycle had slid the head past its first A,
+    ///     which it then soloed; Jazz's songs as drawn and at the wild end, where they fade and repeat.
+    /// </summary>
+    [Test]
+    public async Task ASongPlayingItsHeadOut_SolosNoneOfItsLastPass_NorWhatItAddsAfter()
+    {
+        var (heads, added) = (0, 0);
+        foreach (var song in Songs(Cycling, null).Concat(Songs(Cycling, 1)))
+        {
+            if (song.Trace.Single(x => x.Point == TracePoints.HeadOut).Value is not true)
+                continue;
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var body = song.Map.Sections.Select((x, i) => i).Where(i => form.Roles[song.Map.Sections[i].SectionId] is not (SectionRole.Intro or SectionRole.Outro)).ToArray();
+            var after = body.Where(x => x >= form.SectionIds.Length).ToArray();
+            heads++;
+            added += after.Length > 0 ? 1 : 0;
+            foreach (var index in body.Where(x => x < form.SectionIds.Length).TakeLast(form.Pass).Concat(after))
+                await Assert.That(song.Solos.ContainsKey(index)).IsFalse().Because($"seed {song.Seed}, section {index}");
+        }
+
+        Console.WriteLine($"{heads} songs playing their head out, {added} of them adding appearances after it");
+        await Assert.That(added).IsGreaterThan(3);
+    }
+
     [Test]
     [Explicit]
     public async Task Report()
