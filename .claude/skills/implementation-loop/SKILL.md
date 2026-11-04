@@ -40,6 +40,20 @@ step's plan, with the reason, and report the steps as done.
 7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
    (`grep -c "^## " ROADMAP.md` before and after).
 
+## Subagents
+
+You decide, verify and commit; the legwork may go to a subagent (`general-purpose`), briefed with the step's plan, the
+files to read (`CLAUDE.md` first), the files it may change, "do not commit", and what to report back.
+- `model: "sonnet"` for the mundane: a mechanical edit over many files, a test or report written to a given plan, a
+  preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
+  critique, musicality and the implementation review.
+- One subagent that builds or runs tests at a time, and none while you do: the machine holds one suite (3 GB) and one
+  build. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
+  did not change.
+- Its "all green" and its facts are claims: build, run the suite and read the diff yourself before committing.
+- For a step that changes a mechanism, the implementation review may be a fresh subagent's (default model), given the
+  plan and the diff but not your conclusions, asked to answer "none found" rather than invent.
+
 ## Reporting
 
 Give the user a short status between steps: what was done, the numbers, and what is next. At the end, a summary of
@@ -48,7 +62,8 @@ every step with its commit, its measurements, and whatever was postponed or left
 ## Tools
 
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
-- Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet`.
+- Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
+  and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
 - Songs changed: `dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint-songs > before.txt` before the change and
   again after it, the lines that differ the songs it changed, of 256.
 - Page tests: `./test.sh --page`, about 40 s, after a build of the solution.
@@ -59,5 +74,5 @@ every step with its commit, its measurements, and whatever was postponed or left
   `dotnet run --project Rmg.Tests` bare, whose corpus then counts the machine's whole memory as its own; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
   builds the tests in the cap first.
-- The corpus: `TestCorpus.Range(n)`, `TestCorpus.Measure(n, song => ...)` and `TestCorpus.InParallel`, with song counts
-  in powers of two.
+- The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,
+  `TestCorpus.Measure(n, song => ...)` and `TestCorpus.InParallel`, with song counts in powers of two.
