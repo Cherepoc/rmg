@@ -257,6 +257,9 @@ public sealed record SectionSpan(int SectionId, double Start, double Duration, M
     /// <summary>Where a bar of it starts and ends, a short last one ending at the section's end.</summary>
     public (double Start, double End) Bar(int index) => (Start + index * Meter.BarDuration, Math.Min(Start + (index + 1) * Meter.BarDuration, End));
 
+    /// <summary>Whether a bar of it is its phrase's last: the next phrase starts at its end, or it ends the section, a phrase cut there.</summary>
+    public bool EndsPhrase(int bar) => Bar(bar) is var (start, end) && (PhraseOf(end) != PhraseOf(start) || end >= End - 1e-9);
+
     /// <summary>Its bars, a short last one among them.</summary>
     public IEnumerable<Span> Bars => Walk(Meter.BarDuration);
 

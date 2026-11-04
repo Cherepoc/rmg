@@ -38,11 +38,11 @@ internal static class Rubato
         var pushes = opening.TestProbability(OpeningChance.At(facet(0), genre.Chance(GenreChoices.Rubato, "openings")));
         if (pushes && entries.Length > 1 && entries[1].Entry > 1e-9 && !map.Sections.IsEmpty)
         {
-            var start = map.Intro.Window.IsBefore ? 0 : map.Origin;
-            var (meter, alone) = (map.Sections[0].Meter, entries[1].Entry);
-            var phrase = Math.Min(meter.PhraseDuration, alone);
-            for (var from = start; from < start + alone - 1e-9; from += phrase)
-                Phrase(from, Math.Min(from + phrase, start + alone), meter.BarDuration);
+            // the window's phrases before the first section, or the first section's where the band comes in over it
+            var span = map.Window ?? map.Sections[0];
+            var until = span.Start + entries[1].Entry;
+            foreach (var phrase in span.Phrases.Where(x => x.Start < until - 1e-9))
+                Phrase(phrase.Start, Math.Min(phrase.End, until), span.Meter.BarDuration);
         }
 
         // a section's last bar broadening into the next, a return's or any's, each appearance from a sequence of its own

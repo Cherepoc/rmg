@@ -87,17 +87,16 @@ internal static class Reharmonisation
             // a substitute drawn once for each chord of the section's pattern, by its place in it, and played at every pass,
             // as a band keeps the changes it learned each time round
             var drawn = new Dictionary<double, (int Step, ReharmonisationKind Kind)?>();
-            double PlaceOf(SectionSpan span, double at) => Math.Round((at - span.Start) % span.Meter.PatternDuration, 6);
+            double PlaceOf(double at) => Math.Round(map.PlaceOf(at).PatternBeat, 6);
             foreach (var span in passes)
             foreach (var at in changes.Where(x => x >= span.Start - 1e-9 && x < span.End - 1e-9))
             {
-                var place = PlaceOf(span, at);
+                var place = PlaceOf(at);
                 if (drawn.ContainsKey(place))
                     continue;
                 // drawn whether the song reharmonises or not, so that its draws are as many, a chord in a phrase's last bar the
                 // likelier
-                var atPhraseEnd = place % span.Meter.PhraseDuration >= span.Meter.PhraseDuration - span.Meter.BarDuration - 1e-9;
-                var substitutes = context.TestProbability(atPhraseEnd ? PhraseEndShare : Share);
+                var substitutes = context.TestProbability(span.EndsPhrase(span.BarOf(at)) ? PhraseEndShare : Share);
                 var drawnStep = context.Pick(Substitutes);
                 var kind = kinds.Pick(weights);
                 drawn[place] = substitutes ? (drawnStep, kind) : null;
@@ -112,9 +111,9 @@ internal static class Reharmonisation
                 for (var i = 0; i < inSpan.Length; i++)
                 {
                     var next = i + 1 < inSpan.Length ? inSpan[i + 1] : span.End;
-                    var nextSubstituted = i + 1 < inSpan.Length ? drawn[PlaceOf(span, next)] is not null
-                        : p + 1 < passes.Length && drawn[PlaceOf(passes[p + 1], passes[p + 1].Start)] is not null;
-                    if (!reharmonises || drawn[PlaceOf(span, inSpan[i])] is not var (step, kind) || kept.Contains(inSpan[i])
+                    var nextSubstituted = i + 1 < inSpan.Length ? drawn[PlaceOf(next)] is not null
+                        : p + 1 < passes.Length && drawn[PlaceOf(passes[p + 1].Start)] is not null;
+                    if (!reharmonises || drawn[PlaceOf(inSpan[i])] is not var (step, kind) || kept.Contains(inSpan[i])
                         || kind == ReharmonisationKind.Applied && nextSubstituted || Substitute(inSpan[i], next, step, kind) is not var (moves, scale))
                         continue;
                     substituted.Add((inSpan[i], next, moves, scale));

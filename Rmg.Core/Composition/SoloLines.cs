@@ -269,7 +269,7 @@ internal static class SoloLines
     /// <param name="chordAt">The chords part's state at a place, as it strikes its chord there (<see cref="Realizer.ChordStateAt" />), the chord's own notes; none where it strikes none.</param>
     /// <param name="groove">Where the band strikes in the solo, the rhythm part's onsets or, where it has none, the chords', which a riff strikes on.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
-    /// <param name="barOrigin">Where the bars the span plays in start, its section's start (<see cref="Plan" />).</param>
+    /// <param name="section">The section whose bars the span plays in, which its beats are counted in (<see cref="Plan" />).</param>
     /// <param name="climbs">Whether the line's range opens with the solo's arc (<see cref="Soloist.Ceiling" />), a solo's own; an answer's, which has no arc, and a solo on the melody's, which sings where the melody does, whole.</param>
     /// <param name="track">The soloist's track, whose state its notes are realized over.</param>
     /// <param name="definition">The soloist's definition, its range.</param>
@@ -283,7 +283,7 @@ internal static class SoloLines
         IGenerationContext pickups,
         SectionSpan span,
         double turn,
-        double barOrigin,
+        SectionSpan section,
         Soloist soloist,
         bool isOwn,
         bool climbs,
@@ -356,6 +356,10 @@ internal static class SoloLines
         // a note's draw of a decision, by its key and the decision's stream
         bool Draws(double position, long stream, double chance) => new GenerationContext(Seeds.Derive((ulong)KeyOf(position), stream)).TestProbability(chance);
 
+        // on a pulse of its bar, the meter's beats, a dotted quarter's in 6/8 and an odd meter's groups, the bars the
+        // section's, as an answer's gap may start on a half beat
+        bool OnPulse(double position) => position - section.Bar(section.BarOf(position)).Start is var beat && section.Meter.Pulses.Any(x => Math.Abs(beat - x) < 1e-6);
+
         // a note of the line at its place, as a line's note: the step above the chord there nearest it, on the scale there,
         // its key by its place
         TimelineItem<StateMap> Place(PlannedNote note)
@@ -365,11 +369,10 @@ internal static class SoloLines
             // in octaves as the soloist plays them, not as the melody it takes over did; a note of its own, its beat by its
             // place in its bar, the strongest on a pulse of it, the bars counted from the section's start, the weakest
             // elsewhere, its own key from that note's and its place
-            var onPulse = span.Meter.Pulses.Any(x => Math.Abs((position - barOrigin).Mod(span.Meter.BarDuration) - x) < 1e-6);
             var state = sung.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed, CompositionStateKinds.Octave,
                     CompositionStateKinds.LineVoices, CompositionStateKinds.LinePlanes])
                 .With(CompositionStateKinds.Octave, octave && soloist.Octaves ? 1 : 0)
-                .With(CompositionStateKinds.BeatRank, onPulse ? 0 : DyadicRankDistribution.MaxRank)
+                .With(CompositionStateKinds.BeatRank, OnPulse(position) ? 0 : DyadicRankDistribution.MaxRank)
                 .With(CompositionStateKinds.NoteKey, KeyOf(position));
             state = state.With(StateKinds.Velocity, loudness + IntensityVelocity * (intensity - 0.5) + (accented ? CellAccent : 0) + lift);
             // a note off the scale the scale's step beside it, altered onto it, kept under the octaves the line is raised by,
@@ -401,7 +404,7 @@ internal static class SoloLines
             (start, end) => !melody.Any(n => n.IsWithin(start, end)) ? 0 : QuoteWeight,
             position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
             turn,
-            barOrigin
+            section
         );
         // whether a motif restated is displaced, from a sequence of its own after the plan's pickups
         var displacing = new GenerationContext(pickups.GenerateSeed());
@@ -562,10 +565,9 @@ internal static class SoloLines
             {
                 var previous = pitch;
                 // the 8ths of every bar it fills, each bar's counted from its own start, as an odd meter's bar ends on a 16th
-                var bar = span.Meter.BarDuration;
                 var positions = new List<double>();
-                for (var barStart = barOrigin + Math.Floor((from + FillGap - barOrigin) / bar + 1e-9) * bar; barStart < to - FillGap + 1e-9; barStart += bar)
-                    for (var position = barStart; position < Math.Min(barStart + bar - 1e-9, to - FillGap + 1e-9); position += FillStep)
+                foreach (var (_, barStart, barEnd) in section.Bars.SkipWhile(x => x.Index < section.BarOf(from + FillGap)).TakeWhile(x => x.Start < to - FillGap + 1e-9))
+                    for (var position = barStart; position < Math.Min(barEnd - 1e-9, to - FillGap + 1e-9); position += FillStep)
                         if (position >= from + FillGap - 1e-9)
                             positions.Add(position);
                 foreach (var (position, k) in positions.Select((x, k) => (x, k)))
@@ -661,9 +663,6 @@ internal static class SoloLines
 
         // a run's note off the beat into its next on the beat a whole step away played the semitone beside that note now and
         // then, a chromatic approach into it, as a jazz line puts its chord's notes on the beats, by its own key's draw
-        // on a pulse of its bar, the meter's beats, a dotted quarter's in 6/8 and an odd meter's groups, the bars counted from
-        // the section's start
-        bool OnBeat(double position) => span.Meter.Pulses.Any(x => Math.Abs((position - barOrigin).Mod(span.Meter.BarDuration) - x) < 1e-6);
         bool Chromatic(int k) => Draws(planned[k].Position, ChromaticStream, soloist.ChromaticChance);
         // the notes as they sound, each kept as its scale step over the chord it plays under, a new chord's at the beat
         int Sounding(int k)
@@ -673,7 +672,7 @@ internal static class SoloLines
         }
 
         for (var k = 0; k + 1 < planned.Count; k++)
-            if (planned[k].Run && planned[k + 1].Run && planned[k].Phrase == planned[k + 1].Phrase && !OnBeat(planned[k].Position) && OnBeat(planned[k + 1].Position)
+            if (planned[k].Run && planned[k + 1].Run && planned[k].Phrase == planned[k + 1].Phrase && !OnPulse(planned[k].Position) && OnPulse(planned[k + 1].Position)
                 && Math.Abs(Sounding(k + 1) - Sounding(k)) == 2 && Chromatic(k))
                 planned[k] = planned[k] with { Pitch = Sounding(k + 1) - Math.Sign(Sounding(k + 1) - Sounding(k)), Altered = true };
 
@@ -683,10 +682,8 @@ internal static class SoloLines
         var line = planned.Select(Place).ToArray();
         var arc = LinePattern.PhraseArc([..planned.Select(x => x.Phrase)], [..planned.Select(x => x.Pitch)], soloist.PhraseArc, 0);
         int ChangeAt(double position) => common.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordChange);
-        // off a pulse of its bar, the bars counted from the section's start, as an answer's gap may start on a half beat
-        bool OffThePulse(double position) => !span.Meter.Pulses.Any(x => Math.Abs((position - barOrigin).Mod(span.Meter.BarDuration) - x) < 1e-6);
         bool Approaches(int i) => soloist.Approaches && i + 1 < line.Length && line[i].Value.GetStateValue(CompositionStateKinds.LineVoices) > 1
-                                  && OffThePulse(line[i].Position) && ChangeAt(line[i + 1].Position) != ChangeAt(line[i].Position);
+                                  && !OnPulse(line[i].Position) && ChangeAt(line[i + 1].Position) != ChangeAt(line[i].Position);
         return ([
             ..line.Select((x, i) =>
             {
@@ -721,10 +718,10 @@ internal static class SoloLines
     /// </summary>
     internal sealed record Segment(double Start, double End, double Intensity, SoloGesture Gesture, int Speed, SoloShape Shape, int[] Sizes, bool GoesOn, int Phrase, bool IsRelease);
 
-    /// <summary>The last half beat at or before a position, counted from its own bar's start, the bars from the origin, as an odd meter's bar ends on a 16th.</summary>
-    internal static double HalfBeatAtOrBefore(double position, double barOrigin, double bar)
+    /// <summary>The last half beat at or before a position, counted from its own bar's start, a section's bar, as an odd meter's bar ends on a 16th.</summary>
+    internal static double HalfBeatAtOrBefore(double position, SectionSpan section)
     {
-        var start = barOrigin + Math.Floor((position - barOrigin) / bar + 1e-9) * bar;
+        var start = section.Bar(section.BarOf(position)).Start;
         return start + Math.Floor(2 * (position - start) + 1e-9) / 2;
     }
 
@@ -739,9 +736,9 @@ internal static class SoloLines
     /// <param name="quoteWeight">How much a quote weighs from a segment's start to its end: what there is to quote there.</param>
     /// <param name="beatsASecond">The tempo at a position, in beats a second, which the speeds keep under the soloist's fastest.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
-    /// <param name="barOrigin">Where the bars the span plays in start, its section's start, which its strong beats are counted from, as an answer's span starts off the bar.</param>
+    /// <param name="section">The section whose bars the span plays in, which its strong beats are counted in, as an answer's span starts off the bar.</param>
     internal static Segment[] Plan(IGenerationContext context, IGenerationContext pickups, SectionSpan span, Soloist soloist, Func<double, double, double> quoteWeight, Func<double, double> beatsASecond,
-        double turn, double barOrigin)
+        double turn, SectionSpan section)
     {
         var bar = span.Meter.BarDuration;
         // a bar's strong beats, its groups' starts, as an odd meter's 3+2 are, 3/4's three beats and 6/8's two, so that a
@@ -750,8 +747,8 @@ internal static class SoloLines
         // the last strong beat of the bars from a position up to another; none where there is none
         double LastStrong(double from, double limit)
         {
-            for (var b = Math.Floor((limit - barOrigin) / bar + 1e-9); b >= Math.Floor((from - barOrigin) / bar + 1e-9); b--)
-                if (strong.Select(x => barOrigin + b * bar + x).Where(x => x >= from - 1e-9 && x <= limit + 1e-9).DefaultIfEmpty(double.NaN).Max() is var at && !double.IsNaN(at))
+            for (var b = section.BarOf(limit); b >= section.BarOf(from); b--)
+                if (section.Bar(b) is var (start, end) && strong.Select(x => start + x).Where(x => x < end - 1e-9 && x >= from - 1e-9 && x <= limit + 1e-9).DefaultIfEmpty(double.NaN).Max() is var at && !double.IsNaN(at))
                     return at;
             return double.NaN;
         }
@@ -767,8 +764,8 @@ internal static class SoloLines
             // a spacious soloist's phrases by its section's lines instead: a call of a bar opening a line, an answer of a bar or
             // two after it, and the rest of the line a rest, the band's, where the line has the bars for all three
             var lineBars = span.Meter.PhraseBars % SpaceLineBars == 0 ? SpaceLineBars : span.Meter.PhraseBars;
-            var lineStart = barOrigin + Math.Floor((from - barOrigin) / (lineBars * bar) + 1e-9) * lineBars * bar;
-            var lineEnd = Math.Min(turnEnd, lineStart + lineBars * bar);
+            var lineBar = section.BarOf(from) / lineBars * lineBars;
+            var (lineStart, lineEnd) = (section.Bar(lineBar).Start, Math.Min(turnEnd, section.Bar(lineBar + lineBars - 1).End));
             // and only a line that starts in the span, not an answer's gap in the middle of one, and where a phrase before
             // ran into the line, only with a bar's answer and a bar's rest left of it
             var spacious = soloist.Spacious && lineStart >= span.Start - 1e-9 && lineEnd - lineStart >= (SpaceCallBars + 2) * bar - 1e-9
@@ -813,7 +810,7 @@ internal static class SoloLines
             // a short gap, from its last half beat half a beat or more before its end; and whether a breath follows
             var releaseAt = Math.Max(start, LastStrong(from, to - 1) is var last && !double.IsNaN(last)
                 ? last
-                : HalfBeatAtOrBefore(to - 0.5, barOrigin, span.Meter.BarDuration));
+                : HalfBeatAtOrBefore(to - 0.5, section));
             var breathes = context.TestProbability(soloist.BreathChance);
             if (start > from)
                 segments.Add(new Segment(from, start, peak * Contour(contour, 0), SoloGesture.Pause, soloist.Speeds[0], soloist.Shapes[0], [soloist.CellSizes[0]], false, phrase, false));

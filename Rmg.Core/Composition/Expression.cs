@@ -1073,7 +1073,7 @@ internal static class Expression
                     {
                         var bar = span.BarOf(note.Position);
                         var afterChug = i > 0 && timeline[i - 1].Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0;
-                        var phraseEnd = (bar + 1) % span.Meter.PhraseBars == 0;
+                        var phraseEnd = span.EndsPhrase(bar);
                         var pinchLean = role is TrackRole.Riff or TrackRole.RiffTwin
                             ? Math.Log(afterChug ? PinchAfterChugOdds : 1) + Math.Log(phraseEnd ? PinchPhraseEndOdds : 1)
                             : isSolo ? intensity.LogOdds : 0;

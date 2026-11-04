@@ -112,7 +112,7 @@ internal static class SoloAnswers
                 // on a half beat of its bar, each of the section's bars counted from its own start, as a short bar before it
                 // moves the song's grid and an odd meter's bar ends on a 16th
                 var from = onsets[i] + After;
-                var barStart = span.Start + Math.Floor((from - span.Start) / span.Meter.BarDuration + 1e-9) * span.Meter.BarDuration;
+                var barStart = span.Bar(span.BarOf(from)).Start;
                 var start = barStart + Math.Ceiling(2 * (from - barStart) - 1e-9) / 2;
                 // a short line, a bar or two at most, however long the gap
                 var end = Math.Min(onsets[i + 1] - Before, start + LongestBars * span.Meter.BarDuration);
@@ -123,7 +123,7 @@ internal static class SoloAnswers
                 var gap = span with { Start = start, Duration = end - start };
                 // its strong beats on its section's bars
                 var (line, _) = SoloLines.Generate(new GenerationContext(Seeds.Derive(lineSeed, i)), new GenerationContext(Seeds.Derive(voicingSeed, i)), new GenerationContext(Seeds.Derive(motifSeed, i)),
-                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span.Start, answerer, true, false, melody, [], false, band, ChordAt, [..band.Select(x => x.Position)], track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
+                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, band, ChordAt, [..band.Select(x => x.Position)], track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
                 var lift = Solos.Lift(
                     Realizer.GetNoteStates(EventStateTimelineMap.Create(song.Duration, EventTimeline.Create(song.Duration, line), track.StateTimelineMap), definitions[soloTrack], song.CommonStateTimelineMap).ToArray(),
                     heard - Quieter);

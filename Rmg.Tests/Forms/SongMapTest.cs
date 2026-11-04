@@ -124,4 +124,19 @@ public sealed class SongMapTest
         await Assert.That(intros).IsGreaterThan(0);
         await Assert.That(endings).IsGreaterThan(0);
     }
+
+    /// <summary>A bar ends its phrase where the next phrase starts at its end, or where it ends the section, a phrase cut short there.</summary>
+    [Test]
+    public async Task ABar_EndsItsPhrase_WhereTheNextStarts_OrTheSectionEnds()
+    {
+        var whole = Map.Sections[0];
+        var phraseBars = (int)Math.Round(whole.Meter.PhraseDuration / whole.Meter.BarDuration);
+        await Assert.That(whole.EndsPhrase(phraseBars - 1)).IsTrue();
+        await Assert.That(whole.EndsPhrase(phraseBars - 2)).IsFalse();
+        await Assert.That(whole.EndsPhrase(whole.BarCount - 1)).IsTrue();
+        // a section cut a beat short, its last bar short, which ends its phrase
+        var cut = new SectionSpan(0, 0, 31, Meter.FourFour, 1);
+        await Assert.That(cut.EndsPhrase(cut.BarCount - 1)).IsTrue();
+        await Assert.That(cut.EndsPhrase(cut.BarCount - 2)).IsFalse();
+    }
 }

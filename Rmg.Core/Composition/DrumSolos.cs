@@ -406,7 +406,7 @@ internal static class DrumSolos
                 (_, _) => 1,
                 position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
                 solo.TradesWithDrums ? SoloPlan.TurnOf(whole) : span.Duration,
-                span.Start
+                whole
             );
             // its segments in the drums' turns, a segment across a turn's end cut there
             var played = solo.TradesWithDrums
@@ -720,7 +720,7 @@ internal static class DrumSolos
             // accent there, up to its build, which rolls over them; the kick, which strikes the hit too, keeping its strokes, as
             // a fill's double kick runs into it
             if (solo.HitEvery > 0 && kitSolos)
-                for (var at = whole.Start; at < span.End - 1e-9; at += whole.Meter.BarDuration * solo.HitEvery)
+                foreach (var at in whole.Bars.Where(x => x.Index % solo.HitEvery == 0 && x.Start < span.End - 1e-9).Select(x => x.Start))
                 {
                     var level = playing.FirstOrDefault(x => at >= x.Start - 1e-9 && at < x.End - 1e-9)?.Intensity ?? 0;
                     foreach (var track in tracks.Where(x => !feetTracks.Contains(x) && x != kick?.Track))

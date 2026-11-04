@@ -349,7 +349,7 @@ internal static class Solos
             (TimelineItem<StateMap>[] Line, SoloLines.Segment[] Segments) LineOf(TrackRole soloist, int place)
             {
                 using var _ = place == 0 ? null : StateTrace.Pause();
-                return SoloLines.Generate(place == 0 ? context : streams(index, place), voicings(index, place), motifs(index, place), pickups(index, place), span, turn, span.Start, soloists[soloist], isOwn, isOwn,
+                return SoloLines.Generate(place == 0 ? context : streams(index, place), voicings(index, place), motifs(index, place), pickups(index, place), span, turn, span, soloists[soloist], isOwn, isOwn,
                     melody, tune, solo.Rolls, chordsHeld, ChordAt, groove, song.TrackTimelineMap[trackOf[soloist]], (PitchInstrumentTrack)definitions[trackOf[soloist]], song.CommonStateTimelineMap);
             }
             var (line, segments) = LineOf(solo.Soloists[0], 0);
