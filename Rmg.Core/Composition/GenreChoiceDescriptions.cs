@@ -156,7 +156,7 @@ public static class GenreChoiceDescriptions
     public static string Of(string name, string label) => Own.TryGetValue(name, out var own) ? own : name.Split('.') switch
     {
         ["instrument", _] => $"The instruments the {Lower(label)} part plays, and how likely each is.",
-        ["rhythm", _] => $"How the {Lower(label)} plays its rhythm: how fast, how far off the beat, how fine its notes, how much weight its weaker beats get, how full and how repetitive. Above the middle more, below less.",
+        ["rhythm", _] => $"How the {Lower(label)} plays its rhythm: how fast, how far off the beat, how fine its notes, how much weight its weaker beats get, how full and how repetitive. Above the middle more, below less: how fast, off the beat, how fine and the weaker beats' weight in whole steps, from about a quarter of the way to either end, off the beat and the weaker beats' weight only above the middle and how fine only below.",
         ["feel", _] => $"The {Lower(label)}'s own feel over the song's: straight, or in triplets, quintuplets or groupings such as the tresillo's 3+3+2.",
         ["drumRole", _] => $"Which drums play the {Lower(label)} role in the groove, and how likely each is.",
         ["arpeggio", _] => $"How the {Lower(label)} breaks its chords in a section, its own pool over the shared arpeggios': whole, up, down, in the classical or the alternating thumb's patterns, or rolled in 8ths as a banjo's fingers, and how likely each is.",
