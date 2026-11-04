@@ -109,9 +109,9 @@ Orchestral's drum marks at its amounts against the songs' own (`orchestral-marks
 October), a Jazz solo's runs landing on the change (`jazz-landing`, 0.23), Jazz's solos each its own line against half
 replaying the head (`jazz-solo-own`, 0.40), Rock's instrument switches (`rock-switch`, 0.58), a swung Soul song
 shuffling its 8ths against its 16ths (`soul-shuffle`, 0.35) and Chiptune's lead gliding (`chiptune-glide`, 0.06, few
-places). Not asked: Trance's energy by intensity (#47), its `moodEnergy` entry measured the same as the songs' own in
-24 of 24 songs and its device kept twice already (`trance-fierce`, `trance-calm`), so that the entry is cut rather than
-asked; Lyrical guitar's cascade at 40-60-80 (#300), which played in 4 of 64 songs against 2, a share to set rather than
+places). Not asked: Trance's energy by intensity (#47), its device kept twice already (`trance-fierce`, `trance-calm`)
+and its `moodEnergy` entry the same as the songs' own in 24 of 24 drawn songs, differing only toward the wild end, where
+the songs' own follow the intensity half the time and Trance's always, which a question over drawn songs would not hear; Lyrical guitar's cascade at 40-60-80 (#300), which played in 4 of 64 songs against 2, a share to set rather than
 a question. Found building it, to fix: the solo's landing trace (`TracePoints.SoloLanding`) records landings no part
 plays, 37 places in 24 Jazz songs; the instrument switch's trace records switches a later choice overrides, the notes
 on another program; and `HeardDifference` samples bends every 0.25 s, missing a 0.1 s glide.
