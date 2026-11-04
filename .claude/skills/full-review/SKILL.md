@@ -35,7 +35,8 @@ user chose it over a faster one), and whether to run agents one at a time (the d
   done, when the review's record is (*The record*, below).
 - **The briefs**, this skill's own (`S=<repo>/.claude/skills/full-review`): `primer.md` (the project, the checklist,
   the output), `angles.md` (the cross-cutting concerns, the device families, the genre clusters), `verify.md` (the
-  verifiers' brief) and `decided.md` (findings decided against or kept on purpose, which no reviewer raises again).
+  verifiers' brief), `listening.md` (the questions of taste, for the fixing) and `decided.md` (findings decided against
+  or kept on purpose, which no reviewer raises again).
 - **The scripts**, in `$S/scripts`: `manifest.py` (the slices, the commit), `offsets.py` (the corpora), `devices.py`
   (the devices, the genre clusters, the stages), `runs.sh`, `ledger.py` (what each device costs and earns), `run_findings.py`, `coverage.py`, `verify_batches.py`,
   `merge.py`, `compare.py`, `status.py` (the fixing's bookkeeping), `bisect.sh` (a held-out failure to its commit);
@@ -168,6 +169,7 @@ of at most 30 by area, one verifier each:
 ```
 python3 $S/scripts/merge.py $R                       # once: the numbers it gives are the plan's
 python3 $S/scripts/compare.py $L $R
+python3 $S/scripts/status.py $R init                 # the fixing's bookkeeping, plan or none
 ```
 
 The merge drops the rejected and the duplicates, merges only findings that are the same issue (the same file and
@@ -201,54 +203,22 @@ musicality named), written in `$R/plan/plan.md`, every finding put in its packag
   genre's frame hid.
 
 ```
-python3 $S/scripts/status.py $R init
 python3 $S/scripts/status.py $R assign <package> <n>...     # moving a finding to another package is assigning it there
 python3 $S/scripts/status.py $R check                        # until no finding is unassigned
 ```
 
 Each package goes through the implementation loop, its findings read with `status.py $R show <package>` (never from
 `merged.json`, whose order is another: 44 findings were once looked up there and never worked); `status.py $R summary`
-gives every package's counts, commits, songs and what is not fixed, the report per package the user asks for. As each finding is
-done, `status.py $R set "<status>" <n>...`, the status starting fixed, partly, decided, kept, taste or open, and the
-package's commit with `status.py $R package <package> <commit> "<songs changed>"`. A package is done only when
-`status.py $R check <package>` passes.
+gives every package's counts, commits, songs and what is not fixed, the report per package the user asks for. Fixing
+from the report's summary without a plan keeps the same bookkeeping, and every report of the fixing ends with the
+findings still open, counted by `status.py $R summary` (a review's lows were once left unrecorded, the summary's groups
+called the whole). As each finding is done, `status.py $R set "<status>" <n>...`, the status starting fixed, partly,
+decided, kept, taste or open, and the package's commit with `status.py $R package <package> <commit> "<songs changed>"`.
+A package is done only when `status.py $R check <package>` passes.
 
 - A finding of **taste** is not a fix: it becomes a listening question (`ListeningQuestionsTest`, `?listen=`), its
-  change made only once the user has heard it. A question's song without changes the device alone: a patch on an option
-  no other device shares (one switching the band's dead notes off asks nothing of a soloist's), never a pool emptied
-  (refused) nor its weights made even (most songs then draw the same), so that what is heard apart is the device. A
-  patch of a pool replaces only the options it names, the others kept as the preset has them, so a without on an
-  instrument names every instrument it zeroes; and a variant whose instrument has no weight in the part's pool is left
-  out of the song, so a without keeps the genre's own pool and switches the device off instead (a Funk bass forced to
-  a finger bass slapped nowhere, 22 October's round 9).
-  `Write` prints how far its songs differ; one under about 0.1 is not asked, as listeners have not told such apart,
-  but a device of a few places (a bar's slide into a section, a note in a run, a roll at a bar's end) is asked whatever
-  its measure, its songs heard from its places: the measure takes 16 s around a moment of it, and a small place is
-  heard clearly (the owner kept the surf drop at 0.04, the chromatic approach at 0.03 and IDM's 64ths at 0.05 on
-  23 October 2026, to be asked). A measure is no reason to cut. Every song is heard where its device is: at the start
-  of the difference holding the device's place, after a stretch alike, from the bar before, never seconds earlier to
-  cover a place unsure (leads stacked to 10 s once, of the same music in both); a place where nothing differs is the
-  trace's mistake or a device not heard there, reported and not asked.
-  That measure counts the notes that differ, not the quality asked of them: a question of a colour, a mood or a
-  brightness, measures the colour first (a song's major chords at each end), as songs a mood moved by its draws alone
-  were measured apart and heard the same. A question of a device that refers to other music (a break on the tune, a
-  quote) checks that what it refers to is there to hear in its songs: the tune sung before, dense enough to follow, on
-  an instrument the device is not. A question of a device that is a contrast within a song (a line heard plain and
-  again tremolo-picked, a reprise) hears both sides in its one song, from before the first: a device drawn alike for
-  every time a section plays cannot be asked so, its songs differing by a note or two (`blackmetal-tremolo` was asked
-  so, its first song differing in its last note alone, on 25 October 2026). Before a question is asked its song is
-  looked at where it starts: what differs there against what the question says, and what else plays there that could
-  hide it, another device of the part covering what is asked (a swell on a bass hid the slap's attack it was asked of,
-  one listener unsure, round 9), the song given another seed or the device fixed rather than asked through it. A question answered "can't tell" twice is not asked again, nor its device changed,
-  until its songs are looked at: what the device plays there against what the question says it does (two such
-  questions failed for causes found only by looking at the songs, neither the device's amount). Ask the first-ranked first, a round of ten at most, the answers
-  collected from the test instance's dashboard (`/admin/api/summary`, its `verdicts`) before the next; a question
-  needing code has it built only when its round comes. A question not asked by the record stays open in it, not
-  queued in the roadmap unasked. A question the owner answers in words rather than on the page, for its device or of a
-  fault heard in it, is answered by those words, recorded as its verdict; a fault heard is traced to its cause before
-  it is fixed, and looked for beyond the device asked about (the cadenza's last chord heard uneven, its bass cut short
-  under a ringing pad, was every ending's final chord, `film-cadenza`, 2 November 2026), and the device asked again
-  once fixed. A **mistake** is fixed.
+  change made only once the user has heard it, built and asked by `$S/listening.md`, read before the first. A
+  **mistake** is fixed.
 - A genre-fit change is data in `Client/genres.json`, the presets' choices named whole (a chances choice's every option,
   so that naming one does not switch the others off).
 - Every commit that changes songs reruns `ListeningQuestionsTest.Write` in the same commit, so that the listening
