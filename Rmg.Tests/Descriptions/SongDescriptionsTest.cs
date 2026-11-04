@@ -40,7 +40,7 @@ public sealed class SongDescriptionsTest
     [Test]
     public async Task ASectionsChords_AreItsProgressions_EveryOneNamed_WhereTheChordsPlay()
     {
-        var named = 0;
+        var (named, rooted) = (0, 0);
         foreach (var song in TestCorpus.Stream(32))
         {
             var description = Describe(song);
@@ -61,11 +61,23 @@ public sealed class SongDescriptionsTest
                         .SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).Distinct().Count() >= 2);
                     if (played)
                         await Assert.That(section.Chords[i].Name).IsNotNull().Because($"seed {song.Seed}, section {span.SectionId}, chord {i}");
+                    // and its root the chord's the part plays there, in the first appearance it plays it in, its section's home
+                    // and its moves by semitones among it, where it had been named a step of the tonic's
+                    var first = song.Map.Sections.Where(x => x.SectionId == span.SectionId).Select(x => chords.Where(n => n.IsWithin(x.Start + at, x.Start + at + length)).ToArray())
+                        .FirstOrDefault(x => x.SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).Distinct().Count() >= 2);
+                    if (first is not null && section.Chords[i].Name is { } name)
+                    {
+                        var root = ChordNames.KeyNames[Rmg.Core.Composition.Realizer.GetChord(first[0].Value.State).Chord.Root.Mod(12)];
+                        rooted++;
+                        await Assert.That(name.StartsWith(root) && (name.Length == root.Length || name[root.Length] is not ('♯' or '♭'))).IsTrue()
+                            .Because($"seed {song.Seed}, section {span.SectionId}, chord {i}: {name}, played on {root}");
+                    }
                 }
             }
         }
 
         await Assert.That(named).IsGreaterThan(0);
+        await Assert.That(rooted).IsGreaterThan(100);
     }
 
     [Test]

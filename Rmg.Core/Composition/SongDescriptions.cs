@@ -56,9 +56,14 @@ public static class SongDescriptions
             .GroupBy(x => x.Value.Role).ToDictionary(x => x.Key, x => x.Select(y => y.Key).ToArray());
 
         // a section's chords: its progression's degrees, each named as the chords' part plays it where the section first
-        // has it play, by the notes it sounds over the chord's span, and by its scale's triad where the part does not
+        // has it play, by its root there and the notes it sounds over the chord's span, and by its scale's triad where the
+        // part does not
         var progressions = trace.Where(x => x.Point == TracePoints.Progression).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.First().Value!);
         var rhythms = trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (HarmonicRhythm)x.First().Value!);
+        // the degrees are steps above the section's home, which a bridge leans away from the tonic, and a planed section's
+        // chords its home moved by semitones, which a chord the part does not play is named by
+        var homes = trace.Where(x => x.Point == TracePoints.SectionHome).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (int)x.First().Value!);
+        var planed = trace.Where(x => x.Point == TracePoints.Planing && x.Value is not null).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.First().Value!);
         var chordNotes = parts.GetValueOrDefault(TrackRole.Chords, []).SelectMany(x => song.Notes![x]).ToArray();
         ImmutableArray<ChordDescription> ChordsOf(int id)
         {
@@ -71,24 +76,38 @@ public static class SongDescriptions
             [
                 ..degrees.Select((degree, i) =>
                 {
-                    var step = degree.Mod(scale.Offsets.Length);
                     foreach (var span in spans)
                     {
                         var start = span.Start + rhythm.Changes[i];
                         var end = start + rhythm.LengthOf(i);
-                        var root = (keys.GetEffectiveValueAt(start) + scale.Offsets[step]).Mod(12);
-                        var intervals = chordNotes.Where(n => n.IsWithin(start, end))
-                            .SelectMany(n => n.Value.Pitches).Select(pitch => (pitch - root).Mod(12)).ToHashSet();
-                        if (intervals.Count < 2)
+                        var notes = chordNotes.Where(n => n.IsWithin(start, end)).ToArray();
+                        if (notes.SelectMany(n => n.Value.Pitches).Select(pitch => pitch.Mod(12)).Distinct().Count() < 2)
                             continue;
 
-                        var played = ChordNames.Of(intervals);
-                        return new ChordDescription(ChordNames.Numeral(step, scale.Offsets, played), ChordNames.KeyNames[root] + played.Suffix);
+                        // its root as the part plays it, moved by semitones, its own scale's or its section's home's
+                        var root = Realizer.GetChord(notes[0].Value.State).Chord.Root.Mod(12);
+                        var (step, offsets) = StepOf((root - keys.GetEffectiveValueAt(start)).Mod(12), scale.Offsets);
+                        var played = ChordNames.Of(notes.SelectMany(n => n.Value.Pitches).Select(pitch => (pitch - root).Mod(12)).ToHashSet());
+                        return new ChordDescription(ChordNames.Numeral(step, offsets, played), ChordNames.KeyNames[root] + played.Suffix);
                     }
 
-                    return new ChordDescription(ChordNames.Numeral(step, scale.Offsets, ChordNames.Of(ChordNames.Triad(step, scale.Offsets))), null);
+                    // where the part plays none of it, its degree above the section's home, a planed chord's moved by semitones
+                    var home = scale.Offsets[(homes.GetValueOrDefault(id) + degree).Mod(scale.Offsets.Length)];
+                    var shift = planed.TryGetValue(id, out var shifts) && i < shifts.Length ? shifts[i] : 0;
+                    var (degreeStep, degreeOffsets) = StepOf((home + shift).Mod(12), scale.Offsets);
+                    return new ChordDescription(ChordNames.Numeral(degreeStep, degreeOffsets, ChordNames.Of(ChordNames.Triad(degreeStep, degreeOffsets))), null);
                 })
             ];
+        }
+
+        // a root's step, some semitones above the tonic: the scale's where it is one of its notes, else the major scale's step
+        // it lies on or flattens, as ♭II, in a scale with that step moved to it
+        static (int Step, ImmutableArray<int> Offsets) StepOf(int semitones, ImmutableArray<int> scale)
+        {
+            if (scale.IndexOf(semitones) is var index and >= 0)
+                return (index, scale);
+            var step = Enumerable.Range(0, ChordNames.MajorOffsets.Length).First(x => ChordNames.MajorOffsets[x] >= semitones || x == ChordNames.MajorOffsets.Length - 1);
+            return (step, [..scale.Select((x, k) => k == step ? semitones : x)]);
         }
 
         // how many notes a beat a section plays, its parts together, against the song's other sections
