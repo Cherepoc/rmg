@@ -85,7 +85,7 @@ public sealed class FormCycleTest
     public async Task ASongPlayingItsHeadOut_SolosNoneOfItsLastPass_NorWhatItAddsAfter()
     {
         var (heads, added) = (0, 0);
-        foreach (var song in Songs(Cycling, null).Concat(Songs(Cycling, 1)))
+        foreach (var song in new double?[] { null, 1 }.SelectMany(@base => TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Cycling, Base: @base)))))
         {
             if (song.Trace.Single(x => x.Point == TracePoints.HeadOut).Value is not true)
                 continue;

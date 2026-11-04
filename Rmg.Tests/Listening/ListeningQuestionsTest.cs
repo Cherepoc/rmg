@@ -247,7 +247,10 @@ public sealed class ListeningQuestionsTest
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(written, new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n");
     }
 
-    /// <summary>Every question's stages ones a song may leave out, its id short enough for its verdicts, and every question with songs to hear.</summary>
+    /// <summary>
+    ///     Every question's stages ones a song may leave out, its id short enough for its verdicts, every question with songs
+    ///     to hear, and the file as the code has it: its wording, and its songs heard where it says, as the commit's songs play.
+    /// </summary>
     [Test]
     public async Task EveryQuestion_LeavesOutStagesThatMayBe_AndHasSongs()
     {
@@ -285,6 +288,19 @@ public sealed class ListeningQuestionsTest
             await Assert.That(Json(entry.GetProperty("without").GetProperty("genre"))).IsEqualTo(Json(PatchOf(asked, true) ?? new Dictionary<string, Dictionary<string, object>>())).Because(asked.Id);
             await Assert.That(Json(entry.GetProperty("with").GetProperty("settings"))).IsEqualTo(Json(asked.With ?? [])).Because(asked.Id);
             await Assert.That(Json(entry.GetProperty("without").GetProperty("settings"))).IsEqualTo(Json(asked.Without ?? [])).Because(asked.Id);
+            // its wording, and its songs heard where they were written to be, the device still played there, which a commit
+            // changing songs writes again (Write)
+            await Assert.That(entry.GetProperty("question").GetString()).IsEqualTo(asked.Text).Because(asked.Id);
+            await Assert.That(entry.GetProperty("decides").GetString()).IsEqualTo(asked.Decides).Because(asked.Id);
+            foreach (var written in entry.GetProperty("seeds").EnumerateArray())
+            {
+                var seed = (int)(Base62.ToSeed(written.GetProperty("seed").GetString()!)!.Value - TestCorpus.SongSeed(0));
+                var song = TestCorpus.Get(seed, OverridesOf(asked, false));
+                var because = $"{asked.Id}, seed {written.GetProperty("seed").GetString()}";
+                await Assert.That(asked.At(song)).IsNotNull().Because(because);
+                var heard = Measure(asked, seed, song, asked.At(song)!.Value).Heard;
+                await Assert.That(heard is { } place && Math.Abs(Math.Round(place.At, 1) - written.GetProperty("at").GetDouble()) < 1e-6).IsTrue().Because(because);
+            }
         }
     }
 }

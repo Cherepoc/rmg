@@ -9,6 +9,7 @@
 #   ./test.sh --treenode-filter "/*/*/SoloTest/*" --output detailed   # one class, its reports included
 #   RMG_TEST_MEMORY=8G ./test.sh                                  # a larger cap, the corpus keeping songs in it
 #   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
+#   RMG_TEST_PARALLEL=3 ./test.sh                                 # three tests at a time, its peak further under the cap
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
 #
 # Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build to build the tests, capped too).
@@ -30,4 +31,5 @@ if [ "${1:-}" = --page ]; then
   shift
   run dotnet run --project Rmg.Tests.Page -c Release --no-build -- "$@"
 fi
-run dotnet run --project Rmg.Tests -c Release --no-build -- --maximum-parallel-tests 4 "$@"
+# four tests at a time, or as many as RMG_TEST_PARALLEL says, fewer where the suite's peak nears the cap
+run dotnet run --project Rmg.Tests -c Release --no-build -- --maximum-parallel-tests "${RMG_TEST_PARALLEL:-4}" "$@"

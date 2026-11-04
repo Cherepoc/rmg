@@ -60,7 +60,7 @@ public sealed class RiffTwinTest
         var genre = Rmg.Tests.Genres.GenrePresets.Genre("metal");
         var raise = Math.Max(0, -Rmg.Core.Composition.Registers.OctavesOf(genre, TrackRole.Riff));
         var (leading, raised) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre,
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre,
                      Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true).Add(TrackRole.RiffTwin, true)))))
         {
             var leads = song.Trace.Where(x => x.Point == TracePoints.TwinLead).ToDictionary(x => x.Section, x => (bool)x.Value!);
@@ -118,8 +118,8 @@ public sealed class RiffTwinTest
     /// <summary>The steps a twin plays apart from the riff in each section it plays, where the riff does not solo.</summary>
     private static IEnumerable<int> Intervals(CorpusSong song)
     {
-        // a riff that plays no note has no twin to measure
-        var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.ToDictionary(x => Math.Round(x.Position, 6), x => x.Value.State) ?? [];
+        // a riff that plays no note has no twin to measure; its first note at a place, where it strikes two there
+        var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.First().Value.State) ?? [];
         var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
         return song.Map.Sections.SelectMany(span => twin
             .Where(x => x.Position >= span.Start && x.Position < span.End && riff.TryGetValue(Math.Round(x.Position, 6), out var r) && r.GetStateValue(CompositionStateKinds.LineSolo) == 0)

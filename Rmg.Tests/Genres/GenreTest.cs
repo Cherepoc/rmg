@@ -401,7 +401,8 @@ public sealed class GenreTest
             None(GenreChoices.Doubling), None(GenreChoices.InstrumentSwitches), (GenreChoices.Parts, [("solo", 1), ("counterMelody", 1), ("riff", 1)]));
         var always = Of((GenreChoices.SoloAnswers, [("sections", 1)]), (GenreChoices.Doubling, [("octaves", 1), ("harmony", 0), ("riff", 0)]));
         var (answers, octaves) = (0, 0);
-        foreach (var seed in Enumerable.Range(0, 16))
+        // 64 songs, as a guard on a rare case finds none in fewer at some offsets
+        foreach (var seed in Enumerable.Range(0, 64))
         {
             // a wild song's, which plays them oftenest
             var song = TestCorpus.Get(seed, new SongOverrides(Base: 0.9, Genre: never));

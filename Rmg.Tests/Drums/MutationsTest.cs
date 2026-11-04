@@ -45,7 +45,7 @@ public sealed class MutationsTest
     {
         var (mutated, kept, polymeters) = (0, 0, 0);
         var kicks = DrumGroups.Kick.Tracks.ToHashSet();
-        foreach (var seed in Enumerable.Range(0, 32))
+        foreach (var seed in Enumerable.Range(0, 64))
         {
             var genre = GenrePresets.Genre("idm");
             var with = TestCorpus.Get(seed, new SongOverrides(Genre: genre));

@@ -24,8 +24,9 @@ public sealed class SongGeneratorNoteDurationTest
                 Gated: song.Song.Notes!.Where(x => x.Value.Any(n => n.Value.State.GetStateValue(Rmg.Core.Composition.CompositionStateKinds.Gate) != 0))
                     .Select(x => song.Song.TrackDefinitions[x.Key].Role).ToHashSet(),
                 Silence: song.Map.Ending.Kind == Rmg.Core.Composition.EndingKind.Stop ? song.Map.Ending.Start - song.Map.Ending.Stop : double.NaN,
-                // a silent start, its holder's note alone at the song's start
-                SilentStart: song.Rendered.Tracks.Where(x => !x.IsPercussionInstrument).SelectMany(x => x.NoteTimeline).Count(x => x.Position <= 1e-9) == 1))
+                // a silent start, its holder's note alone at the song's start, a chord one note of the song's however many
+                // pitches it renders, a driven guitar's double among them
+                SilentStart: song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is Rmg.Core.Songs.PitchInstrumentTrack).SelectMany(x => x.Value).Count(x => x.Position <= 1e-9) == 1))
             .SelectMany(song => song.Rendered.Tracks
                 .Where(x => !x.IsPercussionInstrument && x.Role != TrackRole.Pad && !song.Gated.Contains(x.Role))
                 .SelectMany(x => x.NoteTimeline)

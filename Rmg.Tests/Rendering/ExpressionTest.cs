@@ -164,7 +164,7 @@ public sealed class ExpressionTest
     {
         static BendKind[] Kinds(CorpusSong song) => song.Song.Notes!.Values.SelectMany(x => x).Select(x => (BendKind)x.Value.State.GetStateValue(CompositionStateKinds.Bend)).ToArray();
 
-        var wild = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Kinds(TestCorpus.Get(seed, Sound(1)))).SelectMany(x => x).ToArray();
+        var wild = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Kinds(TestCorpus.Get(seed, Sound(1)))).SelectMany(x => x).ToArray();
         await Assert.That(wild.Count(x => x == BendKind.ReleaseAndBend)).IsGreaterThan(0);
         await Assert.That(wild.Count(x => x == BendKind.PrebendRelease)).IsGreaterThan(0);
 

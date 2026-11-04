@@ -86,8 +86,11 @@ public sealed class MelodyRhythmTest
     }
 
     /// <summary>The melody without its ornaments, a note in octaves once, by its own pitch, which comes first.</summary>
-    private static TimelineItem<RenderedNote>[] RenderUnornamentedMelody(int seed) =>
-        [..Render.RenderSong(TestCorpus.Unornamented(TestCorpus.Get(seed).Song))
+    private static TimelineItem<RenderedNote>[] RenderUnornamentedMelody(int seed) => RenderUnornamentedMelody(TestCorpus.Get(seed));
+
+    /// <summary>A song's melody as rendered without its ornaments, a note at each place, from a song made once.</summary>
+    private static TimelineItem<RenderedNote>[] RenderUnornamentedMelody(CorpusSong song) =>
+        [..Render.RenderSong(TestCorpus.Unornamented(song.Song))
             .Tracks.First(x => x.Role == TrackRole.Melody && !x.IsDouble)
             .NoteTimeline.GroupBy(x => x.Position).Select(x => x.First())];
 
@@ -112,10 +115,13 @@ public sealed class MelodyRhythmTest
         var counts = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
         {
             int phrases = 0, held = 0, rested = 0;
-            var melody = RenderUnornamentedMelody(seed);
-            var map = TestCorpus.Get(seed).Map;
+            // the song made once, as the capped suite keeps none
+            var song = TestCorpus.Get(seed);
+            var melody = RenderUnornamentedMelody(song);
+            var map = song.Map;
             // a walk into a section is the next phrase's pickup, not this one's end (LineFills), however swung
-            var walks = TestCorpus.Get(seed).Trace.Where(x => x.Point == TracePoints.LineFill && x.Track == TestCorpus.Get(seed).Track(TrackRole.Melody))
+            var track = song.Track(TrackRole.Melody);
+            var walks = song.Trace.Where(x => x.Point == TracePoints.LineFill && x.Track == track)
                 .SelectMany(x => (((double, double[]))x.Value!).Item2).ToArray();
             melody = [..melody.Where(x => !walks.Any(w => Math.Abs(x.Position - w) < 0.2))];
             // a phrase is a section's pattern, so its last bar ends at every pattern's end in its section's meter, a short
