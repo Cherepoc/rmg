@@ -487,11 +487,14 @@ internal static class DrumSolos
                 var flamsHere = flamDraws.TestProbability(FlamChance.At(facet));
                 // the groove quoted as it plays, but where it is varied, and anything else in place of it
                 var isBuild = build is not null && k == playing.Length - 1;
-                if (gesture == SoloGesture.Quote && !varied.ContainsKey(Math.Round(start, 6)))
-                    continue;
+                // where it is quoted as it plays, the soloists' own drums playing the groove there as they did, the others as
+                // in any gesture
+                var quoted = gesture == SoloGesture.Quote && !varied.ContainsKey(Math.Round(start, 6))
+                    ? (mode == SoloMode.Trading ? [soloists[phrase % soloists.Count]] : soloists).SelectMany(x => x.Tracks).ToHashSet()
+                    : [];
                 bool IsIn(TimelineItem<StateMap> note) => note.IsWithin(start, end);
-                // every drum cleared but the feet's where they replay the groove's kick
-                foreach (var track in tracks.Where(x => !feetTracks.Contains(x) || feetPattern != SoloFeet.Groove))
+                // every drum cleared but the feet's where they replay the groove's kick, and a quoting soloist's
+                foreach (var track in tracks.Where(x => (!feetTracks.Contains(x) || feetPattern != SoloFeet.Groove) && !quoted.Contains(x)))
                     edits.Clear(track, start, end);
                 // the feet and the players keeping time, softer, as heard as the solo is, their accents kept under it as the
                 // section's dynamics scale them, the strongest at the time's loudness, the feet by their pattern where it is
@@ -508,10 +511,14 @@ internal static class DrumSolos
                     var (footTrack, footSound) = feetPattern == SoloFeet.HatFoot
                         ? (hat, DrumDefinitions.HiHat.GetArticulationIndex(DrumSounds.PedalHiHat))
                         : (kick!.Track, kick.Articulation);
-                    foreach (var bar in whole.Bars.Where(x => x.End > start + 1e-9 && x.Start < end - 1e-9))
-                    foreach (var onset in OnsetsOf(feetPattern).Select(x => bar.Start + x * 0.25).Where(x => x >= start - 1e-9 && x < end - 1e-9))
-                        edits.Hit(footTrack, onset, Heard(TimeLoudness) - Under(footTrack, onset), footSound, whole.SectionId, HitKind.DrumSolo);
+                    if (!quoted.Contains(footTrack))
+                        foreach (var bar in whole.Bars.Where(x => x.End > start + 1e-9 && x.Start < end - 1e-9))
+                        foreach (var onset in OnsetsOf(feetPattern).Select(x => bar.Start + x * 0.25).Where(x => x >= start - 1e-9 && x < end - 1e-9))
+                            edits.Hit(footTrack, onset, Heard(TimeLoudness) - Under(footTrack, onset), footSound, whole.SectionId, HitKind.DrumSolo);
                 }
+
+                if (quoted.Count > 0)
+                    continue;
 
                 // how loud it plays, as heard, its accents over it and its taps under it
                 var heard = HeardAt(start, level);

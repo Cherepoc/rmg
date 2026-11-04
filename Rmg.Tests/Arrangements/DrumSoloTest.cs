@@ -32,6 +32,36 @@ public sealed class DrumSoloTest
     private static CorpusSong[] WithPercussion(double groove) =>
         TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Wild with { DrumSetup = DrumSetup.KitAndPercussion, Facets = Wild.Facets!.Add(Facet.Groove, groove) }));
 
+    /// <summary>
+    ///     Where a drum solo quotes the groove, the players neither soloing nor keeping time rest there as in its other
+    ///     gestures, the feet but keeping time, where they had played the section's whole groove: a percussion soloist's
+    ///     solo at the wild groove, where no one keeps time, opening on the whole kit.
+    /// </summary>
+    [Test]
+    public async Task WhereADrumSoloQuotesTheGroove_ThePlayersItRestsRestThere()
+    {
+        var (kick, hat) = (DrumGroups.GetTrackNumber(DrumDefinitions.Kick), DrumGroups.GetTrackNumber(DrumDefinitions.HiHat));
+        var (quotes, resting) = (0, 0);
+        foreach (var song in new[] { 0.0, 1 }.SelectMany(groove => TestCorpus.Streamed(Enumerable.Range(0, 64),
+                     seed => TestCorpus.Get(seed, Wild with { DrumSetup = DrumSetup.KitAndPercussion, Facets = Wild.Facets!.Add(Facet.Groove, groove) }))))
+        foreach (var (_, plan, feet, solo) in DrumSolos(song))
+        {
+            var rests = solo.Tracks.Where((_, i) => !solo.Soloists.Contains(i) && !solo.Keepers.Contains(i)).SelectMany(x => x)
+                .Where(x => !feet || x != kick && x != hat).ToArray();
+            foreach (var segment in plan.Where(x => x.Gesture == SoloGesture.Quote))
+            {
+                quotes++;
+                resting += rests.Length > 0 ? 1 : 0;
+                foreach (var track in rests)
+                    await Assert.That(song.Song.Notes!.GetValueOrDefault(track)?.Where(x => x.Position >= segment.Start - 1e-9 && x.Position < segment.End - 1e-9) ?? [])
+                        .IsEmpty().Because($"seed {song.Seed}, track {track} in the quote at {segment.Start}");
+            }
+        }
+
+        Console.WriteLine($"{quotes} quotes, {resting} of them resting a player");
+        await Assert.That(resting).IsGreaterThan(5);
+    }
+
     [Test]
     public async Task ADrumSolosFeet_KeepTimeInMost_TheSectionsKickSofter_ElseTheKickStackedUnderItsAccentsNowAndThen()
     {
