@@ -433,7 +433,12 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   time.
 - **A read of state the song no longer keeps** (#130): its known read fixed on 4 November 2026, a line's walk taking its
   weak beat from its line's profile and the part's dynamics (233 of 256 songs). Left: the drum solo's keepers take out
-  an accent at the drums' dynamics, 1, where their section drew 0.7 to 1.4, which only the section's decisions know; and
+  an accent at the drums' dynamics, 1, where their section drew 0.7 to 1.4, which only the section's decisions know
+  (keeping `NoteDynamics` to the render scope, tried on 5 November 2026, redrew every song, 256 of 256, so that its
+  readers would have to be traced first); a figure's strike copying its source note's velocity, its beat accent the
+  source's rank rather than its own (#36 of 3 November): Pop's four-on-the-floor kick at 0.29 on 1 and 3 against 0.15
+  on 2 and 4 over 32 songs, Synthwave's 0.26 to 0.21, Reggae's and Dub's even, which needs a figure's onsets ranked as
+  its data and the source's accent taken out at the dynamics this read lacks, the same fix; and
   the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's state is merged
   from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only where both
   merged maps carry it would miss the very reads it is for; scope would have to be tracked through every merge first.
