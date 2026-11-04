@@ -180,3 +180,10 @@ rejected while fixing: the place, what was decided, why.
 - Pop's axis, I–V–vi–IV (`progression`'s axis, 70-50-30) kept on listening, 6 to none (`pop-axis`, 5 November 2026): not a cut candidate again.
 - Trance's axis in minor, i–♭VI–♭III–♭VII (`progression`'s minorAxis, 50-40-30) kept on listening, 6 to none (`trance-minor-axis`, 5 November 2026): not a cut candidate again.
 - Surf's Andalusian cadence, i–♭VII–♭VI–V (`progression`'s andalusian, 70-50-40) kept on listening, 6 to none (`surf-andalusian`, 5 November 2026): not a cut candidate again.
+
+## From the review of 3 November 2026
+
+- `LineProfile.GenerateStep`'s leap chance, `(1 - stepwiseness) * MaxLeapChance` (#68): kept. The stepwiseness is a share of
+  the line's moves, not a lean of a choice, so the leaps taking the rest of the share is a proportion rather than a chance
+  multiplied by hand; a tilt would make a wholly stepwise line leap now and then, against `LineTest`'s rule that it never
+  does, and redraw every song for it.
