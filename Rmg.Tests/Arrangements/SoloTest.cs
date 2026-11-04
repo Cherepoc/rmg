@@ -349,18 +349,23 @@ public sealed class SoloTest
             var (notes, on) = (0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
             {
-                // the band's onsets, the rhythm part's where it plays, the chords' where it does not
-                var rhythm = song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Rhythm))?.Select(x => x.Position).ToArray() ?? [];
-                var chords = rhythm.Length > 0 ? rhythm : song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Chords))?.Select(x => x.Position).ToArray() ?? [];
                 foreach (var (span, solo, plan) in SolosNotes(song))
-                foreach (var note in solo)
                 {
-                    notes++;
-                    var struck = chords.Any(x => Math.Abs(x - note.Position) < 0.05);
-                    on += struck ? 1 : 0;
-                    if (rule && !struck && plan.Any(x => x.Gesture == SoloGesture.Rhythm && note.Position >= x.Start - 1e-9 && note.Position < x.End - 1e-9)
-                        && chords.Count(x => x >= span.Start && x < span.End) > 0)
-                        offTheBand.Add($"seed {song.Seed} at {note.Position}");
+                    // the band's onsets in the solo, as the solo reads them: the rhythm part's where it plays there, the chords'
+                    // where it does not, a solo's own notes on either part not among them
+                    double[] Onsets(TrackRole role) => song.Song.Notes!.GetValueOrDefault(song.Track(role))?
+                        .Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
+                        .Select(x => x.Position).ToArray() ?? [];
+                    var rhythm = Onsets(TrackRole.Rhythm);
+                    var chords = rhythm.Length > 0 ? rhythm : Onsets(TrackRole.Chords);
+                    foreach (var note in solo)
+                    {
+                        notes++;
+                        var struck = chords.Any(x => Math.Abs(x - note.Position) < 0.05);
+                        on += struck ? 1 : 0;
+                        if (rule && !struck && plan.Any(x => x.Gesture == SoloGesture.Rhythm && note.Position >= x.Start - 1e-9 && note.Position < x.End - 1e-9) && chords.Length > 0)
+                            offTheBand.Add($"seed {song.Seed} at {note.Position}");
+                    }
                 }
             }
 
@@ -660,7 +665,7 @@ public sealed class SoloTest
     public async Task ASolosScaleRun_StepsByTheScale_AndItsHeldNotes_AreTheChords()
     {
         int held = 0, onChord = 0, scaleRuns = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, Facets(1, 1))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Facets(1, 1))))
         foreach (var (index, _, segments) in Gestures(song))
         {
             // a solo of one soloist, all of whose line is its

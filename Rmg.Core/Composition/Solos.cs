@@ -337,9 +337,12 @@ internal static class Solos
             var chordsHeld = song.TrackTimelineMap.TryGetValue(trackOf[TrackRole.Chords], out var chords) ? chords.EventTimeline.Where(IsIn).ToArray() : [];
             // the chords part's chord as it strikes it, over its own track
             StateMap? ChordAt(double position) => chords is null ? null : Realizer.ChordStateAt(chords, definitions[trackOf[TrackRole.Chords]], song.CommonStateTimelineMap, changes, position);
-            // where the band strikes, the rhythm part's onsets, or the chords' where it plays none, which a riff strikes on
-            var rhythm = trackOf.TryGetValue(TrackRole.Rhythm, out var rhythmTrack) && song.TrackTimelineMap.TryGetValue(rhythmTrack, out var comping) ? comping.EventTimeline.Where(IsIn).Select(x => x.Position).ToArray() : [];
-            double[] groove = rhythm.Length > 0 ? rhythm : [..chordsHeld.Select(x => x.Position)];
+            // where the band strikes, the rhythm part's onsets, or the chords' where it plays none, which a riff strikes on; a
+            // part among the soloists none of the band's, its comping replaced by its solo
+            var rhythm = !solo.Soloists.Contains(TrackRole.Rhythm) && trackOf.TryGetValue(TrackRole.Rhythm, out var rhythmTrack) && song.TrackTimelineMap.TryGetValue(rhythmTrack, out var comping)
+                ? comping.EventTimeline.Where(IsIn).Select(x => x.Position).ToArray()
+                : [];
+            double[] groove = rhythm.Length > 0 ? rhythm : solo.Soloists.Contains(TrackRole.Chords) ? [] : [..chordsHeld.Select(x => x.Position)];
             var turn = solo.Mode == SoloMode.Trading && solo.Soloists.Length > 1 ? SoloPlan.TurnOf(span) : span.Duration;
             // a soloist's line in its own vocabulary and range, from sequences of its own but the first's, the solo's; the
             // first's traced, as the solo's plan is
