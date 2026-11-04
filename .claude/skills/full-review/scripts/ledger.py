@@ -90,8 +90,13 @@ def files_of(device, kind):
         p = prop.get(device)
         return sorted(f for f, s in sources.items() if p and f'GenreChoices.{p}' in s and not f.endswith('GenreChoices.cs'))
     fn = stage_fn.get(device, '')
-    cls = fn.split('.')[-2] if '.' in fn else None
-    return [f for f in sources if cls and os.path.basename(f) == cls + '.cs']
+    if not fn:
+        return []
+    # a stage of a class's own, its file; one written in SongStages, as the polymeter's and the fills' are, SongStages and
+    # the file of its name where there is one (Polymeter.cs), which it calls into
+    cls = fn.split('.')[-2] if '.' in fn else fn
+    own = [f for f in sources if os.path.basename(f) == cls + '.cs']
+    return own if '.' in fn else sorted(set(own + [f for f in sources if os.path.basename(f) == 'SongStages.cs']))
 
 
 def listening(device, kind):

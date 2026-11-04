@@ -442,6 +442,11 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's state is merged
   from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only where both
   merged maps carry it would miss the very reads it is for; scope would have to be tracked through every merge first.
+- **An imitation under call and response** (#10): a part doubling the melody rests with it, and holds its copy of the
+  call's last note, by its copy's own position, which for an imitation, a bar after the melody, lands its rests and its
+  held note a bar off. Medieval's, Orchestral's and Chamber's imitate and name no call and response, taking the songs'
+  own 5% of verses. Put off: call and response would need each section's imitation and its delay, which the doubling
+  decides in the draft and does not hand on; taken up with a doubling's plan the stages can read.
 - **The final chord as a hold** (#123): built on 4 November 2026 where a stage edits notes, `Hold.Final`, which the
   pocket keeps together and the pushes keep out of, a cadenza's hold kept by the drum marks and the doubling. Left as
   walks: the 14 `!x.IsEnding` filters of stages walking the plays that are sections, which are a walk's choice rather
