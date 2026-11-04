@@ -259,6 +259,32 @@ public sealed class FiguresTest
         await Assert.That(on).IsEqualTo(hits);
     }
 
+    /// <summary>
+    ///     Every section's clave plays in a bar of its meter, the song's clave kept where it does, where a section in a meter of
+    ///     its own had been given a clave of another's, a 4/4 clave squeezed into a 6/8 bar; the wildest Latin songs, which
+    ///     change their sections' meters.
+    /// </summary>
+    [Test]
+    public async Task EverySectionsClave_FitsItsMeter()
+    {
+        var (sections, ofTheirOwn) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 1, Genre: GenrePresets.Genre("latin")))))
+        {
+            var meters = song.Map.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
+            foreach (var entry in song.Trace.Where(t => t.Point == TracePoints.Figures))
+            {
+                if (((ImmutableDictionary<FigurePlayer, string>)entry.Value!).GetValueOrDefault(FigurePlayer.Claves) is not { } name || !meters.TryGetValue(entry.Section, out var meter))
+                    continue;
+                await Assert.That(Figures.Of(FigurePlayer.Claves, name)!.Fits(meter)).IsTrue().Because($"seed {song.Seed}, section {entry.Section}: {name} in {meter}");
+                sections++;
+                ofTheirOwn += meter != song.Song.Meter ? 1 : 0;
+            }
+        }
+
+        Console.WriteLine($"sections playing a clave: {sections}, in a meter other than the song's: {ofTheirOwn}");
+        await Assert.That(ofTheirOwn).IsGreaterThan(0);
+    }
+
     /// <summary>A clave strikes only on its onsets: Latin's on the claves, Bossa nova's on the snare's stroke, its cross-stick.</summary>
     [Test]
     [Arguments("latin", FigurePlayer.Claves, new[] { "clave32", "clave23" }, null)]

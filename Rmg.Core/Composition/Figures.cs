@@ -255,11 +255,15 @@ internal static class Figures
             }
             return figures;
         });
-        // the claves keeping the song's clave, the first section's that plays one, as a clave's direction runs through a
-        // song, every section drawn all the same
-        if (drawn.Values.Select(x => x[FigurePlayer.Claves]).FirstOrDefault(x => x is not null) is { } clave)
-            foreach (var figures in drawn.Values.Where(x => x[FigurePlayer.Claves] is not null))
+        // the claves keeping the song's clave, the first section's that plays one in a bar of the section's meter, as a
+        // clave's direction runs through a song, a section in a meter no earlier clave fits keeping its own, every
+        // section drawn all the same
+        var claves = new List<Figure>();
+        foreach (var (id, figures) in drawn.Where(x => x.Value[FigurePlayer.Claves] is not null))
+            if (claves.FirstOrDefault(x => x.Fits(song.SectionMeters[id])) is { } clave)
                 figures[FigurePlayer.Claves] = clave;
+            else
+                claves.Add(figures[FigurePlayer.Claves]!);
         // and a loop's bass and riff the figures of the section whose lines it plays, drawn all the same
         foreach (var id in drawn.Keys.Where(x => song.SectionOf(x).LinesFrom is not null))
             foreach (var player in new[] { FigurePlayer.Bass, FigurePlayer.Riff })
