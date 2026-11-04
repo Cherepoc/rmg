@@ -152,10 +152,10 @@ internal static class Realizer
             var struck = new List<TimelineItem<StateMap>>();
             foreach (var (index, change) in crossings)
             {
-                // where the track plays on within a bar, as it played, not a solo's line, which holds its note as a line does,
-                // nor into one
+                // where the track plays on within a bar, as it played, not another part's line, a solo's or a riff it doubles,
+                // which holds its note as its line does, nor into one
                 if (index + 1 >= events.Count || events[index + 1].Position >= change + placeOf(change).Meter.BarDuration - 1e-9
-                    || events[index].Value.GetStateValue(CompositionStateKinds.LineSolo) == 1 || events[index + 1].Value.GetStateValue(CompositionStateKinds.LineSolo) == 1)
+                    || PlaysAnothersLine(events[index].Value) || PlaysAnothersLine(events[index + 1].Value))
                     continue;
 
                 var (note, next) = (events[index].Value, events[index + 1]);
@@ -248,6 +248,14 @@ internal static class Realizer
         return EventTimeline.Create(eventStateTimelineMap.Duration, notes);
     }
 
+    /// <summary>
+    ///     Whether a note plays another part's line, a solo's on any part or a line it doubles, as the rhythm part or the
+    ///     bass plays the riff, so that it sounds as its line does, held across a change of chord rather than struck again.
+    /// </summary>
+    private static bool PlaysAnothersLine(StateMap state) =>
+        state.GetStateValue(CompositionStateKinds.LineSolo) == 1
+        || state.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && ((TrackRole)(source - 1)).PlaysLine();
+
     /// <summary>A drum's hits, each of the sound its note names or its articulation's walk picks.</summary>
     private static EventTimeline<RealizedNote> RealizePercussionTrack(PercussionInstrumentTrack track, EventTimeline<StateMap> noteTimeline)
     {
@@ -329,13 +337,13 @@ internal static class Realizer
         // how long it would sound but for a change of chord, which a held note, as a phrase's or an ending's, and a pedal's,
         // is not cut by
         unclipped = heldDuration > 0 || pedals ? 0 : duration;
-        // a solo's note is a line's, whatever part plays it
-        // a line's, a solo's on any part, and a note doubling another part's line, as the rhythm part plays the riff
-        var isLine = role.PlaysLine() || stateMap.GetStateValue(CompositionStateKinds.LineSolo) == 1
-                     || stateMap.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && ((TrackRole)(source - 1)).PlaysLine();
+        // a line's, its role's own or another part's it plays (PlaysAnothersLine), held as its line holds, the bass's own
+        // alone ending where the chord changes
+        var anothers = PlaysAnothersLine(stateMap);
+        var isLine = role.PlaysLine() || anothers;
         if (heldDuration > 0)
             duration = heldDuration;
-        else if (isLine && (role != TrackRole.Bass || stateMap.GetStateValue(CompositionStateKinds.LineSolo) == 1))
+        else if (isLine && (role != TrackRole.Bass || anothers))
             duration = Math.Min(duration, nextNoteDuration);
         else
             // a note that plays the chord, the chords' or the bass's, ends where the chord changes, rather than sound the

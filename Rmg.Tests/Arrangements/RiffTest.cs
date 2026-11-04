@@ -145,11 +145,11 @@ public sealed class RiffTest
             if (targetAt.Length == 0)
                 continue;
 
-            // the doubling part's notes are the doubled part's in every pattern that part plays, and a held note struck again
-            // where a chord changes, an eighth early where the section pushes its changes (Pushes); its own where a texture
-            // rests the doubled part
+            // the doubling part's notes are the doubled part's in every pattern that part plays, a held note held across a
+            // change of chord as the doubled part holds it, not struck again there, but an eighth early where the section
+            // pushes its changes (Pushes); its own where a texture rests the doubled part
             var pushes = song.Trace.Any(x => x.Point == TracePoints.Push && x.Section == span.SectionId && x.Value is true);
-            var changes = song.ChordChanges.Concat(pushes ? song.ChordChanges.Select(x => x - Pushes.Early) : []).ToArray();
+            var changes = pushes ? song.ChordChanges.Select(x => x - Pushes.Early).ToArray() : [];
             // nor after the doubled part's dive, a riff letting go of its notes for the rest of the bar, which the doubling part
             // plays on through (Expression's dive)
             var dive = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == source).Value
