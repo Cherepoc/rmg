@@ -26,7 +26,9 @@ A full run is about 40 slices (about half of them the tests), 9 angles, the arch
 and 8 genre clusters, about 25 verifier batches, and three runs of the suite; a delta run has as many slices as changed
 files fill, and neither design reviewer. Confirm with the user before starting where they did not ask for the review by
 name, and ask: delta or full, whether to include the tests, which model the agents use (the current one by default: the
-user chose it over a faster one), and whether to run agents one at a time (the default) or several.
+user chose it over a faster one, and Sonnet, tried on two slices and a verifier batch on 4 November 2026, missed two of
+their three mediums and rated the third low, missed a slice's walk of the sections, the review's main theme, and
+rejected a finding the fixing confirmed), and whether to run agents one at a time (the default) or several.
 
 ## The files
 
