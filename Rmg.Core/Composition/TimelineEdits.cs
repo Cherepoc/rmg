@@ -99,7 +99,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
             builder.Add(StateKinds.ArticulationIndex, articulation);
         var stateMap = builder.ToStateMap(context);
         // the bar of the pattern and the beat in it counted from the section's start, or from the song's where there is no map
-        var place = map?.PlaceOf(position) ?? new Place((int)Math.Floor(position / meter.BarDuration), 0, 0, meter);
+        var place = map?.PlaceOf(position) ?? new Place((int)Math.Floor(position / meter.BarDuration), 0, 0, meter, 0);
         var (patternBar, beat) = map is null ? (place.Bar.Mod(meter.PatternBarCount), position - place.Bar * meter.BarDuration) : (place.PatternBar, place.Beat);
         StateTrace.Record(TracePoints.Fill, track, sectionId, patternBar, stateMap, beat, $"{kind}", kind);
 

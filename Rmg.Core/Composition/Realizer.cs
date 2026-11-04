@@ -405,7 +405,7 @@ internal static class Realizer
         if (role.PlaysChords() && !isLine && arpeggio == ArpeggioPattern.Roll)
             notes = [..Arpeggios.Coloured(notes, stateMap, ToNote(0), colour)];
         else if (role.PlaysChords() && !isLine && arpeggio != ArpeggioPattern.None)
-            notes = [Arpeggios.Pick(arpeggio, Arpeggios.Coloured(notes, stateMap, ToNote(0), colour), place, at.PatternBar * at.Meter.BarDuration + at.Beat,
+            notes = [Arpeggios.Pick(arpeggio, Arpeggios.Coloured(notes, stateMap, ToNote(0), colour), place, at.PatternBeat,
                 at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Beat)];
 
         return new RealizedNote(notes, noteVelocity, duration, stateMap).ToTimelineItem(position);

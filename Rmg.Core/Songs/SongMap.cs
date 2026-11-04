@@ -152,7 +152,12 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
         var meter = span?.Meter ?? Meter;
         var fromStart = position - (span?.Start ?? Origin);
         var bar = (int)Math.Floor(fromStart / meter.BarDuration + 1e-9);
-        return new Place(bar, bar.Mod(meter.PatternBarCount), Math.Max(0, fromStart - bar * meter.BarDuration), MeterAt(position));
+        var beat = Math.Max(0, fromStart - bar * meter.BarDuration);
+        // its place in the pattern it plays, an intro that plays as a section's, a window's or a hook's, counted from the
+        // stretch's own start, as the bars of its source it plays
+        var played = position < Origin && PlayingAt(position) is { } play ? (int)Math.Floor((position - play.Span.Start) / meter.BarDuration + 1e-9) : bar;
+        var playedBeat = position < Origin && PlayingAt(position) is { } intro ? Math.Max(0, position - intro.Span.Start - played * meter.BarDuration) : beat;
+        return new Place(bar, bar.Mod(meter.PatternBarCount), beat, MeterAt(position), played.Mod(meter.PatternBarCount) * meter.BarDuration + playedBeat);
     }
 
     /// <summary>The bar of a section's pattern a position is in, counted from its section's start, before the first too, a short last bar the pattern's own.</summary>
@@ -167,7 +172,8 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
 /// <param name="PatternBar">Its bar of the section's pattern.</param>
 /// <param name="Beat">How far into its bar it is, in beats.</param>
 /// <param name="Meter">Its bar's own meter, a short last bar's.</param>
-public readonly record struct Place(int Bar, int PatternBar, double Beat, Meter Meter)
+/// <param name="PatternBeat">How far into the pattern it plays it is, in beats, its bars counted by the section's meter, a short last bar's too, and an intro that plays as a section from its own start, as the bars of its source it plays.</param>
+public readonly record struct Place(int Bar, int PatternBar, double Beat, Meter Meter, double PatternBeat)
 {
     /// <summary>The pulse of its bar it falls in, counted from the bar's first (<see cref="Meter.Pulses" />): 4/4's beats, 6/8's dotted quarters.</summary>
     public int Pulse

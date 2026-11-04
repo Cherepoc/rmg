@@ -21,10 +21,13 @@ public sealed class SongMapTest
         await Assert.That(Map.SectionAt(4)).IsNull();
         await Assert.That(Map.SectionAt(40)!.SectionId).IsEqualTo(1);
         await Assert.That(Map.SectionAt(72)).IsNull();
-        // the bars count from the first section, the intro's backwards from it
+        // the bars count from the first section, the intro's backwards from it, but its place in the pattern it plays, a
+        // window's the first section's first bars
         await Assert.That(Map.PatternBarAt(8)).IsEqualTo(0);
         await Assert.That(Map.PatternBarAt(21)).IsEqualTo(3);
         await Assert.That(Map.PatternBarAt(4)).IsEqualTo(3);
+        await Assert.That(Map.PlaceOf(4.5).PatternBeat).IsEqualTo(4.5);
+        await Assert.That(Map.PlaceOf(21.5).PatternBeat).IsEqualTo(13.5);
         await Assert.That(Map.BeatInBar(21.5)).IsEqualTo(1.5);
     }
 

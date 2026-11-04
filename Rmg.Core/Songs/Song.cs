@@ -53,7 +53,8 @@ public sealed class Song
         if (Map is { } map)
             return map.PlaceOf(position);
         var bar = (int)Math.Floor(position / Meter.BarDuration + 1e-9);
-        return new Place(bar, bar.Mod(Meter.PatternBarCount), Math.Max(0, position - bar * Meter.BarDuration), Meter);
+        var beat = Math.Max(0, position - bar * Meter.BarDuration);
+        return new Place(bar, bar.Mod(Meter.PatternBarCount), beat, Meter, bar.Mod(Meter.PatternBarCount) * Meter.BarDuration + beat);
     }
 
     public ImmutableSortedDictionary<int, IInstrumentTrack> TrackDefinitions { get; }
