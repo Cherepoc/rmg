@@ -831,6 +831,7 @@ internal static class Expression
     /// <param name="cuts">Where a part's notes end as the band stops, by its track, which a gated part's held chords end by.</param>
     /// <param name="holds">What the song holds: its stop time, whose hits a gated part plays as they are and the riff's dive keeps out of.</param>
     /// <param name="drawsAs">The track a part draws as, the riff's for its twin, whose bends, vibrato, pinches, tone and dive are the riff's as it plays the riff's line.</param>
+    /// <param name="liftsInto">Whether a section, by its place, lifts into the next, louder as far as its rhythm follows its energy, which the riff's dive dives into (<see cref="SongDecisions.LiftsInto" />).</param>
     public static ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> Apply(
         ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> notes,
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
@@ -847,7 +848,8 @@ internal static class Expression
         Func<int, IReadOnlyList<double>> cuts,
         Holds holds,
         SectionSpan introSource,
-        Func<int, int> drawsAs
+        Func<int, int> drawsAs,
+        Func<int, bool> liftsInto
     )
     {
         var ((songVibrato, songChorus, songSwell, songBends, _, _), carriers) = songEffects;
@@ -1106,7 +1108,7 @@ internal static class Expression
                     // only in the section's own stretch, whose next appearance it dives into
                     if (own && songDives && !echoes && role.Source() is TrackRole.Riff && !isSolo && Pinches(noteProgram) && note.Value.Pitches.Length <= 2
                         && note.Position >= span.LastBar - 1e-9 && LongestOfBar(timeline, i, span) && !holds.Meets(Hold.Stop, span.LastBar, span.End)
-                        && index + 1 < energies.Count && energies[index + 1] > energies[index]
+                        && liftsInto(index)
                         && note.Value.Duration >= 1 && note.Value.Duration * beatSeconds(note.Position) >= PinchShortest
                         && state.GetStateValue(CompositionStateKinds.Pinch) == 0 && Pinching(note.Position, 1).TestProbability(DiveChance))
                     {

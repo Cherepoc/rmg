@@ -600,7 +600,8 @@ internal static class SongStages
                 song.Form.Edits.CutsOf,
                 draft.Holds(song),
                 song.IntroSource,
-                song.DrawsAs
+                song.DrawsAs,
+                song.LiftsInto
             )
         };
 
