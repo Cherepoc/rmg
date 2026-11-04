@@ -1002,15 +1002,17 @@ internal static class Expression
                     var state = note.Value.State
                         .With(CompositionStateKinds.Reverb, reverb + 1)
                         .With(CompositionStateKinds.Chorus, choruses && Choruses(noteProgram) ? chorus : 0);
-                    // a note that slides in bends no other way, and either only where the note holds long enough for it
+                    // a note that slides in bends no other way, and either only where the note holds long enough for it; a
+                    // tremolo's strokes after its first neither, as the hand picks the one note on, its draws made all the same
                     var shape = BendKind.None;
-                    if ((slides || soloist is not null && !echoes) && slidesNow && note.Value.Duration >= shortestSlide - 1e-9 && Fits(BendKind.Slide, rise, seconds, eighth)
+                    var picksOn = note.Value.State.GetStateValue(CompositionStateKinds.Picked) > 1;
+                    if (!picksOn && (slides || soloist is not null && !echoes) && slidesNow && note.Value.Duration >= shortestSlide - 1e-9 && Fits(BendKind.Slide, rise, seconds, eighth)
                         && !isRelease && isLine && Bends(noteProgram) && Math.Abs(from) is >= 1 and <= Rendering.ExpressionRender.BendRange)
                     {
                         shape = BendKind.Slide;
                         state = state.With(CompositionStateKinds.Bend, (int)BendKind.Slide).With(CompositionStateKinds.BendDepth, from);
                     }
-                    else if (bends && bendsNow && Fits(kind, rise, seconds, eighth))
+                    else if (!picksOn && bends && bendsNow && Fits(kind, rise, seconds, eighth))
                     {
                         shape = kind;
                         state = state.With(CompositionStateKinds.Bend, (int)kind).With(CompositionStateKinds.BendDepth, kind switch

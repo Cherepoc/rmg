@@ -310,7 +310,7 @@ internal static class LineDoubling
                     continue;
 
                 var filled = new List<TimelineItem<StateMap>>();
-                foreach (var (_, start, end) in span.Patterns)
+                foreach (var (start, end) in span.Phrases.Select(x => (x.Start, x.End)))
                 {
                     if (In(bassTrack, start, end).Length > 0 || In(riffTrack, start, end) is not { Length: > 0 } riff)
                         continue;

@@ -362,12 +362,14 @@ internal static class SoloLines
         {
             var (position, pitch, intensity, held, accented, release, stacked, octave, _, _, _, altered, lift) = note;
             var sung = MelodyAt(position);
-            // in octaves as the soloist plays them, not as the melody it takes over did; a note of its own, the melody's
-            // beat where it starts with the melody's note, the weakest elsewhere, its own key from that note's and its place
+            // in octaves as the soloist plays them, not as the melody it takes over did; a note of its own, its beat by its
+            // place in its bar, the strongest on a pulse of it, the bars counted from the section's start, the weakest
+            // elsewhere, its own key from that note's and its place
+            var onPulse = span.Meter.Pulses.Any(x => Math.Abs((position - barOrigin).Mod(span.Meter.BarDuration) - x) < 1e-6);
             var state = sung.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed, CompositionStateKinds.Octave,
                     CompositionStateKinds.LineVoices, CompositionStateKinds.LinePlanes])
                 .With(CompositionStateKinds.Octave, octave && soloist.Octaves ? 1 : 0)
-                .With(CompositionStateKinds.BeatRank, Math.Abs(sung.Position - position) < 1e-9 ? sung.Value.GetStateValue(CompositionStateKinds.BeatRank) : DyadicRankDistribution.MaxRank)
+                .With(CompositionStateKinds.BeatRank, onPulse ? 0 : DyadicRankDistribution.MaxRank)
                 .With(CompositionStateKinds.NoteKey, KeyOf(position));
             state = state.With(StateKinds.Velocity, loudness + IntensityVelocity * (intensity - 0.5) + (accented ? CellAccent : 0) + lift);
             // a note off the scale the scale's step beside it, altered onto it, kept under the octaves the line is raised by,
@@ -719,6 +721,13 @@ internal static class SoloLines
     /// </summary>
     internal sealed record Segment(double Start, double End, double Intensity, SoloGesture Gesture, int Speed, SoloShape Shape, int[] Sizes, bool GoesOn, int Phrase, bool IsRelease);
 
+    /// <summary>The last half beat at or before a position, counted from its own bar's start, the bars from the origin, as an odd meter's bar ends on a 16th.</summary>
+    internal static double HalfBeatAtOrBefore(double position, double barOrigin, double bar)
+    {
+        var start = barOrigin + Math.Floor((position - barOrigin) / bar + 1e-9) * bar;
+        return start + Math.Floor(2 * (position - start) + 1e-9) / 2;
+    }
+
     /// <summary>
     ///     A solo's segments, a pitched one's or a drum solo's, phrase by phrase: each phrase of one of the soloist's
     ///     lengths, a wild soloist's now and then coming in a beat or two late; its peak following the solo's arc to the
@@ -804,7 +813,7 @@ internal static class SoloLines
             // a short gap, from its last half beat half a beat or more before its end; and whether a breath follows
             var releaseAt = Math.Max(start, LastStrong(from, to - 1) is var last && !double.IsNaN(last)
                 ? last
-                : barOrigin + Math.Floor(2 * (to - 0.5 - barOrigin) + 1e-9) / 2);
+                : HalfBeatAtOrBefore(to - 0.5, barOrigin, span.Meter.BarDuration));
             var breathes = context.TestProbability(soloist.BreathChance);
             if (start > from)
                 segments.Add(new Segment(from, start, peak * Contour(contour, 0), SoloGesture.Pause, soloist.Speeds[0], soloist.Shapes[0], [soloist.CellSizes[0]], false, phrase, false));

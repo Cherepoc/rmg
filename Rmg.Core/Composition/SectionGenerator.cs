@@ -1169,10 +1169,10 @@ internal sealed record GeneratedSection(
         {
             var (from, to) = (phrase * Meter.PhraseDuration, Math.Min((phrase + 1) * Meter.PhraseDuration, Timeline.Duration));
             TrackRole[] sounding = [..timeline.TrackTimelineMap.Where(x => x.Value.EventTimeline.Any(n => n.Position >= from - 1e-9 && n.Position < to - 1e-9)).Select(x => Roles[x.Key]).Distinct()];
-            if (sounding is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone) <= 0)
+            if (sounding is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone, Genre) <= 0)
                 continue;
             var lift = StateTimelineMap.Create(Timeline.Duration, [StateTimeline.Create(Timeline.Duration, StateKinds.Velocity,
-                [VelocityLayers.LoneLift(alone).ToTimelineItem(from), 0.0.ToTimelineItem(to)])]);
+                [VelocityLayers.LoneLift(alone, Genre).ToTimelineItem(from), 0.0.ToTimelineItem(to)])]);
             timeline = TrackEventStateTimelineMap.Create(timeline.Duration, timeline.TrackTimelineMap.Select(x => Roles[x.Key] == alone
                 ? new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key, x.Value.MergeStateTimelineMap(lift))
                 : x), timeline.CommonStateTimelineMap);

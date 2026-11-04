@@ -109,8 +109,11 @@ internal static class SoloAnswers
             for (var i = 0; i + 1 < onsets.Length; i++)
             {
                 var answered = gaps[i];
-                // on a half beat of the section's bars, counted from its start, as a short bar before it moves the song's grid
-                var start = span.Start + Math.Ceiling(2 * (onsets[i] + After - span.Start) - 1e-9) / 2;
+                // on a half beat of its bar, each of the section's bars counted from its own start, as a short bar before it
+                // moves the song's grid and an odd meter's bar ends on a 16th
+                var from = onsets[i] + After;
+                var barStart = span.Start + Math.Floor((from - span.Start) / span.Meter.BarDuration + 1e-9) * span.Meter.BarDuration;
+                var start = barStart + Math.Ceiling(2 * (from - barStart) - 1e-9) / 2;
                 // a short line, a bar or two at most, however long the gap
                 var end = Math.Min(onsets[i + 1] - Before, start + LongestBars * span.Meter.BarDuration);
                 // nor over another part's answer to a call

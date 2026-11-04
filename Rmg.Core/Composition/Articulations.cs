@@ -430,7 +430,7 @@ internal static partial class Articulations
             // a lead line the part solos played as it is
             var finest = ChoiceOf(note.Value).TremoloStep;
             if (finest <= 0 || until(note.Position) is not { } end || !InstrumentTraits.Has(InstrumentsOverTime.ProgramOf(state, own), InstrumentTrait.Strums)
-                || state.GetStateValue(CompositionStateKinds.PalmMute) > 0 || state.GetStateValue(CompositionStateKinds.Bend) != 0 || !ornament.IsDefaultOrEmpty
+                || state.GetStateValue(CompositionStateKinds.PalmMute) > 0 || !ornament.IsDefaultOrEmpty
                 || state.GetStateValue(CompositionStateKinds.LineSolo) != 0)
                 return [struck];
             // at the quickest tempo it is held at, its start's or its end's, a note held into a faster section's

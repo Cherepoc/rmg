@@ -8,21 +8,32 @@ namespace Rmg.Tests.Arrangements;
 /// <summary>A pitched part left alone in a phrase played at a leading part's level (<see cref="VelocityLayers.LoneLift" />).</summary>
 public sealed class LonePartTest
 {
-    /// <summary>A part under the melody's level lifted to it, the pad's bed the most, and a leading part not at all.</summary>
+    /// <summary>
+    ///     A part under the melody's level lifted to it, the pad's bed the most, and a leading part not at all, the levels as a
+    ///     genre sets them: its melody set down and its pad up lifting the pad less, and a part set above the melody none.
+    /// </summary>
     [Test]
-    public async Task ALonePart_IsLiftedToTheMelodysLevel()
+    public async Task ALonePart_IsLiftedToTheMelodysLevel_AsItsGenreSetsThem()
     {
         foreach (var role in new[] { TrackRole.Pad, TrackRole.Chords, TrackRole.CounterMelody, TrackRole.Riff, TrackRole.Rhythm })
-            await Assert.That(VelocityLayers.GetLevel(role) + VelocityLayers.LoneLift(role)).IsEqualTo(VelocityLayers.GetLevel(TrackRole.Melody)).Within(1e-9).Because($"{role}");
-        await Assert.That(VelocityLayers.LoneLift(TrackRole.Melody)).IsEqualTo(0);
-        await Assert.That(VelocityLayers.LoneLift(TrackRole.Bass)).IsEqualTo(0);
+            await Assert.That(VelocityLayers.GetLevel(role) + VelocityLayers.LoneLift(role, Genre.None)).IsEqualTo(VelocityLayers.GetLevel(TrackRole.Melody)).Within(1e-9).Because($"{role}");
+        await Assert.That(VelocityLayers.LoneLift(TrackRole.Melody, Genre.None)).IsEqualTo(0);
+        await Assert.That(VelocityLayers.LoneLift(TrackRole.Bass, Genre.None)).IsEqualTo(0);
+        var levelled = Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, Rmg.Core.Probabilities.ByConvention>>
+            { ["levels"] = new Dictionary<string, Rmg.Core.Probabilities.ByConvention> { ["melody"] = new(0.3, 0.3, 0.3), ["pad"] = new(0.7, 0.7, 0.7), ["riff"] = new(1, 1, 1) } }, out var error);
+        await Assert.That(levelled).IsNotNull().Because(error ?? "");
+        // the pad still under the melody set down, lifted to it; the chords above it already, not lifted
+        await Assert.That(VelocityLayers.Level(TrackRole.Pad, levelled!) + VelocityLayers.LoneLift(TrackRole.Pad, levelled!)).IsEqualTo(VelocityLayers.Level(TrackRole.Melody, levelled!)).Within(1e-9);
+        await Assert.That(VelocityLayers.LoneLift(TrackRole.Chords, levelled!)).IsEqualTo(0);
+        await Assert.That(VelocityLayers.LoneLift(TrackRole.Pad, levelled!)).IsLessThan(VelocityLayers.LoneLift(TrackRole.Pad, Genre.None));
+        await Assert.That(VelocityLayers.LoneLift(TrackRole.Riff, levelled!)).IsEqualTo(0);
     }
 
     /// <summary>
     ///     Every phrase of the songs' appearances in which one pitched part alone plays notes, the drums none, as it is heard:
     ///     the part's average velocity there, and its average in the appearance's phrases it shares with another part.
     /// </summary>
-    private static (TrackRole Role, double Alone, double Shared)[] LonePhrases(CorpusSong song)
+    private static (TrackRole Role, double Alone, double Shared)[] LonePhrases(CorpusSong song, Genre genre)
     {
         var lone = new List<(TrackRole, double, double)>();
         foreach (var span in song.PlayedSpans)
@@ -32,7 +43,7 @@ public sealed class LonePartTest
                 .Where(x => x.Notes.Length > 0).GroupBy(x => x.Role).ToDictionary(x => x.Key, x => x.SelectMany(y => y.Notes).Select(n => n.Value.Velocity).ToArray())).ToArray();
             for (var phrase = 0; phrase < phrases.Length; phrase++)
             {
-                if (notes[phrase].Keys.ToArray() is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone) <= 0)
+                if (notes[phrase].Keys.ToArray() is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone, genre) <= 0)
                     continue;
                 double[] shared = [..notes.Where(x => x.Count > 1 && x.ContainsKey(alone)).SelectMany(x => x[alone])];
                 if (shared.Length > 0)
@@ -50,7 +61,7 @@ public sealed class LonePartTest
     [Test]
     public async Task APartLeftAlone_PlaysLouderThanWhereItHasCompany()
     {
-        var lone = new[] { "trance", "postRock", "ambient" }.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => LonePhrases(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))).SelectMany(x => x).ToArray();
+        var lone = new[] { "trance", "postRock", "ambient" }.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => LonePhrases(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))), GenrePresets.Genre(genre)))).SelectMany(x => x).ToArray();
         var louder = lone.Count(x => x.Alone > x.Shared) / (double)Math.Max(1, lone.Length);
         Console.WriteLine($"{lone.Length} phrases with a pitched part alone, {louder:P0} of them louder than its phrases with company, by {lone.Select(x => x.Alone - x.Shared).DefaultIfEmpty(0).Average() * 127:F1} velocity on average");
         await Assert.That(lone.Length).IsGreaterThan(20);

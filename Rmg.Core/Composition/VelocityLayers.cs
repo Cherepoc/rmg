@@ -29,11 +29,15 @@ internal static class VelocityLayers
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "A part with no level.")
     };
 
+    /// <summary>A part's level in a genre's song: its role's, and the genre's shift of it (<see cref="GenreLevel" />), but a soloist's, which plays at its own.</summary>
+    public static double Level(TrackRole role, Genre genre) =>
+        GetLevel(role) + (role == TrackRole.Solo ? 0 : GenreLevel * genre.Shift(GenreChoices.Levels, GenreChoices.Name(role.ToString())));
+
     /// <summary>
     ///     How much louder a part plays a phrase it is left alone in: up to a leading part's level, the melody's, from its own
-    ///     under it, as a mix rides up the one part left; none for a part as loud already.
+    ///     under it, each as the genre sets it, as a mix rides up the one part left; none for a part as loud already.
     /// </summary>
-    public static double LoneLift(TrackRole role) => Math.Max(0, GetLevel(TrackRole.Melody) - GetLevel(role));
+    public static double LoneLift(TrackRole role, Genre genre) => Math.Max(0, Level(TrackRole.Melody, genre) - Level(role, genre));
 
     /// <summary>
     ///     How much louder or quieter a genre plays a part at its most or its least (<see cref="GenreChoices.Levels" />), in the

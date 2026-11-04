@@ -93,7 +93,7 @@ internal sealed class SongTracks
     {
         // a part's level, louder or quieter by the genre's (GenreChoices.Levels), but the solo part's, which is lifted to be
         // heard over the band whatever its level (Solos)
-        double Level(TrackRole role) => VelocityLayers.GetLevel(role) + (role == TrackRole.Solo ? 0 : VelocityLayers.GenreLevel * genre.Shift(GenreChoices.Levels, GenreChoices.Name(role.ToString())));
+        double Level(TrackRole role) => VelocityLayers.Level(role, genre);
         // a part's own feel over the song's, drawn once from its own sequence where the genre names it
         var partFeels = new Dictionary<RhythmPart, StateMap>();
         StateMap FeelOf(RhythmPart part) => genre.Names(GenreChoices.PartFeels[part])
