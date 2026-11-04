@@ -1,5 +1,6 @@
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Rendering;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
@@ -83,5 +84,44 @@ public sealed class SongHarmonyTest
             await Assert.That(markers.Select(x => x.Text)).IsEquivalentTo(harmony.Select(x => $"{x.Key}: {x.Chord}"), CollectionOrdering.Matching).Because($"seed {song.Seed}");
             await Assert.That(markers.Select(x => x.Ticks)).IsEquivalentTo(harmony.Select(x => (long)Math.Round(x.Position * 480)), CollectionOrdering.Matching).Because($"seed {song.Seed}");
         }
+    }
+
+    /// <summary>
+    ///     A change in a section that pushes its changes an eighth early names its own chord, the root of a note of a part
+    ///     playing it struck for it, pushed or on time, where it had named the next: a part whose only note in the span was
+    ///     its push for the next chord named that chord there.
+    /// </summary>
+    [Test]
+    public async Task AChangeInAPushingSection_NamesItsOwnChord()
+    {
+        var checkedChanges = 0;
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+            var pushes = song.Trace.Where(x => x.Point == TracePoints.Push && x.Value is true).Select(x => x.Section).ToHashSet();
+            if (pushes.Count == 0)
+                continue;
+            var pitched = song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack && song.Song.Notes!.ContainsKey(x.Key)).SelectMany(x => song.Song.Notes![x.Key]).ToArray();
+            var harmony = song.Rendered.Harmony;
+            for (var i = 0; i < harmony.Length; i++)
+            {
+                var (start, end) = (harmony[i].Position, i + 1 < harmony.Length ? harmony[i + 1].Position : double.MaxValue);
+                var span = song.Map.Sections.FirstOrDefault(x => x.Start < start - 1e-9 && start < x.End - 1e-9);
+                if (harmony[i].Chord == SongHarmony.NoChord || span is null || !pushes.Contains(span.SectionId))
+                    continue;
+                // the roots of the notes struck for the change, from an eighth before it to the next change named
+                var mark = common.GetEffectiveStateMapAt(start).GetStateValue(StateKinds.ChordChange);
+                var roots = pitched.Where(x => x.Position >= start - Pushes.Early - 1e-9 && x.Position < end - 1e-9 && x.Value.State.GetStateValue(StateKinds.ChordChange) == mark)
+                    .Select(x => ChordNames.KeyNames[Realizer.GetChordNotes(x.Value.State).Chord.Root.Mod(12)]).ToHashSet();
+                if (roots.Count == 0)
+                    continue;
+                var named = harmony[i].Chord.Length > 1 && harmony[i].Chord[1] is '♯' or '♭' ? harmony[i].Chord[..2] : harmony[i].Chord[..1];
+                await Assert.That(roots).Contains(named).Because($"seed {song.Seed} at {start}: {harmony[i].Chord}, struck for it {string.Join(", ", roots)}");
+                checkedChanges++;
+            }
+        }
+
+        Console.WriteLine($"changes in pushing sections checked: {checkedChanges}");
+        await Assert.That(checkedChanges).IsGreaterThan(100);
     }
 }

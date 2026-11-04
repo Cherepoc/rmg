@@ -80,18 +80,26 @@ public static class SongHarmony
     }
 
     /// <summary>
-    ///     A part's first note struck in a span, or the one before it where it is held into the span and was struck for its
-    ///     chord, its change's mark the span's, or any held into it where no mark is asked; none for none.
+    ///     A part's first note of a span's chord, its change's mark the span's: the first struck in the span, a push for the
+    ///     next chord struck in it passed over, or else one held into it that was struck for it, as a push is; where no mark
+    ///     is asked, the first struck in it, or else the one held into it; none for none.
     /// </summary>
     private static RealizedNote? NoteAt(TimelineItem<RealizedNote>[] notes, double[] starts, double start, double end, int? mark)
     {
         var found = Array.BinarySearch(starts, start - 1e-9);
         var index = found >= 0 ? found : ~found;
+        var heldInto = index > 0 && notes[index - 1].Position + notes[index - 1].Value.Duration > start + 1e-9;
+        bool Marked(int i) => notes[i].Value.State.GetStateValue(StateKinds.ChordChange) == mark;
+        if (mark is not null)
+        {
+            for (var i = index; i < notes.Length && notes[i].Position < end - 1e-9; i++)
+                if (Marked(i))
+                    return notes[i].Value;
+            return heldInto && Marked(index - 1) ? notes[index - 1].Value : null;
+        }
+
         if (index < notes.Length && notes[index].Position < end - 1e-9)
             return notes[index].Value;
-        return index > 0 && notes[index - 1].Position + notes[index - 1].Value.Duration > start + 1e-9
-                         && (mark is null || notes[index - 1].Value.State.GetStateValue(StateKinds.ChordChange) == mark)
-            ? notes[index - 1].Value
-            : null;
+        return heldInto ? notes[index - 1].Value : null;
     }
 }
