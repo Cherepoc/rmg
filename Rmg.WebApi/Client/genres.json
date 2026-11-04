@@ -223,6 +223,7 @@
     "name": "House",
     "description": "The kick four on the floor, the hi-hat on the offbeats, everything repeating, synth leads, a pumping bass and pads, piano and electric piano chords now and then, a TR-808 or electronic kit, straight or its 16ths lightly swung, 118 to 128, minor and Dorian, minor sevenths and ninths, piano, organ and Rhodes stabs, a shaker in 16ths, a drop into the chorus.",
     "choices": {
+      "louderForms": { "guitars": 0, "strings": [0, 10, 25], "quieter": 0 },
       "introWindow": { "section": [100, 70, 50], "phrase": [0, 30, 40], "fourBars": [0, 10, 20], "twoBars": [0, 5, 10] },
       "soloAnswers": { "sections": [0, 0, 15] },
       "length": { "from": [300, 330, 240], "to": [450, 480, 540] },
@@ -485,7 +486,7 @@
     "description": "Slow, lightly swung 16ths on a TR-808 or a sampled kit, a sparse syncopated kick, a repeating bass, electric piano, piano and pads looping, minor and Dorian, now and then a darker Phrygian or harmonic minor loop.",
     "choices": {
       "roleLength": { "chorus": 25 },
-      "form": { "vcvc": 100, "vcvcbc": [30, 30, 40], "cvcvbc": [10, 15, 20], "vcvcvc": [20, 30, 30] },
+      "form": { "vcvcvc": 100, "vcvc": 70, "vcvcbc": [10, 15, 25], "cvcvbc": [5, 10, 15] },
       "glideRate": { "share": 30 },
       "kickOut": { "lines": [10, 20, 30] },
       "length": { "from": [180, 180, 120], "to": [300, 300, 330] },
@@ -567,6 +568,7 @@
     "name": "Reggae",
     "description": "Slow, the one drop with the kick and snare on beat 3, the chords and a rhythm guitar skanking on the offbeats, a sparse repeating bass, organ, major and minor.",
     "choices": {
+      "polymeter": { "sections": 0 },
       "phraseBars": { "fourBars": 100 },
       "ornaments": { "graces": [0, 5, 30], "turns": [0, 0, 10], "trills": [0, 0, 15] },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
@@ -642,6 +644,7 @@
     "name": "Dub",
     "description": "Reggae taken apart at the desk: the riddim's drums and bass carrying long stretches alone, the voice and the horns in fragments, the echo leading, the filter sweeping, one riddim looped the whole track, the steppers' kick now and then.",
     "choices": {
+      "polymeter": { "sections": 0 },
       "phraseBars": { "fourBars": 100 },
       "ornaments": { "graces": [0, 5, 30], "turns": [0, 0, 10], "trills": [0, 0, 15] },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
@@ -884,7 +887,7 @@
       "harmonicRhythm": { "twoBars": 100, "oneBar": [30, 40, 50] },
       "lineScale": { "pentatonic": [100, 100, 60], "blues": [50, 50, 50], "section": [30, 30, 40], "octatonic": [0, 0, 15] },
       "bass": { "leading": 55 },
-      "instrument": { "melody": { "electricGuitarClean": 100, "overdrivenGuitar": [30, 40, 50] }, "chords": { "electricGuitarClean": 100, "overdrivenGuitar": [30, 40, 50] }, "bass": { "slapBass1": 100, "electricBassFinger": [80, 80, 70], "slapBass2": [40, 40, 30] }, "riff": { "overdrivenGuitar": 100, "electricGuitarClean": 60, "electricGuitarMuted": 40, "distortionGuitar": [20, 30, 40] }, "rhythm": { "electricGuitarClean": 100, "overdrivenGuitar": [20, 30, 40] }, "counterMelody": { "electricGuitarClean": 100, "overdrivenGuitar": 40 }, "solo": { "overdrivenGuitar": 100, "distortionGuitar": [50, 60, 70] } },
+      "instrument": { "melody": { "electricGuitarClean": 100, "overdrivenGuitar": [30, 40, 50] }, "chords": { "electricGuitarClean": [40, 40, 50], "overdrivenGuitar": 100 }, "bass": { "slapBass1": 100, "electricBassFinger": [80, 80, 70], "slapBass2": [40, 40, 30] }, "riff": { "overdrivenGuitar": 100, "electricGuitarClean": 60, "electricGuitarMuted": 40, "distortionGuitar": [20, 30, 40] }, "rhythm": { "electricGuitarClean": 100, "overdrivenGuitar": [20, 30, 40] }, "counterMelody": { "electricGuitarClean": 100, "overdrivenGuitar": 40 }, "solo": { "overdrivenGuitar": 100, "distortionGuitar": [50, 60, 70] } },
       "kit": { "power": 100, "standard": [60, 60, 70], "room": [20, 20, 20] },
       "parts": { "melody": 100, "chords": 100, "bass": 100, "pad": 0, "counterMelody": [20, 30, 40], "drum": 100, "riff": [90, 90, 70], "riffTwin": 0, "rhythm": [60, 70, 70], "solo": [0, 20, 60] },
       "levels": { "bass": 65, "drum": 70 },
@@ -998,7 +1001,7 @@
       "tempo": { "from": [79, 79, 65], "to": [130, 130, 150] },
       "meter": { "4/4": [100, 100, 70], "3/4": [60, 65, 60], "6/8": [60, 65, 60], "5/4": [0, 0, 20], "7/8": [0, 0, 15] },
       "scale": { "major": [100, 100, 60], "mixolydian": [50, 65, 70], "naturalMinor": [45, 45, 50], "dorian": [30, 40, 60] },
-      "chordShape": { "triad": [100, 100, 80], "sus2": [30, 40, 40], "sus4": [30, 40, 40], "add9": [10, 15, 25], "quartalTriad": [0, 0, 20] },
+      "chordShape": { "triad": [100, 100, 80], "sus2": [5, 40, 40], "sus4": [10, 40, 40], "add9": [10, 15, 25], "quartalTriad": [0, 0, 20] },
       "harmonicRhythm": { "oneBar": 100, "twoBars": [50, 50, 50] },
       "lineScale": { "section": [100, 100, 70], "pentatonic": [60, 50, 40], "wholeTone": [0, 0, 10] },
       "bass": { "leading": 30 },
@@ -1067,7 +1070,7 @@
       "formChances": { "forms": [100, 95, 70] },
       "form": { "vcvc": 100, "vcvcbc": 70, "vcvcbvc": 40, "v+": [60, 75, 60] },
       "phrases": { "eightBars": [100, 90, 60], "fourBars": [60, 60, 60] },
-      "instrument": { "melody": { "fiddle": 100, "flute": 80, "recorder": 50, "piccolo": 40, "bagpipe": [20, 30, 40], "accordion": [20, 30, 40] }, "chords": { "acousticGuitarSteel": 100, "acousticGuitarNylon": 50, "dulcimer": 40 }, "bass": { "acousticBass": 100 }, "counterMelody": { "fiddle": 100, "flute": 60, "accordion": 40 }, "rhythm": { "acousticGuitarSteel": 100, "acousticGuitarNylon": [45, 45, 51], "banjo": [80, 80, 51] }, "solo": { "violin": [80, 80, 100], "flute": 65 }, "pad": { "stringEnsemble1": 100, "voiceOohs": 40, "choirAahs": 30, "drawbarOrgan": 20 }, "riff": { "electricGuitarClean": 100, "percussiveOrgan": 20 } },
+      "instrument": { "melody": { "fiddle": 100, "flute": 80, "recorder": 50, "piccolo": 40, "bagpipe": [20, 30, 40], "accordion": [20, 30, 40], "whistle": [40, 50, 50] }, "chords": { "acousticGuitarSteel": 100, "acousticGuitarNylon": 50, "dulcimer": 40 }, "bass": { "acousticBass": 100 }, "counterMelody": { "fiddle": 100, "flute": 60, "accordion": 40 }, "rhythm": { "acousticGuitarSteel": 100, "acousticGuitarNylon": [45, 45, 51], "banjo": [80, 80, 51] }, "solo": { "violin": [80, 80, 100], "flute": 65 }, "pad": { "stringEnsemble1": 100, "voiceOohs": 40, "choirAahs": 30, "drawbarOrgan": 20 }, "riff": { "electricGuitarClean": 100, "percussiveOrgan": 20 } },
       "kit": { "standard": 45, "room": 100, "brush": 30 },
       "parts": { "melody": 100, "chords": 100, "bass": [80, 85, 90], "pad": [55, 55, 66], "counterMelody": 50, "drum": [30, 40, 50], "riff": [10, 10, 46], "riffTwin": [0, 15, 15], "rhythm": [70, 70, 49], "solo": [0, 20, 80] },
       "drumSetup": { "kit": 100 },
@@ -1162,6 +1165,7 @@
     "name": "Ambient",
     "description": "Slow, pads, strings, a choir, a harp and a celesta, chords held long or broken slowly, sus and add9 chords, Lydian and major, the drums rare and sparse.",
     "choices": {
+      "cadenceRaise": { "sections": 0 },
       "ornaments": { "graces": [0, 5, 30], "turns": [0, 0, 10], "trills": [0, 0, 15] },
       "intensity": { "from": -100, "to": 0 },
       "loop": { "sections": [20, 30, 40] },
@@ -1372,6 +1376,7 @@
     "name": "Lyrical guitar",
     "description": "Mellow, melancholic instrumental guitar: a dry jazz or nylon guitar's repeating melody over acoustic guitars' broken chords let ring, a simple bass, a heavy delay, a steady downtempo beat or none, a cello now and then, natural minor and Dorian with a Spanish colour, a distorted solo building at the end now and then, 76 to 95.",
     "choices": {
+      "space": { "melody": 25 },
       "rubato": { "openings": [30, 40, 50], "returns": [20, 30, 40], "changes": [0, 10, 20] },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
       "drumSetup": { "kit": 100 },
@@ -1798,6 +1803,9 @@
     "name": "Medieval",
     "description": "Calm and modal: recorders, flutes and a fiddle over a plucked guitar and a harp, a choir and a drone, open fifths, a second voice in fourths and fifths, 3/4 and 6/8, slow, a tambourine, a triangle and a tom marking the form.",
     "choices": {
+      "drumStrokes": { "china": 0 },
+      "drumSounds": { "china": 0 },
+      "soloists": { "solo": 100, "counterMelody": [40, 50, 60] },
       "length": { "from": [120, 120, 100], "to": [240, 270, 300] },
       "figure": { "chords": { "own": 100, "sixEight": [30, 40, 40] } },
       "intensity": { "from": -80, "to": 80 },
@@ -1869,7 +1877,8 @@
     "name": "Dungeon synth",
     "description": "Dark and slow: a harpsichord's ostinato under a celesta or a horn, synth strings, choirs and brass, minor and harmonic minor triads, drones and a deep reverb, a timpani and a snare's roll marking the form.",
     "choices": {
-      "form": { "v+": 100, "vbv": 70, "vvbv": 50 },
+      "drumStrokes": { "crossStick": 0 },
+      "form": { "v+": 100, "vvbv+": 70, "vbv": 30 },
       "intensity": { "from": -100, "to": 20 },
       "darkness": { "from": 0, "to": 100 },
       "loop": { "sections": [30, 40, 40] },
@@ -2134,6 +2143,7 @@
     "name": "Disco",
     "description": "The kick four on the floor, the open hi-hat off the beat, a bass in octaves, strings and horns, a clean guitar scratching 16ths, electric piano sevenths and ninths, minor and Dorian, 110 to 130.",
     "choices": {
+      "polymeter": { "sections": 0 },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
       "solos": { "sections": [0, 4, 50], "trades": 0, "hits": [10, 20, 30], "own": [0, 50, 100] },
       "soloStyle": { "pickups": [10, 30, 40], "space": [5, 10, 10], "rhythm": [20, 30, 30], "chromatic": [0, 10, 20] },
@@ -2211,6 +2221,9 @@
     "name": "Trap",
     "description": "A TR-808 in half time, the hi-hat in 16ths rolling into 32nds and triplets, a long gliding bass, dark bells and pads looping, minor and Phrygian, the loop kept under its verses, now and then left to a voice.",
     "choices": {
+      "ensembleHits": { "sections": 0 },
+      "stopTime": {},
+      "push": {},
       "intensity": { "from": -40, "to": 80 },
       "darkness": { "from": 0, "to": 100 },
       "glideRate": { "share": 20 },
@@ -2365,7 +2378,7 @@
   {
     "id": "psytrance",
     "name": "Psytrance",
-    "description": "Goa and full-on: a rolling bass, kick then three notes, under a one-chord vamp, Phrygian dominant, acid lines squelching, 16th sequenced riffs calling and answering, few pads, 140 to 148, six to nine minutes.",
+    "description": "Goa and full-on: a rolling bass, kick then three notes, under a one-chord vamp, Phrygian dominant, acid lines squelching, 16th sequenced riffs, a verse's lead answered by the riff now and then, few pads, 140 to 148, six to nine minutes.",
     "choices": {
       "introWindow": { "section": [100, 70, 50], "phrase": [0, 30, 40], "fourBars": [0, 10, 20], "twoBars": [0, 5, 10] },
       "soloAnswers": { "sections": [0, 0, 15] },
@@ -2431,6 +2444,7 @@
     "name": "Drum and bass",
     "description": "Liquid: breakbeats at 165 to 178, a syncopated kick and the snare on 2 and 4, the hi-hat in 16ths, a deep synth bass, electric piano, piano and pads in minor sevenths, moody rather than bright, long sections and drops.",
     "choices": {
+      "cadenceRaise": { "sections": [0, 5, 10] },
       "introWindow": { "section": [100, 70, 50], "phrase": [0, 30, 40], "fourBars": [0, 10, 20], "twoBars": [0, 5, 10] },
       "soloAnswers": { "sections": [0, 0, 15] },
       "texture": { "steady": 100, "build": [60, 70, 70], "thin": [10, 20, 30], "alone": [0, 5, 10] },
@@ -2505,6 +2519,7 @@
     "name": "Ska",
     "description": "Fast, the guitar and the piano skanking on the offbeats, a walking bass, horns on a riff and in solos, trumpet and sax leads, major, Mixolydian or minor.",
     "choices": {
+      "polymeter": { "sections": 0 },
       "phraseBars": { "fourBars": 100 },
       "ornaments": { "graces": [0, 5, 30], "turns": [0, 0, 10], "trills": [0, 0, 15] },
       "sectionChanges": { "tempo": [0, 0, 30], "modulation": [0, 5, 50], "meter": [0, 2, 100], "shortBar": 0, "eased": 50 },
@@ -3015,6 +3030,7 @@
     "name": "Bossa nova",
     "description": "A nylon guitar's syncopated chords, a flute or a sax, major sevenths and ninths moving by ii-V, the snare's cross-stick on a brush or a jazz kit, a shaker now and then, soft and straight, 100 to 140.",
     "choices": {
+      "louderForms": { "guitars": 0, "strings": 0, "quieter": 0 },
       "vibratoWidth": { "narrow": [100, 60, 40], "medium": [0, 35, 40], "broad": [0, 5, 20] },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
       "octaveBass": { "sections": 0 },
@@ -3084,6 +3100,7 @@
     "name": "Orchestral",
     "description": "Strings, horns and woodwinds over a contrabass, a harp's arpeggios, timpani and a cymbal marking the form, minor, major and harmonic minor, long crescendos into louder sections, parts entering one by one.",
     "choices": {
+      "drumStrokes": { "crossStick": 0 },
       "rubato": { "openings": [20, 30, 40], "returns": [30, 40, 50], "changes": [0, 10, 30] },
       "vibratoWidth": { "narrow": [100, 60, 40], "medium": [0, 35, 40], "broad": [0, 5, 20] },
       "soloists": { "solo": 100, "counterMelody": [30, 40, 50] },
