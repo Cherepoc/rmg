@@ -101,7 +101,20 @@ to its next change and a phrase's held last note added their own hold to the end
 the cadenza's last chord then held its bar by the whole band rather than struck as a button, and asked again. The
 twelfth round (2 November 2026) asks it (`film-cadenza`) and three of the named progressions built the same day, each
 against its chords drawn: Pop's axis (`pop-axis`), Trance's axis in minor (`trance-minor-axis`) and Surf's Andalusian
-cadence (`surf-andalusian`); answered on 5 November 2026, each kept 6 to none, and retired.
+cadence (`surf-andalusian`); answered on 5 November 2026, each kept 6 to none, and retired. The thirteenth round (5
+November 2026) asks nine of the review of 3 November's questions, each against the device off or at the songs' own:
+Orchestral's drum marks at its amounts against the songs' own (`orchestral-marks`, 0.28), Techno's mutating groove
+(`techno-mutation`, 0.09, a device of few places), Funk's riff landing on a chord at a section's start
+(`funk-riff-chord`, 0.02, few places), Disco's counter-melody run (`disco-run`, 0.01, few places, kept once on 15
+October), a Jazz solo's runs landing on the change (`jazz-landing`, 0.23), Jazz's solos each its own line against half
+replaying the head (`jazz-solo-own`, 0.40), Rock's instrument switches (`rock-switch`, 0.58), a swung Soul song
+shuffling its 8ths against its 16ths (`soul-shuffle`, 0.35) and Chiptune's lead gliding (`chiptune-glide`, 0.06, few
+places). Not asked: Trance's energy by intensity (#47), its `moodEnergy` entry measured the same as the songs' own in
+24 of 24 songs and its device kept twice already (`trance-fierce`, `trance-calm`), so that the entry is cut rather than
+asked; Lyrical guitar's cascade at 40-60-80 (#300), which played in 4 of 64 songs against 2, a share to set rather than
+a question. Found building it, to fix: the solo's landing trace (`TracePoints.SoloLanding`) records landings no part
+plays, 37 places in 24 Jazz songs; the instrument switch's trace records switches a later choice overrides, the notes
+on another program; and `HeardDifference` samples bends every 0.25 s, missing a 0.1 s glide.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 

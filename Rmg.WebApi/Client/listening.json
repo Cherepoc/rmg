@@ -1,1 +1,649 @@
-[]
+[
+  {
+    "id": "orchestral-marks",
+    "question": "An Orchestral piece whose drums mark its form, striking its section starts and swelling into some, at its preset's amounts, against the same marks at the songs' own: a difference you hear, or the same piece?",
+    "decides": "Whether a genre's drums' marks keep amounts of their own (marks, Orchestral's often 55 and swells 70, Ambient's, Medieval's and Dungeon's near them), against the songs' own, 50 and 50; heard the same, the choice cut, the swells' chance raised to the four presets'.",
+    "genre": "orchestral",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "marks": {
+          "often": 50,
+          "swells": 50
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 48,
+        "from": 47.1,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 299.1,
+        "from": 296.9,
+        "listen": [
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "Z",
+        "at": 94.2,
+        "from": 92,
+        "listen": [
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "b",
+        "at": 179.9,
+        "from": 177.7,
+        "listen": [
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "h",
+        "at": 85,
+        "from": 82.3,
+        "listen": [
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "l",
+        "at": 399.2,
+        "from": 394.7,
+        "listen": [
+          "Acoustic Snare"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "techno-mutation",
+    "question": "A Techno track whose drums take an edit now and then, a hit shifted, dropped or doubled and kept bar after bar until a phrase snaps back, against the same track holding its programmed groove: techno's slow variation, or a broken beat out of style?",
+    "decides": "Whether Techno's groove mutates (mutation.bars, Techno's 0-5-15, its unpinned drums edited in 30% of its sections), against never; heard out of style, none in Techno, or its edits leaned to shifts and ratchets.",
+    "genre": "techno",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "mutation": {
+          "bars": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 335.3,
+        "from": 333.6,
+        "listen": [
+          "Electric Snare",
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 469,
+        "from": 467.1,
+        "listen": [
+          "Clap"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 336.8,
+        "from": 334.8,
+        "listen": [
+          "Electric Snare",
+          "Tom"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 416.8,
+        "from": 415,
+        "listen": [
+          "Clap"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 275.6,
+        "from": 273.9,
+        "listen": [
+          "Hi-Hat",
+          "Electric Snare"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 370.6,
+        "from": 368.9,
+        "listen": [
+          "Electric Snare"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "funk-riff-chord",
+    "question": "A Funk riff, on the clavinet or a guitar, striking a chord, its note on top, on the first beat of a new section, against its single note there: a hit that marks the section, or a lump in the line?",
+    "decides": "How often a riff on an instrument that plays chords lands on a chord where a section starts (lineChords.riff, 50 at every end, every genre's, two or three notes), against never; heard a lump, lowered, heard a hit, raised.",
+    "genre": "funk",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "lineChords": {
+          "riff": 0,
+          "melody": 25
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 50.3,
+        "from": 48,
+        "listen": [
+          "Riff (Clavinet)"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Clavinet)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 242.3,
+        "from": 240,
+        "listen": [
+          "Riff (Clavinet)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 2.1,
+        "from": 0,
+        "listen": [
+          "Riff (Clavinet)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 2.3,
+        "from": 0,
+        "listen": [
+          "Riff (Clavinet)"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 69.3,
+        "from": 66.7,
+        "listen": [
+          "Riff (Electric Guitar (muted))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "disco-run",
+    "question": "A Disco counter-melody, the strings, running an octave in 16ths into a new section, against the change without the run: a lift into the section, or a flourish you would not miss?",
+    "decides": "Whether Disco's counter-melody runs into a change of section (lineRun.counterMelody, Disco's 30-40-50, no other genre's), against never; not told apart, the run and its choice cut.",
+    "genre": "disco",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "lineRun": {
+          "counterMelody": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 208,
+        "from": 206,
+        "listen": [
+          "Counter-melody (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 30.4,
+        "from": 28.4,
+        "listen": [
+          "Counter-melody (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 243.2,
+        "from": 241.1,
+        "listen": [
+          "Counter-melody (Violin)"
+        ]
+      },
+      {
+        "seed": "n",
+        "at": 236.5,
+        "from": 234.5,
+        "listen": [
+          "Counter-melody (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "z",
+        "at": 161.8,
+        "from": 159.8,
+        "listen": [
+          "Counter-melody (Violin)"
+        ]
+      },
+      {
+        "seed": "21",
+        "at": 204.9,
+        "from": 203,
+        "listen": [
+          "Counter-melody (Violin)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazz-landing",
+    "question": "A Jazz solo whose runs land on the new chord's note where the chord changes, against the same runs going where their cells take them: the line making the changes, or no different?",
+    "decides": "Whether a solo's run lands on a change of chord (soloLanding.runs, the songs' own 100-70-0, no preset's), against never; not told apart, as in Rock before (solo-landing), the landing cut.",
+    "genre": "jazz",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloLanding": {
+          "runs": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 237.3,
+        "from": 234.6,
+        "listen": [
+          "Solo (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 240.6,
+        "from": 237.7,
+        "listen": [
+          "Solo (Tenor Sax)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 75.8,
+        "from": 72.6,
+        "listen": [
+          "Solo (Tenor Sax)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 93.4,
+        "from": 91.1,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 160.5,
+        "from": 157.6,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 94.9,
+        "from": 93.1,
+        "listen": [
+          "Chords (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazz-solo-own",
+    "question": "A Jazz solo over a section sung before, a line of its own, against the same solo replaying the head note for note, as about half of Jazz's do: a solo, or the tune again?",
+    "decides": "Whether Jazz's solos are each a line of their own (solos.own 100), against Jazz's 0-50-100, about half on the melody; heard more like solos, own raised to about 0-85-100 in the presets whose solos improvise, the folk presets' kept.",
+    "genre": "jazz",
+    "with": {
+      "genre": {
+        "solos": {
+          "own": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "F",
+        "at": 77.3,
+        "from": 75.8,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 245.3,
+        "from": 244,
+        "listen": [
+          "Chords (Electric Guitar (jazz))",
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 112.2,
+        "from": 109.9,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 199.5,
+        "from": 196.4,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 200.9,
+        "from": 199.5,
+        "listen": [
+          "Melody (Trumpet)"
+        ]
+      },
+      {
+        "seed": "n",
+        "at": 71.2,
+        "from": 70,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-switch",
+    "question": "A Rock song's part moving to another instrument for a section, another of its family's or of its role's, against every part on its own instrument throughout: a fresh colour, or the band changing hands for no reason?",
+    "decides": "Whether a song's parts switch instruments now and then (instrumentSwitches.sections, the songs' own 0-1.5-100, Rock's 6% of its parts' sections), against never; not heard better, the songs' own none at every end, Orchestral's and a preset's that names it kept.",
+    "genre": "rock",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrumentSwitches": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "D",
+        "at": 150.4,
+        "from": 147.5,
+        "listen": [
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 94.2,
+        "from": 92.6,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))",
+          "Rhythm part (Overdriven Guitar)",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 25.9,
+        "from": 24,
+        "listen": [
+          "Chords (Distortion Guitar)",
+          "Melody (Electric Guitar (clean))",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "V",
+        "at": 118,
+        "from": 116.6,
+        "listen": [
+          "Chords (Overdriven Guitar)",
+          "Melody (Electric Guitar (clean))",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "b",
+        "at": 48,
+        "from": 46.3,
+        "listen": [
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 15.8,
+        "from": 13.8,
+        "listen": [
+          "Riff (Distortion Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soul-shuffle",
+    "question": "A swung Soul song shuffling its 8ths, against the same song swinging its 16ths, as Soul's swung songs under about 107 a minute do: the soul groove, or a lope?",
+    "decides": "Whether Soul's swung songs swing their 8ths at all but the slowest tempos (feelValues.sixteenths 0, its 16ths swung only under about 53 a minute), against the songs' own reach, its 16ths swung under about 107; heard the better groove, Soul's sixteenths 0.",
+    "genre": "soul",
+    "with": {
+      "genre": {
+        "feelValues": {
+          "sixteenths": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 55.8,
+        "from": 53,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))",
+          "Bass (Electric Bass (finger))",
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 82.3,
+        "from": 78.9,
+        "listen": [
+          "Hi-Hat",
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "u",
+        "at": 2.4,
+        "from": 0,
+        "listen": [
+          "Chords (Drawbar Organ)",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "1A",
+        "at": 87.3,
+        "from": 84.2,
+        "listen": [
+          "Chords (Electric Piano 1)",
+          "Bass (Electric Bass (finger))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "1B",
+        "at": 4.7,
+        "from": 2.4,
+        "listen": [
+          "Chords (Drawbar Organ)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "1L",
+        "at": 137.1,
+        "from": 134,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Melody (Trumpet)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chiptune-glide",
+    "question": "A Chiptune lead sliding into some of its notes, the likelier into a leap and a phrase's last note, against every note started on its pitch: a chip tune's portamento, or a smear on the tune?",
+    "decides": "Whether Chiptune's lead glides (glide.lead 0-10-20, against the songs' own none), into half the notes it may slide into; heard a portamento, Chiptune's 0-10-20 and 16-bit game's 0-5-15.",
+    "genre": "chiptune",
+    "with": {
+      "genre": {
+        "glide": {
+          "lead": [
+            0,
+            10,
+            20
+          ],
+          "bass": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "Q",
+        "at": 1.8,
+        "from": 0.5,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "V",
+        "at": 93.8,
+        "from": 92.5,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 92.5,
+        "from": 90.5,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "1B",
+        "at": 48.5,
+        "from": 47,
+        "listen": [
+          "Melody (Lead 3 (calliope))"
+        ]
+      },
+      {
+        "seed": "1V",
+        "at": 119,
+        "from": 117.5,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "23",
+        "at": 48,
+        "from": 46.3,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      }
+    ]
+  }
+]
