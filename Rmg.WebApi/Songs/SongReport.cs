@@ -47,7 +47,8 @@ public sealed record SongReport(
     public static SongReport Of(Song song, RenderedSong rendered, SongOverrides overrides)
     {
         var draws = song.Draws!;
-        // the key and the tempo the song starts in, before a key change or an ending's ritardando
+        // the key the song starts in, before a key change, and the tempo it drew, before a rubato's push or an ending's
+        // ritardando
         var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0);
         var channels = rendered.GetPartChannels();
         var doubles = rendered.GetDoubleChannels();
@@ -78,7 +79,7 @@ public sealed record SongReport(
             ),
             new Drawn<ImmutableArray<string>>(draws.DrumPieces, overrides.DrumPieces is not null),
             [..groups.Select(Name)],
-            new Drawn<int>(TempoScale.StepOf(common.GetStateValue(StateKinds.Tempo)), overrides.Tempo is not null),
+            new Drawn<int>(TempoScale.StepOf(draws.Tempo), overrides.Tempo is not null),
             new Drawn<int>(common.GetStateValue(StateKinds.KeyOffset).Mod(12), overrides.Key is not null),
             new Drawn<int>(Core.Composition.Meter.OptionOf(song.Meter), overrides.MeterOption is not null || overrides.Meter is not null),
             new Drawn<int>(Scales.All.IndexOf(draws.Scale), overrides.Scale is not null),

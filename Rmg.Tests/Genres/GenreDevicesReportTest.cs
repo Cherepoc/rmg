@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
+using Rmg.Core.Rendering;
 using Rmg.Core.Songs;
 
 namespace Rmg.Tests.Genres;
@@ -65,7 +66,8 @@ public sealed class GenreDevicesReportTest
         var bent = lines.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) is > 0 and var kind && kind != (int)BendKind.Slide).ToArray();
         var echoed = song.Song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Echo) > 0).ToArray();
         var pans = (ImmutableDictionary<int, double>)song.Trace.Single(x => x.Point == TracePoints.Panning).Value!;
-        var drumVelocities = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PercussionInstrumentTrack).SelectMany(x => x.Value).Select(x => x.Value.Velocity).ToArray();
+        // as heard, through the render's curve, in MIDI steps, as the idioms report measures them
+        var drumVelocities = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PercussionInstrumentTrack).SelectMany(x => x.Value).Select(x => 127 * Render.GetMidiVelocity(x.Value)).ToArray();
         // the riff's restarts within a section, where its pattern starts again, and those it turns round into
         var restarts = song.Song.Map!.Plays.Where(x => !x.IsEnding && !polymeters.Contains(x.Span.SectionId)).Sum(x => Math.Max(0, (int)Math.Round(x.Span.Duration / x.Span.Meter.PatternDuration) - 1));
         var drumSolos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => (DrumSolo)x.Value!).ToArray();
@@ -138,7 +140,7 @@ public sealed class GenreDevicesReportTest
             ["line bends held late"] = bent.Length > 0 ? bent.Count(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.LateBend) / (double)bent.Length : double.NaN,
             ["echoes a cascade"] = echoed.Length > 0 ? echoed.Average(x => x.Value.State.GetStateValue(CompositionStateKinds.EchoOnce) > 0 ? 1.0 : 0) : double.NaN,
             ["pitched parts' pan spread"] = pans.Count > 1 ? pans.Values.Max() - pans.Values.Min() : double.NaN,
-            ["drums' loudness over the melody's"] = drumVelocities.Length > 0 && melodyNotes?.Count > 0 ? drumVelocities.Average() - melodyNotes.Average(x => x.Value.Velocity) : double.NaN,
+            ["drums' loudness over the melody's"] = drumVelocities.Length > 0 && melodyNotes?.Count > 0 ? drumVelocities.Average() - melodyNotes.Average(x => 127 * Render.GetMidiVelocity(x.Value)) : double.NaN,
             ["melody's mean pitch"] = melodyNotes?.Count > 0 ? melodyNotes.Average(x => x.Value.Pitches[0]) : double.NaN,
             ["line notes slurred"] = Lines(x => x.State.GetStateValue(CompositionStateKinds.Legato) > 0),
             ["sections polymetric"] = sections.Average(x => polymeters.Contains(x.SectionId) ? 1.0 : 0),

@@ -44,7 +44,8 @@ public sealed class GenreIdiomsReportTest
             .Where(DrumsPlay)
             .Select(x => x.Start)
             .ToArray();
-        var (kicks, snares) = (Tracks(DrumGroups.Kick), Tracks(DrumGroups.Snare).Concat(DrumGroups.AllDrums.Where(x => x.Name == "Clap").Select(DrumGroups.GetTrackNumber).Where(notes.ContainsKey)).ToArray());
+        // the snare's group the clap among it, once
+        var (kicks, snares) = (Tracks(DrumGroups.Kick), Tracks(DrumGroups.Snare));
         // the drums keeping time, as their song gives them the role
         var times = song.Song.TrackDefinitions.Where(x => x.Value is PercussionInstrumentTrack d && DrumRoles.Of(d.StateMap) == DrumRole.Time && notes.ContainsKey(x.Key)).Select(x => x.Key).ToArray();
 
@@ -156,7 +157,8 @@ public sealed class GenreIdiomsReportTest
                 {
                     var state = stateMaps.GetEffectiveStateMapAt(x.Position);
                     var (offsets, _, _) = Realizer.GetChord(state);
-                    var key = state.GetStateValue(StateKinds.KeyOffset);
+                    // the key a chord moved by semitones moves its notes by too, a planed or shifted one's
+                    var key = state.GetStateValue(StateKinds.KeyOffset) + state.GetStateValue(StateKinds.ChordShift);
                     return offsets.Any(o => (x.Value.Pitches.Min() - key - o).Mod(12) == 0) ? 0.0 : 1;
                 })
                 : double.NaN,
