@@ -31,8 +31,12 @@ public sealed class HoldsTest
         ("Pushes", Pushes.KeepsOutOf, false, true)
     ];
 
-    /// <summary>The genres whose songs play the stages: grooves, drum devices, a surf drop, a blues band's calls and answers and a jazz band's pushes and cadenzas.</summary>
-    private static readonly string[] Genres = ["funk", "hipHop", "dnb", "reggae", "surf", "trap", "metal", "blues", "jazz"];
+    /// <summary>
+    ///     The genres whose songs play the stages: grooves, drum devices, a surf drop, a blues band's calls and answers, a jazz
+    ///     band's pushes and cadenzas, and a line held through its rests, a roll and a tremolo's build beside stop time and
+    ///     ensemble hits.
+    /// </summary>
+    private static readonly string[] Genres = ["funk", "hipHop", "dnb", "reggae", "surf", "trap", "metal", "blues", "jazz", "blackMetal", "bluegrass", "postRock"];
 
     /// <summary>
     ///     A track's events after a stage, its notes once realized, its states before; a stage that ornaments notes rather
@@ -69,13 +73,41 @@ public sealed class HoldsTest
                 }
             }
 
+            // and a note articulation holds or lets ring never sounding further into a stretch a part is held silent in, stop
+            // time's or a stop the form makes, a stop's hit kept to what it was
+            if (stage == "Articulation" && before?.Notes is { } was && after.Notes is { } now)
+            {
+                var holds = after.Holds(song);
+                foreach (var (track, timeline) in now.Where(x => was.ContainsKey(x.Key)))
+                {
+                    var ends = was[track].GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.Max(n => n.Position + n.Value.Duration));
+                    foreach (var note in timeline.Where(x => ends.ContainsKey(Math.Round(x.Position, 6)) && Rings(x.Value)))
+                        if (ends[Math.Round(note.Position, 6)] is var end && note.Position + note.Value.Duration > end + 1e-6
+                            && holds.Meets(Articulations.RingsOutOf, end, note.Position + note.Value.Duration, track))
+                            within.Add($"{genre} seed {seed}, Articulation held the note at {note.Position} on track {track} from {end} to {note.Position + note.Value.Duration} into a stretch held silent");
+                }
+            }
+
             before = after;
         }, CancellationToken.None);
 
         return (added, within);
     }
 
-    /// <summary>A note a stage adds is never in a stretch it keeps out of, and every stage adds some in the genres' songs, so that none of the rule's stages is checked on nothing.</summary>
+    /// <summary>
+    ///     Whether articulation holds a note on or lets it ring past where its part played it: a line held through its rests, a
+    ///     broken chord let ring, a rolled chord; not a line's slur, which joins a note to the next it sings, a melody over stop
+    ///     time's hits too.
+    /// </summary>
+    private static bool Rings(RealizedNote note) =>
+        note.State.GetStateValue(CompositionStateKinds.Articulation).Value.Articulates is var articulates
+        && (articulates.HasFlag(PartArticulation.Holds) || articulates.HasFlag(PartArticulation.LetsRing))
+        || note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == (int)ArpeggioPattern.Roll;
+
+    /// <summary>
+    ///     A note a stage adds is never in a stretch it keeps out of, nor one articulation holds lengthened into a stretch held
+    ///     silent, and every stage adds some in the genres' songs, so that none of the rule's stages is checked on nothing.
+    /// </summary>
     [Test]
     public async Task ANoteAStageAdds_IsNeverInAStretchItKeepsOutOf()
     {

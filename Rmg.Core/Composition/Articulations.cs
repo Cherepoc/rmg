@@ -110,7 +110,7 @@ internal static partial class Articulations
     private const int MutedGuitar = 28;
 
     /// <summary>What a ringing note keeps out of: stop time and a part stopped by the form, whose silence it would fill.</summary>
-    private const Hold RingsOutOf = Hold.Stop | Hold.Cut;
+    internal const Hold RingsOutOf = Hold.Stop | Hold.Cut;
 
     /// <summary>What a tremolo keeps out of: stop time and ensemble hits, whose hits strike with the kick and rest between.</summary>
     internal const Hold PicksOutOf = Hold.Stop;
@@ -290,10 +290,15 @@ internal static partial class Articulations
         }
         // where the phrase a position plays in ends, none outside the sections
         double? PhraseEnd(double position) => song.Form.Map.PlayingAt(position)?.Span.Phrases.Where(p => position < p.End - 1e-9).Select(p => (double?)p.End).FirstOrDefault();
-        // and a line held through its rests where it holds them, never into stop time or a stop the form makes
+        // where a part is held silent at or after a position, stop time's or a stop the form makes, the position itself where
+        // it is held there already, as a stop's hit is, so that nothing held fills the rest a stop made after it
+        double SilentFrom(double position, int track) => holds.At(RingsOutOf, position, track) ? position : holds.NextAfter(RingsOutOf, position, track);
+        // and a line held through its rests where it holds them, never into stop time or a stop the form makes, nor a solo's
+        // on the part, whose rests are the solo's
         foreach (var (track, timeline) in result.ToArray())
             if (timeline.Any(x => Has(x.Value, PartArticulation.Holds)))
-                result[track] = Held(timeline, note => Has(note, PartArticulation.Holds), changes, PhraseEnd, position => holds.NextAfter(RingsOutOf, position, track));
+                result[track] = Held(timeline, note => Has(note, PartArticulation.Holds) && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0, changes, PhraseEnd,
+                    position => SilentFrom(position, track));
 
         // and a part's notes tremolo-picked where it picks them, until the end of the appearance a note starts in, but a
         // hit of stop time's
@@ -310,7 +315,7 @@ internal static partial class Articulations
                                                  && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0;
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track].Role.PlaysChords() && timeline.Any(x => Rolled(x.Value)))
-                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => holds.NextAfter(RingsOutOf, position, track)), position => song.Form.Map.PlaceOf(position).Beat, EighthFrom);
+                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), position => song.Form.Map.PlaceOf(position).Beat, EighthFrom);
 
         // and a part's whole chords cycled at the frame rate where it plays them so, as a sound chip plays a chord on one voice
         foreach (var (track, timeline) in result.ToArray())
@@ -365,7 +370,7 @@ internal static partial class Articulations
     /// </summary>
     /// <param name="held">Whether a note is held.</param>
     /// <param name="phraseEnd">Where the phrase a position plays in ends; none outside the sections.</param>
-    /// <param name="heldFrom">Where the part is next held silent after a position.</param>
+    /// <param name="heldFrom">Where the part is held silent at or after a position, the position itself where it is held there, so that a note there is not held.</param>
     internal static EventTimeline<RealizedNote> Held(EventTimeline<RealizedNote> timeline, Func<RealizedNote, bool> held, double[] changes, Func<double, double?> phraseEnd, Func<double, double> heldFrom)
     {
         var notes = timeline.ToList();
