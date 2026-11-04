@@ -11,7 +11,7 @@
 #   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
 #
-# Built first: dotnet build Rmg.slnx -c Release (or ./test.sh --build to build the tests, capped too).
+# Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build to build the tests, capped too).
 set -eu
 cd "$(dirname "$(realpath "$0")")"
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55
@@ -20,7 +20,9 @@ cpus=0-$(( $(nproc) - 3 ))
 if [ "${1:-}" = --build ]; then
   shift
   systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
-    dotnet build Rmg.Tests -c Release --nologo -v quiet
+    dotnet build Rmg.Tests -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers
+  # no compiler or MSBuild node left idle beside the suite: on 3 November 2026 theirs, some 1.2 GB, ran the machine out
+  dotnet build-server shutdown >/dev/null 2>&1 || true
 fi
 run() { exec systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- "$@"; }
 # the page's tests, the server and the browser among them, peak at some 1.6 GB, as many at a time as they set (Parallelism)
