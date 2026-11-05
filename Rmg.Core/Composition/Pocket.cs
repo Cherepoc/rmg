@@ -63,11 +63,16 @@ internal static class Pocket
                                               && Figures.Of(FigurePlayer.Bass, figure)?.Follows == FigurePlayer.Ground;
             // a drum in a fill or a drum solo, a run round the kit, all on the kick's time, so that its strokes keep together
             bool Runs(double position) => definition.Role == TrackRole.Drum && holds.At(Hold.Fill | Hold.DrumSolo, position, track);
+            // and a note doubling another part's line in that part's place, so that the two play it together
+            double OffsetOfNote(RealizedNote note, double position) =>
+                note.State.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 ? Played(OffsetOf((TrackRole)(source - 1), null))
+                : WithKick(position) || Runs(position) ? onKick
+                : offset;
             // in beats at the tempo where the note plays
-            double Beats(double position) => holds.At(Hold.Stop | Hold.Final, position) ? 0 : (WithKick(position) || Runs(position) ? onKick : offset) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
-            result[track] = EventTimeline.Create(timeline.Duration, timeline.Select(note => Beats(note.Position) == 0
+            double Beats(RealizedNote note, double position) => holds.At(Hold.Stop | Hold.Final, position) ? 0 : OffsetOfNote(note, position) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
+            result[track] = EventTimeline.Create(timeline.Duration, timeline.Select(note => Beats(note.Value, note.Position) is var beats && beats == 0
                 ? note
-                : (note.Value with { State = note.Value.State.With(CompositionStateKinds.TimingOffset, Beats(note.Position)) }).ToTimelineItem(note.Position)));
+                : (note.Value with { State = note.Value.State.With(CompositionStateKinds.TimingOffset, beats) }).ToTimelineItem(note.Position)));
         }
 
         return draft with { Notes = result.ToImmutable() };

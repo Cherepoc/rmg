@@ -60,4 +60,32 @@ public sealed class PocketTest
 
         await Assert.That(offset).IsGreaterThan(0);
     }
+
+    /// <summary>
+    ///     A note doubling another part's line plays in that part's place, its offset the doubled note's where both strike
+    ///     together, so that a unison or a harmony is played as one line rather than a few milliseconds apart.
+    /// </summary>
+    [Test]
+    public async Task ADoubledNote_IsPlayedInItsSourcesPocket()
+    {
+        var compared = 0;
+        foreach (var song in TestCorpus.Stream(32))
+        {
+            var byRole = song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Value.Role, x => x.Key);
+            foreach (var (track, notes) in song.Song.Notes!)
+            foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0))
+            {
+                var source = (TrackRole)(note.Value.State.GetStateValue(CompositionStateKinds.Doubled) - 1);
+                if (!byRole.TryGetValue(source, out var sourceTrack)
+                    || song.Song.Notes!.GetValueOrDefault(sourceTrack)?.FirstOrDefault(x => Math.Abs(x.Position - note.Position) < 1e-6) is not { Value: not null } struck)
+                    continue;
+                compared++;
+                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.TimingOffset)).IsEqualTo(struck.Value.State.GetStateValue(CompositionStateKinds.TimingOffset))
+                    .Within(1e-9).Because($"seed {song.Seed}, track {track} at {note.Position}, doubling the {source}");
+            }
+        }
+
+        Console.WriteLine($"{compared} doubled notes struck with their source");
+        await Assert.That(compared).IsGreaterThan(100);
+    }
 }
