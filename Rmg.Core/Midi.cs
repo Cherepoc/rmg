@@ -400,8 +400,16 @@ public static class Midi
         // a swell or a tremolo, under the fade: the two multiplied wherever either changes
         var fade = Expression(fadeTimeline, track.Expression).Select(x => new MidiEvent(AbsoluteDelta(x.Position), ControlChange(channel, ExpressionController, (byte)Math.Round(x.Value * MaxControllerValue))));
         // a change of instrument before the note that plays it, which the stable order by time keeps before it, and the
-        // controllers and bends likewise
-        var programs = track.ProgramChanges.Select(x => new MidiEvent(AbsoluteDelta(x.Position), ProgramChange(channel, (byte)x.Program)));
+        // controllers and bends likewise; a change written no later than the first note it plays sounds, as the pocket
+        // plays a note a moment early, so that it does not sound on the instrument before
+        var changes = track.ProgramChanges;
+        var programs = changes.Select((x, i) =>
+        {
+            var next = i + 1 < changes.Length ? changes[i + 1].Position : double.MaxValue;
+            var first = track.NoteTimeline.Where(n => n.Position >= x.Position - 1e-9 && n.Position < next - 1e-9).Select(n => Math.Max(0, n.Position + n.Value.Shift))
+                .DefaultIfEmpty(x.Position).Min();
+            return new MidiEvent(AbsoluteDelta(Math.Min(x.Position, first)), ProgramChange(channel, (byte)x.Program));
+        });
         var controllers = track.Controllers.Select(x => new MidiEvent(AbsoluteDelta(x.Position), ControlChange(channel, (byte)x.Controller, (byte)x.Value)));
         var bends = track.PitchBends.Select(x => new MidiEvent(AbsoluteDelta(x.Position), PitchBend(channel, x.Value)));
         var events = settings.Concat(fade).Concat(programs).Concat(controllers).Concat(bends).Concat(track.NoteTimeline.ToMidiNotes(durationDelta).SelectMany(x => x.ToEvents(channel)));
