@@ -5,7 +5,8 @@
 # whole machine's memory as theirs. The heap may take 85% of the cap, not the runtime's 75%: the suite passed in 3 GB
 # that way (12m 39s on 16 cores, 31 October 2026) and ran out of memory in 2.
 #
-#   ./test.sh                                                     # the suite
+#   ./test.sh --parts                                             # the suite, a namespace at a time, as it fits the cap
+#   ./test.sh                                                     # the suite in one run, which outgrew the cap
 #   ./test.sh --treenode-filter "/*/*/SoloTest/*" --output detailed   # one class, its reports included
 #   RMG_TEST_MEMORY=8G ./test.sh                                  # a larger cap, the corpus keeping songs in it
 #   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
@@ -30,6 +31,27 @@ run() { exec systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySw
 if [ "${1:-}" = --page ]; then
   shift
   run dotnet run --project Rmg.Tests.Page -c Release --no-build -- "$@"
+fi
+# the suite a namespace at a time, each in a cap of its own, as the whole of it outgrew 3 GB on 5 November 2026 (its peak
+# 3 GB, killed three times) while no namespace peaks over 2.8: the failures and the totals printed, failing where any fails
+if [ "${1:-}" = --parts ]; then
+  shift
+  namespaces=$(grep -rl --include='*.cs' '\[Test\]' Rmg.Tests | grep -v -e /bin/ -e /obj/ | xargs grep -h '^namespace ' | sed 's/namespace \(.*\);/\1/' | sort -u)
+  total=0 failing=""
+  for namespace in $namespaces; do
+    output=$(systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
+      dotnet run --project Rmg.Tests -c Release --no-build -- --maximum-parallel-tests "${RMG_TEST_PARALLEL:-4}" --treenode-filter "/*/$namespace/*/*" "$@" 2>&1) || true
+    count=$(echo "$output" | sed -n 's/^ *total: //p' | tail -1)
+    if ! echo "$output" | grep -q '^ *failed: 0$'; then
+      failing="$failing $namespace"
+      echo "$output" | grep -E '^failed |AssertionException|Exception:' | head -20
+      [ -n "$count" ] || echo "$namespace: no summary, killed or not run (journalctl --user | grep oom)"
+    fi
+    total=$((total + ${count:-0}))
+  done
+  echo "$total tests in $(echo "$namespaces" | wc -w) namespaces${failing:+, failing in:$failing}"
+  [ -z "$failing" ]
+  exit
 fi
 # four tests at a time, or as many as RMG_TEST_PARALLEL says, fewer where the suite's peak nears the cap
 run dotnet run --project Rmg.Tests -c Release --no-build -- --maximum-parallel-tests "${RMG_TEST_PARALLEL:-4}" "$@"

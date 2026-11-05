@@ -25,18 +25,17 @@ step's plan, with the reason, and report the steps as done.
    two things explicitly: **overengineering** (what could be cut, a smaller mechanism, a case that needs no code of
    its own) and **musicality** (how it will sound, what a player would do, what could sound wrong). Name what is
    wrong, risky or guessed, and revise the plan. Repeat until it is doable, or postpone.
-3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the whole test suite, and
-   the page tests when the page (`Rmg.WebApi/Client/`) changed.
+3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the suite
+   (`./test.sh --parts`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
    fingerprint (`dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint`); a change in behaviour says in the commit what
    it changed, in numbers.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
    measure again.
-6. **Commit.** One summary line, no body, no trailers, on master. Do not push or deploy. A step that changes songs
-   reruns `ListeningQuestionsTest.Write` (`./test.sh --treenode-filter "/*/*/ListeningQuestionsTest/Write"`) and
-   commits `Rmg.WebApi/Client/listening.json` with it, in the same commit, so that the questions' songs, places and
-   measures are the songs the commit makes; a deployed round's questions changed so are said in the commit.
+6. **Commit.** One summary line, no body, no trailers, on master. Do not push or deploy. `./commit-measured.sh
+   "message" files...` commits a step, prints the songs it changed and writes its listening questions again into it,
+   so that one suite may cover several steps, each committed apart; a deployed round's questions changed are said.
 7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
    (`grep -c "^## " ROADMAP.md` before and after).
 
@@ -64,14 +63,11 @@ every step with its commit, its measurements, and whatever was postponed or left
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
-- Songs changed: `dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint-songs > before.txt` before the change and
-  again after it, the lines that differ the songs it changed, of 256.
 - Page tests: `./test.sh --page`, about 40 s, after a build of the solution.
 - A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs, a seed a test names then
   the corpus's moved by it; for a change that redraws many songs, or now and then, each failure a bug to fix or a
   calibration to give a wider sample, checked against the committed code first.
-- Tests: `./test.sh`, after a build, in 3 GB on all the cores but two, as the machine runs other work: never
-  `dotnet run --project Rmg.Tests` bare, whose corpus then counts the machine's whole memory as its own; one class,
+- Tests: through `./test.sh`, after a build, in its 3 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
   builds the tests in the cap first.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,

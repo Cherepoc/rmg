@@ -193,8 +193,8 @@ fi
 if $run_tests; then
     step "Running tests"
     # the suite runs on Microsoft.Testing.Platform, so it is a program of its own and runs as one, on the build above, in
-    # its memory cap (test.sh)
-    "$ROOT/test.sh" || die "the tests failed. Nothing was deployed."
+    # its memory cap, a namespace at a time (test.sh --parts)
+    "$ROOT/test.sh" --parts || die "the tests failed. Nothing was deployed."
 else
     note "skipped, as asked"
 fi
