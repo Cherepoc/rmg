@@ -31,8 +31,9 @@ public sealed class DrummerTest
         }
 
         await Assert.That(Ratio(0.5)).IsEqualTo(WeightOf(spans, 4) / WeightOf(spans, 1)).Within(1e-9);
-        await Assert.That(Ratio(1)).IsGreaterThan(Ratio(0.5));
-        await Assert.That(Ratio(0)).IsLessThan(Ratio(0.5));
+        // a span twice as long twice as likely at 1 and half as likely at 0, so four times as long four times and a quarter
+        await Assert.That(Ratio(1)).IsEqualTo(Ratio(0.5) * 4).Within(1e-9);
+        await Assert.That(Ratio(0)).IsEqualTo(Ratio(0.5) / 4).Within(1e-9);
     }
 
     [Test]

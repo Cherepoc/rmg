@@ -38,7 +38,8 @@ public sealed class HarmonyRulesTest
             var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
             bool LeadsIntoAKeyChange(double position, Rmg.Core.Songs.SectionSpan span) =>
                 keyChanges.Any(k => k > position + 1e-9 && k <= span.End + 1e-9 && k - position <= span.Meter.PatternDuration + 1e-9);
-            foreach (var span in song.Map.Sections.Where(x => vamps.Contains(x.SectionId)))
+            // every stretch played as a vamping section, a hook intro quoting one, an intro's window and the ending among them
+            foreach (var span in song.Map.Plays.Where(x => vamps.Contains(x.Span.SectionId)).Select(x => x.Span))
             {
                 vamping++;
                 var roots = common.GetStateTimeline(StateKinds.ChordChange).Where(x => span.IsWithin(x.Position) && !LeadsIntoAKeyChange(x.Position, span))

@@ -111,11 +111,9 @@ public sealed class GivenDrumPiecesTest
     public async Task OtherDrumsGiven_AreTheSongs_AndChangeNoOtherPart_ButWhereItFollowsTheDrumsOrEntersWithThem(params string[] pieces)
     {
         var (notes, changed, compared) = (0, 0, 0);
-        foreach (var seed in Enumerable.Range(0, 64))
+        foreach (var (drawn, given) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (TestCorpus.Get(seed), TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..pieces])))))
         {
-            var drawn = TestCorpus.Get(seed);
-            var given = TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..pieces]));
-
+            var seed = drawn.Seed;
             await Assert.That(Drums(given).SetEquals(pieces)).IsTrue().Because($"seed {seed}");
             // where the drums change the form, the parts move with it: where they enter, as an intro bringing the parts in
             // one by one does, its order taking the drums' roles, a drum solo, stop time, which the drums keeping time carry

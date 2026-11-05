@@ -6,14 +6,18 @@ public sealed class HarmonyTest(Site site)
 {
     private const string Shown = @"^[A-G][♯♭]? [A-Z][a-z]+( [a-z]+)* · ([A-G][♯♭]?\S*|N\.C\.) · \d+ BPM · \d+/\d+$";
 
+    /// <summary>
+    ///     The readout of a song not playing, written where a seek puts it; a playing song's is asked by
+    ///     <see cref="TheKeyAndChord_FollowTheBar_AsAHandDragsIt" />.
+    /// </summary>
     [Test]
-    public async Task TheKeyChordTempoAndMeter_AreShownAsTheSongPlays_AndFollowASeek()
+    public async Task TheKeyChordTempoAndMeter_AreShown_AndFollowASeek()
     {
         await using var page = await SongPage.Open(site);
         await page.FirstSong();
         var harmony = page.Page.Locator("#harmony");
 
-        // and where a seek puts it: the readout of every place the bar is dragged to, as the file marks them, changing
+        // the readout of every place the bar is dragged to, as the file marks them, changing
         // along the song
         var seen = new HashSet<string>();
         foreach (var at in new[] { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9 })

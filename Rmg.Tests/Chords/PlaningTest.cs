@@ -94,7 +94,8 @@ public sealed class PlaningTest
                 var (from, to) = (Root(before.Value), Root(after.Value));
                 if (from == to || after.Position - before.Position > 2)
                     continue;
-                if (song.Map.Sections.FirstOrDefault(x => after.Position >= x.Start - 1e-9 && after.Position < x.End - 1e-9) is not { } span)
+                // the section it plays as, a hook intro's and the ending's among them, whose chords plane as their source's
+                if (song.Map.PlayingAt(after.Position) is not { Span: var span })
                     continue;
                 var key = planed.Contains(span.SectionId);
                 var (changes, withTheRoot, kept) = counts.GetValueOrDefault(key);

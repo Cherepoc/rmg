@@ -774,7 +774,8 @@ public sealed class GenreEditorTest(Site site)
             await page.Until(async () => !((await dialog.Locator("footer .warning").TextContentAsync()) ?? "").StartsWith("That file is not a genre"), "the warning cleared");
             await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "wrong.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes($$"""{ "name": "Wrong", "choices": { "meter": {{options}} } }""") });
             await page.Until(async () => (await dialog.Locator("footer .warning").TextContentAsync())!.StartsWith("That file is not a genre"), $"{options} refused");
-            // the draft, still a genre, played as it is
+            // the draft, still the fine file's genre, played as it is
+            await Assert.That(await dialog.Locator("input[aria-label='Genre name']").InputValueAsync()).IsEqualTo("Fine").Because(options);
             await Assert.That(await dialog.Locator("footer button", new() { HasTextString = "Play" }).IsDisabledAsync()).IsFalse().Because(options);
         }
 
@@ -969,9 +970,13 @@ public sealed class GenreEditorTest(Site site)
         var dialog = await OpenEditor(page);
         var parts = await Section(dialog, "Parts");
 
-        // every tile and tab strip shown, top to bottom, at least a little apart from the one above it
+        // every tile and tab strip shown, top to bottom, those of one row (tops within a pixel) side by side and each
+        // row at least a little below the lowest bottom above it, so that one running into the row above is a gap
+        // under nothing
         const string gaps = "x => [...x.querySelectorAll('.genre-tile, .tab-strip')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect())"
-            + ".sort((a, b) => a.top - b.top).flatMap((r, i, all) => i === 0 || r.top < all[i - 1].bottom - 1 ? [] : [r.top - all[i - 1].bottom])";
+            + ".sort((a, b) => a.top - b.top).reduce((rows, r) => { const row = rows.at(-1);"
+            + " if (row && r.top - row.top <= 1) row.bottom = Math.max(row.bottom, r.bottom); else rows.push({ top: r.top, bottom: r.bottom }); return rows; }, [])"
+            + ".flatMap((row, i, rows) => i === 0 ? [] : [row.top - Math.max(...rows.slice(0, i).map(x => x.bottom))])";
         await Assert.That((await parts.EvaluateAsync<double[]>(gaps)).Min()).IsGreaterThanOrEqualTo(8);
         await parts.GetByRole(AriaRole.Tab, new() { Name = "Drums", Exact = true }).ClickAsync();
         await Assert.That((await parts.EvaluateAsync<double[]>(gaps)).Min()).IsGreaterThanOrEqualTo(8);

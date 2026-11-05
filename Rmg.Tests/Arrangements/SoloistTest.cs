@@ -33,7 +33,10 @@ public sealed class SoloistTest
     {
         await Assert.That(Draw(0).Any(x => x.Bends || x.Vibrates)).IsFalse();
         await Assert.That(Draw(1).All(x => x.Bends && x.Vibrates)).IsTrue();
-        await Assert.That(Draw(0.5).Count(x => x.Bends)).IsGreaterThan(Draw(0.5, Sax).Count(x => x.Bends) + 40);
+        var (guitarists, saxophonists) = (Draw(0.5).Count(x => x.Bends), Draw(0.5, Sax).Count(x => x.Bends));
+        // against the mechanism breaking (measured: 350 guitarists against 119 saxophonists, the draws' seeds fixed)
+        Console.WriteLine($"middling soloists bending, of 400: {guitarists} guitarists, {saxophonists} saxophonists");
+        await Assert.That(guitarists).IsGreaterThan(saxophonists + 40);
     }
 
     [Test]

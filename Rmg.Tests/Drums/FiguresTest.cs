@@ -115,14 +115,18 @@ public sealed class FiguresTest
             .Where(x => Math.Abs(Math.IEEERemainder(x.Bar + span.Meter.BarDuration - span.Start, span.Meter.PhraseDuration)) > 1e-6 && !OnLine(x.Bar + span.Meter.BarDuration)));
     }
 
-    /// <summary>Every figure of fixed onsets, by its player and its name, but the pair of claves whose sides a test of their own checks.</summary>
+    /// <summary>
+    ///     Every figure of fixed onsets a bar long, by its player and its name, but the claves: a figure of two bars, the
+    ///     claves' and the bossa nova's, has its sides, which a test of their own checks (<see cref="AClave_StrikesOnlyOnItsThreeAndTwo" />).
+    /// </summary>
     public static IEnumerable<(FigurePlayer Player, string Name)> Fixed() =>
-        Figures.All.Where(x => x.Follows is null && x.Player != FigurePlayer.Claves).Select(x => (x.Player, x.Name));
+        Figures.All.Where(x => x.Follows is null && x.Player != FigurePlayer.Claves && x.Sixteenths <= 16).Select(x => (x.Player, x.Name));
 
     /// <summary>
     ///     A calibration: a figure of fixed onsets laid in a section, its player's hits there on the figure's 16ths, most
     ///     of them, but where a fill takes the drums or a line walks (measured over 32 at first, every figure 61% to 100%, the
-    ///     waltz's bass, the chick on 2 and 4 and the bossa nova's clave the fewest, walking or filling between).
+    ///     waltz's bass and the chick on 2 and 4 the fewest, walking or filling between; the bossa nova's clave, of two
+    ///     bars, then among them).
     /// </summary>
     /// <summary>A figure's meter as a genre names it, four's where it has none.</summary>
     private static string MeterName(Meter? meter) => meter == Meter.ThreeFour ? "3/4" : meter == Meter.SixEight ? "6/8" : "4/4";
@@ -138,7 +142,7 @@ public sealed class FiguresTest
         {
             Choices = genre.Choices.SetItem(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(MeterName(figure.In), new(1, 1, 1)))
         };
-        var onsets = figure.Onsets.Select(x => x % 16).ToHashSet();
+        var onsets = figure.Onsets.ToHashSet();
         var (hits, on) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
@@ -155,7 +159,7 @@ public sealed class FiguresTest
             foreach (var (_, bar, position) in Hits(song, tracks, Playing(song, player, name)))
             {
                 hits++;
-                on += onsets.Contains((int)Math.Round((position - bar) * 4) % figure.Sixteenths % 16) ? 1 : 0;
+                on += onsets.Contains((int)Math.Round((position - bar) * 4)) ? 1 : 0;
             }
         }
 
@@ -304,22 +308,20 @@ public sealed class FiguresTest
         {
             sections += song.Trace.Count(t => t.Point == TracePoints.Figures);
             playing += names.Sum(name => Playing(song, player, name).Count);
-        }
-
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: given))))
-        foreach (var name in names)
-        {
-            var figure = Figures.All.Single(x => x.Player == player && x.Name == name);
-            // the bars before each section, an intro's window's among them, as a clave's side runs on across them
-            var played = song.PlayedSpans;
-            var barsBefore = played.Select((x, i) => (x, Bars: played.Take(i).Sum(y => y.BarCount))).ToDictionary(x => x.x, x => x.Bars);
-            foreach (var (span, bar, position) in Hits(song, tracks, Playing(song, player, name)))
+            foreach (var name in names)
             {
-                hits++;
-                // its 16th in the figure's bars, one or two, counted from the song's first bar
-                var index = barsBefore[span] + span.BarOf(bar);
-                var sixteenth = (position - bar) / 0.25 + index % (figure.Sixteenths / span.Meter.Sixteenths) * span.Meter.Sixteenths;
-                await Assert.That(figure.Onsets.Any(x => Math.Abs(x - sixteenth) < 0.1)).IsTrue().Because($"seed {song.Seed} at {position}, {name}");
+                var figure = Figures.All.Single(x => x.Player == player && x.Name == name);
+                // the bars before each section, an intro's window's among them, as a clave's side runs on across them
+                var played = song.PlayedSpans;
+                var barsBefore = played.Select((x, i) => (x, Bars: played.Take(i).Sum(y => y.BarCount))).ToDictionary(x => x.x, x => x.Bars);
+                foreach (var (span, bar, position) in Hits(song, tracks, Playing(song, player, name)))
+                {
+                    hits++;
+                    // its 16th in the figure's bars, one or two, counted from the song's first bar
+                    var index = barsBefore[span] + span.BarOf(bar);
+                    var sixteenth = (position - bar) / 0.25 + index % (figure.Sixteenths / span.Meter.Sixteenths) * span.Meter.Sixteenths;
+                    await Assert.That(figure.Onsets.Any(x => Math.Abs(x - sixteenth) < 0.1)).IsTrue().Because($"seed {song.Seed} at {position}, {name}");
+                }
             }
         }
 

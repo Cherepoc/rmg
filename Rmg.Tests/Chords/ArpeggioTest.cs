@@ -84,8 +84,16 @@ public sealed class ArpeggioTest
         // and a quieter section always calm, its breaker breaking the chords where the genre lets it
         var genre = new Genre(TestCorpus.Always(GenreChoices.Arpeggio, GenreChoices.Name(nameof(ArpeggioPattern.None))).Choices
             .AddRange(TestCorpus.Always(GenreChoices.LouderForms, "quieter").Choices));
+        var calm = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Arpeggio).All(x => (ArpeggioPattern)x.Value! == ArpeggioPattern.None)).IsTrue().Because($"seed {song.Seed}");
+            // a calm section, which always names a breaker
+            calm += song.Trace.Count(x => x.Point == TracePoints.SectionForm && (SectionFormKind)x.Value! == SectionFormKind.Calm);
+        }
+
+        Console.WriteLine($"{calm} calm sections");
+        await Assert.That(calm).IsGreaterThan(0);
     }
 
     [Test]

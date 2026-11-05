@@ -180,7 +180,12 @@ public sealed class TextureTest
         Console.WriteLine("textures by the section's form facet, in fifths:");
         foreach (var band in rows.GroupBy(x => Math.Clamp((int)(x.Form * 5), 0, 4)).OrderBy(x => x.Key))
             Console.WriteLine($"  {band.Key}/5, {band.Count()} appearances: " + string.Join(", ", Enum.GetValues<TextureKind>().Select(k => $"{k} {band.Count(x => x.Texture.Kind == k) / (double)band.Count():P0}")));
-        var alone = rows.Where(x => x.Texture.Kind == TextureKind.Alone).Select(x => x.Song.Song.TrackDefinitions.Values.Select(d => d.Role).Distinct().Single(r => !x.Resting.Contains(r))).GroupBy(x => x);
+        // the part left playing alone, a texture of two phrases or more leaving the band out of its first phrase rather than
+        // resting it
+        var alone = rows.Where(x => x.Texture.Kind == TextureKind.Alone)
+            .Select(x => string.Join("+", x.Song.Song.TrackDefinitions.Values.Select(d => d.Role).Distinct()
+                .Where(r => !x.Resting.Contains(r) && (x.Texture.PhraseSilent.IsEmpty || !x.Texture.PhraseSilent[0].Contains(r)))))
+            .GroupBy(x => x);
         Console.WriteLine($"alone: {string.Join(", ", alone.Select(x => $"{x.Key} {x.Count()}"))}");
         await Task.CompletedTask;
     }

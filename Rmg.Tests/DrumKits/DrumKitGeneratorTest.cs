@@ -117,10 +117,10 @@ public sealed class DrumKitGeneratorTest
         (double Drums, double Loud, double Quiet) Measure(Tilt tilt)
         {
             var kits = Seeds.Select(seed => Select(seed, tilt)).ToArray();
-            // the quiet drums as a share of the kit, where the song has one to play, as a quieter section has fewer drums
-            // of every kind
-            var quiet = kits.Where(x => x.Song.Any(d => d.Loudness < 0)).ToArray();
-            return (kits.Average(x => x.Kit.Length), kits.Average(x => x.Kit.Count(d => d.Loudness > 0)),
+            // the loud drums and the quiet as shares of the kit, where the song has one to play, as a louder section has
+            // more drums of every kind and a quieter fewer
+            var (loud, quiet) = (kits.Where(x => x.Song.Any(d => d.Loudness > 0)).ToArray(), kits.Where(x => x.Song.Any(d => d.Loudness < 0)).ToArray());
+            return (kits.Average(x => x.Kit.Length), loud.Average(x => x.Kit.Count(d => d.Loudness > 0) / (double)Math.Max(1, x.Kit.Length)),
                 quiet.Average(x => x.Kit.Count(d => d.Loudness < 0) / (double)Math.Max(1, x.Kit.Length)));
         }
 

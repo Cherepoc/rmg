@@ -31,6 +31,7 @@ public sealed class DyadicRankThresholdPatternTest
     [Test]
     public async Task NoVariation_RepeatsTheFirstCycle_AsARiff()
     {
+        var keeping = 0;
         for (var seed = 0UL; seed < 50; seed++)
         {
             var pattern = DyadicRankThresholdPattern.Create(
@@ -47,7 +48,11 @@ public sealed class DyadicRankThresholdPatternTest
                 .ToArray();
             foreach (var cycle in cycles.Skip(1))
                 await Assert.That(cycle).IsEquivalentTo(cycles[0], CollectionOrdering.Matching).Because($"seed {seed}");
+            keeping += cycles[0].Length > 0 ? 1 : 0;
         }
+
+        // and the cycle repeated one that keeps notes, not none
+        await Assert.That(keeping).IsGreaterThan(10);
     }
 
     [Test]

@@ -18,7 +18,10 @@ public sealed class FillLineTest
         var decisions = song.Trace.Where(x => x.Point == TracePoints.FillDecision).Select(x => (FillDecision)x.Value!).ToArray();
         var sections = song.Map.Sections;
         // a drum solo's bars, which fill as a solo does, left out already (CorpusSong.FillLines)
-        foreach (var (position, decision) in song.FillLines().Zip(decisions))
+        var lines = song.FillLines();
+        if (lines.Length != decisions.Length)
+            throw new InvalidOperationException($"seed {song.Seed}: {lines.Length} lines, {decisions.Length} fill decisions");
+        foreach (var (position, decision) in lines.Zip(decisions))
         {
             if (position <= sections[0].Start + 1e-9 || position >= sections[^1].End - 1e-9)
                 continue;

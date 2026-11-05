@@ -62,9 +62,10 @@ public sealed class FormCycleTest
             if (roles.Contains(SectionRole.Free) || roles.Length < 12)
                 continue;
             heads++;
-            var body = song.Map.Sections.Select((x, i) => i).Where(i => song.Trace.Single(t => t.Point == TracePoints.SongForm).Value is SongStructure form
-                                                                         && form.Roles[song.Map.Sections[i].SectionId] is not (SectionRole.Intro or SectionRole.Outro)).ToArray();
-            foreach (var index in body[^4..])
+            // the form's last pass, by its structure, and what the song adds after it, a last repeat's or a fade's
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var body = song.Map.Sections.Select((x, i) => i).Where(i => form.Roles[song.Map.Sections[i].SectionId] is not (SectionRole.Intro or SectionRole.Outro)).ToArray();
+            foreach (var index in body.Where(x => x < form.SectionIds.Length).TakeLast(form.Pass).Concat(body.Where(x => x >= form.SectionIds.Length)))
                 await Assert.That(song.Solos.ContainsKey(index)).IsFalse().Because($"seed {song.Seed}, section {index}");
         }
 

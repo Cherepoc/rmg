@@ -27,11 +27,16 @@ public sealed class FillFeetTest
                     await Assert.That(kicks.Contains(at)).IsTrue().Because($"seed {song.Seed}, a double kick's 16th at {at / 4}");
             }
             else
+            {
+                // the groove's kick, which a fill keeps its feet over only where the groove strikes it, left as it was
                 grooves++;
+                await Assert.That(kicks).IsNotEmpty().Because($"seed {song.Seed}, the groove's kick under the fill at {from}");
+            }
         }
 
         Console.WriteLine($"{doubles} fills over a double kick, {grooves} over the groove's kick, in 64 Thrash songs");
         await Assert.That(doubles).IsGreaterThan(10);
+        await Assert.That(grooves).IsGreaterThan(0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed)))
             await Assert.That(song.Trace.Any(x => x.Point == TracePoints.FillFeet)).IsFalse().Because($"seed {song.Seed}");
     }

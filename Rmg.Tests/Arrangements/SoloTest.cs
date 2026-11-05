@@ -421,7 +421,7 @@ public sealed class SoloTest
     [Test]
     public async Task AChromaticNote_ApproachesTheNextOnTheBeat_JazzsAndNeverCeltics()
     {
-        double Share(string genre, bool rule)
+        (int Notes, double Share) Share(string genre, bool rule)
         {
             var (notes, chromatic) = (0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
@@ -437,13 +437,15 @@ public sealed class SoloTest
                     throw new InvalidOperationException($"{genre} seed {song.Seed} at {solo[i].Position}: a chromatic note approaching nothing on the beat");
             }
 
-            return chromatic / (double)Math.Max(1, notes);
+            return (notes, chromatic / (double)Math.Max(1, notes));
         }
 
         var (jazz, celtic) = (Share("jazz", true), Share("celtic", false));
-        Console.WriteLine($"  chromatic notes of the solos: Jazz's {jazz:P1}, Celtic's {celtic:P1}");
-        await Assert.That(jazz).IsGreaterThan(0.005);
-        await Assert.That(celtic).IsEqualTo(0);
+        Console.WriteLine($"  chromatic notes of the solos: Jazz's {jazz.Share:P1} of {jazz.Notes}, Celtic's {celtic.Share:P1} of {celtic.Notes}");
+        await Assert.That(jazz.Share).IsGreaterThan(0.005);
+        // Celtic's own solos met, so that its none is of notes played
+        await Assert.That(celtic.Notes).IsGreaterThan(0);
+        await Assert.That(celtic.Share).IsEqualTo(0);
     }
 
     /// <summary>
@@ -695,6 +697,8 @@ public sealed class SoloTest
             }
         }
 
+        // against the mechanism breaking (measured: 97% of 1275 to 1435 held gestures, at offsets 0 and a million)
+        Console.WriteLine($"{scaleRuns} scale runs; {onChord} of {held} held gestures on a chord's note");
         await Assert.That(held).IsGreaterThan(0);
         await Assert.That(scaleRuns).IsGreaterThan(0);
         await Assert.That(onChord / (double)held).IsGreaterThan(0.9);
@@ -964,6 +968,8 @@ public sealed class SoloTest
             }
         }
 
+        // against the mechanism breaking (measured: 91% to 92% of 176 to 236 solos, at offsets 0 and a million)
+        Console.WriteLine($"{above} of {solos} solos louder than their band");
         await Assert.That(solos).IsGreaterThan(50);
         await Assert.That(above / (double)solos).IsGreaterThan(0.85);
     }
@@ -1146,6 +1152,8 @@ public sealed class SoloTest
             }
         }
 
+        // against the mechanism breaking (measured: 97% to 98% of 992 to 1028 releases, at offsets 0 and a million)
+        Console.WriteLine($"{onChord} of {releases} releases on a chord's note");
         await Assert.That(releases).IsGreaterThan(20);
         await Assert.That(onChord / (double)releases).IsGreaterThan(0.9);
     }
@@ -1362,17 +1370,28 @@ public sealed class SoloTest
         await Task.CompletedTask;
     }
 
-    /// <summary>Every note of a song's pitched solos, with its soloist and the gesture it plays in.</summary>
-    private static (Soloist Soloist, SoloGesture Gesture, RealizedNote Note)[] SoloistNotes(CorpusSong song)
+    /// <summary>
+    ///     Every note of a song's pitched solos, with its soloist and the gesture it plays in, which is known only of the
+    ///     first soloist's notes, whose plan the trace records, in a trade its turns alone, and none of the others'.
+    /// </summary>
+    private static (Soloist Soloist, SoloGesture? Gesture, RealizedNote Note)[] SoloistNotes(CorpusSong song)
     {
         var soloists = song.Soloists;
         return
         [
-            ..Plans(song).SelectMany(plan => song.Song.Notes!
-                .Where(x => song.Solos[plan.Index].Soloists.Contains(song.Song.TrackDefinitions[x.Key].Role))
-                .SelectMany(x => x.Value
-                    .Where(n => n.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1 && n.Position >= plan.Plan[0].Start - 1e-9 && n.Position < plan.Plan[^1].End - 1e-9)
-                    .Select(n => (soloists[song.Song.TrackDefinitions[x.Key].Role], plan.Plan.Last(g => g.Start <= n.Position + 1e-9).Gesture, n.Value))))
+            ..Plans(song).SelectMany(plan =>
+            {
+                var (span, solo) = (song.Map.Sections[plan.Index], song.Solos[plan.Index]);
+                return song.Song.Notes!
+                    .Where(x => solo.Soloists.Contains(song.Song.TrackDefinitions[x.Key].Role))
+                    .SelectMany(x => x.Value
+                        .Where(n => n.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1 && n.Position >= plan.Plan[0].Start - 1e-9 && n.Position < plan.Plan[^1].End - 1e-9)
+                        .Select(n => (soloists[song.Song.TrackDefinitions[x.Key].Role],
+                            song.Song.TrackDefinitions[x.Key].Role == solo.Soloists[0] && (solo.Mode != SoloMode.Trading || solo.TurnAt(span, n.Position) == 0)
+                                ? plan.Plan.Last(g => g.Start <= n.Position + 1e-9).Gesture
+                                : (SoloGesture?)null,
+                            n.Value)));
+            })
         ];
     }
 
@@ -1389,6 +1408,8 @@ public sealed class SoloTest
         await Assert.That(plain.All(x => !x.Soloist.Planes)).IsTrue().Because("plain planes");
         var chordal = notes.Where(x => x.Soloist.ChordRate > 0).ToArray();
         double Stacked(SoloGesture gesture) => chordal.Count(x => x.Gesture == gesture && IsStacked(x.Note)) / (double)Math.Max(1, chordal.Count(x => x.Gesture == gesture));
+        // against the mechanism breaking (measured: held 41% to 42%, runs 2% to 3%, at offsets 0 and a million)
+        Console.WriteLine($"chord soloists' notes stacked: held {Stacked(SoloGesture.Held):P0}, runs {Stacked(SoloGesture.Run):P0}");
         await Assert.That(Stacked(SoloGesture.Held)).IsGreaterThan(Stacked(SoloGesture.Run) * 2);
 
         var (following, planing) = (0, 0);
@@ -1443,7 +1464,7 @@ public sealed class SoloTest
             var stacked = chordal.Where(x => IsStacked(x.Note)).ToArray();
             string Share(double part, double whole) => $"{part / Math.Max(1, whole):P0}";
             Console.WriteLine($"  melody {value}: {soloists.Length} soloists, {Share(soloists.Count(x => x.ChordRate > 0), soloists.Length)} on chords, of those planing {Share(soloists.Count(x => x.ChordRate > 0 && x.Planes), soloists.Count(x => x.ChordRate > 0))}; " +
-                              $"their notes stacked {Share(stacked.Length, chordal.Length)}, by gesture {string.Join(" ", chordal.GroupBy(x => x.Gesture).OrderBy(x => x.Key).Select(g => $"{g.Key}:{Share(g.Count(x => IsStacked(x.Note)), g.Count())}"))}; " +
+                              $"their notes stacked {Share(stacked.Length, chordal.Length)}, by gesture {string.Join(" ", chordal.Where(x => x.Gesture is not null).GroupBy(x => x.Gesture).OrderBy(x => x.Key).Select(g => $"{g.Key}:{Share(g.Count(x => IsStacked(x.Note)), g.Count())}"))}; " +
                               $"of {stacked.Length} stacked {string.Join(" ", stacked.GroupBy(x => x.Note.Pitches.Length).OrderBy(x => x.Key).Select(g => $"{g.Key} notes:{Share(g.Count(), stacked.Length)}"))}, " +
                               $"planed by a soloist that does not plane, an approach, {Share(stacked.Count(x => !x.Soloist.Planes && x.Note.State.GetStateValue(CompositionStateKinds.LinePlanes) > 0), stacked.Length)}");
         }

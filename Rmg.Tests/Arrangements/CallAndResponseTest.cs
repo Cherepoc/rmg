@@ -22,7 +22,9 @@ public sealed class CallAndResponseTest
             var notes = song.Song.Notes!;
             var melody = notes[song.Track(TrackRole.Melody)];
             var answerers = new[] { TrackRole.Riff, TrackRole.CounterMelody }.Select(x => notes.GetValueOrDefault(song.Track(x))).ToArray();
-            foreach (var span in song.Map.Sections.Where(x => calling.Contains(x.SectionId) && !song.IsSolo(x)))
+            // every stretch played as a calling verse, an intro of entries' window played as the verse it opens among them, as
+            // the stage walks them
+            foreach (var span in song.PlayedSpans.Where(x => calling.Contains(x.SectionId) && !song.IsSolo(x)))
             foreach (var (_, start, end) in span.Phrases)
             {
                 phrases++;

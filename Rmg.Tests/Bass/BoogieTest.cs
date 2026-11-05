@@ -96,5 +96,9 @@ public sealed class BoogieTest
 
         Console.WriteLine($"{preset}: {steps} thirds and fifths of a boogie, {unlike} over a chord without the scale's third");
         await Assert.That(steps).IsGreaterThan(50);
+        // a chord without the scale's third met, where the chord's notes and the scale's part: Rock's power chords, as the
+        // Blues' chords all keep it (none of 2535 steps)
+        if (preset == "rock")
+            await Assert.That(unlike).IsGreaterThan(0);
     }
 }

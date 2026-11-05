@@ -21,18 +21,22 @@ public sealed class ImitationTest
         {
             sections++;
             var (index, _, bars) = ((int, TrackRole, int))entry.Value!;
-            var span = song.Map.Sections[index];
-            var bar = bars * span.Meter.BarDuration;
-            var melody = song.Song.Notes![song.Track(TrackRole.Melody)].Where(x => x.Position >= span.Start && x.Position < span.End).Select(x => Math.Round(x.Position, 3)).ToHashSet();
-            // and none in the section's first bars, before its leader's first bar is answered, not the section before's tail
-            await Assert.That(song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.Start + bar - 1e-9
-                                                                                           && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0)).IsEmpty()
-                .Because($"seed {song.Seed}, section {index}");
-            foreach (var note in song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start + bar && x.Position < span.End - 1e-9
-                                                                                                && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0))
+            // every stretch played as the appearance, by its place among the song's plays, an intro of entries' window
+            // as the first section among them, as the stage imitates them
+            foreach (var span in song.Map.Plays.Where(x => x.Index == index && !x.IsEnding).Select(x => x.Span))
             {
-                notes++;
-                matched += melody.Contains(Math.Round(note.Position - bar, 3)) ? 1 : 0;
+                var bar = bars * span.Meter.BarDuration;
+                var melody = song.Song.Notes![song.Track(TrackRole.Melody)].Where(x => x.Position >= span.Start && x.Position < span.End).Select(x => Math.Round(x.Position, 3)).ToHashSet();
+                // and none in the section's first bars, before its leader's first bar is answered, not the section before's tail
+                await Assert.That(song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.Start + bar - 1e-9
+                                                                                               && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0)).IsEmpty()
+                    .Because($"seed {song.Seed}, section {index}");
+                foreach (var note in song.Song.Notes![song.Track(TrackRole.CounterMelody)].Where(x => x.Position >= span.Start + bar && x.Position < span.End - 1e-9
+                                                                                                    && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0))
+                {
+                    notes++;
+                    matched += melody.Contains(Math.Round(note.Position - bar, 3)) ? 1 : 0;
+                }
             }
         }
 

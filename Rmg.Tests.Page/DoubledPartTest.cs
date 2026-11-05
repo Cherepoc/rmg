@@ -27,7 +27,8 @@ public sealed class DoubledPartTest(Site site)
         // every message the page sends its synthesizer, as it can be read
         await using var page = await SongPage.Open(site, script: Posted);
         // the songs asked for with the riff, its twin and the chords on a distortion guitar, which a mix doubles
-        string? report = null;
+        // the song's report, or the status of an answer that was not a song, which is passed on as it came
+        string? report = null, refused = null;
         await page.Page.RouteAsync("**/api/songs/generate", async route =>
         {
             var body = JsonNode.Parse(route.Request.PostData ?? "{}")!.AsObject();
@@ -44,6 +45,13 @@ public sealed class DoubledPartTest(Site site)
             {
                 body["seed"] = seed.ToString();
                 var response = await route.FetchAsync(new RouteFetchOptions { PostData = System.Text.Encoding.UTF8.GetBytes(body.ToJsonString()) });
+                if (response.Status != 200)
+                {
+                    refused = $"seed {seed} answered {response.Status}";
+                    await route.FulfillAsync(new RouteFulfillOptions { Response = response });
+                    break;
+                }
+
                 var answered = response.Headers["x-song-settings"];
                 var made = JsonDocument.Parse(answered).RootElement.GetProperty("parts");
                 var twinPlays = made.TryGetProperty("riffTwin", out var twin) && twin.TryGetProperty("channel", out var channel) && channel.ValueKind == JsonValueKind.Number;
@@ -55,8 +63,9 @@ public sealed class DoubledPartTest(Site site)
             }
         });
         await page.Page.ReloadAsync();
+        await page.Until(() => Task.FromResult(report is not null || refused is not null), "the song's report");
+        await Assert.That(refused).IsNull();
         await page.FirstSong();
-        await page.Until(() => Task.FromResult(report is not null), "the song's report");
 
         var parts = JsonDocument.Parse(report!).RootElement.GetProperty("parts");
         int[] Takes(string part) =>
@@ -81,7 +90,7 @@ public sealed class DoubledPartTest(Site site)
     public async Task ADoubledPart_PlaysAtItsTracksLevel_AsTheFileDoes()
     {
         await using var page = await SongPage.Open(site, script: Posted);
-        string? report = null;
+        string? report = null, refused = null;
         await page.Page.RouteAsync("**/api/songs/generate", async route =>
         {
             var body = JsonNode.Parse(route.Request.PostData ?? "{}")!.AsObject();
@@ -91,12 +100,16 @@ public sealed class DoubledPartTest(Site site)
             parts["chords"]!["instrument"] = 30;
             parts["bass"]!["plays"] = true;
             var response = await route.FetchAsync(new RouteFetchOptions { PostData = System.Text.Encoding.UTF8.GetBytes(body.ToJsonString()) });
-            report = response.Headers["x-song-settings"];
+            if (response.Status == 200)
+                report = response.Headers["x-song-settings"];
+            else
+                refused = $"answered {response.Status}";
             await route.FulfillAsync(new RouteFulfillOptions { Response = response });
         });
         await page.Page.ReloadAsync();
+        await page.Until(() => Task.FromResult(report is not null || refused is not null), "the song's report");
+        await Assert.That(refused).IsNull();
         await page.FirstSong();
-        await page.Until(() => Task.FromResult(report is not null), "the song's report");
         var parts = JsonDocument.Parse(report!).RootElement.GetProperty("parts");
         var level = parts.GetProperty("chords").GetProperty("level").GetDouble();
         await Assert.That(level).IsLessThan(1);

@@ -14,12 +14,29 @@ public sealed class RhythmPartTest
     public async Task TheRhythmPart_PlaysTheChordsInASoundOfItsOwn_AsTheChordsPlayThem()
     {
         var songs = TestCorpus.Range(64).Where(Plays).ToArray();
-        var checkedChords = 0;
+        var (checkedChords, together, driven) = (0, 0, 0);
         foreach (var song in songs)
         {
             var rhythm = (PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Rhythm)];
             var chords = (PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Chords)];
             await Assert.That(rhythm.InstrumentCode).IsNotEqualTo(chords.InstrumentCode);
+            // and wherever the two strike together, in the program each plays there, as a section may switch a part's; but
+            // in a heavy section's louder appearances, which drive every clean guitar to one program, the chords' and the
+            // rhythm part's alike (SectionForm.Draw)
+            var heavy = song.Trace.Single(t => t.Point == TracePoints.HeavyAppearances).Value is System.Collections.Immutable.ImmutableArray<int> indices ? indices.ToHashSet() : [];
+            var chordsAt = song.Song.Notes![song.Song.Track(TrackRole.Chords)].ToLookup(x => Math.Round(x.Position, 6), x => InstrumentsOverTime.ProgramOf(x.Value.State, chords.InstrumentCode));
+            foreach (var note in song.Song.Notes![song.Song.Track(TrackRole.Rhythm)].Where(x => chordsAt.Contains(Math.Round(x.Position, 6))))
+            {
+                var program = InstrumentsOverTime.ProgramOf(note.Value.State, rhythm.InstrumentCode);
+                together++;
+                if (song.Map.PlayingAt(note.Position) is { Index: var index } && heavy.Contains(index) && SectionForm.HeavyPrograms.Contains(program))
+                {
+                    driven += chordsAt[Math.Round(note.Position, 6)].Contains(program) ? 1 : 0;
+                    continue;
+                }
+
+                await Assert.That(chordsAt[Math.Round(note.Position, 6)]).DoesNotContain(program).Because($"seed {song.Seed} at {note.Position}: both on {program}");
+            }
 
             // whole chords, but where broken or soloing, of the chord's notes, a power chord's fifth too
             var whole = song.Song.Notes![song.Song.Track(TrackRole.Rhythm)]
@@ -35,6 +52,7 @@ public sealed class RhythmPartTest
             checkedChords += whole.Length;
         }
 
+        Console.WriteLine($"{together} rhythm notes struck with the chords, {driven} of them in one driven program with them in a heavy section");
         await Assert.That(songs.Length).IsGreaterThan(10);
         await Assert.That(checkedChords).IsGreaterThan(100);
     }

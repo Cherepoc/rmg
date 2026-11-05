@@ -57,6 +57,13 @@ public sealed class CadenzaTest
                     await Assert.That(notes.Count(x => Within(x.Position))).IsEqualTo(0).Because($"seed {song.Seed}, the {role} striking again in the hold");
             }
 
+            // the held chord struck as the hold starts, by a part holding it, held to the band's last chord
+            var held = song.Song.Notes!.Where(x => Holding.Contains(song.Song.TrackDefinitions[x.Key].Role) && song.Song.TrackDefinitions[x.Key].Role != SongEndingTest.LineAtTheEnd(song))
+                .SelectMany(x => x.Value).Where(n => Math.Abs(n.Position - start) < 1e-6).ToArray();
+            await Assert.That(held).IsNotEmpty().Because($"seed {song.Seed}, its held chord at {start}");
+            await Assert.That(held.All(n => n.Position + n.Value.Duration >= hit - 1e-6)).IsTrue()
+                .Because($"seed {song.Seed}, its held chord at {start} held to {hit}: {string.Join(", ", held.Select(n => n.Position + n.Value.Duration))}");
+
             // the run the melody's, or its soloist's where the song ends on a solo
             if (song.Song.TrackDefinitions.Values.Any(x => x.Role == TrackRole.Melody))
                 await Assert.That(song.Song.Notes![song.Track(SongEndingTest.LineAtTheEnd(song))].Count(x => Within(x.Position))).IsGreaterThan(2).Because($"seed {song.Seed}, the melody's run");

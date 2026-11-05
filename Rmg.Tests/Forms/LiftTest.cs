@@ -15,9 +15,8 @@ public sealed class LiftTest
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
             .Add("dynamics", ImmutableDictionary<string, ByConvention>.Empty.Add("lift", new(1, 1, 1))));
         var (earlier, louder, outside) = (0, 0, 0);
-        foreach (var seed in Enumerable.Range(0, 64))
+        foreach (var (own, longer) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (TestCorpus.Get(seed), TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
         {
-            var (own, longer) = (TestCorpus.Get(seed), TestCorpus.Get(seed, new SongOverrides(Genre: genre)));
             // each change of section, an intro's into the first among them, the bar before it, a short last bar's, and the
             // full bars of the section it ends, an intro's counted in the first's
             var starts = own.Map.Sections.Select((x, i) => (x.Start, Last: own.Map.BarBefore(x.Start), own.Map.Sections[Math.Max(0, i - 1)].Meter.BarDuration))

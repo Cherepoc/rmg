@@ -471,6 +471,11 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   solo builds its last chord from the melody's state. The solo's own ending (1933dfef) takes its soloist's note; left: the
   other parts' shapes read where the melody stood, to read the solo's chord or the chords part's, should a song ending in
   a solo be heard to end off its chord.
+- **A heavy section driving two parts onto one sound** (found fixing #158): a heavy appearance turns every clean
+  guitar to one driven program, so that the chords and the rhythm part may play it together (seed 37, 10 of 5375 notes
+  struck together, both on the overdriven guitar), where their parts are otherwise kept apart (`RhythmPartTest` exempts a
+  heavy appearance). To ask whether two guitars on one driven sound there sound as a band's, with #51's question, before
+  `SectionForms.Draw` keeps them apart.
 - **An imitation under call and response** (#10): a part doubling the melody rests with it, and holds its copy of the
   call's last note, by its copy's own position, which for an imitation, a bar after the melody, lands its rests and its
   held note a bar off. Medieval's, Orchestral's and Chamber's imitate and name no call and response, taking the songs'
@@ -714,7 +719,7 @@ metal's 71% against 65%. Left:
   of the percussion-only section after it, whose line should take the percussion's landings (`FillGenerator`, the
   landings by `line.Next.IsPercussionOnly`), to read where the intro's line takes its next section from.
 - **Three page tests seen failing once each,** their messages not kept: the seek readout's
-  (`TheKeyChordTempoAndMeter_AreShownAsTheSongPlays_AndFollowASeek`), the length's
+  (`TheKeyChordTempoAndMeter_AreShown_AndFollowASeek`), the length's
   (`ALength_ShowsHowLongTheSongPlayed_AndGiven_IsAskedFor`) and the bar dragged by hand's
   (`TheKeyAndChord_FollowTheBar_AsAHandDragsIt(True)`, 19 and twice on 21 October 2026, only in the whole run, passing
   alone four times of four), to read when they fail

@@ -108,25 +108,47 @@ public sealed class DroneAndQuieterFormTest
         await Assert.That(drumsCalm).IsLessThan(drumsOwn * 0.75);
     }
 
-    /// <summary>A heavy section turns the clean guitars of its appearances louder than the song driven, their chords struck, not broken.</summary>
+    /// <summary>
+    ///     A heavy section turns the clean guitars of its appearances louder than the song driven, their chords struck, not
+    ///     broken, and only those: its other appearances keep them clean.
+    /// </summary>
     [Test]
     public async Task AHeavySection_DrivesItsCleanGuitars_ItsChordsStruck()
     {
-        var heavyNotes = 0;
+        var (heavyNotes, cleanNotes) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("rock", GenreChoices.LouderForms, "guitars")))))
         {
             var heavy = song.Trace.Single(t => t.Point == TracePoints.HeavyAppearances).Value is ImmutableArray<int> indices ? indices.ToHashSet() : [];
+            var heavyIds = song.Trace.Where(t => t.Point == TracePoints.SectionForm && (SectionFormKind)t.Value! == SectionFormKind.Heavy).Select(t => t.Section).ToHashSet();
+            var switched = song.Trace.Where(t => t.Point == TracePoints.InstrumentOverTime)
+                .Select(t => ((int Index, TrackRole, int Program, ArticulationMode, int))t.Value! is var x ? (t.Track, x.Index, x.Program) : default).ToHashSet();
             foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack { InstrumentCode: 26 or 27 or 28, Role: TrackRole.Chords or TrackRole.Rhythm or TrackRole.Riff or TrackRole.RiffTwin }))
-            foreach (var note in notes.Where(n => song.Map.PlayingAt(n.Position) is { IsEnding: false, Index: var index } && heavy.Contains(index)))
+            foreach (var note in notes)
             {
-                heavyNotes++;
-                // or a pinch's harmonic (Expression)
-                await Assert.That(SectionForm.HeavyPrograms.Append(Expression.GuitarHarmonics)).Contains(InstrumentsOverTime.ProgramOf(note.Value.State, 0)).Because($"seed {song.Seed}, track {track} at {note.Position}");
-                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value).IsEqualTo(0).Because($"seed {song.Seed}, track {track} at {note.Position}");
+                if (song.Map.PlayingAt(note.Position) is not { IsEnding: false, Index: var index, Span.SectionId: var id })
+                    continue;
+                var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[track]).InstrumentCode);
+                // driven, or a pinch's harmonic (Expression)
+                if (heavy.Contains(index))
+                {
+                    heavyNotes++;
+                    await Assert.That(SectionForm.HeavyPrograms.Append(Expression.GuitarHarmonics)).Contains(program).Because($"seed {song.Seed}, track {track} at {note.Position}");
+                    await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value).IsEqualTo(0).Because($"seed {song.Seed}, track {track} at {note.Position}");
+                }
+                else if (heavyIds.Contains(id))
+                {
+                    cleanNotes++;
+                    // or the program the song switches the part to there on its own (InstrumentsOverTime)
+                    if (switched.Contains((track, index, program)))
+                        continue;
+                    await Assert.That(new[] { 26, 27, 28, Expression.GuitarHarmonics }).Contains(program).Because($"seed {song.Seed}, track {track} at {note.Position}, an appearance not louder");
+                }
             }
         }
 
+        Console.WriteLine($"{heavyNotes} clean guitars' notes driven in the louder appearances of heavy sections, {cleanNotes} clean in their others");
         await Assert.That(heavyNotes).IsGreaterThan(100);
+        await Assert.That(cleanNotes).IsGreaterThan(0);
     }
 
     /// <summary>
@@ -136,8 +158,8 @@ public sealed class DroneAndQuieterFormTest
     [Test]
     public async Task AHeavySection_BowsItsHeldStrings_InItsLouderAppearances()
     {
-        var (bowed, plain) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("orchestral", GenreChoices.LouderForms, "strings")))))
+        var (bowed, plain, plainBowed) = (0, 0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("orchestral", GenreChoices.LouderForms, "strings")))))
         {
             var heavy = song.Trace.Single(t => t.Point == TracePoints.HeavyAppearances).Value is ImmutableArray<int> indices ? indices.ToHashSet() : [];
             var heavyIds = song.Trace.Where(t => t.Point == TracePoints.SectionForm && (SectionFormKind)t.Value! == SectionFormKind.Heavy).Select(t => t.Section).ToHashSet();
@@ -154,12 +176,15 @@ public sealed class DroneAndQuieterFormTest
                     await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value).IsEqualTo(0).Because($"seed {song.Seed}, track {track} at {note.Position}");
                 }
                 else
-                    plain++;
+                    (plain, plainBowed) = (plain + 1, plainBowed + (program == SectionForm.TremoloStrings ? 1 : 0));
             }
         }
 
-        Console.WriteLine($"{bowed} held strings' notes bowed in the louder appearances of heavy sections, {plain} in their others as they are");
+        // the others as they are, which the pool's own tremolo strings may bow now and then, far fewer than the louder ones
+        Console.WriteLine($"{bowed} held strings' notes bowed in the louder appearances of heavy sections, {plainBowed} of {plain} in their others");
         await Assert.That(bowed).IsGreaterThan(100);
+        await Assert.That(plain).IsGreaterThan(0);
+        await Assert.That(plainBowed / (double)plain).IsLessThan(0.5);
     }
 
     /// <summary>

@@ -14,6 +14,7 @@ public sealed class SongEndingTest
     // the tracks of the songs this builds itself
     private const int MelodyTrack = 5;
     private const int BassTrack = 6;
+    private const int PadTrack = 7;
 
     private static CorpusSong[] Songs => TestCorpus.Range(32);
 
@@ -142,6 +143,9 @@ public sealed class SongEndingTest
             var last = notes.Max(x => x.Position);
             var ends = notes.Where(x => Math.Abs(x.Position - last) < 1e-6).Select(x => Math.Round(x.Position + x.Value.Duration, 6)).Distinct().ToArray();
             await Assert.That(ends).HasSingleItem().Because($"{genre} seed {song.Seed}, {Ending(song).Kind}, ending at {string.Join(", ", ends)}");
+            // and none struck before it ringing on past it alone
+            var ringing = notes.Where(x => x.Position < last - 1e-6 && x.Position + x.Value.Duration > ends[0] + 1e-6).Select(x => $"{x.Position} to {x.Position + x.Value.Duration}").ToArray();
+            await Assert.That(ringing).IsEmpty().Because($"{genre} seed {song.Seed}, {Ending(song).Kind}, the last chord let go of at {ends[0]}");
         }
 
         await Assert.That(endings.Length).IsGreaterThan(8);
@@ -168,12 +172,14 @@ public sealed class SongEndingTest
         await Assert.That(endings.Length).IsGreaterThan(8);
     }
 
+    /// <summary>A stop's silence, over 128 songs, so that the songs, a stop one in eight or so, meet some.</summary>
     [Test]
     public async Task Stops_SilenceTheBand_BeforeTheFinalChord()
     {
-        var stops = Songs.Where(x => Ending(x).Kind == EndingKind.Stop).ToArray();
-        foreach (var song in stops)
+        var stops = 0;
+        foreach (var song in TestCorpus.Stream(128).Where(x => Ending(x).Kind == EndingKind.Stop))
         {
+            stops++;
             var from = Ending(song).Start - Ending(song).Stop;
             var sounding = song.Rendered.Tracks
                 .SelectMany(x => x.NoteTimeline.Select(n => (x.Role, Note: n)))
@@ -186,15 +192,17 @@ public sealed class SongEndingTest
             await Assert.That(sounding).IsEmpty().Because($"seed {song.Seed}, the stop from {from}");
         }
 
-        await Assert.That(stops.Length).IsGreaterThan(0);
+        await Assert.That(stops).IsGreaterThan(0);
     }
 
+    /// <summary>A ritardando into the ending, over 128 songs, so that the songs, one slowing in six or so, meet some.</summary>
     [Test]
     public async Task Ritardandos_SlowTheBarBeforeTheEnding()
     {
-        var slowing = Songs.Where(x => Ending(x).SlowsDown).ToArray();
-        foreach (var song in slowing)
+        var slowing = 0;
+        foreach (var song in TestCorpus.Stream(128).Where(x => Ending(x).SlowsDown))
         {
+            slowing++;
             var tempo = song.Rendered.TempoTimeline;
             // the tempo before the slowing bar, the last section's, whatever its meter
             var before = tempo.GetEffectiveValueAt(Ending(song).Start - song.Map.Sections[^1].Meter.BarDuration - 1e-6);
@@ -203,7 +211,7 @@ public sealed class SongEndingTest
             await Assert.That(tempo.GetEffectiveValueAt(Ending(song).Start)).IsEqualTo(before * FormLayers.Ritardando[^1]).Within(1e-9);
         }
 
-        await Assert.That(slowing.Length).IsGreaterThan(0);
+        await Assert.That(slowing).IsGreaterThan(0);
     }
 
     [Test]
@@ -227,17 +235,21 @@ public sealed class SongEndingTest
     public async Task EndingBar_HoldsEachPitchedTracksFirstNote_OnTheRoot()
     {
         var velocity = StateMap.FromStates([StateKinds.Velocity.CreateState(0.5)]);
+        // each note told apart by its step, its place in its track
         EventStateTimelineMap<StateMap> Track(params double[] positions) =>
-            EventTimeline.Create(32, positions.Select(x => StateMap.Default.ToTimelineItem(x))).ToEventStateTimelineMap(velocity);
+            EventTimeline.Create(32, positions.Select((x, i) => StateMap.FromStates([StateKinds.ScaleStep.CreateState(i + 1)]).ToTimelineItem(x))).ToEventStateTimelineMap(velocity);
         var drum = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
-        var section = new GeneratedSection(
+        var roles = new Dictionary<int, TrackRole> { [MelodyTrack] = TrackRole.Melody, [BassTrack] = TrackRole.Bass, [PadTrack] = TrackRole.Pad, [drum] = TrackRole.Drum }.ToImmutableDictionary();
+        // the last section, and one before it where alone the pad plays
+        var section = Section(
+            new KeyValuePair<int, EventStateTimelineMap<StateMap>>(MelodyTrack, Track(1.5, 2, 5)),
+            new KeyValuePair<int, EventStateTimelineMap<StateMap>>(BassTrack, Track(6, 7)),
+            new KeyValuePair<int, EventStateTimelineMap<StateMap>>(drum, Track(0, 1, 2)));
+        var earlier = Section(new KeyValuePair<int, EventStateTimelineMap<StateMap>>(PadTrack, Track(1, 3, 9)));
+        GeneratedSection Section(params KeyValuePair<int, EventStateTimelineMap<StateMap>>[] tracks) => new(
             TrackEventStateTimelineMap.Create(
                 32,
-                [
-                    new KeyValuePair<int, EventStateTimelineMap<StateMap>>(MelodyTrack, Track(1.5, 2, 5)),
-                    new KeyValuePair<int, EventStateTimelineMap<StateMap>>(BassTrack, Track(6, 7)),
-                    new KeyValuePair<int, EventStateTimelineMap<StateMap>>(drum, Track(0, 1, 2))
-                ],
+                tracks,
                 StateMap.FromStates([StateKinds.ChordArrival.CreateState((int)ChordArrival.Third)]).ToStateTimelineMap(32)
             ),
             new RhythmicUnconventionality(0.5),
@@ -253,7 +265,7 @@ public sealed class SongEndingTest
             ImmutableHashSet<TrackRole>.Empty,
             SectionRole.Free,
             0,
-            new Dictionary<int, TrackRole> { [MelodyTrack] = TrackRole.Melody, [BassTrack] = TrackRole.Bass, [drum] = TrackRole.Drum }.ToImmutableDictionary(),
+            roles,
             Meter.FourFour,
             false,
             false,
@@ -268,22 +280,23 @@ public sealed class SongEndingTest
             Genre.None
         );
 
-        var ending = SongFormGenerator.CreateEnding(
-            section,
-            [],
-            8,
-            8,
-            new Dictionary<int, TrackRole> { [MelodyTrack] = TrackRole.Melody, [BassTrack] = TrackRole.Bass, [drum] = TrackRole.Drum }
-        );
+        var ending = SongFormGenerator.CreateEnding(section, [earlier], 8, 8, roles);
         var melody = ending.TrackTimelineMap[MelodyTrack].EventTimeline.Single();
 
         await Assert.That(ending.Duration).IsEqualTo(8);
         await Assert.That(melody.Position).IsEqualTo(0);
         await Assert.That(melody.Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(8);
         await Assert.That(ending.TrackTimelineMap[drum].EventTimeline).IsEmpty();
-        // the bass rests in the home bar, and plays its first note of the section
+        // the bass rests in the home bar, and plays its first note of the section, held as the melody's
         var bass = ending.TrackTimelineMap[BassTrack].EventTimeline.Single();
         await Assert.That(bass.Position).IsEqualTo(0);
+        await Assert.That(bass.Value.GetStateValue(StateKinds.ScaleStep)).IsEqualTo(1);
+        await Assert.That(bass.Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(8);
+        // the pad rests all of the last section, and plays its last note of the section before, held
+        var pad = ending.TrackTimelineMap[PadTrack].EventTimeline.Single();
+        await Assert.That(pad.Position).IsEqualTo(0);
+        await Assert.That(pad.Value.GetStateValue(StateKinds.ScaleStep)).IsEqualTo(3);
+        await Assert.That(pad.Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(8);
         // every line lands on the root, whatever the bar's own arrival
         await Assert.That(bass.Value.GetStateValue(CompositionStateKinds.LineLanding)).IsEqualTo((int)ChordArrival.Root);
         await Assert.That(melody.Value.GetStateValue(CompositionStateKinds.LineLanding)).IsEqualTo((int)ChordArrival.Root);

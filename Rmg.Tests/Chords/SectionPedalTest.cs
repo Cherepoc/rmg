@@ -43,8 +43,9 @@ public sealed class SectionPedalTest
         await Assert.That(phrases).IsGreaterThan(5);
         await Assert.That(drones > 0).IsEqualTo(genre is not null);
         Console.WriteLine($"{held} of {phrases} pedalled phrases holding one note, {drones} of them drones");
-        // measured 94% to 100% of 49 to 50 phrases, at offsets 0 and a million
-        await Assert.That(held / (double)phrases).IsGreaterThan(0.9);
+        // against the mechanism breaking, as the phrases' bass follows their changing chords without it (measured 94% to
+        // 100% of 49 to 50 phrases, at offsets 0 and a million)
+        await Assert.That(held / (double)phrases).IsGreaterThan(0.6);
     }
 
     /// <summary>No pedal under chords that never change, a vamp's or a home held, which it would only flatten onto one note; in Djent's songs, which vamp and pedal both.</summary>

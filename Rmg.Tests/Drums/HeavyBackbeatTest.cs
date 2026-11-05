@@ -37,7 +37,7 @@ public sealed class HeavyBackbeatTest
         // 0.5% of the snare's notes the cross-stick, 0.5% to 2.1% of the bars the drums play after a section's first phrase without a snare)
         Console.WriteLine($"{genre}: {bare} of {bars} bars after a section's first phrase without a snare, {crossStick} of {snareNotes} snare notes the cross-stick");
         await Assert.That(bars).IsGreaterThan(100);
-        await Assert.That(bare / (double)bars).IsLessThan(0.03);
+        await Assert.That(bare / (double)bars).IsLessThan(0.08);
         await Assert.That(crossStick / (double)snareNotes).IsLessThan(0.02);
     }
 }

@@ -6,13 +6,18 @@ namespace Rmg.Tests.Page;
 [ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
 public sealed class AdminTest(Site site)
 {
+    /// <summary>
+    ///     Each case guessing from a network of its own, told by the address the loopback proxy forwards, so that its
+    ///     pauses hold neither another case's turn nor the loopback's, which the browser's admin pages wait on.
+    /// </summary>
     [Test]
-    [Arguments("admin/")]
-    [Arguments("admin/dashboard.html")]
-    [Arguments("admin/api/summary")]
-    public async Task TheAdminArea_AsksForItsCredentials_AndRefusesOthers(string path)
+    [Arguments("admin/", "203.0.113.51")]
+    [Arguments("admin/dashboard.html", "203.0.113.52")]
+    [Arguments("admin/api/summary", "203.0.113.53")]
+    public async Task TheAdminArea_AsksForItsCredentials_AndRefusesOthers(string path, string network)
     {
         using var client = new HttpClient { BaseAddress = site.Address };
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", network);
         var refused = await client.GetAsync(path);
         await Assert.That((int)refused.StatusCode).IsEqualTo(401);
         await Assert.That(refused.Headers.WwwAuthenticate.ToString()).StartsWith("Basic");
@@ -38,17 +43,22 @@ public sealed class AdminTest(Site site)
         request.Headers.Authorization = new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"admin:{Site.Token}")));
         await Assert.That((int)(await client.SendAsync(request)).StatusCode).IsEqualTo(200);
 
-        // a right guess sent beside a wrong one answered after the wrong one's pause, not at once
-        var wrong = new HttpRequestMessage(HttpMethod.Get, path);
-        wrong.Headers.Authorization = new("Basic", Convert.ToBase64String("admin:guess"u8.ToArray()));
-        var waiting = client.SendAsync(wrong);
-        await Task.Delay(200);
+        // a right guess sent beside a wrong one answered after the wrong one's pause, not at once: two wrong guesses
+        // sent together, and the right one only once the first is answered, when the other, waiting a second behind
+        // it, is known to hold the turn
+        var waiting = Enumerable.Range(0, 2).Select(_ =>
+        {
+            var wrong = new HttpRequestMessage(HttpMethod.Get, path);
+            wrong.Headers.Authorization = new("Basic", Convert.ToBase64String("admin:guess"u8.ToArray()));
+            return client.SendAsync(wrong);
+        }).ToArray();
+        await Task.WhenAny(waiting);
         var right = new HttpRequestMessage(HttpMethod.Get, path);
         right.Headers.Authorization = new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"admin:{Site.Token}")));
         var answering = System.Diagnostics.Stopwatch.StartNew();
         await Assert.That((int)(await client.SendAsync(right)).StatusCode).IsEqualTo(200);
         await Assert.That(answering.Elapsed).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(0.6));
-        await waiting;
+        await Task.WhenAll(waiting);
     }
 
     /// <summary>A network's wrong guesses hold its own turn only, so that one guessing cannot keep the operator out from another.</summary>
