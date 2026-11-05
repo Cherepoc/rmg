@@ -101,7 +101,7 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
 ///     players play, a blast's or a breakbeat's, drawn by the first and played by both; the songs play their own rhythms
 ///     always. The player plays the figure in every bar it plays in, its own notes
 ///     there given up but where a loose figure keeps them, as a player varies it, each struck as its own was at or before it. A stage of the song before its fills, which play over
-///     it (<see cref="SongStages" />), a figure of its own shape in its own meter, the waltz in three, the rest in four.
+///     it (<see cref="SongStages" />), a figure of its own shape in its own meter, the waltz in three, 6/8's chick and bell in six, the rest in four.
 /// </summary>
 internal static class Figures
 {
@@ -384,7 +384,7 @@ internal static class Figures
 
     /// <summary>
     ///     A walking figure's note at an onset, from the player's own note at or before it, which goes on from the note before
-    ///     by a step or a leap and never stays: a note of its own where it moves on from it, keyed by its own note's key and how far it lies from it, so that its line places it afresh rather than
+    ///     by a step or a leap, staying only as the line repeats now and then (<see cref="LineProfile.RepeatChance" />): a note of its own where it moves on from it, keyed by its own note's key and how far it lies from it, so that its line places it afresh rather than
     ///     echoing its own note's pitch, and a section that comes back walks as it did; on the meter's backbeats a weak beat's,
     ///     which the line passes on by its scale, and a strong beat's on the others, which takes the chord's notes
     ///     (<see cref="LineProfile.StrongestWeakRank" />).

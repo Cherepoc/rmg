@@ -210,10 +210,6 @@ public readonly record struct Span(int Index, double Start, double End)
 public sealed record IntroSpan(IntroKind Kind, double Duration, IntroWindow Window = default, ImmutableArray<IntroEntry> Entries = default, int Source = 0);
 
 /// <summary>
-///     The appearance a stretch of the song plays as (<see cref="SongMap.PlayAt" />): its place among the sections, its
-///     section's span, and how far the stretch is from it, which a position adds to reach the same place in it.
-/// </summary>
-/// <summary>
 ///     A stretch the song plays as a section: the place of the section it plays as, that section's span moved to where the
 ///     stretch plays it, whose bars count from there, whether it is the ending, the last section's bars counted on, and the
 ///     section's own span, its source.

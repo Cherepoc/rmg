@@ -127,7 +127,7 @@ internal static class DrumRoles
     /// <summary>The parts a song may pin: every part a genre may move the rhythm of, but colour, which has no figure.</summary>
     public static ImmutableArray<RhythmPart> PinnedParts { get; } = [..Enum.GetValues<RhythmPart>().Where(x => x != RhythmPart.Colour)];
 
-    /// <summary>The rhythm settings a pinned drum plays as its song gives them, whatever its section, group and bar layers make of them.</summary>
+    /// <summary>The rhythm settings a pinned part, a drum or a pitched one, plays as its song gives them, whatever its section, group and bar layers make of them.</summary>
     public static ImmutableArray<IStateKind> PinnedKinds { get; } =
     [
         ..CompositionStateKinds.Rhythm.All.Where(x => x != CompositionStateKinds.Rhythm.Seed && x != CompositionStateKinds.Rhythm.Feel)

@@ -372,13 +372,6 @@ internal static partial class Articulations
     }
 
     /// <summary>
-    ///     A part's whole chords cycled at the frame rate: each chord's notes in turn from its lowest up, spread so that no two
-    ///     in turn are a tone or less apart (<see cref="Spread" />), a note every <see cref="FrameSeconds" /> or, in a chord
-    ///     held longer than <see cref="FrameCycles" /> cycles of it, slower in whole frames to cycle that often, for as long
-    ///     as the chord sounds, unstrummed.
-    /// </summary>
-    /// <param name="beatsPerSecond">The beats a second at a position, by the tempo there.</param>
-    /// <summary>
     ///     A line's notes held each to its next where it holds them, a picked line's (<see cref="PartArticulation.Holds" />) or a
     ///     rolled chord's, so that no rest
     ///     falls between them: to the next note's start, but no further than its phrase's end, which the next phrase starts
@@ -518,7 +511,10 @@ internal static partial class Articulations
     public const double RollStep = 0.5;
 
     /// <summary>
-    ///     A part's whole chords cycled at the frame rate where it cycles them (<see cref="PartArticulation.Frames" />), each
+    ///     A part's whole chords cycled at the frame rate where it cycles them (<see cref="PartArticulation.Frames" />): each
+    ///     chord's notes in turn from its lowest up, spread so that no two in turn are a tone or less apart
+    ///     (<see cref="Spread" />), a note every <see cref="FrameSeconds" /> or, in a chord held longer than
+    ///     <see cref="FrameCycles" /> cycles of it, slower in whole frames to cycle that often, unstrummed, each chord
     ///     until the part's next note at the latest; another note as it is.
     /// </summary>
     /// <param name="beatsPerSecond">The beats a second at a position, by the tempo there.</param>

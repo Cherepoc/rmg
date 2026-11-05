@@ -859,7 +859,7 @@ internal static class Expression
                 notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop | Hold.DrumSolo).Select(x => (x.Start, x.End))],
                     note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays)));
 
-        // the snares, which echo with a comping part's echo, at its delay, the drums' tracks coming after the pitched parts'
+        // the snares, which echo with a comping part's echo, at its delay
         var backbeat = DrumGroups.Snare.Tracks.ToHashSet();
         (double Delay, bool Once)? carrierEcho = null;
         var (songTone, tape, wow, toneSeed, tapeSeed, songDives, songPinches) = plan.Song;

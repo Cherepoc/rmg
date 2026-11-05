@@ -9,7 +9,7 @@ namespace Rmg.Core.Composition;
 /// <summary>Hi-hat rolls, a stage of the song after it is put together (<see cref="SongStages" />).</summary>
 internal static class HatRolls
 {
-    /// <summary>What a hat roll keeps out of: a fill, stop time, a drum solo and the hats stopped by the form.</summary>
+    /// <summary>What a hat roll keeps out of: a fill, a drop's build roll, stop time, a drum solo and the hats stopped by the form.</summary>
     internal const Hold KeepsOutOf = Hold.Fill | Hold.Build | Hold.Stop | Hold.DrumSolo | Hold.Cut;
 
     /// <summary>The chance a bar's time drum rolls its last beat, a genre's that the songs never play (<see cref="GenreChoices.HatRolls" />).</summary>
@@ -84,7 +84,7 @@ internal static class HatRolls
         if (times.Length == 0)
             return draft;
 
-        // but where a fill plays, from its first note to its line, and in stop time
+        // but where a fill plays, from its first note to its line, a build roll, in stop time, and where the form stops the hats
         var holds = draft.Holds(song);
         var rolls = song.HatRolls.Where(r => !times.Any(track => holds.Meets(KeepsOutOf, r.From, r.To, track))).ToArray();
         StateTrace.RecordSong(TracePoints.HatRolls, string.Join(", ", rolls.Select(x => $"{x.From}-{x.To}")), rolls.ToImmutableArray());

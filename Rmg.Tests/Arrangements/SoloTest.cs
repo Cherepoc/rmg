@@ -111,8 +111,8 @@ public sealed class SoloTest
     ];
 
     /// <summary>
-    ///     A ghosting soloist's ghosts, its muted notes, only in its licks, and Funk's soloists ghosting: measured 31 of 47 of
-    ///     64 Funk songs' soloists ghosting, 1.8% of their notes on the average and 10% at the most.
+    ///     A ghosting soloist's ghosts, its muted notes, only in its licks, over 32 Funk songs, whose soloists ghost: the
+    ///     test prints how many ghosts it met, and asserts some.
     /// </summary>
     [Test]
     public async Task ASoloistsGhosts_AreInItsLicksAlone()

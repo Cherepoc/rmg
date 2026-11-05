@@ -122,15 +122,15 @@ public sealed class FiguresTest
     public static IEnumerable<(FigurePlayer Player, string Name)> Fixed() =>
         Figures.All.Where(x => x.Follows is null && x.Player != FigurePlayer.Claves && x.Sixteenths <= 16).Select(x => (x.Player, x.Name));
 
+    /// <summary>A figure's meter as a genre names it, four's where it has none.</summary>
+    private static string MeterName(Meter? meter) => meter == Meter.ThreeFour ? "3/4" : meter == Meter.SixEight ? "6/8" : "4/4";
+
     /// <summary>
     ///     A calibration: a figure of fixed onsets laid in a section, its player's hits there on the figure's 16ths, most
     ///     of them, but where a fill takes the drums or a line walks (measured over 32 at first, every figure 61% to 100%, the
     ///     waltz's bass and the chick on 2 and 4 the fewest, walking or filling between; the bossa nova's clave, of two
     ///     bars, then among them).
     /// </summary>
-    /// <summary>A figure's meter as a genre names it, four's where it has none.</summary>
-    private static string MeterName(Meter? meter) => meter == Meter.ThreeFour ? "3/4" : meter == Meter.SixEight ? "6/8" : "4/4";
-
     [Test]
     [MethodDataSource(nameof(Fixed))]
     public async Task AFigure_IsPlayedOnItsSixteenths(FigurePlayer player, string name)

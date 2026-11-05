@@ -343,7 +343,7 @@ internal sealed class LinePattern
         return PhraseArc(phrases, [..notes.Select(x => x.Pitch)], arc, swell);
     }
 
-    /// <summary>How much louder each note plays for its height in its phrase, as <see cref="PhraseArc(IReadOnlyList{ValueTuple{StateMap, int}}, double)" />, the phrases given.</summary>
+    /// <summary>How much louder each note plays for its height in its phrase, as <see cref="PhraseArc(IReadOnlyList{ValueTuple{StateMap, int}}, double, double)" />, the phrases given.</summary>
     /// <param name="phrases">The phrase each note is of, by its number.</param>
     internal static double[] PhraseArc(IReadOnlyList<int> phrases, IReadOnlyList<int> pitches, double arc, double swell)
     {

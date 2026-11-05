@@ -82,8 +82,8 @@ internal static class BassLeadingLayers
         [..Approaches.Select(x => (x.Value, RhythmicUnconventionality.WeightEnds(x.Weight, x.Value == ChordApproach.HalfStepAbove ? 1 : 0)))];
 
     /// <summary>
-    ///     How the bass moves, as a line (<see cref="LineProfile" />): by step through the chord's notes, every note one of
-    ///     them, over the whole of its range, which it keeps to rather than to a phrase's shape; it never starts a phrase
+    ///     How the bass moves, as a line (<see cref="LineProfile" />): by step, its notes on the stronger beats the chord's and
+    ///     the others passing along the scale, over the whole of its range, which it keeps to rather than to a phrase's shape; it never starts a phrase
     ///     afresh in another register, and varies less than the melody as its sections recur.
     /// </summary>
     public static LineProfile Line { get; } = new(
@@ -121,7 +121,7 @@ public enum ChordApproach
     /// <summary>A semitone above the root.</summary>
     HalfStepAbove = 3,
 
-    /// <summary>The next chord's fifth, which falls to its root as a dominant does.</summary>
+    /// <summary>The next chord's fifth nearest its root, a dominant's way in.</summary>
     Fifth = 4,
 
     /// <summary>The root itself, a little early.</summary>

@@ -9,7 +9,7 @@ namespace Rmg.Core.Versions;
 ///     A fingerprint of the songs: a hash of the MIDI files of the corpus's seeds, written with no label, and of a few of
 ///     them played with values supplied (<see cref="Overrides" />) and in every genre given, so that it changes when the
 ///     songs do, their notes, tempo or fades, those of a song with a facet at an end, a tempo, a mood or a genre given too, and only
-///     then, a genre at a mood given among them. A refactor keeps it; the
+///     then, a genre at a mood given among them. A refactor keeps it where the right code keeps it, and a change that moves draws changes it on purpose; the
 ///     deploy bumps the songs' version when it changes (<see cref="SongsVersion" />), and when the page's genres do.
 /// </summary>
 public static class SongFingerprint

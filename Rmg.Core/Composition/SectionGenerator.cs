@@ -782,11 +782,6 @@ internal sealed class SectionGenerator
         }
     }
 
-    /// <summary>
-    ///     A pitched track's state in the section: its own section layer, its voice leading, the melody's stepwiseness and
-    ///     busyness, the melody's and the riff's line scales, the riff in power chords, the chords broken now and then, and
-    ///     its fullness by the section's energy, over the section's state.
-    /// </summary>
     /// <summary>A line's bars played on the program another section's bars of the track play it on, the line's state otherwise kept.</summary>
     private static TrackEventStateTimelineMap<StateMap> PlayedOn(TrackEventStateTimelineMap<StateMap> line, TrackEventStateTimelineMap<StateMap> own, int trackNumber)
     {
@@ -798,6 +793,11 @@ internal sealed class SectionGenerator
             line.CommonStateTimelineMap);
     }
 
+    /// <summary>
+    ///     A pitched track's state in the section: its own section layer, its voice leading, the melody's stepwiseness and
+    ///     busyness, the melody's and the riff's line scales, the riff in power chords, the chords broken now and then, and
+    ///     its fullness by the section's energy, over the section's state.
+    /// </summary>
     private StateMap TrackStateMap(IGenerationContext context, int trackNumber, int sectionId, StateMap sectionStateMap, SectionRhythm sectionRhythm, bool powerChords, bool pedal, bool drone, bool twinLead, SectionForm form)
     {
         // a section's chords move more smoothly or more in blocks than the song's, and its melody more or less by step,

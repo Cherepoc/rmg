@@ -8,8 +8,8 @@ public sealed class SongGeneratorVelocityTest
     [Test]
     public async Task NotesAtBarStart_AreLouder_ThanNotesOffTheEighthGrid()
     {
-        // the accent follows each pattern's own beats, not the bar's, so this only sees part of it: over 128 songs the bar
-        // start is about 4.5 steps of 127 louder, a loud note's accent held back as the scale holds it, over fewer too
+        // the accent follows each pattern's own beats, not the bar's, so this only sees part of it: the bar start is
+        // louder by a few steps of 127, a loud note's accent held back as the scale holds it, over fewer songs too
         // unsteady to tell
         var barStart = new List<double>();
         var offGrid = new List<double>();

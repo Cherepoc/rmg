@@ -21,7 +21,7 @@ public static class EventNames
     public const string ExportedMp3 = "export_mp3";
     public const string Shared = "shared";
 
-    /// <summary>A genre was chosen, its detail the preset's id, "own" for one made here, or "none".</summary>
+    /// <summary>A genre was chosen, its detail the preset's id, "own" for one made here, "any" for Any genre, or "none".</summary>
     public const string GenreChosen = "genre_chosen";
 
     /// <summary>

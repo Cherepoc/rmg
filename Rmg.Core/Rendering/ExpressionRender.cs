@@ -67,7 +67,7 @@ internal static class ExpressionRender
 
     /// <summary>
     ///     The section a note plays as, where it plays it, which a gate's bars and a filter's opening count from: an intro's
-    ///     its source's, a hook's its chorus's, in the chorus's meter (<see cref="SongMap.PlayAt" />); a song of no sections is a mistake.
+    ///     its source's, a hook's its chorus's, in the chorus's meter (<see cref="SongMap.PlayingAt" />); a song of no sections is a mistake.
     /// </summary>
     private static SectionSpan SectionAt(SongMap? map, double position) =>
         (map is null ? null : SoundsAs(map, position)) ?? throw new InvalidOperationException($"No section of the song plays at {position}, which a gate or a filter counts from.");

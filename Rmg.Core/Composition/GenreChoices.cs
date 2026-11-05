@@ -100,7 +100,7 @@ public static class GenreChoices
     /// <summary>The thirds of a genre's tempo range a song plays in, slow, middle or fast, as a jazz record is a ballad, a medium or a burner (<see cref="SongGenerator.TempoBands" />).</summary>
     public static GenreChoice TempoBand { get; } = Pool("tempoBand", "Tempo's bands", SongGenerator.TempoBands.Select(x => (Name(x.Band.ToString()), $"The range's {x.Band.ToString().ToLowerInvariant()} third", x.Weight)));
 
-    /// <summary>How a genre leans the chord that leads home, by its degree, a modal band's ♭II, ♭VI or ♭VII rather than V (<see cref="Progressions.Generate(IGenerationContext, Scale, int, double, int, int, Func{int, double}, Func{int, double}, Func{int, double})" />).</summary>
+    /// <summary>How a genre leans the chord that leads home, by its degree, a modal band's ♭II, ♭VI or ♭VII rather than V (<see cref="Progressions.GetCadenceWeights" />).</summary>
     public static GenreChoice CadenceDegrees { get; } = Values("cadenceDegree", "The chord into home", Progressions.Degrees, Facet.Progression);
 
     /// <summary>The progressions a section plays as named rather than drawn, a genre's alone (<see cref="Progressions.Templates" />).</summary>
@@ -298,7 +298,6 @@ public static class GenreChoices
     public static GenreChoice Tension { get; } = Chances("tension", "Strong beats on a tension",
         [..LinePattern.Tensions.Select(x => (Name(x.Role.ToString()), $"The {TrackRoles.LabelOf(x.Role).ToLowerInvariant()}'s", x.Chance))]);
 
-    /// <summary>The chances a line's part slurs its steps, a piano's part rolls its held chords, the chords are struck short, broken chords ring, chords cycle at a chip's frame rate, a 16th chain's notes are muted, and a soloist ghosts its licks (<see cref="Articulations.Apply" />, <see cref="Soloist.Ghosts" />).</summary>
     /// <summary>How a section's part plays its instrument's other articulation: never, in a bar now and then, or on its accents (<see cref="InstrumentsOverTime.Modes" />).</summary>
     public static GenreChoice ArticulationModes { get; } = Pool("articulationModes", "Articulation variants",
         InstrumentsOverTime.Modes.Select(x => (Name(x.Mode.ToString()), InstrumentsOverTime.LabelOf(x.Mode), x.Weight)));
@@ -307,6 +306,7 @@ public static class GenreChoices
     public static GenreChoice LineChords { get; } = Chances("lineChords", "Lines stacked",
         [("riff", "A riff landing on a chord where a section starts", Composition.LineChords.Riff.Chance), ("melody", "A melody's double stops on every bar's downbeat", Composition.LineChords.Melody.Chance)]);
 
+    /// <summary>The chances a line's part slurs its steps, a piano's part rolls its held chords, the chords are struck short, broken chords ring, chords cycle at a chip's frame rate, a 16th chain's notes are muted, a soloist ghosts its licks, a line is tremolo-picked, the tremolo is carried through its rests, and a line is picked faster and faster into a louder section (<see cref="Articulations.Apply" />, <see cref="Soloist.Ghosts" />).</summary>
     public static GenreChoice Articulation { get; } = Chances("articulation", "Articulation",
         [("legato", "Slurred steps", Articulations.LegatoChance), ("roll", "Rolled piano chords", Articulations.RollChance), ("stabs", "Chords as stabs", Articulations.StabChance),
             ("letRing", "Broken chords let ring", Articulations.LetRingChance), ("frames", "Chords cycled at a chip's frame rate", Articulations.FrameChance),

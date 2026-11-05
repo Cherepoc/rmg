@@ -89,7 +89,7 @@ internal static class MelodyLayers
     ///     How much a song improvises its melody as its sections recur: the chance a note of a section's later appearance
     ///     is mutated from its first, as a singer varies a tune each time, drawn per song as a value around 0 of up to
     ///     twice this either way, spread evenly rather than gathered near 0, and none below 0, so that about half the
-    ///     songs play their sections' melodies as first heard, as riffs do; the less conventional the song's rhythm, the
+    ///     songs play their sections' melodies as first heard, as riffs do; the less conventional the song's melody, the
     ///     more it leans up.
     /// </summary>
     public const double Improvisation = 0.3;

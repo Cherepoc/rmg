@@ -1305,7 +1305,7 @@
   {
     "id": "ballad",
     "name": "Power ballad",
-    "description": "Slow, 60 to 95, mostly in 4/4, now and then 12/8: a clean or acoustic guitar's broken chords let ring with sweet held tones, an overdriven lead singing the melody, a fingered bass and strings, sus2 and add9 chords, the band building section by section in a big room, a heavy chorus, a guitar solo, now and then the last chorus up a step, fading or ringing out.",
+    "description": "Slow, 60 to 95, mostly in 4/4, now and then 12/8 or 3/4: a clean or acoustic guitar's broken chords let ring with sweet held tones, an overdriven lead singing the melody, a fingered bass and strings, sus2 and add9 chords, the band building section by section in a big room, a heavy chorus, a guitar solo, now and then the last chorus up a step, fading or ringing out.",
     "choices": {
       "rubato": { "openings": [20, 30, 40], "returns": [20, 30, 40], "changes": 0 },
       "vibratoWidth": { "narrow": [40, 30, 20], "medium": [30, 30, 30], "broad": [20, 30, 30], "slowStep": [10, 25, 40], "twoSteps": [0, 0, 10] },
@@ -3034,7 +3034,7 @@
   {
     "id": "bossa",
     "name": "Bossa nova",
-    "description": "A nylon guitar's syncopated chords, a flute or a sax, major sevenths and ninths moving by ii-V, the snare's cross-stick on a brush or a jazz kit, a shaker now and then, soft and straight, 100 to 140.",
+    "description": "A nylon guitar's syncopated chords, a flute or a sax, major sevenths and ninths moving by ii-V, the snare's cross-stick on a brush or a jazz kit, a shaker now and then, soft and straight, 100 to 150.",
     "choices": {
       "louderForms": { "guitars": 0, "strings": 0, "quieter": 0 },
       "vibratoWidth": { "narrow": [100, 60, 40], "medium": [0, 35, 40], "broad": [0, 5, 20] },
@@ -3220,7 +3220,7 @@
   {
     "id": "chamber",
     "name": "Chamber",
-    "description": "Chamber music: a melody on violin, flute or clarinet over a piano's Alberti figure and a cello's bass, no drums, raised cadences and ornaments, phrases of four bars, AABA, ABA and a rondo, terraced dynamics, 60 to 170 in 4/4, 3/4 and 6/8.",
+    "description": "Chamber music: a melody on violin, flute or clarinet over a piano's Alberti figure and a cello's bass, no drums, raised cadences and ornaments, phrases of four bars, AABA, ABA and a rondo, terraced dynamics, 60 to 170 in 4/4, 3/4 and 6/8, now and then 12/8.",
     "choices": {
       "rubato": { "openings": [20, 30, 40], "returns": [30, 40, 50], "changes": [0, 10, 30] },
       "vibratoWidth": { "narrow": [100, 60, 40], "medium": [0, 35, 40], "broad": [0, 5, 20] },

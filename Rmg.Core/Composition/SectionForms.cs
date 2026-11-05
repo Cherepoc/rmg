@@ -12,7 +12,7 @@ public enum SectionFormKind
 
     /// <summary>
     ///     A quieter section turned calm, a heavy band's acoustic passage between the storms: its driven guitars acoustic or
-    ///     clean together, one breaking the chords slowly and letting them ring, every other guitar resting, no figure
+    ///     clean together, one breaking the chords slowly and letting them ring, every other accompanying guitar resting, a guitar's melody left as it is, no figure
     ///     played and the drums in half time or resting.
     /// </summary>
     Calm,
@@ -74,7 +74,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// <summary>The shortest note a calm section's chords are broken in, in beats: an 8th, slow enough to ring.</summary>
     public const double CalmShortest = 0.5;
 
-    /// <summary>The parts a guitar may play: the chords, the rhythm part, the riff and its twin.</summary>
+    /// <summary>The accompanying parts a guitar plays: the chords, the rhythm part, the riff and its twin; the melody and counter-melody on a guitar keep their own sound.</summary>
     private static readonly ImmutableArray<TrackRole> GuitarParts = [TrackRole.Chords, TrackRole.Rhythm, TrackRole.Riff, TrackRole.RiffTwin];
 
     /// <summary>

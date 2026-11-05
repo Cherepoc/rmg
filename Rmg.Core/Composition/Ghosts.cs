@@ -9,7 +9,7 @@ namespace Rmg.Core.Composition;
 /// <summary>A snare's ghost notes, a stage of the song after its notes are made (<see cref="SongStages" />).</summary>
 internal static class Ghosts
 {
-    /// <summary>What a ghost keeps out of: a fill, stop time, a drum solo and the snare stopped by the form.</summary>
+    /// <summary>What a ghost keeps out of: a fill, a drop's build roll, stop time, a drum solo, the snare stopped by the form and a polymeter.</summary>
     internal const Hold KeepsOutOf = Hold.Fill | Hold.Build | Hold.Stop | Hold.DrumSolo | Hold.Cut | Hold.Polymeter;
 
     /// <summary>The chance a section's snare plays ghost notes around its backbeat, by its groove facet: the songs' never; a genre's where it names it.</summary>
@@ -44,7 +44,7 @@ internal static class Ghosts
     ///     A snare's ghost notes, a funk or soul drummer's: in a ghosting section, its snares keeping the backbeat play soft
     ///     16ths off the beat between their backbeats, the likelier next to one, each on the snare's head, as soft as heard
     ///     against its bar's loudest note. A section's decision, the 16ths it ghosts the same in each of its bars, as a
-    ///     drummer keeps a groove, from a sequence of its own; never in a bar a fill or stop time plays in, a tuplet's bar nor a drum solo.
+    ///     drummer keeps a groove, from a sequence of its own; never in a bar a fill, a build roll or stop time plays in, a polymeter's, a tuplet's bar nor a drum solo.
     ///     The snares keeping the backbeat are the song's, as their roles are drawn for it, a wild section's redrawn roles
     ///     aside.
     /// </summary>

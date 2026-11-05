@@ -14,7 +14,7 @@ namespace Rmg.Core.Composition;
 ///     key.
 /// </summary>
 /// <param name="Position">Where the new key starts, a pattern's start.</param>
-/// <param name="Semitones">The new key, as its step from the song's own, from -7 to 7, the step nearest the key before.</param>
+/// <param name="Semitones">The new key, as its step from the song's own, from -7 to 7, the step nearest the key before, but for a lift from within that range, which goes on up past 7 and is brought back at the next change.</param>
 public sealed record KeyChange(double Position, int Semitones)
 {
 

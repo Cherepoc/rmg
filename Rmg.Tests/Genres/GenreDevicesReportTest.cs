@@ -45,7 +45,6 @@ public sealed class GenreDevicesReportTest
         var polymeters = (System.Collections.IDictionary)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!;
         var tempos = (ImmutableArray<double>)song.Trace.Single(x => x.Point == TracePoints.SectionTempo).Value!;
         var meter = (Meter)song.Trace.Single(x => x.Point == TracePoints.Meter).Value!;
-        // a piano's chords held a beat or longer, which its part rolls or strikes together
         // the song as a whole: its parts' instruments, the melody's, and the melody's notes a bar where it plays and no solo does
         int? Program(TrackRole role) => song.Song.TrackDefinitions.Values.FirstOrDefault(x => x.Role == role) is PitchInstrumentTrack p ? p.InstrumentCode : null;
         var programs = song.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().Where(x => song.Song.Notes!.GetValueOrDefault(song.Track(x.Role))?.Count > 0).Select(x => x.InstrumentCode).ToArray();
@@ -73,6 +72,7 @@ public sealed class GenreDevicesReportTest
         var drumSolos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => (DrumSolo)x.Value!).ToArray();
         var soloists = song.Trace.Where(x => x.Point == TracePoints.Soloist).Select(x => (((TrackRole, Soloist Soloist))x.Value!).Soloist).ToArray();
         double Soloists(Func<Soloist, bool> plays) => soloists.Length > 0 ? soloists.Average(x => plays(x) ? 1.0 : 0) : double.NaN;
+        // a piano's chords held a beat or longer, which its part rolls or strikes together
         var held = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack).SelectMany(x => x.Value.Where(n =>
             n.Value.Pitches.Length >= 3 && n.Value.Duration >= 1 - 1e-9
             && InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[x.Key]).InstrumentCode) is >= 0 and <= 7)).ToArray();

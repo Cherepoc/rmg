@@ -234,7 +234,7 @@ internal sealed class PatternGenerator
         var feelPool = part is { } own && _genre.Names(GenreChoices.PartFeels[own]) ? GenreChoices.PartFeels[own] : GenreChoices.Feel;
         if (Feels.DrawChange(new GenerationContext(Seeds.Derive(seed, FeelStream)), Feels.Of(stateMap), Feels.BarChange, feelUnconventionality, _genre, feelPool) is { } barFeel)
             stateMap = stateMap.MergeWith(Feels.At(StateDepths.BarPattern, barFeel));
-        // a pinned drum plays its rhythm as its song gives it, every layer's moves of it let go of
+        // a pinned part, a drum or a pitched one, plays its rhythm as its song gives it, every layer's moves of it let go of
         if (trackStateMap.GetStateValue(CompositionStateKinds.Pinned) > 0)
             stateMap = stateMap.Except(DrumRoles.PinnedKinds).MergeWith(_trackDefinitions[trackNumber].StateMap.Subset(DrumRoles.PinnedKinds));
         // a track on another's feel plays its tuplet, all its layers' steps of it in place of its own

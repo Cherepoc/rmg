@@ -138,7 +138,7 @@ public sealed class GivenDrumPiecesTest
         // taking the band's chord as the parts following the drums strike it
         Console.WriteLine($"{changed} of {notes} notes of the parts following the drums changed");
         await Assert.That(changed / (double)notes).IsLessThan(0.15);
-        // (14 to 26 of 32 over these songs and drums, the rest bringing their parts in by the drums or soloing on them)
+        // (14 to 26 of 32 over the first 32 of these songs and drums, so 24 of 64 is under twice the least; the rest bringing their parts in by the drums or soloing on them)
         await Assert.That(compared).IsGreaterThanOrEqualTo(24);
     }
 
