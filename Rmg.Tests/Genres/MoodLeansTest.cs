@@ -13,12 +13,15 @@ public sealed class MoodLeansTest
     }
 
     [Test]
-    public async Task ADarkMood_LeansToTheDarkChordShapes_ABrightOneToTheBright()
+    public async Task ADarkMood_LeansToTheDarkChordShapesAndProgressions_ABrightOneToTheBright()
     {
         var (dark, bright) = (new Mood(1, 0), new Mood(-1, 0));
         var jazz = GenrePresets.Genre("jazz");
         await Assert.That(Ratio(jazz, dark, "chordShape", "alteredDominant", "seventh")).IsGreaterThan(Ratio(jazz, bright, "chordShape", "alteredDominant", "seventh"));
         await Assert.That(Ratio(jazz, dark, "chordShape", "sixNine", "seventh")).IsLessThan(Ratio(jazz, bright, "chordShape", "sixNine", "seventh"));
+        // and a named progression by its chords, rock's loop of majors the less likely against the chords drawn the darker
+        var rock = GenrePresets.Genre("rock");
+        await Assert.That(Ratio(rock, dark, "progression", "rockLoop", "drawn")).IsLessThan(Ratio(rock, bright, "progression", "rockLoop", "drawn"));
     }
 
     /// <summary>

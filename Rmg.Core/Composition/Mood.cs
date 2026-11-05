@@ -57,6 +57,9 @@ public readonly record struct Mood(double Darkness, double Intensity)
         // the chord shapes by their darkness, a Phrygian or a diminished chord the darker and a Lydian or a six-nine the
         // brighter, where a genre names its pool, as the songs draw theirs by levels first
         (GenreChoices.ChordShape, ByName(ChordShapes.All, x => x.Name, x => (x.Darkness, 0)), false),
+        // a named progression by its chords' darkness, a dark song the likelier to draw its own or a minor loop than the
+        // rock loop's majors, where a genre names its pool
+        (GenreChoices.Progression, name => (Progressions.Templates.FirstOrDefault(x => x.Name == name)?.Darkness ?? 0, 0), false),
         // a chord's own mode by its darkness, as the scales are, where a genre names its pool
         (GenreChoices.OwnMode, ByName(ChordScales.OwnModes, x => x.Mode.Name, x => (x.Mode.Darkness, 0)), false),
         // the drums' energy, the more the fiercer, where a genre names it: rolls on the hi-hat, ghost notes, builds to a drop

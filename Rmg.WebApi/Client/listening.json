@@ -447,6 +447,15 @@
         ]
       },
       {
+        "seed": "F",
+        "at": 143.3,
+        "from": 141.7,
+        "listen": [
+          "Chords (Overdriven Guitar)",
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
         "seed": "J",
         "at": 94.2,
         "from": 92.6,
@@ -462,16 +471,6 @@
         "from": 24,
         "listen": [
           "Chords (Distortion Guitar)",
-          "Melody (Electric Guitar (clean))",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "V",
-        "at": 118,
-        "from": 116.6,
-        "listen": [
-          "Chords (Overdriven Guitar)",
           "Melody (Electric Guitar (clean))",
           "Bass (Electric Bass (finger))"
         ]
