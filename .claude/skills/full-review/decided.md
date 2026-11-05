@@ -187,3 +187,12 @@ rejected while fixing: the place, what was decided, why.
   the line's moves, not a lean of a choice, so the leaps taking the rest of the share is a proportion rather than a chance
   multiplied by hand; a tilt would make a wholly stepwise line leap now and then, against `LineTest`'s rule that it never
   does, and redraw every song for it.
+- Orchestral's drum marks at its own amounts (`marks`, often 55, swells 70) kept on listening against the songs' own, 6 to none (`orchestral-marks`, 5 November 2026): not a cut candidate again.
+- Techno's mutating groove (`mutation.bars`, 0-5-15) kept on listening, 5 to none, one the same (`techno-mutation`, 5 November 2026): not a cut candidate again.
+- A riff landing on a chord at a section's start (`lineChords.riff`, 50) kept on listening in Funk, 6 to none (`funk-riff-chord`, 5 November 2026): not a cut candidate again.
+- Disco's counter-melody run into a section (`lineRun.counterMelody`) kept on listening, 6 to none (`disco-run`, 5 November 2026): not a cut candidate again.
+- A solo's run landing on the change (`soloLanding.runs`) kept on listening in Jazz, 6 to none (`jazz-landing`, 5 November 2026), after Rock's was not told apart: not a cut candidate again.
+- Jazz's solos each a line of their own (`solos.own` 100) preferred on listening to half replaying the head, 6 to none (`jazz-solo-own`, 5 November 2026): own to be raised in the presets whose solos improvise.
+- The songs' own instrument switches (`instrumentSwitches.sections`) kept on listening in Rock, 6 to none (`rock-switch`, 5 November 2026): not a cut candidate again.
+- A swung Soul song shuffling its 8ths (`feelValues.sixteenths` 0) preferred on listening to its 16ths swung, 6 to none (`soul-shuffle`, 5 November 2026).
+- Chiptune's lead gliding (`glide.lead` 0-10-20) preferred on listening to none, 6 to none (`chiptune-glide`, 5 November 2026).

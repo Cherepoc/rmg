@@ -114,7 +114,20 @@ and its `moodEnergy` entry the same as the songs' own in 24 of 24 drawn songs, d
 the songs' own follow the intensity half the time and Trance's always, which a question over drawn songs would not hear; Lyrical guitar's cascade at 40-60-80 (#300), which played in 4 of 64 songs against 2, a share to set rather than
 a question. Found building it, to fix: the solo's landing trace (`TracePoints.SoloLanding`) records landings no part
 plays, 37 places in 24 Jazz songs; the instrument switch's trace records switches a later choice overrides, the notes
-on another program; and `HeardDifference` samples bends every 0.25 s, missing a 0.1 s glide.
+on another program; and `HeardDifference` samples bends every 0.25 s, missing a 0.1 s glide. Answered on 5 November 2026, each 6 to
+none but Techno's mutation, 5 to none (one the same): the drum marks, the mutation, Funk's riff chord, Disco's run, the
+Jazz solo's landing and Rock's switches kept, and the three asked as a change preferred, to be made: Jazz's solos each
+its own line (`solos.own` raised in the presets whose solos improvise), Soul's 8ths shuffled (`feelValues.sixteenths`
+0) and Chiptune's glide (0-10-20, 16-bit game's 0-5-15); retired. The fourteenth round
+(5 November 2026) asks nine more of the review's, each against the device off or at the songs' own: IDM in a form of its
+own (`idm-form`, 1.95, formChances.forms 50-30-0 against 100-70-0), Cinematic piano's ornaments (`film-ornaments`,
+0.74), Folk's key changes (`folk-key`, 0.97), Funk's fade (`funk-fade`, 1.45, four of its places nothing differing a
+bar either side, the songs asked those heard), Black metal's blast leaned to (`blackmetal-blast`, 0.24, own 40-60-80;
+ten places nothing differing, the trace's blast sections whose drums sound as without), Pop's tune faster and fuller
+(`pop-tune`, 0.19), Pop's melody sequence again (`pop-sequence`, 0.19, from 0.09; not told apart in the ninth round),
+a Jazz drum solo over the band's hits (`jazz-drum-hits`, 0.19, six songs of 128) and the Blues' late bend at 50 on both
+sides (`blues-late-bend`, 0.06, a device of few places). Left for a round with its code: the chords on a second clean
+guitar beside the melody's (#51), a trill's neighbour a step (#74) and a calm section's lead turned clean (#92).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -155,7 +168,11 @@ on another program; and `HeardDifference` samples bends every 0.25 s, missing a 
   Doom tuned down to C (`doom-tuning`), Jazz's walking bass (`jazz-walk`) and Rock's I–♭VII–IV–I (`rock-loop`), each 6
   to none; and of its twelfth round (5 November 2026), the cadenza, its last chord held (`film-cadenza`), Pop's axis
   (`pop-axis`), Trance's axis in minor (`trance-minor-axis`) and Surf's Andalusian cadence (`surf-andalusian`), each 6 to
-  none.
+  none; and of its thirteenth round (5 November 2026), Orchestral's drum marks at its amounts
+  (`orchestral-marks`), Funk's riff landing on a chord (`funk-riff-chord`), Disco's run (`disco-run`), a Jazz solo's
+  landing (`jazz-landing`) and its own line (`jazz-solo-own`), Rock's switches (`rock-switch`), Soul's shuffled 8ths
+  (`soul-shuffle`) and Chiptune's glide (`chiptune-glide`), each 6 to none, and Techno's mutating groove
+  (`techno-mutation`, 5 to none, one the same).
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
