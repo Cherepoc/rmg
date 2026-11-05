@@ -352,8 +352,9 @@ public sealed class SoloTest
                 foreach (var (span, solo, plan) in SolosNotes(song))
                 {
                     // the band's onsets in the solo, as the solo reads them: the rhythm part's where it plays there, the chords'
-                    // where it does not, a solo's own notes on either part not among them
-                    double[] Onsets(TrackRole role) => song.Song.Notes!.GetValueOrDefault(song.Track(role))?
+                    // where it does not, a part among the soloists none of the band's, its comping in another's turn neither
+                    var soloists = song.Solos[Array.IndexOf([..song.Map.Sections], span)].Soloists;
+                    double[] Onsets(TrackRole role) => soloists.Contains(role) ? [] : song.Song.Notes!.GetValueOrDefault(song.Track(role))?
                         .Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
                         .Select(x => x.Position).ToArray() ?? [];
                     var rhythm = Onsets(TrackRole.Rhythm);
