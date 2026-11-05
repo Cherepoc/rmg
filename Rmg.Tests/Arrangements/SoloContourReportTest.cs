@@ -1,0 +1,108 @@
+using Rmg.Core.Composition;
+using Rmg.Core.Songs;
+
+namespace Rmg.Tests.Arrangements;
+
+/// <summary>
+///     The shape of a solo's line, from the plainest melody facet to the wildest: how often it turns, its long straight
+///     walks, its arches, three steps or more up and back down by step, and where they are, the pauses that cut a run or a
+///     lick off from the next, how its time is shared between runs, held notes and pauses, and how much of its range it
+///     uses; the solos of one soloist of their own, over the songs of a solo in a form.
+/// </summary>
+public sealed class SoloContourReportTest
+{
+    private const int Count = 128;
+
+    /// <summary>How many moves one way by step make a long straight walk: eight notes of a scale.</summary>
+    private const int Walk = 7;
+
+    /// <summary>The widest move a step is, in semitones, harmonic minor's augmented second.</summary>
+    private const int Step = 3;
+
+    [Test]
+    [Explicit]
+    [Arguments(0.0)]
+    [Arguments(0.5)]
+    [Arguments(1.0)]
+    public async Task Contour_ByMelodyFacet(double melody)
+    {
+        var (beats, bars, moves, turns, walks, walkNotes, runNotes) = (0.0, 0.0, 0, 0, 0, 0, 0);
+        var (pauses, splitting, runBeats, heldBeats, pauseBeats) = (0, 0, 0.0, 0.0, 0.0);
+        var (spans, phraseSpans, phrases) = (0.0, 0.0, 0);
+        var arches = new Dictionary<string, int> { ["in one gesture"] = 0, ["between gestures"] = 0, ["across phrases"] = 0 };
+        var solos = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, melody))))))
+        foreach (var (index, isOwn, plan) in song.Trace.Where(x => x.Point == TracePoints.SoloGestures).Select(x => ((int Index, bool IsOwn, SoloLines.Segment[] Plan))x.Value!))
+        {
+            var solo = song.Solos[index];
+            if (!isOwn || solo.Soloists.Length != 1 || plan.Length == 0)
+                continue;
+            var role = solo.Soloists[0];
+            // the line as heard, its top note at every onset
+            var notes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == role).Value
+                .Where(x => x.Position >= plan[0].Start - 1e-9 && x.Position < plan[^1].End - 1e-9)
+                .GroupBy(x => Math.Round(x.Position, 6)).Select(x => (Position: x.Key, Pitch: x.Max(n => n.Value.Pitches.Max()))).OrderBy(x => x.Position).ToArray();
+            if (notes.Length < 3)
+                continue;
+            solos++;
+            SoloLines.Segment SegmentAt(double position) => plan.Last(s => s.Start <= position + 1e-6);
+            var duration = plan[^1].End - plan[0].Start;
+            beats += duration;
+            bars += duration / song.Song.Meter.BarDuration;
+            spans += notes.Max(x => x.Pitch) - notes.Min(x => x.Pitch);
+            foreach (var phrase in notes.GroupBy(x => SegmentAt(x.Position).Phrase))
+                (phraseSpans, phrases) = (phraseSpans + phrase.Max(x => x.Pitch) - phrase.Min(x => x.Pitch), phrases + 1);
+
+            // the time in each gesture, and the pauses in a phrase, not after its release, between two runs or licks
+            runBeats += plan.Where(x => x.Gesture is SoloGesture.Run or SoloGesture.Lick).Sum(x => x.End - x.Start);
+            heldBeats += plan.Where(x => x.Gesture == SoloGesture.Held).Sum(x => x.End - x.Start);
+            pauseBeats += plan.Where(x => x.Gesture == SoloGesture.Pause).Sum(x => x.End - x.Start);
+            for (var i = 1; i + 1 < plan.Length; i++)
+                if (plan[i].Gesture == SoloGesture.Pause && plan[i - 1].Phrase == plan[i].Phrase && plan[i + 1].Phrase == plan[i].Phrase && !plan[i - 1].IsRelease)
+                {
+                    pauses++;
+                    if (plan[i - 1].Gesture is SoloGesture.Run or SoloGesture.Lick && plan[i + 1].Gesture is SoloGesture.Run or SoloGesture.Lick)
+                        splitting++;
+                }
+
+            runNotes += notes.Count(x => SegmentAt(x.Position).Gesture == SoloGesture.Run);
+            // the moves, a repeated note none; a turn where one goes the other way from the one before
+            var signs = Enumerable.Range(1, notes.Length - 1).Where(i => notes[i].Pitch != notes[i - 1].Pitch).Select(i => (Index: i, Sign: Math.Sign(notes[i].Pitch - notes[i - 1].Pitch))).ToArray();
+            moves += signs.Length;
+            turns += signs.Zip(signs.Skip(1)).Count(x => x.First.Sign != x.Second.Sign);
+
+            // the straight walks: as many moves one way by step running, a repeated note breaking them
+            bool IsStep(int i) => i > 0 && notes[i].Pitch != notes[i - 1].Pitch && Math.Abs(notes[i].Pitch - notes[i - 1].Pitch) <= Step;
+            for (var i = 1; i < notes.Length;)
+            {
+                var j = i;
+                while (j < notes.Length && IsStep(j) && Math.Sign(notes[j].Pitch - notes[j - 1].Pitch) == Math.Sign(notes[i].Pitch - notes[i - 1].Pitch))
+                    j++;
+                if (j - i >= Walk)
+                    (walks, walkNotes) = (walks + 1, walkNotes + j - i + 1);
+                i = Math.Max(j, i + 1);
+            }
+
+            // the arches: three steps or more one way to a note and two or more back by step
+            for (var k = 3; k + 2 < notes.Length; k++)
+            {
+                var up = Math.Sign(notes[k].Pitch - notes[k - 1].Pitch);
+                if (up == 0 || !Enumerable.Range(k - 2, 3).All(j => IsStep(j) && Math.Sign(notes[j].Pitch - notes[j - 1].Pitch) == up)
+                    || !Enumerable.Range(k + 1, 2).All(j => IsStep(j) && Math.Sign(notes[j].Pitch - notes[j - 1].Pitch) == -up))
+                    continue;
+                var (climb, back) = (SegmentAt(notes[k - 3].Position), SegmentAt(notes[k + 2].Position));
+                var where = climb.Phrase != back.Phrase ? "across phrases" : climb == back ? "in one gesture" : "between gestures";
+                arches[where]++;
+            }
+        }
+
+        Console.WriteLine($"melody facet {melody}: {solos} solos, {bars:0} bars");
+        Console.WriteLine($"  turns {turns / beats:0.00} a beat, {100.0 * turns / moves:0}% of moves");
+        Console.WriteLine($"  long straight walks ({Walk + 1} notes or more by step one way) {walks / bars:0.00} a bar, {100.0 * walkNotes / Math.Max(1, runNotes):0}% of run notes");
+        Console.WriteLine($"  arches {arches.Values.Sum() / bars:0.00} a bar: {string.Join(", ", arches.Select(x => $"{x.Key} {x.Value / bars:0.00}"))}");
+        Console.WriteLine($"  pauses in a phrase {pauses / bars:0.00} a bar, {splitting / bars:0.00} a bar between two runs or licks");
+        Console.WriteLine($"  time: runs and licks {100 * runBeats / beats:0}%, held {100 * heldBeats / beats:0}%, pauses {100 * pauseBeats / beats:0}%");
+        Console.WriteLine($"  range: a solo's {spans / solos:0.0} semitones, a phrase's {phraseSpans / phrases:0.0}");
+        await Assert.That(solos).IsGreaterThan(0);
+    }
+}
