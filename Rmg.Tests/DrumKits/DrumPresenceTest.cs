@@ -47,8 +47,6 @@ public sealed class DrumPresenceTest
             var schemes = song.Trace.Where(x => x.Point == TracePoints.PhraseScheme).ToDictionary(x => x.Section, x => ((PhraseScheme)x.Value!).Letters);
             // a drum solo plays its own segments in place of the groove (DrumSolos)
             var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => x.Section).ToHashSet();
-            // and a pushing section's crash, which strikes the next bar's change an eighth early (Pushes)
-            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
             foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumPresence && !solos.Contains(x.Section)))
             foreach (var ((track, letter), stroke) in ((BarDrums)entry.Value!).Strokes)
             foreach (var span in song.Map.Sections.Where(x => x.SectionId == entry.Section))

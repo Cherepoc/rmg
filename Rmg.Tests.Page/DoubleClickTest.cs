@@ -9,9 +9,9 @@ public sealed class DoubleClickTest(Site site)
     // near the slider's left end, where a click of its own would leave it, so that only the double-click brings it back
     private static readonly LocatorDblClickOptions NearItsStart = new() { Position = new Position { X = 3, Y = 5 } };
 
-    private static async Task<SongPage> Opened(Site site)
+    private static async Task<SongPage> Opened(Site site, bool phone = false)
     {
-        var page = await SongPage.Open(site);
+        var page = await SongPage.Open(site, phone: phone);
         await page.FirstSong();
         await page.Page.EvaluateAsync("() => { document.getElementById('composition-panel').open = true; document.getElementById('parts-panel').open = true; }");
         return page;
@@ -55,9 +55,7 @@ public sealed class DoubleClickTest(Site site)
     [Test]
     public async Task OnAPhone_ADoubleTap_PutsAFacetBackToItsMiddle_AndOneTapDoesNot()
     {
-        await using var page = await SongPage.Open(site, phone: true);
-        await page.FirstSong();
-        await page.Page.EvaluateAsync("() => { document.getElementById('composition-panel').open = true; document.getElementById('parts-panel').open = true; }");
+        await using var page = await Opened(site, phone: true);
         await page.SetSetting("feel", 10);
         var slider = Setting(page, "feel");
 

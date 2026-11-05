@@ -1,6 +1,6 @@
 import { button, downloadJson, jsonFileInput } from "./dialog-parts.js";
 import { isShowingGenrePrinciples, setShowingGenrePrinciples } from "./storage.js";
-import { endsOf, genreProblem, isPresetName, nestedChoices, NOT_A_GENRE, ownOf, readImport, sameName } from "./genres.js";
+import { endsOf, genreProblem, isPresetName, NOT_A_GENRE, ownOf, readImport, sameName } from "./genres.js";
 import { ADDED_WEIGHT, createGenreTune } from "./genre-tune.js";
 import { byMiddle, COLOURS, drawBand, drawLines, drawShares, ENDS, endsInWords, labelOf, svg } from "./genre-charts.js";
 
@@ -32,7 +32,7 @@ const GRAPH_HEIGHT = 120;
 const PITCHED = [["melody", "Melody"], ["chords", "Chords"], ["bass", "Bass"], ["pad", "Pad"], ["counterMelody", "Counter-melody"], ["riff", "Riff"], ["rhythm", "Rhythm"], ["solo", "Soloist"]];
 const ROLES = [["ground", "Ground (kick)"], ["backbeat", "Backbeat (snare)"], ["time", "Time (hi-hat)"], ["colour", "Colour (toms)"]];
 
-export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll }) {
+export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, knows, choiceOf, asFile }) {
     let choices = new Map();
     let draft = { name: "", description: "", choices: {} };
     // every choice as it was before its override was unchecked, for it to come back to, by its name
@@ -464,8 +464,7 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll }
     }, "genre-export");
 
     const file = jsonFileInput((text) => {
-        // a choice the server knows, and an option of it
-        const read = readImport(text, (choice, option) => choices.has(choice) && (option === undefined || choices.get(choice).options.some((x) => x.name === option)), (name) => choices.get(name));
+        const read = readImport(text, knows, choiceOf);
         // a list of genres, every one of them, kept among one's own, none where one is no genre the server plays, the
         // earlier word of an import let go of; one genre opened as the draft, its problem said
         if (read?.genres && read.refusal === null) {
@@ -484,9 +483,6 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll }
         showProblem(read === null ? NOT_A_GENRE : read.refusal, false);
     });
     const imported = button("Import JSON", "Open a genre saved as a JSON file, or keep every one of a list of them", () => file.click());
-
-    /** A genre as a file writes it, its choices in families, in the editor's order. */
-    const asFile = (genre) => ({ ...genre, choices: nestedChoices(genre.choices, [...choices.keys()]) });
 
     // what was done that is no problem, such as genres imported
     const told = document.createElement("p");

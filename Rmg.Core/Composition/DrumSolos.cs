@@ -525,7 +525,7 @@ internal static class DrumSolos
                         : (kick!.Track, kick.Articulation);
                     if (!quoted.Contains(footTrack))
                         foreach (var bar in whole.Bars.Where(x => x.End > start + 1e-9 && x.Start < end - 1e-9))
-                        foreach (var onset in OnsetsOf(feetPattern).Select(x => bar.Start + x * 0.25).Where(x => x >= start - 1e-9 && x < end - 1e-9))
+                        foreach (var onset in OnsetsOf(feetPattern).Select(x => bar.Start + x * 0.25).Where(x => Span.Within(x, start, end)))
                             edits.Hit(footTrack, onset, Heard(TimeLoudness) - Under(footTrack, onset), footSound, whole.SectionId, HitKind.DrumSolo);
                 }
 
@@ -576,13 +576,13 @@ internal static class DrumSolos
                         // a stroke on the triplet of its beat, its beats counted from its bar's start, as a bar of 7/8 starts on a half beat
                         double Triplet(double position)
                         {
-                            var bar = whole.Bar(whole.BarOf(position)).Start;
+                            var bar = whole.BarAt(position).Start;
                             var beat = bar + Math.Floor(position - bar + 1e-9);
                             return beat + Math.Round((position - beat) * 3) / 3;
                         }
                         var snares = Of(FillDrumRole.Snare).Select(x => x.Track).ToHashSet();
                         var strokes = song.TrackTimelineMap.Where(x => tracks.Contains(x.Key) && !feetTracks.Contains(x.Key))
-                            .SelectMany(x => x.Value.EventTimeline.Where(n => n.Position >= start - 1e-9 && n.Position < end - 1e-9)
+                            .SelectMany(x => x.Value.EventTimeline.Where(n => n.IsWithin(start, end))
                                 .Select(n => (Track: x.Key, Position: triplets ? Triplet(n.Position) : n.Position,
                                     Velocity: n.Value.GetStateValue(StateKinds.Velocity))))
                             .Where(x => x.Position < end - 1e-9)
@@ -732,9 +732,9 @@ internal static class DrumSolos
             // accent there, up to its build, which rolls over them; the kick, which strikes the hit too, keeping its strokes, as
             // a fill's double kick runs into it
             if (solo.HitEvery > 0 && kitSolos)
-                foreach (var at in whole.Bars.Where(x => x.Index % solo.HitEvery == 0 && x.Start < span.End - 1e-9).Select(x => x.Start))
+                foreach (var at in solo.Hits(whole).Where(x => x < span.End - 1e-9))
                 {
-                    var level = playing.FirstOrDefault(x => at >= x.Start - 1e-9 && at < x.End - 1e-9)?.Intensity ?? 0;
+                    var level = playing.FirstOrDefault(x => Span.Within(at, x.Start, x.End))?.Intensity ?? 0;
                     foreach (var track in tracks.Where(x => !feetTracks.Contains(x) && x != kick?.Track))
                         // but never before the solo, whose section before's fill runs into it
                         edits.Leave(track, Math.Max(whole.Start, at - HitClearance), at + HitClearance);

@@ -10,7 +10,7 @@ namespace Rmg.Core.Composition;
 ///     hands on to another.
 /// </summary>
 /// <param name="Notes">The notes, once realized (<see cref="SongStages.RealizeNotes" />); none before.</param>
-/// <param name="Runs">The drums' runs, which the fills play, the lines walk with and the stages that play around a fill keep out of (<see cref="FillSpans" />).</param>
+/// <param name="Runs">The drums' runs, which the fills play, the lines walk with and the stages that play around a fill keep out of (<see cref="Hold.Fill" />).</param>
 /// <param name="Chains">How each key change is led into, which the bass's pedal holds under and the reharmonisation and the inner lines keep the chords of (<see cref="SongStages.KeyChanges" />).</param>
 /// <param name="Figures">Every section's figures, by its id and the player, which a mutating groove leaves as they are and a doubling does not replace (<see cref="Composition.Figures" />).</param>
 /// <param name="Polymeters">The sections a figure runs across the bar lines in, which the figures keep to and the pushes, a mutating groove, stop time's hits and the ghosts keep out of, held as <see cref="Hold.Polymeter" /> (<see cref="SongStages.Polymeter" />).</param>
@@ -48,9 +48,6 @@ internal sealed record SongDraft(
 
     /// <summary>The appearance reharmonised and the substitutes it may take, decided under its melody once it is placed (<see cref="SongStages.Lines" />); none where none is.</summary>
     public ReharmonisationPlan? Reharmonisation { get; init; }
-
-    /// <summary>Where the drums fill, from a fill's start to its line, which the stages that play around a fill keep out of.</summary>
-    public (double From, double To)[] FillSpans => [..Held.Where(x => x.Kind == Hold.Fill).Select(x => (x.Start, x.End))];
 
     /// <summary>
     ///     What the song holds, which a stage keeps out of by the kinds it names (<see cref="Hold" />): what the stages wrote

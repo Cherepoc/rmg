@@ -22,7 +22,6 @@ internal static class Polymeter
     public static ByConvention Chance { get; } = new(0, 0.01, 0.5);
 
     // the states that are a chord's shape, which a note takes from its place
-    private static readonly IStateKind[] ShapeKinds = [StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed];
 
     /// <summary>
     ///     The figure's length in 16ths, three against four, a dotted 8th's, and a dotted quarter's, the most common and the
@@ -224,11 +223,11 @@ internal static class Polymeter
             if (within.Length == 0)
                 return null;
             var before = Array.FindLastIndex(within, x => x.Position <= position + 1e-9);
-            return within[Math.Max(before, 0)].Value.Subset(ShapeKinds);
+            return within[Math.Max(before, 0)].Value.Subset(StateKinds.ChordShape);
         }
 
         TimelineItem<StateMap> PlayedAt(StateMap note, double position) =>
-            (ShapeAt(position) is { } shape && !note.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty ? note.Except(ShapeKinds).MergeWith(shape) : note).ToTimelineItem(position);
+            (ShapeAt(position) is { } shape && !note.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty ? note.OnShapeOf(shape) : note).ToTimelineItem(position);
 
         // the sections as the song plays them, an intro's window and a hook intro as their sources, each cycle from its start
         foreach (var span in map.Plays.Where(x => !x.IsEnding).Select(x => x.Span))

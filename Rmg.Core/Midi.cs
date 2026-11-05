@@ -406,7 +406,7 @@ public static class Midi
         var programs = changes.Select((x, i) =>
         {
             var next = i + 1 < changes.Length ? changes[i + 1].Position : double.MaxValue;
-            var first = track.NoteTimeline.Where(n => n.Position >= x.Position - 1e-9 && n.Position < next - 1e-9).Select(n => Math.Max(0, n.Position + n.Value.Shift))
+            var first = track.NoteTimeline.Where(n => n.IsWithin(x.Position, next)).Select(n => Math.Max(0, n.Position + n.Value.Shift))
                 .DefaultIfEmpty(x.Position).Min();
             return new MidiEvent(AbsoluteDelta(Math.Min(x.Position, first)), ProgramChange(channel, (byte)x.Program));
         });

@@ -182,7 +182,7 @@ internal static class Mutations
     /// <summary>Whether a stretch of the bar holds an anchor, which a swap or a trade moves whole.</summary>
     private static bool HoldsAnchor(Dictionary<int, List<TimelineItem<StateMap>>> played, int[] drums, double start, double length, double from, double width, Meter meter,
         IReadOnlySet<int> kicks, IReadOnlySet<int> snares) =>
-        drums.Any(drum => HitsIn(played[drum], start, length).Any(x => x >= from - 1e-9 && x < from + width - 1e-9 && IsAnchor(drum, x, meter, kicks, snares)));
+        drums.Any(drum => HitsIn(played[drum], start, length).Any(x => Span.Within(x, from, from + width) && IsAnchor(drum, x, meter, kicks, snares)));
 
     /// <summary>
     ///     An edit laid on a bar, as far as the bar has what it edits; a swap or a trade kept from a bar before left out where
@@ -199,7 +199,7 @@ internal static class Mutations
         if (mutation.At >= length - 1e-9 || mutation.Kind == MutationKind.Swap && Math.Max(mutation.At, mutation.By) + 2 * Sixteenth > length + 1e-9
             || mutation.Kind == MutationKind.Trade && mutation.At + 1 > length + 1e-9)
             return;
-        bool In(double position, double from, double width) => position >= start + from - 1e-9 && position < start + from + width - 1e-9;
+        bool In(double position, double from, double width) => Span.Within(position, start + from, start + from + width);
         var notes = played[mutation.Track];
         var at = notes.FindIndex(x => Math.Abs(x.Position - (start + mutation.At)) < 1e-9);
         switch (mutation.Kind)
@@ -210,14 +210,14 @@ internal static class Mutations
             case MutationKind.Shift when at >= 0:
             {
                 var moved = start + mutation.At + mutation.By;
-                if (moved >= start - 1e-9 && moved < start + length - 1e-9 && notes.All(x => Math.Abs(x.Position - moved) > 1e-9))
+                if (Span.Within(moved, start, start + length) && notes.All(x => Math.Abs(x.Position - moved) > 1e-9))
                     notes[at] = notes[at].Value.ToTimelineItem(moved);
                 break;
             }
             case MutationKind.Double when at >= 0:
             {
                 var again = start + mutation.At + mutation.By;
-                if (again >= start - 1e-9 && again < start + length - 1e-9 && notes.All(x => Math.Abs(x.Position - again) > 1e-9))
+                if (Span.Within(again, start, start + length) && notes.All(x => Math.Abs(x.Position - again) > 1e-9))
                     notes.Add(notes[at].Value.ToTimelineItem(again));
                 break;
             }

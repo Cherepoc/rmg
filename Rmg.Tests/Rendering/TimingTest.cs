@@ -28,33 +28,35 @@ public sealed class TimingTest
                 _ => true
             })).IsTrue();
 
-        // the same songs, Hip-hop's pocket against the songs' own
-        var laidBack = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("hipHop"))));
-        var own = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Without("hipHop", GenreChoices.Pocket.Name))));
+        // the same songs, Hip-hop's pocket against the songs' own, each song measured as it is made rather than kept
+        double[] Shifts(Genre genre) => [..TestCorpus.InParallel(Enumerable.Range(0, 64), seed => LaidBackShifts([TestCorpus.Get(seed, new SongOverrides(Genre: genre))])).SelectMany(x => x)];
+        var (laidBack, own) = (Shifts(GenrePresets.Genre("hipHop")), Shifts(GenrePresets.Without("hipHop", GenreChoices.Pocket.Name)));
         await Assert.That(LaidBackShifts(songs)).IsNotEmpty();
-        Console.WriteLine($"the drums laid back by {LaidBackShifts(laidBack).Average():F4} beats in Hip-hop, {LaidBackShifts(own).DefaultIfEmpty(0).Average():F4} with the songs' pocket");
+        Console.WriteLine($"the drums laid back by {laidBack.Average():F4} beats in Hip-hop, {own.DefaultIfEmpty(0).Average():F4} with the songs' pocket");
         // measured: 0.038 beats against 0.014, at offsets 0 and a million
-        await Assert.That(LaidBackShifts(laidBack).Average()).IsGreaterThan(LaidBackShifts(own).DefaultIfEmpty(0).Average() * 1.5);
+        await Assert.That(laidBack.Average()).IsGreaterThan(own.DefaultIfEmpty(0).Average() * 1.5);
     }
 
-    /// <summary>How far ahead of its place the bass's notes are, the most a song plays it, in beats, by its seed.</summary>
-    private static Dictionary<int, double> BassAhead(IEnumerable<CorpusSong> songs) => songs.ToDictionary(song => song.Seed,
-        song => song.Rendered.Tracks.Where(x => x.Role == TrackRole.Bass).SelectMany(x => x.NoteTimeline).Select(x => -x.Value.Shift).DefaultIfEmpty(0).Max());
+    /// <summary>How far ahead of its place the bass's notes are, the most a song plays it, in beats.</summary>
+    private static double BassAhead(CorpusSong song) =>
+        song.Rendered.Tracks.Where(x => x.Role == TrackRole.Bass).SelectMany(x => x.NoteTimeline).Select(x => -x.Value.Shift).DefaultIfEmpty(0).Max();
 
     [Test]
     public async Task ALaidBackGenre_LaysItsBackbeatBack_AndNeverRushesItsBass()
     {
         foreach (var genre in new[] { "reggae", "hipHop" })
         {
-            var laidBack = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))));
-            var own = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Without(genre, GenreChoices.Pocket.Name))));
-            var (ahead, ownAhead) = (BassAhead(laidBack), BassAhead(own));
-            Console.WriteLine($"{genre}: the bass ahead by {ahead.Values.Average():F4} beats at the most, {ownAhead.Values.Average():F4} with the songs' pocket; " +
-                              $"the drums laid back by {LaidBackShifts(laidBack).DefaultIfEmpty(0).Average():F4}, {LaidBackShifts(own).DefaultIfEmpty(0).Average():F4}");
+            // each song measured as it is made rather than kept, by its seed
+            (double Ahead, double[] Shifts)[] Measured(Genre played) => TestCorpus.InParallel(Enumerable.Range(0, 32),
+                seed => TestCorpus.Get(seed, new SongOverrides(Genre: played)) is var song ? (BassAhead(song), LaidBackShifts([song])) : default);
+            var (laidBack, own) = (Measured(GenrePresets.Genre(genre)), Measured(GenrePresets.Without(genre, GenreChoices.Pocket.Name)));
+            var (shifts, ownShifts) = (laidBack.SelectMany(x => x.Shifts).ToArray(), own.SelectMany(x => x.Shifts).ToArray());
+            Console.WriteLine($"{genre}: the bass ahead by {laidBack.Average(x => x.Ahead):F4} beats at the most, {own.Average(x => x.Ahead):F4} with the songs' pocket; " +
+                              $"the drums laid back by {shifts.DefaultIfEmpty(0).Average():F4}, {ownShifts.DefaultIfEmpty(0).Average():F4}");
             // the same songs, their pocket alone differing
-            foreach (var (seed, beats) in ahead)
-                await Assert.That(beats).IsLessThanOrEqualTo(ownAhead[seed] + 1e-9).Because($"{genre}, seed {seed}");
-            await Assert.That(LaidBackShifts(laidBack).Average()).IsGreaterThan(LaidBackShifts(own).DefaultIfEmpty(0).Average());
+            for (var seed = 0; seed < laidBack.Length; seed++)
+                await Assert.That(laidBack[seed].Ahead).IsLessThanOrEqualTo(own[seed].Ahead + 1e-9).Because($"{genre}, seed {seed}");
+            await Assert.That(shifts.Average()).IsGreaterThan(ownShifts.DefaultIfEmpty(0).Average());
         }
     }
 }

@@ -78,10 +78,8 @@ internal static class SoloAnswers
             bool IsIn(TimelineItem<StateMap> note) => note.IsWithin(span.Start, span.End);
             var counterRests = !trackOf.TryGetValue(TrackRole.CounterMelody, out var counter) || !song.TrackTimelineMap.TryGetValue(counter, out var counterTrack) || !counterTrack.EventTimeline.Any(IsIn);
             var melody = melodyTrack.EventTimeline.Where(IsIn).ToArray();
-            // the chords, which an answer's stacked notes stack on
-            var band = song.TrackTimelineMap.TryGetValue(trackOf[TrackRole.Chords], out var chords) ? chords.EventTimeline.Where(IsIn).ToArray() : [];
-            // the chords part's chord as it strikes it, over its own track
-            StateMap? ChordAt(double position) => chords is null ? null : Realizer.ChordStateAt(chords, definitions[trackOf[TrackRole.Chords]], song.CommonStateTimelineMap, changes, position);
+            // the band, which an answer's stacked notes stack on and its riff strikes with
+            var (band, chordAt, groove) = Solos.Band(song, trackOf, definitions, changes, span, [TrackRole.Solo]);
             // an answer over the band, any part of it but the lines, none where the melody plays alone, in the section or in
             // the stretch it answers, as a texture's phrase of the voice alone
             bool Accompanied(double from, double to) => song.TrackTimelineMap.Any(x => roles[x.Key] is not (TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo or TrackRole.Drum)
@@ -112,7 +110,7 @@ internal static class SoloAnswers
                 // on a half beat of its bar, each of the section's bars counted from its own start, as a short bar before it
                 // moves the song's grid and an odd meter's bar ends on a 16th
                 var from = onsets[i] + After;
-                var barStart = span.Bar(span.BarOf(from)).Start;
+                var barStart = span.BarAt(from).Start;
                 var start = barStart + Math.Ceiling(2 * (from - barStart) - 1e-9) / 2;
                 // a short line, a bar or two at most, however long the gap
                 var end = Math.Min(onsets[i + 1] - Before, start + LongestBars * span.Meter.BarDuration);
@@ -123,7 +121,7 @@ internal static class SoloAnswers
                 var gap = span with { Start = start, Duration = end - start };
                 // its strong beats on its section's bars
                 var (line, _) = SoloLines.Generate(new GenerationContext(Seeds.Derive(lineSeed, i)), new GenerationContext(Seeds.Derive(voicingSeed, i)), new GenerationContext(Seeds.Derive(motifSeed, i)),
-                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, band, ChordAt, [..band.Select(x => x.Position)], track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
+                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, band, chordAt, groove, track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
                 var lift = Solos.Lift(
                     Realizer.GetNoteStates(EventStateTimelineMap.Create(song.Duration, EventTimeline.Create(song.Duration, line), track.StateTimelineMap), definitions[soloTrack], song.CommonStateTimelineMap).ToArray(),
                     heard - Quieter);

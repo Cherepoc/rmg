@@ -54,7 +54,7 @@ internal static class InnerLines
                 .Select(x => (x.Span.Start, x.Span.End, x.Span.Meter))
         ];
         var held = spans
-            .SelectMany(span => changes.Where(x => x >= span.Start - 1e-9 && x < span.End - 1e-9)
+            .SelectMany(span => changes.Where(x => Span.Within(x, span.Start, span.End))
                 .Select(x => (Start: x, End: Math.Min(changes.FirstOrDefault(c => c > x + 1e-9, span.End), span.End), span.Meter, Origin: span.Start))
                 .Where(x => x.End - x.Start >= Bars * x.Meter.BarDuration - 1e-9))
             .Where(x => !kept.Contains(x.Start) && common.GetEffectiveStateMapAt(x.Start).GetStateValue(StateKinds.ChordShift) == 0 && Lines((x.Start, x.End)))

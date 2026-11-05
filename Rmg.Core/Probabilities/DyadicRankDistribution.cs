@@ -6,86 +6,36 @@ public static class DyadicRankDistribution
 {
     public const int MaxRank = 8;
 
-    private static readonly ImmutableArray<ImmutableArray<Item>> ExactRankedDistributions;
+    // every rank's positions, evenly spread over -1 to 1, the upper half's, which the phases take, and their multipliers,
+    // a negative position's flipped and a positive one's inverted, in order
+    private static readonly ImmutableArray<ImmutableArray<double>> ExactRankedHalfDistributions;
 
-    private static readonly ImmutableArray<ImmutableArray<Item>> ExactRankedHalfDistributions;
-
-    private static readonly ImmutableArray<ImmutableArray<Item>> ExactRankedMultiplierDistributions;
+    private static readonly ImmutableArray<ImmutableArray<double>> ExactRankedMultiplierDistributions;
 
     static DyadicRankDistribution()
     {
-        ExactRankedDistributions = BuildExactRankedDistributions();
-        ExactRankedHalfDistributions = BuildExactRankedHalfDistributions(ExactRankedDistributions);
-        ExactRankedMultiplierDistributions = BuildExactRankedMultiplierDistributions(ExactRankedDistributions);
+        var full = BuildExactRankedDistributions();
+        ExactRankedHalfDistributions = [..full.Select((x, rank) => rank == 0 ? x : x.Slice(x.Length / 2, x.Length / 2))];
+        ExactRankedMultiplierDistributions = [..full.Select((x, rank) => rank == 0 ? [1.0] : x.Select(p => p < 0 ? -p : 1 / p).Order().ToImmutableArray())];
     }
 
-    private static ImmutableArray<ImmutableArray<Item>> BuildExactRankedDistributions()
+    private static ImmutableArray<ImmutableArray<double>> BuildExactRankedDistributions()
     {
-        var result = new ImmutableArray<Item>[MaxRank + 1];
-        result[0] = [new Item(0, 0)];
+        var result = new ImmutableArray<double>[MaxRank + 1];
+        result[0] = [0.0];
 
         for (var rank = 1; rank < result.Length; rank++)
         {
             var itemCount = (int)Math.Pow(2, rank);
             var period = 2.0 / itemCount;
             var phase = -1 + period / 2;
-
-            var items = new Item[itemCount];
-
-            for (var i = 0; i < itemCount; i++)
-                items[i] = new Item(phase + i * period, rank);
-
-            result[rank] = [..items];
+            result[rank] = [..Enumerable.Range(0, itemCount).Select(i => phase + i * period)];
         }
 
         return [..result];
     }
 
-    private static ImmutableArray<ImmutableArray<Item>> BuildExactRankedHalfDistributions(ImmutableArray<ImmutableArray<Item>> exactFullDistributions)
-    {
-        var result = new ImmutableArray<Item>[exactFullDistributions.Length];
-        result[0] = exactFullDistributions[0];
-
-        for (var rank = 1; rank < result.Length; rank++)
-        {
-            var fullDistribution = exactFullDistributions[rank];
-            var halfLength = fullDistribution.Length / 2;
-            result[rank] = fullDistribution.Slice(halfLength, halfLength);
-        }
-
-        return [..result];
-    }
-
-    private static ImmutableArray<ImmutableArray<Item>> BuildExactRankedMultiplierDistributions(
-        ImmutableArray<ImmutableArray<Item>> exactFullDistributions
-    )
-    {
-        var result = new ImmutableArray<Item>[exactFullDistributions.Length];
-        result[0] = [new Item(1, 0)];
-
-        for (var rank = 1; rank < result.Length; rank++)
-        {
-            var fullDistribution = exactFullDistributions[rank];
-
-            var items = new Item[fullDistribution.Length];
-            for (var i = 0; i < fullDistribution.Length; i++)
-            {
-                var item = fullDistribution[i];
-                var position = item.Position < 0
-                    ? -item.Position
-                    : 1 / item.Position;
-                items[i] = item with { Position = position };
-            }
-
-            Array.Sort(items);
-
-            result[rank] = [..items];
-        }
-
-        return [..result];
-    }
-
-    public static ImmutableArray<Item> GetMultiplierDistributionSlice(int rank, double minValue, double maxValue)
+    public static ImmutableArray<double> GetMultiplierDistributionSlice(int rank, double minValue, double maxValue)
     {
         ValidateRank(rank);
 
@@ -105,13 +55,13 @@ public static class DyadicRankDistribution
 
         var distribution = ExactRankedHalfDistributions[rank];
         if (rank == 0)
-            return distribution[0].Position;
+            return distribution[0];
 
         // the offset's range of -1 to 1 is split evenly between the items
         var index = (int)Math.Floor((rankedOffset + 1) / 2 * distribution.Length);
         return index >= distribution.Length
-            ? distribution[^1].Position
-            : distribution[index].Position;
+            ? distribution[^1]
+            : distribution[index];
     }
 
     private static void ValidateRank(int rank)
@@ -120,26 +70,24 @@ public static class DyadicRankDistribution
             throw new ArgumentOutOfRangeException(nameof(rank), rank, $"Rank must be between 0 and {MaxRank}");
     }
 
-    private static int GetItemFloorIndex(ImmutableArray<Item> array, double position)
+    private static int GetItemFloorIndex(ImmutableArray<double> array, double position)
     {
-        var searchItem = new Item(position, 0);
-        var index = array.BinarySearch(searchItem);
+        var index = array.BinarySearch(position);
         if (index < 0)
             index = ~index - 1;
         return index;
     }
 
-    private static int GetItemCeilingIndex(ImmutableArray<Item> array, double position)
+    private static int GetItemCeilingIndex(ImmutableArray<double> array, double position)
     {
-        var searchItem = new Item(position, 0);
-        var index = array.BinarySearch(searchItem);
+        var index = array.BinarySearch(position);
         if (index < 0)
             index = ~index;
         return index < array.Length ? index : -1;
     }
 
-    private static ImmutableArray<Item> SliceItemsByPositions(
-        ImmutableArray<Item> array,
+    private static ImmutableArray<double> SliceItemsByPositions(
+        ImmutableArray<double> array,
         double minPosition,
         double maxPosition
     )
@@ -150,28 +98,12 @@ public static class DyadicRankDistribution
 
         var minIndex = GetItemCeilingIndex(array, minPosition);
         if (minIndex == -1)
-            return ImmutableArray<Item>.Empty;
+            return ImmutableArray<double>.Empty;
 
         var maxIndex = GetItemFloorIndex(array, maxPosition);
         if (minIndex > maxIndex)
-            return ImmutableArray<Item>.Empty;
+            return ImmutableArray<double>.Empty;
 
         return array.Slice(minIndex, maxIndex - minIndex + 1);
-    }
-
-    public readonly record struct Item(double Position, int Rank) : IComparable<Item>, IComparable
-    {
-        public int CompareTo(object? obj)
-        {
-            if (obj is Item item)
-                return CompareTo(item);
-
-            throw new ArgumentException($"Object must be of type {nameof(Item)}", nameof(obj));
-        }
-
-        public int CompareTo(Item other)
-        {
-            return Position.CompareTo(other.Position);
-        }
     }
 }

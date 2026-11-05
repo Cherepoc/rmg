@@ -199,7 +199,7 @@ internal static partial class Articulations
                 // ghost between open chords on the one guitar
                 if (deadNotes && ownLine && between && chained)
                     state = MutedProgram.Contains(program)
-                        ? state.With(CompositionStateKinds.PalmMute, 1).With(CompositionStateKinds.Program, MutedGuitar + 1)
+                        ? state.With(CompositionStateKinds.PalmMute, 1).With(CompositionStateKinds.Program, InstrumentsOverTime.Stated(MutedGuitar))
                         : state.With(CompositionStateKinds.PalmMute, 1);
                 // a bass in octaves, a note off the beat the note before it an octave away, up where its range has it and down
                 // where not, as a disco or a funk bass alternates them; but one leading into the next chord, and a section that
@@ -289,7 +289,7 @@ internal static partial class Articulations
             return Math.Min(start + eighth, start + place.Meter.BarDuration);
         }
         // where the phrase a position plays in ends, none outside the sections
-        double? PhraseEnd(double position) => song.Form.Map.PlayingAt(position)?.Span.Phrases.Where(p => position < p.End - 1e-9).Select(p => (double?)p.End).FirstOrDefault();
+        double? PhraseEnd(double position) => song.Form.Map.PlayingAt(position)?.Span.PhraseAt(position).End;
         // where a part is held silent at or after a position, stop time's or a stop the form makes, the position itself where
         // it is held there already, as a stop's hit is, so that nothing held fills the rest a stop made after it
         double SilentFrom(double position, int track) => holds.At(RingsOutOf, position, track) ? position : holds.NextAfter(RingsOutOf, position, track);
@@ -341,8 +341,8 @@ internal static partial class Articulations
             var broken = note.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && note.Value.Pitches.Length == 1;
             // a broken chord's note on an instrument that holds its sound ends where the part's next starts, as an
             // arpeggiator's notes do, which held on would smear into a cluster
-            if (broken && !InstrumentTraits.Rings(program) && i + 1 < notes.Length && notes[i + 1].Position - note.Position < note.Value.Duration - 1e-9)
-                return (note.Value with { Duration = notes[i + 1].Position - note.Position }).ToTimelineItem(note.Position);
+            if (broken && !InstrumentTraits.Rings(program))
+                return UntilNext(notes, i);
             if (!rings(note.Value, note.Position) || !broken || !InstrumentTraits.Rings(program)
                 || i + 1 < notes.Length && notes[i + 1].Position - note.Position < RingsFrom - 1e-9)
                 return note;
@@ -351,6 +351,24 @@ internal static partial class Articulations
             var end = Math.Min(Math.Min(Math.Min(change, again), note.Position + map.MeterAt(note.Position).BarDuration), heldFrom(note.Position));
             return end - note.Position > note.Value.Duration ? (note.Value with { Duration = end - note.Position }).ToTimelineItem(note.Position) : note;
         }));
+    }
+
+    /// <summary>The note after a part's <paramref name="i" />th struck later than it, a note struck with it, a chord's, passed over; -1 for none.</summary>
+    private static int NextLater(IReadOnlyList<TimelineItem<RealizedNote>> notes, int i)
+    {
+        var next = i + 1;
+        while (next < notes.Count && notes[next].Position <= notes[i].Position + 1e-9)
+            next++;
+        return next < notes.Count ? next : -1;
+    }
+
+    /// <summary>A part's <paramref name="i" />th note cut to the next it strikes later (<see cref="NextLater" />), where it sounds into it.</summary>
+    private static TimelineItem<RealizedNote> UntilNext(IReadOnlyList<TimelineItem<RealizedNote>> notes, int i)
+    {
+        var note = notes[i];
+        return NextLater(notes, i) is var next and >= 0 && notes[next].Position - note.Position < note.Value.Duration - 1e-9
+            ? (note.Value with { Duration = notes[next].Position - note.Position }).ToTimelineItem(note.Position)
+            : note;
     }
 
     /// <summary>
@@ -379,7 +397,7 @@ internal static partial class Articulations
             var note = notes[i];
             if (!held(note.Value) || phraseEnd(note.Position) is not { } phrase)
                 continue;
-            var nextAt = notes.FindIndex(i + 1, x => x.Position > note.Position + 1e-9);
+            var nextAt = NextLater(notes, i);
             var next = nextAt < 0 ? timeline.Duration : notes[nextAt].Position;
             var change = changes.FirstOrDefault(x => x > note.Position + 1e-9, timeline.Duration);
             var silent = heldFrom(note.Position);
@@ -421,10 +439,7 @@ internal static partial class Articulations
         EventTimeline.Create(timeline.Duration, timeline.SelectMany((struck, i) =>
         {
             // picked until the part's next note at the latest, which the hand moves to
-            var next = timeline.Skip(i + 1).Select(x => (TimelineItem<RealizedNote>?)x).FirstOrDefault(x => x!.Value.Position > struck.Position + 1e-9);
-            var note = next is { } after && after.Position - struck.Position < struck.Value.Duration - 1e-9
-                ? (struck.Value with { Duration = after.Position - struck.Position }).ToTimelineItem(struck.Position)
-                : struck;
+            var note = UntilNext(timeline, i);
             var state = note.Value.State;
             var ornament = state.GetStateValue(CompositionStateKinds.Ornament);
             // a lead line the part solos played as it is
@@ -480,11 +495,11 @@ internal static partial class Articulations
         {
             if (struck.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != (int)ArpeggioPattern.Roll || struck.Value.Pitches.Length < 2)
                 return [struck];
-            var next = timeline.Skip(i + 1).Select(x => (TimelineItem<RealizedNote>?)x).FirstOrDefault(x => x!.Value.Position > struck.Position + 1e-9);
+            var next = NextLater(timeline, i);
             var voiced = struck.Value.Pitches;
             // on the 8ths from the chord's first to the one the next note takes over at, or as long as it sounds, its strokes
             // each to the next
-            var end = next is { } after && struck.Position + struck.Value.Duration >= after.Position - 1e-9 ? eighthFrom(after.Position) : struck.Position + struck.Value.Duration;
+            var end = next >= 0 && struck.Position + struck.Value.Duration >= timeline[next].Position - 1e-9 ? eighthFrom(timeline[next].Position) : struck.Position + struck.Value.Duration;
             var strokes = new List<double>();
             // a break's note, the tune's, struck where it falls, the roll running on from the next 8th
             if (struck.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0 && eighthFrom(struck.Position) > struck.Position + 1e-9)
@@ -513,9 +528,7 @@ internal static partial class Articulations
             if (struck.Value.Pitches.Length < 2 || !Has(struck.Value, PartArticulation.Frames))
                 return [struck];
             // cycled until the part's next note at the latest, so that two chords' cycles never run together
-            var note = i + 1 < timeline.Count && timeline[i + 1].Position - struck.Position < struck.Value.Duration - 1e-9
-                ? (struck.Value with { Duration = timeline[i + 1].Position - struck.Position }).ToTimelineItem(struck.Position)
-                : struck;
+            var note = UntilNext(timeline, i);
             var pitches = Spread(note.Value.Pitches);
             var seconds = note.Value.Duration / beatsPerSecond(note.Position);
             var frames = Math.Max(FrameSeconds / Frame, Math.Floor(seconds / (pitches.Length * FrameCycles) / Frame));

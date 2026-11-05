@@ -19,6 +19,8 @@ public static class StateKinds
     public static readonly StateKind<ImmutableArray<double>> ChordNotePitchOffsets = CreateCollection<double>("ChordNotePitchOffsets", StateScope.Render);
     // 1 for a chord whose layout is what it is, which Render moves only by whole octaves
     public static readonly StateKind<int> ChordVoicingFixed = CreateAdditive<int>("ChordVoicingFixed", StateScope.Render);
+    // the kinds of a chord's shape, which a note put on another's chord takes from it (StateMap.OnShapeOf)
+    public static readonly IStateKind[] ChordShape = [ChordNotePitchOffsets, ChordVoicingFixed];
     // how smoothly a track's chords move, from 0, the chord's shape sliding with the root, to 1, every note moving as
     // little as it can
     public static readonly StateKind<double> VoiceLeading = CreateAdditive<double>("VoiceLeading", StateScope.Render);

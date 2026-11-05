@@ -259,8 +259,8 @@ internal sealed class LinePattern
             if (letter == 0 || map.PlayingAt(notes[i].Note.Position) is not { Span: var span })
                 continue;
             var position = notes[i].Note.Position;
-            var pattern = span.Start + span.PatternOf(position) * span.Meter.PatternDuration;
-            var bar = span.BarOf(position) - span.PatternOf(position) * span.Meter.PatternBarCount;
+            var (index, pattern, _) = span.PatternAt(position);
+            var bar = span.BarOf(position) - index * span.Meter.PatternBarCount;
             if (!firsts.TryGetValue((pattern, letter), out var first))
             {
                 firsts[(pattern, letter)] = bar;

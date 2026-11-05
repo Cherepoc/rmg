@@ -170,10 +170,7 @@ internal static class Realizer
                     struck.Add(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0).ToTimelineItem(change));
                 }
                 else if (next.Position < change + UntilChange(changes, change) - 1e-9)
-                    struck.Add(note
-                        .Except([StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed])
-                        .MergeWith(next.Value.Subset([StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed]))
-                        .ToTimelineItem(change));
+                    struck.Add(note.OnShapeOf(next.Value).ToTimelineItem(change));
             }
 
             if (struck.Count == 0)

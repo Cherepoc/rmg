@@ -41,7 +41,7 @@ internal static class GatedChords
         Func<RealizedNote, bool> decays
     )
     {
-        bool InStopTime(double position) => stopTime.Any(x => position >= x.Start - Epsilon && position < x.End - Epsilon);
+        bool InStopTime(double position) => stopTime.Any(x => Span.Within(position, x.Start, x.End));
         var stops = cuts.Concat(stopTime.Select(x => x.Start)).Order().ToArray();
         double NextStop(double position) => stops.FirstOrDefault(x => x > position + Epsilon, double.PositiveInfinity);
 
@@ -56,7 +56,7 @@ internal static class GatedChords
             // the next beat of the bar at or after a position
             double Beat(double position)
             {
-                var start = section.Bar(section.BarOf(position)).Start;
+                var start = section.BarAt(position).Start;
                 return section.Meter.Pulses.Select(x => start + x).Append(start + bar).First(x => x >= position - Epsilon);
             }
 
@@ -65,7 +65,7 @@ internal static class GatedChords
             var chords = new List<(double Start, double End, RealizedNote Note)>();
             // over a chord, the notes before a stop apart from those after it
             foreach (var group in timeline
-                         .Where(x => x.Position >= section.Start - Epsilon && x.Position < section.End - Epsilon && !InStopTime(x.Position) && !HoldsNoChord(x.Value))
+                         .Where(x => section.IsWithin(x.Position) && !InStopTime(x.Position) && !HoldsNoChord(x.Value))
                          .Select(x => (Beat: Beat(x.Position), x.Value, Stop: NextStop(x.Position)))
                          .Where(x => x.Beat < Math.Min(section.End, x.Stop) - Epsilon)
                          .GroupBy(x => (Chord: starts.Last(s => s <= x.Beat + Epsilon), x.Stop)))

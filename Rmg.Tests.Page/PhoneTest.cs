@@ -71,9 +71,7 @@ public sealed class PhoneTest(Site site)
     [Test]
     public async Task OnAPhone_Share_HandsTheLinkToTheShareSheet()
     {
-        await using var page = await SongPage.Open(site, phone: true);
-        await page.Page.AddInitScriptAsync("navigator.share = (data) => { window.shared = data.url; return Promise.resolve(); };");
-        await page.Page.ReloadAsync();
+        await using var page = await SongPage.Open(site, phone: true, script: "navigator.share = (data) => { window.shared = data.url; return Promise.resolve(); };");
         await page.FirstSong();
 
         await page.Page.Locator("#share").ClickAsync();

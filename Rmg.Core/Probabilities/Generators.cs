@@ -136,7 +136,7 @@ public static class Generators
             var index = multipliers.Length > 1
                 ? context.GenerateInt(0, multipliers.Length)
                 : 0;
-            return multipliers[index].Position;
+            return multipliers[index];
         };
     }
 

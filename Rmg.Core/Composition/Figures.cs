@@ -338,7 +338,7 @@ internal static class Figures
                         for (var index = 0; index < span.BarCount; index++)
                         {
                             var (bar, end) = span.Bar(index);
-                            bool In(double position) => position >= bar - 1e-9 && position < end - 1e-9;
+                            bool In(double position) => Span.Within(position, bar, end);
                             var own = played.Where(x => In(x.Position)).ToArray();
                             double[] onsets = figure.Follows is { } follows
                                 ? [..Followed(follows, span).SelectMany(t => timelines[t].EventTimeline).Where(x => In(x.Position)).Select(x => x.Position).Distinct().Order()]
@@ -395,7 +395,7 @@ internal static class Figures
         var note = source.Value.With(CompositionStateKinds.BeatRank, isBackbeat ? BassLeadingLayers.Line.StrongestWeakRank + 1 : 0)
             .With(CompositionStateKinds.LineStep, Math.Max(1, source.Value.GetStateValue(CompositionStateKinds.LineStep)));
         var offset = (long)Math.Round((at - source.Position) * 4);
-        return offset == 0 ? note : note.With(CompositionStateKinds.NoteKey, (long)Seeds.Derive((ulong)source.Value.GetStateValue(CompositionStateKinds.NoteKey), offset));
+        return offset == 0 ? note : note.With(CompositionStateKinds.NoteKey, Seeds.Key(source.Value.GetStateValue(CompositionStateKinds.NoteKey), offset));
     }
 
     /// <summary>

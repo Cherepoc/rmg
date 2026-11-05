@@ -95,7 +95,7 @@ internal static class MixFilter
         var closed = 0.0;
         for (var at = 0.0; at < duration - 1e-9; at += FormLayers.FadeStep)
         {
-            var value = Math.Min(1, ramps.Where(x => at >= x.From - 1e-9 && at < x.To - 1e-9).Sum(x => x.Start + (x.End - x.Start) * Math.Min(1, (at - x.From) / Math.Max(FormLayers.FadeStep, x.To - x.From - FormLayers.FadeStep))));
+            var value = Math.Min(1, ramps.Where(x => Span.Within(at, x.From, x.To)).Sum(x => x.Start + (x.End - x.Start) * Math.Min(1, (at - x.From) / Math.Max(FormLayers.FadeStep, x.To - x.From - FormLayers.FadeStep))));
             value = Math.Round(value, 3);
             if (value != closed)
                 items.Add(value.ToTimelineItem(at));

@@ -135,7 +135,7 @@ internal sealed class FillGenerator
     /// </summary>
     private void LandTheUnheard(TrackEventStateTimelineMap<StateMap> song, TimelineEdits edits, IReadOnlyList<(double Start, double End, double BarDuration)> stops)
     {
-        bool Stopped(double position) => stops.Any(x => position >= x.Start - 1e-9 && position < x.End - 1e-9);
+        bool Stopped(double position) => stops.Any(x => Span.Within(position, x.Start, x.End));
         foreach (var sounds in _sounds.Sounds.Values.SelectMany(x => x.GroupBy(y => y.Track)))
         {
             var drum = DrumGroups.GetDrum(sounds.Key);
@@ -212,8 +212,9 @@ internal sealed class FillGenerator
         var meter = map.MeterAt(line.Position - 1e-6);
         var fills = ending.Fills.Value;
         // how much the line weighs: its own weight, and the energy it leads into, as far as the section's rhythm follows it
+        var weight = line.Weight + line.Lift;
+        // the energy's rise itself, which the direction leans by and the trace records
         var lift = line.Next.Energy - ending.Energy;
-        var weight = line.Weight + lift * ending.Rhythm.Coupling;
         var tilt = Tilt.Of(SectionEnergy.HighOdds, weight);
         // and which way the energy goes, which makes stopping the groove likelier into a quieter section
         var direction = SectionEnergy.Tilt(lift, ending.Rhythm.Coupling);
@@ -223,7 +224,7 @@ internal sealed class FillGenerator
         var span = Fill(song, edits, play, line.Position, ending.Groove, rhythm, minNote, ending.SectionId, meter, line.Room);
         // a run into a change of section, another appearance of the same section's too, which the lines walk with
         if (span > 0 && (line.Ending != line.Next || map.Sections.Any(x => Math.Abs(x.Start - line.Position) < 1e-9)) && !_lastRun.IsEmpty)
-            Runs.Add(new PlayedRun(line.Position, _lastRun, lift * ending.Rhythm.Coupling));
+            Runs.Add(new PlayedRun(line.Position, _lastRun, line.Lift));
 
         // the drums land after they stopped, as they come back, and always where the song's form marks the line,
         // such as where the band comes in; on the drum kit, or on the percussion into a section of percussion only
@@ -446,7 +447,7 @@ internal sealed class FillGenerator
         // the kick plays none, which leaves nothing to take out
         var kick = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
         bool Strikes(int track) => song.TrackTimelineMap.TryGetValue(track, out var timeline)
-                                   && timeline.EventTimeline.Any(x => x.Position >= from - 1e-9 && x.Position < line - 1e-9 && edits.Strikes(song, track, x.Position));
+                                   && timeline.EventTimeline.Any(x => x.IsWithin(from, line) && edits.Strikes(song, track, x.Position));
         if (play.Treatment == GrooveTreatment.KickOut && (!Strikes(kick) || !_drumTracks.Any(x => x != kick && Strikes(x))))
             play = play with { Treatment = GrooveTreatment.Keep };
 
@@ -631,7 +632,7 @@ internal sealed record FillLine(
     public double Lift => Ending.LiftInto(Next);
 
     /// <summary>Whether the line leads into another section louder enough to be lifted into, as its cues, drops and hits are (<see cref="LiftCues.Threshold" />).</summary>
-    public bool Lifts => Ending != Next && Lift > LiftCues.Threshold;
+    public bool Lifts => Ending != Next && LiftCues.Lifts(Lift);
 }
 
 /// <summary>
@@ -660,7 +661,7 @@ internal sealed record FillSection(
     public RhythmicUnconventionality Fills => new(Facets[Facet.Fills]);
 
     /// <summary>The lift into a section after it, the energy's rise as far as its rhythm follows it, which the band grows louder by and its cues mark.</summary>
-    public double LiftInto(FillSection next) => (next.Energy - Energy) * Rhythm.Coupling;
+    public double LiftInto(FillSection next) => LiftCues.Lift(Energy, next.Energy, Rhythm.Coupling);
 }
 
 /// <summary>

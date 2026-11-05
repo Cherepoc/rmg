@@ -23,9 +23,6 @@ public readonly record struct Tilt(double LogOdds)
     /// <summary>The odds of the high side over the low side.</summary>
     public double Odds => Math.Exp(LogOdds);
 
-    /// <summary>The chance of the high side: 1/2 with no tilt.</summary>
-    public double HighChance => 1 / (1 + Math.Exp(-LogOdds));
-
     /// <summary>The skew of a value around 0 (<see cref="Generators.SplineValue" />) that is positive with the high chance.</summary>
     public double Skew => Math.Log(2) / LowLogChance;
 

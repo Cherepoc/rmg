@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
+using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
@@ -103,7 +104,7 @@ internal sealed record FillRhythm(ResolvedRhythm Rhythm, int RankLimit, Meter Me
         return
         [
             ..pattern.OutcomeRankTimeline
-                .Where(x => barStart + x.Position >= from - 1e-9 && barStart + x.Position < to - 1e-9)
+                .Where(x => Span.Within(barStart + x.Position, from, to))
                 .Select(x => (barStart + x.Position, x.Value, pattern.MaxRank))
         ];
     }

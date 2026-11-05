@@ -162,13 +162,11 @@ public sealed class GenreIdiomsReportTest
                     return offsets.Any(o => (x.Value.Pitches.Min() - key - o).Mod(12) == 0) ? 0.0 : 1;
                 })
                 : double.NaN,
-            ["riff sections in power chords"] = song.Trace.Where(x => x.Point == TracePoints.RiffPowerChords).Select(x => (bool)x.Value! ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
             ["guitars' notes palm-muted"] = notes.Where(x => x.Key == song.Track(TrackRole.Riff) || x.Key == song.Track(TrackRole.Rhythm)).SelectMany(x => x.Value).Select(x => x.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0 ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
             ["solo appearances"] = song.Solos.Count / (double)map.Sections.Length,
             ["sections the drums rest"] = Rests(TrackRole.Drum),
             ["sections the pad rests"] = Rests(TrackRole.Pad),
             ["bass notes an octave from the one before"] = bass.Length > 1 ? bass.Skip(1).Select((x, i) => Math.Abs(x.Value.Pitches.Min() - bass[i].Value.Pitches.Min()) == 12 ? 1.0 : 0).Average() : double.NaN,
-            ["ending a fade"] = map.Ending.Kind == EndingKind.Fade ? 1 : 0,
             ["ending a button or a stop"] = map.Ending.Kind is EndingKind.Button or EndingKind.Stop ? 1 : 0,
             ["intro part by part"] = map.Intro.Kind == IntroKind.Entries ? 1 : 0,
             ["tempo"] = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(map.Origin).GetStateValue(Rmg.Core.Events.StateKinds.Tempo) * Meter.BaseTempo
@@ -189,17 +187,17 @@ public sealed class GenreIdiomsReportTest
             ("kick on every beat", 0.85, 1), ("melody bars repeated", 0.2, 1), ("lifts dropped", 0.5, 1), ("tempo", 117, 135)
         ],
         ["techno"] = [("chords in 4 bars", 0, 2), ("kick on every beat", 0.85, 1), ("drums over the melody", 10, 127), ("tempo", 125, 140)],
-        ["synthwave"] = [("snare on 2 and 4", 0.8, 1), ("kick on every beat", 0, 0.3), ("tempo", 85, 118), ("ending a fade", 0.5, 1)],
+        ["synthwave"] = [("snare on 2 and 4", 0.8, 1), ("kick on every beat", 0, 0.3), ("tempo", 85, 118), ("songs fading", 0.5, 1)],
         ["rock"] = [("kick on 1", 0.85, 1), ("snare on 2 and 4", 0.85, 1), ("chords in 4 bars", 2, 4), ("melody pentatonic or blues", 0.5, 1)],
         ["latin"] = [("time in the tresillo (1 and-of-2 4 alone)", 0.5, 1), ("sections sharing a progression", 0.3, 1), ("melody bars repeated", 0.08, 1), ("solo appearances", 0.08, 0.3),
             ("ending a button or a stop", 0.5, 1)],
         ["reggae"] = [("one drop (kick and snare on 3 alone)", 0.6, 1), ("chords on 2 and 4", 0.4, 1), ("tempo", 115, 150), ("sections sharing a progression", 0.4, 1),
-            ("chords stabbed (a 16th or shorter)", 0.3, 1), ("ending a fade", 0.4, 1)],
+            ("chords stabbed (a 16th or shorter)", 0.3, 1), ("songs fading", 0.4, 1)],
         ["blues"] = [("melody pentatonic or blues", 0.6, 1), ("snare on 2 and 4", 0.8, 1)],
         ["jazz"] = [("chords in 4 bars", 4, 8), ("melody leaps past a fifth", 0.06, 0.2), ("time as the bar before", 0.8, 1)],
         ["folk"] = [("melody mean move", 0, 2.5), ("fills a minute", 0, 4)],
         ["pop"] = [("snare on 2 and 4", 0.75, 1), ("chords in 4 bars", 2, 5), ("songs changing key", 0.2, 0.6), ("tempo", 95, 125)],
-        ["metal"] = [("kick hits a bar", 4, 16), ("riff sections in power chords", 0.7, 1), ("guitars' notes palm-muted", 0.15, 1), ("tempo", 120, 180)],
+        ["metal"] = [("kick hits a bar", 4, 16), ("sections with the riff in power chords", 0.7, 1), ("guitars' notes palm-muted", 0.15, 1), ("tempo", 120, 180)],
         ["funk"] = [("sections sharing a progression", 0.4, 1), ("melody bars repeated", 0.1, 1), ("chords stabbed (a 16th or shorter)", 0.15, 1), ("lifts dropped", 0, 0)]
     };
 

@@ -381,8 +381,7 @@ internal sealed class PatternGenerator
             var velocity = sounding.GetStateValue(StateKinds.Velocity)
                 + VelocityLayers.Note * BeatAccent.GetShift(rank, maxRank, maxRank, stateMap.GetStateValue(CompositionStateKinds.NoteDynamics));
             var note = sounding
-                .Except([StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed])
-                .MergeWith(chord)
+                .OnShapeOf(chord)
                 .With(StateKinds.Velocity, velocity)
                 .With(CompositionStateKinds.BeatRank, maxRank)
                 .With(CompositionStateKinds.LinePickup, 1);

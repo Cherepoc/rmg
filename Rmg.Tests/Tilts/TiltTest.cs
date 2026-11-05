@@ -37,8 +37,8 @@ public sealed class TiltTest
 
         var positive = Enumerable.Range(0, DrawCount).Count(_ => generator(context) > 0) / (double)DrawCount;
 
-        await Assert.That(tilt.HighChance).IsEqualTo(odds / (1 + odds)).Within(1e-9);
-        await Assert.That(positive).IsEqualTo(tilt.HighChance).Within(0.01);
+        // the high side's chance, the odds' share
+        await Assert.That(positive).IsEqualTo(odds / (1 + odds)).Within(0.01);
     }
 
     [Test]

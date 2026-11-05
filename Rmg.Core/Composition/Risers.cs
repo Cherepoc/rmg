@@ -14,7 +14,7 @@ internal static class Risers
     public const int Pitch = 60;
 
     /// <summary>Whether a note is a riser, which the render plays on a channel of its own.</summary>
-    public static bool IsRiser(StateMap state) => state.GetStateValue(CompositionStateKinds.Program) == Program + 1;
+    public static bool IsRiser(StateMap state) => InstrumentsOverTime.ProgramOf(state, -1) == Program;
 
     /// <summary>
     ///     A riser into every drop: the reverse cymbal swelling over the bar before it and ending on its first beat, as the
@@ -41,7 +41,7 @@ internal static class Risers
             var bar = drop - song.Form.Map.BarBefore(drop);
             // the part's last note before the bar, whose loudness and sends the riser takes, or its first where it comes in later
             var before = notes[track].LastOrDefault(n => n.Position < bar - 1e-9) is { Value: not null } last ? last : notes[track][0];
-            var state = StateMap.Default.With(CompositionStateKinds.Program, Program + 1)
+            var state = StateMap.Default.With(CompositionStateKinds.Program, InstrumentsOverTime.Stated(Program))
                 .With(CompositionStateKinds.Reverb, before.Value.State.GetStateValue(CompositionStateKinds.Reverb))
                 .With(CompositionStateKinds.Chorus, before.Value.State.GetStateValue(CompositionStateKinds.Chorus));
             risers.Add(new RealizedNote([Pitch], 0, drop - bar, state).WithVelocity(before.Value.Velocity).ToTimelineItem(bar));

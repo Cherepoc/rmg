@@ -65,6 +65,8 @@ public sealed class GenreStore
         command.CommandText = """
             PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS genres (key TEXT PRIMARY KEY, body TEXT NOT NULL, created TEXT NOT NULL);
+            -- the day's genres counted by their rows alone, the table never pruned
+            CREATE INDEX IF NOT EXISTS genres_created ON genres (created);
             """;
         command.ExecuteNonQuery();
         return store;

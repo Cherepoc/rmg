@@ -125,7 +125,7 @@ public sealed class VelocityReportTest
         var even = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
             .Add(GenreChoices.Dynamics.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("evenness", new(1, 1, 1))));
         var songs = Measure(TestCorpus.Range(64));
-        var evenSongs = Measure(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: even))));
+        var evenSongs = Measure(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: even))));
         foreach (var role in new[] { "Drum", "Bass" })
         {
             Console.WriteLine($"{role}: spread at the same place {songs[role].Spread:F2} to {evenSongs[role].Spread:F2}, {evenSongs[role].Spread / songs[role].Spread:F2} of it");

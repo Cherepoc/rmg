@@ -15,6 +15,12 @@ internal static class LiftCues
     /// <summary>How much more energy, as the lift measures it, a section has before the drums announce it.</summary>
     public const double Threshold = 0.15;
 
+    /// <summary>The lift into a section from the one before it: the energy's rise as far as the earlier's rhythm follows it, which the band grows louder by and its cues mark.</summary>
+    public static double Lift(double from, double to, double coupling) => (to - from) * coupling;
+
+    /// <summary>Whether a lift is enough to be lifted into, as its cues, drops and hits are (<see cref="Threshold" />).</summary>
+    public static bool Lifts(double lift) => lift > Threshold;
+
     /// <summary>The cues: a drum, the sound it plays, and whether over the whole last bar before the line or its last pulse alone, 4/4's last beat, 6/8's last dotted quarter.</summary>
     public static ImmutableArray<(PercussionInstrumentDefinition Drum, int Sound, bool WholeBar)> Cues { get; } =
     [

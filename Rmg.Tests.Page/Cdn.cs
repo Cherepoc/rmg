@@ -67,7 +67,7 @@ internal static class Cdn
         var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..32];
         var (path, typePath) = (Path.Combine(Directory, name), Path.Combine(Directory, name + ".type"));
         // an empty type, a run's broken off as it wrote it, as none
-        if (File.Exists(path) && File.Exists(typePath) && await File.ReadAllTextAsync(typePath) is { Length: > 0 } kept && !string.IsNullOrWhiteSpace(kept))
+        if (File.Exists(path) && File.Exists(typePath) && await File.ReadAllTextAsync(typePath) is var kept && !string.IsNullOrWhiteSpace(kept))
             return (await File.ReadAllBytesAsync(path), kept);
 
         using var response = await Client.GetAsync(url);

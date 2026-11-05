@@ -134,7 +134,7 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     public Meter MeterAt(double position)
     {
         return BarsAt(position) is not { } span ? Meter
-            : span.Cut > 0 && position >= span.LastBar - 1e-9 && position < span.End - 1e-9 ? ShortBars.Of(span.Meter)
+            : span.Cut > 0 && Span.Within(position, span.LastBar, span.End) ? ShortBars.Of(span.Meter)
             : span.Meter;
     }
 
@@ -269,11 +269,22 @@ public sealed record SectionSpan(int SectionId, double Start, double Duration, M
     /// <summary>The plays of its pattern, the last cut at its end.</summary>
     public IEnumerable<Span> Patterns => Walk(Meter.PatternDuration);
 
+    /// <summary>The bar a position is in, a hair early counting as the bar it is at, a short last one cut at its end.</summary>
+    public Span BarAt(double position) => Stretch(BarOf(position), Meter.BarDuration);
+
+    /// <summary>The phrase a position is in, a hair early counting as the phrase it is at, the last cut at its end.</summary>
+    public Span PhraseAt(double position) => Stretch(PhraseOf(position), Meter.PhraseDuration);
+
+    /// <summary>The play of its pattern a position is in, a hair early counting as the play it is at, the last cut at its end.</summary>
+    public Span PatternAt(double position) => Stretch(PatternOf(position), Meter.PatternDuration);
+
     private IEnumerable<Span> Walk(double length)
     {
         for (var index = 0; Start + index * length < End - 1e-9; index++)
-            yield return new Span(index, Start + index * length, Math.Min(Start + (index + 1) * length, End));
+            yield return Stretch(index, length);
     }
+
+    private Span Stretch(int index, double length) => new(index, Start + index * length, Math.Min(Start + (index + 1) * length, End));
 }
 
 /// <summary>How a song ends: the ending's kind, where it starts, how long it is, and its final chord's length.</summary>

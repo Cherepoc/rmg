@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
 
@@ -342,4 +343,8 @@ internal static class FormLayers
 
     /// <summary>How the tempo slows over the bar before the ending, in as many even steps over the bar whatever its meter, and stays for the ending.</summary>
     public static ImmutableArray<double> Ritardando { get; } = [0.96, 0.92, 0.88, 0.85];
+
+    /// <summary>The ritardando's steps over the bar before a line (<see cref="Ritardando" />).</summary>
+    public static IEnumerable<TimelineItem<double>> RitardandoSteps(double line, double bar) =>
+        Ritardando.Select((x, i) => x.ToTimelineItem(line - bar + i * bar / Ritardando.Length));
 }

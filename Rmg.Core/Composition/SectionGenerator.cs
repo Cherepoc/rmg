@@ -855,7 +855,7 @@ internal sealed class SectionGenerator
         // a guitar a calm section turns, played on the form's program, and a heavy one's parts turned by its louder appearances
         int? calm = form.Kind == SectionFormKind.Calm && form.Programs.TryGetValue(trackNumber, out var turned) ? turned : null;
         if (calm is { } calmProgram)
-            sectionTrackLayer.Add(CompositionStateKinds.Program, calmProgram + 1);
+            sectionTrackLayer.Add(CompositionStateKinds.Program, InstrumentsOverTime.Stated(calmProgram));
         // the chords broken now and then, each part that plays them from a sequence of its own, by the section's chords facet
         if (_tracks.Definitions[trackNumber].Role.PlaysChords())
         {
@@ -1036,6 +1036,9 @@ internal sealed record GeneratedSection(
     /// <summary>The phrase the drums come in at, a build bringing them in late; 0 where they play from the start.</summary>
     public int DrumsFrom => PhraseSilent.Select((parts, phrase) => parts.Contains(TrackRole.Drum) ? phrase + 1 : 0).DefaultIfEmpty(0).Max();
 
+    /// <summary>Its phrases from its start, the last cut at its end, as the map walks a placed section's; it is not placed yet, so it has no place of its own.</summary>
+    private IEnumerable<Span> Phrases => new SectionSpan(-1, 0, Timeline.Duration, Meter, 0).Phrases;
+
     /// <summary>The parts each phrase of the appearance leaves out, over those it rests throughout (<see cref="Composition.Texture" />).</summary>
     public ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent { get; init; } = [];
 
@@ -1152,9 +1155,8 @@ internal sealed record GeneratedSection(
         }
 
         // and a phrase's silent parts play nothing in it
-        foreach (var (parts, phrase) in PhraseSilent.Select((x, i) => (x, i)).Where(x => !x.x.IsEmpty))
+        foreach (var ((_, from, to), parts) in Phrases.Zip(PhraseSilent).Where(x => !x.Second.IsEmpty))
         {
-            var (from, to) = (phrase * Meter.PhraseDuration, (phrase + 1) * Meter.PhraseDuration);
             timeline = timeline.MapTrackEvents(Timeline.TrackTimelineMap.Keys.Where(x => parts.Contains(Roles[x])).ToDictionary(
                 x => x,
                 _ => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes => notes.RemoveSpan(from, to))
@@ -1164,11 +1166,9 @@ internal sealed record GeneratedSection(
         // and a pitched part left alone in a phrase, every other part playing no note there, resting, silent or with none
         // of its own, the drums too, played at a leading part's level, as a mix rides up the one part left, a pad's bed
         // heard as the melody would be
-        var phrases = (int)Math.Ceiling(Timeline.Duration / Meter.PhraseDuration - 1e-9);
-        for (var phrase = 0; phrase < phrases; phrase++)
+        foreach (var (_, from, to) in Phrases)
         {
-            var (from, to) = (phrase * Meter.PhraseDuration, Math.Min((phrase + 1) * Meter.PhraseDuration, Timeline.Duration));
-            TrackRole[] sounding = [..timeline.TrackTimelineMap.Where(x => x.Value.EventTimeline.Any(n => n.Position >= from - 1e-9 && n.Position < to - 1e-9)).Select(x => Roles[x.Key]).Distinct()];
+            TrackRole[] sounding = [..timeline.TrackTimelineMap.Where(x => x.Value.EventTimeline.Any(n => n.IsWithin(from, to))).Select(x => Roles[x.Key]).Distinct()];
             if (sounding is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone, Genre) <= 0)
                 continue;
             var lift = StateTimelineMap.Create(Timeline.Duration, [StateTimeline.Create(Timeline.Duration, StateKinds.Velocity,
@@ -1184,7 +1184,7 @@ internal sealed record GeneratedSection(
             timeline = TrackEventStateTimelineMap.Create(timeline.Duration, timeline.TrackTimelineMap.Select(x => Form.Programs.TryGetValue(x.Key, out var program)
                 ? new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key, EventStateTimelineMap<StateMap>.Create(x.Value.Duration, x.Value.EventTimeline,
                     x.Value.StateTimelineMap.Except([CompositionStateKinds.Arpeggio]).MergeStateMap(StateMap.FromStates([
-                        CompositionStateKinds.Program.CreateState(program + 1),
+                        CompositionStateKinds.Program.CreateState(InstrumentsOverTime.Stated(program)),
                         CompositionStateKinds.Arpeggio.CreateState(new LayerValue<int>(StateDepths.Section, (int)ArpeggioPattern.None))
                     ]))))
                 : x), timeline.CommonStateTimelineMap);

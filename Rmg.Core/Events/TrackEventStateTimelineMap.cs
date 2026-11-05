@@ -38,7 +38,7 @@ public sealed class TrackEventStateTimelineMap<T> : ITimelineLike<TrackEventStat
 
         var duration = timelineArray.Max(x => x.Duration);
         var mergedCommonStateTimelineMap =
-            StateTimelineMap.Merge(timelineArray.Select(x => x.CommonStateTimelineMap.Trim(duration)));
+            StateTimelineMap.Merge(timelineArray.Select(x => x.CommonStateTimelineMap));
         return Create(
             duration,
             timelineArray.SelectMany(x => x.TrackTimelineMap),
@@ -143,7 +143,7 @@ public sealed class TrackEventStateTimelineMap<T> : ITimelineLike<TrackEventStat
         if (stateTimelineMap.IsDefault)
             return this;
 
-        return Create(Duration, TrackTimelineMap, StateTimelineMap.Merge([CommonStateTimelineMap.Trim(Duration), stateTimelineMap.Trim(Duration)]));
+        return Create(Duration, TrackTimelineMap, StateTimelineMap.Merge([CommonStateTimelineMap, stateTimelineMap]));
     }
 }
 

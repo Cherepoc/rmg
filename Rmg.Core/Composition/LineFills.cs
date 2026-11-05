@@ -154,7 +154,7 @@ internal static class LineFills
             var maxRank = Profile(definition.Role).StrongestWeakRank + 1;
             var velocity = before.Value.GetStateValue(StateKinds.Velocity)
                            + VelocityLayers.Note * BeatAccent.GetShift(Math.Min(rank, maxRank), maxRank, maxRank, definition.StateMap.GetStateValue(CompositionStateKinds.NoteDynamics));
-            var state = before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed])
+            var state = before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape])
                 .With(CompositionStateKinds.BeatRank, maxRank)
                 .With(StateKinds.Velocity, velocity)
                 .With(CompositionStateKinds.NoteKey, Seeds.Key(before.Value.GetStateValue(CompositionStateKinds.NoteKey), index + 1))

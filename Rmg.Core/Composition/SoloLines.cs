@@ -358,7 +358,7 @@ internal static class SoloLines
 
         // on a pulse of its bar, the meter's beats, a dotted quarter's in 6/8 and an odd meter's groups, the bars the
         // section's, as an answer's gap may start on a half beat
-        bool OnPulse(double position) => position - section.Bar(section.BarOf(position)).Start is var beat && section.Meter.Pulses.Any(x => Math.Abs(beat - x) < 1e-6);
+        bool OnPulse(double position) => position - section.BarAt(position).Start is var beat && section.Meter.Pulses.Any(x => Math.Abs(beat - x) < 1e-6);
 
         // a note of the line at its place, as a line's note: the step above the chord there nearest it, on the scale there,
         // its key by its place
@@ -369,7 +369,7 @@ internal static class SoloLines
             // in octaves as the soloist plays them, not as the melody it takes over did; a note of its own, its beat by its
             // place in its bar, the strongest on a pulse of it, the bars counted from the section's start, the weakest
             // elsewhere, its own key from that note's and its place
-            var state = sung.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed, CompositionStateKinds.Octave,
+            var state = sung.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape, CompositionStateKinds.Octave,
                     CompositionStateKinds.LineVoices, CompositionStateKinds.LinePlanes])
                 .With(CompositionStateKinds.Octave, octave && soloist.Octaves ? 1 : 0)
                 .With(CompositionStateKinds.BeatRank, OnPulse(position) ? 0 : DyadicRankDistribution.MaxRank)
@@ -409,7 +409,7 @@ internal static class SoloLines
         // whether a motif restated is displaced, from a sequence of its own after the plan's pickups
         var displacing = new GenerationContext(pickups.GenerateSeed());
         // a riff where the band gives it onsets enough, a lick where it holds, as the plan then has it
-        double[] OnsetsIn(double start, double end) => [..groove.Where(x => x >= start - 1e-9 && x < end - 1e-9).Distinct().Order()];
+        double[] OnsetsIn(double start, double end) => [..groove.Where(x => Span.Within(x, start, end)).Distinct().Order()];
         plan = [..plan.Select(x => x.Gesture == SoloGesture.Rhythm && OnsetsIn(x.Start, x.End).Length < RhythmOnsets ? x with { Gesture = SoloGesture.Lick } : x)];
         // the phrase of the solo's most intense moment, its climax
         var climax = plan.Length > 0 ? plan.MaxBy(x => x.Intensity)!.Phrase : -1;
@@ -721,7 +721,7 @@ internal static class SoloLines
     /// <summary>The last half beat at or before a position, counted from its own bar's start, a section's bar, as an odd meter's bar ends on a 16th.</summary>
     internal static double HalfBeatAtOrBefore(double position, SectionSpan section)
     {
-        var start = section.Bar(section.BarOf(position)).Start;
+        var start = section.BarAt(position).Start;
         return start + Math.Floor(2 * (position - start) + 1e-9) / 2;
     }
 

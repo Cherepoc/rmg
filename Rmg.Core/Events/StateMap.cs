@@ -174,6 +174,9 @@ public sealed class StateMap
         return Filter(x => Array.IndexOf(kinds, x.Kind) < 0);
     }
 
+    /// <summary>The map on another's chord shape (<see cref="StateKinds.ChordShape" />), in place of its own.</summary>
+    public StateMap OnShapeOf(StateMap other) => Except(StateKinds.ChordShape).MergeWith(other.Subset(StateKinds.ChordShape));
+
     /// <summary>
     ///     The map with the kind's state set to the value, in place of any it had: as <see cref="FromStates" /> of the
     ///     one state merged into the map without the kind, in one pass, the map's array copied once.

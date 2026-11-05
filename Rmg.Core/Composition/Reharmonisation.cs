@@ -72,7 +72,7 @@ internal static class Reharmonisation
         var kept = leading.Concat(changes.Where((x, i) => Own(x) || i > 0 && Own(changes[i - 1]))).ToHashSet();
         // and the last section's last chord where the song ends on a cadenza, which the band holds as it was written
         // (SongFormGenerator.CreateCadenza), so that it holds the chord it played
-        if (map.Ending.Kind == EndingKind.Cadenza && last >= 0 && changes.Where(x => x >= sections[last].Start - 1e-9 && x < sections[last].End - 1e-9).ToArray() is { Length: > 0 } inLast)
+        if (map.Ending.Kind == EndingKind.Cadenza && last >= 0 && changes.Where(sections[last].IsWithin).ToArray() is { Length: > 0 } inLast)
             kept.Add(inLast[^1]);
         var substituted = new List<(double At, double Next, int Step, StepAlterations? Scale)>();
         var weights = ByConvention.Weigh(Kinds, unconventionality, genre.Pool<ReharmonisationKind>(GenreChoices.ReharmonisedChords));
@@ -89,7 +89,7 @@ internal static class Reharmonisation
             var drawn = new Dictionary<double, (int Step, ReharmonisationKind Kind)?>();
             double PlaceOf(double at) => Math.Round(map.PlaceOf(at).PatternBeat, 6);
             foreach (var span in passes)
-            foreach (var at in changes.Where(x => x >= span.Start - 1e-9 && x < span.End - 1e-9))
+            foreach (var at in changes.Where(span.IsWithin))
             {
                 var place = PlaceOf(at);
                 if (drawn.ContainsKey(place))
@@ -107,7 +107,7 @@ internal static class Reharmonisation
             for (var p = 0; p < passes.Length; p++)
             {
                 var span = passes[p];
-                var inSpan = changes.Where(x => x >= span.Start - 1e-9 && x < span.End - 1e-9).ToArray();
+                var inSpan = changes.Where(span.IsWithin).ToArray();
                 for (var i = 0; i < inSpan.Length; i++)
                 {
                     var next = i + 1 < inSpan.Length ? inSpan[i + 1] : span.End;
@@ -188,7 +188,7 @@ internal static class Reharmonisation
             bool Fits(int i) => under[i].Classes.Count == 0 || under[i].Classes.Contains(pitches[i].Mod(12)) || !under[i].Classes.Any(x => (x - pitches[i]).Mod(12) is 1 or 11);
             kept =
             [
-                ..plan.Substitutes.Where(x => !lines.Any(at => at >= x.At - 1e-9 && at < x.Next - 1e-9)
+                ..plan.Substitutes.Where(x => !lines.Any(at => Span.Within(at, x.At, x.Next))
                                               && Enumerable.Range(0, placed.Length).All(i => placed[i].Position < x.At - 1e-9 || placed[i].Position >= x.Next - 1e-9 || !IsStrong(placed[i]) || Fits(i)))
             ];
         }
@@ -199,7 +199,7 @@ internal static class Reharmonisation
             return song;
         var reharmonised = song.MergeStateTimelineMap(RootsOf([..kept], common.Duration));
         var over = LinePlacement.GetNotes(track, melody.Value, reharmonised.CommonStateTimelineMap);
-        bool IsOver(double position) => kept.Any(x => position >= x.At - 1e-9 && position < x.Next - 1e-9);
+        bool IsOver(double position) => kept.Any(x => Span.Within(position, x.At, x.Next));
         var notes = placed.Select((x, i) =>
         {
             if (!IsOver(x.Position))

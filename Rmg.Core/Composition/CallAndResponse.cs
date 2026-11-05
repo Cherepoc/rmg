@@ -70,14 +70,14 @@ internal static class CallAndResponse
             .ToDictionary(x => Math.Round(x.Position, 6), x => halves.First(h => x.IsWithin(h.Start, h.Half)).Half - x.Position);
         TimelineItem<StateMap> Held(TimelineItem<StateMap> note) =>
             held.TryGetValue(Math.Round(note.Position, 6), out var length) ? note.Value.With(StateKinds.HeldDuration, length).ToTimelineItem(note.Position) : note;
-        Rest(TrackRole.Melody, at => halves.Any(h => at >= h.Half - 1e-9 && at < h.End - 1e-9), notes => EventTimeline.Create(notes.Duration, notes
+        Rest(TrackRole.Melody, at => halves.Any(h => Span.Within(at, h.Half, h.End)), notes => EventTimeline.Create(notes.Duration, notes
             .Where(x => x.Value.GetStateValue(CompositionStateKinds.Walk) != 0 || !halves.Any(h => x.IsWithin(h.Half, h.End)))
             .Select(x => IsOwn(x) ? Held(x) : x)));
         foreach (var target in LineDoubling.Pairs.Where(x => x.Source == TrackRole.Melody && song.Playing.Values.Contains(x.Target)).Select(x => song.Track(x.Target).Key))
             Edit(target, notes => EventTimeline.Create(notes.Duration, notes.Select(x => IsOwn(x) ? x : Held(x))));
         // the answer, its second half, the answering part resting in the first
         foreach (var answering in halves.Select(x => x.Answerer!.Value).Distinct())
-            Rest(song.Tracks.Definitions[answering].Role, at => halves.Any(h => h.Answerer == answering && at >= h.Start - 1e-9 && at < h.Half - 1e-9));
+            Rest(song.Tracks.Definitions[answering].Role, at => halves.Any(h => h.Answerer == answering && Span.Within(at, h.Start, h.Half)));
         // the halves handed on, which the stages after keep out of: stop time out of the answer, the solo part's answers too
         ImmutableArray<HeldSpan> calls = [..halves.SelectMany(x => new[] { new HeldSpan(Hold.Call, x.Start, x.Half, melodyTrack), new HeldSpan(Hold.Answer, x.Half, x.End, x.Answerer) })];
         return draft with { Timeline = draft.Timeline.MapTrackEvents(edits), Held = [..draft.Held, ..calls] };

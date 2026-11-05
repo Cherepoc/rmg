@@ -97,8 +97,8 @@ internal static class StopTime
     /// </summary>
     internal static (double Start, double End, double BarDuration)[] SoloHits(SongDecisions song) => song.StopTimeSkipped ? [] :
     [
-        ..song.Solos.Where(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 }).Select(x => (Span: song.Form.Map.Sections[x.Key], x.Value.HitEvery))
-            .Select(x => (x.Span.Start, x.Span.End, x.Span.Meter.BarDuration * x.HitEvery))
+        ..song.Solos.Where(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 }).Select(x => (Span: song.Form.Map.Sections[x.Key], Plan: x.Value))
+            .Select(x => (x.Span.Start, x.Span.End, x.Plan.HitStep(x.Span)))
     ];
 
     /// <summary>
@@ -175,7 +175,7 @@ internal static class StopTime
         var hitStarts = hitBars.Select(x => Math.Round(x.Start, 6)).ToHashSet();
         // the bar's hits up to its end, a short bar's (ShortBars) before the next section's first beat
         double[] HitsOf(double at, double end) => hitStarts.Contains(Math.Round(at, 6))
-            ? [..kicks.SelectMany(k => notes[k]).Where(x => x.Position >= at - 1e-9 && x.Position < end - 1e-9).Select(x => x.Position).Distinct().Order()]
+            ? [..kicks.SelectMany(k => notes[k]).Where(x => x.IsWithin(at, end)).Select(x => x.Position).Distinct().Order()]
             : [at];
         var lines = notes.Where(x => song.Tracks.Definitions[x.Key].Role.Sings()).SelectMany(x => x.Value).ToArray();
         var times = song.Tracks.DrumsOf(DrumRole.Time).Where(notes.ContainsKey).ToHashSet();
@@ -217,7 +217,7 @@ internal static class StopTime
         (bool In, double At, double[] Hits, bool OnAHit) Place(double position, int track)
         {
             foreach (var (start, end, bar) in phrases)
-                if (position >= start - 1e-9 && position < end - 1e-9)
+                if (Span.Within(position, start, end))
                 {
                     var at = start + Math.Floor((position - start + 1e-6) / bar) * bar;
                     var carrier = carriers[Math.Round(at, 6)];
@@ -232,10 +232,9 @@ internal static class StopTime
 
         // the drums' fills out of it, from a fill's start to its line, which go on as a drummer fills into the next
         // section, a drum never heard otherwise landing there, and the bass walking with them in a phrase's last half bar
-        var fills = draft.FillSpans
-            // and the last half bar of every phrase, the drums leading the band back in, with the fill its line draws there
-            .Concat(phrases.Select(x => (From: x.End - song.Form.Map.BarBefore(x.End) / 2, To: x.End))).ToArray();
-        bool InAFill(double position) => fills.Any(x => position >= x.From - 1e-9 && position < x.To - 1e-9);
+        // and the last half bar of every phrase, the drums leading the band back in, with the fill its line draws there
+        var lastHalves = phrases.Select(x => (From: x.End - song.Form.Map.BarBefore(x.End) / 2, To: x.End)).ToArray();
+        bool InAFill(double position) => holds.At(Hold.Fill, position) || lastHalves.Any(x => Span.Within(position, x.From, x.To));
 
         // where the chords change, which a hit strikes the chord of
         var chordChanges = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
@@ -252,9 +251,9 @@ internal static class StopTime
             var walks = role == TrackRole.Bass
                 ? timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk) > 0).Select(x => (From: x.Position, To: x.Position + x.Value.Duration)).ToArray()
                 : [];
-            bool InAHitBar(double position) => hitBars.Any(b => position >= b.Start - 1e-9 && position < b.End - 1e-9);
+            bool InAHitBar(double position) => hitBars.Any(b => Span.Within(position, b.Start, b.End));
             bool Fills(double position) => role == TrackRole.Drum && InAFill(position)
-                                           || role == TrackRole.Bass && (InAHitBar(position) ? walks.Any(x => position >= x.From - 1e-9 && position < x.To - 1e-9) : InAFill(position));
+                                           || role == TrackRole.Bass && (InAHitBar(position) ? walks.Any(x => Span.Within(position, x.From, x.To)) : InAFill(position));
             // a pitched part's every hit in a bar of ensemble hits, the note it sounds there, or its last before, struck, of the
             // chord there, never one the chord changed since, as loud as the song is there
             var struck = role == TrackRole.Drum ? [] : hitBars.SelectMany(b => HitsOf(b.Start, b.End).Where(at => Place(at, track).In && !Fills(at))

@@ -54,7 +54,7 @@ internal sealed record SongDecisions(
     ///     rise times the coupling of the section it lifts from, over the cues' threshold (<see cref="LiftCues.Threshold" />).
     /// </summary>
     public bool LiftsInto(int index) =>
-        index + 1 < Energies.Count && (Energies[index + 1] - Energies[index]) * SectionOf(Form.Map.Sections[index].SectionId).Rhythm.Coupling > LiftCues.Threshold;
+        index + 1 < Energies.Count && LiftCues.Lifts(LiftCues.Lift(Energies[index], Energies[index + 1], SectionOf(Form.Map.Sections[index].SectionId).Rhythm.Coupling));
 
     /// <summary>
     ///     Where the song plays in stop time, its phrases' start, end and bar, as drawn, decided once for the stages before

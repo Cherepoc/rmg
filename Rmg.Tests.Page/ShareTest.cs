@@ -7,11 +7,9 @@ public sealed class ShareTest(Site site)
     [Test]
     public async Task OnADesktop_Share_CopiesTheLink_EvenWhereTheBrowserOffersAShareSheetWithNothingBehindIt()
     {
-        await using var page = await SongPage.Open(site);
-        await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
         // as a browser on Linux has it: a share sheet that fails as if it were closed
-        await page.Page.AddInitScriptAsync("navigator.share = () => Promise.reject(new DOMException('no share sheet', 'AbortError'));");
-        await page.Page.ReloadAsync();
+        await using var page = await SongPage.Open(site, script: "navigator.share = () => Promise.reject(new DOMException('no share sheet', 'AbortError'));");
+        await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
         await page.FirstSong();
 
         await page.Page.Locator("#share").ClickAsync();

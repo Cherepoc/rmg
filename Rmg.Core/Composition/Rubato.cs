@@ -46,13 +46,10 @@ internal static class Rubato
         }
 
         // a section's last bar broadening into the next, a return's or any's, each appearance from a sequence of its own
-        var heard = new HashSet<int>();
-        for (var i = 0; i < map.Sections.Length; i++)
+        for (var i = 1; i < map.Sections.Length; i++)
         {
             var span = map.Sections[i];
-            var returns = !heard.Add(span.SectionId);
-            if (i == 0)
-                continue;
+            var returns = map.TimesBefore(i) > 0;
             var breathes = appearance(i).TestProbability((returns ? ReturnChance : ChangeChance).At(facet(i), genre.Chance(GenreChoices.Rubato, returns ? "returns" : "changes")));
             if (breathes)
                 Broaden(span.Start, map.BarBefore(span.Start));
@@ -67,8 +64,7 @@ internal static class Rubato
         // the ritardando's steps over the bar before a line, and the tempo again at it
         void Broaden(double line, double bar)
         {
-            var steps = FormLayers.Ritardando;
-            items.AddRange(steps.Select((x, k) => x.ToTimelineItem(line - bar + k * bar / steps.Length)));
+            items.AddRange(FormLayers.RitardandoSteps(line, bar));
             items.Add(1.0.ToTimelineItem(line));
         }
 

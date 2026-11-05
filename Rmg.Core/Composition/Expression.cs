@@ -237,7 +237,7 @@ internal static class Expression
     /// <summary>Whether a note is the longest of its bar, a held one among the part's, which a pinch takes.</summary>
     private static bool LongestOfBar(EventTimeline<RealizedNote> notes, int index, SectionSpan span)
     {
-        var (start, end) = span.Bar(span.BarOf(notes[index].Position));
+        var (_, start, end) = span.BarAt(notes[index].Position);
         return notes.Where(x => x.IsWithin(start, end)).All(x => x.Value.Duration <= notes[index].Value.Duration + 1e-9);
     }
 
@@ -1099,7 +1099,7 @@ internal static class Expression
                                 ? state.With(CompositionStateKinds.Bend, (int)BendKind.BendAndRelease).With(CompositionStateKinds.BendDepth, ScaleDistance(note.Value, 1))
                                     .With(CompositionStateKinds.BendRise, (int)Math.Round(1000 * PartRise))
                                 : state.With(CompositionStateKinds.Bend, (int)BendKind.None).With(CompositionStateKinds.BendDepth, 0).With(CompositionStateKinds.BendRise, 0);
-                            state = state.With(CompositionStateKinds.Program, GuitarHarmonics + 1);
+                            state = state.With(CompositionStateKinds.Program, InstrumentsOverTime.Stated(GuitarHarmonics));
                         }
                     }
 

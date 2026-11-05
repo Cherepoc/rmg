@@ -44,7 +44,6 @@ import {
     MIDDLE_STEP,
     parseSettings,
     PARTS,
-    PLAYS,
     readLinkedSeed,
     readSeed,
     toStep,
@@ -1279,7 +1278,10 @@ restoreHistory();
 function restoreHistory() {
     // a song whose settings are of no format the page reads any more is let go of, rather than played with none
     const entries = recallHistory()
-        .filter((entry) => readSeed(entry.split(":")[0]) !== null && parseSettings(entry.split(":")[1]) !== null)
+        .filter((entry) => {
+            const { seed, entrySettings } = readEntry(entry);
+            return seed !== null && entrySettings !== null;
+        })
         .slice(0, SONGS_KEPT);
     elements.history.append(...entries.map(createHistoryItem));
     elements.clearHistory.disabled = elements.history.children.length === 0;
@@ -1458,10 +1460,13 @@ function playNext(origin = "next") {
 elements.previous.addEventListener("click", () => playPrevious());
 elements.next.addEventListener("click", () => playNext());
 
-/** A song of the list, as its entry keeps it: its seed, the settings it was asked for with, and its genre's key, if it has one. */
+/**
+ *     A song of the list, as its entry keeps it: its seed, the settings it was asked for with, and its genre's key, if it
+ *     has one; a seed or settings the page cannot read null, which the list lets go of (restoreHistory).
+ */
 function readEntry(entry) {
     const [seedText, settingsText, genreKey] = entry.split(":");
-    return { seedText, seed: readSeed(seedText), entrySettings: parseSettings(settingsText) ?? defaultSettings(), genreKey: genreKey ?? null };
+    return { seedText, seed: readSeed(seedText), entrySettings: parseSettings(settingsText), genreKey: genreKey ?? null };
 }
 
 /**
@@ -1843,6 +1848,16 @@ let genreAbout = null;
 let genreManage = null;
 let genreChoices = null;
 
+/**
+ *     How a genre file is read and written, the editor's and the window's alike: whether the server knows a choice and an
+ *     option of it, a choice by its name, and a genre as a file writes it, its choices in families, in the server's order.
+ */
+const genreFiles = {
+    knows: knowsChoice,
+    choiceOf: (name) => genreChoices.find((x) => x.name === name),
+    asFile: (genre) => ({ ...genre, choices: nestedChoices(genre.choices, genreChoices.map((x) => x.name)) }),
+};
+
 /** The editor of a genre of one's own (genre-editor.js), its draft played, kept here or let go of. */
 const genreEditor = createGenreEditor({
     onPlay: (genre) => genre !== null && useGenre(genre),
@@ -1861,6 +1876,7 @@ const genreEditor = createGenreEditor({
     isOwn: (name) => recallGenres().some((x) => sameName(x.name, name)),
     // every genre of a list kept, each under its name or the first number free after it; how many, in words
     onKeepAll: keepAllGenres,
+    ...genreFiles,
 });
 document.body.append(genreEditor.element);
 
@@ -1894,9 +1910,7 @@ const genreManager = createGenreManager({
         showGenre();
     },
     onKeepAll: keepAllGenres,
-    knows: knowsChoice,
-    choiceOf: (name) => genreChoices.find((x) => x.name === name),
-    asFile: (genre) => ({ ...genre, choices: nestedChoices(genre.choices, genreChoices.map((x) => x.name)) }),
+    ...genreFiles,
 });
 document.body.append(genreManager.element);
 

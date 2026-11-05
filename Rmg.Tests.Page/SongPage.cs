@@ -277,9 +277,11 @@ public sealed class SongPage : IAsyncDisposable
     }
 
     /// <summary>The editor, opened from the window of every genre by a button of a genre's line in a group, such as Duplicate of the preset Rock.</summary>
-    public async Task<ILocator> FromManager(string group, string genre, string action)
+    public async Task<ILocator> FromManager(string group, string genre, string action) => await FromManager(await Manager(), group, genre, action);
+
+    /// <summary>The editor, opened from the window of every genre, open already, by a button of a genre's line in a group.</summary>
+    public async Task<ILocator> FromManager(ILocator manager, string group, string genre, string action)
     {
-        var manager = await Manager();
         var line = manager.Locator($"ul[aria-label=\"{group}\"] li").Filter(new() { Has = Page.Locator(".genre-line-name", new() { HasTextRegex = new System.Text.RegularExpressions.Regex($"^{System.Text.RegularExpressions.Regex.Escape(genre)}$") }) });
         await line.GetByRole(AriaRole.Button, new() { Name = action, Exact = true }).ClickAsync();
         return await Editor();

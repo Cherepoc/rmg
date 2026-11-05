@@ -454,10 +454,8 @@ public sealed class DrumSoloTest
         {
             trades++;
             var span = song.Map.Sections[index];
-            var turn = SoloPlan.TurnOf(span);
-            for (var at = span.Start; at < span.End - 1e-9; at += turn)
+            foreach (var (at, end) in SoloPlan.Turns(span))
             {
-                var end = Math.Min(span.End, at + turn);
                 var pitched = song.Song.Notes!.Where(x => !song.IsDrum(x.Key)).Sum(x => x.Value.Count(n => n.Position >= at - 1e-9 && n.Position < end - 1e-9));
                 if (solo.TurnAt(span, at) == solo.Soloists.IndexOf(TrackRole.Drum))
                 {
@@ -512,9 +510,11 @@ public sealed class DrumSoloTest
     [Explicit]
     public async Task Report()
     {
-        var solos = Songs.SelectMany(song => DrumSolos(song).Select(x => (Song: song, x.Span, x.Plan, x.Feet, x.Solo))).ToArray();
+        // the songs made once, each its drum setup, whether it plays the drums, and its drum solos
+        var songs = Songs.Select(song => (song.Song.Draws!.DrumSetup, song.PlaysDrums, Solos: DrumSolos(song).Select(x => (Song: song, x.Span, x.Plan, x.Feet, x.Solo)).ToArray())).ToArray();
+        var solos = songs.SelectMany(x => x.Solos).ToArray();
         var segments = solos.SelectMany(x => x.Plan).ToArray();
-        Console.WriteLine($"  {solos.Length} drum solos of {Songs.Count()} songs, {segments.Length} segments: " +
+        Console.WriteLine($"  {solos.Length} drum solos of {songs.Length} songs, {segments.Length} segments: " +
                           string.Join(", ", segments.GroupBy(x => x.Gesture).OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Count() / (double)segments.Length:P0}")));
         var runs = segments.Where(x => x.Gesture is SoloGesture.Run or SoloGesture.Lick).ToArray();
         Console.WriteLine($"  runs and licks: shapes {string.Join(", ", runs.GroupBy(x => x.Shape).Select(x => $"{x.Key} {x.Count() / (double)runs.Length:P0}"))}; " +
@@ -535,7 +535,7 @@ public sealed class DrumSoloTest
         var pausing = solos.Select((x, i) => x.Plan.Any(p => p.Gesture == SoloGesture.Pause && kicks[i].Any(h => h.Position >= p.Start - 1e-9 && h.Position < p.End - 1e-9))).ToArray();
         // by the song's drum setup: how many solos, and the drums playing in them
         foreach (var setup in solos.GroupBy(x => x.Song.Song.Draws!.DrumSetup).OrderBy(x => x.Key))
-            Console.WriteLine($"  {setup.Key}: {setup.Count()} solos of {Songs.Count(x => x.Song.Draws!.DrumSetup == setup.Key && x.PlaysDrums)} songs; drums " +
+            Console.WriteLine($"  {setup.Key}: {setup.Count()} solos of {songs.Count(x => x.DrumSetup == setup.Key && x.PlaysDrums)} songs; drums " +
                               string.Join(", ", setup.SelectMany(x => x.Song.Song.Notes!.Where(n => x.Song.IsDrum(n.Key) && n.Value.Any(h => h.Position >= x.Span.Start && h.Position < x.Plan[^1].End)).Select(n => DrumGroups.GetDrum(n.Key).Name))
                                   .GroupBy(x => x).OrderByDescending(x => x.Count()).Take(10).Select(x => $"{x.Key} {x.Count()}")));
         Console.WriteLine($"  the kick {kicks.Select((x, i) => x.Length / bars[i]).Average():F2} hits a bar, velocity {kicks.SelectMany(x => x).Select(x => Rmg.Core.Rendering.Render.ToMidiVelocity(x.Value.Velocity)).DefaultIfEmpty().Average():F2}; " +

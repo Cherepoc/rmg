@@ -45,7 +45,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
     public bool Strikes(TrackEventStateTimelineMap<StateMap> song, int track, double position) =>
         _hits.GetValueOrDefault(track)?.Any(x => Math.Abs(x.Position - position) < Epsilon) == true
         || song.TrackTimelineMap.TryGetValue(track, out var timeline) && timeline.EventTimeline.Any(x => Math.Abs(x.Position - position) < Epsilon)
-                                                                   && !(_cleared.GetValueOrDefault(track)?.Any(x => position >= x.From && position < x.To) ?? false);
+                                                                   && !(_cleared.GetValueOrDefault(track)?.Any(x => Span.Within(position, x.From, x.To)) ?? false);
 
     /// <summary>Makes a track's notes end by a position, its last one before it held until there, as the band stops.</summary>
     private void Cut(int track, double position)

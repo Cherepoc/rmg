@@ -393,7 +393,7 @@ internal sealed class SongFormGenerator
             TrackRole[] parts = [.._roles.Values.Select(x => x.Source()).Where(x => x != TrackRole.Drum && Heard(x)).Distinct().OrderBy(x => new GenerationContext(Seeds.Derive(order, (long)x)).GenerateDouble())];
             var leaving = Heard(TrackRole.Drum) ? parts.Length : Math.Max(0, parts.Length - 1);
             // on the bar lines of the appearances it covers, a short bar's among them
-            double[] barLines = [..map.Sections.Where(x => x.End > stripStart + 1e-9).SelectMany(x => Enumerable.Range(0, x.BarCount).Select(b => x.Bar(b).Start)).Where(x => x >= stripStart - 1e-9 && x < end - 1e-9)];
+            double[] barLines = [..map.Sections.Where(x => x.End > stripStart + 1e-9).SelectMany(x => Enumerable.Range(0, x.BarCount).Select(b => x.Bar(b).Start)).Where(x => Span.Within(x, stripStart, end))];
             for (var i = 0; i < leaving; i++)
             {
                 var exit = barLines[(i + 1) * barLines.Length / (leaving + 1)];
@@ -607,6 +607,17 @@ internal sealed class SongFormGenerator
     }
 
     /// <summary>
+    ///     The final chord's arpeggio: struck whole, a broken chord's too, as the band hits it together, and held as long by every
+    ///     part, in place of the hold its note had, a pad's to the next change or a phrase's last note's, which would add to it.
+    /// </summary>
+    private static readonly LayerValue<int> StruckWhole = new(StateDepths.Note, (int)ArpeggioPattern.None);
+
+    /// <summary>A part's notes in the sections before, the latest first: those of the last it played in, from its last.</summary>
+    /// <param name="before">The sections before, the latest first.</param>
+    private static IEnumerable<TimelineItem<StateMap>> NotesBefore(IEnumerable<GeneratedSection> before, int track) =>
+        before.SelectMany(section => section.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline) ? timeline.EventTimeline.Reverse() : []);
+
+    /// <summary>
     ///     The ending's bars: the home bar of the song's last section, every pitched track's first note of it moved to
     ///     the downbeat and held, or its first of the section if it rests in that bar, or its last before the section if
     ///     it rests in all of it, the melody's as its last note, on the root; the drums' state with no notes, for the
@@ -625,19 +636,15 @@ internal sealed class SongFormGenerator
     )
     {
         var homeBar = lastSection.Timeline.Trim(lastSection.Meter.BarDuration);
-        // the final chord struck whole, a broken chord's too, as the band hits it together, and held as long by every part,
-        // in place of the hold its note had, a pad's to the next change or a phrase's last note's, which would add to it
-        var final = StateMap.FromStates([CompositionStateKinds.Arpeggio.CreateState(new LayerValue<int>(StateDepths.Note, (int)ArpeggioPattern.None))]);
         // every track plays the home bar's chord as its earliest note has it, the downbeat's, whichever note it takes its
         // own state from; where no part plays in the home bar, the home chord as the song last played it, a section's
         // before, rather than the shapes the parts last played, a cadence's among them
-        IStateKind[] shapeKinds = [StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed];
         GeneratedSection[] before = [..earlierSections.Reverse()];
         var homeShape = new[] { lastSection }.Concat(before)
             .Select(section => section.Timeline.Trim(section.Meter.BarDuration).TrackTimelineMap
                 .Where(x => roles[x.Key] != TrackRole.Drum && x.Value.EventTimeline.Count > 0)
                 .OrderBy(x => x.Value.EventTimeline[0].Position)
-                .Select(x => x.Value.EventTimeline[0].Value.Subset(shapeKinds))
+                .Select(x => x.Value.EventTimeline[0].Value.Subset(StateKinds.ChordShape))
                 .FirstOrDefault())
             .FirstOrDefault(x => x is not null) ?? StateMap.Default;
         // every track the song plays, one the last section rests in on the state of the last section it played in
@@ -651,16 +658,13 @@ internal sealed class SongFormGenerator
                 // its last note of the sections before, over the home bar's root
                 var template = x.Value!.EventTimeline.Where(_ => homeBar.TrackTimelineMap.ContainsKey(x.Key))
                     .Concat(lastSection.Timeline.TrackTimelineMap.TryGetValue(x.Key, out var own) ? own.EventTimeline : [])
-                    .Concat(before.SelectMany(section =>
-                            section.Timeline.TrackTimelineMap.TryGetValue(x.Key, out var timeline) ? timeline.EventTimeline.Reverse() : []
-                        )
-                    );
+                    .Concat(NotesBefore(before, x.Key));
                 var notes = roles[x.Key] == TrackRole.Drum
                     ? []
                     : template.Take(1)
                         // on the home chord itself
-                        .Select(note => note.Value.Except(shapeKinds).MergeWith(homeShape)
-                            .MergeWith(final)
+                        .Select(note => note.Value.OnShapeOf(homeShape)
+                            .With(CompositionStateKinds.Arpeggio, StruckWhole)
                             .With(StateKinds.HeldDuration, length)
                             .ToTimelineItem(0)
                         )
@@ -700,10 +704,9 @@ internal sealed class SongFormGenerator
         var common = timeline.CommonStateTimelineMap.GetEffectiveStateMapAt(lastChord).ToStateTimelineMap(length);
         // the held chord's shape, as the parts that hold it play it from the last change, which the melody's run takes, its
         // last note perhaps over the chord before or a section's before; its own where none plays it
-        IStateKind[] shapeKinds = [StateKinds.ChordNotePitchOffsets, StateKinds.ChordVoicingFixed];
         var shape = timeline.TrackTimelineMap.Where(x => roles[x.Key] is not (TrackRole.Drum or TrackRole.Melody))
             .SelectMany(x => x.Value.EventTimeline.Where(n => n.Position >= lastChord - 1e-9)).OrderBy(x => x.Position)
-            .Select(x => x.Value.Subset(shapeKinds)).FirstOrDefault();
+            .Select(x => x.Value.Subset(StateKinds.ChordShape)).FirstOrDefault();
         // the 8ths of the hold, the pulses of its meter strong, the bars counted on from the hold's start, a dotted quarter's
         // in 6/8, the 8ths between them weak, as the melody's line ranks them
         var (weak, count) = (MelodyLayers.Line.StrongestWeakRank + 1, (int)Math.Round(length * 2));
@@ -719,7 +722,7 @@ internal sealed class SongFormGenerator
                 // the part's last note in the section, sounding at its end; none for a part that rests all of it, but the
                 // melody, which runs from its last note before it
                 var played = x.Value.EventTimeline.Concat(roles[x.Key] == TrackRole.Melody
-                    ? before.SelectMany(section => section.Timeline.TrackTimelineMap.TryGetValue(x.Key, out var timeline) ? timeline.EventTimeline.Reverse() : []).Take(1)
+                    ? NotesBefore(before, x.Key).Take(1)
                     : []).ToArray();
                 var last = played.Length > 0 ? (x.Value.EventTimeline.Count > 0 ? x.Value.EventTimeline[^1] : played[^1]) : default;
                 // where the melody aimed as it last played, its note's aim and its part's and the section's under it, which add
@@ -728,22 +731,22 @@ internal sealed class SongFormGenerator
                       + timeline.CommonStateTimelineMap.GetEffectiveStateMapAt(lastChord).GetStateValue(CompositionStateKinds.LineRegister);
                 IEnumerable<TimelineItem<StateMap>> notes = played.Length == 0 ? []
                     : roles[x.Key] == TrackRole.Melody
-                        ? Enumerable.Range(0, count).Select(i => (Seeds.Derive((ulong)last.Value.GetStateValue(CompositionStateKinds.NoteKey), i + 1), i)).Select(x => (shape is null ? last.Value : last.Value.Except(shapeKinds).MergeWith(shape))
+                        ? Enumerable.Range(0, count).Select(i => (shape is null ? last.Value : last.Value.OnShapeOf(shape))
                             .With(StateKinds.HeldDuration, 0)
-                            .With(CompositionStateKinds.BeatRank, OnPulse(x.i) ? 0 : weak)
+                            .With(CompositionStateKinds.BeatRank, OnPulse(i) ? 0 : weak)
                             .With(CompositionStateKinds.LineStep, 1)
                             // going on the way the line goes, a run sweeping until its range turns it
                             .With(CompositionStateKinds.LineTurn, 0.0)
-                            .With(CompositionStateKinds.LineRegister, last.Value.GetStateValue(CompositionStateKinds.LineRegister) + Arch(aimed, x.i))
-                            .With(CompositionStateKinds.NoteKey, (long)x.Item1)
+                            .With(CompositionStateKinds.LineRegister, last.Value.GetStateValue(CompositionStateKinds.LineRegister) + Arch(aimed, i))
+                            .With(CompositionStateKinds.NoteKey, Seeds.Key(last.Value.GetStateValue(CompositionStateKinds.NoteKey), i + 1))
                             .With(CompositionStateKinds.LineLanding, (int)ChordArrival.Free)
                             .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None)
                             .With(CompositionStateKinds.LinePickup, 0)
-                            .ToTimelineItem(x.i * 0.5))
+                            .ToTimelineItem(i * 0.5))
                         // every part's held note the held chord's shape, as the melody's run takes it, its last note perhaps
                         // struck over the chord before
-                        : [LandOnRoot((shape is null ? last.Value : last.Value.Except(shapeKinds).MergeWith(shape)).With(StateKinds.HeldDuration, length)
-                            .With(CompositionStateKinds.Arpeggio, new LayerValue<int>(StateDepths.Note, (int)ArpeggioPattern.None)).ToTimelineItem(0))];
+                        : [LandOnRoot((shape is null ? last.Value : last.Value.OnShapeOf(shape)).With(StateKinds.HeldDuration, length)
+                            .With(CompositionStateKinds.Arpeggio, StruckWhole).ToTimelineItem(0))];
                 // the part's own state as it plays at the last chord, held throughout
                 return new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key,
                     EventStateTimelineMap.Create(length, EventTimeline.Create(length, notes), x.Value.StateTimelineMap.GetEffectiveStateMapAt(lastChord).ToStateTimelineMap(length)));
@@ -803,13 +806,7 @@ internal sealed class SongFormGenerator
     /// <summary>The tempo slowing over the bar before the ending, in its steps over the bar whatever its meter, and staying slow to the end.</summary>
     private static StateTimelineMap CreateRitardando(double line, double end, double bar)
     {
-        var steps = FormLayers.Ritardando;
-        IStateTimeline ritardando = StateTimeline.Create(
-                end,
-                StateKinds.Tempo,
-                steps.Select((x, i) => x.ToTimelineItem(line - bar + i * bar / steps.Length))
-            )
-            .WithLayer("Ending");
+        IStateTimeline ritardando = StateTimeline.Create(end, StateKinds.Tempo, FormLayers.RitardandoSteps(line, bar)).WithLayer("Ending");
         return new[] { ritardando }.ToStateTimelineMap(end);
     }
 }

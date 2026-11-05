@@ -242,7 +242,7 @@ internal static class LineDoubling
                 // joins no earlier than it would, as into an intro that brings it in, and plays the line through the phrase it
                 // holds its last note over
                 var own = events[isTwin ? sourceTrack : targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End)).Select(x => x.Position).ToArray();
-                var (from, to) = (own.Min(), span.Phrases.ElementAt(span.PhraseOf(own.Max())).End);
+                var (from, to) = (own.Min(), span.PhraseAt(own.Max()).End);
                 // a counter-melody harmonising the melody in the melody's own sound now and then, as twin leads play, and in
                 // a block now and then, its notes stacking their chord's
                 var inTimbre = source == TrackRole.Melody && !isTwin && bars == 0 && timbres(index).TestProbability(TwinTimbreChance);
@@ -265,8 +265,8 @@ internal static class LineDoubling
                     .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
                 // nor its first note where its walk from the section before leads into it, the note the walk was aimed at
                 var walkedInto = events[targetTrack].EventTimeline.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0;
-                bool Doubles(double position) => position >= from - 1e-9 && position < to - 1e-9 && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
-                                                 && phrases.Any(p => position >= p.Start - 1e-9 && position < p.End - 1e-9);
+                bool Doubles(double position) => Span.Within(position, from, to) && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
+                                                 && phrases.Any(p => Span.Within(position, p.Start, p.End));
                 // the source's notes in the section alone, so that an imitation's first bar rests, as a canon's answer enters a
                 // bar after its leader, rather than playing the section before's last bar; in unison the source's alteration as
                 // it is, a chromatic riff's passing note too; a harmony a step away on the scale, off a third its chord leaves

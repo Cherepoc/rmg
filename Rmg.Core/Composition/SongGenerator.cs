@@ -115,7 +115,6 @@ public static class SongGenerator
     [
         ..Enumerable.Range(0, 5)
             .SelectMany(rank => DyadicRankDistribution.GetMultiplierDistributionSlice(rank, 0.75, 1.5))
-            .Select(x => x.Position)
             .Distinct()
             .Order()
     ];

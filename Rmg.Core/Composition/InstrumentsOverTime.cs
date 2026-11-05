@@ -40,6 +40,9 @@ internal static class InstrumentsOverTime
     /// <summary>The program a note plays: one it switches to, kept as its General MIDI number + 1, or the part's own where none.</summary>
     public static int ProgramOf(StateMap state, int own) => state.GetStateValue(CompositionStateKinds.Program) is var stated and > 0 ? stated - 1 : own;
 
+    /// <summary>A program switched to as the state keeps it (<see cref="CompositionStateKinds.Program" />), which <see cref="ProgramOf" /> reads.</summary>
+    public static int Stated(int program) => program + 1;
+
     /// <summary>The chance a section switches a part to another instrument of its role.</summary>
     public static ByConvention SwitchChance { get; } = new(0, 0.015, 1);
 
@@ -193,9 +196,13 @@ internal static class InstrumentsOverTime
     /// </summary>
     public static StateTimeline<LayerValue<PartInstrument>> StateOf(ImmutableArray<SectionInstrument> sections, PitchInstrumentTrack part, SongMap map, double duration, Genre genre)
     {
-        LayerValue<PartInstrument> On(int program) => program == part.InstrumentCode
-            ? LayerValue<PartInstrument>.Unset
-            : Registers.WithinInstrument(part, program, genre) is var fitted ? new LayerValue<PartInstrument>(StateDepths.Track, new PartInstrument(program, fitted.MinOctaveOffset, fitted.MaxOctaveOffset)) : default;
+        LayerValue<PartInstrument> On(int program)
+        {
+            if (program == part.InstrumentCode)
+                return LayerValue<PartInstrument>.Unset;
+            var fitted = Registers.WithinInstrument(part, program, genre);
+            return new LayerValue<PartInstrument>(StateDepths.Track, new PartInstrument(program, fitted.MinOctaveOffset, fitted.MaxOctaveOffset));
+        }
         Play[] plays = [..map.Plays];
         var at = new SortedDictionary<double, LayerValue<PartInstrument>> { [0] = LayerValue<PartInstrument>.Unset };
         foreach (var play in plays.Where(x => plays.All(y => Math.Abs(y.Span.Start - x.Span.End) > 1e-9)))
@@ -258,7 +265,7 @@ internal static class InstrumentsOverTime
                 // solo on the instrument its line was planned for, its own
                 notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && x.Value.State.GetStateValue(CompositionStateKinds.Program) == 0
                                               && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
-                    ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, program + 1) }).ToTimelineItem(x.Position)
+                    ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position)
                     : x)
             );
         }
@@ -277,9 +284,8 @@ internal static class InstrumentsOverTime
                     return x;
 
                 var near = notes.LastOrDefault(n => n.Position <= x.Position + 1e-9, notes.FirstOrDefault());
-                var stated = near.Value?.State.GetStateValue(CompositionStateKinds.Program) ?? 0;
-                var program = stated > 0 ? stated - 1 : ((PitchInstrumentTrack)definitions[other]).InstrumentCode;
-                return (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, program + 1) }).ToTimelineItem(x.Position);
+                var program = ProgramOf(near.Value?.State ?? StateMap.Default, ((PitchInstrumentTrack)definitions[other]).InstrumentCode);
+                return (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position);
             }));
         }
 
