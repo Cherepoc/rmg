@@ -42,15 +42,17 @@ public sealed class SongHarmonyTest
 
     /// <summary>
     ///     Every song names its key and mode and a chord from its start, no chord where no pitched part plays, as a drums'
-    ///     intro, and a chord wherever one does, in order, a change apart from the one before, and its file marks each where
-    ///     it is.
+    ///     intro, and a chord wherever one does, the one its parts strike for it, in order, a change apart from the one
+    ///     before, and its file marks each where it is.
     /// </summary>
     [Test]
     public async Task EverySongsHarmony_NamesAKeyAndAChord_InOrder_MarkedInItsFile()
     {
+        var named = 0;
         foreach (var song in TestCorpus.Stream(64).Concat(GenrePresets.All.Select(x => TestCorpus.Get(1, new SongOverrides(Genre: GenrePresets.Genre(x))))))
         {
             var harmony = song.Rendered.Harmony;
+            var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
             await Assert.That(harmony.Length).IsGreaterThan(0).Because($"seed {song.Seed}");
             // from the start, no chord there where the first pitched note comes after its span, a song that opens on its
             // drums alone
@@ -64,6 +66,18 @@ public sealed class SongHarmonyTest
                 var (from, to) = (harmony[i].Position, i + 1 < harmony.Length ? harmony[i + 1].Position : double.MaxValue);
                 var sounds = pitched.Any(x => x.Position < to - 1e-9 && x.Position + x.Value.Duration > from + 1e-9);
                 await Assert.That(harmony[i].Chord == SongHarmony.NoChord).IsEqualTo(!sounds).Because($"seed {song.Seed} at {from}");
+                // and the chord it names the one the parts play for it: the root of a note struck for the change, from a push's
+                // eighth before it to the next change named, where one is
+                if (harmony[i].Chord == SongHarmony.NoChord)
+                    continue;
+                var mark = common.GetEffectiveStateMapAt(from).GetStateValue(StateKinds.ChordChange);
+                var roots = pitched.Where(x => x.Position >= from - Pushes.Early - 1e-9 && x.Position < to - 1e-9 && x.Value.State.GetStateValue(StateKinds.ChordChange) == mark)
+                    .Select(x => ChordNames.KeyNames[Realizer.GetChordNotes(x.Value.State).Chord.Root.Mod(12)]).ToHashSet();
+                if (roots.Count == 0)
+                    continue;
+                named++;
+                var root = harmony[i].Chord.Length > 1 && harmony[i].Chord[1] is '♯' or '♭' ? harmony[i].Chord[..2] : harmony[i].Chord[..1];
+                await Assert.That(roots).Contains(root).Because($"seed {song.Seed} at {from}: {harmony[i].Chord}, struck for it {string.Join(", ", roots)}");
             }
 
             foreach (var (before, after) in harmony.Zip(harmony.Skip(1)))
@@ -84,6 +98,9 @@ public sealed class SongHarmonyTest
             await Assert.That(markers.Select(x => x.Text)).IsEquivalentTo(harmony.Select(x => $"{x.Key}: {x.Chord}"), CollectionOrdering.Matching).Because($"seed {song.Seed}");
             await Assert.That(markers.Select(x => x.Ticks)).IsEquivalentTo(harmony.Select(x => (long)Math.Round(x.Position * 480)), CollectionOrdering.Matching).Because($"seed {song.Seed}");
         }
+
+        Console.WriteLine($"chords named checked against the notes struck for them: {named}");
+        await Assert.That(named).IsGreaterThan(1000);
     }
 
     /// <summary>

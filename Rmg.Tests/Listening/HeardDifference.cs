@@ -8,12 +8,15 @@ namespace Rmg.Tests.Listening;
 ///     How much two renderings of a song differ as heard over a stretch of seconds, a listening question's song with its
 ///     device and without: the share of its notes' loudness that differs, notes added, taken away or played at another
 ///     pitch, loudness or instrument, weighted by their loudness so that a change in a quiet part counts little; and the share of the
-///     moments its sounding tracks' bend, expression or controllers differ, which a device that plays no notes of its own
-///     changes, a tape's wow or a filter's sweep.
+///     moments its sounding tracks' bend, expression (the song's fade in it, as the file plays it) or controllers differ, which a
+///     device that plays no notes of its own changes, a tape's wow, a filter's sweep or a fade.
 /// </summary>
 internal sealed class HeardDifference
 {
-    /// <summary>How often the effects are compared, in seconds.</summary>
+    /// <summary>
+    ///     How long a moment the effects are compared over is, in seconds: a moment differs where they differ anywhere in it, at
+    ///     its start or at any change of either's within it, so that a glide shorter than a moment is heard.
+    /// </summary>
     private const double Sample = 0.25;
 
     /// <summary>The least differences that count: a bend's in semitones, an expression's and a controller's.</summary>
@@ -61,12 +64,10 @@ internal sealed class HeardDifference
             var (a, b) = (_with.Tracks[track], _without.Tracks[track]);
             for (var k = (int)Math.Ceiling(from / Sample); k * Sample < to; k++)
             {
-                var at = k * Sample;
                 if (!a.Sounds(k) && !b.Sounds(k))
                     continue;
                 moments++;
-                if (Math.Abs(a.BendAt(at) - b.BendAt(at)) > BendDifference || Math.Abs(a.ExpressionAt(at) - b.ExpressionAt(at)) > ExpressionDifference
-                                                                         || a.Controllers.Keys.Union(b.Controllers.Keys).Any(c => Math.Abs(a.ControllerAt(c, at) - b.ControllerAt(c, at)) > ControllerDifference))
+                if (Track.FirstDifference(a, b, k * Sample, Math.Min(to, (k + 1) * Sample)) is not null)
                     differ[a.Name] = differ.GetValueOrDefault(a.Name) + 1;
             }
         }
@@ -85,15 +86,11 @@ internal sealed class HeardDifference
         {
             var (a, b) = (_with.Tracks[track], _without.Tracks[track]);
             for (var k = (int)Math.Ceiling(from / Sample); k * Sample < to && (effects is null || k * Sample < effects); k++)
-            {
-                var at = k * Sample;
-                if ((a.Sounds(k) || b.Sounds(k)) && (Math.Abs(a.BendAt(at) - b.BendAt(at)) > BendDifference || Math.Abs(a.ExpressionAt(at) - b.ExpressionAt(at)) > ExpressionDifference
-                                                     || a.Controllers.Keys.Union(b.Controllers.Keys).Any(c => Math.Abs(a.ControllerAt(c, at) - b.ControllerAt(c, at)) > ControllerDifference)))
+                if ((a.Sounds(k) || b.Sounds(k)) && Track.FirstDifference(a, b, k * Sample, Math.Min(to, (k + 1) * Sample)) is { } at)
                 {
-                    effects = at;
+                    effects = effects is { } earlier ? Math.Min(earlier, at) : at;
                     break;
                 }
-            }
         }
 
         return notes is { } n && effects is { } e ? Math.Min(n, e) : notes ?? effects;
@@ -181,24 +178,39 @@ internal sealed class HeardDifference
                     sounding.Add((seconds, song.SecondsAt(note.Position + note.Value.Shift + note.Value.Duration)));
                 }
 
-                // where it sounds, a moment every sample
+                // where it sounds, every moment a note sounds in, a note shorter than a moment's among them
                 var grid = new bool[(int)Math.Ceiling(song.Seconds / Sample) + 1];
                 foreach (var (start, end) in sounding)
-                    for (var k = (int)Math.Ceiling(start / Sample); k < grid.Length && k * Sample < end; k++)
+                    for (var k = Math.Max(0, (int)Math.Floor(start / Sample)); k < grid.Length && k * Sample < end; k++)
                         grid[k] = true;
                 Tracks[name] = new Track(
                     // the kit's effects the whole kit's, its program no drum's note
                     track.IsPercussionInstrument ? "Drums" : NameOf(track.Role, false, track.PitchInstrumentCode),
                     grid,
                     // in time, as MIDI plays them, each note having written its own to its end: the bends and controllers in
-                    // the order of their times, the expression a position's latest written at or before it, as Midi merges it
+                    // the order of their times, the expression a position's latest written at or before it times the fade, as Midi merges them
                     [..track.PitchBends.Select(x => (song.SecondsAt(x.Position), (x.Value - 8192) / 8191.0 * ExpressionRender.BendRange)).OrderBy(x => x.Item1)],
-                    Track.AsWritten([..track.Expression.Select(x => (song.SecondsAt(x.Position), x.Value))]),
+                    [..Faded(song, track).Select(x => (song.SecondsAt(x.Position), x.Value))],
                     Controllers(song, track)
                 );
             }
 
             _notes = [..notes.OrderBy(x => x.Item3)];
+        }
+
+        /// <summary>
+        ///     The song's fade times the track's expression, wherever either changes, as Midi writes them to the channel's
+        ///     expression (Midi.Expression): the expression a position's latest written at or before it, the fade past the
+        ///     song's end its last, the fade alone where the track has no expression.
+        /// </summary>
+        private static IEnumerable<(double Position, double Value)> Faded(RenderedSong song, RenderedTrack track)
+        {
+            var fade = song.FadeTimeline;
+            double FadeAt(double position) => fade.Count == 0 || fade[0].Position > position + 1e-9 ? 1
+                : position >= fade.Duration - 1e-9 ? fade[^1].Value
+                : fade.GetEffectiveValueAt(position);
+            var own = Track.AsWritten([..track.Expression]);
+            return own.Select(x => x.Seconds).Concat(fade.Select(x => x.Position)).Distinct().Order().Select(x => (x, FadeAt(x) * Track.ValueAt(own, x, 1)));
         }
 
         /// <summary>The notes starting from one second to another, in order, each its key, its part's name, its loudness and its second.</summary>
@@ -223,6 +235,35 @@ internal sealed class HeardDifference
 
         public double ControllerAt(int controller, double at) => Controllers.TryGetValue(controller, out var values) ? ValueAt(values, at, -1) : -1;
 
+        // every second its effects change at, in order
+        private double[] Changes { get; } = [..Bends.Select(x => x.Seconds).Concat(Expressions.Select(x => x.Seconds)).Concat(Controllers.Values.SelectMany(x => x.Select(c => c.Seconds))).Distinct().Order()];
+
+        /// <summary>Whether the two's effects differ at a second: a bend, the expression or a controller of either.</summary>
+        private static bool Differ(Track a, Track b, double at) =>
+            Math.Abs(a.BendAt(at) - b.BendAt(at)) > BendDifference || Math.Abs(a.ExpressionAt(at) - b.ExpressionAt(at)) > ExpressionDifference
+                                                               || a.Controllers.Keys.Union(b.Controllers.Keys).Any(c => Math.Abs(a.ControllerAt(c, at) - b.ControllerAt(c, at)) > ControllerDifference);
+
+        /// <summary>
+        ///     The first second from one to another the two's effects differ at, each held from where it is set, so that the
+        ///     start and every change of either's between are every value the two play there; none where they do not.
+        /// </summary>
+        public static double? FirstDifference(Track a, Track b, double from, double to)
+        {
+            if (Differ(a, b, from))
+                return from;
+            foreach (var at in a.ChangesIn(from, to).Concat(b.ChangesIn(from, to)).Order())
+                if (Differ(a, b, at))
+                    return at;
+            return null;
+        }
+
+        private IEnumerable<double> ChangesIn(double from, double to)
+        {
+            var found = Array.BinarySearch(Changes, from);
+            for (var i = found >= 0 ? found + 1 : ~found; i < Changes.Length && Changes[i] < to; i++)
+                yield return Changes[i];
+        }
+
         /// <summary>Values in the order they were written as a timeline: at each second, the latest written of those at or before it.</summary>
         public static (double Seconds, double Value)[] AsWritten((double Seconds, double Value)[] written)
         {
@@ -240,7 +281,7 @@ internal sealed class HeardDifference
         }
 
         /// <summary>The last value set at or before a second, the one given before any is.</summary>
-        private static double ValueAt((double Seconds, double Value)[] values, double at, double before)
+        public static double ValueAt((double Seconds, double Value)[] values, double at, double before)
         {
             var (low, high) = (0, values.Length);
             while (low < high)

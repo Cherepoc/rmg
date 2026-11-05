@@ -30,22 +30,100 @@ public sealed class InstrumentsOverTimeTest
         }
     }
 
+    /// <summary>
+    ///     Every channel's events as the file plays them, in order, each its tick, its status and its data bytes, a running
+    ///     status's spelled out; the meta and system events left out.
+    /// </summary>
+    private static List<(long Tick, int Status, byte[] Data)> ChannelEvents(byte[] file)
+    {
+        var events = new List<(long, int, byte[])>();
+        var at = 14;
+        while (at + 8 <= file.Length)
+        {
+            var length = file[at + 4] << 24 | file[at + 5] << 16 | file[at + 6] << 8 | file[at + 7];
+            var (i, end, tick, status) = (at + 8, at + 8 + length, 0L, 0);
+            int Variable()
+            {
+                var value = 0;
+                byte b;
+                do
+                    value = value << 7 | (b = file[i++]) & 0x7F;
+                while ((b & 0x80) != 0);
+                return value;
+            }
+
+            while (i < end)
+            {
+                tick += Variable();
+                if (file[i] >= 0x80)
+                    status = file[i++];
+                // a meta event's type, then its length and its bytes; a system exclusive message's length and its bytes
+                if (status == 0xFF)
+                    i++;
+                if (status is 0xFF or 0xF0 or 0xF7)
+                {
+                    var skipped = Variable();
+                    i += skipped;
+                }
+                else
+                {
+                    var size = (status & 0xF0) is 0xC0 or 0xD0 ? 1 : 2;
+                    events.Add((tick, status, file[i..(i + size)]));
+                    i += size;
+                }
+            }
+
+            at = end;
+        }
+
+        return events;
+    }
+
+    /// <summary>
+    ///     A change of instrument written before the notes it plays: every note a part's track strikes in the file sounds on
+    ///     the instrument its place has, the track's first or its latest change at or before the note; and a given
+    ///     instrument holds throughout.
+    /// </summary>
     [Test]
     public async Task AChangeOfInstrument_IsWrittenBeforeItsNote_AndAGivenInstrument_HoldsThroughout()
     {
-        var song = TestCorpus.Get(1, Sound(1));
-        var track = song.Rendered.Tracks.First(x => !x.ProgramChanges.IsEmpty);
-        using var stream = new MemoryStream();
-        song.Rendered.Write(stream, null);
+        var (changing, notes) = (0, 0);
+        var wrong = new List<string>();
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, Sound(1))))
+        {
+            using var stream = new MemoryStream();
+            song.Rendered.Write(stream, null);
+            var events = ChannelEvents(stream.ToArray());
+            var channels = song.Rendered.GetPartChannels();
+            foreach (var track in song.Rendered.Tracks.Where(x => !x.ProgramChanges.IsEmpty && !x.IsDouble && !x.IsRiser && !x.IsPercussionInstrument))
+            {
+                changing++;
+                var channel = channels[track.Role];
+                // the instrument a note's place has, by the tick its note-on is written at and its key
+                var intended = track.NoteTimeline.GroupBy(x => ((long)Math.Round(Math.Max(0, x.Position + x.Value.Shift) * 480), x.Value.Offset))
+                    .ToDictionary(x => x.Key, x => x.Select(n => track.ProgramChanges.LastOrDefault(c => c.Position <= n.Position + 1e-9, (0, track.PitchInstrumentCode)).Program).ToHashSet());
+                var program = -1;
+                foreach (var (tick, status, data) in events.Where(x => (x.Status & 0x0F) == channel))
+                    if ((status & 0xF0) == 0xC0)
+                        program = data[0];
+                    else if ((status & 0xF0) == 0x90 && data[1] > 0 && intended.TryGetValue((tick, data[0]), out var programs))
+                    {
+                        notes++;
+                        if (!programs.Contains(program))
+                            wrong.Add($"seed {song.Seed}, {track.Role} at tick {tick}, key {data[0]}: on {program}, not {string.Join(" or ", programs)}");
+                    }
+            }
+        }
 
-        // a program change on the track's channel for every change, and the first
-        var channel = song.Rendered.GetPartChannels()[track.Role];
-        var bytes = stream.ToArray();
-        var programChanges = Enumerable.Range(0, bytes.Length - 1).Count(i => bytes[i] == (0xC0 | channel) && bytes[i + 1] < 128);
-        await Assert.That(programChanges).IsGreaterThanOrEqualTo(track.ProgramChanges.Length + 1);
+        Console.WriteLine($"{notes} notes of {changing} parts changing their instrument, {wrong.Count} on another instrument");
+        await Assert.That(wrong).IsEmpty();
+        await Assert.That(changing).IsGreaterThan(0);
+        await Assert.That(notes).IsGreaterThan(100);
 
-        var given = Render.RenderSong(song.Song, SongMix.None with { Parts = ImmutableDictionary<TrackRole, PartMix>.Empty.Add(track.Role, new PartMix(5, 1, null)) });
-        await Assert.That(given.Tracks.Single(x => x.Role == track.Role).ProgramChanges).IsEmpty();
+        var first = TestCorpus.Get(1, Sound(1));
+        var role = first.Rendered.Tracks.First(x => !x.ProgramChanges.IsEmpty).Role;
+        var given = Render.RenderSong(first.Song, SongMix.None with { Parts = ImmutableDictionary<TrackRole, PartMix>.Empty.Add(role, new PartMix(5, 1, null)) });
+        await Assert.That(given.Tracks.Single(x => x.Role == role).ProgramChanges).IsEmpty();
     }
 
     [Test]

@@ -20,18 +20,14 @@ public sealed class MelodySequenceReportTest
         [
             ..song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()).Where(x => schemes.ContainsKey(x.SectionId)).SelectMany(span =>
             {
-                string Onsets(int bar)
-                {
-                    var start = span.Start + bar * span.Meter.BarDuration;
-                    var onsets = notes.Where(x => x.Position >= start - 1e-9 && x.Position < start + span.Meter.BarDuration - 1e-9).Select(x => Math.Round(x.Position - start, 3)).ToArray();
-                    return onsets.Length >= 2 ? string.Join(",", onsets) : "";
-                }
+                // a bar's onsets as the map has its bars, a short last one's within it
+                string Onsets(int bar) => BarNotes.Of(notes, span, bar) is { Length: >= 2 } onsets ? string.Join(",", onsets.Select(x => x.Offset)) : "";
 
                 var scheme = schemes[span.SectionId];
                 var first = Onsets(0);
                 return first == ""
                     ? []
-                    : Enumerable.Range(0, Math.Min(scheme.Letters.Length, (int)Math.Round(span.Duration / span.Meter.BarDuration)))
+                    : Enumerable.Range(0, Math.Min(scheme.Letters.Length, span.BarCount))
                         .Where(bar => scheme.Letters[bar] != 0 && Onsets(bar) != "").Select(bar => (scheme.RhythmOf(scheme.Letters[bar]) == 0, Onsets(bar) == first));
             })
         ];

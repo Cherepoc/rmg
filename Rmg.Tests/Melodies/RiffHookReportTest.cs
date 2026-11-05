@@ -20,13 +20,13 @@ public sealed class RiffHookReportTest
         [
             ..song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()).SelectMany(span =>
             {
-                var bar = span.Meter.BarDuration;
-                var bars = Enumerable.Range(0, (int)Math.Round(span.Duration / bar)).Select(k =>
+                // its bars as the map has them, a short last one's within it
+                var bars = span.Bars.Select(b =>
                 {
-                    var start = span.Start + k * bar;
-                    var played = notes.Where(x => x.Position >= start - 1e-9 && x.Position < start + bar - 1e-9).ToArray();
+                    var start = b.Start;
+                    var played = notes.Where(x => x.Position >= start - 1e-9 && x.Position < b.End - 1e-9).ToArray();
                     var letter = played.Select(x => x.Value.State.GetStateValue(CompositionStateKinds.LineHookBar)).FirstOrDefault(x => x > 0);
-                    return (Pattern: (int)Math.Floor(k * bar / span.Meter.PatternDuration + 1e-9), Letter: letter, Start: start, Played: played,
+                    return (Pattern: span.PatternOf(start), Letter: letter, Start: start, Played: played,
                         Root: common.GetEffectiveStateMapAt(start).GetStateValue(StateKinds.ChordRoot));
                 }).Where(x => x.Letter > 0 && x.Played.Length >= 2).ToArray();
                 return bars.GroupBy(x => (x.Pattern, x.Letter)).SelectMany(group =>

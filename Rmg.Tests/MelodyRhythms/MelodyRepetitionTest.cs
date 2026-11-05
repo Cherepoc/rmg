@@ -50,9 +50,6 @@ public sealed class MelodyRepetitionTest
         foreach (var song in songs)
         {
             var melody = song.Song.Notes![song.Song.Track(TrackRole.Melody)].ToArray();
-            var chords = song.Song.Notes[song.Song.Track(TrackRole.Chords)].GroupBy(x => x.Position)
-                .Select(x => (Position: x.Key, Classes: x.SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).ToHashSet()))
-                .ToArray();
             notes += melody.Length;
             // every pattern's start in its section, the third and fourth of a long section's too
             var patternStarts = song.Map.Sections.SelectMany(x => x.Patterns.Select(p => p.Start)).ToArray();
@@ -71,14 +68,12 @@ public sealed class MelodyRepetitionTest
                 restedJoinLeaps += isLeap && rest >= 0.5 ? 1 : 0;
             }
 
-            // on a pulse of its bar
+            // on a pulse of its bar, against the chord it sounds over, as its state has it, whatever the chords part strikes
             foreach (var note in melody.Where(x => song.Map.PlaceOf(x.Position) is var at && at.Meter.Pulses.Any(p => Math.Abs(at.Beat - p) < 1e-9)))
             {
-                var chord = chords.LastOrDefault(x => x.Position <= note.Position);
-                if (chord.Classes is null)
-                    continue;
+                var (_, _, classes) = Realizer.GetChordNotes(note.Value.State);
                 onBeat++;
-                onBeatChord += chord.Classes.Contains(note.Value.Pitches[0].Mod(12)) ? 1 : 0;
+                onBeatChord += classes.Contains(note.Value.Pitches[0].Mod(12)) ? 1 : 0;
             }
 
             // what comes back: every section's second pattern against its first, of a section two patterns long or longer, and
@@ -286,7 +281,7 @@ public sealed class MelodyRepetitionTest
     [Test]
     public async Task ASectionThatRecurs_PlaysTheSameNotes_UnlessTheSongImprovises_AndItsAnswer_StartsAsItsQuestion_AndChangesAfter()
     {
-        var m = MeasureRecurrence(TestCorpus.Range(256));
+        var m = MeasureRecurrence(TestCorpus.Stream(256));
 
         // placed over the song, a recurring section and an answer that go on from the note before replay the tune heard,
         // an octave off where it would leap from it
@@ -320,7 +315,7 @@ public sealed class MelodyRepetitionTest
     [Test]
     public async Task APhraseThatStartsAgain_LeapsMostlyAfterARest()
     {
-        var m = Measure(TestCorpus.Range(256));
+        var m = Measure(TestCorpus.Stream(256));
         Console.WriteLine($"of {m.JoinLeaps} leaps where a phrase starts again, {m.RestedJoinLeaps / (double)m.JoinLeaps:P0} after a rest");
 
         // a calibration (measured: 80% to 83% at offsets 0 and a million)

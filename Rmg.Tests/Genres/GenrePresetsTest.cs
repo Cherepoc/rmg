@@ -146,8 +146,17 @@ public sealed class GenrePresetsTest
         foreach (var groups in new[] { new[] { 4, 4, 4 }, [6, 6] })
         {
             var option = Meter.Options.Select((x, i) => (x.Meter, i)).Single(x => x.Meter.Groups.SequenceEqual(groups)).i;
+            var polymetric = 0;
             foreach (var seed in Enumerable.Range(0, 8))
-                await Assert.That(TestCorpus.Get(seed, new SongOverrides(Base: 0, MeterOption: option, Genre: GenrePresets.Genre("djent"))).Song.Notes!.Values.Sum(x => x.Count)).IsGreaterThan(0);
+            {
+                var song = TestCorpus.Get(seed, new SongOverrides(Base: 0, MeterOption: option, Genre: GenrePresets.Genre("djent")));
+                await Assert.That(song.Song.Notes!.Values.Sum(x => x.Count)).IsGreaterThan(0);
+                polymetric += ((System.Collections.ICollection)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!).Count > 0 ? 1 : 0;
+            }
+
+            // and some of them in a polymeter, the case it guards
+            Console.WriteLine($"{string.Join("+", groups)}: {polymetric} of 8 songs in a polymeter");
+            await Assert.That(polymetric).IsGreaterThan(0);
         }
     }
 
@@ -218,7 +227,7 @@ public sealed class GenrePresetsReportTest
             Console.WriteLine($"{name}: " + string.Join(", ", sections.GroupBy(x => x.Bars).OrderBy(x => x.Key).Select(x => $"{x.Key} bars {100.0 * x.Count() / sections.Length:0}%"))
                               + $"; twelve bars: IV at 5 {At(1, true, 3)}, V at 9 {At(2, true, 4)}, home at 4 {At(0, false, 0)}, at 8 {At(1, false, 0)}"
                               + $"; eight bars: home at 5 {AtEight(0)}, V at 5 {AtEight(4)}");
-            string AtEight(int root) => sections.Where(x => x.Phrases == 2).ToArray() is { Length: > 0 } eight
+            string AtEight(int root) => sections.Where(x => x.Phrases == 2 && x.Bars == 8).ToArray() is { Length: > 0 } eight
                 ? $"{100.0 * eight.Count(x => Mod7(x.Roots[x.Roots.Length / 2]) == root) / eight.Length:0}%"
                 : "-";
         }

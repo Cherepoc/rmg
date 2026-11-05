@@ -30,7 +30,8 @@ public sealed class WalkingBassReportTest
         public static Counts Empty() => new(new int[5], new int[5], new int[5], new int[5], new int[5], new int[5]);
     }
 
-    internal static Counts Measure(IEnumerable<CorpusSong> songs)
+    /// <summary>The counts over the songs' walking sections, or over every section, where the bass plays its own rhythm.</summary>
+    internal static Counts Measure(IEnumerable<CorpusSong> songs, bool walkingOnly)
     {
         var c = Counts.Empty();
         foreach (var song in songs)
@@ -42,7 +43,8 @@ public sealed class WalkingBassReportTest
             for (var i = 0; i < bass.Length; i++)
             {
                 var note = bass[i];
-                if (song.Map.MeterAt(note.Position).BarDuration is not 4 || song.Map.SectionAt(note.Position) is not { } section || !walking.Contains(section.SectionId))
+                // the section it plays as, a hook intro's its chorus and the ending's the last section
+                if (song.Map.MeterAt(note.Position).BarDuration is not 4 || song.Map.PlayingAt(note.Position) is not { } play || walkingOnly && !walking.Contains(play.Span.SectionId))
                     continue;
                 var beat = song.Map.BeatInBar(note.Position);
                 // beats 1 to 4, and between the beats
@@ -68,7 +70,7 @@ public sealed class WalkingBassReportTest
     {
         foreach (var genre in Genres)
         {
-            var c = Measure(TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))));
+            var c = Measure(TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))), true);
             string Of(int[] counts, int slot) => c.Notes[slot] == 0 ? "-" : $"{counts[slot] / (double)c.Notes[slot]:P0}";
             var slots = new[] { "beat 1", "beat 2", "beat 3", "beat 4", "between" };
             var weak = c.Notes[1] + c.Notes[3];
@@ -79,5 +81,28 @@ public sealed class WalkingBassReportTest
         }
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     A calibration: Jazz's bass walking in every section against the same songs' bass in its own rhythm, its 2 and 4
+    ///     off the chord far oftener, passing tones, and its quarters repeating far less, a line that moves rather than a pulse
+    ///     on its note (<see cref="Figures.Walked" />).
+    /// </summary>
+    [Test]
+    public async Task AWalkingBass_PassesOnTwoAndFour_AndMoves_FarMoreThanItsOwn()
+    {
+        (double OffChord, double Repeated) Shares(string figure)
+        {
+            var genre = GenrePresets.With("jazz", GenreChoices.Figures[FigurePlayer.Bass], (figure, 1));
+            var c = Measure(TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))), false);
+            var weak = (double)(c.Notes[1] + c.Notes[3]);
+            return ((c.InScale[1] + c.InScale[3] + c.Chromatic[1] + c.Chromatic[3]) / weak, (c.Repeated[1] + c.Repeated[3]) / weak);
+        }
+
+        var (walked, own) = (Shares("walk"), Shares("own"));
+        Console.WriteLine($"on 2 and 4 walking: off the chord {walked.OffChord:P0}, repeated {walked.Repeated:P0}; in its own rhythm: off the chord {own.OffChord:P0}, repeated {own.Repeated:P0}");
+        // seen off the chord 40% to 45% against 21% to 23%, repeated 18% to 24% against 29% to 32%, at offsets 0 and a million
+        await Assert.That(walked.OffChord).IsGreaterThan(own.OffChord + 0.1);
+        await Assert.That(walked.Repeated).IsLessThan(own.Repeated - 0.04);
     }
 }

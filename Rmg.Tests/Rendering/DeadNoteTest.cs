@@ -28,6 +28,9 @@ public sealed class DeadNoteTest
                 // between its bar's 8ths, counted from the bar's start
                 var between = Math.Abs(Math.IEEERemainder(song.Map.PlaceOf(note.Position).Beat - 0.25, 0.5)) < 0.05;
                 await Assert.That(between).IsTrue().Because($"seed {song.Seed}, {role} at {note.Position}");
+                // in a chain, its line's note a 16th before or after it
+                var chained = notes.Any(x => Math.Abs(Math.Abs(x.Position - note.Position) - 0.25) < 1e-6);
+                await Assert.That(chained).IsTrue().Because($"seed {song.Seed}, {role} at {note.Position}, alone");
             }
         }
 
@@ -59,6 +62,9 @@ public sealed class DeadNoteTest
             {
                 dead += program == 28 && own != 28 ? 1 : 0;
                 await Assert.That(program is not (26 or 27)).IsTrue().Because($"seed {song.Seed}, track {track} at {note.Position}");
+                // a clean or jazz guitar's on the muted guitar, but where a heavy section drives it, played short
+                if (own is 26 or 27)
+                    await Assert.That(program is 28 or 29 or 30).IsTrue().Because($"seed {song.Seed}, track {track} at {note.Position}: {program}");
             }
             if (definition.Role == TrackRole.Rhythm && !isDead)
             {
@@ -69,6 +75,8 @@ public sealed class DeadNoteTest
 
         Console.WriteLine($"{genre}: {dead} dead notes muted on a clean guitar, {open} of the rhythm part's notes open");
         await Assert.That(open).IsGreaterThan(100);
+        // seen ...
+        await Assert.That(dead).IsGreaterThan(0);
     }
 
     /// <summary>The songs' own dead notes, none, leave a band that chugs muting no note but a chug's, in a section that chugs, a soloist's ghosts aside: Metal's without its articulations.</summary>

@@ -242,17 +242,33 @@ public sealed class ExpressionTest
         await Task.CompletedTask;
     }
 
+    /// <summary>
+    ///     A wild song's parts bend far each at a rate of its own, spread far wider than one rate shared would spread them by
+    ///     chance; and within a part its louder sections' bends farther than its quieter ones'.
+    /// </summary>
     [Test]
     public async Task InAWildSong_SomePartsBendFar_AndSomeBarely_AndLoudSectionsFarther()
     {
         var bends = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Bends(TestCorpus.Get(seed, Sound(1))));
-        double Far(IEnumerable<(int, int Steps, double?)> some) => some.Count(x => Math.Abs(x.Steps) == 2) / (double)some.Count();
+        static double Far((int, int Steps, double?) bend) => Math.Abs(bend.Steps) == 2 ? 1 : 0;
 
-        var parts = bends.SelectMany(song => song.GroupBy(x => x.Track).Where(x => x.Count() >= 8).Select(Far)).ToArray();
-        await Assert.That(parts.Max() - parts.Min()).IsGreaterThan(0.5);
+        // the parts' spread against a shared rate's: each part's far bends' squared distance from its count at the rate of
+        // them all, in the binomial's variance, near 1 a part where the parts share one rate
+        var parts = bends.SelectMany(song => song.GroupBy(x => x.Track).Where(x => x.Count() >= 8).Select(x => (Bends: x.Count(), Far: x.Sum(Far)))).ToArray();
+        var rate = parts.Sum(x => x.Far) / parts.Sum(x => x.Bends);
+        var spread = parts.Average(x => Math.Pow(x.Far - x.Bends * rate, 2) / (x.Bends * rate * (1 - rate)));
 
-        var placed = bends.SelectMany(x => x).Where(x => x.Energy is not null).OrderBy(x => x.Energy).ToArray();
-        await Assert.That(Far(placed.TakeLast(placed.Length / 3))).IsGreaterThan(Far(placed.Take(placed.Length / 3)));
+        // each bend against its part's own rate, so that which parts play the louder sections does not count: the loudest
+        // third's against the quietest third's
+        var placed = bends.SelectMany(song => song.GroupBy(x => x.Track).SelectMany(part => part.Where(x => x.Energy is not null)
+            .Select(x => (Energy: x.Energy!.Value, Above: Far(x) - part.Average(Far))))).OrderBy(x => x.Energy).ToArray();
+        var louder = placed.TakeLast(placed.Length / 3).Average(x => x.Above) - placed.Take(placed.Length / 3).Average(x => x.Above);
+        Console.WriteLine($"{parts.Length} parts bending far at {rate:P0}, spread {spread:F1} times a shared rate's; the loudest third's bends {louder:P1} farther than the quietest's, of {placed.Length}");
+        // seen 155 to 158 parts spread 9.0 to 10.7 times a shared rate's, the loudest third 20 to 21 points farther over some
+        // 6000 bends, at offsets 0 and a million; a shared
+        // rate's spread near 1, and no lean's gap a point or two either way
+        await Assert.That(spread).IsGreaterThan(2);
+        await Assert.That(louder).IsGreaterThan(0.05);
     }
 
     /// <summary>

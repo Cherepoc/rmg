@@ -23,7 +23,8 @@ public sealed class PowerChordRiffTest
                 foreach (var note in riff)
                 {
                     notes++;
-                    fifths += note.Value.Pitches.Length > 1 && note.Value.Pitches.Contains(note.Value.Pitches.Min() + 7) ? 1 : 0;
+                    // a fifth by its pitch classes, over its root or an octave down under it
+                    fifths += note.Value.Pitches.Any(p => note.Value.Pitches.Any(q => ((q - p) % 12 + 12) % 12 == 7)) ? 1 : 0;
                 }
                 twinNotes += song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.Count(x => x.Position >= span.Start && x.Position < span.End) ?? 0;
             }
@@ -32,7 +33,7 @@ public sealed class PowerChordRiffTest
         Console.WriteLine($"the riff's fifth over {fifths} of {notes} notes in {sections} sections in power chords");
         await Assert.That(sections).IsGreaterThan(5);
         // but where a section's landing stacks the band's chord (LineChords.Riff), a note at the top of its range taking its
-        // fifth an octave down: 98% over these songs
+        // fifth an octave down, a fifth told by its pitch classes: 96% over these songs at offsets 0 and a million
         await Assert.That(fifths / (double)notes).IsGreaterThan(0.9);
         await Assert.That(twinNotes).IsEqualTo(0);
     }

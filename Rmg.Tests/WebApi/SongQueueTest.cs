@@ -17,6 +17,8 @@ public sealed class SongQueueTest
         await Assert.That(first.Refusal).IsNull();
         await Assert.That(second.Refusal).IsNull();
         await Assert.That(await IsWaiting(third)).IsTrue();
+        // as the queue holds it, whatever the pool's threads: two making, one waiting
+        await Assert.That(queue.Load).IsEqualTo((2, 1));
 
         first.Dispose();
         await Assert.That((await third).Refusal).IsNull();
@@ -52,6 +54,8 @@ public sealed class SongQueueTest
         // the room full of a's two, b one fewer than a would have: a's newest makes way
         var made = queue.Enter("b", CancellationToken.None);
         await Assert.That(await IsWaiting(made)).IsTrue();
+        // one making, a's first and b waiting
+        await Assert.That(queue.Load).IsEqualTo((1, 2));
         // and c, which would wait as many as a and b, is turned away
         await Assert.That((await queue.Enter("c", CancellationToken.None)).Refusal).IsEqualTo(SongQueue.Refusal.Full);
     }

@@ -62,7 +62,15 @@ public sealed class HatRollTest
     [Test]
     public async Task ARoll_IsTheHiHats_NeverAnotherTimekeepers()
     {
+        // Trap's kit with a ride and a tambourine beside its hi-hat, which its own names neither of, so that some sections
+        // keep time on another drum
         var trap = GenrePresets.With("trap", GenreChoices.HatRolls, ("bars", 1));
+        trap = trap with
+        {
+            Choices = trap.Choices.SetItem(GenreChoices.DrumPieces.Name, trap.Choices[GenreChoices.DrumPieces.Name]
+                .SetItem(DrumPieces.NameOf(DrumDefinitions.Ride), new Rmg.Core.Probabilities.ByConvention(1, 1, 1))
+                .SetItem(DrumPieces.NameOf(DrumDefinitions.Tambourine), new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))
+        };
         var hiHat = DrumGroups.GetTrackNumber(DrumDefinitions.HiHat);
         var (others, rolled) = (0, 0);
         foreach (var seed in Enumerable.Range(0, 32))
@@ -84,6 +92,8 @@ public sealed class HatRollTest
 
         Console.WriteLine($"notes the hi-hat's rolls add: {rolled}; other timekeepers checked: {others}");
         await Assert.That(rolled).IsGreaterThan(100);
+        // seen 51 and 58, at offsets 0 and a million
+        await Assert.That(others).IsGreaterThan(5);
     }
 
     /// <summary>

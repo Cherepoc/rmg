@@ -77,6 +77,27 @@ public sealed class ArpeggioTest
         await Assert.That(low / (double)cells).IsGreaterThan(0.6);
     }
 
+    /// <summary>
+    ///     Bluegrass's banjo rolls in even 8ths (<see cref="Articulations.ThreeFingerRoll" />), whatever its part's own
+    ///     rhythm: every rolled note but a solo's on an 8th of its bar.
+    /// </summary>
+    [Test]
+    public async Task ABluegrassBanjosRoll_IsEveryNoteOnAnEighth()
+    {
+        var rolled = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("bluegrass")))))
+        foreach (var note in song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Rhythm))?.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == (int)ArpeggioPattern.Roll
+                                                                                                         && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0) ?? [])
+        {
+            rolled++;
+            var eighth = song.Map.PlaceOf(note.Position).Beat * 2;
+            await Assert.That(Math.Abs(eighth - Math.Round(eighth))).IsLessThan(1e-6).Because($"seed {song.Seed} at {note.Position}");
+        }
+
+        Console.WriteLine($"{rolled} rolled notes");
+        await Assert.That(rolled).IsGreaterThan(1000);
+    }
+
     /// <summary>A genre that keeps its chords whole never breaks them, a calm section's breaker too.</summary>
     [Test]
     public async Task AGenreOfWholeChords_NeverBreaksThem()

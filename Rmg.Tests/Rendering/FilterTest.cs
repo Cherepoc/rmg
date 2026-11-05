@@ -49,6 +49,7 @@ public sealed class FilterTest
     [Test]
     public async Task ASquelch_OpensOnEveryNote_AndAWobble_ClosesAndOpensWithinACycle()
     {
+        var checkedNotes = new Dictionary<StrongEffect, int> { [StrongEffect.Squelch] = 0, [StrongEffect.Wobble] = 0 };
         foreach (var effect in new[] { StrongEffect.Squelch, StrongEffect.Wobble })
         foreach (var song in Songs(effect))
         foreach (var track in song.Rendered.Tracks.Where(x => x.Controllers.Any(c => c.Controller == ExpressionRender.BrightnessController)))
@@ -65,16 +66,25 @@ public sealed class FilterTest
             if (effect == StrongEffect.Squelch)
                 // open at its start, which an ornament's quick notes play ahead of
                 foreach (var note in notes.Where(x => x.Value.Duration >= 0.5))
+                {
+                    checkedNotes[effect]++;
                     await Assert.That(curve.Any(c => c.Value == 64 && c.Position <= note.Position + 1e-6 && c.Position > note.Position - Ahead(note.Position))).IsTrue()
                         .Because($"seed {song.Seed} {track.Role} at {note.Position} for {note.Value.Duration}: {string.Join(" ", curve.Where(c => Math.Abs(c.Position - note.Position) < 1).Select(c => $"{c.Position:F3}:{c.Value}"))}");
+                }
             else
                 // a cycle of a quarter at the longest: its curve both closed and open within any beat a note holds
                 foreach (var note in notes.Where(x => x.Value.Duration >= 1))
                 {
+                    checkedNotes[effect]++;
                     var within = curve.Where(c => c.Position >= note.Position - 1e-9 && c.Position < note.Position + 1).Select(c => c.Value).ToArray();
                     await Assert.That(within.Max() - within.Min()).IsGreaterThan(6);
                 }
         }
+
+        // and notes long enough to check, of each
+        Console.WriteLine(string.Join(", ", checkedNotes.Select(x => $"{x.Key}: {x.Value} notes checked")));
+        // seen 17596 a squelch's and 9728 a wobble's
+        await Assert.That(checkedNotes.Values.Min()).IsGreaterThan(50);
     }
 
     [Test]

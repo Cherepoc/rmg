@@ -19,6 +19,64 @@ public sealed class HeardDifferenceTest
                 Rmg.Core.Events.EventTimeline.Create(8, Enumerable.Range(0, 8).Select(x => new RenderedNote(60, 0.8, 0.5, by).ToTimelineItem(x))), 0)
         ]);
 
+    // a song of eight beats, a quarter of a second each, the melody and the bass striking every beat, the melody's track
+    // changed as given and the song as given, the same notes either way
+    private static RenderedSong Played(Func<RenderedTrack, RenderedTrack>? melody = null, StateTimeline<double>? fade = null, Rmg.Core.Composition.Insertion? insertion = null)
+    {
+        RenderedTrack Part(TrackRole role, int pitch) =>
+            new(false, role, 0, EventTimeline.Create(8, Enumerable.Range(0, 8).Select(x => new RenderedNote(pitch, 0.8, 1, 0).ToTimelineItem(x))), 0);
+        return new RenderedSong(8, [(0, Rmg.Core.Composition.Meter.FourFour)], StateKinds.Tempo.CreateDefaultTimeline(0), fade ?? StateKinds.Fade.CreateDefaultTimeline(0),
+            [(melody ?? (x => x))(Part(TrackRole.Melody, 72)), Part(TrackRole.Bass, 36)]) { Insertion = insertion };
+    }
+
+    /// <summary>
+    ///     A melody's bend, a glide shorter than a moment between two of its starts, differs by its effects, the melody's alone,
+    ///     from the second it bends.
+    /// </summary>
+    [Test]
+    public async Task AShortGlide_DiffersByTheBendingPartsEffects_FromWhereItBends()
+    {
+        // at the base tempo a beat is half a second: a bend from beat 2.3 to 2.5, a tenth of a second, both within the
+        // moment from 1.0 s to 1.25 s
+        var bent = Played(x => new RenderedTrack(false, x.Role, x.PitchInstrumentCode, x.NoteTimeline, 0) { PitchBends = [(2.3, 12000), (2.5, 8192)] });
+        var heard = new HeardDifference(bent, Played());
+
+        var parts = heard.Parts(0, bent.Seconds);
+        await Assert.That(parts.Keys.ToArray()).IsEquivalentTo(new[] { parts.Keys.Single(x => x.StartsWith("Melody")) });
+        await Assert.That(heard.Between(0, bent.Seconds)).IsGreaterThan(0);
+        await Assert.That(heard.FirstDifference(0, bent.Seconds)!.Value).IsEqualTo(bent.SecondsAt(2.3)).Within(1e-6);
+        // and none outside it
+        await Assert.That(heard.Between(1.25, bent.Seconds)).IsEqualTo(0);
+    }
+
+    /// <summary>A part's expression and the song's fade, as the file plays them, the fade every part's: each differs from where it sets in.</summary>
+    [Test]
+    public async Task AnExpression_AndAFade_DifferFromWhereTheySetIn()
+    {
+        var swelled = Played(x => new RenderedTrack(false, x.Role, x.PitchInstrumentCode, x.NoteTimeline, 0) { Expression = [(4, 0.5)] });
+        var heard = new HeardDifference(swelled, Played());
+        await Assert.That(heard.Parts(0, swelled.Seconds).Keys.All(x => x.StartsWith("Melody"))).IsTrue();
+        await Assert.That(heard.FirstDifference(0, swelled.Seconds)!.Value).IsEqualTo(swelled.SecondsAt(4)).Within(1e-6);
+
+        var faded = Played(fade: StateTimeline.Create(8, StateKinds.Fade, [1.0.ToTimelineItem(0.0), 0.5.ToTimelineItem(6.0)]));
+        heard = new HeardDifference(faded, Played());
+        await Assert.That(heard.Parts(0, faded.Seconds).Keys.Count(x => x.StartsWith("Melody") || x.StartsWith("Bass"))).IsEqualTo(2);
+        await Assert.That(heard.FirstDifference(0, faded.Seconds)!.Value).IsEqualTo(faded.SecondsAt(6)).Within(1e-6);
+    }
+
+    /// <summary>An insertion effect is heard on every note of its part, from the song's start.</summary>
+    [Test]
+    public async Task AnInsertion_DiffersOnItsPart_Throughout()
+    {
+        var wah = Played(insertion: new Rmg.Core.Composition.Insertion(Rmg.Core.Composition.InsertionKind.Wah, TrackRole.Melody));
+        var heard = new HeardDifference(wah, Played());
+        var parts = heard.Parts(0, wah.Seconds);
+        await Assert.That(parts.Keys.All(x => x.StartsWith("Melody"))).IsTrue();
+        // the melody's every moment, half of the two parts'
+        await Assert.That(heard.Between(0, wah.Seconds)).IsEqualTo(0.5).Within(1e-9);
+        await Assert.That(heard.FirstDifference(0, wah.Seconds)).IsEqualTo(0);
+    }
+
     /// <summary>A note moved too little to be heard as moved is the same note; one moved as far as a heard swing moves it is not.</summary>
     [Test]
     public async Task ANoteMovedLessThanIsHeard_IsTheSameNote()

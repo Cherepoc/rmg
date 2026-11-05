@@ -134,10 +134,10 @@ public sealed class VoiceLeaderTest
         int changes = 0, jumps = 0;
         foreach (var corpusSong in TestCorpus.Stream(64))
         {
-            var chords = corpusSong.Rendered.Tracks
-                .First(x => x.Role == TrackRole.Chords && !x.IsDouble)
-                .NoteTimeline.GroupBy(x => x.Position)
-                .Select(x => x.Select(note => note.Value.Offset).ToArray())
+            // the chords as the voice leader placed them, the realized notes, before the render strums them or ornaments them
+            var chords = corpusSong.Song.Notes![corpusSong.Song.Track(TrackRole.Chords)]
+                .GroupBy(x => x.Position)
+                .Select(x => x.SelectMany(note => note.Value.Pitches).ToArray())
                 .Where(x => x.Length >= 2)
                 .ToArray();
             // a change of chord, its notes another's, a chord struck again moving by construction never
@@ -151,7 +151,7 @@ public sealed class VoiceLeaderTest
 
         // only a bar that starts afresh jumps, by design
         Console.WriteLine($"{jumps} of {changes} chord changes jumping an octave's register");
-        // seen 0.4% to 1.1% over three corpora's 64 songs counting a chord struck again; 0.9% to 1.5% counting changes alone, at offsets 0 and a million
+        // seen 0.9% to 1.7% of the realized chords' changes, at offsets 0 and a million
         await Assert.That(jumps / (double)changes).IsLessThan(0.05);
     }
 

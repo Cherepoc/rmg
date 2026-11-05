@@ -412,6 +412,8 @@ public sealed class GenreTest
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.SoloAnswers).All(x => !(((int, bool Answers))x.Value!).Answers)).IsTrue();
             await Assert.That((bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!).IsFalse();
             await Assert.That(song.Trace.Any(x => x.Point == TracePoints.LineDoubling && (((int, TrackRole Source, TrackRole Target, int))x.Value!).Target != TrackRole.RiffTwin)).IsFalse();
+            // nor an imitation, which the doubling traces as its own
+            await Assert.That(song.Trace.Any(x => x.Point == TracePoints.Imitation)).IsFalse();
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Octave).All(x => !(((int, TrackRole, double, bool InOctaves))x.Value!).InOctaves)).IsTrue();
             await Assert.That(song.Trace.Any(x => x.Point == TracePoints.InstrumentOverTime && song.Song.TrackDefinitions[x.Track] is PitchInstrumentTrack part
                 && (((int, TrackRole, int Program, ArticulationMode, int))x.Value!).Program != part.InstrumentCode)).IsFalse();

@@ -59,9 +59,10 @@ public sealed class GlideTest
     }
 
     /// <summary>
-    ///     A gliding bass slides into a leap oftener than into a step, as the slide leans to it (<see cref="Expression.GlideOdds" />);
-    ///     a leap's share of the changes it may slide into, within a pitch bend's reach, against a step's (seen 22% against 20%
-    ///     and 24% against 12% at two offsets, over 128 songs, as Hip-hop's loops play one bass line through a song's sections).
+    ///     A gliding bass slides into a leap and into a phrase's last step oftener than into a step within a phrase, as the
+    ///     slide leans to each (<see cref="Expression.GlideOdds" />): the odds of a slide into each, of the changes it may
+    ///     slide into within a pitch bend's reach, against those into a step within a phrase, which nothing leans, over 128
+    ///     songs, as Hip-hop's loops play one bass line through a song's sections.
     /// </summary>
     [Test]
     public async Task AGlidingBass_SlidesIntoALeap_OftenerThanIntoAStep()
@@ -88,9 +89,14 @@ public sealed class GlideTest
 
         var (leapShare, stepShare) = (leaps.Average(x => x ? 1.0 : 0), steps.Average(x => x ? 1.0 : 0));
         var (endShare, innerShare) = (ends.Average(x => x ? 1.0 : 0), inner.Average(x => x ? 1.0 : 0));
-        Console.WriteLine($"a gliding bass slides into {leapShare:P0} of {leaps.Count} leaps and {stepShare:P0} of {steps.Count} steps, {endShare:P0} of {ends.Count} steps ending a phrase and {innerShare:P0} of {inner.Count} within one");
-        // a calibration, the lean's odds against the songs' own draws (measured: leaps 24% to 25% against steps 12% to 20%, a phrase's end 21% to 29% against within one 10% to 17%, at offsets 0 and a million)
-        await Assert.That(leapShare).IsGreaterThan(stepShare);
-        await Assert.That(endShare).IsGreaterThan(innerShare);
+        static double Odds(double share) => share / (1 - share);
+        var (leapOdds, endOdds) = (Odds(leapShare) / Odds(innerShare), Odds(endShare) / Odds(innerShare));
+        Console.WriteLine($"a gliding bass slides into {leapShare:P0} of {leaps.Count} leaps and {stepShare:P0} of {steps.Count} steps, {endShare:P0} of {ends.Count} steps ending a phrase and {innerShare:P0} of {inner.Count} within one; "
+                          + $"the odds into a leap {leapOdds:F1} times a step's within a phrase, into a phrase's end {endOdds:F1} times");
+        // a calibration, the lean's odds against the steps nothing leans, 1 with the lean off give or take a tenth or so over
+        // these thousands, its bound above that and below the lean's own (measured: into a leap 1.7 to 2.4 times, into a
+        // phrase's end 1.8 to 2.3 times, at offsets 0 and a million)
+        await Assert.That(leapOdds).IsGreaterThan(1.3);
+        await Assert.That(endOdds).IsGreaterThan(1.3);
     }
 }

@@ -231,19 +231,19 @@
     },
     "seeds": [
       {
+        "seed": "5",
+        "at": 208,
+        "from": 206,
+        "listen": [
+          "Counter-melody (Violin)"
+        ]
+      },
+      {
         "seed": "T",
         "at": 155.2,
         "from": 153.3,
         "listen": [
           "Counter-melody (Flute)"
-        ]
-      },
-      {
-        "seed": "n",
-        "at": 236.5,
-        "from": 234.5,
-        "listen": [
-          "Counter-melody (String Ensemble 1)"
         ]
       },
       {
@@ -256,7 +256,7 @@
       },
       {
         "seed": "1f",
-        "at": 170.5,
+        "at": 170.4,
         "from": 168.4,
         "listen": [
           "Counter-melody (String Ensemble 1)"
@@ -272,8 +272,8 @@
       },
       {
         "seed": "21",
-        "at": 204.9,
-        "from": 203,
+        "at": 204,
+        "from": 202.1,
         "listen": [
           "Counter-melody (Violin)"
         ]
@@ -378,11 +378,10 @@
       },
       {
         "seed": "I",
-        "at": 245.3,
-        "from": 244,
+        "at": 320,
+        "from": 318.7,
         "listen": [
-          "Chords (Electric Guitar (jazz))",
-          "Bass (Drawbar Organ)"
+          "Chords (Electric Guitar (jazz))"
         ]
       },
       {
@@ -402,11 +401,11 @@
         ]
       },
       {
-        "seed": "W",
-        "at": 200.9,
-        "from": 199.5,
+        "seed": "U",
+        "at": 106.4,
+        "from": 104.3,
         "listen": [
-          "Melody (Trumpet)"
+          "Solo (Alto Sax)"
         ]
       },
       {
@@ -461,8 +460,8 @@
         "from": 92.6,
         "listen": [
           "Chords (Acoustic Guitar (steel))",
-          "Rhythm part (Overdriven Guitar)",
-          "Melody (Electric Guitar (clean))"
+          "Melody (Electric Guitar (clean))",
+          "Rhythm part (Overdriven Guitar)"
         ]
       },
       {
@@ -533,22 +532,13 @@
         ]
       },
       {
-        "seed": "u",
-        "at": 2.4,
-        "from": 0,
+        "seed": "n",
+        "at": 53.1,
+        "from": 50.5,
         "listen": [
-          "Chords (Drawbar Organ)",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "1A",
-        "at": 87.3,
-        "from": 84.2,
-        "listen": [
-          "Chords (Electric Piano 1)",
-          "Bass (Electric Bass (finger))",
-          "Melody (Electric Guitar (clean))"
+          "Chords (Acoustic Grand Piano)",
+          "Hi-Hat",
+          "Kick"
         ]
       },
       {
@@ -558,6 +548,16 @@
         "listen": [
           "Chords (Drawbar Organ)",
           "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "1G",
+        "at": 21.3,
+        "from": 18.7,
+        "listen": [
+          "Riff (Brass Section)",
+          "Tom",
+          "Tambourine"
         ]
       },
       {
@@ -596,17 +596,25 @@
     },
     "seeds": [
       {
+        "seed": "3",
+        "at": 3.9,
+        "from": 1.9,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
         "seed": "Q",
-        "at": 1.8,
-        "from": 0.5,
+        "at": 1.3,
+        "from": 0,
         "listen": [
           "Melody (Lead 1 (square))"
         ]
       },
       {
         "seed": "V",
-        "at": 93.8,
-        "from": 92.5,
+        "at": 92.8,
+        "from": 91.5,
         "listen": [
           "Melody (Lead 2 (sawtooth))"
         ]
@@ -621,24 +629,16 @@
       },
       {
         "seed": "1B",
-        "at": 48.5,
+        "at": 48.4,
         "from": 47,
         "listen": [
           "Melody (Lead 3 (calliope))"
         ]
       },
       {
-        "seed": "1V",
-        "at": 119,
-        "from": 117.5,
-        "listen": [
-          "Melody (Lead 1 (square))"
-        ]
-      },
-      {
         "seed": "23",
-        "at": 48,
-        "from": 46.3,
+        "at": 49.5,
+        "from": 47.8,
         "listen": [
           "Melody (Lead 2 (sawtooth))"
         ]

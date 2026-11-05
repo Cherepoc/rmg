@@ -235,12 +235,13 @@ public sealed class LineTest
     public async Task Songs_MelodiesMoveByLittle_AndTakeChordNotesOnTheBeat()
     {
         // calibrations of the measure the report prints (MelodyRepetitionTest.Report), their bounds against the line
-        // falling apart (measured: a move of 2.64 to 2.76, leaps 9.6% to 10.5%, chord notes on the beat 66% to 71%, at offsets 0 and a million)
+        // falling apart (measured: a move of 2.62 to 2.81, leaps 9.0% to 10.5%, chord notes on the beat 88% to 91%, the chord the
+        // note's own, at offsets 0 and a million)
         var m = Rmg.Tests.MelodyRhythms.MelodyRepetitionTest.Measure(TestCorpus.Range(64));
         Console.WriteLine($"mean move {m.MeanMove:F2}, leaps {m.LeapShare:P1}, chord notes on the beat {m.OnBeatChordNotes:P0}");
         await Assert.That(m.MeanMove).IsLessThan(4.5);
         await Assert.That(m.LeapShare).IsLessThan(0.2);
-        await Assert.That(m.OnBeatChordNotes).IsGreaterThan(0.55);
+        await Assert.That(m.OnBeatChordNotes).IsGreaterThan(0.75);
     }
 
     [Test]

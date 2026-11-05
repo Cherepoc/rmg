@@ -80,7 +80,7 @@ public sealed class MoodEnergyTest
                                   $"{Mean(songs.Select(x => x.Song.Notes!.Where(n => x.Song.TrackDefinitions[n.Key] is PitchInstrumentTrack).Sum(n => n.Value.Count) / x.Rendered.Seconds)),9:0.0}" +
                                   $"{Mean(songs.SelectMany(x => x.Rendered.Tracks.SelectMany(t => t.NoteTimeline).Select(n => n.Value.Velocity))),10:0.000}" +
                                   $"{Mean(songs.SelectMany(x => x.Song.Notes!.GetValueOrDefault(x.Track(TrackRole.Melody))?.Select(n => n.Value.Velocity) ?? [])),8:0.000}" +
-                                  $"{Mean(songs.Select(x => x.Drums.Length / (x.Rendered.Duration / x.Map.Meter.BarDuration))),11:0.0}" +
+                                  $"{Mean(songs.Select(x => x.Drums.Length / (double)x.Map.Plays.Sum(p => p.Span.Bars.Count()))),11:0.0}" +
                                   $"{forms.Count(x => x == SectionFormKind.Calm) / (double)forms.Length,7:P0}{forms.Count(x => x == SectionFormKind.Heavy) / (double)forms.Length,7:P0}" +
                                   $"{Mean(songs.Where(x => x.PlaysDrums).Select(FourOnTheFloor)),7:P0}");
             }
@@ -88,14 +88,15 @@ public sealed class MoodEnergyTest
         await Task.CompletedTask;
     }
 
-    /// <summary>The share of a song's bars the drums play in whose kick strikes every beat.</summary>
+    /// <summary>The share of a song's bars the drums play in whose kick strikes every beat, each bar in its own meter, a short one's beats those it has.</summary>
     private static double FourOnTheFloor(CorpusSong song)
     {
-        var bar = song.Map.Meter.BarDuration;
         var kicks = (song.Song.TrackEventStateTimelineMap.TrackTimelineMap.GetValueOrDefault(DrumGroups.GetTrackNumber(DrumDefinitions.Kick))?.EventTimeline
             .Select(x => Math.Round(x.Position, 6)) ?? []).ToHashSet();
+        var drums = song.Drums.Select(x => x.Position).Order().ToArray();
         // a kit without a kick, a hand drum's, strikes none
-        var bars = song.Drums.Select(x => Math.Floor(x.Position / bar + 1e-9)).Distinct().ToArray();
-        return bars.Count(b => Enumerable.Range(0, (int)Math.Round(bar)).All(beat => kicks.Contains(Math.Round(b * bar + beat, 6)))) / (double)bars.Length;
+        var bars = song.Map.Plays.SelectMany(x => x.Span.Bars).Where(bar => drums.Any(x => Span.Within(x, bar.Start, bar.End))).ToArray();
+        return bars.Length == 0 ? double.NaN
+            : bars.Count(bar => Enumerable.Range(0, (int)Math.Ceiling(bar.End - bar.Start - 1e-9)).All(beat => kicks.Contains(Math.Round(bar.Start + beat, 6)))) / (double)bars.Length;
     }
 }

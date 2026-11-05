@@ -91,11 +91,15 @@ public sealed class StateTimelineMapTest
         await Assert.That(result.StateTimelines.Select(x => x.StateKind.Key)).IsEquivalentTo(new[] { LowerCaseKind.Key, UpperCaseKind.Key }.Order(), CollectionOrdering.Matching);
     }
 
-    /// <summary>A map's state read at a place, as a note reads it, is its effective state there: before the first change, at and between changes, and at its end.</summary>
+    /// <summary>
+    ///     A map's state read at a place, as a note reads it, is its effective state there: before the first change, at and
+    ///     between changes, and at its end; each read on a map of its own, as the effective state, once built, is what a read
+    ///     returns; and where the state next changes, the first change after the place or the map's end.
+    /// </summary>
     [Test]
     public async Task GetStateMapAt_IsTheEffectiveStateMap()
     {
-        var map = StateTimelineMap.Create(
+        static StateTimelineMap Map() => StateTimelineMap.Create(
             4,
             [
                 StateTimeline.Create(4, KeyOffset, [new TimelineItem<int>(1, 2), new TimelineItem<int>(3, 5)]),
@@ -103,11 +107,13 @@ public sealed class StateTimelineMapTest
             ]
         );
 
-        foreach (var at in new[] { 0, 0.5, 1, 1.5, 2, 2.5, 3, 4 })
+        var effectiveMap = Map();
+        foreach (var (at, next) in new (double At, double Next)[] { (0, 1), (0.5, 1), (1, 2), (1.5, 2), (2, 3), (2.5, 3), (3, 4), (4, double.PositiveInfinity) })
         {
-            var (read, effective) = (map.GetStateMapAt(at), map.GetEffectiveStateMapAt(at));
+            var (read, effective) = (Map().GetStateMapAt(at, out var until), effectiveMap.GetEffectiveStateMapAt(at));
             await Assert.That(read.GetStateValue(KeyOffset)).IsEqualTo(effective.GetStateValue(KeyOffset)).Because($"at {at}");
             await Assert.That(read.GetStateValue(Velocity)).IsEqualTo(effective.GetStateValue(Velocity)).Because($"at {at}");
+            await Assert.That(until).IsEqualTo(next).Because($"at {at}");
         }
     }
 

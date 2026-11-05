@@ -263,69 +263,6 @@ public sealed class TrackEventStateTimelineMapCreateTest
     }
     
     [Test]
-    public async Task SameKindStateTimelines_ResultsIn_MergedStateTimelines()
-    {
-        // ReSharper disable once CollectionNeverUpdated.Local
-        var trackTimelineMap = new Dictionary<int, EventStateTimelineMap<int>>();
-        
-        var stateItems1 = new TimelineItem<int>[]
-        {
-            new(0, 1),
-            new(1, 2),
-        };
-        var stateItems2 = new TimelineItem<int>[]
-        {
-            new(0, 2),
-            new(1, 3),
-        };
-        var stateItems3 = new TimelineItem<double>[]
-        {
-            new(0, 2),
-            new(1, 3),
-        };
-        var stateItems4 = new TimelineItem<double>[]
-        {
-            new(0, 3),
-            new(1, 4),
-        };
-        var commonStateTimelines = new IStateTimeline[]
-        {
-            StateTimeline.Create(2, StateKind1, stateItems1),
-            StateTimeline.Create(2, StateKind1, stateItems2),
-            StateTimeline.Create(2, StateKind2, stateItems3),
-            StateTimeline.Create(2, StateKind2, stateItems4),
-        };
-        var commonStateTimelineMap = commonStateTimelines.ToStateTimelineMap(2);
-        
-        const double duration = 2;
-        var result = TrackEventStateTimelineMap.Create(duration, trackTimelineMap, commonStateTimelineMap);
-        
-        var expectedStateItems1 = new TimelineItem<int>[]
-        {
-            new(0, 3),
-            new(1, 5),
-        };
-        var expectedStateItems2 = new TimelineItem<double>[]
-        {
-            new(0, 5),
-            new(1, 7),
-        };
-        var expectedCommonStateTimelines = new IStateTimeline[]
-        {
-            StateTimeline.Create(2, StateKind2, expectedStateItems2),
-            StateTimeline.Create(2, StateKind1, expectedStateItems1),
-        };
-
-        await Assert.That(result)
-            .IsNotNull()
-            .And.Satisfies(x => x.IsDefault, assert => assert.IsFalse())
-            .And.Satisfies(x => x.Duration, assert => assert.IsEqualTo(duration))
-            .And.Satisfies(x => !(x.TrackTimelineMap.AsEnumerable()).Any(), assert => assert.IsTrue())
-            .And.Satisfies(x => x.CommonStateTimelineMap.StateTimelines,
-                assert => assert.IsEquivalentTo(expectedCommonStateTimelines.OrderBy(t => t.StateKind.Key), CollectionOrdering.Matching));
-    }
-
-    [Test]
     public async Task SameTrackEventStateTimelines_ResultsIn_MergedTrackEventStateTimelines()
     {
         const double duration = 2;

@@ -76,6 +76,20 @@ public sealed class GenreDevicesReportTest
         var held = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack).SelectMany(x => x.Value.Where(n =>
             n.Value.Pitches.Length >= 3 && n.Value.Duration >= 1 - 1e-9
             && InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[x.Key]).InstrumentCode) is >= 0 and <= 7)).ToArray();
+        // the appearances a part tremolo-picks in, and builds out of, and the steps it picks at
+        var tremolos = song.Trace.Where(x => x.Point == TracePoints.Tremolo).Select(x => ((int Appearance, double Step))x.Value!).ToArray();
+        var appearances = song.Song.Map!.Plays.Count(x => !x.IsEnding);
+        // the snare's notes, those a flam or a drag plays before
+        var snareNotes = DrumGroups.SnareHeads.SelectMany(x => song.Song.Notes!.GetValueOrDefault(x) ?? EventTimeline.Create<RealizedNote>(0, [])).ToArray();
+        var kits = song.Trace.Where(x => x.Point == TracePoints.Kit).Select(x => (SectionKit)x.Value!).ToArray();
+        var riffNotes = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff));
+        var guitars = new[] { TrackRole.Riff, TrackRole.Rhythm }.SelectMany(x => song.Song.Notes!.GetValueOrDefault(song.Track(x)) ?? EventTimeline.Create<RealizedNote>(0, [])).ToArray();
+        // the melody's sections by their bars' patterns, each section's scheme once
+        var melodySchemes = song.Trace.Where(x => x.Point == TracePoints.BarPattern && x.Track == song.Track(TrackRole.Melody)).GroupBy(x => x.Section)
+            .Select(x => (PhraseScheme)x.First().Value!).Where(x => x.Letters.Distinct().Count() > 1).ToArray();
+        var hatRolls = song.Trace.SingleOrDefault(x => x.Point == TracePoints.HatRolls)?.Value is ImmutableArray<(double, double, int Rate)> rolled ? rolled : [];
+        var filled = song.Trace.Count(x => x.Point == TracePoints.FillDecision && ((FillDecision)x.Value!).Span > 0);
+        var several = song.Solos.Values.Where(x => x.Soloists.Length > 1).ToArray();
         return new Dictionary<string, double>
         {
             ["chords applied dominants"] = Chords(ChordScaleKind.Applied),
@@ -119,7 +133,6 @@ public sealed class GenreDevicesReportTest
             ["sections whose groove mutates"] = Sections(TracePoints.Mutations, x => (((int, int Made))x!).Made > 0),
             ["sections with a figure"] = Sections(TracePoints.Figures, x => ((System.Collections.ICollection)x!).Count > 0),
             ["sections in half or double time"] = Sections(TracePoints.TimeFeel, x => (int)x! != 0),
-            ["songs flamming or dragging"] = !song.PlaysDrums ? double.NaN : song.Trace.Single(x => x.Point == TracePoints.DrumOrnaments).Value is (bool flams, bool drags) && (flams || drags) ? 1 : 0,
             ["snare notes on the cross-stick"] = Struck([DrumSounds.CrossStick, 38, 40], DrumSounds.CrossStick),
             ["hi-hat notes by the foot"] = Struck([DrumSounds.ClosedHiHat, DrumSounds.PedalHiHat, DrumSounds.OpenHiHat], DrumSounds.PedalHiHat),
             ["hi-hat notes open"] = Struck([DrumSounds.ClosedHiHat, DrumSounds.PedalHiHat, DrumSounds.OpenHiHat], DrumSounds.OpenHiHat),
@@ -203,9 +216,7 @@ public sealed class GenreDevicesReportTest
             ["solos played together, twinned or shared"] = song.Solos.Count > 0 ? song.Solos.Values.Average(x => x.Soloists.Length > 1 && x.Mode == SoloMode.Together ? 1.0 : 0) : double.NaN,
             ["pitched solos of several soloists"] = pitchedSolos.Length > 0 ? pitchedSolos.Average(x => x.Soloists.Length > 1 ? 1.0 : 0) : double.NaN,
             ["soloists leaving space"] = Soloists(x => x.Spacious),
-            ["soloists coming in on pickups"] = Soloists(x => x.PickupChance > 0),
             ["soloists riffing"] = Soloists(x => x.Riffs),
-            ["soloists approaching chromatically"] = Soloists(x => x.ChromaticChance > 0),
             ["runs landing on a change, a solo"] = pitchedSolos.Length > 0 ? song.Trace.Count(x => x.Point == TracePoints.SoloLanding) / (double)pitchedSolos.Length : double.NaN,
             ["drum solo runs off single strokes"] = drumSolos.SelectMany(x => x.Stickings).ToArray() is { Length: > 0 } stickings ? stickings.Average(x => x != Sticking.Singles ? 1.0 : 0) : double.NaN,
             ["drum solos whose feet keep time"] = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => ((DrumSolo)x.Value!).Feet ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
@@ -214,7 +225,7 @@ public sealed class GenreDevicesReportTest
                 ? (song.Trace.SingleOrDefault(x => x.Point == TracePoints.KickOuts)?.Value is ImmutableArray<(double, double)> kickOuts ? kickOuts.Length : 0) / (double)lines2
                 : double.NaN,
             ["bars with a hat roll"] = sections.Sum(x => x.Bars.Count()) is var bars and > 0
-                ? (song.Trace.SingleOrDefault(x => x.Point == TracePoints.HatRolls)?.Value is ImmutableArray<(double, double, int)> rolls ? rolls.Length : 0) / (double)bars
+                ? hatRolls.Length / (double)bars
                 : double.NaN,
             ["sections the twin leads"] = Sections(TracePoints.TwinLead, x => (bool)x!),
             ["sections the counter-melody imitates"] = sections.Length == 0 ? double.NaN : song.Trace.Count(x => x.Point == TracePoints.Imitation) / (double)sections.Length,
@@ -231,6 +242,40 @@ public sealed class GenreDevicesReportTest
             ["songs building their last chorus"] = (bool)song.Trace.Single(x => x.Point == TracePoints.BreakdownChorus).Value! ? 1 : 0,
             ["songs pinning a part to its figure"] = ((System.Collections.ICollection)song.Trace.Single(x => x.Point == TracePoints.PinnedDrums).Value!).Count > 0 ? 1 : 0,
             ["phrase lines filled"] = song.Trace.Where(x => x.Point == TracePoints.FillDecision).Select(x => ((FillDecision)x.Value!).Span > 0 ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
+            ["appearances a part tremolo-picks"] = appearances > 0 ? tremolos.Select(x => x.Appearance).Distinct().Count() / (double)appearances : double.NaN,
+            ["tremolos faster than 16ths"] = tremolos.Length > 0 ? tremolos.Average(x => x.Step < 0.25 - 1e-9 ? 1.0 : 0) : double.NaN,
+            ["appearances a part picks faster into"] = appearances > 0 ? song.Trace.Where(x => x.Point == TracePoints.TremoloBuild).Select(x => (int)x.Value!).Distinct().Count() / (double)appearances : double.NaN,
+            ["songs ending on a cadenza"] = song.Song.Map!.Ending.Kind == EndingKind.Cadenza ? 1 : 0,
+            ["intros of entries over bars of their own"] = song.Song.Map!.Intro.Kind == IntroKind.Entries ? song.Song.Map!.Intro.Window.IsBefore ? 1 : 0 : double.NaN,
+            ["sections whose bass walks"] = Sections(TracePoints.Figures, x => ((ImmutableDictionary<FigurePlayer, string>)x!).GetValueOrDefault(FigurePlayer.Bass) == "walk"),
+            ["sections on a named progression"] = Harmony(TracePoints.NamedProgression, x => x is not null),
+            ["songs breathing"] = (bool)song.Trace.Single(x => x.Point == TracePoints.Rubato).Value! ? 1 : 0,
+            ["songs whose energy follows the mood"] = (double)song.Trace.Single(x => x.Point == TracePoints.MoodEnergy).Value! != 0 ? 1 : 0,
+            ["fills keeping their feet"] = filled > 0 ? song.Trace.Count(x => x.Point == TracePoints.FillFeet) / (double)filled : double.NaN,
+            ["sections keeping time on a tom"] = kits.Length > 0 ? kits.Average(x => x.Leads.GetValueOrDefault(DrumRole.Time) == DrumDefinitions.Tom ? 1.0 : 0) : double.NaN,
+            ["snare notes flammed or dragged"] = snareNotes.Length > 0 ? snareNotes.Average(x => x.Value.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty ? 0 : 1.0) : double.NaN,
+            ["hat rolls' strokes a beat"] = hatRolls.Length > 0 ? hatRolls.Average(x => x.Rate) : double.NaN,
+            ["polymeters' cells in 16ths"] = polymeters.Count > 0 ? polymeters.Values.Cast<Polymeter.Plan>().SelectMany(x => x.Cells).Average() : double.NaN,
+            ["sections in a tuplet or a grouping"] = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace)
+                .Select(x => (int)x.Value! != Feels.Straight ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
+            ["songs leaving their time"] = (bool)song.Trace.Single(x => x.Point == TracePoints.TimeChanges).Value! ? 1 : 0,
+            ["songs without a kit"] = (DrumSetup)song.Trace.Single(x => x.Point == TracePoints.DrumSetup).Value! == DrumSetup.Percussion ? 1 : 0,
+            ["soloists' chance of a pickup"] = soloists.Length > 0 ? soloists.Average(x => x.PickupChance) : double.NaN,
+            ["soloists' chance of a chromatic approach"] = soloists.Length > 0 ? soloists.Average(x => x.ChromaticChance) : double.NaN,
+            ["solos of several played together"] = several.Length > 0 ? several.Average(x => x.Mode == SoloMode.Together ? 1.0 : 0) : double.NaN,
+            ["drum solos over the band's hits"] = song.Solos.Values.Where(x => x.IsDrumSolo).Select(x => x.HitEvery > 0 ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
+            ["sections the riff lands on a chord at"] = riffNotes is { Count: > 0 } && sections.Select(x => riffNotes.Where(n => x.IsWithin(n.Position)).Take(1).ToArray()).Where(x => x.Length > 0).ToArray() is { Length: > 0 } starts
+                ? starts.Average(x => x[0].Value.State.GetStateValue(CompositionStateKinds.LineVoices) > 1 ? 1.0 : 0)
+                : double.NaN,
+            ["melody sections borrowing a letter's rhythm"] = melodySchemes.Length > 0 ? melodySchemes.Average(x => x.Borrowed.IsEmpty ? 0 : 1.0) : double.NaN,
+            ["riff's sections in a scale of their own"] = song.Trace.Where(x => x.Point == TracePoints.LineScale && x.Track == song.Track(TrackRole.Riff))
+                .Select(x => (LineScale)x.Value! != LineScale.Section ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
+            ["guitars' lowest pitch"] = guitars.Length > 0 ? guitars.Min(x => x.Value.Pitches.Min()) : double.NaN,
+            ["gliding bass's changes slid into"] = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Bass))?.ToArray() is { Length: > 1 } glided
+                && glided.Skip(1).Where((x, i) => x.Value.Pitches[0] != glided[i].Value.Pitches[0]).ToArray() is { Length: > 0 } moves
+                && moves.Count(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Slide) is var slid and > 0
+                ? slid / (double)moves.Length
+                : double.NaN,
             ["unconventionality"] = song.Song.Draws!.Unconventionality.Base
         };
     }
@@ -247,15 +292,15 @@ public sealed class GenreDevicesReportTest
         ["snare notes on the cross-stick"] = "drumStrokes", ["hi-hat notes by the foot"] = "drumStrokes", ["hi-hat notes open"] = "drumSounds", ["cymbal notes on the china"] = "drumSounds",
         ["line vibratos wide"] = "vibratoWidth", ["line vibratos dipping"] = "vibratoWidth", ["line bends held late"] = "bendTiming", ["echoes a cascade"] = "echo",
         ["pitched parts' pan spread"] = "pan", ["drums' loudness over the melody's"] = "levels", ["melody's mean pitch"] = "register",
-        ["pitched solos of several soloists"] = "soloCount", ["soloists leaving space"] = "soloStyle", ["soloists coming in on pickups"] = "soloStyle",
-        ["soloists riffing"] = "soloStyle", ["soloists approaching chromatically"] = "soloStyle", ["runs landing on a change, a solo"] = "soloLanding",
+        ["pitched solos of several soloists"] = "soloCount", ["soloists leaving space"] = "soloStyle",
+        ["soloists riffing"] = "soloStyle", ["runs landing on a change, a solo"] = "soloLanding",
         ["drum solo runs off single strokes"] = "sticking", ["sections whose riff is a hook"] = "riff", ["riff restarts turned round into"] = "riff",
         ["sections whose bass doubles the riff"] = "doubling",
         ["sections of 32 bars"] = "sectionLength", ["appearances building or thinning"] = "texture", ["verses without a melody"] = "voice",
         ["songs with a solo"] = "solos", ["sections after the first soloed"] = "solos", ["songs soloing more than singing"] = "solos",
         ["solos on the melody's instrument"] = "instrument", ["songs of one instrument on 3 parts"] = "instrument", ["melody notes a bar where it plays"] = "rhythm.melody",
         ["songs with a bridge"] = "form", ["songs with a chorus"] = "form", ["sections ghosting"] = "ghosts", ["sections whose groove mutates"] = "mutation",
-        ["sections in half or double time"] = "feelChances", ["songs flamming or dragging"] = "rudiments", ["songs whose drums mark the form"] = "drumJob",
+        ["sections in half or double time"] = "feelChances", ["songs whose drums mark the form"] = "drumJob",
         ["songs swung"] = "feelChances", ["songs swung in 16ths"] = "feelValues",
         ["sections heavy, their clean guitars driven"] = "louderForms", ["sections calm, their driven guitars acoustic"] = "louderForms",
         ["line notes bent or slid"] = "effects", ["bass's changes of pitch slid into"] = "glide",
@@ -279,7 +324,16 @@ public sealed class GenreDevicesReportTest
         ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut",
         ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling",
         ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
-        ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins"
+        ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
+        ["appearances a part tremolo-picks"] = "articulation", ["tremolos faster than 16ths"] = "tremoloSpeed", ["appearances a part picks faster into"] = "articulation",
+        ["songs ending on a cadenza"] = "ending", ["intros of entries over bars of their own"] = "introWindow", ["sections whose bass walks"] = "figure",
+        ["sections on a named progression"] = "progression", ["songs breathing"] = "rubato", ["songs whose energy follows the mood"] = "moodEnergy",
+        ["fills keeping their feet"] = "fillFeet", ["sections keeping time on a tom"] = "kit", ["snare notes flammed or dragged"] = "rudiments",
+        ["hat rolls' strokes a beat"] = "hatRollRate", ["polymeters' cells in 16ths"] = "polymeterCell", ["sections in a tuplet or a grouping"] = "feel",
+        ["songs leaving their time"] = "timeChanges", ["songs without a kit"] = "drumSetup", ["soloists' chance of a pickup"] = "soloStyle",
+        ["soloists' chance of a chromatic approach"] = "soloStyle", ["solos of several played together"] = "soloShare", ["drum solos over the band's hits"] = "solos",
+        ["sections the riff lands on a chord at"] = "lineChords", ["melody sections borrowing a letter's rhythm"] = "sequence",
+        ["riff's sections in a scale of their own"] = "riffScale", ["guitars' lowest pitch"] = "tuning", ["gliding bass's changes slid into"] = "glideRate"
     };
 
     /// <summary>The measures that are no genre choice's, which every preset plays as its songs draw.</summary>
@@ -295,7 +349,8 @@ public sealed class GenreDevicesReportTest
     private static readonly HashSet<string> Numbers =
     [
         "reverb sent", "unconventionality", "melody notes a bar where it plays", "pitched parts' pan spread", "drums' loudness over the melody's", "melody's mean pitch",
-        "runs landing on a change, a solo"
+        "runs landing on a change, a solo", "hat rolls' strokes a beat", "polymeters' cells in 16ths", "soloists' chance of a pickup",
+        "soloists' chance of a chromatic approach", "guitars' lowest pitch"
     ];
 
     /// <summary>

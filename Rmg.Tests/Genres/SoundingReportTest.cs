@@ -14,23 +14,20 @@ public sealed class SoundingReportTest
 {
     private const int Count = 32;
 
-    /// <summary>How far back, in beats, a note still held at a strong note's start is looked for: a held chord's two bars.</summary>
-    private const double HeldReach = 8;
-
-    /// <summary>A song's share of each way of sounding, by its name.</summary>
-    internal static Dictionary<string, double> Measure(CorpusSong song)
+    /// <summary>A song's count of each way of sounding, by its name, of the notes it is counted among.</summary>
+    internal static Dictionary<string, (int Count, int Of)> Measure(CorpusSong song)
     {
+        // every part's notes, their starts in order, and its longest note, as far back as one still held may have started
         var parts = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack && x.Value.Count > 0)
             .Select(x => (Definition: (PitchInstrumentTrack)song.Song.TrackDefinitions[x.Key], Notes: x.Value.ToArray()))
-            .Select(x => (x.Definition, x.Notes, Starts: x.Notes.Select(n => n.Position).ToArray()))
+            .Select(x => (x.Definition, x.Notes, Starts: x.Notes.Select(n => n.Position).ToArray(), Longest: x.Notes.Max(n => n.Value.Duration)))
             .ToArray();
         static int Class(int pitch) => (pitch % 12 + 12) % 12;
-        double Share(int count, int of) => of > 0 ? count / (double)of : double.NaN;
 
         // a note held past its part's next, on an instrument that stops its note at the next, not one ringing on, a pitch of
         // it the next does not strike again, as a restruck key stops the held one in the file (Midi.TrimOverlaps)
         var (stopping, overlapping) = (0, 0);
-        foreach (var (definition, notes, _) in parts)
+        foreach (var (definition, notes, _, _) in parts)
             for (var i = 0; i + 1 < notes.Length; i++)
             {
                 if (InstrumentTraits.Rings(InstrumentsOverTime.ProgramOf(notes[i].Value.State, definition.InstrumentCode)) || notes[i + 1].Position - notes[i].Position < 1e-9)
@@ -41,19 +38,19 @@ public sealed class SoundingReportTest
 
         // every strong note against the other parts' notes sounding at its start, and against its own chord
         var (own, ownClashing, doubled, doubledClashing, strong, offChord, overThirdless, onMissingThird) = (0, 0, 0, 0, 0, 0, 0, 0);
-        foreach (var (definition, notes, _) in parts)
+        foreach (var (definition, notes, _, _) in parts)
         foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.BeatRank) == 0))
         {
             var sounding = parts.Where(x => x.Definition != definition).SelectMany(x =>
             {
                 // every note started at or before it and still held there, a ringing arpeggio's earlier notes among them, walked
-                // back from the last a few bars at most, the starts in order
+                // back from the last as far as the part's longest note reaches, the starts in order
                 var found = Array.BinarySearch(x.Starts, note.Position + 1e-9);
                 var at = (found >= 0 ? found : ~found) - 1;
                 while (at + 1 < x.Starts.Length && x.Starts[at + 1] <= note.Position + 1e-9)
                     at++;
                 var held = new List<int>();
-                for (var k = at; k >= 0 && x.Starts[k] > note.Position - HeldReach; k--)
+                for (var k = at; k >= 0 && x.Starts[k] > note.Position - x.Longest - 1e-6; k--)
                     if (x.Notes[k].Position + x.Notes[k].Value.Duration > note.Position + 1e-6)
                         held.AddRange(x.Notes[k].Value.Pitches);
                 return held;
@@ -75,13 +72,13 @@ public sealed class SoundingReportTest
             onMissingThird += note.Value.Pitches.Any(p => Class(p - root) is 3 or 4) ? 1 : 0;
         }
 
-        return new Dictionary<string, double>
+        return new Dictionary<string, (int, int)>
         {
-            ["notes held into their part's next"] = Share(overlapping, stopping),
-            ["strong notes a semitone from another part"] = Share(ownClashing, own),
-            ["doubled strong notes a semitone from another"] = Share(doubledClashing, doubled),
-            ["strong notes off their chord"] = Share(offChord, strong),
-            ["strong notes on a chord's missing third"] = Share(onMissingThird, overThirdless)
+            ["notes held into their part's next"] = (overlapping, stopping),
+            ["strong notes a semitone from another part"] = (ownClashing, own),
+            ["doubled strong notes a semitone from another"] = (doubledClashing, doubled),
+            ["strong notes off their chord"] = (offChord, strong),
+            ["strong notes on a chord's missing third"] = (onMissingThird, overThirdless)
         };
     }
 
@@ -92,28 +89,30 @@ public sealed class SoundingReportTest
         Genre?[] genres = [null, ..GenrePresets.All.Select(GenrePresets.Genre)];
         var measures = TestCorpus.InParallel(Enumerable.Range(0, genres.Length), i => Measure(TestCorpus.Get(0, new SongOverrides(Genre: genres[i])))).ToArray();
         await Assert.That(measures.All(x => x.Keys.ToHashSet().SetEquals(measures[0].Keys))).IsTrue();
-        await Assert.That(measures.Any(x => x.Values.Any(double.IsFinite))).IsTrue();
-        // each a share, where it measures anything
-        await Assert.That(measures.SelectMany(x => x.Values).Where(double.IsFinite).All(x => x is >= 0 and <= 1)).IsTrue();
+        await Assert.That(measures.Any(x => x.Values.Any(v => v.Of > 0))).IsTrue();
+        // each a count of the notes it is among
+        await Assert.That(measures.SelectMany(x => x.Values).All(x => x.Count >= 0 && x.Count <= x.Of)).IsTrue();
     }
 
     [Test]
     [Explicit]
     public async Task Report()
     {
-        var columns = new List<(string Name, Dictionary<string, double>[] Songs)>
+        var columns = new List<(string Name, Dictionary<string, (int Count, int Of)>[] Songs)>
         {
             ("none", TestCorpus.InParallel(Enumerable.Range(0, Count), seed => Measure(TestCorpus.Get(seed))))
         };
         columns.AddRange(GenrePresets.All.Select(preset =>
             (preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => Measure(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset))))))));
 
-        // a preset a row, as the presets outnumber the measures
+        // a preset a row, as the presets outnumber the measures, each share pooled over its songs' notes and printed with
+        // the notes it is of, so that a share of a few notes reads as one
         var measures = columns[0].Songs[0].Keys.ToArray();
-        Console.WriteLine($"{"",-20}" + string.Join("", measures.Select((_, i) => $"{"m" + (i + 1),8}")));
+        Console.WriteLine($"{"",-20}" + string.Join("", measures.Select((_, i) => $"{"m" + (i + 1),16}")));
         foreach (var (name, songs) in columns)
-            Console.WriteLine($"{name,-20}" + string.Join("", measures.Select(m =>
-                $"{songs.Select(x => x[m]).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Average(),8:P1}")));
+            Console.WriteLine($"{name,-20}" + string.Join("", measures.Select(m => (Count: songs.Sum(x => x[m].Count), Of: songs.Sum(x => x[m].Of)) is var (count, of)
+                ? $"{(of > 0 ? count / (double)of : double.NaN),8:P1} {$"of {of}",7}"
+                : "")));
         foreach (var (measure, i) in measures.Select((x, i) => (x, i)))
             Console.WriteLine($"m{i + 1}: {measure}");
 

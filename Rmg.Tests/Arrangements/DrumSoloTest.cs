@@ -409,8 +409,8 @@ public sealed class DrumSoloTest
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(GenreChoices.Stickings.Name,
             ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(Sticking.Cascade)), new(1, 1, 1))));
-        var tom = DrumGroups.GetTrackNumber(DrumDefinitions.Tom);
-        var (gestures, down) = (0, 0);
+        var (tom, kick) = (DrumGroups.GetTrackNumber(DrumDefinitions.Tom), DrumGroups.GetTrackNumber(DrumDefinitions.Kick));
+        var (gestures, down, kicking, kicked) = (0, 0, 0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, Wild with { Genre = genre })))
         // but a solo over the band's hits, whose hands a hit clears a 16th either side of, a run's first notes among them
         foreach (var (_, plan, _, _) in KitSolos(song).Where(x => !x.Feet && song.Song.Notes!.GetValueOrDefault(tom)?.Count > 0 && song.Solos[x.Solo.Index].HitEvery == 0))
@@ -420,12 +420,25 @@ public sealed class DrumSoloTest
             // the snare the kit has, the acoustic or the electric
             await Assert.That(DrumGroups.SnareHeads.Sum(snare => song.Song.Notes!.GetValueOrDefault(snare)?.Count(x => x.IsWithin(segment.Start, segment.End)) ?? 0)).IsEqualTo(0).Because($"seed {song.Seed} at {segment.Start}");
             var toms = song.Song.Notes![tom].Where(x => x.IsWithin(segment.Start, segment.End)).Select(x => x.Value.Pitches[0]).ToArray();
-            down += toms.Length < 2 || toms[1] <= toms[0] ? 1 : 0;
+            // a run down from the highest tom to the lowest it reaches, turning back only there; a lick rocking from the highest
+            // of its two
+            var lowest = toms.Length == 0 ? 0 : Array.IndexOf(toms, toms.Min());
+            down += toms.Length == 0 || (segment.Gesture == SoloGesture.Run
+                ? toms.Take(lowest + 1).Zip(toms.Skip(1).Take(lowest)).All(x => x.Second <= x.First)
+                : toms[0] == toms.Max()) ? 1 : 0;
+            // the foot on the kick, where the kit has one
+            if (song.Song.Notes!.GetValueOrDefault(kick)?.Count > 0)
+            {
+                kicking++;
+                kicked += song.Song.Notes[kick].Any(x => x.IsWithin(segment.Start, segment.End)) ? 1 : 0;
+            }
         }
 
-        Console.WriteLine($"{gestures} cascading runs and licks, {down} going down from their first tom");
+        Console.WriteLine($"{gestures} cascading runs and licks, {down} going down from their first tom; {kicked} of {kicking} on a kit with a kick striking it");
         await Assert.That(gestures).IsGreaterThan(5);
         await Assert.That(down).IsEqualTo(gestures);
+        // seen 91 of 99 and 108 of 116 at offsets 0 and a million, a gesture too short to reach the foot or a motif restated in the hands alone aside
+        await Assert.That(kicked).IsGreaterThan(kicking / 2);
     }
 
     /// <summary>

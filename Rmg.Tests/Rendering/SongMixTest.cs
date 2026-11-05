@@ -43,7 +43,9 @@ public sealed class SongMixTest
     [Test]
     public async Task APartTheSongLeavesOut_TakesNoChannel()
     {
-        var song = TestCorpus.Get(1, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Pad, false)));
+        // a song whose own has a pad, given out of it
+        var seed = Enumerable.Range(0, 16).First(x => TestCorpus.Get(x).Rendered.Tracks.Any(t => t.Role == TrackRole.Pad));
+        var song = TestCorpus.Get(seed, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Pad, false)));
 
         await Assert.That(song.Rendered.Tracks.Any(x => x.Role == TrackRole.Pad)).IsFalse();
     }
