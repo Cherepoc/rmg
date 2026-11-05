@@ -47,8 +47,9 @@ public enum Sticking
 ///     tom's where not; a pause is the hands silent; a quote is the section's own groove. It builds as a drummer does, its
 ///     loudness by the solo's arc, its cells' first strokes accents over taps near a ghost's, flammed now and then.
 ///     It leaves its last bar to the fill into the section after, so that the band comes back in on its landing. Every
-///     percussion drum is a player of its own, its sounds its scale: the soloists are drawn among the kit's drummer and
-///     the players as the pitched solos' are, trading by phrase or together, and the others keep their groove under
+///     percussion drum is a player of its own, its sounds its scale: as many soloists as the pitched solos have, drawn
+///     among the kit's drummer and the players by the kit's share (<see cref="KitShare" />), trading by phrase or
+///     together, and the others keep their groove under
 ///     them, softer, or rest, by the groove facet.
 /// </summary>
 internal static class DrumSolos
@@ -133,6 +134,13 @@ internal static class DrumSolos
     ///     the kick out of their kit and stack none under their accents.
     /// </summary>
     public const double FeetKeepTime = 0.7;
+
+    /// <summary>
+    ///     The kit's drummer's share of a drum solo's turn to solo, against the hand-percussion players', who share the
+    ///     rest, by the groove facet: the kit's alone at the plain end, as a band's drummer takes the solo, the players'
+    ///     the likelier the wilder.
+    /// </summary>
+    public static ByConvention KitShare { get; } = new(1, 0.7, 0.3);
 
     /// <summary>
     ///     The chance a player that does not solo keeps its groove under the solo rather than resting, by the groove
@@ -366,10 +374,14 @@ internal static class DrumSolos
             var candidates = band.Where(x => x.Scale.Length >= 2).ToList();
             if (candidates.Count == 0)
                 candidates = kit.Scale.Length > 0 ? [kit] : [];
+            // each drawn by its share: the kit's by the groove facet (KitShare), the players' the rest among them, the kit's
+            // drummer the plainest solo's
             var soloists = new List<Player>();
             while (soloists.Count < count && candidates.Count > 0)
             {
-                var soloist = candidates[draws.GenerateInt(0, candidates.Count)];
+                var others = candidates.Count(x => !x.IsKit);
+                var kitShare = others == 0 ? 1 : candidates.Any(x => x.IsKit) ? KitShare.At(facet) : 0;
+                var soloist = draws.Pick([..candidates.Select(x => new Weighted<Player>(x.IsKit ? kitShare : (1 - kitShare) / others, x)).Where(x => x.Weight > 0)]);
                 soloists.Add(soloist);
                 candidates.Remove(soloist);
             }
