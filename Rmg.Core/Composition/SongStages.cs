@@ -390,9 +390,10 @@ internal static class SongStages
                 song.Facets[Facet.Melody],
                 song.Facets[Facet.Sound],
                 song.Energies,
-                (pair, section) => song.Stream(SongStream.LineDoubling, pair, section),
-                section => song.Stream(SongStream.TwinTimbres, section),
-                section => song.Stream(SongStream.BlockHarmony, section),
+                // each appearance's draws by its section and how often it played before, as every stage's per appearance
+                (pair, index) => song.AppearanceStream(SongStream.LineDoubling, index, pair),
+                index => song.AppearanceStream(SongStream.TwinTimbres, index),
+                index => song.AppearanceStream(SongStream.BlockHarmony, index),
                 index => song.Sections[index].TwinLead,
                 index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
                 (index, role) => draft.Figures.GetValueOrDefault(song.Form.Map.Sections[index].SectionId)?.Keys.Any(x => Figures.RoleOf(x) == role) == true,

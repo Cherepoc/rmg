@@ -246,7 +246,7 @@ internal static class Arpeggios
             ArpeggioPattern.Pairs => notes[place % 2 == 0 ? 0 : count - 1],
             ArpeggioPattern.RootFifth => notes[place % 2 == 0 ? low : fifth],
             // an order of no pattern, the section's drawn, the same for the same place in the pattern, at every pass
-            ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * 1000), place)) % (ulong)count)],
+            ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
             ArpeggioPattern.UpTwoOctaves => notes[place % count] + 12 * (place / count % 2),
             ArpeggioPattern.Pedal => notes[place % 2 == 0 ? low : others[place / 2 % others.Length]],
             // on the beat the root, off it the others up and down by its place

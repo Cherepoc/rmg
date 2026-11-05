@@ -169,17 +169,13 @@ internal sealed class PatternGenerator
 
     /// <summary>Whether a drum that accents its lead plays the lead's beat at the place given, as the bar pattern's seed has it.</summary>
     private static bool IsAccented(ulong seed, int trackNumber, double position, double share) =>
-        new GenerationContext(Seeds.Derive(Seeds.Derive(seed, trackNumber), (long)Math.Round(position * AccentPlacesPerBeat))).TestProbability(share);
+        new GenerationContext(Seeds.Derive(Seeds.Derive(seed, trackNumber), (long)Math.Round(position * SongMap.PlacesPerBeat))).TestProbability(share);
 
     // the state that makes a track's feel, the tuplet its cycles play in, which its grouping follows
     private static readonly IStateKind FeelKind = CompositionStateKinds.Rhythm.Feel;
 
     // the stream of a bar's change of feel, derived from its bar pattern's seed apart from the pattern's own (0 to 3)
     private const int FeelStream = 100;
-
-    // how finely the places of a bar are told apart, where a drum accents its lead: a 48th of a beat, which holds the
-    // 16ths, their triplets and the 32nds
-    private const int AccentPlacesPerBeat = 48;
 
     /// <summary>The seed of a bar's rhythm: its bar pattern's, drawn afresh for an answer, and again by its own key.</summary>
     private static ulong GetRhythmSeed(ulong seed, bool redrawsRhythm, long rhythmKey)

@@ -125,7 +125,7 @@
       {
         "seed": "K",
         "at": 275.6,
-        "from": 273.9,
+        "from": 274,
         "listen": [
           "Hi-Hat",
           "Electric Snare"
@@ -178,14 +178,6 @@
         ]
       },
       {
-        "seed": "6",
-        "at": 242.3,
-        "from": 240,
-        "listen": [
-          "Riff (Clavinet)"
-        ]
-      },
-      {
         "seed": "8",
         "at": 2.1,
         "from": 0,
@@ -207,6 +199,14 @@
         "from": 66.7,
         "listen": [
           "Riff (Electric Guitar (muted))"
+        ]
+      },
+      {
+        "seed": "j",
+        "at": 106.7,
+        "from": 104.4,
+        "listen": [
+          "Riff (Clavinet)"
         ]
       }
     ]
@@ -231,27 +231,11 @@
     },
     "seeds": [
       {
-        "seed": "5",
-        "at": 208,
-        "from": 206,
+        "seed": "T",
+        "at": 155.2,
+        "from": 153.3,
         "listen": [
-          "Counter-melody (String Ensemble 1)"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 30.4,
-        "from": 28.4,
-        "listen": [
-          "Counter-melody (String Ensemble 1)"
-        ]
-      },
-      {
-        "seed": "Q",
-        "at": 243.2,
-        "from": 241.1,
-        "listen": [
-          "Counter-melody (Violin)"
+          "Counter-melody (Flute)"
         ]
       },
       {
@@ -268,6 +252,22 @@
         "from": 159.8,
         "listen": [
           "Counter-melody (Violin)"
+        ]
+      },
+      {
+        "seed": "1f",
+        "at": 170.5,
+        "from": 168.4,
+        "listen": [
+          "Counter-melody (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "1i",
+        "at": 270.9,
+        "from": 268.9,
+        "listen": [
+          "Counter-melody (String Ensemble 1)"
         ]
       },
       {
@@ -566,8 +566,8 @@
         "at": 137.1,
         "from": 134,
         "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Melody (Trumpet)"
+          "Melody (Trumpet)",
+          "Chords (Electric Guitar (clean))"
         ]
       }
     ]
