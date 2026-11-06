@@ -13,7 +13,8 @@ is removed once it is built, its leftovers kept under *Open work*.
    doubling cut at its last note and a sample widened, at 930000000 and 947000000 nine (3 November): a gated part's
    chords held into the drums' turns, a build leaving out a line that improvises notes later, an ornamented note marked
    strummed, three tests reading what their rule is not about (a solo over no melody, a riff's dive, an intro of
-   entries) and three samples widened or given their rare case; the suite at another offset now and then.
+   entries) and three samples widened or given their rare case, at 5600000000 twelve (7 November, *Older rule
+   failures*); the suite at another offset now and then.
 2. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
    built by the rules of the full review's skill (a song without that changes the device alone, a difference measured
    before it is asked). The review of 16 October's queue (`rmg-reviews/2026-10-16/plan`, the package `listening`):
@@ -751,6 +752,17 @@ that the bass under a Nu metal riff the verse's call and response answers with w
 (seed 2, the phrase at 88), each doubling now to the end of its last note's phrase (104 of 256 corpus and 104 of 463
 other songs changed); and a louder section's riff in power chords oftener measured over 256 songs, 64 there giving Nu
 metal's 71% against 65%. Left:
+
+Run at 5600000000 on 7 November 2026 (12 failing of 1875, each failing the same at e2e47e5b, every one traced), and
+at 1000000 after the fixes (one more, a cadenza's): a section's instrument switch landing on the program of a part it
+is kept apart from in the song, now one table for both (`InstrumentRoles.Apart`); a polymeter's part coming in in an
+intro's last bar left out, every cell starting in bars it sits out; a cadenza's hold struck by no part where the band
+rests the last section, under a drum solo or a bass's trade with the drums, every part now coming back for it as an
+ending's do; a rolled chord rolled through stop time's rests; the closing soloist's own final chord under the
+melody's final note it takes; and seven tests reading what their rule is not about or measuring too few songs (the
+listening questions' seeds cut to an int past 2^31, a silent start's held opening twice, a figure of seven played
+again leaping back as planned, a section's clavinet's dead notes, a build's note pushed an 8th early, a last
+section's lift over 256 songs). Left:
 
 - **Two at 924000000, older than the review of 16 October:** a drum doubling a lead off the lead's beats (seed 26,
   section 9 at 672, a tambourine on the kick at 682 and 698, `DoublingTest`; traced on 23 October 2026 to `Polymeter`,
