@@ -684,8 +684,9 @@ internal sealed class SongFormGenerator
     }
 
     /// <summary>
-    ///     A cadenza's hold: the last chord of the song's last section held for its length by every pitched part that plays
-    ///     in it, each its last note struck once, whole, the bass on the chord's root; the drums' state with no notes,
+    ///     A cadenza's hold: the last chord of the song's last section held for its length by every pitched part the song
+    ///     plays, each its last note struck once, whole, its last before the section where it rests all of it, the bass on
+    ///     the chord's root; the drums' state with no notes,
     ///     as they leave it; and the melody running over it alone, over the chord as the parts hold it, a note every 8th from its last, the section's or, where it
     ///     rests all of it, the sections' before, each a note of
     ///     its own, its key by its place in the run, that goes on from the one before by a step, a chord's note on the beat and
@@ -707,6 +708,12 @@ internal sealed class SongFormGenerator
         var shape = timeline.TrackTimelineMap.Where(x => roles[x.Key] is not (TrackRole.Drum or TrackRole.Melody))
             .SelectMany(x => x.Value.EventTimeline.Where(n => n.Position >= lastChord - 1e-9)).OrderBy(x => x.Position)
             .Select(x => x.Value.Subset(StateKinds.ChordShape)).FirstOrDefault();
+        // and where no part plays it, as the band rests under a drum solo, the shape the band last played, a section's
+        // before, every part coming back for the chord in that one shape
+        if (shape is null)
+            shape = before.Select(section => section.Timeline.TrackTimelineMap.Where(x => roles[x.Key] is not (TrackRole.Drum or TrackRole.Melody) && x.Value.EventTimeline.Count > 0)
+                    .Select(x => x.Value.EventTimeline[^1]).OrderByDescending(x => x.Position).Select(x => x.Value.Subset(StateKinds.ChordShape)).FirstOrDefault())
+                .FirstOrDefault(x => x is not null);
         // the 8ths of the hold, the pulses of its meter strong, the bars counted on from the hold's start, a dotted quarter's
         // in 6/8, the 8ths between them weak, as the melody's line ranks them
         var (weak, count) = (MelodyLayers.Line.StrongestWeakRank + 1, (int)Math.Round(length * 2));
@@ -719,11 +726,9 @@ internal sealed class SongFormGenerator
             .Where(x => roles[x.Key] != TrackRole.Drum)
             .Select(x =>
             {
-                // the part's last note in the section, sounding at its end; none for a part that rests all of it, but the
-                // melody, which runs from its last note before it
-                var played = x.Value.EventTimeline.Concat(roles[x.Key] == TrackRole.Melody
-                    ? NotesBefore(before, x.Key).Take(1)
-                    : []).ToArray();
+                // the part's last note in the section, sounding at its end, or its last before it where it rests all of it,
+                // as an ending brings every part back for its chord (CreateEnding), the melody running from it
+                var played = x.Value.EventTimeline.Concat(NotesBefore(before, x.Key).Take(1)).ToArray();
                 var last = played.Length > 0 ? (x.Value.EventTimeline.Count > 0 ? x.Value.EventTimeline[^1] : played[^1]) : default;
                 // where the melody aimed as it last played, its note's aim and its part's and the section's under it, which add
                 var aimed = played.Length == 0 ? 0
