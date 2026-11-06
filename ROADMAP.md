@@ -322,14 +322,16 @@ one gesture 0.00-0.11 a bar against 0.02-0.21, cells spanning a minor seventh or
 figures (`SoloFigure`), the chord broken and a tapper's wide figure among its shapes, a turning one drawn, its anchor
 moving every one to three cells and on the chord's notes or the scale's; a run's figure played two to four times by
 its speed and the rest of its gesture a note of the chord held (`SoloLines.RepeatsAt`), 0.61 turns a beat at the
-middle against 0.76 and 0.98 at the wild end against 1.33. Left: a walk of cells of seven or nine, the
+middle against 0.76 and 0.98 at the wild end against 1.33; a pause right after a run leaning away
+(`SoloLines.PauseAfterRunOdds`), 4-12% of runs followed by one against 11-28%, the silent share 13-25% against 14-26%,
+drum solos' pauses as they were. Found, to trace: a walk at its window's bottom over a change of chord striking the
+bottom note three times running and turning (a Bass soloist's, seed 48 at the wild end, beat 108), its notes past the
+change perhaps folded onto the window's edge as they take up the new chord's scale. Postponed: one way a phrase, its
+arches between gestures 0.01-0.03 a bar already, and a figure of the chord's notes re-anchored at a change, as the notes
+past a change keep their step over the new chord's root and a run lands on its nearest note there. Left: a walk of cells of seven or nine, the
 wild end's, still turning round at the window's end (0.11 arches a bar in one gesture at the wild end, 0.03 at the
 middle), as its cells starting again a step on would leap back about an octave. In order, each measured by the report:
 
-- **Silences at a run's end:** a pause right after a run leaning away, a run ending on a whole figure or a chord's
-  note, the silent share kept (0.06 pauses a bar between two runs or licks now); drum solos' pauses as they are.
-- **One way a phrase:** the anchor's way from the phrase's contour, rising, falling or turning once at its peak; a
-  figure of the chord's notes re-anchored on the new chord's nearest note at a change.
 - **Listening:** the plain end's patterns, the wild end's figures, tapping, slow solos with bends, where silences fall.
 
 ### From the review of 16 October 2026

@@ -202,8 +202,8 @@
         "from": 59.1,
         "listen": [
           "Chords (Honky-tonk Piano)",
-          "Solo (Harmonica)",
-          "Rhythm part (Acoustic Guitar (steel))"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Solo (Harmonica)"
         ]
       },
       {
@@ -660,14 +660,6 @@
         ]
       },
       {
-        "seed": "E",
-        "at": 103.2,
-        "from": 100.8,
-        "listen": [
-          "Solo (Overdriven Guitar)"
-        ]
-      },
-      {
         "seed": "I",
         "at": 253.9,
         "from": 250.7,
@@ -684,6 +676,14 @@
         "listen": [
           "Melody (Tenor Sax)",
           "Solo (Harmonica)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 103.9,
+        "from": 101.8,
+        "listen": [
+          "Melody (Harmonica)"
         ]
       },
       {

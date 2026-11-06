@@ -696,8 +696,9 @@ public sealed class SoloTest
                             || b.Value.State.GetStateValue(StateKinds.HeldDuration) > 0)
                             continue;
                         var move = b.Value.Pitches[0] - a.Value.Pitches[0];
-                        // the way the run goes into the move, from the note before the segment where it goes on from one
-                        var before = i > 1 ? played[i - 2] : notes.LastOrDefault(x => x.Position < start - 1e-9);
+                        // the way the run goes into the move, from the last note before it of another pitch, the note
+                        // before the segment where it goes on from one
+                        var before = notes.LastOrDefault(x => x.Position < a.Position - 1e-9 && x.Value.Pitches[0] != a.Value.Pitches[0] && x.Position >= start - 2 - 1e-9);
                         var way = before.Value is { } previous ? Math.Sign(a.Value.Pitches[0] - previous.Pitches[0]) : 0;
                         var restarts = way != 0 && Math.Sign(move) == -way && Math.Abs(move) < 12;
                         await Assert.That(Math.Abs(move) <= 3 || restarts).IsTrue().Because($"seed {song.Seed} at {b.Position}");

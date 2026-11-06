@@ -83,6 +83,9 @@ internal static class SoloLines
     /// <summary>How much softer a solo on the melody's fill plays than the tune it rolls around, as a velocity sum, so that the tune is heard through it.</summary>
     public const double FillSofter = 0.4;
 
+    /// <summary>How much less likely a pitched soloist's pause is right after a run, as odds, a pattern run not cut off by a silence.</summary>
+    public const double PauseAfterRunOdds = 4;
+
     /// <summary>The odds the most intense gesture has over the calmest at an intensity of 1, and the other way at 0.</summary>
     public const double IntensityOdds = 16;
 
@@ -407,7 +410,8 @@ internal static class SoloLines
             (start, end) => !melody.Any(n => n.IsWithin(start, end)) ? 0 : QuoteWeight,
             position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
             turn,
-            section
+            section,
+            true
         );
         // whether a motif restated is displaced, from a sequence of its own after the plan's pickups
         var displacing = new GenerationContext(pickups.GenerateSeed());
@@ -773,8 +777,9 @@ internal static class SoloLines
     /// <param name="beatsASecond">The tempo at a position, in beats a second, which the speeds keep under the soloist's fastest.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
     /// <param name="section">The section whose bars the span plays in, which its strong beats are counted in, as an answer's span starts off the bar.</param>
+    /// <param name="pitched">Whether the soloist plays a line, whose pause right after a run leans away (<see cref="PauseAfterRunOdds" />), not a drummer round its kit.</param>
     internal static Segment[] Plan(IGenerationContext context, IGenerationContext pickups, SectionSpan span, Soloist soloist, Func<double, double, double> quoteWeight, Func<double, double> beatsASecond,
-        double turn, SectionSpan section)
+        double turn, SectionSpan section, bool pitched)
     {
         var bar = span.Meter.BarDuration;
         // a bar's strong beats, its groups' starts, as an odd meter's 3+2 are, 3/4's three beats and 6/8's two, so that a
@@ -877,8 +882,12 @@ internal static class SoloLines
                     },
                     x.Gesture));
                 // a spacious soloist's the likelier held, the less likely running
-                var gesture = context.Pick((soloist.Spacious ? new Tilt(lean.LogOdds + Tilt.Of(Soloist.SpaceOdds, -1).LogOdds) : lean)
-                    .Weigh(weights.Where(x => x.Weight > 0), x => Gestures.Single(g => g.Gesture == x).Lean));
+                // and a pause right after a pitched soloist's run the less likely, so that silences fall after its held notes
+                // and licks rather than between its runs
+                var leaned = (soloist.Spacious ? new Tilt(lean.LogOdds + Tilt.Of(Soloist.SpaceOdds, -1).LogOdds) : lean)
+                    .Weigh(weights.Where(x => x.Weight > 0), x => Gestures.Single(g => g.Gesture == x).Lean);
+                var afterRun = pitched && previous is { Gesture: SoloGesture.Run };
+                var gesture = context.Pick(afterRun ? Tilt.Of(PauseAfterRunOdds, -1).Weigh(leaned, x => x == SoloGesture.Pause ? 1 : 0) : leaned);
                 // and its runs short, a burst into the next note
                 if (soloist.Spacious && gesture == SoloGesture.Run && length > Soloist.SpaceRun + 1e-9)
                     (length, end) = (Soloist.SpaceRun, at + Soloist.SpaceRun);
@@ -979,12 +988,14 @@ internal static class SoloLines
         // the notes from a cursor on, as indices into the scale, and the cells it starts, the cursor moved along: turning
         // round where a cell would leave the range, as a run that does not fit it plays, or not, as a way is tried, answering
         // whether every note keeps in it
+        // as many notes as asked, or, as a way is tried, to the end of the last cell it starts, so that a run going on into
+        // the next gesture finds its cell's rest in the range too
         (List<int> Indices, List<bool> Accents, List<int> Cells, bool Fits) Play(CellCursor at, bool turns)
         {
             var root = Index(at.Root);
             var walks = continues && !at.Anchored;
             var (indices, accents, begun, keeps) = (new List<int>(), new List<bool>(), new List<int>(), true);
-            while (indices.Count < count && (at.Note > 0 || at.Cell < cells))
+            while ((indices.Count < count || !turns && at.Note > 0) && (at.Note > 0 || at.Cell < cells))
             {
                 var size = sizes[at.Cell % sizes.Length];
                 int Reach(int i) => root + at.Direction * figure[i % figure.Length];
@@ -1003,7 +1014,7 @@ internal static class SoloLines
                         root = Math.Clamp(root, -steps.Min(), scale.Count - 1 - steps.Max());
                 }
 
-                for (; at.Note < size && indices.Count < count; at.Note++)
+                for (; at.Note < size && (indices.Count < count || !turns); at.Note++)
                 {
                     keeps &= Reach(at.Note) >= 0 && Reach(at.Note) < scale.Count;
                     indices.Add(Math.Clamp(Reach(at.Note), 0, scale.Count - 1));
