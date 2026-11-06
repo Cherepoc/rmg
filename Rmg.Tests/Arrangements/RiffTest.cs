@@ -138,6 +138,9 @@ public sealed class RiffTest
             double[] At(TrackRole role) => [..song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == role).Value
                 .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).Select(x => x.Position)];
             var (sourceAt, targetAt) = (At(source), At(target));
+            // and the opening a silent start holds in it from the song's first beat (SilentStart)
+            if (song.Trace.Any(x => x.Point == TracePoints.SilentStart && x.Value is TrackRole held && held == target))
+                targetAt = [..targetAt.Where(x => x > 1e-9)];
             // and its first note where its walk from the section before leads into it, the note the walk was aimed at
             var targetNotes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == target).Value;
             if (targetNotes.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0)
