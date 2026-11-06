@@ -104,6 +104,22 @@ public sealed class InstrumentRole
 /// </summary>
 internal static class InstrumentRoles
 {
+    /// <summary>
+    ///     The parts a part's instrument keeps apart from, so that it can be told from those it plays beside, the song's own
+    ///     and a section's switch alike: the chords from the melody, the pad from the chords it holds under, the
+    ///     counter-melody and the riff from the melody and the chords, the rhythm part from those and the riff, the solo from
+    ///     the melody it takes over from; the first kept to the last where the role has too few instruments for all.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, ImmutableArray<TrackRole>> Apart { get; } = new Dictionary<TrackRole, ImmutableArray<TrackRole>>
+    {
+        [TrackRole.Chords] = [TrackRole.Melody],
+        [TrackRole.Pad] = [TrackRole.Chords],
+        [TrackRole.CounterMelody] = [TrackRole.Melody, TrackRole.Chords],
+        [TrackRole.Riff] = [TrackRole.Melody, TrackRole.Chords],
+        [TrackRole.Rhythm] = [TrackRole.Melody, TrackRole.Chords, TrackRole.Riff],
+        [TrackRole.Solo] = [TrackRole.Melody]
+    }.ToImmutableDictionary();
+
     /// <summary>Whether an instrument plays chords: one the song might give its chords or its rhythm part.</summary>
     public static bool PlaysChords(int program) => Chords.Instruments.Concat(Rhythm.Instruments).Any(x => x.Program == program);
 

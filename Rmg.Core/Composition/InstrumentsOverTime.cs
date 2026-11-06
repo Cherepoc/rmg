@@ -158,14 +158,29 @@ internal static class InstrumentsOverTime
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> families,
         Genre genre
-    ) =>
-        definitions.Where(x => x.Value is PitchInstrumentTrack).ToImmutableDictionary(x => x.Key, x =>
+    )
+    {
+        // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
+        // whose own instrument one of them switches to switching itself, a twin's as its riff's
+        var pitchedTracks = definitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Key, x => (PitchInstrumentTrack)x.Value);
+        var plans = new Dictionary<int, ImmutableArray<SectionInstrument>>();
+        foreach (var track in pitchedTracks.Keys)
+            PlanOf(track);
+        return plans.ToImmutableDictionary();
+
+        ImmutableArray<SectionInstrument> PlanOf(int track)
         {
-            var (track, pitched) = (x.Key, (PitchInstrumentTrack)x.Value);
-            return map.Sections.Select((span, index) =>
+            if (plans.TryGetValue(track, out var planned))
+                return planned;
+            var pitched = pitchedTracks[track];
+            int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r).Select(x => x.Key))];
+            var apart = apartFrom.Select(PlanOf).ToArray();
+            return plans[track] = [..map.Sections.Select((span, index) =>
             {
+                int[] others = [..apart.Select(x => x[index].Program)];
                 var context = streams(span.SectionId, track);
-                var switches = context.TestProbability(SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, "sections")));
+                // and a part whose own one of them plays there switching too
+                var switches = context.TestProbability(SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, "sections"))) | others.Contains(pitched.InstrumentCode);
                 var role = RoleOf(pitched.Role);
                 var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
                 var weight = pool ?? role?.Own(sound[index]);
@@ -173,10 +188,10 @@ internal static class InstrumentsOverTime
                 // within the family where it keeps to it and the role has another of it, or to any other of the role's
                 var keeps = families(span.SectionId, track).TestProbability(FamilyChance.At(sound[index]));
                 var family = FamilyOf(pitched.InstrumentCode);
-                var kin = role?.Of(pool).Where(x => x.Program != pitched.InstrumentCode && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
+                var kin = role?.Of(pool).Where(x => x.Program != pitched.InstrumentCode && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
                 var switched = role is null ? pitched.InstrumentCode
                     : keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
-                    : role.Pick(context, sound[index], pool, pitched.InstrumentCode).Program;
+                    : role.Pick(context, sound[index], pool, [pitched.InstrumentCode, ..others]).Program;
                 var program = switches ? switched : pitched.InstrumentCode;
                 var mode = context.Pick(ByConvention.Weigh(Modes, sound[index], genre.Pool<ArticulationMode>(GenreChoices.ArticulationModes)));
                 // a variant the genre's pool of the part leaves out, a slapped bass in a metal band's, never plays, drawn all the
@@ -187,8 +202,9 @@ internal static class InstrumentsOverTime
                 var (variants, variant) = leftOut ? (ImmutableArray<int>.Empty, program) : (drawnVariants, drawnVariant);
                 ImmutableArray<bool> bars = [..Enumerable.Range(0, span.BarCount).Select(_ => context.TestProbability(BarChance))];
                 return new SectionInstrument(switches, program, mode, variants, variant, bars);
-            }).ToImmutableArray();
-        });
+            })];
+        }
+    }
 
     /// <summary>
     ///     A part's instrument along the song as its track's state, where it switches: in each stretch it plays as a section the

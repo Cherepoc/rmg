@@ -113,11 +113,20 @@ internal sealed class SongTracks
         var (padContext, counterContext, riffContext) = (partStreams(TrackRole.Pad), partStreams(TrackRole.CounterMelody), partStreams(TrackRole.Riff));
         var (rhythmContext, soloContext) = (partStreams(TrackRole.Rhythm), partStreams(TrackRole.Solo));
 
+        // every part's instrument apart from those it keeps apart from (InstrumentRoles.Apart), picked before it
+        var programs = new Dictionary<TrackRole, int>();
+        RoleInstrument PickOf(InstrumentRole instruments, IGenerationContext context, TrackRole role)
+        {
+            var picked = instruments.Pick(context, sound, Pool(role), InstrumentRoles.Apart.GetValueOrDefault(role, []).Select(x => programs[x]));
+            programs[role] = picked.Program;
+            return picked;
+        }
+
         // the melody first, as it carries the song, its pool's weights as they are, and the chords something other than it, so
         // that the two can be told apart
-        var melodyInstrument = InstrumentRoles.Melody.Pick(melodyContext, sound, Pool(TrackRole.Melody));
-        var chordsInstrument = InstrumentRoles.Chords.Pick(chordsContext, sound, Pool(TrackRole.Chords), melodyInstrument.Program);
-        var bassInstrument = InstrumentRoles.Bass.Pick(bassContext, sound, Pool(TrackRole.Bass));
+        var melodyInstrument = PickOf(InstrumentRoles.Melody, melodyContext, TrackRole.Melody);
+        var chordsInstrument = PickOf(InstrumentRoles.Chords, chordsContext, TrackRole.Chords);
+        var bassInstrument = PickOf(InstrumentRoles.Bass, bassContext, TrackRole.Bass);
 
         // how much the bass leads into the chords: its instrument sets where the song starts, a section moves it
         var bassLeading = bassInstrument.Leading + Generators.Spread(BassLeadingLayers.Song)(bassContext);
@@ -140,17 +149,17 @@ internal sealed class SongTracks
         pans = hasTwin ? pans.SetItem(RiffTrack, riffSide).Add(RiffTwinTrack, -riffSide) : pans.Add(RiffTwinTrack, -pans[RiffTrack]);
 
         // the pad holds chords in a sound of its own, apart from the chords', which it plays under
-        var padInstrument = InstrumentRoles.Pad.Pick(padContext, sound, Pool(TrackRole.Pad), chordsInstrument.Program);
+        var padInstrument = PickOf(InstrumentRoles.Pad, padContext, TrackRole.Pad);
         // and the counter-melody a line in a sound of its own, apart from the melody's and the chords'
-        var counterInstrument = InstrumentRoles.CounterMelody.Pick(counterContext, sound, Pool(TrackRole.CounterMelody), melodyInstrument.Program, chordsInstrument.Program);
+        var counterInstrument = PickOf(InstrumentRoles.CounterMelody, counterContext, TrackRole.CounterMelody);
         // and the riff one of its own, apart from the melody's and the chords'
-        var riffInstrument = InstrumentRoles.Riff.Pick(riffContext, sound, Pool(TrackRole.Riff), melodyInstrument.Program, chordsInstrument.Program);
+        var riffInstrument = PickOf(InstrumentRoles.Riff, riffContext, TrackRole.Riff);
         // and the rhythm part comps in a sound of its own, apart from the melody's, the chords' and the riff's, in a register of
         // its own
-        var rhythmInstrument = InstrumentRoles.Rhythm.Pick(rhythmContext, sound, Pool(TrackRole.Rhythm), melodyInstrument.Program, chordsInstrument.Program, riffInstrument.Program);
+        var rhythmInstrument = PickOf(InstrumentRoles.Rhythm, rhythmContext, TrackRole.Rhythm);
 
         // and the solo part a lead of its own, apart from the melody's, which it takes over from
-        var soloInstrument = InstrumentRoles.Solo.Pick(soloContext, sound, Pool(TrackRole.Solo), melodyInstrument.Program);
+        var soloInstrument = PickOf(InstrumentRoles.Solo, soloContext, TrackRole.Solo);
 
         // a driven guitar played twice all the way to the side it drew, which the render decides by the instrument it sounds
         // (DoubleTracking)
