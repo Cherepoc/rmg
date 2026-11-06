@@ -166,6 +166,12 @@ internal static class TestCorpus
     /// <summary>The seed the song of a corpus's seed is made from, moved by the offset, for a test that makes the song itself.</summary>
     public static ulong SongSeed(int seed) => unchecked((ulong)seed + Offset);
 
+    /// <summary>
+    ///     The song of its own seed, as a file written of the corpus at another offset names it, made afresh: named by its
+    ///     corpus seed where it is one at this offset, as a seed's distance from the offset may not fit one.
+    /// </summary>
+    public static CorpusSong OfSongSeed(ulong songSeed, SongOverrides overrides) => Generate(unchecked((int)(songSeed - Offset)), songSeed, overrides);
+
     /// <param name="corpusSeed">The corpus's seed of the song, which a test names it by.</param>
     /// <param name="seed">The song's own seed, the corpus's moved by the offset.</param>
     private static CorpusSong Generate(int corpusSeed, ulong seed, SongOverrides overrides)
@@ -176,7 +182,7 @@ internal static class TestCorpus
                 // times slower to generate: a test that explains a state traces a song of its own
                 using var trace = StateTrace.Start(explains: false);
                 var song = SongGenerator.GenerateSong(seed, overrides, CancellationToken.None);
-                return new CorpusSong(corpusSeed, song, [..trace.Entries]);
+                return new CorpusSong(corpusSeed, seed, song, [..trace.Entries]);
             }
         );
     }
@@ -193,7 +199,7 @@ internal static class SongRoles
 }
 
 /// <summary>A song of the corpus, its rendering, and what its generation's trace recorded.</summary>
-internal sealed record CorpusSong(int Seed, Song Song, ImmutableArray<StateTraceEntry> Trace)
+internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, ImmutableArray<StateTraceEntry> Trace)
 {
     /// <summary>Its rendering, made when first read, as many tests read the song's state alone.</summary>
     public RenderedSong Rendered => field ??= Render.RenderSong(Song);

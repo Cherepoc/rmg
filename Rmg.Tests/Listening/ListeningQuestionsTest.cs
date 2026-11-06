@@ -106,7 +106,7 @@ public sealed class ListeningQuestionsTest
         song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == role).SelectMany(x => x.Value).OrderBy(x => x.Position);
 
     /// <summary>A song of a question's made as the song without its device is, its genre patched as the page patches it.</summary>
-    private static CorpusSong Without(CorpusSong song, string id) => TestCorpus.Get(song.Seed, OverridesOf(Questions.Single(x => x.Id == id), true));
+    private static CorpusSong Without(CorpusSong song, string id) => TestCorpus.OfSongSeed(song.SongSeed, OverridesOf(Questions.Single(x => x.Id == id), true));
 
     /// <summary>The sections the trace finds a point in, of a track or of any.</summary>
     private static HashSet<int> SectionsOf(CorpusSong song, string point, Func<StateTraceEntry, bool>? takes = null) =>
@@ -260,9 +260,9 @@ public sealed class ListeningQuestionsTest
     ///     parts that differ the most there, to listen to; and how many of its places nothing differs within a bar of;
     ///     none where no place is the device's.
     /// </summary>
-    private static ((double Difference, double At, double From, string[] Listen)? Heard, int Missed) Measure(Question question, int seed, CorpusSong with, double first)
+    private static ((double Difference, double At, double From, string[] Listen)? Heard, int Missed) Measure(Question question, CorpusSong with, double first)
     {
-        var without = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), OverridesOf(question, true), question.Skip.ToImmutableHashSet(), CancellationToken.None);
+        var without = SongGenerator.GenerateSong(with.SongSeed, OverridesOf(question, true), question.Skip.ToImmutableHashSet(), CancellationToken.None);
         var difference = new HeardDifference(with.Rendered, Rmg.Core.Rendering.Render.RenderSong(without));
         double Seconds(double position) => with.Rendered.SecondsAt(Math.Max(0, position));
         double BarBefore(double position) => position - with.Map.BarBefore(position);
@@ -327,7 +327,7 @@ public sealed class ListeningQuestionsTest
             var playing = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
                 {
                     var song = TestCorpus.Get(seed, overrides);
-                    return question.At(song) is { } at ? (Seed: seed, Measure: Measure(question, seed, song, at)) : (seed, (null, 0));
+                    return question.At(song) is { } at ? (Seed: seed, Measure: Measure(question, song, at)) : (seed, (null, 0));
                 })
                 .Where(x => x.Measure.Heard is not null || x.Measure.Missed > 0).Take(Candidates).ToArray();
             // a song with no place heard after a stretch alike is never asked
@@ -405,11 +405,10 @@ public sealed class ListeningQuestionsTest
             await Assert.That(entry.GetProperty("decides").GetString()).IsEqualTo(asked.Decides).Because(asked.Id);
             foreach (var written in entry.GetProperty("seeds").EnumerateArray())
             {
-                var seed = (int)(Base62.ToSeed(written.GetProperty("seed").GetString()!)!.Value - TestCorpus.SongSeed(0));
-                var song = TestCorpus.Get(seed, OverridesOf(asked, false));
+                var song = TestCorpus.OfSongSeed(Base62.ToSeed(written.GetProperty("seed").GetString()!)!.Value, OverridesOf(asked, false));
                 var because = $"{asked.Id}, seed {written.GetProperty("seed").GetString()}";
                 await Assert.That(asked.At(song)).IsNotNull().Because(because);
-                var heard = Measure(asked, seed, song, asked.At(song)!.Value).Heard;
+                var heard = Measure(asked, song, asked.At(song)!.Value).Heard;
                 await Assert.That(heard is { } place && Math.Abs(Math.Round(place.At, 1) - written.GetProperty("at").GetDouble()) < 1e-6).IsTrue().Because(because);
             }
         }
