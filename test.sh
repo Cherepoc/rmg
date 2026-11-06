@@ -11,6 +11,7 @@
 #   RMG_TEST_MEMORY=3G ./test.sh --parts                          # a smaller cap, which the whole suite outgrew
 #   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
 #   RMG_TEST_PARALLEL=3 ./test.sh                                 # three tests at a time, its peak further under the cap
+#   RMG_TEST_TIMEOUT=90m ./test.sh                                # a longer limit than 40 minutes a run
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
 #
 # Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build to build the tests, capped too).
@@ -19,6 +20,9 @@ cd "$(dirname "$(realpath "$0")")"
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55
 memory=${RMG_TEST_MEMORY:-8G}
 cpus=0-$(( $(nproc) - 5 ))
+# a run, or a namespace's, stopped past its limit, as a test caught in a loop once sat 8.5 hours with nothing printed
+# (6 November 2026)
+limit=${RMG_TEST_TIMEOUT:-40m}
 if [ "${1:-}" = --build ]; then
   shift
   systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
@@ -26,7 +30,7 @@ if [ "${1:-}" = --build ]; then
   # no compiler or MSBuild node left idle beside the suite: on 3 November 2026 theirs, some 1.2 GB, ran the machine out
   dotnet build-server shutdown >/dev/null 2>&1 || true
 fi
-run() { exec systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- "$@"; }
+run() { exec systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- timeout --verbose "$limit" "$@"; }
 # the page's tests, the server and the browser among them, peak at some 1.6 GB, as many at a time as they set (Parallelism)
 if [ "${1:-}" = --page ]; then
   shift
@@ -39,13 +43,13 @@ if [ "${1:-}" = --parts ]; then
   namespaces=$(grep -rl --include='*.cs' '\[Test\]' Rmg.Tests | grep -v -e /bin/ -e /obj/ | xargs grep -h '^namespace ' | sed 's/namespace \(.*\);/\1/' | sort -u)
   total=0 failing=""
   for namespace in $namespaces; do
-    output=$(systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
+    output=$(systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- timeout --verbose "$limit" \
       dotnet run --project Rmg.Tests -c Release --no-build -- --maximum-parallel-tests "${RMG_TEST_PARALLEL:-4}" --treenode-filter "/*/$namespace/*/*" "$@" 2>&1) || true
     count=$(echo "$output" | sed -n 's/^ *total: //p' | tail -1)
     if ! echo "$output" | grep -q '^ *failed: 0$'; then
       failing="$failing $namespace"
       echo "$output" | grep -E '^failed |AssertionException|Exception:' | head -20
-      [ -n "$count" ] || echo "$namespace: no summary, killed or not run (journalctl --user | grep oom)"
+      [ -n "$count" ] || echo "$namespace: no summary, past its limit ($limit) or killed (journalctl --user | grep oom)"
     fi
     total=$((total + ${count:-0}))
   done

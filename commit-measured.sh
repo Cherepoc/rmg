@@ -14,7 +14,10 @@ message=$1; shift
 git add -- "$@"
 git commit -q -m "$message"
 commit=$(git rev-parse HEAD)
-tree=$(mktemp -d)
+# its worktree on disk, not in /tmp, a small tmpfs other work fills, which ran out under one (6 November 2026)
+worktrees=${RMG_WORKTREES:-$HOME/.cache/rmg-worktrees}
+mkdir -p "$worktrees"
+tree=$(mktemp -d -p "$worktrees")
 trap 'git -C "$root" worktree remove --force "$tree/wt" >/dev/null 2>&1 || true; rm -rf "$tree"' EXIT
 git worktree add -q --detach "$tree/wt" "$commit~1"
 cd "$tree/wt"
