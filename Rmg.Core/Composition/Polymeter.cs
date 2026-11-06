@@ -273,9 +273,11 @@ internal static class Polymeter
                     var first = notes.Where(x => x.IsWithin(start, start + longest)).ToArray();
                     if (!first.Any(x => x.Position - start < shortest - 1e-9))
                         first = [..notes.Where(x => x.IsWithin(start, end)).Take(1).Select(x => x.Value.ToTimelineItem(start))];
-                    foreach (var (_, _, at, length) in frameCells)
-                        played.AddRange(first.Where(x => x.Position - start < length - 1e-9).Select(x => PlayedAt(x.Value, x.Position - start + at))
-                            .Where(x => x.Position < end - 1e-9 && plays.Contains(Bar(x.Position)) && !stopped(track, x.Position)));
+                    var cycled = frameCells.SelectMany(c => first.Where(x => x.Position - start < c.Length - 1e-9).Select(x => PlayedAt(x.Value, x.Position - start + c.At)))
+                        .Where(x => x.Position < end - 1e-9 && plays.Contains(Bar(x.Position))).ToArray();
+                    // and one whose every cell starts in bars it sits out, a part an intro brings in in its last bar, its own
+                    // notes as they are, rather than none
+                    played.AddRange(cycled.Length > 0 ? cycled.Where(x => !stopped(track, x.Position)) : notes.Where(x => x.IsWithin(start, end)));
                 }
 
                 return Within(notes, played);
