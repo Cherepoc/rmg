@@ -26,7 +26,7 @@ step's plan, with the reason, and report the steps as done.
    its own) and **musicality** (how it will sound, what a player would do, what could sound wrong). Name what is
    wrong, risky or guessed, and revise the plan. Repeat until it is doable, or postpone.
 3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the suite
-   (`./test.sh --parts`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
+   (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
    fingerprint (`dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint`); a change in behaviour says in the commit what
    it changed, in numbers.
@@ -46,7 +46,7 @@ files to read (`CLAUDE.md` first), the files it may change, "do not commit", and
 - `model: "sonnet"` for the mundane: a mechanical edit over many files, a test or report written to a given plan, a
   preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
   critique, musicality and the implementation review.
-- One subagent that builds or runs tests at a time, and none while you do: the machine holds one suite (3 GB) and one
+- One subagent that builds or runs tests at a time, and none while you do: the machine holds one suite (8 GB) and one
   build. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
   did not change.
 - Its "all green" and its facts are claims: build, run the suite and read the diff yourself before committing.
@@ -67,7 +67,7 @@ every step with its commit, its measurements, and whatever was postponed or left
 - A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs, a seed a test names then
   the corpus's moved by it; for a change that redraws many songs, or now and then, each failure a bug to fix or a
   calibration to give a wider sample, checked against the committed code first.
-- Tests: through `./test.sh`, after a build, in its 3 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
+- Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
   builds the tests in the cap first.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,

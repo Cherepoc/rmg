@@ -19,7 +19,7 @@ trap 'git -C "$root" worktree remove --force "$tree/wt" >/dev/null 2>&1 || true;
 git worktree add -q --detach "$tree/wt" "$commit~1"
 cd "$tree/wt"
 build() {
-  systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -- \
+  systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- \
     dotnet build "$1" -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers 2>&1 | grep -E " error |Error\(s\)" | sort -u
   dotnet build-server shutdown >/dev/null 2>&1 || true
 }

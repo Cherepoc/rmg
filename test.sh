@@ -1,14 +1,14 @@
 #!/bin/bash
-# The tests in a memory cap of their own, on all the cores but two, as the machine runs other work beside them: the
-# suite in 3 GB, four tests at a time, each making its songs on every core, and the corpus keeping songs only in what
-# the cap leaves beyond the tests' work (TestCorpus.SongsKept), none in 3 GB. Run without a cap, the tests count the
-# whole machine's memory as theirs. The heap may take 85% of the cap, not the runtime's 75%: the suite passed in 3 GB
-# that way (12m 39s on 16 cores, 31 October 2026) and ran out of memory in 2.
+# The tests in a memory cap of their own, on all the cores but four, as the machine runs other work beside them: the
+# suite in 8 GB, four tests at a time, each making its songs on every core, and the corpus keeping songs only in what
+# the cap leaves beyond the tests' work (TestCorpus.SongsKept). Run without a cap, the tests count the whole machine's
+# memory as theirs. The heap may take 85% of the cap, not the runtime's 75%. The suite in one run took 8.5 minutes in
+# 8 GB on 28 cores (peak 7.6 GB), 9.1 in 6 GB, and a namespace at a time 12.8 in 8 GB (6 November 2026); it outgrew 3 GB.
 #
-#   ./test.sh --parts                                             # the suite, a namespace at a time, as it fits the cap
-#   ./test.sh                                                     # the suite in one run, which outgrew the cap
+#   ./test.sh                                                     # the suite in one run
+#   ./test.sh --parts                                             # the suite a namespace at a time, in a smaller cap
 #   ./test.sh --treenode-filter "/*/*/SoloTest/*" --output detailed   # one class, its reports included
-#   RMG_TEST_MEMORY=8G ./test.sh                                  # a larger cap, the corpus keeping songs in it
+#   RMG_TEST_MEMORY=3G ./test.sh --parts                          # a smaller cap, which the whole suite outgrew
 #   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
 #   RMG_TEST_PARALLEL=3 ./test.sh                                 # three tests at a time, its peak further under the cap
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
@@ -17,11 +17,11 @@
 set -eu
 cd "$(dirname "$(realpath "$0")")"
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55
-memory=${RMG_TEST_MEMORY:-3G}
-cpus=0-$(( $(nproc) - 3 ))
+memory=${RMG_TEST_MEMORY:-8G}
+cpus=0-$(( $(nproc) - 5 ))
 if [ "${1:-}" = --build ]; then
   shift
-  systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
+  systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- \
     dotnet build Rmg.Tests -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers
   # no compiler or MSBuild node left idle beside the suite: on 3 November 2026 theirs, some 1.2 GB, ran the machine out
   dotnet build-server shutdown >/dev/null 2>&1 || true

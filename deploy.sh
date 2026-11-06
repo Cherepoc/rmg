@@ -145,9 +145,9 @@ for tool in dotnet rsync ssh git systemd-run; do
     command -v "$tool" >/dev/null || die "$tool is not installed."
 done
 
-# The build, the fingerprint and the publish in a memory cap of their own, on all the cores but two, as the tests are
+# The build, the fingerprint and the publish in a memory cap of their own, on all the cores but four, as the tests are
 # (test.sh): the machine runs other work beside a deploy, and a compiler counts the whole machine's memory as its own.
-capped() { systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 3 )) -- "$@"; }
+capped() { systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- "$@"; }
 
 step "Reaching $HOST"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" true \
@@ -193,8 +193,8 @@ fi
 if $run_tests; then
     step "Running tests"
     # the suite runs on Microsoft.Testing.Platform, so it is a program of its own and runs as one, on the build above, in
-    # its memory cap, a namespace at a time (test.sh --parts)
-    "$ROOT/test.sh" --parts || die "the tests failed. Nothing was deployed."
+    # its memory cap, in one run (test.sh)
+    "$ROOT/test.sh" || die "the tests failed. Nothing was deployed."
 else
     note "skipped, as asked"
 fi
@@ -210,7 +210,7 @@ trap 'rm -rf "$STAGE"' EXIT
 # Compressed, it is half the size, for a moment's decompression on start. Compiled ahead of time (ReadyToRun), the
 # first songs after a restart are made in a third of the time, 0.4 s rather than 1 s, for 15 MB more to send. Its
 # compiler on four threads: on every core it took the cap's 3 GB and was still compiling after ten minutes, where on
-# four it is done in about one (1 November 2026).
+# four it is done in about one (1 November 2026); in 8 GB since it ran out of memory in 3 beside other work (6 November).
 step "Publishing a single self-contained file for $RUNTIME"
 capped dotnet publish "$ROOT/Rmg.WebApi" \
     -c Release \
