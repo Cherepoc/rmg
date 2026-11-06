@@ -320,12 +320,12 @@ phrase 4-5 semitones over the first, against 0.5-1.1 before; the run fitting its
 the other way rather than the run turning round at the window's end, a walk of more than two cells anchored, arches in
 one gesture 0.00-0.11 a bar against 0.02-0.21, cells spanning a minor seventh or more left turning; the soloist's own
 figures (`SoloFigure`), the chord broken and a tapper's wide figure among its shapes, a turning one drawn, its anchor
-moving every one to three cells and on the chord's notes or the scale's. Left: a walk of cells of seven or nine, the
+moving every one to three cells and on the chord's notes or the scale's; a run's figure played two to four times by
+its speed and the rest of its gesture a note of the chord held (`SoloLines.RepeatsAt`), 0.61 turns a beat at the
+middle against 0.76 and 0.98 at the wild end against 1.33. Left: a walk of cells of seven or nine, the
 wild end's, still turning round at the window's end (0.11 arches a bar in one gesture at the wild end, 0.03 at the
 middle), as its cells starting again a step on would leap back about an octave. In order, each measured by the report:
 
-- **Repetition by speed:** a slow run plays a figure once, a melodic line rather than an exercise, a fast one two to
-  four times, then changes figure or ends on a held note.
 - **Silences at a run's end:** a pause right after a run leaning away, a run ending on a whole figure or a chord's
   note, the silent share kept (0.06 pauses a bar between two runs or licks now); drum solos' pauses as they are.
 - **One way a phrase:** the anchor's way from the phrase's contour, rising, falling or turning once at its peak; a

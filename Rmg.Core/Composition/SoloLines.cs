@@ -459,7 +459,11 @@ internal static class SoloLines
                     var scale = figure.OnChord ? ChordNotes(start) : ScaleNotes(start);
                     var chord = ChordNotes(start);
                     IReadOnlySet<int>? anchors = !figure.OnChord && soloist.AnchorsOnChord ? Enumerable.Range(0, scale.Length).Where(i => chord.Contains(scale[i])).ToHashSet() : null;
-                    var (pitches, accents, cells) = Cells(scale, cursor, heading, positions.Length, figure, sizes, gesture == SoloGesture.Run, true, anchors);
+                    // a run's figure played as many times running as its speed has it, and the rest of the gesture held
+                    var (pitches, accents, cells) = Cells(scale, cursor, heading, positions.Length, figure, sizes, gesture == SoloGesture.Run, true, anchors,
+                        gesture == SoloGesture.Run ? RepeatsAt(speed) : int.MaxValue);
+                    double? holds = pitches.Length < positions.Length ? positions[pitches.Length] : null;
+                    positions = positions[..pitches.Length];
                     var shift = 0.0;
                     // a phrase's first opening on the phrase before's motif a step away now and then, its own the next's
                     if (phrase != motifPhrase && pitches.Length > 0)
@@ -527,6 +531,15 @@ internal static class SoloLines
                     StateTrace.RecordSection(TracePoints.SoloCells, SectionGenerator.SectionTrace, span.SectionId, $"{gesture} {shape} {string.Join("+", cells)}", (start, shape, cells));
                     if (pitches.Length > 0)
                         current = pitches[^1];
+                    // a run whose figure has played out holding the chord's note nearest where it got to to the gesture's
+                    // end, and one going on after it setting out afresh
+                    if (holds is { } held && held + shift < end - 1e-9)
+                    {
+                        current = Nearest(ChordNotes(held + shift), current);
+                        Add(held + shift, current, level, end - held - shift, stacked: stacks, octave: true);
+                        cursor = null;
+                    }
+
                     break;
                 }
                 // a riff on the band's onsets there, a chord's note near the line and the scale's note above it, the first
@@ -920,6 +933,13 @@ internal static class SoloLines
         return [..Enumerable.Range(0, (int)Math.Round((end - start) * notesABeat)).Select(i => start + i / (double)notesABeat).Where(x => x < end - 1e-9)];
     }
 
+    /// <summary>
+    ///     How many cells a run plays at most at a speed, in notes a beat, before it holds a note of the chord: a slow run's
+    ///     figure twice, a melodic line rather than an exercise, a 16ths' three times and a faster one's four, as a player
+    ///     plays a pattern two to four times and breaks out of it.
+    /// </summary>
+    public static int RepeatsAt(int speed) => Math.Clamp(speed / 2 + 1, 2, 4);
+
     /// <summary>How many cells a straight walk plays at most, a burst, before its cells are anchored, each a step on from the last's first, as a sequence's are.</summary>
     public const int WalkCells = 2;
 
@@ -939,8 +959,9 @@ internal static class SoloLines
     /// <param name="fits">Whether the run fits its notes to the range rather than turning round at its ends: a pitched soloist's, not a drummer's round its kit.</param>
     /// <param name="scale">The notes the figure plays in, the scale's or the chord's, in the range.</param>
     /// <param name="anchors">The places in them its anchor moves to, the chord's notes where a figure of the scale anchors on the chord; every one where none are given.</param>
+    /// <param name="cells">How many cells the run plays at most, a figure played that many times running, the cursor's counted: fewer notes than asked where it stops.</param>
     internal static (int[] Pitches, bool[] Accents, int[] Cells) Cells(IReadOnlyList<int> scale, CellCursor cursor, int heading, int count, SoloFigure shape, int[] sizes, bool moves, bool fits,
-        IReadOnlySet<int>? anchors)
+        IReadOnlySet<int>? anchors, int cells)
     {
         if (count == 0 || scale.Count == 0)
             return ([], [], []);
@@ -962,14 +983,14 @@ internal static class SoloLines
         {
             var root = Index(at.Root);
             var walks = continues && !at.Anchored;
-            var (indices, accents, cells, keeps) = (new List<int>(), new List<bool>(), new List<int>(), true);
-            while (indices.Count < count)
+            var (indices, accents, begun, keeps) = (new List<int>(), new List<bool>(), new List<int>(), true);
+            while (indices.Count < count && (at.Note > 0 || at.Cell < cells))
             {
                 var size = sizes[at.Cell % sizes.Length];
                 int Reach(int i) => root + at.Direction * figure[i % figure.Length];
                 if (at.Note == 0)
                 {
-                    cells.Add(size);
+                    begun.Add(size);
                     // turned round, where a run that fits its range would rather keep its way where turning round leaves
                     // it too, as a figure turning in itself does at either end
                     bool Leaves(int way) => Enumerable.Range(0, size).Any(i => root + way * figure[i % figure.Length] is var x && (x < 0 || x >= scale.Count));
@@ -1002,7 +1023,7 @@ internal static class SoloLines
             }
 
             at.Root = scale[Math.Clamp(root, 0, scale.Count - 1)];
-            return (indices, accents, cells, keeps);
+            return (indices, accents, begun, keeps);
         }
 
         if (fits && moves)

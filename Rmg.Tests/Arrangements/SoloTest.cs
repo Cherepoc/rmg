@@ -691,7 +691,9 @@ public sealed class SoloTest
                     for (var i = 1; i < played.Length; i++)
                     {
                         var (a, b) = (played[i - 1], played[i]);
-                        if (a.Value.State.GetStateValue(StateKinds.ChordChange) != b.Value.State.GetStateValue(StateKinds.ChordChange) || b.Value.State.GetStateValue(StateKinds.Alteration) != 0)
+                        // and not the note a run holds once its figure has played out (SoloLines.RepeatsAt)
+                        if (a.Value.State.GetStateValue(StateKinds.ChordChange) != b.Value.State.GetStateValue(StateKinds.ChordChange) || b.Value.State.GetStateValue(StateKinds.Alteration) != 0
+                            || b.Value.State.GetStateValue(StateKinds.HeldDuration) > 0)
                             continue;
                         var move = b.Value.Pitches[0] - a.Value.Pitches[0];
                         // the way the run goes into the move, from the note before the segment where it goes on from one
@@ -1364,7 +1366,8 @@ public sealed class SoloTest
         var octaves = notes.Where(x => x.Note.State.GetStateValue(CompositionStateKinds.Octave) > 0).ToArray();
 
         await Assert.That(octaves.Length).IsGreaterThan(0);
-        await Assert.That(octaves.All(x => x.Gesture != SoloGesture.Run)).IsTrue();
+        // a run's notes alone, the note it holds once its figure has played out a held note's (SoloLines.RepeatsAt)
+        await Assert.That(octaves.All(x => x.Gesture != SoloGesture.Run || x.Note.State.GetStateValue(StateKinds.HeldDuration) > 0)).IsTrue();
         await Assert.That(octaves.All(x => x.Soloist.Octaves)).IsTrue();
     }
 
