@@ -316,11 +316,11 @@ the middle and wild ends (`SoloContourReportTest`, 0.20 arches a bar at the midd
 run notes in straight walks of eight or more). Patterns of the scale are kept, a figure played again from an anchor
 that moves on; slow solos with bends, held notes, releases, pauses, spacious soloists, quotes and riffs on the band's
 rhythm are kept as they are. Done: the solo's range and its window, each phrase's as high as its peak, the climax's
-phrase 4-5 semitones over the first, against 0.5-1.1 before. In order, each measured by the report:
+phrase 4-5 semitones over the first, against 0.5-1.1 before; the run fitting its window, its anchor slowing or turning
+the other way rather than the run turning round at the window's end, a walk of more than two cells anchored, arches in
+one gesture 0.00-0.11 a bar against 0.02-0.21, cells spanning a sixth or more left turning. In order, each measured by
+the report:
 
-- **The run fits its window:** a new run sets out where it heads if its notes keep in the window, else the other way,
-  else its anchor moving every two cells or more, else in place; one going on keeps its way and slows; a straight walk
-  of more than two cells anchored, a sequence. Drum solos keep their runs round the kit.
 - **The soloist's own figures** (with the figure-and-anchor model, the five shapes as its points): drawn by the
   melody facet, plain walks of three or four and triads, wild fives, sevens and nines, combined groups (5+3), turns in
   the figure, figures of the chord's notes, wide ones as a tapper's, leaned by instrument; the anchor moving by a scale

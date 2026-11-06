@@ -470,7 +470,7 @@ internal static class SoloLines
                     // a lick at half the speed, its cell again in place, and a run its cells on the way to where it heads
                     var positions = Positions(start, end, gesture, speed);
                     var scale = ScaleNotes(start);
-                    var (pitches, accents, cells) = Cells(scale, cursor, heading, positions.Length, shape, sizes, gesture == SoloGesture.Run);
+                    var (pitches, accents, cells) = Cells(scale, cursor, heading, positions.Length, shape, sizes, gesture == SoloGesture.Run, true);
                     var shift = 0.0;
                     // a phrase's first opening on the phrase before's motif a step away now and then, its own the next's
                     if (phrase != motifPhrase && pitches.Length > 0)
@@ -734,6 +734,15 @@ internal static class SoloLines
 
         /// <summary>The way it goes, up or down, none before its first cell, which takes the way to where it heads.</summary>
         public int Direction { get; set; }
+
+        /// <summary>How many cells its anchor moves on after, every one but where the run slows to fit its range (<see cref="Cells" />), and none, in place, where nothing fits it.</summary>
+        public int Every { get; set; } = 1;
+
+        /// <summary>Whether a walk plays its cells anchored, a step on from the last's first, as it is longer than a burst.</summary>
+        public bool Anchored { get; set; }
+
+        /// <summary>A copy of it going a way, its anchor moving every so many cells, to try.</summary>
+        public CellCursor Copy(int direction, int every) => new(Root) { Cell = Cell, Note = Note, Direction = direction, Every = every, Anchored = Anchored };
     }
 
     /// <summary>
@@ -922,56 +931,116 @@ internal static class SoloLines
         return [..Enumerable.Range(0, (int)Math.Round((end - start) * notesABeat)).Select(i => start + i / (double)notesABeat).Where(x => x < end - 1e-9)];
     }
 
+    /// <summary>How many cells a straight walk plays at most, a burst, before its cells are anchored, each a step on from the last's first, as a sequence's are.</summary>
+    public const int WalkCells = 2;
+
+    /// <summary>How many scale steps a cell spans at most to start again a step on or in place, a sixth, its leap back short of an octave.</summary>
+    private const int ShortSpan = 6;
+
     /// <summary>
     ///     A run's or a lick's pitches, as many as asked, cell by cell from where the cursor is: each cell the shape's figure
-    ///     from its first note, as many notes as its size, its sizes taken in turn; a run's cells each starting on where the
-    ///     shape moves the last, the way to where it heads, turning back at the range's end, and a lick's all on its note.
-    ///     The first note of every cell is marked, to be played the louder. Answers the sizes of the cells it started.
+    ///     from its anchor, its first note, as many notes as its size, its sizes taken in turn; a run's anchor moving on the
+    ///     way to where it heads, a walk's to past where its cell ended, and a lick's all on its note. Where the run fits its
+    ///     range, a new one sets out where it heads if its notes keep in the range that way, else the other way, else its
+    ///     anchor moves only every two cells, or three, or more, else it plays in place, and one going on keeps its way and
+    ///     only slows, so that a run never turns round at the range's end, as one that does not fit it does; and a walk of
+    ///     more cells than a burst plays them anchored. The first note of every cell is marked, to be played the louder.
+    ///     Answers the sizes of the cells it started.
     /// </summary>
-    internal static (int[] Pitches, bool[] Accents, int[] Cells) Cells(IReadOnlyList<int> scale, CellCursor cursor, int heading, int count, SoloShape shape, int[] sizes, bool moves)
+    /// <param name="fits">Whether the run fits its notes to the range rather than turning round at its ends: a pitched soloist's, not a drummer's round its kit.</param>
+    internal static (int[] Pitches, bool[] Accents, int[] Cells) Cells(IReadOnlyList<int> scale, CellCursor cursor, int heading, int count, SoloShape shape, int[] sizes, bool moves, bool fits)
     {
         if (count == 0 || scale.Count == 0)
             return ([], [], []);
 
         int Index(int pitch) => Enumerable.Range(0, scale.Count).MinBy(i => Math.Abs(scale[i] - pitch));
         var (figure, advance, continues) = Shape(shape);
-        var root = Index(cursor.Root);
-        if (cursor.Direction == 0)
-            cursor.Direction = Index(heading) >= root ? 1 : -1;
-        var (pitches, accents, cells) = (new List<int>(), new List<bool>(), new List<int>());
-        while (pitches.Count < count)
+        var fresh = cursor.Direction == 0;
+        if (fresh)
+            cursor.Direction = Index(heading) >= Index(cursor.Root) ? 1 : -1;
+
+        // the notes from a cursor on, as indices into the scale, and the cells it starts, the cursor moved along: turning
+        // round where a cell would leave the range, as a run that does not fit it plays, or not, as a way is tried, answering
+        // whether every note keeps in it
+        (List<int> Indices, List<bool> Accents, List<int> Cells, bool Fits) Play(CellCursor at, bool turns)
         {
-            var size = sizes[cursor.Cell % sizes.Length];
-            // a cell that would leave the range turns the run round
-            int Reach(int i) => root + cursor.Direction * figure[i % figure.Length];
-            if (cursor.Note == 0)
+            var root = Index(at.Root);
+            var walks = continues && !at.Anchored;
+            var (indices, accents, cells, keeps) = (new List<int>(), new List<bool>(), new List<int>(), true);
+            while (indices.Count < count)
             {
-                cells.Add(size);
-                if (Enumerable.Range(0, size).Any(i => Reach(i) < 0 || Reach(i) >= scale.Count))
-                    cursor.Direction = -cursor.Direction;
-                // and a cell played in place, an arpeggio's or a lick's, that leaves it either way moves its root in where the
-                // range has room for it, rather than repeat the edge's note; a run steps on from where it was
-                var steps = Enumerable.Range(0, size).Select(i => cursor.Direction * figure[i % figure.Length]).ToArray();
-                if (!continues && steps.Max() - steps.Min() < scale.Count)
-                    root = Math.Clamp(root, -steps.Min(), scale.Count - 1 - steps.Max());
+                var size = sizes[at.Cell % sizes.Length];
+                int Reach(int i) => root + at.Direction * figure[i % figure.Length];
+                if (at.Note == 0)
+                {
+                    cells.Add(size);
+                    if (turns && Enumerable.Range(0, size).Any(i => Reach(i) < 0 || Reach(i) >= scale.Count))
+                        at.Direction = -at.Direction;
+                    // and a cell played about its anchor, an arpeggio's or a lick's, that leaves it either way moves its anchor
+                    // in where the range has room for it, rather than repeat the edge's note; a walk steps on from where it was
+                    var steps = Enumerable.Range(0, size).Select(i => at.Direction * figure[i % figure.Length]).ToArray();
+                    if (turns && !walks && steps.Max() - steps.Min() < scale.Count)
+                        root = Math.Clamp(root, -steps.Min(), scale.Count - 1 - steps.Max());
+                }
+
+                for (; at.Note < size && indices.Count < count; at.Note++)
+                {
+                    keeps &= Reach(at.Note) >= 0 && Reach(at.Note) < scale.Count;
+                    indices.Add(Math.Clamp(Reach(at.Note), 0, scale.Count - 1));
+                    accents.Add(at.Note == 0);
+                }
+
+                if (at.Note < size)
+                    break;
+
+                // the next cell: a walk's on from where this one ended, an anchored figure's a step of its own on every so many
+                // cells, a walk's anchored a scale step, or in place, a lick's
+                if (moves)
+                    root = walks ? Reach(size - 1) + at.Direction : at.Every > 0 && (at.Cell + 1) % at.Every == 0 ? root + at.Direction * (continues ? 1 : advance) : root;
+                if (turns)
+                    root = Math.Clamp(root, 0, scale.Count - 1);
+                (at.Cell, at.Note) = (at.Cell + 1, 0);
             }
 
-            for (; cursor.Note < size && pitches.Count < count; cursor.Note++)
-            {
-                pitches.Add(scale[Math.Clamp(Reach(cursor.Note), 0, scale.Count - 1)]);
-                accents.Add(cursor.Note == 0);
-            }
-
-            if (cursor.Note < size)
-                break;
-
-            // the next cell on, a scale's from where this one ended, or in place, a lick's
-            if (moves)
-                root = Math.Clamp(continues ? Reach(size - 1) + cursor.Direction : root + cursor.Direction * advance, 0, scale.Count - 1);
-            (cursor.Cell, cursor.Note) = (cursor.Cell + 1, 0);
+            at.Root = scale[Math.Clamp(root, 0, scale.Count - 1)];
+            return (indices, accents, cells, keeps);
         }
 
-        cursor.Root = scale[root];
-        return ([..pitches], [..accents], [..cells]);
+        if (fits && moves)
+        {
+            // a cell spanning less than a sixth, so that one starting again, a step on or in place, is never heard as the line
+            // broken by an octave: a run of wider ones sets out the way it fits, or turns round at the range's end as before
+            var narrow = Enumerable.Range(0, sizes.Max()).Select(i => figure[i % figure.Length]) is var reach && reach.Max() - reach.Min() < ShortSpan;
+            // a walk of more cells than a burst anchored, from here on
+            if (continues && !cursor.Anchored && narrow && cursor.Cell + Play(cursor.Copy(cursor.Direction, cursor.Every), false).Cells.Count > WalkCells)
+                cursor.Anchored = true;
+            int[] ways = fresh ? [cursor.Direction, -cursor.Direction] : [cursor.Direction];
+            // in place already where nothing fitted before
+            bool Fit()
+            {
+                if (cursor.Every == 0)
+                    return true;
+                for (var every = cursor.Every; every <= (narrow ? Math.Max(cursor.Every, count) : cursor.Every); every++)
+                    foreach (var way in ways)
+                        if (Play(cursor.Copy(way, every), false).Fits)
+                        {
+                            (cursor.Direction, cursor.Every) = (way, every);
+                            return true;
+                        }
+
+                return false;
+            }
+
+            if (!Fit())
+            {
+                // a walk that fits neither way anchored, and what fits no way in place, of short cells
+                cursor.Anchored |= continues && narrow;
+                if (narrow && !Fit())
+                    cursor.Every = 0;
+            }
+        }
+
+        var (played, marks, started, _) = Play(cursor, true);
+        return ([..played.Select(x => scale[x])], [..marks], [..started]);
     }
 }

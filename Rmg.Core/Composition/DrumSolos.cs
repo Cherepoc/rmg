@@ -716,7 +716,7 @@ internal static class DrumSolos
                             player.Cursor = goesOn && player.Cursor is not null ? player.Cursor : new SoloLines.CellCursor(player.At);
                             var heading = player.At < scale.Length / 2 ? scale.Length - 1 : 0;
                             var positions = SoloLines.Positions(start, end, gesture, speed);
-                            var (hits, accents, _) = SoloLines.Cells([..Enumerable.Range(0, scale.Length)], player.Cursor, heading, positions.Length, shape, sizes, gesture == SoloGesture.Run);
+                            var (hits, accents, _) = SoloLines.Cells([..Enumerable.Range(0, scale.Length)], player.Cursor, heading, positions.Length, shape, sizes, gesture == SoloGesture.Run, false);
                             for (var i = 0; i < hits.Length; i++)
                                 Strike(scale[hits[i]], positions[i], accents[i] ? accented : tapped);
                             if (hits.Length > 0)

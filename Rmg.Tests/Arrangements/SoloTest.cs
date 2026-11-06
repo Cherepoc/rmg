@@ -683,12 +683,23 @@ public sealed class SoloTest
             {
                 var played = notes.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9).ToArray();
                 // a run up or down the scale, a step of it at most three semitones, harmonic minor's augmented second, the
-                // others leaping by their figures; but across a change of chord, whose scale the run takes up from there, and
-                // into a chromatic approach, a note off the scale a semitone from the next
+                // others leaping by their figures, or, where a walk longer than a burst plays its cells anchored, back against
+                // its way by less than an octave as a cell starts again (SoloLines.WalkCells); but across a change of chord,
+                // whose scale the run takes up from there, and into a chromatic approach, a note off the scale a semitone from
+                // the next
                 if (gesture == SoloGesture.Run && shapes.GetValueOrDefault(Math.Round(start, 6)) == SoloShape.Scale && scaleRuns++ >= 0)
-                    foreach (var (a, b) in played.Zip(played.Skip(1)).Where(x => x.First.Value.State.GetStateValue(StateKinds.ChordChange) == x.Second.Value.State.GetStateValue(StateKinds.ChordChange)
-                                                                                 && x.Second.Value.State.GetStateValue(StateKinds.Alteration) == 0))
-                        await Assert.That(Math.Abs(b.Value.Pitches[0] - a.Value.Pitches[0])).IsLessThanOrEqualTo(3).Because($"seed {song.Seed} at {b.Position}");
+                    for (var i = 1; i < played.Length; i++)
+                    {
+                        var (a, b) = (played[i - 1], played[i]);
+                        if (a.Value.State.GetStateValue(StateKinds.ChordChange) != b.Value.State.GetStateValue(StateKinds.ChordChange) || b.Value.State.GetStateValue(StateKinds.Alteration) != 0)
+                            continue;
+                        var move = b.Value.Pitches[0] - a.Value.Pitches[0];
+                        // the way the run goes into the move, from the note before the segment where it goes on from one
+                        var before = i > 1 ? played[i - 2] : notes.LastOrDefault(x => x.Position < start - 1e-9);
+                        var way = before.Value is { } previous ? Math.Sign(a.Value.Pitches[0] - previous.Pitches[0]) : 0;
+                        var restarts = way != 0 && Math.Sign(move) == -way && Math.Abs(move) < 12;
+                        await Assert.That(Math.Abs(move) <= 3 || restarts).IsTrue().Because($"seed {song.Seed} at {b.Position}");
+                    }
                 if (gesture == SoloGesture.Held && played.Length > 0)
                 {
                     held++;

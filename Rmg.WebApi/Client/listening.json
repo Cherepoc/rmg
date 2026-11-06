@@ -187,14 +187,6 @@
         ]
       },
       {
-        "seed": "F",
-        "at": 128.1,
-        "from": 126.3,
-        "listen": [
-          "Chords (Honky-tonk Piano)"
-        ]
-      },
-      {
         "seed": "S",
         "at": 229.2,
         "from": 227,
@@ -222,6 +214,16 @@
           "Chords (Acoustic Guitar (steel))",
           "Melody (Flute)",
           "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "p",
+        "at": 137.1,
+        "from": 134.7,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (nylon))",
+          "Bass (Acoustic Bass)",
+          "Chords (Acoustic Guitar (steel))"
         ]
       },
       {
