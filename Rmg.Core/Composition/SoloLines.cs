@@ -495,6 +495,11 @@ internal static class SoloLines
                                     pitches[i] = scale[answered[i]];
                                 // and a run going on into the next gesture goes on from where it was moved to
                                 cursor.Root = scale[root];
+                                // or afresh from where it got to where the rest of a cell it fitted where it was would leave
+                                // the range moved, rather than play the range's edge over and over
+                                if (cursor.Note > 0 && Enumerable.Range(cursor.Note, sizes[cursor.Cell % sizes.Length] - cursor.Note)
+                                        .Any(i => root + cursor.Direction * figure.Steps[i % figure.Steps.Length] is var x && (x < 0 || x >= scale.Length)))
+                                    cursor = null;
                                 // and played later by an 8th or a beat now and then, displaced, its rhythm as it was, its notes past
                                 // the gesture's end left out, as a player moves a lick in the bar to make it new
                                 // and a gesture long enough to keep half a beat of itself after it, drawn whatever it is
@@ -981,6 +986,9 @@ internal static class SoloLines
         // range where none is left
         int Moved(int root, int way, int by) =>
             anchors is null ? root + way * by : Enumerable.Range(1, scale.Count).Select(i => root + way * i).First(i => i < 0 || i >= scale.Count || anchors.Contains(i));
+        // a note past the range's end folded back from it, so that a cell that leaves it turns round there rather than
+        // strike its edge again
+        int Folded(int i) => scale.Count < 2 ? 0 : (2 * (scale.Count - 1)) is var period && (i % period + period) % period is var at && at < scale.Count ? at : period - at;
         var fresh = cursor.Direction == 0;
         if (fresh)
             cursor.Direction = Index(heading) >= Index(cursor.Root) ? 1 : -1;
@@ -1017,7 +1025,7 @@ internal static class SoloLines
                 for (; at.Note < size && (indices.Count < count || !turns); at.Note++)
                 {
                     keeps &= Reach(at.Note) >= 0 && Reach(at.Note) < scale.Count;
-                    indices.Add(Math.Clamp(Reach(at.Note), 0, scale.Count - 1));
+                    indices.Add(Folded(Reach(at.Note)));
                     accents.Add(at.Note == 0);
                 }
 

@@ -30,7 +30,7 @@ public sealed class SoloContourReportTest
         var (pauses, splitting, runBeats, heldBeats, pauseBeats) = (0, 0, 0.0, 0.0, 0.0);
         var (spans, phraseSpans, phrases) = (0.0, 0.0, 0);
         var (rise, rises, above, heard) = (0.0, 0, 0, 0);
-        var (slowNotes, runs, paused) = (0, 0, 0);
+        var (slowNotes, runs, paused, thrice) = (0, 0, 0, 0);
         var arches = new Dictionary<string, int> { ["in one gesture"] = 0, ["between gestures"] = 0, ["across phrases"] = 0 };
         var solos = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, melody))))))
@@ -75,6 +75,9 @@ public sealed class SoloContourReportTest
                 }
 
             runNotes += notes.Count(x => SegmentAt(x.Position).Gesture == SoloGesture.Run);
+            // a run's note struck a third time running, as a line held at its range's edge would
+            thrice += Enumerable.Range(2, Math.Max(0, notes.Length - 2)).Count(i => notes[i].Pitch == notes[i - 1].Pitch && notes[i].Pitch == notes[i - 2].Pitch
+                && Enumerable.Range(i - 2, 3).All(j => SegmentAt(notes[j].Position).Gesture == SoloGesture.Run));
             // the slow runs, 8ths or triplets, and the runs, a run going on counted once, a pause cutting one off from what follows
             slowNotes += notes.Count(x => SegmentAt(x.Position) is { Gesture: SoloGesture.Run, Speed: <= 3 });
             for (var i = 0; i < plan.Length; i++)
@@ -115,6 +118,7 @@ public sealed class SoloContourReportTest
         Console.WriteLine($"  long straight walks ({Walk + 1} notes or more by step one way) {walks / bars:0.00} a bar, {100.0 * walkNotes / Math.Max(1, runNotes):0}% of run notes");
         Console.WriteLine($"  arches {arches.Values.Sum() / bars:0.00} a bar: {string.Join(", ", arches.Select(x => $"{x.Key} {x.Value / bars:0.00}"))}");
         Console.WriteLine($"  pauses in a phrase {pauses / bars:0.00} a bar, {splitting / bars:0.00} a bar between two runs or licks");
+        Console.WriteLine($"  run notes struck a third time running {100.0 * thrice / Math.Max(1, runNotes):0.00}%");
         Console.WriteLine($"  slow runs (8ths or triplets) {100.0 * slowNotes / Math.Max(1, runNotes):0}% of run notes; {100.0 * paused / Math.Max(1, runs):0}% of {runs} runs followed by a pause in their phrase");
         Console.WriteLine($"  time: runs and licks {100 * runBeats / beats:0}%, held {100 * heldBeats / beats:0}%, pauses {100 * pauseBeats / beats:0}%");
         Console.WriteLine($"  range: a solo's {spans / solos:0.0} semitones, a phrase's {phraseSpans / phrases:0.0}; the climax's phrase {rise / Math.Max(1, rises):+0.0;-0.0} semitones over the first; {100.0 * above / heard:0.0}% of notes past the instrument's top");
