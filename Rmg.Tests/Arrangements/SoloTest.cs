@@ -629,8 +629,8 @@ public sealed class SoloTest
 
     /// <summary>
     ///     Soloists trading, as a duel's do, each playing its own line in its own range: no soloist's run breaks by an
-    ///     octave in its middle, stepping by a scale step the same way before and after a leap of ten semitones or more, as a line planned in
-    ///     another part's range and folded note by note into its own would.
+    ///     octave in its middle, stepping by a scale step the same way before and after a leap of ten semitones or more over a
+    ///     step or two of its scale, as a line planned in another part's range and folded note by note into its own would.
     /// </summary>
     [Test]
     [Arguments("thrash")]
@@ -654,7 +654,11 @@ public sealed class SoloTest
                     if (run[3].Position - run[0].Position > 0.75 + 1e-9 || run.Select(x => x.Value.State.GetStateValue(StateKinds.ChordChange)).Distinct().Count() > 1)
                         continue;
                     var steps = run.Zip(run.Skip(1), (a, b) => b.Value.Pitches[0] - a.Value.Pitches[0]).ToArray();
-                    var broken = Math.Abs(steps[0]) is 1 or 2 && Math.Abs(steps[2]) is 1 or 2 && Math.Sign(steps[0]) == Math.Sign(steps[2]) && Math.Abs(steps[1]) >= 10;
+                    // a leap the line was not planned with, a step or two of its scale, as a figure played again from its
+                    // anchor leaps back where its cell spans a seventh, as planned
+                    int Planned(TimelineItem<RealizedNote> note) => note.Value.State.GetStateValue(StateKinds.ScaleStep) + Rmg.Core.Composition.Scales.StepCount * note.Value.State.GetStateValue(CompositionStateKinds.LineRaise);
+                    var broken = Math.Abs(steps[0]) is 1 or 2 && Math.Abs(steps[2]) is 1 or 2 && Math.Sign(steps[0]) == Math.Sign(steps[2]) && Math.Abs(steps[1]) >= 10
+                                 && Math.Abs(Planned(run[2]) - Planned(run[1])) <= 2;
                     await Assert.That(broken).IsFalse().Because($"seed {song.Seed}, {soloist} at {run[2].Position}");
                 }
             }
