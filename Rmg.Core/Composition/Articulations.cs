@@ -112,7 +112,7 @@ internal static partial class Articulations
     /// <summary>What a ringing note keeps out of: stop time and a part stopped by the form, whose silence it would fill.</summary>
     internal const Hold RingsOutOf = Hold.Stop | Hold.Cut;
 
-    /// <summary>What a tremolo keeps out of: stop time and ensemble hits, whose hits strike with the kick and rest between.</summary>
+    /// <summary>What a tremolo and a roll keep out of: stop time and ensemble hits, whose hits strike with the kick and rest between.</summary>
     internal const Hold PicksOutOf = Hold.Stop;
 
     /// <summary>The quickest a broken chord's notes follow each other and are let ring, in beats: an 8th, as faster ones would blur.</summary>
@@ -315,7 +315,8 @@ internal static partial class Articulations
                                                  && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0;
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track].Role.PlaysChords() && timeline.Any(x => Rolled(x.Value)))
-                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), position => song.Form.Map.PlaceOf(position).Beat, EighthFrom);
+                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), position => song.Form.Map.PlaceOf(position).Beat, EighthFrom,
+                    position => holds.At(PicksOutOf, position, track));
 
         // and a part's whole chords cycled at the frame rate where it plays them so, as a sound chip plays a chord on one voice
         foreach (var (track, timeline) in result.ToArray())
@@ -483,10 +484,12 @@ internal static partial class Articulations
     /// </summary>
     /// <param name="inBar">Where a position falls in its bar, in beats.</param>
     /// <param name="eighthFrom">The first 8th of its bar at or after a position.</param>
-    internal static EventTimeline<RealizedNote> ThreeFingerRoll(EventTimeline<RealizedNote> timeline, Func<double, double> inBar, Func<double, double> eighthFrom) =>
+    /// <param name="picksOut">Whether a position is in a stretch the roll keeps out of, stop time's: a chord struck there played whole once, as its hit, and a roll stopping where one begins.</param>
+    internal static EventTimeline<RealizedNote> ThreeFingerRoll(EventTimeline<RealizedNote> timeline, Func<double, double> inBar, Func<double, double> eighthFrom, Func<double, bool> picksOut) =>
         EventTimeline.Create(timeline.Duration, timeline.SelectMany((struck, i) =>
         {
-            if (struck.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != (int)ArpeggioPattern.Roll || struck.Value.Pitches.Length < 2)
+            // a chord struck in a stretch the roll keeps out of, stop time's hit, struck once, whole
+            if (struck.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != (int)ArpeggioPattern.Roll || struck.Value.Pitches.Length < 2 || picksOut(struck.Position))
                 return [struck];
             var next = NextLater(timeline, i);
             var voiced = struck.Value.Pitches;
@@ -497,8 +500,16 @@ internal static partial class Articulations
             // a break's note, the tune's, struck where it falls, the roll running on from the next 8th
             if (struck.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0 && eighthFrom(struck.Position) > struck.Position + 1e-9)
                 strokes.Add(struck.Position);
+            // and the roll stopping where one begins after it
             for (var at = eighthFrom(struck.Position); at < end - 1e-9; at = eighthFrom(at + 1e-6))
+            {
+                if (strokes.Count > 0 && picksOut(at))
+                {
+                    end = at;
+                    break;
+                }
                 strokes.Add(at);
+            }
             return strokes.Select((at, k) => (struck.Value with
             {
                 Pitches = [Arpeggios.Pick(ArpeggioPattern.Roll, voiced, k, at, false, 0, voiced[0], 0, inBar(at))],
