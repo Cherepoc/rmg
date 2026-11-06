@@ -135,7 +135,8 @@ public sealed class TremoloTest
 
     /// <summary>
     ///     A build into a louder appearance, every time a part may: its notes only in the last bar of an appearance the song
-    ///     lifts out of into the next, never a calm one's nor the last before the ending, and some in every genre's songs.
+    ///     lifts out of into the next, or pushed an 8th before it, never a calm one's nor the last before the ending, and some
+    ///     in every genre's songs.
     /// </summary>
     [Test]
     [Arguments("postRock")]
@@ -156,7 +157,9 @@ public sealed class TremoloTest
                 var play = song.Map.PlayingAt(note.Position) ?? throw new InvalidOperationException(because);
                 var section = song.Map.Sections[play.Index];
                 await Assert.That(play.IsEnding).IsFalse().Because(because);
-                await Assert.That(note.Position).IsGreaterThanOrEqualTo(section.LastBar - 1e-9).Because(because);
+                // but an 8th early where the section pushes its changes, the bar's first chord with them (Pushes)
+                var pushes = song.Trace.Any(x => x.Point == TracePoints.Push && x.Section == section.SectionId && x.Value is true);
+                await Assert.That(note.Position).IsGreaterThanOrEqualTo(section.LastBar - (pushes ? Pushes.Early : 0) - 1e-9).Because(because);
                 await Assert.That(play.Index + 1).IsLessThan(song.Map.Sections.Length).Because(because);
                 await Assert.That(decisions.LiftsInto(play.Index)).IsTrue().Because(because);
                 await Assert.That(decisions.SectionOf(section.SectionId).Form.Kind).IsNotEqualTo(SectionFormKind.Calm).Because(because);
