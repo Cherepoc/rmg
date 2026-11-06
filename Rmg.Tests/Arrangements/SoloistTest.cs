@@ -48,8 +48,34 @@ public sealed class SoloistTest
             await Assert.That(soloist.CellSizes.Length).IsEqualTo(1);
             await Assert.That(soloist.CellSizes[0] is 3 or 4).IsTrue();
             await Assert.That(soloist.Groups).IsFalse();
-            await Assert.That(soloist.Shapes.All(x => x is SoloShape.Scale or SoloShape.Sequence or SoloShape.Arpeggio)).IsTrue();
+            await Assert.That(soloist.Shapes.All(x => x is SoloShape.Scale or SoloShape.Sequence or SoloShape.Arpeggio or SoloShape.Chord)).IsTrue();
         }
+    }
+
+    /// <summary>
+    ///     A soloist's own figures (<see cref="Soloist.DrawFigures" />): none striking a note twice running; a plain
+    ///     soloist's every one going one way in the cells it plays, a walk, a sequence or an arpeggio, and a wild one's turning
+    ///     in itself now and then.
+    /// </summary>
+    [Test]
+    public async Task ASoloistsFigures_StrikeNoNoteTwiceRunning_APlainOnesGoingOneWay_AWildOnesTurning()
+    {
+        Soloist[] Figured(double melody) => [..Draw(melody).Select((x, i) => x.DrawFigures(new GenerationContext((ulong)(1000 + i)), melody))];
+        var (plain, wild) = (Figured(0), Figured(1));
+        foreach (var figure in plain.Concat(wild).SelectMany(x => x.Figures.Values))
+            await Assert.That(figure.Steps.Zip(figure.Steps.Skip(1)).All(x => x.First != x.Second)).IsTrue();
+        // a figure turning: its moves going both ways in the longest cell the soloist plays
+        bool Turns(Soloist soloist, SoloFigure figure)
+        {
+            var steps = figure.Steps.Take(soloist.CellSizes.Max()).ToArray();
+            return steps.Zip(steps.Skip(1), (a, b) => Math.Sign(b - a)).Distinct().Count() > 1;
+        }
+
+        await Assert.That(plain.All(s => s.Figures.Values.All(f => !Turns(s, f)))).IsTrue();
+        // against the mechanism breaking (wild soloists with a figure turning in itself, of 400)
+        var turning = wild.Count(s => s.Figures.Values.Any(f => Turns(s, f)));
+        Console.WriteLine($"wild soloists with a figure turning in itself: {turning} of {wild.Length}");
+        await Assert.That(turning).IsGreaterThan(wild.Length / 4);
     }
 
     [Test]

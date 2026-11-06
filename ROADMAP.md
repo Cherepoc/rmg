@@ -318,14 +318,12 @@ that moves on; slow solos with bends, held notes, releases, pauses, spacious sol
 rhythm are kept as they are. Done: the solo's range and its window, each phrase's as high as its peak, the climax's
 phrase 4-5 semitones over the first, against 0.5-1.1 before; the run fitting its window, its anchor slowing or turning
 the other way rather than the run turning round at the window's end, a walk of more than two cells anchored, arches in
-one gesture 0.00-0.11 a bar against 0.02-0.21, cells spanning a sixth or more left turning. In order, each measured by
-the report:
+one gesture 0.00-0.11 a bar against 0.02-0.21, cells spanning a minor seventh or more left turning; the soloist's own
+figures (`SoloFigure`), the chord broken and a tapper's wide figure among its shapes, a turning one drawn, its anchor
+moving every one to three cells and on the chord's notes or the scale's. Left: a walk of cells of seven or nine, the
+wild end's, still turning round at the window's end (0.11 arches a bar in one gesture at the wild end, 0.03 at the
+middle), as its cells starting again a step on would leap back about an octave. In order, each measured by the report:
 
-- **The soloist's own figures** (with the figure-and-anchor model, the five shapes as its points): drawn by the
-  melody facet, plain walks of three or four and triads, wild fives, sevens and nines, combined groups (5+3), turns in
-  the figure, figures of the chord's notes, wide ones as a tapper's, leaned by instrument; the anchor moving by a scale
-  step or a chord's note every one to three repetitions; a figure checked (no note twice running, a span kept, ending
-  near its anchor); from a stream of its own.
 - **Repetition by speed:** a slow run plays a figure once, a melodic line rather than an exercise, a fast one two to
   four times, then changes figure or ends on a held note.
 - **Silences at a run's end:** a pause right after a run leaning away, a run ending on a whole figure or a chord's

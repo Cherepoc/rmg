@@ -19,7 +19,38 @@ public enum SoloShape
     Turn,
 
     /// <summary>A note struck again between every other, as a pedal under a moving line.</summary>
-    Pedal
+    Pedal,
+
+    /// <summary>The chord's own notes, broken, its anchor moving to the chord's next note: an arpeggio of the chord sounding.</summary>
+    Chord,
+
+    /// <summary>The chord's own notes leaping and turning, wide, as a tapper's figure is.</summary>
+    Wide
+}
+
+/// <summary>
+///     A figure a soloist's runs are made of: its notes as steps from its anchor, its first, up the set it plays in, the
+///     scale's or the chord's own notes, a cell playing as many of them as it has notes; how far the anchor moves on to the
+///     next cell in that set; and whether it walks, its next cell going on past where it ended, as a burst does.
+/// </summary>
+internal sealed record SoloFigure(ImmutableArray<int> Steps, bool OnChord, int Advance, bool Walks)
+{
+    /// <summary>
+    ///     A shape's own figure: a scale's straight on, a sequence's and a turn's a step on, an arpeggio's, the scale's
+    ///     thirds stacked from wherever it is, a third, a pedal's under its moving notes a step, and a chord's or a wide
+    ///     figure's, the chord's notes, its next note.
+    /// </summary>
+    public static SoloFigure Of(SoloShape shape) => shape switch
+    {
+        SoloShape.Scale => new([0, 1, 2, 3, 4, 5, 6, 7, 8], false, 1, true),
+        SoloShape.Sequence => new([0, 1, 2, 3, 4, 5, 6, 7, 8], false, 1, false),
+        SoloShape.Arpeggio => new([0, 2, 4, 7, 9, 11, 14, 16, 18], false, 2, false),
+        SoloShape.Turn => new([0, 1, 0, -1], false, 1, false),
+        SoloShape.Pedal => new([0, 1, 0, 2, 0, 3, 0, 4, 0], false, 1, false),
+        SoloShape.Chord => new([0, 1, 2, 3, 4, 5, 6, 7, 8], true, 1, false),
+        SoloShape.Wide => new([0, 1, 2, 4, 2, 1], true, 1, false),
+        _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, null)
+    };
 }
 
 /// <summary>
@@ -259,6 +290,7 @@ internal sealed record Soloist(
     /// <summary>The chance a soloist groups cells of several sizes into one figure, five and seven say.</summary>
     public static ByConvention GroupingChance { get; } = new(0, 0.3, 1);
 
+    /// <summary>The shapes a drummer's runs round its kit are made of.</summary>
     public static ImmutableArray<(SoloShape Shape, ByConvention Weight)> ShapeOptions { get; } =
     [
         (SoloShape.Scale, new ByConvention(1, 0.35, 0.2)),
@@ -267,6 +299,102 @@ internal sealed record Soloist(
         (SoloShape.Turn, new ByConvention(0, 0.12, 0.2)),
         (SoloShape.Pedal, new ByConvention(0, 0.08, 0.2))
     ];
+
+    /// <summary>
+    ///     The shapes a pitched soloist's runs are made of: walks of the scale, sequences, arpeggios and the chord broken the
+    ///     plainest, figures turning in themselves, pedals and a tapper's wide figures the wilder; a wide figure leaning to a
+    ///     guitar, as tapping is a guitarist's (<see cref="WideSuitOdds" />).
+    /// </summary>
+    public static ImmutableArray<(SoloShape Shape, ByConvention Weight)> PitchedShapeOptions { get; } =
+    [
+        (SoloShape.Scale, new ByConvention(1, 0.3, 0.15)),
+        (SoloShape.Sequence, new ByConvention(1, 0.2, 0.15)),
+        (SoloShape.Arpeggio, new ByConvention(1, 0.15, 0.1)),
+        (SoloShape.Chord, new ByConvention(1, 0.15, 0.15)),
+        (SoloShape.Turn, new ByConvention(0, 0.12, 0.2)),
+        (SoloShape.Pedal, new ByConvention(0, 0.05, 0.1)),
+        (SoloShape.Wide, new ByConvention(0, 0.03, 0.15))
+    ];
+
+    /// <summary>How much likelier a guitarist is to favour a wide figure than another soloist, and another the less, as odds.</summary>
+    public const double WideSuitOdds = 3;
+
+    /// <summary>
+    ///     The soloist's own figure for each shape it favours (<see cref="DrawFigures" />): a turning or a wide one its own,
+    ///     drawn, the others the shape's (<see cref="SoloFigure.Of" />).
+    /// </summary>
+    public ImmutableDictionary<SoloShape, SoloFigure> Figures { get; init; } = ImmutableDictionary<SoloShape, SoloFigure>.Empty;
+
+    /// <summary>How many cells a soloist's anchor moves on after, by the melody facet: every one the plainest, every two or three the wilder, a figure played again in place first.</summary>
+    public int AnchorEvery { get; init; } = 1;
+
+    /// <summary>Whether a soloist's figures of the scale move their anchor to the chord's next note, each cell starting on the chord, rather than the scale's next step.</summary>
+    public bool AnchorsOnChord { get; init; }
+
+    public static ImmutableArray<(int Every, ByConvention Weight)> AnchorEveryOptions { get; } =
+    [
+        (1, new ByConvention(1, 0.6, 0.4)),
+        (2, new ByConvention(0, 0.3, 0.35)),
+        (3, new ByConvention(0, 0.1, 0.25))
+    ];
+
+    /// <summary>The chance a soloist anchors its figures of the scale on the chord's notes, by the melody facet, no more apt in a wild song than in a middling one.</summary>
+    public static ByConvention AnchorOnChordChance { get; } = new(0.3, 0.4, 0.4);
+
+    /// <summary>How many times a drawn figure turns in itself, by the melody facet: once the plainer, three times the wilder.</summary>
+    public static ImmutableArray<(int Turns, ByConvention Weight)> TurnOptions { get; } =
+    [
+        (1, new ByConvention(1, 0.5, 0.3)),
+        (2, new ByConvention(0, 0.35, 0.4)),
+        (3, new ByConvention(0, 0.15, 0.3))
+    ];
+
+    /// <summary>
+    ///     How far a drawn figure moves from one note to the next, in its set's steps, as likely each: a turning figure's
+    ///     the scale's step or two, a wide one's the chord's next note, or two or three on, a tapper's leap.
+    /// </summary>
+    private static readonly int[] TurnMoves = [1, 1, 1, 2], WideMoves = [1, 1, 2, 3];
+
+    /// <summary>How far a drawn figure spans at most, in its set's steps, a turning one's within a sixth, a wide one's two octaves of a triad's notes, and how many times it is drawn at most to keep to the rules.</summary>
+    private const int TurnSpan = 5, WideSpan = 6, FigureTries = 32;
+
+    /// <summary>
+    ///     The soloist with its own figures, from a sequence of its own: for each shape it favours, a turning or a wide
+    ///     one drawn, from its anchor up, turning as many times as it draws, every move a step or more so that no note is
+    ///     struck twice running, within its span, and every cell of the soloist's sizes ending within two steps of its
+    ///     anchor, so that it is heard played again; the shape's own where none keeps to them; and how often its anchor
+    ///     moves on, and whether on the chord's notes.
+    /// </summary>
+    public Soloist DrawFigures(IGenerationContext context, double melody)
+    {
+        SoloFigure Drawn(SoloShape shape)
+        {
+            var (moves, span) = shape == SoloShape.Wide ? (WideMoves, WideSpan) : (TurnMoves, TurnSpan);
+            var length = CellSizes.Max();
+            for (var attempt = 0; attempt < FigureTries; attempt++)
+            {
+                var turns = context.Pick(ByConvention.Weigh(TurnOptions, melody));
+                var at = Enumerable.Range(1, Math.Max(1, length - 2)).OrderBy(_ => context.GenerateDouble()).Take(turns).ToHashSet();
+                var (steps, way) = (new List<int> { 0 }, 1);
+                for (var i = 1; i < length; i++)
+                {
+                    if (at.Contains(i))
+                        way = -way;
+                    steps.Add(steps[^1] + way * moves[context.GenerateInt(0, moves.Length)]);
+                }
+
+                if (steps.Max() - steps.Min() <= span && CellSizes.All(size => Math.Abs(steps[Math.Min(size, steps.Count) - 1]) <= 2))
+                    return new SoloFigure([..steps], shape == SoloShape.Wide, 1, false);
+            }
+
+            return SoloFigure.Of(shape);
+        }
+
+        var figures = Shapes.ToImmutableDictionary(x => x, x => x is SoloShape.Turn or SoloShape.Wide ? Drawn(x) : SoloFigure.Of(x));
+        var every = context.Pick(ByConvention.Weigh(AnchorEveryOptions, melody));
+        var onChord = context.TestProbability(AnchorOnChordChance.At(melody));
+        return this with { Figures = figures, AnchorEvery = every, AnchorsOnChord = onChord };
+    }
 
     /// <summary>How often a soloist pauses between its gestures, a plain one breathing the more, about which each draws its own.</summary>
     public static ByConvention PauseRates { get; } = new(0.35, 0.15, 0.1);
@@ -310,7 +438,8 @@ internal sealed record Soloist(
         var speeds = SpeedChances.Where(x => context.TestProbability(x.Chance.At(melody))).Select(x => x.NotesABeat).ToArray();
         var sizes = Favourites(context, CellSizeOptions, melody);
         var groups = context.TestProbability(GroupingChance.At(melody));
-        var shapes = Favourites(context, ShapeOptions, melody);
+        var shapes = program == DrumsProgram ? Favourites(context, ShapeOptions, melody)
+            : Favourites(context, PitchedShapeOptions, melody, Tilt.Of(WideSuitOdds, InstrumentTraits.IsGuitar(program) ? 1 : -1), x => x == SoloShape.Wide ? 1 : 0);
         var pauseRate = PauseRates.At(melody) * (0.5 + context.GenerateDouble());
         var volatility = Volatilities.At(melody) * (0.5 + context.GenerateDouble());
         var register = (int)Math.Round(Registers.At(melody)) + context.GenerateInt(-2, 3);
@@ -334,14 +463,18 @@ internal sealed record Soloist(
     }
 
     /// <summary>The options a soloist favours, as many as it draws, each picked from those left.</summary>
-    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody)
+    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody) =>
+        Favourites(context, options, melody, new Tilt(0), _ => 0);
+
+    /// <summary>The options a soloist favours, as many as it draws, each picked from those left, leaned by a tilt as each leans.</summary>
+    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody, Tilt tilt, Func<T, double> lean)
     {
         var count = context.Pick(ByConvention.Weigh(Counts, melody));
         var left = options.ToList();
         var favourites = new List<T>();
         while (favourites.Count < count && left.Any(x => x.Weight.At(melody) > 0))
         {
-            var favourite = context.Pick(ByConvention.Weigh(left, melody));
+            var favourite = context.Pick(tilt.Weigh(ByConvention.Weigh(left, melody), lean));
             favourites.Add(favourite);
             left.RemoveAll(x => EqualityComparer<T>.Default.Equals(x.Option, favourite));
         }

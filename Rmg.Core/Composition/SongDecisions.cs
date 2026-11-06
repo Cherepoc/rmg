@@ -537,6 +537,9 @@ internal sealed record SongDecisions(
                 Spacious = role != TrackRole.Drum && SongGenerator.CreateStream(seed, SongStream.SoloSpace, (int)role)
                     .TestProbability(Soloist.SpaceChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloStyle, "space")))
             });
+        // and a pitched soloist's own figures, from a sequence of their own
+        soloists = soloists.ToDictionary(x => x.Key, x => x.Key == TrackRole.Drum ? x.Value
+            : x.Value.DrawFigures(SongGenerator.CreateStream(seed, SongStream.SoloFigures, (int)x.Key), songUnconventionality[Facet.Melody]));
         foreach (var (role, soloist) in soloists)
             StateTrace.RecordSong(TracePoints.Soloist, $"{role}", (role, soloist));
 

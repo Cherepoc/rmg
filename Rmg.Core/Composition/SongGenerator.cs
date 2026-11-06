@@ -298,7 +298,8 @@ internal enum SongStream
     MoodEnergy = 143,
     TremoloThrough = 144,
     TremoloBuild = 145,
-    HeadOut = 146
+    HeadOut = 146,
+    SoloFigures = 147
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>
