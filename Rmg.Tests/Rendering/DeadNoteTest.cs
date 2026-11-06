@@ -54,8 +54,9 @@ public sealed class DeadNoteTest
         foreach (var (track, definition) in song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Rhythm or TrackRole.Riff }))
         foreach (var note in song.Song.Notes!.GetValueOrDefault(track)?.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0) ?? [])
         {
-            var own = ((PitchInstrumentTrack)definition).InstrumentCode;
-            var program = InstrumentsOverTime.ProgramOf(note.Value.State, own);
+            // the instrument the part plays in the note's section, the one a section switches it to, a clavinet's dead notes its own
+            var own = note.Value.State.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true } on ? on.Value.Program : ((PitchInstrumentTrack)definition).InstrumentCode;
+            var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)definition).InstrumentCode);
             var isDead = note.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0;
             // a dead note never on a clean or a jazz guitar, its muted sound General MIDI's muted guitar, a driven one's played short
             if (isDead)
