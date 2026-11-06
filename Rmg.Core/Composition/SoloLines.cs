@@ -249,6 +249,12 @@ internal static class SoloLines
     /// <summary>How high in its instrument's range a soloist leads, as a share of it from its lowest note: two thirds up, a guitar's solo up the neck, a horn's in its bright upper register.</summary>
     public const double LeadShare = 0.65;
 
+    /// <summary>
+    ///     How low in its instrument's range a soloist's own solo goes at the lowest, as a share of it from its lowest note: a
+    ///     guitar's G3, its calmest phrase's window there and its climax's at the instrument's top (<see cref="Soloist.TopReach" />).
+    /// </summary>
+    public const double FloorShare = 0.35;
+
     /// <summary>The stream a run's note on a change draws whether it lands there from, by its key (<see cref="Soloist.LandingChances" />).</summary>
     private const int LandingStream = 2;
 
@@ -270,7 +276,7 @@ internal static class SoloLines
     /// <param name="groove">Where the band strikes in the solo, the rhythm part's onsets or, where it has none, the chords', which a riff strikes on.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
     /// <param name="section">The section whose bars the span plays in, which its beats are counted in (<see cref="Plan" />).</param>
-    /// <param name="climbs">Whether the line's range opens with the solo's arc (<see cref="Soloist.Ceiling" />), a solo's own; an answer's, which has no arc, and a solo on the melody's, which sings where the melody does, whole.</param>
+    /// <param name="climbs">Whether the line climbs through the solo's range phrase by phrase with its intensity (<see cref="FloorShare" />), a solo's own; an answer's, which has no arc, and a solo on the melody's, which sings where the melody does, in its register.</param>
     /// <param name="track">The soloist's track, whose state its notes are realized over.</param>
     /// <param name="definition">The soloist's definition, its range.</param>
     /// <param name="voicing">The sequence that draws which gestures the soloist stacks, a stream of its own.</param>
@@ -310,11 +316,22 @@ internal static class SoloLines
         var bottom = Math.Max(low + 2, middle - reach);
         var top = Math.Max(bottom, Math.Min(Math.Min(high, instrumentHigh) - 2, middle + reach));
 
-        // the top of its register there: where the line climbs, a share of it the soloist's first phrase opens rising with the
-        // solo's arc to the whole at its climax, so that its highest note comes there, and never under an octave over its bottom
-        // but within its register, which a narrow part's is
-        int TopAt(double position) => !climbs ? top
-            : Math.Min(top, Math.Max(bottom + 12, bottom + (int)Math.Round((top - bottom) * (soloist.Ceiling + (1 - soloist.Ceiling) * (Arc((position - span.Start) / span.Duration) - ArcStart) / (1 - ArcStart)))));
+        // where the line climbs, the solo's range: from a share of its instrument's range up to its top, a whole step inside
+        // it, and past it as far as the soloist reaches, as a guitarist solos up the neck to its top frets; and each phrase's
+        // window of it, the soloist's register wide, as high in the range as the phrase is intense at its peak, so that the
+        // solo climbs to its climax, its highest phrase there, a plain one steadily and a wild one leaping as its intensity
+        // does; and the register where it does not, an answer's and a solo on the melody's
+        var floor = instrumentLow + (int)Math.Round(FloorShare * (instrumentHigh - instrumentLow));
+        var ceiling = Math.Max(floor, instrumentHigh - 2 + soloist.TopReach);
+        var width = Math.Min(2 * reach, ceiling - floor);
+        var windows = new Dictionary<int, (int Low, int High)>();
+        Segment[] plan = [];
+        (int Low, int High) WindowAt(double position) =>
+            !climbs || plan.Length == 0 ? (bottom, top) : windows[plan.LastOrDefault(x => x.Start <= position + 1e-9, plan[0]).Phrase];
+        // the octaves a note is played up by: the line's where its part's range raised by them holds it, else those nearest
+        // that do, so that a note past the part's own octaves keeps its pitch
+        int RaiseAt(int pitch) => pitch < ownLow + 12 * raise ? (int)Math.Floor((pitch - ownLow) / 12.0)
+            : pitch > ownHigh + 12 * raise ? (int)Math.Ceiling((pitch - ownHigh) / 12.0) : raise;
 
         // the chord a note plays over, as Realizer reads its state there
         ChordContext Chord(StateMap note, double position) => Realizer.ChordAt(note, position, track, definition, common);
@@ -326,7 +343,8 @@ internal static class SoloLines
         int[] Notes(double position, IEnumerable<int> steps)
         {
             var chord = Chord(MelodyAt(position).Value, position);
-            return [..steps.Select(chord.GetPitch).Where(x => x >= bottom && x <= TopAt(position)).Distinct().Order()];
+            var (from, to) = WindowAt(position);
+            return [..steps.Select(chord.GetPitch).Where(x => x >= from && x <= to).Distinct().Order()];
         }
 
         // every octave a register may reach, a piccolo's lead high in its range as a bass's low in its own
@@ -375,12 +393,13 @@ internal static class SoloLines
                 .With(CompositionStateKinds.BeatRank, OnPulse(position) ? 0 : DyadicRankDistribution.MaxRank)
                 .With(CompositionStateKinds.NoteKey, KeyOf(position));
             state = state.With(StateKinds.Velocity, loudness + IntensityVelocity * (intensity - 0.5) + (accented ? CellAccent : 0) + lift);
-            // a note off the scale the scale's step beside it, altered onto it, kept under the octaves the line is raised by,
-            // which the note is played up by
-            var step = LinePlacement.GetScaleStep(Chord(state, position), pitch - 12 * raise);
+            // a note off the scale the scale's step beside it, altered onto it, kept under the octaves the note is raised by,
+            // which it is played up by
+            var raised = RaiseAt(pitch);
+            var step = LinePlacement.GetScaleStep(Chord(state, position), pitch - 12 * raised);
             state = state.With(StateKinds.ScaleStep, step)
-                .With(StateKinds.Alteration, altered ? pitch - 12 * raise - Chord(state, position).GetPitch(step) : 0)
-                .With(CompositionStateKinds.LineRaise, raise)
+                .With(StateKinds.Alteration, altered ? pitch - 12 * raised - Chord(state, position).GetPitch(step) : 0)
+                .With(CompositionStateKinds.LineRaise, raised)
                 .With(CompositionStateKinds.SoloIntensity, (int)Math.Round(intensity * 100))
                 .With(CompositionStateKinds.SoloRelease, release ? 1 : 0);
             // a stacked note the band's chord there under it, or the chord's shape planed (Realizer): the chords' note sounding
@@ -395,7 +414,7 @@ internal static class SoloLines
             return note.Ghosts && Draws(position, GhostStream, GhostRate) ? placed.Value.With(CompositionStateKinds.PalmMute, 1).ToTimelineItem(position) : placed;
         }
 
-        var plan = Plan(
+        plan = Plan(
             context,
             pickups,
             span,
@@ -411,6 +430,11 @@ internal static class SoloLines
         // a riff where the band gives it onsets enough, a lick where it holds, as the plan then has it
         double[] OnsetsIn(double start, double end) => [..groove.Where(x => Span.Within(x, start, end)).Distinct().Order()];
         plan = [..plan.Select(x => x.Gesture == SoloGesture.Rhythm && OnsetsIn(x.Start, x.End).Length < RhythmOnsets ? x with { Gesture = SoloGesture.Lick } : x)];
+        foreach (var phrase in plan.GroupBy(x => x.Phrase))
+        {
+            var lowest = floor + (int)Math.Round(phrase.Max(x => x.Intensity) * (ceiling - floor - width));
+            windows[phrase.Key] = (lowest, lowest + width);
+        }
         // the phrase of the solo's most intense moment, its climax
         var climax = plan.Length > 0 ? plan.MaxBy(x => x.Intensity)!.Phrase : -1;
         var current = Nearest(ChordNotes(span.Start), middle);
@@ -428,14 +452,15 @@ internal static class SoloLines
             // a run going on from the segment before keeps where it is in its cells
             cursor = goesOn && cursor is not null ? cursor : new CellCursor(current);
             // and the way a new run sets out: towards a note of the chord where the gesture ends, higher the more intense
-            var heading = Nearest(ChordNotes(Math.Min(end, span.End - 1e-6)), (current + bottom + (int)Math.Round(level * (TopAt(start) - bottom))) / 2);
+            var (windowLow, windowHigh) = WindowAt(start);
+            var heading = Nearest(ChordNotes(Math.Min(end, span.End - 1e-6)), (current + windowLow + (int)Math.Round(level * (windowHigh - windowLow))) / 2);
 
             switch (gesture)
             {
                 case SoloGesture.Held:
-                    // the climax's phrase released on the highest note of the chord under the register's top there, the
-                    // solo's peak held, as a rock player ends the build on a high bent note; the others the nearest
-                    current = isRelease && phrase == climax && climbs ? ChordNotes(start).Where(x => x <= TopAt(start)).DefaultIfEmpty(Nearest(ChordNotes(start), current)).Max()
+                    // the climax's phrase released on the highest note of the chord in its window, the solo's peak held, as a
+                    // rock player ends the build on a high bent note; the others the nearest
+                    current = isRelease && phrase == climax && climbs ? ChordNotes(start).DefaultIfEmpty(Nearest(ChordNotes(start), current)).Max()
                         : Nearest(ChordNotes(start), current);
                     Add(start, current, level, end - start, release: isRelease, stacked: stacks, octave: true);
                     break;

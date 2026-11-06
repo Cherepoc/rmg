@@ -451,7 +451,8 @@ public sealed class SoloTest
 
     /// <summary>
     ///     A guitar solo leads high in the guitar's range whichever part plays it, a riff's tuned down raised by octaves
-    ///     into it, as a guitarist solos up the neck, and never past the instrument's top (measured: the riff part's solo notes'
+    ///     into it, as a guitarist solos up the neck, and never past the instrument's top by more than a solo reaches
+    ///     (<see cref="Soloist.TopExtension" />), its top frets (measured: the riff part's solo notes'
     ///     median 47-52 before, about 71-75 since, the solo part's 64-65 before, about 70-71 since).
     /// </summary>
     [Test]
@@ -475,7 +476,7 @@ public sealed class SoloTest
                 // the line's note, an accent's octave above it apart
                 var pitch = note.Value.State.GetStateValue(CompositionStateKinds.Octave) > 0 ? note.Value.Pitches.Min() : note.Value.Pitches.Max();
                 pitches.Add(pitch);
-                await Assert.That(pitch).IsLessThanOrEqualTo(InstrumentRanges.Of(program).High).Because($"seed {song.Seed}, {role} at {note.Position}");
+                await Assert.That(pitch).IsLessThanOrEqualTo(InstrumentRanges.Of(program).High + Soloist.TopExtension).Because($"seed {song.Seed}, {role} at {note.Position}");
             }
         }
 

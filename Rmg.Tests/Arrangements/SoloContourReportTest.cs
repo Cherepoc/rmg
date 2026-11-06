@@ -29,6 +29,7 @@ public sealed class SoloContourReportTest
         var (beats, bars, moves, turns, walks, walkNotes, runNotes) = (0.0, 0.0, 0, 0, 0, 0, 0);
         var (pauses, splitting, runBeats, heldBeats, pauseBeats) = (0, 0, 0.0, 0.0, 0.0);
         var (spans, phraseSpans, phrases) = (0.0, 0.0, 0);
+        var (rise, rises, above, heard) = (0.0, 0, 0, 0);
         var arches = new Dictionary<string, int> { ["in one gesture"] = 0, ["between gestures"] = 0, ["across phrases"] = 0 };
         var solos = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, melody))))))
@@ -52,6 +53,13 @@ public sealed class SoloContourReportTest
             spans += notes.Max(x => x.Pitch) - notes.Min(x => x.Pitch);
             foreach (var phrase in notes.GroupBy(x => SegmentAt(x.Position).Phrase))
                 (phraseSpans, phrases) = (phraseSpans + phrase.Max(x => x.Pitch) - phrase.Min(x => x.Pitch), phrases + 1);
+            // the climb: the climax's phrase, the most intense, against the first, by their mean pitches
+            var climax = plan.MaxBy(x => x.Intensity)!.Phrase;
+            var (firstNotes, climaxNotes) = (notes.Where(x => SegmentAt(x.Position).Phrase == plan[0].Phrase).ToArray(), notes.Where(x => SegmentAt(x.Position).Phrase == climax).ToArray());
+            if (climax != plan[0].Phrase && firstNotes.Length > 0 && climaxNotes.Length > 0)
+                (rise, rises) = (rise + climaxNotes.Average(x => x.Pitch) - firstNotes.Average(x => x.Pitch), rises + 1);
+            var instrumentTop = Rmg.Core.Composition.Registers.RangeOf((Rmg.Core.Songs.PitchInstrumentTrack)song.Song.TrackDefinitions[song.Track(role)]).High;
+            (above, heard) = (above + notes.Count(x => x.Pitch > instrumentTop), heard + notes.Length);
 
             // the time in each gesture, and the pauses in a phrase, not after its release, between two runs or licks
             runBeats += plan.Where(x => x.Gesture is SoloGesture.Run or SoloGesture.Lick).Sum(x => x.End - x.Start);
@@ -102,7 +110,7 @@ public sealed class SoloContourReportTest
         Console.WriteLine($"  arches {arches.Values.Sum() / bars:0.00} a bar: {string.Join(", ", arches.Select(x => $"{x.Key} {x.Value / bars:0.00}"))}");
         Console.WriteLine($"  pauses in a phrase {pauses / bars:0.00} a bar, {splitting / bars:0.00} a bar between two runs or licks");
         Console.WriteLine($"  time: runs and licks {100 * runBeats / beats:0}%, held {100 * heldBeats / beats:0}%, pauses {100 * pauseBeats / beats:0}%");
-        Console.WriteLine($"  range: a solo's {spans / solos:0.0} semitones, a phrase's {phraseSpans / phrases:0.0}");
+        Console.WriteLine($"  range: a solo's {spans / solos:0.0} semitones, a phrase's {phraseSpans / phrases:0.0}; the climax's phrase {rise / Math.Max(1, rises):+0.0;-0.0} semitones over the first; {100.0 * above / heard:0.0}% of notes past the instrument's top");
         await Assert.That(solos).IsGreaterThan(0);
     }
 }

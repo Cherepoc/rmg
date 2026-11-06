@@ -201,7 +201,7 @@ internal static class Realizer
         // play on the part's
         var leaders = new Dictionary<(int, int, int), VoiceLeader>();
         var home = GetRange(track);
-        ((int Low, int High) Line, VoiceLeader Leader, (int Low, int High) Home, int Shift) On(StateMap state)
+        ((int Low, int High) Line, VoiceLeader Leader, (int Low, int High) Home, int Shift, int Ceiling) On(StateMap state)
         {
             var playing = state.GetStateValue(CompositionStateKinds.Instrument);
             // a note's own, a guitar doubling another's line in its register, whatever instrument its section's form gives it
@@ -222,9 +222,11 @@ internal static class Realizer
             // a line on an instrument its section switches to placed in the part's range first and moved by the octaves
             // between their octaves, so that it keeps its shape, a run whole, a note's own placed in its register already
             var line = RangeOf(min, max, program, tuning);
+            // and a raised line's no higher than its instrument's top and as far past it as a solo reaches
+            var ceiling = InstrumentRanges.Of(program).High + tuning + Soloist.TopExtension;
             return switched && playing.Depth != StateDepths.Note
-                ? (line, leader, home, OctaveNoteCount * (min - track.MinOctaveOffset))
-                : (line, leader, line, 0);
+                ? (line, leader, home, OctaveNoteCount * (min - track.MinOctaveOffset), ceiling)
+                : (line, leader, line, 0, ceiling);
         }
         var items = eventStateTimelineMap.WithDurations().ToArray();
         var notes = new TimelineItem<RealizedNote>[items.Length];
@@ -234,8 +236,8 @@ internal static class Realizer
         for (var i = 0; i < items.Length; i++)
         {
             place = i > 0 && UntilChange(changes, items[i - 1].Position) > items[i].Position - items[i - 1].Position + 1e-9 ? place + 1 : 0;
-            var (range, voiceLeader, from, shift) = On(items[i].Value.Value);
-            notes[i] = RealizeNote(items[i], voiceLeader, track.Role, range, from, shift, placeOf(items[i].Position), changes, place, out var unclipped);
+            var (range, voiceLeader, from, shift, ceiling) = On(items[i].Value.Value);
+            notes[i] = RealizeNote(items[i], voiceLeader, track.Role, range, from, shift, ceiling, placeOf(items[i].Position), changes, place, out var unclipped);
             var change = items[i].Position + UntilChange(changes, items[i].Position);
             var next = i + 1 < items.Length ? items[i + 1].Position : double.PositiveInfinity;
             if (items[i].Position + unclipped > change + 1e-9 && next > change + 1e-9)
@@ -294,6 +296,7 @@ internal static class Realizer
     /// <param name="range">The range a line's note is placed in, its instrument's there.</param>
     /// <param name="home">The range a line's note is placed in first, its part's where its section switches it to another instrument, else <paramref name="range" />.</param>
     /// <param name="shift">The semitones a line's note moves by from <paramref name="home" />, the octaves between the part's and the instrument's.</param>
+    /// <param name="ceiling">The highest a raised line's range reaches, its instrument's top and as far past it as a solo reaches (<see cref="Soloist.TopExtension" />).</param>
     private static TimelineItem<RealizedNote> RealizeNote(
         TimelineItem<WithDuration<StateMap>> timelineItemWithDuration,
         VoiceLeader voiceLeader,
@@ -301,6 +304,7 @@ internal static class Realizer
         (int Low, int High) range,
         (int Low, int High) home,
         int shift,
+        int ceiling,
         Place at,
         ImmutableArray<double> changes,
         int place,
@@ -351,9 +355,11 @@ internal static class Realizer
         // a chord part a genre moves an octave down plays no third nor colour (Registers.WithinInstrument)
         var open = !isLine && stateMap.GetStateValue(CompositionStateKinds.OpenChords) > 0;
 
-        // a raised line's note and range an octave or more above the track's (CompositionStateKinds.LineRaise)
+        // a raised line's note and range an octave or more above the track's (CompositionStateKinds.LineRaise), its range's
+        // top within its instrument's and as far as a solo reaches past it, as a solo's note raised past its part's octaves
+        // is, so that a power chord's fifth over it stays there too
         var raise = OctaveNoteCount * stateMap.GetStateValue(CompositionStateKinds.LineRaise);
-        range = (range.Low + raise, range.High + raise);
+        range = (range.Low + raise, raise > 0 ? Math.Max(range.Low + raise, Math.Min(range.High + raise, ceiling)) : range.High);
 
         // a line's note in the track's range, moved by octaves where its step lands outside it over a chord other than
         // the one it was placed over

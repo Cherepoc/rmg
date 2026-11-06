@@ -308,6 +308,32 @@ plain or wild the songs are.
 
 Each item with its plan, and what it waits for.
 
+### Solo lines as patterns (the owner's ask of 5 November 2026)
+
+Solos heard to play long straight runs up and back down, which players seldom do: a run's notes, its length times its
+speed, outnumber the room it has, and the cells turn round at the range's end (`SoloLines.Cells`), half the arches at
+the middle and wild ends (`SoloContourReportTest`, 0.20 arches a bar at the middle, 0.25 at the wild end, 13-17% of
+run notes in straight walks of eight or more). Patterns of the scale are kept, a figure played again from an anchor
+that moves on; slow solos with bends, held notes, releases, pauses, spacious soloists, quotes and riffs on the band's
+rhythm are kept as they are. Done: the solo's range and its window, each phrase's as high as its peak, the climax's
+phrase 4-5 semitones over the first, against 0.5-1.1 before. In order, each measured by the report:
+
+- **The run fits its window:** a new run sets out where it heads if its notes keep in the window, else the other way,
+  else its anchor moving every two cells or more, else in place; one going on keeps its way and slows; a straight walk
+  of more than two cells anchored, a sequence. Drum solos keep their runs round the kit.
+- **The soloist's own figures** (with the figure-and-anchor model, the five shapes as its points): drawn by the
+  melody facet, plain walks of three or four and triads, wild fives, sevens and nines, combined groups (5+3), turns in
+  the figure, figures of the chord's notes, wide ones as a tapper's, leaned by instrument; the anchor moving by a scale
+  step or a chord's note every one to three repetitions; a figure checked (no note twice running, a span kept, ending
+  near its anchor); from a stream of its own.
+- **Repetition by speed:** a slow run plays a figure once, a melodic line rather than an exercise, a fast one two to
+  four times, then changes figure or ends on a held note.
+- **Silences at a run's end:** a pause right after a run leaning away, a run ending on a whole figure or a chord's
+  note, the silent share kept (0.06 pauses a bar between two runs or licks now); drum solos' pauses as they are.
+- **One way a phrase:** the anchor's way from the phrase's contour, rising, falling or turning once at its peak; a
+  figure of the chord's notes re-anchored on the new chord's nearest note at a change.
+- **Listening:** the plain end's patterns, the wild end's figures, tapping, slow solos with bends, where silences fall.
+
 ### From the review of 16 October 2026
 
 The review's fixes are its plan (outside the repository, `rmg-reviews/2026-10-16/plan/plan.md`), done but its
