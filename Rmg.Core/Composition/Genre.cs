@@ -114,8 +114,9 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
     public Func<T, ByConvention?>? Pool<T>(GenreChoice choice) where T : struct, Enum => Pool<T>(choice, x => GenreChoices.Name(x.ToString()));
 
     /// <summary>
-    ///     The pool of a choice, every option's weights at its ends by the option's name, none for one it leaves out; none
-    ///     where the genre does not name the choice, which is then as the songs have it.
+    ///     The pool of a choice, every option's weights at its ends by the option's name, none for one it leaves out or names
+    ///     at none at every end, as a page's genre may, so that a pick of the others never counts it; none where the genre
+    ///     does not name the choice, which is then as the songs have it.
     /// </summary>
     /// <param name="name">An option's name, as the choice gives it.</param>
     public Func<T, ByConvention?>? Pool<T>(GenreChoice choice, Func<T, string> name)
@@ -129,7 +130,7 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
         {
             var named = name(option);
             _ = choice[named];
-            return pool.TryGetValue(named, out var weights) ? weights : null;
+            return pool.TryGetValue(named, out var weights) && (weights.Plain > 0 || weights.Tuned > 0 || weights.Wild > 0) ? weights : null;
         };
     }
 

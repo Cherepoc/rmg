@@ -41,6 +41,26 @@ public sealed class GenreTest
         }
     }
 
+    /// <summary>
+    ///     A pool naming its other options at none, as a page's genre may, plays its one alone as a pool leaving them out
+    ///     does: Djent in 13/16 alone and Metal in harmonic minor alone, their sections' own meters and borrowed scales
+    ///     finding none of the others to draw.
+    /// </summary>
+    [Test]
+    public async Task APoolNamingItsOthersAtNone_PlaysItsOneAlone()
+    {
+        var thirteen = GenrePresets.With("djent", GenreChoices.Meter, ("4/4", 0), ("7/8", 0), ("5/4", 0), ("13/16", 1), ("15/16", 0));
+        var harmonic = GenrePresets.With("metal", GenreChoices.Scale, ("naturalMinor", 0), ("harmonicMinor", 1), ("phrygian", 0), ("phrygianDominant", 0),
+            ("locrian", 0), ("mixolydian", 0), ("dorian", 0));
+        for (var seed = 0; seed < 16; seed++)
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: thirteen));
+            await Assert.That(Meter.NameOf((Meter)song.Trace.Single(x => x.Point == TracePoints.Meter).Value!)).IsEqualTo("13/16").Because($"seed {seed}");
+            await Assert.That(TestCorpus.Get(seed, new SongOverrides(Genre: harmonic)).Trace.Where(x => x.Point == TracePoints.SectionScale).Select(x => ((Scale)x.Value!).Name).Distinct())
+                .IsEquivalentTo([Rmg.Core.Composition.Scales.HarmonicMinor.Name]).Because($"seed {seed}");
+        }
+    }
+
     [Test]
     public async Task APoolsWeights_AreItsOwnAtEveryEnd_InPlaceOfTheSongs()
     {
