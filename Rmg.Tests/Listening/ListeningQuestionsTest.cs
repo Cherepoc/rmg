@@ -79,24 +79,11 @@ public sealed class ListeningQuestionsTest
             new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
             x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
             WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 } }),
-        new("techno-vamp", "A Techno section sitting on one chord, its loop turning over the home alone, against the same section moving through its chords: a hypnotic groove, or a section going nowhere?",
-            "Whether Techno vamps as often as it does (The presets made in October 2026, vamps in 30-66% of sections; Techno's vamp.sections 55-60-50), here its own against none; heard worse, lowered.", "techno", [],
-            new() { ["vamp"] = new() { ["sections"] = 0 } },
-            x => x.Map.Sections[0].Start),
-        new("djent-vamp", "A Djent section sitting on one chord, its riff chugging over the home alone, against the same section moving through its chords: a riff's weight, or a section going nowhere?",
-            "Whether Djent vamps as often as it does (The presets made in October 2026; Djent's vamp.sections 60-70-60), here its own against none; heard worse, lowered.", "djent", [],
-            new() { ["vamp"] = new() { ["sections"] = 0 } },
-            x => x.Map.Sections[0].Start),
         new("rock-wetter", "A Rock band playing in more reverb, every part wetter, against the same song in the room the songs give it: a band in a hall, or a mix washed out?",
             "Whether the rooms are wet enough (The dub echo, the insertion effect and the rooms; space, the songs' 50 for every part), here 80 for every part against 50; heard better, the songs' reverb raised, worse, kept.", "rock", [],
             null,
             x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["space"] = GenreChoices.Space.Options.ToDictionary(x => x.Name, _ => (object)80) }),
-        new("trance-lead-glide", "A Trance lead gliding into its notes from the note before, a synth's portamento, against the same lead stepping from note to note: a lead that sings, or one that slurs?",
-            "How often a lead glides (glide.lead, Trance's 0-10-20; Slides, Glide's share), here always against never; heard better, raised, worse, lowered.", "trance", [],
-            new() { ["glide"] = new() { ["lead"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["glide"] = new() { ["lead"] = 100 } })
+            WithPatch: new() { ["space"] = GenreChoices.Space.Options.ToDictionary(x => x.Name, _ => (object)80) })
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>

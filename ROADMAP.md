@@ -180,10 +180,13 @@ against once (`pop-last-twice`, 1.36, lastRepeat.songs 100 against 0), Pop's sec
 they go against its own (`pop-more-contrast`, 1.21, dynamics.contrast 100 against 70) and a Disco song opening on its
 drums or bass alone against the band from the first bar (`disco-drums-open`, 1.11, openingAlone.songs 100 against 0);
 a melody's double stops not asked again, settled (`piano-double-stops`), nor a counter-melody's run (`disco-run`).
-Added the same day, five more: a Celtic flute soloist's margin over the band against none (`celtic-flute-margin`,
-0.74), Techno's and Djent's vamps against none (`techno-vamp`, 0.67, `djent-vamp`, 0.77), Rock in more reverb, every
-part's space 80 against the songs' 50 (`rock-wetter`, 1.00 in every song, the measure's ceiling over a mix wetter
-throughout), and Trance's lead gliding against never (`trance-lead-glide`, 0.19); a Rock soloist's pickups measured too
+Added the same day, two more: a Celtic flute soloist's margin over the band against none (`celtic-flute-margin`,
+0.74, the margin kept for Rock's guitar, a flute's the backlog's own question) and Rock in more reverb, every part's
+space 80 against the songs' 50 (`rock-wetter`, 1.00 in every song, the measure's ceiling over a mix wetter
+throughout); Techno's and Djent's vamps and Trance's lead gliding taken out again, their devices settled (the vamp
+kept in Funk, Nu metal and Thrash, `funk-vamp`, `numetal-vamp`, `thrash-vamp`; the lead's glide in Chiptune,
+`chiptune-glide`), and Disco opening on its drums kept beside the riff intro's (`riff-intro`), another part and
+choice; a Rock soloist's pickups measured too
 faint (0.12, five songs), and Pop's chords panned wide the same as the songs' in 22 of 24 songs, the measure deaf to a
 pan, neither asked. Not askable by a genre's patch, as no choice of a genre's sets them: the drums' binding, the walks
 into a section and a chord soloist's planing.
@@ -337,7 +340,7 @@ into a section and a chord soloist's planing.
   the line notes long enough to hear it alone, 3% of the corpus's, Orchestral's and Chamber's 8-9%, Rock's and Metal's
   2% (`GenreDevicesReportTest`, 19 October 2026). Decides the song's weights, and whether the parts' vibratos are rare.
 - **Slides:** 44% of the pitch shapes, as before the bends were timed in seconds (19 October 2026). Decides their rate
-  (a lead's glide, `trance-lead-glide`, the twentieth round).
+  (a lead's glide kept, `chiptune-glide`).
 - **The instruments added in October 2026** (about 4% of parts): any too loud or strange in either soundfont? Decides
   their weights and traits.
 - **The riser into a drop:** a soundfont's sample shorter or longer than the bar. Decides starting it later.
@@ -353,7 +356,7 @@ into a section and a chord soloist's planing.
   `GenreIdiomsReportTest`): Pop's and Metal's beat without groove hold; Jazz's ride's time figure; Latin's and
   Metal's solos (66%, 91%); Blues' twelve bars loose enough. Decides each preset's choices.
 - **The presets made in October 2026:** Orchestral's and Pop's crescendos; Funk's, Techno's, House's and Djent's vamps
-  (30-66% of sections; `techno-vamp`, `djent-vamp`, the twentieth round); Djent 70% polymetric; Nu metal's loud sections driven (97%); Medieval's and Dungeon synth's
+  (30-66% of sections; the vamp kept in Funk, Nu metal and Thrash); Djent 70% polymetric; Nu metal's loud sections driven (97%); Medieval's and Dungeon synth's
   drums marking the form. Decides each preset's choices.
 - **The dark presets' mood** (`MoodReportTest`): still happy? Decides their degrees leaned (`rootDegree`)
   (Symphonic metal's and Dungeon synth's moods moved darker, `symphonic-darker`, `dungeon-darker`).
