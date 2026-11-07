@@ -59,46 +59,24 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("surf-two-guitars", "A Surf band's chords on a second clean guitar beside the lead's, told apart by its part and its side, against the chords on a sound of their own, a jazz guitar, an organ or the muted guitar: a surf band's two guitars, or one sound too many?",
-            "Whether a part keeps apart from the melody's instrument where its genre's pool favours the same one (InstrumentRoles.Apart, review of 3 November #51), here Surf's chords on the clean guitar alone against its pool as it is, the chords never on the lead's clean guitar; heard better, a part kept apart only where its pool weighs another instrument as likely.", "surf", [],
+        new("rock-solo-margin", "A Rock solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a lead that sings over the band, or one too loud for it?",
+            "How far a soloist stands out over the band (dynamics.solo, built 7 November 2026, the songs' 0.06 of velocity over the loudest part at its middle), here the middle against none; heard worse, the songs' margin lowered, and better, kept.", "rock", [],
+            new() { ["dynamics"] = new() { ["solo"] = 0 } },
+            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos),
+        new("hiphop-wild-swing", "A wild Hip-hop beat's swing played heavy, near the triplet's, against the same song swinging as lightly as it drew: a groove with its weight, or one leaning too hard?",
+            "Whether a wild song swings heavier than a middling one (Groove.Generate, How the wild end swings), heard as Hip-hop's swing amount leaned to its heaviest (feelValues.swing 100, its own 35) against as drawn, in the songs whose feel is wild; heard better, the swing's amount leaned heavier by the feel facet.", "hipHop", [],
             null,
-            x => SharedGuitar(x), (x, span) => SharedGuitar(x) is not null,
-            WithPatch: new() { ["instrument.chords"] = new() { ["electricGuitarJazz"] = 0, ["rockOrgan"] = 0, ["electricGuitarMuted"] = 0 } }),
-        new("postrock-two-guitars", "A Post-rock band's chords on a second clean guitar under the lead's, against the chords on a jazz guitar or the piano: the genre's ringing guitars, or one sound too many?",
-            "As surf-two-guitars, in Post-rock, its chords on the clean guitar alone against its pool as it is (a jazz guitar or the piano where the melody plays the clean guitar).", "postRock", [],
+            x => WildSwing(x) ? x.Map.Sections[0].Start : null,
+            WithPatch: new() { ["feelValues"] = new() { ["swing"] = 100 } }),
+        new("symphonic-darker", "A Symphonic metal song in the mood it drew, its chords major nearly half the time, against the same song at the darkest mood: an epic's light, or too happy for the genre?",
+            "Whether a dark preset still sounds too happy (The dark presets' mood, MoodReportTest: Symphonic metal's chords sounding major 48% at its own mood, Doom's 24%, 13% at the darkest), here the darkest against its own; heard better, its darkness span moved darker and its chords' degrees leaned darker (darkness, rootDegree).", "symphonic", [],
             null,
-            x => SharedGuitar(x), (x, span) => SharedGuitar(x) is not null,
-            WithPatch: new() { ["instrument.chords"] = new() { ["electricGuitarJazz"] = 0, ["acousticGrandPiano"] = 0 } }),
-        new("doom-calm-lead", "A Doom song's quiet passage with its lead turned clean along with the guitars breaking the chords, against the same passage with the lead still distorted over them: a breath between the storms, or a lead that lost its voice?",
-            "Whether a calm section turns a lead on a driven guitar clean with its guitars (louderForms.leads, built 7 November 2026, the songs' own none, review of 3 November #92), here 100 against none; heard better, a genre's that turns its quieter sections calm given it.", "doom", [],
+            x => x.Map.Sections[0].Start, With: new() { ["darkness"] = Darkest }),
+        new("dungeon-darker", "A Dungeon synth song in the mood it drew, its chords major two times in five, against the same song at the darkest mood: a fantasy's wonder, or too bright for a dungeon?",
+            "As symphonic-darker, in Dungeon synth (its chords sounding major 43% at its own mood, 19% at the darkest).", "dungeon", [],
             null,
-            x => CalmLeads(x).Select(v => (double?)v).FirstOrDefault(), Places: CalmLeads,
-            WithPatch: new() { ["louderForms"] = new() { ["leads"] = 100 } }),
-        new("rock-organ-solo", "A Rock solo on the organ, against the same solo on a distorted guitar: a rock band's organ break, or out of place?",
-            "Whether Rock's solo part keeps the organ in its pool (instrument.solo's rockOrgan 10-15-20, Rock and metal against their bands), here the organ alone against the guitars alone; heard worse, the organ's weight lowered or taken out.", "rock", [],
-            new() { ["instrument.solo"] = new() { ["rockOrgan"] = 0, ["harmonica"] = 0, ["lead2Sawtooth"] = 0 } },
-            x => SoloPartSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: SoloPartSolos,
-            WithPatch: new() { ["instrument.solo"] = new() { ["overdrivenGuitar"] = 0, ["distortionGuitar"] = 0, ["harmonica"] = 0, ["lead2Sawtooth"] = 0 } }),
-        new("orchestral-swell", "An Orchestral song swelling into its louder sections over a whole phrase, against the same swell over a bar or two: a crescendo that builds, or one that drags?",
-            "How long Orchestral's lift swells (dynamics.lift 100, the presets made in October 2026, Orchestral's crescendos), here 100 against the songs' middle, 50; heard worse, shortened.", "orchestral", [],
-            new() { ["dynamics"] = new() { ["lift"] = 50 } },
-            x => Lifts(x).Select(v => (double?)v).FirstOrDefault(), Places: Lifts),
-        new("funk-vamp", "A Funk section sitting on one chord the whole way through, against the same section moving through its chords: a groove that locks in, or one that stands still?",
-            "Whether Funk vamps as often as it does (vamp.sections 50-60-50, the presets made in October 2026, 30-66% of sections), here as it is against none; heard worse, lowered.", "funk", [],
-            new() { ["vamp"] = new() { ["sections"] = 0 } },
-            x => FirstOf(x, SectionsOf(x, TracePoints.Vamp, e => e.Value is true)), Places: x => [..x.Map.Sections.Where(s => SectionsOf(x, TracePoints.Vamp, e => e.Value is true).Contains(s.SectionId)).Select(s => s.Start)])
+            x => x.Map.Sections[0].Start, With: new() { ["darkness"] = Darkest })
     ];
-
-    /// <summary>The sections a song turns calm (<see cref="SectionFormKind.Calm" />).</summary>
-    private static HashSet<int> Calm(CorpusSong song) => SectionsOf(song, TracePoints.SectionForm, x => x.Value is SectionFormKind.Calm);
-
-    /// <summary>Where a song's solos taken by its solo part start, in beats.</summary>
-    private static double[] SoloPartSolos(CorpusSong song) =>
-        [..song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Solo)).Select(x => song.Map.Sections[x.Key].Start).Order()];
-
-    /// <summary>Where a song's lifts arrive, in beats (<see cref="TracePoints.Lift" />).</summary>
-    private static double[] Lifts(CorpusSong song) =>
-        [..song.Trace.Where(x => x.Point == TracePoints.Lift).Select(x => (((double Position, double Lift))x.Value!).Position).Order()];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
@@ -114,21 +92,20 @@ public sealed class ListeningQuestionsTest
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
 
-    /// <summary>Where a song's chords first play where its melody plays the clean guitar (program 27), as the pool's favourite of both, in beats; none where the melody plays another.</summary>
-    private static double? SharedGuitar(CorpusSong song) =>
-        song.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().Any(x => x.Role == TrackRole.Melody && x.InstrumentCode == 27)
-            ? Notes(song, TrackRole.Chords).Select(x => (double?)x.Position).FirstOrDefault()
-            : null;
+    /// <summary>Where a song's pitched solos start, in beats.</summary>
+    private static double[] PitchedSolos(CorpusSong song) =>
+        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
 
-    /// <summary>Where a calm section starts whose lead, the melody or the counter-melody, its form turns from a driven guitar to a clean or an acoustic one, in beats.</summary>
-    private static double[] CalmLeads(CorpusSong song)
-    {
-        var calm = Calm(song);
-        bool Turned(CorpusSong of, SectionSpan span) => new[] { TrackRole.Melody, TrackRole.CounterMelody }.Any(role =>
-            of.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().SingleOrDefault(x => x.Role == role) is { } part && InstrumentTraits.Has(part.InstrumentCode, InstrumentTrait.Driven)
-            && Notes(of, role).Any(n => n.IsWithin(span.Start, span.End) && SectionForm.CalmPrograms.Contains(InstrumentsOverTime.ProgramOf(n.Value.State, part.InstrumentCode))));
-        return [..song.Map.Sections.Where(x => calm.Contains(x.SectionId) && Turned(song, x)).Select(x => x.Start)];
-    }
+    /// <summary>Whether a song swings, its feel facet wild, of its upper quarter and more.</summary>
+    private static bool WildSwing(CorpusSong song) =>
+        song.Trace.Single(x => x.Point == TracePoints.Swing).Value is Swing { Delay: > 0 }
+        && ((Unconventionality)song.Trace.Single(x => x.Point == TracePoints.SongUnconventionality).Value!)[Facet.Feel] >= WildFeel;
+
+    /// <summary>The page's darkest mood, as its step.</summary>
+    private const int Darkest = Rmg.WebApi.Songs.StepScale.Last;
+
+    /// <summary>How wild a song's feel is at least to be asked how a wild song swings.</summary>
+    private const double WildFeel = 0.6;
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()

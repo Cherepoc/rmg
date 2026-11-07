@@ -1,298 +1,9 @@
 [
   {
-    "id": "surf-two-guitars",
-    "question": "A Surf band's chords on a second clean guitar beside the lead's, told apart by its part and its side, against the chords on a sound of their own, a jazz guitar, an organ or the muted guitar: a surf band's two guitars, or one sound too many?",
-    "decides": "Whether a part keeps apart from the melody's instrument where its genre's pool favours the same one (InstrumentRoles.Apart, review of 3 November #51), here Surf's chords on the clean guitar alone against its pool as it is, the chords never on the lead's clean guitar; heard better, a part kept apart only where its pool weighs another instrument as likely.",
-    "genre": "surf",
-    "with": {
-      "genre": {
-        "instrument.chords": {
-          "electricGuitarJazz": 0,
-          "rockOrgan": 0,
-          "electricGuitarMuted": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "0",
-        "at": 1.5,
-        "from": 0,
-        "listen": [
-          "Chords (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "2",
-        "at": 5.9,
-        "from": 4.4,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 11.9,
-        "from": 10.4,
-        "listen": [
-          "Chords (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "E",
-        "at": 13.2,
-        "from": 11.7,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 59.5,
-        "from": 58.2,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 81.4,
-        "from": 80,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "postrock-two-guitars",
-    "question": "A Post-rock band's chords on a second clean guitar under the lead's, against the chords on a jazz guitar or the piano: the genre's ringing guitars, or one sound too many?",
-    "decides": "As surf-two-guitars, in Post-rock, its chords on the clean guitar alone against its pool as it is (a jazz guitar or the piano where the melody plays the clean guitar).",
-    "genre": "postRock",
-    "with": {
-      "genre": {
-        "instrument.chords": {
-          "electricGuitarJazz": 0,
-          "acousticGrandPiano": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 60.6,
-        "from": 58.9,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 33.5,
-        "from": 31.6,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 65.5,
-        "from": 64.1,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 5,
-        "from": 2.5,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "U",
-        "at": 2,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "doom-calm-lead",
-    "question": "A Doom song's quiet passage with its lead turned clean along with the guitars breaking the chords, against the same passage with the lead still distorted over them: a breath between the storms, or a lead that lost its voice?",
-    "decides": "Whether a calm section turns a lead on a driven guitar clean with its guitars (louderForms.leads, built 7 November 2026, the songs' own none, review of 3 November #92), here 100 against none; heard better, a genre's that turns its quieter sections calm given it.",
-    "genre": "doom",
-    "with": {
-      "genre": {
-        "louderForms": {
-          "leads": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "Y",
-        "at": 134.2,
-        "from": 130.8,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "k",
-        "at": 243.6,
-        "from": 240,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "m",
-        "at": 171.9,
-        "from": 168.4,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "r",
-        "at": 129.8,
-        "from": 127.5,
-        "listen": [
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "1g",
-        "at": 28.9,
-        "from": 25.7,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "1r",
-        "at": 236.1,
-        "from": 232.1,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "rock-organ-solo",
-    "question": "A Rock solo on the organ, against the same solo on a distorted guitar: a rock band's organ break, or out of place?",
-    "decides": "Whether Rock's solo part keeps the organ in its pool (instrument.solo's rockOrgan 10-15-20, Rock and metal against their bands), here the organ alone against the guitars alone; heard worse, the organ's weight lowered or taken out.",
+    "id": "rock-solo-margin",
+    "question": "A Rock solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a lead that sings over the band, or one too loud for it?",
+    "decides": "How far a soloist stands out over the band (dynamics.solo, built 7 November 2026, the songs' 0.06 of velocity over the loudest part at its middle), here the middle against none; heard worse, the songs' margin lowered, and better, kept.",
     "genre": "rock",
-    "with": {
-      "genre": {
-        "instrument.solo": {
-          "overdrivenGuitar": 0,
-          "distortionGuitar": 0,
-          "harmonica": 0,
-          "lead2Sawtooth": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "instrument.solo": {
-          "rockOrgan": 0,
-          "harmonica": 0,
-          "lead2Sawtooth": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "1",
-        "at": 134.3,
-        "from": 132.8,
-        "listen": [
-          "Solo (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "b",
-        "at": 160.6,
-        "from": 158.9,
-        "listen": [
-          "Solo (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "i",
-        "at": 53.3,
-        "from": 51.4,
-        "listen": [
-          "Solo (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "k",
-        "at": 227.2,
-        "from": 225.4,
-        "listen": [
-          "Solo (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "18",
-        "at": 14.3,
-        "from": 12.6,
-        "listen": [
-          "Solo (Rock Organ)",
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "1B",
-        "at": 45.6,
-        "from": 43.8,
-        "listen": [
-          "Solo (Rock Organ)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "orchestral-swell",
-    "question": "An Orchestral song swelling into its louder sections over a whole phrase, against the same swell over a bar or two: a crescendo that builds, or one that drags?",
-    "decides": "How long Orchestral's lift swells (dynamics.lift 100, the presets made in October 2026, Orchestral's crescendos), here 100 against the songs' middle, 50; heard worse, shortened.",
-    "genre": "orchestral",
     "with": {
       "genre": {},
       "settings": {}
@@ -301,143 +12,282 @@
       "skip": [],
       "genre": {
         "dynamics": {
-          "lift": 50
+          "solo": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "2",
-        "at": 102.7,
-        "from": 99.6,
+        "seed": "5",
+        "at": 8.6,
+        "from": 6.5,
         "listen": [
-          "Melody (French Horn)",
-          "Chords (Orchestral Harp)",
-          "Riff (Brass Section)"
+          "Riff (Overdriven Guitar)"
         ]
       },
       {
-        "seed": "4",
-        "at": 116.7,
-        "from": 112.6,
+        "seed": "6",
+        "at": 132.9,
+        "from": 131.9,
         "listen": [
-          "Chords (String Ensemble 2)"
+          "Riff (Overdriven Guitar)"
         ]
       },
       {
-        "seed": "D",
-        "at": 21.4,
-        "from": 16.9,
+        "seed": "7",
+        "at": 161.3,
+        "from": 159.4,
         "listen": [
-          "Chords (Tremolo Strings)"
+          "Riff (Distortion Guitar)",
+          "Chords (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 191.1,
+        "from": 189.6,
+        "listen": [
+          "Riff (Overdriven Guitar)"
         ]
       },
       {
         "seed": "F",
-        "at": 71.6,
-        "from": 68.6,
+        "at": 163.3,
+        "from": 161.7,
         "listen": [
-          "Bass (Bassoon)",
-          "Chords (Choir Aahs)",
-          "Pad (String Ensemble 1)"
+          "Riff (Overdriven Guitar)"
         ]
       },
       {
-        "seed": "J",
-        "at": 206,
-        "from": 201.3,
+        "seed": "T",
+        "at": 80,
+        "from": 78.1,
         "listen": [
-          "Chords (Orchestral Harp)",
-          "Kick",
-          "Melody (Oboe)"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 28.8,
-        "from": 27.4,
-        "listen": [
-          "Chords (Choir Aahs)",
-          "Bass (Bassoon)",
-          "Melody (Clarinet)"
+          "Riff (Overdriven Guitar)"
         ]
       }
     ]
   },
   {
-    "id": "funk-vamp",
-    "question": "A Funk section sitting on one chord the whole way through, against the same section moving through its chords: a groove that locks in, or one that stands still?",
-    "decides": "Whether Funk vamps as often as it does (vamp.sections 50-60-50, the presets made in October 2026, 30-66% of sections), here as it is against none; heard worse, lowered.",
-    "genre": "funk",
+    "id": "hiphop-wild-swing",
+    "question": "A wild Hip-hop beat's swing played heavy, near the triplet's, against the same song swinging as lightly as it drew: a groove with its weight, or one leaning too hard?",
+    "decides": "Whether a wild song swings heavier than a middling one (Groove.Generate, How the wild end swings), heard as Hip-hop's swing amount leaned to its heaviest (feelValues.swing 100, its own 35) against as drawn, in the songs whose feel is wild; heard better, the swing's amount leaned heavier by the feel facet.",
+    "genre": "hipHop",
     "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
       "genre": {
-        "vamp": {
-          "sections": 0
+        "feelValues": {
+          "swing": 100
         }
       },
       "settings": {}
     },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
     "seeds": [
       {
-        "seed": "0",
-        "at": 150.9,
-        "from": 148.6,
+        "seed": "V",
+        "at": 115.2,
+        "from": 112.8,
         "listen": [
-          "Rhythm part (Electric Guitar (clean))",
-          "Bass (Slap Bass 2)",
-          "Chords (Electric Piano 1)"
+          "Melody (Muted Trumpet)"
         ]
       },
       {
-        "seed": "5",
-        "at": 41.2,
-        "from": 38.8,
+        "seed": "W",
+        "at": 71.5,
+        "from": 68.9,
         "listen": [
-          "Rhythm part (Clavinet)",
-          "Bass (Slap Bass 1)"
-        ]
-      },
-      {
-        "seed": "A",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Melody (Tenor Sax)",
+          "Counter-melody (Violin)",
           "Bass (Electric Bass (finger))"
         ]
       },
       {
+        "seed": "x",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Acoustic Snare",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "1L",
+        "at": 23.1,
+        "from": 20.2,
+        "listen": [
+          "Melody (Vibraphone)"
+        ]
+      },
+      {
+        "seed": "1S",
+        "at": 130.9,
+        "from": 128.2,
+        "listen": [
+          "Chords (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "1Y",
+        "at": 240,
+        "from": 237.1,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Acoustic Snare"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "symphonic-darker",
+    "question": "A Symphonic metal song in the mood it drew, its chords major nearly half the time, against the same song at the darkest mood: an epic's light, or too happy for the genre?",
+    "decides": "Whether a dark preset still sounds too happy (The dark presets' mood, MoodReportTest: Symphonic metal's chords sounding major 48% at its own mood, Doom's 24%, 13% at the darkest), here the darkest against its own; heard better, its darkness span moved darker and its chords' degrees leaned darker (darkness, rootDegree).",
+    "genre": "symphonic",
+    "with": {
+      "genre": {},
+      "settings": {
+        "darkness": 61
+      }
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 28.7,
+        "from": 27.3,
+        "listen": [
+          "Chords (Overdriven Guitar)",
+          "Melody (Lead 6 (voice))",
+          "Pad (Pad 4 (choir))"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 45.4,
+        "from": 43.8,
+        "listen": [
+          "Rhythm part (Distortion Guitar)",
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 43.3,
+        "from": 41.5,
+        "listen": [
+          "Chords (Overdriven Guitar)",
+          "Rhythm part (Distortion Guitar)",
+          "Melody (Violin)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 182.1,
+        "from": 180.4,
+        "listen": [
+          "Rhythm part (Distortion Guitar)",
+          "Chords (Distortion Guitar)",
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 233,
+        "from": 231.3,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Rhythm part (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 11.1,
+        "from": 9.7,
+        "listen": [
+          "Melody (Lead 6 (voice))",
+          "Chords (Church Organ)",
+          "Bass (Electric Bass (pick))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dungeon-darker",
+    "question": "A Dungeon synth song in the mood it drew, its chords major two times in five, against the same song at the darkest mood: a fantasy's wonder, or too bright for a dungeon?",
+    "decides": "As symphonic-darker, in Dungeon synth (its chords sounding major 43% at its own mood, 19% at the darkest).",
+    "genre": "dungeon",
+    "with": {
+      "genre": {},
+      "settings": {
+        "darkness": 61
+      }
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "7",
+        "at": 105.2,
+        "from": 101.9,
+        "listen": [
+          "Chords (Harpsichord)"
+        ]
+      },
+      {
         "seed": "B",
-        "at": 12.9,
-        "from": 10.7,
+        "at": 61.5,
+        "from": 58.5,
         "listen": [
-          "Bass (Electric Bass (finger))",
-          "Chords (Electric Guitar (clean))"
+          "Chords (Pad 4 (choir))",
+          "Melody (Celesta)"
         ]
       },
       {
-        "seed": "D",
-        "at": 5.1,
-        "from": 2.4,
+        "seed": "C",
+        "at": 129.2,
+        "from": 126.9,
         "listen": [
-          "Melody (Tenor Sax)",
-          "Riff (Clavinet)",
-          "Riff's twin (Clavinet)"
+          "Chords (Pad 4 (choir))",
+          "Melody (Flute)",
+          "Pad (Synth Strings 1)"
         ]
       },
       {
-        "seed": "E",
-        "at": 1.1,
-        "from": 1.1,
+        "seed": "G",
+        "at": 199.5,
+        "from": 196.4,
         "listen": [
-          "Rhythm part (Electric Guitar (clean))",
-          "Chords (Electric Piano 2)"
+          "Chords (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 200.5,
+        "from": 198.2,
+        "listen": [
+          "Melody (Flute)",
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 268.8,
+        "from": 266.4,
+        "listen": [
+          "Chords (Synth Strings 1)",
+          "Melody (Synth Brass 1)"
         ]
       }
     ]

@@ -151,8 +151,18 @@ neighbour a step, not asked: it plays only in harmonic minor's and the Phrygian 
 patches alone: Rock's solo on the organ against the guitars (`rock-organ-solo`, 0.50), Orchestral's lift over a phrase
 against the middle's (`orchestral-swell`, 0.60, dynamics.lift 100 against 50) and Funk's vamps against none
 (`funk-vamp`, 0.70); Metal's calm sections taken out again, settled (calm sections kept, 8 to 16 October) and its id
-round 7's, a question's id never reused; the dark presets' mood not asked, its darker side a guess until
-`MoodReportTest` names the degrees to lean.
+round 7's, a question's id never reused. Answered the same day, each side with 6 to none (`surf-two-guitars` 5 to
+none) and retired: a part sharing another's instrument where it is its genre pool's favourite (`InstrumentRole.Apart`,
+where the genre gives the pool, the songs' own kept apart, 74 of 463 other songs changed and none of the corpus's, among
+them a metal band's riff and chords both on the distorted guitar and a rock band's counter-melody on the lead's clean
+guitar, to be heard), every preset whose quieter sections turn calm given
+`louderForms.leads` 100, Rock's solo organ raised to 20-30-40, and Orchestral's lift and Funk's vamps kept. The
+seventeenth round (7 November 2026) asks three of the backlog's: a Rock soloist's margin over the band against level
+with it (`rock-solo-margin`, 0.59, `dynamics.solo`, built the same day, the songs' 0.06 at its middle), a wild Hip-hop
+song's swing at its genre's heaviest against as drawn (`hiphop-wild-swing`, 0.15, its feel facet 0.6 and more, faint as
+timing measures), and the dark presets' mood, Symphonic metal's and Dungeon synth's own against the darkest
+(`symphonic-darker`, 0.76, `dungeon-darker`, 0.80; their chords sounding major 48% and 43% at their own mood,
+`MoodReportTest`, Doom's 24%).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -197,7 +207,10 @@ round 7's, a question's id never reused; the dark presets' mood not asked, its d
   (`orchestral-marks`), Funk's riff landing on a chord (`funk-riff-chord`), Disco's run (`disco-run`), a Jazz solo's
   landing (`jazz-landing`) and its own line (`jazz-solo-own`), Rock's switches (`rock-switch`), Soul's shuffled 8ths
   (`soul-shuffle`) and Chiptune's glide (`chiptune-glide`), each 6 to none, and Techno's mutating groove
-  (`techno-mutation`, 5 to none, one the same).
+  (`techno-mutation`, 5 to none, one the same); and of the sixteenth round (7 November 2026), the chords on the lead's
+  clean guitar beside it (`surf-two-guitars`, 5 to none, `postrock-two-guitars`), a calm section's lead turned clean
+  (`doom-calm-lead`), Rock's organ solo (`rock-organ-solo`), Orchestral's lift over a phrase (`orchestral-swell`) and
+  Funk's vamps (`funk-vamp`), each 6 to none but the first.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -268,7 +281,7 @@ round 7's, a question's id never reused; the dark presets' mood not asked, its d
 - **Expression** (*Bends and vibrato*, built): bends landing in about 90 ms or in time; a vibrato waiting a quarter of
   its held note, in its cycles, a guitar's 1-3 and a bowed string's, a voice's or a flute's ½-1½, on a note long enough
   to hear it; the genres' solo bends and widths. Decides their timings and the genres' amounts.
-- **Loudness:** a soloist 0.06 of velocity over the band's loudest part, a flute too? Decides the margin.
+- **Loudness:** a soloist 0.06 of velocity over the band's loudest part, a flute too? Decides the margin (`rock-solo-margin`, the seventeenth round).
 - **Chords in solos:** 41% of a chord soloist's held notes stacked, planing 17% at the middle and 59% wild. Decides
   their rates.
 - **Drum solos:** stickings round the kit (`stickings`, the eighth round); a crash with the kick in 23% of segments.
@@ -280,7 +293,10 @@ round 7's, a question's id never reused; the dark presets' mood not asked, its d
   Decides the roles' wild weights and the binding chance.
 - **The fills:** wild songs' 1.8 times the tuplets; three runs in ten at quarters or slower. Decides aiming a run's
   finest rank at the tempo's finest.
-- **Repeated cycles** replaying their accents: mechanical? Decides a fresh loudness draw over them.
+- **Repeated cycles** replaying their accents: mechanical? Decides a fresh loudness draw over them. Not asked: a
+  repeated cycle takes its note's values whole (`PatternGenerator`, the note values generator), so that a fresh draw of
+  its velocity is a mechanism of its own, from a stream of its own, to be planned before it can be switched off and
+  asked.
 - **Swing and panning:** a triplet's swing at 16ths; wild tuplets swung; the chords' pan. Decides the swing's amounts
   and the pans.
 
@@ -307,14 +323,16 @@ round 7's, a question's id never reused; the dark presets' mood not asked, its d
 - **The presets made in October 2026:** Orchestral's and Pop's crescendos; Funk's, Techno's, House's and Djent's vamps
   (30-66% of sections); Djent 70% polymetric; Nu metal's loud sections driven (97%); Medieval's and Dungeon synth's
   drums marking the form. Decides each preset's choices.
-- **The dark presets' mood** (`MoodReportTest`): still happy? Decides their degrees leaned (`rootDegree`).
+- **The dark presets' mood** (`MoodReportTest`): still happy? Decides their degrees leaned (`rootDegree`)
+  (`symphonic-darker`, `dungeon-darker`, the seventeenth round).
 - **Rock's and Metal's degrees** (`RockAndMetalReportTest`): Rock's ♭VII–I in 45% of sections, Metal's ♭VI in 19% of its
   chords (a rock song's I–♭VII–IV loop decided by convention, *Genre conventions*).
-- **Rock and metal against their bands** (`RockAndMetalReportTest`): the organ's solos, the shuffle (Metal's clean
+- **Rock and metal against their bands** (`RockAndMetalReportTest`): the shuffle (the organ's solos heard, `rock-organ-solo`; Metal's clean
   quiet sections settled, calm sections kept). Decides the presets' weights.
 - **The wild ends** (`EveryPreset_ChoicesByEnd`): the wildest Rock 34% in 4/4, the wildest Jazz 56% swung; a wild
   song's homes plainer than its chords. Decides raising the experimental shapes' amounts.
-- **How the wild end swings:** as often as a middling song (`Groove.Generate`). Decides a heavier swing at the wild end.
+- **How the wild end swings:** as often as a middling song (`Groove.Generate`). Decides a heavier swing at the wild end
+  (`hiphop-wild-swing`, the seventeenth round).
 
 ## Listening data
 
