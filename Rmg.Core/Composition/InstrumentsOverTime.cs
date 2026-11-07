@@ -181,7 +181,7 @@ internal static class InstrumentsOverTime
                 var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
                 // but its pool's favourite (InstrumentRole.Apart)
                 int[] played = [..apart.Select(x => x[index].Program)];
-                var others = role?.Apart(pool, played) ?? played;
+                var others = role?.Apart(pool, genre.Gives(GenreChoices.Instruments[pitched.Role.Source()]), played) ?? played;
                 var context = streams(span.SectionId, track);
                 // and a part whose own one of them plays there switching too
                 var switches = context.TestProbability(SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, "sections"))) | others.Contains(pitched.InstrumentCode);

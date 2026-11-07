@@ -104,6 +104,12 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
     /// <summary>Whether it names the choice.</summary>
     public bool Names(GenreChoice choice) => Choices.ContainsKey(choice.Name);
 
+    /// <summary>The choices a mood took as the songs have them, which the genre names but does not give (<see cref="AtMood" />).</summary>
+    public ImmutableHashSet<string> AsSongs { get; init; } = [];
+
+    /// <summary>Whether it gives the choice: names it, other than as the songs have it.</summary>
+    public bool Gives(GenreChoice choice) => Names(choice) && !AsSongs.Contains(choice.Name);
+
     /// <summary>The pool of a choice of an enum's members, each option named as the member is (<see cref="GenreChoices.Name" />).</summary>
     public Func<T, ByConvention?>? Pool<T>(GenreChoice choice) where T : struct, Enum => Pool<T>(choice, x => GenreChoices.Name(x.ToString()));
 
@@ -192,7 +198,7 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
             : (0.0, 0);
         if (mood == default && past == 0)
             return this;
-        var choices = Choices;
+        var (choices, songs) = (Choices, AsSongs);
         foreach (var (choice, lean, asSongs) in Mood.Leans)
         {
             if (!choices.TryGetValue(choice.Name, out var options))
@@ -200,6 +206,7 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
                 if (!asSongs)
                     continue;
                 options = choice.Options.ToImmutableDictionary(x => x.Name, x => x.Own);
+                songs = songs.Add(choice.Name);
             }
             // a range's options it leans, its lean, as the songs have them where the genre names none, and a value's alike
             else if (choice.Kind is GenreChoiceKind.Range or GenreChoiceKind.Values)
@@ -225,7 +232,7 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
             choices = choices.SetItem(choice.Name, options);
         }
 
-        return this with { Choices = choices, Mood = mood };
+        return this with { Choices = choices, Mood = mood, AsSongs = songs };
 
         // two pools' options together, the second's a share of the whole, each's weights as shares of its own at an end
         static ImmutableDictionary<string, ByConvention> Blended(ImmutableDictionary<string, ByConvention> pool, ImmutableDictionary<string, ByConvention> other, double share)

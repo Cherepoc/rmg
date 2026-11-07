@@ -119,7 +119,7 @@ internal sealed class SongTracks
         RoleInstrument PickOf(InstrumentRole instruments, IGenerationContext context, TrackRole role)
         {
             var pool = Pool(role);
-            var picked = instruments.Pick(context, sound, pool, instruments.Apart(pool, InstrumentRoles.Apart.GetValueOrDefault(role, []).Select(x => programs[x])));
+            var picked = instruments.Pick(context, sound, pool, instruments.Apart(pool, genre.Gives(GenreChoices.Instruments[role]), InstrumentRoles.Apart.GetValueOrDefault(role, []).Select(x => programs[x])));
             programs[role] = picked.Program;
             return picked;
         }
