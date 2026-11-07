@@ -59,46 +59,6 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("idm-form", "An IDM track unfolding in a form of its own, its sections coming and going as it pleases, against the same track in verse, chorus and bridge: IDM's shape, or a track that wanders?",
-            "Whether IDM takes one of the forms less often (formChances.forms 50-30-0, against the songs' own 100-70-0 it inherits, 78% of its songs in a verse-chorus form); heard as IDM, IDM's 50-30-0.", "idm", [],
-            null,
-            x => IsFree(x) && !IsFree(Without(x, "idm-form")) ? 0 : null,
-            WithPatch: new() { ["formChances"] = new() { ["forms"] = new[] { 50, 30, 0 } } }),
-        new("film-ornaments", "A Cinematic piano tune with its graces, turns and trills, against the same tune plain: a film score's piano, or a Baroque player's habits?",
-            "Whether Cinematic piano's melody ornaments at the songs' own amounts (ornaments, 47% of its songs, turns and trills in every song at the wild end), against none; heard out of style, graces 0-15-30 and no turns or trills.", "filmPiano", [],
-            new() { ["ornaments"] = new() { ["graces"] = 0, ["turns"] = 0, ["trills"] = 0 } },
-            x => Ornamented(x).Select(v => (double?)v).FirstOrDefault(), Places: Ornamented),
-        new("folk-key", "A Folk song changing key part way, against the same song keeping its key: the style, or a folk song that should stay home?",
-            "Whether Folk changes key at the songs' own amounts it inherits (keyChanges, 41% of its songs, the wild half section after section), against never; heard out of style, Folk's lastSection 0-10-20, sections 0-5-15 and patterns none.", "folk", [],
-            new() { ["keyChanges"] = new() { ["lastSection"] = 0, ["sections"] = 0, ["patterns"] = 0 } },
-            x => KeyChanged(x).Select(v => (double?)v).FirstOrDefault(), Places: KeyChanged),
-        new("funk-fade", "A Funk song fading out over its last vamp, against the same song ending on the band's button or a stop: a funk record's end, or one it should land?",
-            "How often Funk fades (ending.fade, Funk's 40 beside the button's 100 and the stop's 80, 12% of its songs), against never; heard as funk, its fade raised to 80.", "funk", [],
-            new() { ["ending"] = new() { ["fade"] = 0 } },
-            x => Faded(x).Select(v => (double?)v).FirstOrDefault(), Places: Faded),
-        new("blackmetal-blast", "A Black metal song with the blast beat under most of its fast sections, against the same song whose drums play their own groove as often as the blast: the style, or the blast worn thin?",
-            "Whether Black metal's ground figure leans to the blast (figure.ground's own 40-60-80, against its 100 at every end, the blast 100-80-60), the blast the plain end's ground; heard as the style, own 40-60-80.", "blackMetal", [],
-            null,
-            x => Blasted(x).Select(v => (double?)v).FirstOrDefault(), Places: Blasted,
-            WithPatch: new() { ["figure.ground"] = new() { ["own"] = new[] { 40, 60, 80 } } }),
-        new("pop-tune", "A Pop tune a little faster and fuller, about four notes a bar rather than three, against the same tune as it is: a sung hook, or busier than a singer?",
-            "Pop's melody rhythm (rhythm.melody, speed 60 and fullness 65, as Folk's, kept 6 to none), against the songs' own it inherits, 3.37 notes a bar; heard as a hook, Pop's.", "pop", [],
-            null,
-            x => Sung(x).Select(v => (double?)v.Start).FirstOrDefault(), (x, span) => Sung(x).Contains(span),
-            WithPatch: new() { ["rhythm.melody"] = new() { ["speed"] = 60, ["fullness"] = 65 } }),
-        new("pop-sequence", "A Pop melody's later bar playing its first bar's rhythm with notes of its own, against each bar drawing its own rhythm: lines answering each other, or no different?",
-            "Whether a melody's later bar borrows its first's rhythm (sequence.bars, the songs' own 40-30-10, no preset's), against never; not told apart again, as in the ninth round, the sequence cut until a whole line's is built.", "pop", [],
-            new() { ["sequence"] = new() { ["bars"] = 0 } },
-            x => FirstOf(x, Sequenced(x)), (x, span) => Sequenced(x).Contains(span.SectionId)),
-        new("jazz-drum-hits", "A Jazz drum solo with the band striking its chord every bar or two under it, against the kit alone: a drum solo over the changes, or a solo interrupted?",
-            "Whether a drum solo plays over the band's hits (solos.hits, Jazz's 10-20-30, Rock's 30-40-50), against the kit alone; not heard better, the hits and their branches cut.", "jazz", [],
-            new() { ["solos"] = new() { ["hits"] = 0 } },
-            x => Hit(x).Select(v => (double?)v).FirstOrDefault(), Places: Hit),
-        new("blues-late-bend", "A Blues lead holding a long note a beat before bending it up slowly and keeping it bent, against the same note bent as the others: a crying bend, or no different?",
-            "Whether the Blues' lead bends late (bendTiming.late, the Blues' 30-40-50, here 50 throughout), against never; not told apart, the late bend cut, its slow bend kept.", "blues", [],
-            new() { ["bendTiming"] = new() { ["late"] = 0 } },
-            x => LateBent(x).Select(v => (double?)v).FirstOrDefault(), Places: LateBent,
-            WithPatch: new() { ["bendTiming"] = new() { ["late"] = 50 } })
     ];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
@@ -114,61 +74,6 @@ public sealed class ListeningQuestionsTest
 
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
-
-    /// <summary>Whether a song takes a form of its own rather than one of the forms (<see cref="SectionRole.Free" />).</summary>
-    private static bool IsFree(CorpusSong song) =>
-        ((SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!).Roles.Values.All(x => x == SectionRole.Free);
-
-    /// <summary>Where a note plays an ornament, a grace, a turn or a trill (<see cref="CompositionStateKinds.Ornament" />), in beats.</summary>
-    private static double[] Ornamented(CorpusSong song) =>
-    [
-        ..song.Song.Notes!.Values.SelectMany(x => x).Where(x => !x.Value.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty)
-            .Select(x => Math.Round(x.Position, 6)).Distinct().Order()
-    ];
-
-    /// <summary>Where a song changes key (<see cref="TracePoints.KeyChange" />), in beats.</summary>
-    private static double[] KeyChanged(CorpusSong song) =>
-        [..((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).Order()];
-
-    /// <summary>Where a song's fade starts, the first place it plays quieter than it was (<see cref="EndingKind.Fade" />), in beats; none where it does not fade.</summary>
-    private static double[] Faded(CorpusSong song) =>
-        song.Map.Ending.Kind == EndingKind.Fade ? [..song.Rendered.FadeTimeline.Where(x => x.Value < 1 - 1e-9).Select(x => x.Position).Take(1)] : [];
-
-    /// <summary>
-    ///     Where the appearances start whose sections' ground figure is the blast (<see cref="TracePoints.Figures" />) where the
-    ///     song as its preset is plays another there, in beats.
-    /// </summary>
-    private static double[] Blasted(CorpusSong song)
-    {
-        static HashSet<int> Of(CorpusSong of) =>
-            SectionsOf(of, TracePoints.Figures, x => ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(FigurePlayer.Ground) == "blast");
-        var blasted = Of(song);
-        blasted.ExceptWith(Of(Without(song, "blackmetal-blast")));
-        return [..song.Map.Sections.Where(x => blasted.Contains(x.SectionId)).Select(x => x.Start)];
-    }
-
-    /// <summary>Whether a melody note sounds in a span.</summary>
-    private static bool IsSung(CorpusSong song, SectionSpan span) => song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody))?.Any(n => n.IsWithin(span.Start, span.End)) ?? false;
-
-    /// <summary>A song's appearances its melody sounds in.</summary>
-    private static SectionSpan[] Sung(CorpusSong song) => [..song.Map.Sections.Where(x => IsSung(song, x))];
-
-    /// <summary>The sections whose melody plays a later letter on its first's rhythm (<see cref="PhraseScheme.Borrowed" />).</summary>
-    private static HashSet<int> Sequenced(CorpusSong song) =>
-        SectionsOf(song, TracePoints.BarPattern, x => x.Track == song.Track(TrackRole.Melody) && x.Value is PhraseScheme { Borrowed.Count: > 0 });
-
-    /// <summary>Where a drum solo over the band's hits starts (<see cref="SoloPlan.HitEvery" />), in beats.</summary>
-    private static double[] Hit(CorpusSong song) =>
-    [
-        ..song.Trace.Where(x => x.Point == TracePoints.Solo).Select(x => ((int Index, SoloPlan Plan))x.Value!).Where(x => x.Plan is { IsDrumSolo: true, HitEvery: > 0 })
-            .Select(x => song.Map.Sections[x.Index].Start).Distinct().Order()
-    ];
-
-    /// <summary>Where a note bends late (<see cref="BendKind.LateBend" />), in beats.</summary>
-    private static double[] LateBent(CorpusSong song) =>
-    [
-        ..song.Song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.LateBend).Select(x => Math.Round(x.Position, 6)).Distinct().Order()
-    ];
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()

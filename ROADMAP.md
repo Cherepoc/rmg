@@ -129,6 +129,11 @@ ten places nothing differing, the trace's blast sections whose drums sound as wi
 a Jazz drum solo over the band's hits (`jazz-drum-hits`, 0.19, six songs of 128) and the Blues' late bend at 50 on both
 sides (`blues-late-bend`, 0.06, a device of few places). Left for a round with its code: the chords on a second clean
 guitar beside the melody's (#51), a trill's neighbour a step (#74) and a calm section's lead turned clean (#92).
+Answered on 7 November 2026, every one 6 to none for the device (the blast 12 to none, over twelve songs) and retired:
+IDM's form of its own, Funk's fade, the blast leaned to and Pop's tune faster and fuller taken into their presets
+(IDM's `formChances.forms` 50-30-0, Funk's `ending.fade` 80, Black metal's `figure.ground` own 40-60-80, Pop's
+`rhythm.melody` speed 60 and fullness 65); Cinematic piano's ornaments, Folk's key changes, Pop's melody sequence
+(told apart this time), Jazz's drum solo over the hits and the Blues' late bend kept as built.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
