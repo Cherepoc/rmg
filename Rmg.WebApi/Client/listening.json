@@ -98,20 +98,10 @@
       },
       {
         "seed": "W",
-        "at": 71.5,
-        "from": 68.9,
+        "at": 81.7,
+        "from": 79.1,
         "listen": [
-          "Counter-melody (Violin)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "x",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Acoustic Snare",
-          "Hi-Hat"
+          "Counter-melody (Violin)"
         ]
       },
       {
@@ -135,8 +125,15 @@
         "at": 240,
         "from": 237.1,
         "listen": [
-          "Bass (Synth Bass 2)",
-          "Acoustic Snare"
+          "Bass (Synth Bass 2)"
+        ]
+      },
+      {
+        "seed": "1n",
+        "at": 191,
+        "from": 188.6,
+        "listen": [
+          "Melody (Vibraphone)"
         ]
       }
     ]

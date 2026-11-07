@@ -72,6 +72,12 @@ internal static class Groove
     /// </summary>
     public const double AmountLean = 2;
 
+    /// <summary>
+    ///     How far the feel facet leans a swing's amount as a genre's shift does, added to it: a wild song's swing as heavy as
+    ///     a genre's at its most (hiphop-wild-swing, 5 to none), a plain one's as light, a middling one's as drawn.
+    /// </summary>
+    public const double FeelLean = 1;
+
     /// <summary>The shortest note swung, in seconds: 16ths are swung where they are at least this long, 8ths otherwise.</summary>
     public const double ShortestSwungNote = 0.14;
 
@@ -100,7 +106,7 @@ internal static class Groove
     {
         // drawn when it is given too, so that the rest is as it was
         var swings = context.TestProbability(SwingChance.At(unconventionality, genre.Chance(GenreChoices.FeelChances, "swing")));
-        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * genre.Shift(GenreChoices.FeelValues, "swing")));
+        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "swing") + FeelLean * (2 * unconventionality - 1))));
         var period = SwungPeriod(tempo, genre);
         // no heavier than leaves the pair's second note its shortest, its middle a sixth of the pair late at the triplet's
         amount = Math.Clamp(6 * (period / 2 - ShortestSecondNote / Meter.SecondsPerBeat(tempo)) / period, 0, amount);
