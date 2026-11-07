@@ -208,5 +208,318 @@
         ]
       }
     ]
+  },
+  {
+    "id": "rock-organ-solo",
+    "question": "A Rock solo on the organ, against the same solo on a distorted guitar: a rock band's organ break, or out of place?",
+    "decides": "Whether Rock's solo part keeps the organ in its pool (instrument.solo's rockOrgan 10-15-20, Rock and metal against their bands), here the organ alone against the guitars alone; heard worse, the organ's weight lowered or taken out.",
+    "genre": "rock",
+    "with": {
+      "genre": {
+        "instrument.solo": {
+          "overdrivenGuitar": 0,
+          "distortionGuitar": 0,
+          "harmonica": 0,
+          "lead2Sawtooth": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.solo": {
+          "rockOrgan": 0,
+          "harmonica": 0,
+          "lead2Sawtooth": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 134.3,
+        "from": 132.8,
+        "listen": [
+          "Solo (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "b",
+        "at": 160.6,
+        "from": 158.9,
+        "listen": [
+          "Solo (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "i",
+        "at": 53.3,
+        "from": 51.4,
+        "listen": [
+          "Solo (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "k",
+        "at": 227.2,
+        "from": 225.4,
+        "listen": [
+          "Solo (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "18",
+        "at": 14.3,
+        "from": 12.6,
+        "listen": [
+          "Solo (Rock Organ)",
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "1B",
+        "at": 45.6,
+        "from": 43.8,
+        "listen": [
+          "Solo (Rock Organ)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "metal-calm",
+    "question": "A Metal song's quieter section turned calm, its guitars clean and ringing, the drums in half time, against the same section played heavy, only quieter: a breath between the riffs, or the song losing its weight?",
+    "decides": "Whether Metal's quieter sections turn calm as often as they do (louderForms.quieter 5-10-20, Rock and metal against their bands, Metal's clean quiet sections), here as it is against none; heard better, raised.",
+    "genre": "metal",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "louderForms": {
+          "quieter": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "X",
+        "at": 10.7,
+        "from": 9.3,
+        "listen": [
+          "Riff's twin (Distortion Guitar)",
+          "Chords (Overdriven Guitar)",
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "Y",
+        "at": 12.4,
+        "from": 10.8,
+        "listen": [
+          "Solo (Overdriven Guitar)",
+          "Riff (Overdriven Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "x",
+        "at": 19.4,
+        "from": 17,
+        "listen": [
+          "Chords (Distortion Guitar)",
+          "Riff (Overdriven Guitar)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1A",
+        "at": 0.3,
+        "from": 0,
+        "listen": [
+          "Chords (Distortion Guitar)",
+          "Riff (Overdriven Guitar)",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "1I",
+        "at": 14.5,
+        "from": 12.8,
+        "listen": [
+          "Chords (Distortion Guitar)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1S",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Kick",
+          "Ride"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orchestral-swell",
+    "question": "An Orchestral song swelling into its louder sections over a whole phrase, against the same swell over a bar or two: a crescendo that builds, or one that drags?",
+    "decides": "How long Orchestral's lift swells (dynamics.lift 100, the presets made in October 2026, Orchestral's crescendos), here 100 against the songs' middle, 50; heard worse, shortened.",
+    "genre": "orchestral",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "dynamics": {
+          "lift": 50
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 102.7,
+        "from": 99.6,
+        "listen": [
+          "Melody (French Horn)",
+          "Chords (Orchestral Harp)",
+          "Riff (Brass Section)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 116.7,
+        "from": 112.6,
+        "listen": [
+          "Chords (String Ensemble 2)"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 21.4,
+        "from": 16.9,
+        "listen": [
+          "Chords (Tremolo Strings)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 71.6,
+        "from": 68.6,
+        "listen": [
+          "Bass (Bassoon)",
+          "Chords (Choir Aahs)",
+          "Pad (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 206,
+        "from": 201.3,
+        "listen": [
+          "Chords (Orchestral Harp)",
+          "Kick",
+          "Melody (Oboe)"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 28.8,
+        "from": 27.4,
+        "listen": [
+          "Chords (Choir Aahs)",
+          "Bass (Bassoon)",
+          "Melody (Clarinet)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "funk-vamp",
+    "question": "A Funk section sitting on one chord the whole way through, against the same section moving through its chords: a groove that locks in, or one that stands still?",
+    "decides": "Whether Funk vamps as often as it does (vamp.sections 50-60-50, the presets made in October 2026, 30-66% of sections), here as it is against none; heard worse, lowered.",
+    "genre": "funk",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "vamp": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 150.9,
+        "from": 148.6,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))",
+          "Bass (Slap Bass 2)",
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 41.2,
+        "from": 38.8,
+        "listen": [
+          "Rhythm part (Clavinet)",
+          "Bass (Slap Bass 1)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Tenor Sax)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 12.9,
+        "from": 10.7,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 5.1,
+        "from": 2.4,
+        "listen": [
+          "Melody (Tenor Sax)",
+          "Riff (Clavinet)",
+          "Riff's twin (Clavinet)"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 1.1,
+        "from": 1.1,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))",
+          "Chords (Electric Piano 2)"
+        ]
+      }
+    ]
   }
 ]

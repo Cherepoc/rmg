@@ -73,8 +73,36 @@ public sealed class ListeningQuestionsTest
             "Whether a calm section turns a lead on a driven guitar clean with its guitars (louderForms.leads, built 7 November 2026, the songs' own none, review of 3 November #92), here 100 against none; heard better, a genre's that turns its quieter sections calm given it.", "doom", [],
             null,
             x => CalmLeads(x).Select(v => (double?)v).FirstOrDefault(), Places: CalmLeads,
-            WithPatch: new() { ["louderForms"] = new() { ["leads"] = 100 } })
+            WithPatch: new() { ["louderForms"] = new() { ["leads"] = 100 } }),
+        new("rock-organ-solo", "A Rock solo on the organ, against the same solo on a distorted guitar: a rock band's organ break, or out of place?",
+            "Whether Rock's solo part keeps the organ in its pool (instrument.solo's rockOrgan 10-15-20, Rock and metal against their bands), here the organ alone against the guitars alone; heard worse, the organ's weight lowered or taken out.", "rock", [],
+            new() { ["instrument.solo"] = new() { ["rockOrgan"] = 0, ["harmonica"] = 0, ["lead2Sawtooth"] = 0 } },
+            x => SoloPartSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: SoloPartSolos,
+            WithPatch: new() { ["instrument.solo"] = new() { ["overdrivenGuitar"] = 0, ["distortionGuitar"] = 0, ["harmonica"] = 0, ["lead2Sawtooth"] = 0 } }),
+        new("metal-calm", "A Metal song's quieter section turned calm, its guitars clean and ringing, the drums in half time, against the same section played heavy, only quieter: a breath between the riffs, or the song losing its weight?",
+            "Whether Metal's quieter sections turn calm as often as they do (louderForms.quieter 5-10-20, Rock and metal against their bands, Metal's clean quiet sections), here as it is against none; heard better, raised.", "metal", [],
+            new() { ["louderForms"] = new() { ["quieter"] = 0 } },
+            x => FirstOf(x, Calm(x)), Places: x => [..x.Map.Sections.Where(s => Calm(x).Contains(s.SectionId)).Select(s => s.Start)]),
+        new("orchestral-swell", "An Orchestral song swelling into its louder sections over a whole phrase, against the same swell over a bar or two: a crescendo that builds, or one that drags?",
+            "How long Orchestral's lift swells (dynamics.lift 100, the presets made in October 2026, Orchestral's crescendos), here 100 against the songs' middle, 50; heard worse, shortened.", "orchestral", [],
+            new() { ["dynamics"] = new() { ["lift"] = 50 } },
+            x => Lifts(x).Select(v => (double?)v).FirstOrDefault(), Places: Lifts),
+        new("funk-vamp", "A Funk section sitting on one chord the whole way through, against the same section moving through its chords: a groove that locks in, or one that stands still?",
+            "Whether Funk vamps as often as it does (vamp.sections 50-60-50, the presets made in October 2026, 30-66% of sections), here as it is against none; heard worse, lowered.", "funk", [],
+            new() { ["vamp"] = new() { ["sections"] = 0 } },
+            x => FirstOf(x, SectionsOf(x, TracePoints.Vamp, e => e.Value is true)), Places: x => [..x.Map.Sections.Where(s => SectionsOf(x, TracePoints.Vamp, e => e.Value is true).Contains(s.SectionId)).Select(s => s.Start)])
     ];
+
+    /// <summary>The sections a song turns calm (<see cref="SectionFormKind.Calm" />).</summary>
+    private static HashSet<int> Calm(CorpusSong song) => SectionsOf(song, TracePoints.SectionForm, x => x.Value is SectionFormKind.Calm);
+
+    /// <summary>Where a song's solos taken by its solo part start, in beats.</summary>
+    private static double[] SoloPartSolos(CorpusSong song) =>
+        [..song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Solo)).Select(x => song.Map.Sections[x.Key].Start).Order()];
+
+    /// <summary>Where a song's lifts arrive, in beats (<see cref="TracePoints.Lift" />).</summary>
+    private static double[] Lifts(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.Lift).Select(x => (((double Position, double Lift))x.Value!).Position).Order()];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
@@ -99,7 +127,7 @@ public sealed class ListeningQuestionsTest
     /// <summary>Where a calm section starts whose lead, the melody or the counter-melody, its form turns from a driven guitar to a clean or an acoustic one, in beats.</summary>
     private static double[] CalmLeads(CorpusSong song)
     {
-        var calm = SectionsOf(song, TracePoints.SectionForm, x => x.Value is SectionFormKind.Calm);
+        var calm = Calm(song);
         bool Turned(CorpusSong of, SectionSpan span) => new[] { TrackRole.Melody, TrackRole.CounterMelody }.Any(role =>
             of.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().SingleOrDefault(x => x.Role == role) is { } part && InstrumentTraits.Has(part.InstrumentCode, InstrumentTrait.Driven)
             && Notes(of, role).Any(n => n.IsWithin(span.Start, span.End) && SectionForm.CalmPrograms.Contains(InstrumentsOverTime.ProgramOf(n.Value.State, part.InstrumentCode))));

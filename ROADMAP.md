@@ -147,7 +147,11 @@ against its pool as it is, a jazz guitar, an organ or the muted guitar (`surf-tw
 against a jazz guitar or the piano (`postrock-two-guitars`, 1.24), each its chords' pool patched to the clean guitar
 alone; and a calm section's lead on a driven guitar turned clean with its guitars (#92, `louderForms.leads`, built the
 same day, the songs' own none), in Doom against the lead kept distorted (`doom-calm-lead`, 0.71). #74, a trill's
-neighbour a step, not asked: it plays only in harmonic minor's and the Phrygian dominant's wide steps, unmeasured.
+neighbour a step, not asked: it plays only in harmonic minor's and the Phrygian dominant's wide steps, unmeasured. Added the same day, four of the backlog's asked by
+patches alone: Rock's solo on the organ against the guitars (`rock-organ-solo`, 0.50), Metal's quieter sections turned
+calm against none (`metal-calm`, 1.19), Orchestral's lift over a phrase against the middle's (`orchestral-swell`, 0.60,
+dynamics.lift 100 against 50) and Funk's vamps against none (`funk-vamp`, 0.70); the dark presets' mood not asked, its
+darker side a guess until `MoodReportTest` names the degrees to lean.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
