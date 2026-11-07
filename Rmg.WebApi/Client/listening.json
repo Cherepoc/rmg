@@ -1,1 +1,219 @@
-[]
+[
+  {
+    "id": "solo-figures",
+    "question": "A Metal solo playing figures of its own, turning in itself or leaping across the chord as a tapper does, against the same solo running its shapes' plain figures: a guitarist's licks, or notes in a pattern?",
+    "decides": "Whether a soloist plays figures of its own (soloPatterns.figures, the songs' own 100, built 5 November 2026), against its shapes' own; heard as licks, kept.",
+    "genre": "metal",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloPatterns": {
+          "figures": 0,
+          "repeats": 100,
+          "settles": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "A",
+        "at": 53.7,
+        "from": 51.2,
+        "listen": [
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 17.1,
+        "from": 14,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Rhythm part (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "u",
+        "at": 37.3,
+        "from": 35.6,
+        "listen": [
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "17",
+        "at": 146.9,
+        "from": 145.3,
+        "listen": [
+          "Solo (Overdriven Guitar)",
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "1G",
+        "at": 16.6,
+        "from": 14.7,
+        "listen": [
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "1m",
+        "at": 264.5,
+        "from": 263.2,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Rhythm part (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "solo-repeats",
+    "question": "A Rock solo playing a run's figure two to four times and then holding a note of the chord, against the same run going on by its cells to the gesture's end: a phrase, or an exercise?",
+    "decides": "Whether a run's figure plays again by its speed and the rest of its gesture is held (soloPatterns.repeats, the songs' own 100, built 6 November 2026), against its cells run to the end; heard as a phrase, kept.",
+    "genre": "rock",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloPatterns": {
+          "repeats": 0,
+          "figures": 100,
+          "settles": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "6",
+        "at": 243.5,
+        "from": 241.4,
+        "listen": [
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 211.7,
+        "from": 210.2,
+        "listen": [
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 23.3,
+        "from": 21.7,
+        "listen": [
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 95.2,
+        "from": 93.3,
+        "listen": [
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "k",
+        "at": 230.8,
+        "from": 229,
+        "listen": [
+          "Solo (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "p",
+        "at": 77,
+        "from": 74.9,
+        "listen": [
+          "Riff (Overdriven Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "solo-settles",
+    "question": "A Blues solo resting after its held notes and licks, against the same solo resting as often right after a run: a player breathing, or no different?",
+    "decides": "Whether a soloist's pause right after a run leans away (soloPatterns.settles, the songs' own 100, built 6 November 2026), against no lean; heard better, kept.",
+    "genre": "blues",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloPatterns": {
+          "settles": 0,
+          "figures": 100,
+          "repeats": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 72.2,
+        "from": 70.2,
+        "listen": [
+          "Chords (Honky-tonk Piano)",
+          "Solo (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 47.5,
+        "from": 44.7,
+        "listen": [
+          "Solo (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 54.5,
+        "from": 51.4,
+        "listen": [
+          "Solo (Tenor Sax)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 81.8,
+        "from": 78.3,
+        "listen": [
+          "Melody (Harmonica)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 96.3,
+        "from": 92.7,
+        "listen": [
+          "Solo (Harmonica)"
+        ]
+      },
+      {
+        "seed": "a",
+        "at": 230,
+        "from": 227.2,
+        "listen": [
+          "Solo (Overdriven Guitar)"
+        ]
+      }
+    ]
+  }
+]

@@ -133,7 +133,12 @@ Answered on 7 November 2026, every one 6 to none for the device (the blast 12 to
 IDM's form of its own, Funk's fade, the blast leaned to and Pop's tune faster and fuller taken into their presets
 (IDM's `formChances.forms` 50-30-0, Funk's `ending.fade` 80, Black metal's `figure.ground` own 40-60-80, Pop's
 `rhythm.melody` speed 60 and fullness 65); Cinematic piano's ornaments, Folk's key changes, Pop's melody sequence
-(told apart this time), Jazz's drum solo over the hits and the Blues' late bend kept as built.
+(told apart this time), Jazz's drum solo over the hits and the Blues' late bend kept as built. The fifteenth round (7
+November 2026) asks the solo lines' patterns, each switched off by a choice of its own (`soloPatterns`, the songs' own
+100 at every end, no preset's) and heard from the gestures whose notes differ: a Metal soloist's own figures, turning
+or a tapper's wide one, against its shapes' plain ones (`solo-figures`, 0.47), a Rock run's figure played two to four
+times and the rest held against its cells run to the end (`solo-repeats`, 0.49), and a Blues soloist's silences after
+its held notes and licks against a pause as likely right after a run (`solo-settles`, 0.34).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -338,7 +343,8 @@ past a change keep their step over the new chord's root and a run lands on its n
 wild end's, still turning round at the window's end (0.11 arches a bar in one gesture at the wild end, 0.03 at the
 middle), as its cells starting again a step on would leap back about an octave. In order, each measured by the report:
 
-- **Listening:** the plain end's patterns, the wild end's figures, tapping, slow solos with bends, where silences fall.
+- **Listening:** the fifteenth round's (`solo-figures`, `solo-repeats`, `solo-settles`); slow solos with bends heard by
+  hand.
 
 ### From the review of 16 October 2026
 
