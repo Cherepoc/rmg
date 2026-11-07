@@ -74,6 +74,19 @@ public sealed class InstrumentRole
     public Func<RoleInstrument, double> Own(double sound) => ByConvention.Within(Instruments, sound, x => x.Weight);
 
     /// <summary>
+    ///     Of the programs a part keeps apart from, those it does: all but its pool's favourite, which a genre gives the part
+    ///     beside another playing it as its band's sound, a surf band's two clean guitars; every one where no pool, a genre's,
+    ///     weighs them, in the order given.
+    /// </summary>
+    public int[] Apart(Func<RoleInstrument, double>? pool, IEnumerable<int> programs)
+    {
+        if (pool is null)
+            return [..programs];
+        var favourite = Of(pool).Max(pool);
+        return [..programs.Where(x => Of(pool).FirstOrDefault(i => i.Program == x) is not { } instrument || pool(instrument) < favourite)];
+    }
+
+    /// <summary>
     ///     An instrument of the role, the heavier ones being more likely, by their weights at the song's sound facet or a
     ///     pool's, such as a genre's, other than the ones given; where a pool keeps nothing else, apart from as many of them
     ///     as it can, the first given kept apart the longest, so that a part never takes the melody's sound where another
@@ -108,7 +121,8 @@ internal static class InstrumentRoles
     ///     The parts a part's instrument keeps apart from, so that it can be told from those it plays beside, the song's own
     ///     and a section's switch alike: the chords from the melody, the pad from the chords it holds under, the
     ///     counter-melody and the riff from the melody and the chords, the rhythm part from those and the riff, the solo from
-    ///     the melody it takes over from; the first kept to the last where the role has too few instruments for all.
+    ///     the melody it takes over from; the first kept to the last where the role has too few instruments for all, and none
+    ///     where it is the part's genre pool's favourite, a surf band's two clean guitars (<see cref="InstrumentRole.Apart" />).
     /// </summary>
     public static ImmutableDictionary<TrackRole, ImmutableArray<TrackRole>> Apart { get; } = new Dictionary<TrackRole, ImmutableArray<TrackRole>>
     {

@@ -177,12 +177,14 @@ internal static class InstrumentsOverTime
             var apart = apartFrom.Select(PlanOf).ToArray();
             return plans[track] = [..map.Sections.Select((span, index) =>
             {
-                int[] others = [..apart.Select(x => x[index].Program)];
+                var role = RoleOf(pitched.Role);
+                var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
+                // but its pool's favourite (InstrumentRole.Apart)
+                int[] played = [..apart.Select(x => x[index].Program)];
+                var others = role?.Apart(pool, played) ?? played;
                 var context = streams(span.SectionId, track);
                 // and a part whose own one of them plays there switching too
                 var switches = context.TestProbability(SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, "sections"))) | others.Contains(pitched.InstrumentCode);
-                var role = RoleOf(pitched.Role);
-                var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
                 var weight = pool ?? role?.Own(sound[index]);
                 double Weight(RoleInstrument instrument) => weight!(instrument);
                 // within the family where it keeps to it and the role has another of it, or to any other of the role's
