@@ -412,7 +412,8 @@ public static class GenreChoices
     /// </summary>
     public static GenreChoice LouderForms { get; } = Chances("louderForms", "Louder forms",
         [("guitars", "A louder section heavy, its guitars driven", SectionForm.HeavyChance), ("strings", "A louder section's held strings bowed in tremolo", SectionForm.BowedChance),
-            ("quieter", "A quieter section calm, its guitars acoustic or clean", SectionForm.CalmChance)]);
+            ("quieter", "A quieter section calm, its guitars acoustic or clean", SectionForm.CalmChance),
+            ("leads", "A calm section's driven lead turned clean with its guitars", SectionForm.CalmLeadChance)]);
 
     /// <summary>
     ///     The interval a line harmonised plays apart from it, the melody's by the counter-melody and the riff's by its twin,

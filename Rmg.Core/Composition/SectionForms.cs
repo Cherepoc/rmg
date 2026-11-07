@@ -59,6 +59,15 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// <summary>The chance a quieter section of a song with a driven guitar turns calm, a genre's that the songs never play.</summary>
     public static ByConvention CalmChance { get; } = new(0, 0, 0);
 
+    /// <summary>
+    ///     The chance a calm section turns a lead on a driven guitar, the melody's or the counter-melody's, as clean as the
+    ///     guitar breaking its chords, rather than keep it distorted over them, a genre's that the songs never play.
+    /// </summary>
+    public static ByConvention CalmLeadChance { get; } = new(0, 0, 0);
+
+    /// <summary>The lines a calm section may turn clean with the guitars: the melody and the counter-melody.</summary>
+    private static readonly ImmutableArray<TrackRole> LeadParts = [TrackRole.Melody, TrackRole.CounterMelody];
+
     /// <summary>The programs a calm section's driven guitars play, an acoustic or a clean one.</summary>
     public static ImmutableArray<int> CalmPrograms { get; } = [25, 27];
 
@@ -74,7 +83,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// <summary>The shortest note a calm section's chords are broken in, in beats: an 8th, slow enough to ring.</summary>
     public const double CalmShortest = 0.5;
 
-    /// <summary>The accompanying parts a guitar plays: the chords, the rhythm part, the riff and its twin; the melody and counter-melody on a guitar keep their own sound.</summary>
+    /// <summary>The accompanying parts a guitar plays: the chords, the rhythm part, the riff and its twin; the melody and counter-melody on a guitar keep their own sound but where a calm section turns its leads.</summary>
     private static readonly ImmutableArray<TrackRole> GuitarParts = [TrackRole.Chords, TrackRole.Rhythm, TrackRole.Riff, TrackRole.RiffTwin];
 
     /// <summary>
@@ -91,6 +100,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         var programDraw = context.GenerateDouble();
         var drumsRest = context.TestProbability(CalmDrumsRest);
         var bows = context.TestProbability(BowedChance.At(sound, genre.Chance(GenreChoices.LouderForms, "strings")));
+        var leads = context.TestProbability(CalmLeadChance.At(sound, genre.Chance(GenreChoices.LouderForms, "leads")));
         var guitars = parts.Where(x => GuitarParts.Contains(x.Value.Role)).ToArray();
         var driven = guitars.Where(x => InstrumentTraits.Has(x.Value.Program, InstrumentTrait.Driven)).ToArray();
         var clean = guitars.Where(x => Clean.Contains(x.Value.Program)).ToArray();
@@ -99,8 +109,10 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         // the guitars, which a calm section rests but the one breaking its chords
         var strung = guitars.Where(x => InstrumentTraits.IsGuitar(x.Value.Program)).ToArray();
         var breaker = strung.Where(x => x.Value.Role is TrackRole.Chords or TrackRole.Rhythm).OrderBy(x => x.Value.Role != TrackRole.Chords).Select(x => (int?)x.Key).FirstOrDefault();
+        // and a lead on a driven guitar with them where the section turns it too
+        var drivenLeads = leads ? parts.Where(x => LeadParts.Contains(x.Value.Role) && InstrumentTraits.Has(x.Value.Program, InstrumentTrait.Driven)).ToArray() : [];
         if (!breakdown && energy < -1e-9 && calms && driven.Length > 0 && breaker is { } broken)
-            return new SectionForm(SectionFormKind.Calm, driven.ToImmutableDictionary(x => x.Key, _ => CalmPrograms[(int)(programDraw * CalmPrograms.Length)]), broken,
+            return new SectionForm(SectionFormKind.Calm, driven.Concat(drivenLeads).ToImmutableDictionary(x => x.Key, _ => CalmPrograms[(int)(programDraw * CalmPrograms.Length)]), broken,
                 [..strung.Where(x => x.Key != broken).Select(x => x.Value.Role), ..drumsRest ? [TrackRole.Drum] : Array.Empty<TrackRole>()], [parts[broken].Role]);
 
         // the clean guitars driven and the held strings bowed, together where the section draws both
