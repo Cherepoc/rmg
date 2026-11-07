@@ -1,8 +1,8 @@
 [
   {
-    "id": "rock-solo-margin",
-    "question": "A Rock solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a lead that sings over the band, or one too loud for it?",
-    "decides": "How far a soloist stands out over the band (dynamics.solo, built 7 November 2026, the songs' 0.06 of velocity over the loudest part at its middle), here the middle against none; heard worse, the songs' margin lowered, and better, kept.",
+    "id": "rock-shuffle",
+    "question": "A Rock song swung, its 8ths or 16ths shuffled, against the same song played straight: a boogie's bounce, or out of place in rock?",
+    "decides": "Whether Rock swings as often as it does (feelChances.swing 5-20-25, Rock and metal against their bands, the shuffle), here as it is against none; heard worse, lowered.",
     "genre": "rock",
     "with": {
       "genre": {},
@@ -11,8 +11,8 @@
     "without": {
       "skip": [],
       "genre": {
-        "dynamics": {
-          "solo": 0
+        "feelChances": {
+          "swing": 0
         }
       },
       "settings": {}
@@ -20,266 +20,220 @@
     "seeds": [
       {
         "seed": "5",
-        "at": 8.6,
-        "from": 6.5,
-        "listen": [
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 132.9,
-        "from": 131.9,
-        "listen": [
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 161.3,
-        "from": 159.4,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Chords (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 191.1,
-        "from": 189.6,
-        "listen": [
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 163.3,
-        "from": 161.7,
-        "listen": [
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "T",
-        "at": 80,
-        "from": 78.1,
-        "listen": [
-          "Riff (Overdriven Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "hiphop-wild-swing",
-    "question": "A wild Hip-hop beat's swing played heavy, near the triplet's, against the same song swinging as lightly as it drew: a groove with its weight, or one leaning too hard?",
-    "decides": "Whether a wild song swings heavier than a middling one (Groove.Generate, How the wild end swings), heard as Hip-hop's swing amount leaned to its heaviest (feelValues.swing 100, its own 35) against as drawn, in the songs whose feel is wild; heard better, the swing's amount leaned heavier by the feel facet.",
-    "genre": "hipHop",
-    "with": {
-      "genre": {
-        "feelValues": {
-          "swing": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "V",
-        "at": 115.2,
-        "from": 112.8,
-        "listen": [
-          "Melody (Muted Trumpet)"
-        ]
-      },
-      {
-        "seed": "W",
-        "at": 81.7,
-        "from": 79.1,
-        "listen": [
-          "Counter-melody (Violin)"
-        ]
-      },
-      {
-        "seed": "1L",
-        "at": 23.1,
-        "from": 20.2,
-        "listen": [
-          "Melody (Vibraphone)"
-        ]
-      },
-      {
-        "seed": "1S",
-        "at": 130.9,
-        "from": 128.2,
-        "listen": [
-          "Chords (String Ensemble 1)"
-        ]
-      },
-      {
-        "seed": "1Y",
-        "at": 240,
-        "from": 237.1,
-        "listen": [
-          "Bass (Synth Bass 2)"
-        ]
-      },
-      {
-        "seed": "1n",
-        "at": 191,
-        "from": 188.6,
-        "listen": [
-          "Melody (Vibraphone)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "symphonic-darker",
-    "question": "A Symphonic metal song in the mood it drew, its chords major nearly half the time, against the same song at the darkest mood: an epic's light, or too happy for the genre?",
-    "decides": "Whether a dark preset still sounds too happy (The dark presets' mood, MoodReportTest: Symphonic metal's chords sounding major 48% at its own mood, Doom's 24%, 13% at the darkest), here the darkest against its own; heard better, its darkness span moved darker and its chords' degrees leaned darker (darkness, rootDegree).",
-    "genre": "symphonic",
-    "with": {
-      "genre": {},
-      "settings": {
-        "darkness": 61
-      }
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 33.1,
-        "from": 31,
-        "listen": [
-          "Bass (Electric Bass (finger))",
-          "Riff (Overdriven Guitar)",
-          "Chords (Distortion Guitar)"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 21.7,
-        "from": 19.8,
+        "at": 60.5,
+        "from": 58.4,
         "listen": [
           "Chords (Distortion Guitar)",
+          "Riff (Overdriven Guitar)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1M",
+        "at": 141.6,
+        "from": 139.7,
+        "listen": [
+          "Hi-Hat",
+          "Bass (Electric Bass (pick))",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "1R",
+        "at": 214,
+        "from": 211.9,
+        "listen": [
+          "Acoustic Snare",
+          "Tom",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1X",
+        "at": 262.5,
+        "from": 261.1,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Tom",
           "Rhythm part (Distortion Guitar)"
         ]
       },
       {
-        "seed": "7",
-        "at": 73.3,
-        "from": 71.7,
+        "seed": "1o",
+        "at": 12.8,
+        "from": 11,
         "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 163,
-        "from": 161.6,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Rhythm part (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 22.2,
-        "from": 20.8,
-        "listen": [
-          "Chords (Church Organ)"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 77.1,
-        "from": 75.3,
-        "listen": [
-          "Riff (Distortion Guitar)",
           "Bass (Electric Bass (finger))",
-          "Chords (Church Organ)"
+          "Melody (Electric Guitar (clean))",
+          "Chords (Overdriven Guitar)"
         ]
       }
     ]
   },
   {
-    "id": "dungeon-darker",
-    "question": "A Dungeon synth song in the mood it drew, its chords major two times in five, against the same song at the darkest mood: a fantasy's wonder, or too bright for a dungeon?",
-    "decides": "As symphonic-darker, in Dungeon synth (its chords sounding major 43% at its own mood, 19% at the darkest).",
-    "genre": "dungeon",
+    "id": "rock-flat-seven",
+    "question": "A Rock song leaning to the chord a whole step below home, the ♭VII, against the same song's chords drawn as the songs draw them: a rock band's sound, or the same move too often?",
+    "decides": "How far Rock leans to the ♭VII (rootDegree.seventh 75, Rock's and Metal's degrees, Rock's ♭VII–I in 45% of sections), here 75 against the middle, 50; heard worse, lowered.",
+    "genre": "rock",
     "with": {
       "genre": {},
-      "settings": {
-        "darkness": 61
-      }
+      "settings": {}
     },
     "without": {
       "skip": [],
-      "genre": {},
+      "genre": {
+        "rootDegree": {
+          "seventh": 50
+        }
+      },
       "settings": {}
     },
     "seeds": [
       {
         "seed": "4",
-        "at": 283.6,
-        "from": 280.9,
+        "at": 41.5,
+        "from": 39.8,
         "listen": [
-          "Chords (Synth Strings 1)",
-          "Melody (Lead 2 (sawtooth))"
+          "Rhythm part (Overdriven Guitar)",
+          "Chords (Overdriven Guitar)",
+          "Melody (Electric Guitar (clean))"
         ]
       },
       {
-        "seed": "B",
-        "at": 61.5,
-        "from": 58.5,
+        "seed": "5",
+        "at": 164.3,
+        "from": 162.2,
         "listen": [
-          "Chords (Pad 4 (choir))",
-          "Melody (Celesta)"
+          "Rhythm part (Overdriven Guitar)",
+          "Riff (Electric Guitar (muted))",
+          "Melody (Acoustic Grand Piano)"
         ]
       },
       {
-        "seed": "C",
-        "at": 129.2,
-        "from": 126.9,
+        "seed": "F",
+        "at": 36.7,
+        "from": 35,
         "listen": [
-          "Chords (Pad 4 (choir))",
-          "Melody (Flute)"
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))"
         ]
       },
       {
         "seed": "G",
-        "at": 199.5,
-        "from": 196.4,
+        "at": 84.7,
+        "from": 82.9,
         "listen": [
-          "Chords (String Ensemble 1)"
+          "Riff (Overdriven Guitar)",
+          "Chords (Overdriven Guitar)",
+          "Bass (Electric Bass (pick))"
         ]
       },
       {
-        "seed": "I",
-        "at": 200.5,
-        "from": 198.2,
+        "seed": "H",
+        "at": 192.8,
+        "from": 190.8,
         "listen": [
-          "Melody (Flute)",
-          "Bass (Timpani)"
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 132.1,
+        "from": 130.7,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))",
+          "Rhythm part (Overdriven Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "metal-flat-six",
+    "question": "A Metal song leaning to the chord a minor sixth above home, the ♭VI, against the same song's chords drawn as the songs draw them: a metal riff's weight, or the same move too often?",
+    "decides": "How far Metal leans to the ♭VI (rootDegree.sixth 75, Rock's and Metal's degrees, Metal's ♭VI in 19% of its chords), here 75 against the middle, 50; heard worse, lowered.",
+    "genre": "metal",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "rootDegree": {
+          "sixth": 50
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 48.8,
+        "from": 46.8,
+        "listen": [
+          "Chords (Overdriven Guitar)",
+          "Rhythm part (Distortion Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 14.9,
+        "from": 13,
+        "listen": [
+          "Solo (Distortion Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Rhythm part (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 24.8,
+        "from": 23.1,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Chords (Distortion Guitar)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 48.7,
+        "from": 47,
+        "listen": [
+          "Rhythm part (Distortion Guitar)",
+          "Riff (Distortion Guitar)",
+          "Riff's twin (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 21.9,
+        "from": 20.4,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Distortion Guitar)"
         ]
       },
       {
         "seed": "J",
-        "at": 268.8,
-        "from": 266.4,
+        "at": 12.5,
+        "from": 11,
         "listen": [
-          "Chords (Synth Strings 1)",
-          "Melody (Synth Brass 1)"
+          "Rhythm part (Electric Guitar (clean))"
         ]
       }
     ]

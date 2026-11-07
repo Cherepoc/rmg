@@ -59,23 +59,18 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("rock-solo-margin", "A Rock solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a lead that sings over the band, or one too loud for it?",
-            "How far a soloist stands out over the band (dynamics.solo, built 7 November 2026, the songs' 0.06 of velocity over the loudest part at its middle), here the middle against none; heard worse, the songs' margin lowered, and better, kept.", "rock", [],
-            new() { ["dynamics"] = new() { ["solo"] = 0 } },
-            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos),
-        new("hiphop-wild-swing", "A wild Hip-hop beat's swing played heavy, near the triplet's, against the same song swinging as lightly as it drew: a groove with its weight, or one leaning too hard?",
-            "Whether a wild song swings heavier than a middling one (Groove.Generate, How the wild end swings), heard as Hip-hop's swing amount leaned to its heaviest (feelValues.swing 100, its own 35) against as drawn, in the songs whose feel is wild; heard better, the swing's amount leaned heavier by the feel facet.", "hipHop", [],
-            null,
-            x => WildSwing(x) ? x.Map.Sections[0].Start : null,
-            WithPatch: new() { ["feelValues"] = new() { ["swing"] = 100 } }),
-        new("symphonic-darker", "A Symphonic metal song in the mood it drew, its chords major nearly half the time, against the same song at the darkest mood: an epic's light, or too happy for the genre?",
-            "Whether a dark preset still sounds too happy (The dark presets' mood, MoodReportTest: Symphonic metal's chords sounding major 48% at its own mood, Doom's 24%, 13% at the darkest), here the darkest against its own; heard better, its darkness span moved darker and its chords' degrees leaned darker (darkness, rootDegree).", "symphonic", [],
-            null,
-            x => x.Map.Sections[0].Start, With: new() { ["darkness"] = Darkest }),
-        new("dungeon-darker", "A Dungeon synth song in the mood it drew, its chords major two times in five, against the same song at the darkest mood: a fantasy's wonder, or too bright for a dungeon?",
-            "As symphonic-darker, in Dungeon synth (its chords sounding major 43% at its own mood, 19% at the darkest).", "dungeon", [],
-            null,
-            x => x.Map.Sections[0].Start, With: new() { ["darkness"] = Darkest })
+        new("rock-shuffle", "A Rock song swung, its 8ths or 16ths shuffled, against the same song played straight: a boogie's bounce, or out of place in rock?",
+            "Whether Rock swings as often as it does (feelChances.swing 5-20-25, Rock and metal against their bands, the shuffle), here as it is against none; heard worse, lowered.", "rock", [],
+            new() { ["feelChances"] = new() { ["swing"] = 0 } },
+            x => Swings(x) ? x.Map.Sections[0].Start : null),
+        new("rock-flat-seven", "A Rock song leaning to the chord a whole step below home, the ♭VII, against the same song's chords drawn as the songs draw them: a rock band's sound, or the same move too often?",
+            "How far Rock leans to the ♭VII (rootDegree.seventh 75, Rock's and Metal's degrees, Rock's ♭VII–I in 45% of sections), here 75 against the middle, 50; heard worse, lowered.", "rock", [],
+            new() { ["rootDegree"] = new() { ["seventh"] = 50 } },
+            x => x.Map.Sections[0].Start),
+        new("metal-flat-six", "A Metal song leaning to the chord a minor sixth above home, the ♭VI, against the same song's chords drawn as the songs draw them: a metal riff's weight, or the same move too often?",
+            "How far Metal leans to the ♭VI (rootDegree.sixth 75, Rock's and Metal's degrees, Metal's ♭VI in 19% of its chords), here 75 against the middle, 50; heard worse, lowered.", "metal", [],
+            new() { ["rootDegree"] = new() { ["sixth"] = 50 } },
+            x => x.Map.Sections[0].Start)
     ];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
@@ -92,20 +87,8 @@ public sealed class ListeningQuestionsTest
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
 
-    /// <summary>Where a song's pitched solos start, in beats.</summary>
-    private static double[] PitchedSolos(CorpusSong song) =>
-        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
-
-    /// <summary>Whether a song swings, its feel facet wild, of its upper quarter and more.</summary>
-    private static bool WildSwing(CorpusSong song) =>
-        song.Trace.Single(x => x.Point == TracePoints.Swing).Value is Swing { Delay: > 0 }
-        && ((Unconventionality)song.Trace.Single(x => x.Point == TracePoints.SongUnconventionality).Value!)[Facet.Feel] >= WildFeel;
-
-    /// <summary>The page's darkest mood, as its step.</summary>
-    private const int Darkest = Rmg.WebApi.Songs.StepScale.Last;
-
-    /// <summary>How wild a song's feel is at least to be asked how a wild song swings.</summary>
-    private const double WildFeel = 0.6;
+    /// <summary>Whether a song swings (<see cref="TracePoints.Swing" />).</summary>
+    private static bool Swings(CorpusSong song) => song.Trace.Single(x => x.Point == TracePoints.Swing).Value is Swing { Delay: > 0 };
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()
