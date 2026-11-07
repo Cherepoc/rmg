@@ -69,21 +69,11 @@ public sealed class ListeningQuestionsTest
             null,
             x => x.Map.Sections[0].Start,
             WithPatch: new() { ["dynamics"] = new() { ["contrast"] = 100 } }),
-        new("disco-drums-open", "A Disco song opening on its drums alone for a while before the band comes in, against the band from the first bar: a DJ's way in, or a slow start?",
-            "How often a song opens on one part alone (Rests, entries and textures, parts held back at the start; Disco's openingAlone 10-20-20, the drums 60 and the bass 40), here always against never; heard better, raised, worse, lowered.", "disco", [],
-            new() { ["openingAlone"] = new() { ["songs"] = 0 } },
-            x => 0,
-            WithPatch: new() { ["openingAlone"] = new() { ["songs"] = 100 } }),
         new("celtic-flute-margin", "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
             "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute; heard worse, a flute's margin lowered.", "celtic", [],
             new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
             x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 } }),
-        new("rock-wetter", "A Rock band playing in more reverb, every part wetter, against the same song in the room the songs give it: a band in a hall, or a mix washed out?",
-            "Whether the rooms are wet enough (The dub echo, the insertion effect and the rooms; space, the songs' 50 for every part), here 80 for every part against 50; heard better, the songs' reverb raised, worse, kept.", "rock", [],
-            null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["space"] = GenreChoices.Space.Options.ToDictionary(x => x.Name, _ => (object)80) })
+            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 } })
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>

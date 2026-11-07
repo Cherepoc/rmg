@@ -175,18 +175,15 @@ facet 0.6 and more) and Metal in harmonic minor against natural minor (`metal-ha
 option at none at every end found to leave nothing to draw a section's own meter or a borrowed scale from, an option
 named at none since left out of the pool (`Genre.Pool`). Answered on 8 November 2026, each with 6 to none, and
 retired: Djent's 13/16 raised to 0-5-20, Rock's odd meters at the wild end to 35, 25 and 15 (7/8, 5/4, 7/4) and Metal's
-harmonic minor to 40-55-70. The twentieth round (8 November 2026) asks three of the backlog's: Pop's last chorus twice
-against once (`pop-last-twice`, 1.36, lastRepeat.songs 100 against 0), Pop's sections differing in energy as far as
-they go against its own (`pop-more-contrast`, 1.21, dynamics.contrast 100 against 70) and a Disco song opening on its
-drums or bass alone against the band from the first bar (`disco-drums-open`, 1.11, openingAlone.songs 100 against 0);
+harmonic minor to 40-55-70. The twentieth round (8 November 2026) asks two of the backlog's: Pop's last chorus twice
+against once (`pop-last-twice`, 1.36, lastRepeat.songs 100 against 0) and Pop's sections differing in energy as far as
+they go against its own (`pop-more-contrast`, 1.21, dynamics.contrast 100 against 70);
 a melody's double stops not asked again, settled (`piano-double-stops`), nor a counter-melody's run (`disco-run`).
-Added the same day, two more: a Celtic flute soloist's margin over the band against none (`celtic-flute-margin`,
-0.74, the margin kept for Rock's guitar, a flute's the backlog's own question) and Rock in more reverb, every part's
-space 80 against the songs' 50 (`rock-wetter`, 1.00 in every song, the measure's ceiling over a mix wetter
-throughout); Techno's and Djent's vamps and Trance's lead gliding taken out again, their devices settled (the vamp
-kept in Funk, Nu metal and Thrash, `funk-vamp`, `numetal-vamp`, `thrash-vamp`; the lead's glide in Chiptune,
-`chiptune-glide`), and Disco opening on its drums kept beside the riff intro's (`riff-intro`), another part and
-choice; a Rock soloist's pickups measured too
+Added the same day, one more: a Celtic flute soloist's margin over the band against none (`celtic-flute-margin`,
+0.74, the margin kept for Rock's guitar, a flute's the backlog's own question); taken out again, their devices asked
+in another genre and kept: Techno's and Djent's vamps (`funk-vamp`, `numetal-vamp`, `thrash-vamp`), Trance's lead
+gliding (`chiptune-glide`), Disco opening on its drums alone (`openingAlone`, `ballad-piano-intro`) and Rock in more
+reverb (`idm-space`, 4 to 2); a Rock soloist's pickups measured too
 faint (0.12, five songs), and Pop's chords panned wide the same as the songs' in 22 of 24 songs, the measure deaf to a
 pan, neither asked. Not askable by a genre's patch, as no choice of a genre's sets them: the drums' binding, the walks
 into a section and a chord soloist's planing.
@@ -292,7 +289,7 @@ into a section and a chord soloist's planing.
   than the first. Decides the energy's contrast (`pop-more-contrast`, the twentieth round).
 - **Rests, entries and textures:** breakdowns and melody-less sections as arrangement or parts gone missing; parts held
   back at the start (15-18%); one part alone (`orchestral-alone` heard better, 12 October 2026) or parts dropping out, leaned to the quieter sections (`TextureTest`).
-  Decides the textures' weights and their lean (the opening alone, `disco-drums-open`, the twentieth round).
+  Decides the textures' weights and their lean (the opening alone kept, `ballad-piano-intro`).
 - **Tempo:** 13/16 too busy? Decides the odd meters' weights (`djent-thirteen`, raised).
 - **The Composition and Parts panels:** a song made again with changed settings sounding moved rather than jumped; the pad in 80% of
   songs, the counter-melody in 60%, the drums in 95%. Decides the parts' chances.
@@ -347,8 +344,8 @@ into a section and a chord soloist's planing.
 - **The filter:** wobble, squelch and opening, Techno 11%, Trance 28%, Dnb 26% (`FilterTest.Report`); a General MIDI
   synth bass wobbling thin? Decides its depth and resonance.
 - **The dub echo, the insertion effect and the rooms** (`DubEchoTest`, `InsertionTest.Report`): echoes as notes thin,
-  the wah's and phaser's settings, the rooms wet enough? Decides the GS delay and the effects' settings (the rooms,
-  `rock-wetter`, the twentieth round).
+  the wah's and phaser's settings, the rooms wet enough? Decides the GS delay and the effects' settings (a deeper
+  reverb kept, `idm-space`).
 
 ### Genres
 
