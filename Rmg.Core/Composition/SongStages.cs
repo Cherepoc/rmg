@@ -428,7 +428,8 @@ internal static class SongStages
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloLines, index) : song.AppearanceStream(SongStream.SoloLines, index, place),
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloChords, index) : song.AppearanceStream(SongStream.SoloChords, index, place),
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloMotifs, index) : song.AppearanceStream(SongStream.SoloMotifs, index, place),
-                (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloPickups, index) : song.AppearanceStream(SongStream.SoloPickups, index, place)
+                (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloPickups, index) : song.AppearanceStream(SongStream.SoloPickups, index, place),
+                Composition.Solos.MarginOf(song.Genre)
             )
         };
 

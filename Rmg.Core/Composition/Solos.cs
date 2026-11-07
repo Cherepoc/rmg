@@ -219,8 +219,11 @@ internal static class Solos
     /// </summary>
     public const double TogetherShortest = 0.5;
 
-    /// <summary>How much louder a soloist plays than the loudest part under it, on the average of their velocities as rendered.</summary>
+    /// <summary>How much louder a soloist plays than the loudest part under it, on the average of their velocities as rendered, at the middle of a genre's.</summary>
     public const double Margin = 0.06;
+
+    /// <summary>A genre's margin of a soloist over the band: none at its least, the songs' at its middle, twice it at its most (<see cref="GenreChoices.Dynamics" />).</summary>
+    public static double MarginOf(Genre genre) => Margin * (1 + genre.Shift(GenreChoices.Dynamics, "solo"));
 
     /// <summary>
     ///     The song's solos, by its appearances' places, with one of the soloist's where the song has the soloist and the
@@ -295,6 +298,7 @@ internal static class Solos
     /// <param name="streams">A solo's sequence, by its appearance's place and its soloist's, 0 the first's.</param>
     /// <param name="voicings">A solo's sequence of the gestures its soloist stacks, by its appearance's place and its soloist's.</param>
     /// <param name="motifs">A solo's sequence of the phrases opening on the phrase before's motif, by its appearance's place and its soloist's.</param>
+    /// <param name="margin">How much louder a soloist plays than the loudest part under it (<see cref="MarginOf" />).</param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
@@ -305,7 +309,8 @@ internal static class Solos
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> voicings,
         Func<int, int, IGenerationContext> motifs,
-        Func<int, int, IGenerationContext> pickups
+        Func<int, int, IGenerationContext> pickups,
+        double margin
     )
     {
         var trackOf = roles.TrackOf();
@@ -366,7 +371,7 @@ internal static class Solos
                 .Max();
             // where no part plays under it, as loud as the melody it takes the place of, and as it is where that rests too
             if (double.IsNaN(band))
-                band = Loudness(Realizer.GetNoteStates(song.TrackTimelineMap[trackOf[TrackRole.Melody]], definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap).Where(IsIn), 0) - Margin;
+                band = Loudness(Realizer.GetNoteStates(song.TrackTimelineMap[trackOf[TrackRole.Melody]], definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap).Where(IsIn), 0) - margin;
             var moves = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
             // the drums' turns the drums' own (DrumSolos)
             foreach (var (soloist, place) in solo.Soloists.Select((x, i) => (x, i)).Where(x => x.x != TrackRole.Drum))
@@ -399,7 +404,7 @@ internal static class Solos
                     definitions[trackOf[soloist]],
                     song.CommonStateTimelineMap
                 ).ToArray();
-                var lift = double.IsNaN(band) ? 0 : Lift(heard, band + Margin);
+                var lift = double.IsNaN(band) ? 0 : Lift(heard, band + margin);
                 TimelineItem<StateMap>[] played =
                 [
                     // a soloist that plays no chords playing the line's stacked notes alone
