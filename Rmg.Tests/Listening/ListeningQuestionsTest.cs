@@ -59,18 +59,6 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("solo-figures", "A Metal solo playing figures of its own, turning in itself or leaping across the chord as a tapper does, against the same solo running its shapes' plain figures: a guitarist's licks, or notes in a pattern?",
-            "Whether a soloist plays figures of its own (soloPatterns.figures, the songs' own 100, built 5 November 2026), against its shapes' own; heard as licks, kept.", "metal", [],
-            new() { ["soloPatterns"] = new() { ["figures"] = 0 } },
-            x => SoloDiffers(x, "solo-figures").Select(v => (double?)v).FirstOrDefault(), Places: x => SoloDiffers(x, "solo-figures")),
-        new("solo-repeats", "A Rock solo playing a run's figure two to four times and then holding a note of the chord, against the same run going on by its cells to the gesture's end: a phrase, or an exercise?",
-            "Whether a run's figure plays again by its speed and the rest of its gesture is held (soloPatterns.repeats, the songs' own 100, built 6 November 2026), against its cells run to the end; heard as a phrase, kept.", "rock", [],
-            new() { ["soloPatterns"] = new() { ["repeats"] = 0 } },
-            x => SoloDiffers(x, "solo-repeats").Select(v => (double?)v).FirstOrDefault(), Places: x => SoloDiffers(x, "solo-repeats")),
-        new("solo-settles", "A Blues solo resting after its held notes and licks, against the same solo resting as often right after a run: a player breathing, or no different?",
-            "Whether a soloist's pause right after a run leans away (soloPatterns.settles, the songs' own 100, built 6 November 2026), against no lean; heard better, kept.", "blues", [],
-            new() { ["soloPatterns"] = new() { ["settles"] = 0 } },
-            x => SoloDiffers(x, "solo-settles").Select(v => (double?)v).FirstOrDefault(), Places: x => SoloDiffers(x, "solo-settles"))
     ];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
@@ -86,25 +74,6 @@ public sealed class ListeningQuestionsTest
 
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
-
-    /// <summary>
-    ///     Where a solo of its own's gesture starts whose soloists' notes differ in the song without a question's device, in
-    ///     beats: the device's places, a figure's, a run's held rest or a pause moved.
-    /// </summary>
-    private static double[] SoloDiffers(CorpusSong song, string id)
-    {
-        var gestures = song.Trace.Where(x => x.Point == TracePoints.SoloGestures).Select(x => ((int Index, bool IsOwn, SoloLines.Segment[] Plan))x.Value!)
-            .Where(x => x.IsOwn).SelectMany(x => x.Plan.Select(segment => (x.Index, Segment: segment))).ToArray();
-        if (gestures.Length == 0)
-            return [];
-        var without = Without(song, id);
-        (int Track, double Position, int Pitch)[] Played(CorpusSong of, int index, SoloLines.Segment segment) =>
-        [
-            ..song.Solos[index].Soloists.Where(x => x != TrackRole.Drum).Select(of.Track).SelectMany(track => of.Song.Notes!.GetValueOrDefault(track)?.Where(n => n.IsWithin(segment.Start, segment.End))
-                .SelectMany(n => n.Value.Pitches.Select(p => (track, Math.Round(n.Position, 6), p))) ?? [])
-        ];
-        return [..gestures.Where(x => !Played(song, x.Index, x.Segment).SequenceEqual(Played(without, x.Index, x.Segment))).Select(x => x.Segment.Start).Distinct().Order()];
-    }
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()

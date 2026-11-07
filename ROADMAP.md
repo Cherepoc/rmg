@@ -138,7 +138,8 @@ November 2026) asks the solo lines' patterns, each switched off by a choice of i
 100 at every end, no preset's) and heard from the gestures whose notes differ: a Metal soloist's own figures, turning
 or a tapper's wide one, against its shapes' plain ones (`solo-figures`, 0.47), a Rock run's figure played two to four
 times and the rest held against its cells run to the end (`solo-repeats`, 0.49), and a Blues soloist's silences after
-its held notes and licks against a pause as likely right after a run (`solo-settles`, 0.34).
+its held notes and licks against a pause as likely right after a run (`solo-settles`, 0.34); answered the same day,
+the figures and the repeats 6 to none and the silences 4 to 1 (one the same), each kept and retired.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -343,8 +344,7 @@ past a change keep their step over the new chord's root and a run lands on its n
 wild end's, still turning round at the window's end (0.11 arches a bar in one gesture at the wild end, 0.03 at the
 middle), as its cells starting again a step on would leap back about an octave. In order, each measured by the report:
 
-- **Listening:** the fifteenth round's (`solo-figures`, `solo-repeats`, `solo-settles`); slow solos with bends heard by
-  hand.
+- **Listening:** slow solos with bends, heard by hand; the patterns kept on the fifteenth round's answers.
 
 ### From the review of 16 October 2026
 
