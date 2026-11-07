@@ -249,5 +249,400 @@
         ]
       }
     ]
+  },
+  {
+    "id": "celtic-flute-margin",
+    "question": "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
+    "decides": "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute; heard worse, a flute's margin lowered.",
+    "genre": "celtic",
+    "with": {
+      "genre": {
+        "instrument.solo": {
+          "violin": 0
+        },
+        "solos": {
+          "sections": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.solo": {
+          "violin": 0
+        },
+        "solos": {
+          "sections": 100
+        },
+        "dynamics": {
+          "solo": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "A",
+        "at": 22.8,
+        "from": 20.9,
+        "listen": [
+          "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 19,
+        "from": 16.6,
+        "listen": [
+          "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 20.9,
+        "from": 18.3,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 19.3,
+        "from": 18.1,
+        "listen": [
+          "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 95.7,
+        "from": 94.4,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (nylon))",
+          "Solo (Flute)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 28.3,
+        "from": 26.6,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (nylon))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "techno-vamp",
+    "question": "A Techno section sitting on one chord, its loop turning over the home alone, against the same section moving through its chords: a hypnotic groove, or a section going nowhere?",
+    "decides": "Whether Techno vamps as often as it does (The presets made in October 2026, vamps in 30-66% of sections; Techno's vamp.sections 55-60-50), here its own against none; heard worse, lowered.",
+    "genre": "techno",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "vamp": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 84.7,
+        "from": 82.9,
+        "listen": [
+          "Bass (Synth Bass 2)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 29.1,
+        "from": 27.3,
+        "listen": [
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 17.6,
+        "from": 15.9,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 41.7,
+        "from": 40,
+        "listen": [
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 28.2,
+        "from": 26.5,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Riff (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 84.7,
+        "from": 82.9,
+        "listen": [
+          "Chords (Synth Strings 1)",
+          "Riff (Lead 2 (sawtooth))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "djent-vamp",
+    "question": "A Djent section sitting on one chord, its riff chugging over the home alone, against the same section moving through its chords: a riff's weight, or a section going nowhere?",
+    "decides": "Whether Djent vamps as often as it does (The presets made in October 2026; Djent's vamp.sections 60-70-60), here its own against none; heard worse, lowered.",
+    "genre": "djent",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "vamp": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 4,
+        "from": 2,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 42.5,
+        "from": 40.6,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (pick))",
+          "Rhythm part (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 99.1,
+        "from": 97,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 187.8,
+        "from": 185.2,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 152.8,
+        "from": 151.1,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Distortion Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 169.4,
+        "from": 167.6,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-wetter",
+    "question": "A Rock band playing in more reverb, every part wetter, against the same song in the room the songs give it: a band in a hall, or a mix washed out?",
+    "decides": "Whether the rooms are wet enough (The dub echo, the insertion effect and the rooms; space, the songs' 50 for every part), here 80 for every part against 50; heard better, the songs' reverb raised, worse, kept.",
+    "genre": "rock",
+    "with": {
+      "genre": {
+        "space": {
+          "melody": 80,
+          "chords": 80,
+          "bass": 80,
+          "pad": 80,
+          "counterMelody": 80,
+          "riff": 80,
+          "rhythm": 80,
+          "solo": 80,
+          "drum": 80
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 3.8,
+        "from": 1.9,
+        "listen": [
+          "Bass (Electric Bass (pick))",
+          "Chords (Rock Organ)",
+          "Drums"
+        ]
+      },
+      {
+        "seed": "1",
+        "at": 1.5,
+        "from": 0,
+        "listen": [
+          "Bass (Electric Bass (pick))",
+          "Drums",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 7.3,
+        "from": 5.5,
+        "listen": [
+          "Bass (Electric Bass (pick))",
+          "Riff (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Chords (Overdriven Guitar)",
+          "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Drums",
+          "Rhythm part (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 3.3,
+        "from": 1.7,
+        "listen": [
+          "Bass (Electric Bass (pick))",
+          "Chords (Distortion Guitar)",
+          "Riff (Overdriven Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trance-lead-glide",
+    "question": "A Trance lead gliding into its notes from the note before, a synth's portamento, against the same lead stepping from note to note: a lead that sings, or one that slurs?",
+    "decides": "How often a lead glides (glide.lead, Trance's 0-10-20; Slides, Glide's share), here always against never; heard better, raised, worse, lowered.",
+    "genre": "trance",
+    "with": {
+      "genre": {
+        "glide": {
+          "lead": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "glide": {
+          "lead": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 14,
+        "from": 12.3,
+        "listen": [
+          "Melody (Lead 8 (bass and lead))"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 28.4,
+        "from": 26.7,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 35.3,
+        "from": 33.5,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 28.2,
+        "from": 26.5,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 82.9,
+        "from": 81.2,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 56.5,
+        "from": 54.7,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      }
+    ]
   }
 ]

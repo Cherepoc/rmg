@@ -180,6 +180,13 @@ against once (`pop-last-twice`, 1.36, lastRepeat.songs 100 against 0), Pop's sec
 they go against its own (`pop-more-contrast`, 1.21, dynamics.contrast 100 against 70) and a Disco song opening on its
 drums or bass alone against the band from the first bar (`disco-drums-open`, 1.11, openingAlone.songs 100 against 0);
 a melody's double stops not asked again, settled (`piano-double-stops`), nor a counter-melody's run (`disco-run`).
+Added the same day, five more: a Celtic flute soloist's margin over the band against none (`celtic-flute-margin`,
+0.74), Techno's and Djent's vamps against none (`techno-vamp`, 0.67, `djent-vamp`, 0.77), Rock in more reverb, every
+part's space 80 against the songs' 50 (`rock-wetter`, 1.00 in every song, the measure's ceiling over a mix wetter
+throughout), and Trance's lead gliding against never (`trance-lead-glide`, 0.19); a Rock soloist's pickups measured too
+faint (0.12, five songs), and Pop's chords panned wide the same as the songs' in 22 of 24 songs, the measure deaf to a
+pan, neither asked. Not askable by a genre's patch, as no choice of a genre's sets them: the drums' binding, the walks
+into a section and a chord soloist's planing.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -304,7 +311,7 @@ a melody's double stops not asked again, settled (`piano-double-stops`), nor a c
 - **Expression** (*Bends and vibrato*, built): bends landing in about 90 ms or in time; a vibrato waiting a quarter of
   its held note, in its cycles, a guitar's 1-3 and a bowed string's, a voice's or a flute's ½-1½, on a note long enough
   to hear it; the genres' solo bends and widths. Decides their timings and the genres' amounts.
-- **Loudness:** a soloist 0.06 of velocity over the band's loudest part, a flute too? Decides the margin (kept, `rock-solo-margin`).
+- **Loudness:** a soloist 0.06 of velocity over the band's loudest part, a flute too? Decides the margin (kept, `rock-solo-margin`; a flute's, `celtic-flute-margin`, the twentieth round).
 - **Chords in solos:** 41% of a chord soloist's held notes stacked, planing 17% at the middle and 59% wild. Decides
   their rates.
 - **Drum solos:** stickings round the kit (`stickings`, the eighth round); a crash with the kick in 23% of segments.
@@ -329,14 +336,16 @@ a melody's double stops not asked again, settled (`piano-double-stops`), nor a c
 - **The effects:** 1.9 gentle kinds a song at the middle, a strong one in 25% (`ExpressionTest.Report`); a vibrato on
   the line notes long enough to hear it alone, 3% of the corpus's, Orchestral's and Chamber's 8-9%, Rock's and Metal's
   2% (`GenreDevicesReportTest`, 19 October 2026). Decides the song's weights, and whether the parts' vibratos are rare.
-- **Slides:** 44% of the pitch shapes, as before the bends were timed in seconds (19 October 2026). Decides their rate.
+- **Slides:** 44% of the pitch shapes, as before the bends were timed in seconds (19 October 2026). Decides their rate
+  (a lead's glide, `trance-lead-glide`, the twentieth round).
 - **The instruments added in October 2026** (about 4% of parts): any too loud or strange in either soundfont? Decides
   their weights and traits.
 - **The riser into a drop:** a soundfont's sample shorter or longer than the bar. Decides starting it later.
 - **The filter:** wobble, squelch and opening, Techno 11%, Trance 28%, Dnb 26% (`FilterTest.Report`); a General MIDI
   synth bass wobbling thin? Decides its depth and resonance.
 - **The dub echo, the insertion effect and the rooms** (`DubEchoTest`, `InsertionTest.Report`): echoes as notes thin,
-  the wah's and phaser's settings, the rooms wet enough? Decides the GS delay and the effects' settings.
+  the wah's and phaser's settings, the rooms wet enough? Decides the GS delay and the effects' settings (the rooms,
+  `rock-wetter`, the twentieth round).
 
 ### Genres
 
@@ -344,7 +353,7 @@ a melody's double stops not asked again, settled (`piano-double-stops`), nor a c
   `GenreIdiomsReportTest`): Pop's and Metal's beat without groove hold; Jazz's ride's time figure; Latin's and
   Metal's solos (66%, 91%); Blues' twelve bars loose enough. Decides each preset's choices.
 - **The presets made in October 2026:** Orchestral's and Pop's crescendos; Funk's, Techno's, House's and Djent's vamps
-  (30-66% of sections); Djent 70% polymetric; Nu metal's loud sections driven (97%); Medieval's and Dungeon synth's
+  (30-66% of sections; `techno-vamp`, `djent-vamp`, the twentieth round); Djent 70% polymetric; Nu metal's loud sections driven (97%); Medieval's and Dungeon synth's
   drums marking the form. Decides each preset's choices.
 - **The dark presets' mood** (`MoodReportTest`): still happy? Decides their degrees leaned (`rootDegree`)
   (Symphonic metal's and Dungeon synth's moods moved darker, `symphonic-darker`, `dungeon-darker`).

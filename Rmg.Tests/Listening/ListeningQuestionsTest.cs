@@ -73,7 +73,30 @@ public sealed class ListeningQuestionsTest
             "How often a song opens on one part alone (Rests, entries and textures, parts held back at the start; Disco's openingAlone 10-20-20, the drums 60 and the bass 40), here always against never; heard better, raised, worse, lowered.", "disco", [],
             new() { ["openingAlone"] = new() { ["songs"] = 0 } },
             x => 0,
-            WithPatch: new() { ["openingAlone"] = new() { ["songs"] = 100 } })
+            WithPatch: new() { ["openingAlone"] = new() { ["songs"] = 100 } }),
+        new("celtic-flute-margin", "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
+            "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute; heard worse, a flute's margin lowered.", "celtic", [],
+            new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
+            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
+            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 } }),
+        new("techno-vamp", "A Techno section sitting on one chord, its loop turning over the home alone, against the same section moving through its chords: a hypnotic groove, or a section going nowhere?",
+            "Whether Techno vamps as often as it does (The presets made in October 2026, vamps in 30-66% of sections; Techno's vamp.sections 55-60-50), here its own against none; heard worse, lowered.", "techno", [],
+            new() { ["vamp"] = new() { ["sections"] = 0 } },
+            x => x.Map.Sections[0].Start),
+        new("djent-vamp", "A Djent section sitting on one chord, its riff chugging over the home alone, against the same section moving through its chords: a riff's weight, or a section going nowhere?",
+            "Whether Djent vamps as often as it does (The presets made in October 2026; Djent's vamp.sections 60-70-60), here its own against none; heard worse, lowered.", "djent", [],
+            new() { ["vamp"] = new() { ["sections"] = 0 } },
+            x => x.Map.Sections[0].Start),
+        new("rock-wetter", "A Rock band playing in more reverb, every part wetter, against the same song in the room the songs give it: a band in a hall, or a mix washed out?",
+            "Whether the rooms are wet enough (The dub echo, the insertion effect and the rooms; space, the songs' 50 for every part), here 80 for every part against 50; heard better, the songs' reverb raised, worse, kept.", "rock", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["space"] = GenreChoices.Space.Options.ToDictionary(x => x.Name, _ => (object)80) }),
+        new("trance-lead-glide", "A Trance lead gliding into its notes from the note before, a synth's portamento, against the same lead stepping from note to note: a lead that sings, or one that slurs?",
+            "How often a lead glides (glide.lead, Trance's 0-10-20; Slides, Glide's share), here always against never; heard better, raised, worse, lowered.", "trance", [],
+            new() { ["glide"] = new() { ["lead"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["glide"] = new() { ["lead"] = 100 } })
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
@@ -81,6 +104,10 @@ public sealed class ListeningQuestionsTest
         (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!
             ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
             : null;
+
+    /// <summary>Where a song's pitched solos start, in beats.</summary>
+    private static double[] PitchedSolos(CorpusSong song) =>
+        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
