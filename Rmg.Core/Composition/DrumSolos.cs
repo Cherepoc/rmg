@@ -418,8 +418,7 @@ internal static class DrumSolos
                 (_, _) => 1,
                 position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
                 solo.TradesWithDrums ? SoloPlan.TurnOf(whole) : span.Duration,
-                whole,
-                false
+                whole
             );
             // its segments in the drums' turns, a segment across a turn's end cut there
             var played = solo.TradesWithDrums

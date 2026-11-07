@@ -299,7 +299,10 @@ internal enum SongStream
     TremoloThrough = 144,
     TremoloBuild = 145,
     HeadOut = 146,
-    SoloFigures = 147
+    SoloFigures = 147,
+    SoloOwnFigures = 148,
+    SoloRepeats = 149,
+    SoloSettles = 150
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

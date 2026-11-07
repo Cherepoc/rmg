@@ -132,6 +132,35 @@ internal sealed record Soloist(
     /// </summary>
     public bool Riffs { get; init; }
 
+    /// <summary>
+    ///     Whether the soloist plays its own figures, a turning or a wide one drawn for each shape it favours, rather than the
+    ///     shapes' own (<see cref="DrawFigures" />); a song's decision for its soloist (<see cref="OwnFigureChances" />).
+    /// </summary>
+    public bool OwnFigures { get; init; }
+
+    /// <summary>The chance a pitched soloist plays its own figures: every one's, but a genre's where it names it.</summary>
+    public static ByConvention OwnFigureChances { get; } = new(1, 1, 1);
+
+    /// <summary>
+    ///     Whether the soloist plays a run's figure as many times running as its speed has it and holds the rest of its
+    ///     gesture on a note of the chord (<see cref="SoloLines.RepeatsAt" />), rather than run its cells to the gesture's end;
+    ///     a song's decision for its soloist (<see cref="RepeatChances" />).
+    /// </summary>
+    public bool Repeats { get; init; }
+
+    /// <summary>The chance a pitched soloist plays a run's figure again and again: every one's, but a genre's where it names it.</summary>
+    public static ByConvention RepeatChances { get; } = new(1, 1, 1);
+
+    /// <summary>
+    ///     Whether the soloist's pause right after a run leans away (<see cref="SoloLines.PauseAfterRunOdds" />), so that its
+    ///     silences fall after its held notes and licks rather than between its runs, a pitched soloist's, not a drummer's
+    ///     round its kit; a song's decision for its soloist (<see cref="SettleChances" />).
+    /// </summary>
+    public bool Settles { get; init; }
+
+    /// <summary>The chance a pitched soloist's silences fall after its held notes and licks: every one's, but a genre's where it names it.</summary>
+    public static ByConvention SettleChances { get; } = new(1, 1, 1);
+
     /// <summary>The chance a pitched soloist riffs on the band's rhythm, by the melody facet: seldom; a genre's where it names it, Funk's the most.</summary>
     public static ByConvention RiffChances { get; } = new(0, 0.05, 0.1);
 
@@ -390,7 +419,8 @@ internal sealed record Soloist(
             return SoloFigure.Of(shape);
         }
 
-        var figures = Shapes.ToImmutableDictionary(x => x, x => x is SoloShape.Turn or SoloShape.Wide ? Drawn(x) : SoloFigure.Of(x));
+        // drawn all the same where it plays the shapes' own, so that its anchor's draws are as they were
+        var figures = Shapes.ToImmutableDictionary(x => x, x => x is SoloShape.Turn or SoloShape.Wide && Drawn(x) is var drawn && OwnFigures ? drawn : SoloFigure.Of(x));
         var every = context.Pick(ByConvention.Weigh(AnchorEveryOptions, melody));
         var onChord = context.TestProbability(AnchorOnChordChance.At(melody));
         return this with { Figures = figures, AnchorEvery = every, AnchorsOnChord = onChord };

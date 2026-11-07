@@ -60,7 +60,7 @@ public sealed class SoloistTest
     [Test]
     public async Task ASoloistsFigures_StrikeNoNoteTwiceRunning_APlainOnesGoingOneWay_AWildOnesTurning()
     {
-        Soloist[] Figured(double melody) => [..Draw(melody).Select((x, i) => x.DrawFigures(new GenerationContext((ulong)(1000 + i)), melody))];
+        Soloist[] Figured(double melody) => [..Draw(melody).Select((x, i) => (x with { OwnFigures = true }).DrawFigures(new GenerationContext((ulong)(1000 + i)), melody))];
         var (plain, wild) = (Figured(0), Figured(1));
         foreach (var figure in plain.Concat(wild).SelectMany(x => x.Figures.Values))
             await Assert.That(figure.Steps.Zip(figure.Steps.Skip(1)).All(x => x.First != x.Second)).IsTrue();

@@ -535,7 +535,14 @@ internal sealed record SongDecisions(
                     .TestProbability(Soloist.RiffChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloStyle, "rhythm"))),
                 // and whether it leaves space, a pitched soloist's, from a sequence of its own
                 Spacious = role != TrackRole.Drum && SongGenerator.CreateStream(seed, SongStream.SoloSpace, (int)role)
-                    .TestProbability(Soloist.SpaceChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloStyle, "space")))
+                    .TestProbability(Soloist.SpaceChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloStyle, "space"))),
+                // and its patterns, a pitched soloist's, each from a sequence of its own
+                OwnFigures = role != TrackRole.Drum && SongGenerator.CreateStream(seed, SongStream.SoloOwnFigures, (int)role)
+                    .TestProbability(Soloist.OwnFigureChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloPatterns, "figures"))),
+                Repeats = role != TrackRole.Drum && SongGenerator.CreateStream(seed, SongStream.SoloRepeats, (int)role)
+                    .TestProbability(Soloist.RepeatChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloPatterns, "repeats"))),
+                Settles = role != TrackRole.Drum && SongGenerator.CreateStream(seed, SongStream.SoloSettles, (int)role)
+                    .TestProbability(Soloist.SettleChances.At(songUnconventionality[Facet.Melody], genre.Chance(GenreChoices.SoloPatterns, "settles")))
             });
         // and a pitched soloist's own figures, from a sequence of their own
         soloists = soloists.ToDictionary(x => x.Key, x => x.Key == TrackRole.Drum ? x.Value

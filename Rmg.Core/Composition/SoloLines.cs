@@ -410,8 +410,7 @@ internal static class SoloLines
             (start, end) => !melody.Any(n => n.IsWithin(start, end)) ? 0 : QuoteWeight,
             position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
             turn,
-            section,
-            true
+            section
         );
         // whether a motif restated is displaced, from a sequence of its own after the plan's pickups
         var displacing = new GenerationContext(pickups.GenerateSeed());
@@ -465,7 +464,7 @@ internal static class SoloLines
                     IReadOnlySet<int>? anchors = !figure.OnChord && soloist.AnchorsOnChord ? Enumerable.Range(0, scale.Length).Where(i => chord.Contains(scale[i])).ToHashSet() : null;
                     // a run's figure played as many times running as its speed has it, and the rest of the gesture held
                     var (pitches, accents, cells) = Cells(scale, cursor, heading, positions.Length, figure, sizes, gesture == SoloGesture.Run, true, anchors,
-                        gesture == SoloGesture.Run ? RepeatsAt(speed) : int.MaxValue);
+                        gesture == SoloGesture.Run && soloist.Repeats ? RepeatsAt(speed) : int.MaxValue);
                     double? holds = pitches.Length < positions.Length ? positions[pitches.Length] : null;
                     positions = positions[..pitches.Length];
                     var shift = 0.0;
@@ -782,9 +781,8 @@ internal static class SoloLines
     /// <param name="beatsASecond">The tempo at a position, in beats a second, which the speeds keep under the soloist's fastest.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
     /// <param name="section">The section whose bars the span plays in, which its strong beats are counted in, as an answer's span starts off the bar.</param>
-    /// <param name="pitched">Whether the soloist plays a line, whose pause right after a run leans away (<see cref="PauseAfterRunOdds" />), not a drummer round its kit.</param>
     internal static Segment[] Plan(IGenerationContext context, IGenerationContext pickups, SectionSpan span, Soloist soloist, Func<double, double, double> quoteWeight, Func<double, double> beatsASecond,
-        double turn, SectionSpan section, bool pitched)
+        double turn, SectionSpan section)
     {
         var bar = span.Meter.BarDuration;
         // a bar's strong beats, its groups' starts, as an odd meter's 3+2 are, 3/4's three beats and 6/8's two, so that a
@@ -891,7 +889,7 @@ internal static class SoloLines
                 // and licks rather than between its runs
                 var leaned = (soloist.Spacious ? new Tilt(lean.LogOdds + Tilt.Of(Soloist.SpaceOdds, -1).LogOdds) : lean)
                     .Weigh(weights.Where(x => x.Weight > 0), x => Gestures.Single(g => g.Gesture == x).Lean);
-                var afterRun = pitched && previous is { Gesture: SoloGesture.Run };
+                var afterRun = soloist.Settles && previous is { Gesture: SoloGesture.Run };
                 var gesture = context.Pick(afterRun ? Tilt.Of(PauseAfterRunOdds, -1).Weigh(leaned, x => x == SoloGesture.Pause ? 1 : 0) : leaned);
                 // and its runs short, a burst into the next note
                 if (soloist.Spacious && gesture == SoloGesture.Run && length > Soloist.SpaceRun + 1e-9)
