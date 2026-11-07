@@ -156,63 +156,58 @@
     },
     "seeds": [
       {
-        "seed": "1",
-        "at": 28.7,
-        "from": 27.3,
+        "seed": "3",
+        "at": 33.1,
+        "from": 31,
         "listen": [
-          "Chords (Overdriven Guitar)",
-          "Melody (Lead 6 (voice))",
-          "Pad (Pad 4 (choir))"
-        ]
-      },
-      {
-        "seed": "2",
-        "at": 45.4,
-        "from": 43.8,
-        "listen": [
-          "Rhythm part (Distortion Guitar)",
+          "Bass (Electric Bass (finger))",
           "Riff (Overdriven Guitar)",
-          "Bass (Electric Bass (pick))"
+          "Chords (Distortion Guitar)"
         ]
       },
       {
         "seed": "5",
-        "at": 43.3,
-        "from": 41.5,
+        "at": 21.7,
+        "from": 19.8,
         "listen": [
-          "Chords (Overdriven Guitar)",
-          "Rhythm part (Distortion Guitar)",
-          "Melody (Violin)"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 182.1,
-        "from": 180.4,
-        "listen": [
-          "Rhythm part (Distortion Guitar)",
           "Chords (Distortion Guitar)",
-          "Riff (Distortion Guitar)"
+          "Rhythm part (Distortion Guitar)"
         ]
       },
       {
-        "seed": "H",
-        "at": 233,
-        "from": 231.3,
+        "seed": "7",
+        "at": 73.3,
+        "from": 71.7,
         "listen": [
           "Riff (Distortion Guitar)",
-          "Rhythm part (Overdriven Guitar)",
           "Bass (Electric Bass (finger))"
         ]
       },
       {
-        "seed": "L",
-        "at": 11.1,
-        "from": 9.7,
+        "seed": "8",
+        "at": 163,
+        "from": 161.6,
         "listen": [
-          "Melody (Lead 6 (voice))",
-          "Chords (Church Organ)",
-          "Bass (Electric Bass (pick))"
+          "Riff (Distortion Guitar)",
+          "Rhythm part (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 22.2,
+        "from": 20.8,
+        "listen": [
+          "Chords (Church Organ)"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 77.1,
+        "from": 75.3,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Chords (Church Organ)"
         ]
       }
     ]
@@ -235,11 +230,12 @@
     },
     "seeds": [
       {
-        "seed": "7",
-        "at": 105.2,
-        "from": 101.9,
+        "seed": "4",
+        "at": 283.6,
+        "from": 280.9,
         "listen": [
-          "Chords (Harpsichord)"
+          "Chords (Synth Strings 1)",
+          "Melody (Lead 2 (sawtooth))"
         ]
       },
       {
@@ -257,8 +253,7 @@
         "from": 126.9,
         "listen": [
           "Chords (Pad 4 (choir))",
-          "Melody (Flute)",
-          "Pad (Synth Strings 1)"
+          "Melody (Flute)"
         ]
       },
       {

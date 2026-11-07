@@ -1619,6 +1619,7 @@
     "name": "Symphonic metal",
     "description": "Distorted guitars and a double kick under a choir, strings and a church organ, a soaring melody on a violin or a voice-like lead, harmonic minor's raised cadence, keyboard and guitar solos, a lifted last chorus.",
     "choices": {
+      "darkness": { "from": 20, "to": 100 },
       "progression": { "drawn": 100, "aeolianClimb": [30, 25, 20] },
       "fillFeet": { "none": [100, 60, 40], "doubleKick": [0, 40, 50], "groove": [0, 20, 20] },
       "drumRole": { "time": { "hiHat": 100, "ride": [40, 40, 40], "tom": [10, 30, 40] } },
@@ -1883,7 +1884,7 @@
       "drumStrokes": { "crossStick": 0 },
       "form": { "v+": 100, "vvbv+": 70, "vbv": 30 },
       "intensity": { "from": -100, "to": 20 },
-      "darkness": { "from": 0, "to": 100 },
+      "darkness": { "from": 40, "to": 100 },
       "loop": { "sections": [30, 40, 40] },
       "vamp": { "sections": [15, 25, 35] },
       "length": { "from": [150, 180, 120], "to": [360, 420, 600] },
