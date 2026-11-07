@@ -59,18 +59,21 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("rock-shuffle", "A Rock song swung, its 8ths or 16ths shuffled, against the same song played straight: a boogie's bounce, or out of place in rock?",
-            "Whether Rock swings as often as it does (feelChances.swing 5-20-25, Rock and metal against their bands, the shuffle), here as it is against none; heard worse, lowered.", "rock", [],
-            new() { ["feelChances"] = new() { ["swing"] = 0 } },
-            x => Swings(x) ? x.Map.Sections[0].Start : null),
-        new("rock-flat-seven", "A Rock song leaning to the chord a whole step below home, the ♭VII, against the same song's chords drawn as the songs draw them: a rock band's sound, or the same move too often?",
-            "How far Rock leans to the ♭VII (rootDegree.seventh 75, Rock's and Metal's degrees, Rock's ♭VII–I in 45% of sections), here 75 against the middle, 50; heard worse, lowered.", "rock", [],
-            new() { ["rootDegree"] = new() { ["seventh"] = 50 } },
-            x => x.Map.Sections[0].Start),
-        new("metal-flat-six", "A Metal song leaning to the chord a minor sixth above home, the ♭VI, against the same song's chords drawn as the songs draw them: a metal riff's weight, or the same move too often?",
-            "How far Metal leans to the ♭VI (rootDegree.sixth 75, Rock's and Metal's degrees, Metal's ♭VI in 19% of its chords), here 75 against the middle, 50; heard worse, lowered.", "metal", [],
-            new() { ["rootDegree"] = new() { ["sixth"] = 50 } },
-            x => x.Map.Sections[0].Start)
+        new("djent-thirteen", "A Djent song in 13/16, its bar a 16th short of seven 8ths, against the same song in 4/4: a riff that lurches, or too busy to follow?",
+            "Whether the odd meters of 16ths are worth their weight (Tempo: 13/16 too busy?, Djent's meter 13/16 0-3-10), here 13/16 alone against 4/4 alone; heard worse, the 16ths' odd meters lowered.", "djent", [],
+            new() { ["meter"] = new() { ["7/8"] = 0, ["5/4"] = 0, ["13/16"] = 0, ["15/16"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["meter"] = new() { ["4/4"] = 0, ["7/8"] = 0, ["5/4"] = 0, ["13/16"] = 100, ["15/16"] = 0 } }),
+        new("rock-odd-meter", "A wild Rock song in an odd meter, 7/8, 5/4 or 7/4, against the same song in 4/4: a progressive band's edge, or rock losing its beat?",
+            "How often the wild end leaves 4/4 (The wild ends, the wildest Rock 34% in 4/4; Rock's meter 7/8 0-0-25, 5/4 0-0-15, 7/4 0-0-10), here an odd meter alone against 4/4 alone in the songs whose feel is wild; heard worse, the experimental meters' wild weights lowered.", "rock", [],
+            new() { ["meter"] = new() { ["6/8"] = 0, ["7/8"] = 0, ["5/4"] = 0, ["7/4"] = 0 } },
+            x => ((Unconventionality)x.Trace.Single(e => e.Point == TracePoints.SongUnconventionality).Value!)[Facet.Feel] >= WildFeel ? x.Map.Sections[0].Start : null,
+            WithPatch: new() { ["meter"] = new() { ["4/4"] = 0, ["6/8"] = 0, ["7/8"] = 100, ["5/4"] = 100, ["7/4"] = 100 } }),
+        new("metal-harmonic-minor", "A Metal song in harmonic minor, its raised seventh leading home, against the same song in natural minor: a neoclassical shred's drama, or one exotic step too many?",
+            "Whether Metal leans to harmonic minor as far as it does (scale.harmonicMinor 30-40-50 beside naturalMinor 100, The section modes, Metal's harmonic minor in 20% of sections), here harmonic minor alone against natural minor alone; heard better, raised, worse, lowered.", "metal", [],
+            new() { ["scale"] = new() { ["harmonicMinor"] = 0, ["phrygian"] = 0, ["phrygianDominant"] = 0, ["locrian"] = 0, ["mixolydian"] = 0, ["dorian"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["scale"] = new() { ["naturalMinor"] = 0, ["harmonicMinor"] = 100, ["phrygian"] = 0, ["phrygianDominant"] = 0, ["locrian"] = 0, ["mixolydian"] = 0, ["dorian"] = 0 } })
     ];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
@@ -87,8 +90,8 @@ public sealed class ListeningQuestionsTest
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
 
-    /// <summary>Whether a song swings (<see cref="TracePoints.Swing" />).</summary>
-    private static bool Swings(CorpusSong song) => song.Trace.Single(x => x.Point == TracePoints.Swing).Value is Swing { Delay: > 0 };
+    /// <summary>How wild a song's feel is at least to be asked how a wild song plays.</summary>
+    private const double WildFeel = 0.6;
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()

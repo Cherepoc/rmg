@@ -168,7 +168,12 @@ songs changed), and Symphonic metal's mood moved to 20-100 and Dungeon synth's t
 November 2026) asks three of the backlog's, each against its preset's choice at none or the middle: Rock's shuffle
 against straight (`rock-shuffle`, 0.60, feelChances.swing 5-20-25), Rock's lean to the ♭VII (`rock-flat-seven`, 0.48,
 rootDegree.seventh 75 against 50) and Metal's to the ♭VI (`metal-flat-six`, 0.62, rootDegree.sixth 75 against 50);
-Pop's lift over a phrase measured too faint to ask (0.14, 70 against 50).
+Pop's lift over a phrase measured too faint to ask (0.14, 70 against 50). Answered the same day, each kept 6 to none,
+and retired. The nineteenth round (7 November 2026) asks three, each one option alone against another: Djent in 13/16
+against 4/4 (`djent-thirteen`, 1.93), a wild Rock song in an odd meter against 4/4 (`rock-odd-meter`, 1.87, its feel
+facet 0.6 and more) and Metal in harmonic minor against natural minor (`metal-harmonic-minor`, 0.79); a genre naming an
+option at none at every end found to leave nothing to draw a section's own meter or a borrowed scale from, an option
+named at none since left out of the pool (`Genre.Pool`).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -218,7 +223,9 @@ Pop's lift over a phrase measured too faint to ask (0.14, 70 against 50).
   (`doom-calm-lead`), Rock's organ solo (`rock-organ-solo`), Orchestral's lift over a phrase (`orchestral-swell`) and
   Funk's vamps (`funk-vamp`), each 6 to none but the first; and of the seventeenth round (7 November 2026), a soloist's
   margin over the band (`rock-solo-margin`), a wild song's heavier swing (`hiphop-wild-swing`, 5 to none) and Symphonic
-  metal's and Dungeon synth's darker mood (`symphonic-darker`, `dungeon-darker`), each 6 to none but the second.
+  metal's and Dungeon synth's darker mood (`symphonic-darker`, `dungeon-darker`), each 6 to none but the second; and
+  of the eighteenth round (7 November 2026), Rock's shuffle (`rock-shuffle`), Rock's lean to the ♭VII
+  (`rock-flat-seven`) and Metal's to the ♭VI (`metal-flat-six`), each 6 to none.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -268,14 +275,14 @@ Pop's lift over a phrase measured too faint to ask (0.14, 70 against 50).
 - **Rests, entries and textures:** breakdowns and melody-less sections as arrangement or parts gone missing; parts held
   back at the start (15-18%); one part alone (`orchestral-alone` heard better, 12 October 2026) or parts dropping out, leaned to the quieter sections (`TextureTest`).
   Decides the textures' weights and their lean.
-- **Tempo:** 13/16 too busy? Decides the odd meters' weights.
+- **Tempo:** 13/16 too busy? Decides the odd meters' weights (`djent-thirteen`, the nineteenth round).
 - **The Composition and Parts panels:** a song made again with changed settings sounding moved rather than jumped; the pad in 80% of
   songs, the counter-melody in 60%, the drums in 95%. Decides the parts' chances.
 
 ### Harmony and lines
 
 - **The section modes:** a mode change prepared by its cadence; the parallel and harmonic minor heard (seeds 196, 10,
-  36, 171). Decides the modes' weights.
+  36, 171). Decides the modes' weights (`metal-harmonic-minor`, the nineteenth round).
 - **Phrases:** question and answer, varied repeats (A′ at 0.25 in a middling form, none in the plainest and every one in the wildest, `PhraseSchemes.VariedRepeatChance`), the melody's
   leaps at a phrase's start (a third), the sequences rising with the phrase. Decides their chances.
 - **The walks into a section:** the melody at 15% of changes, the bass at half of the runs. Decides their chances.
@@ -334,11 +341,12 @@ Pop's lift over a phrase measured too faint to ask (0.14, 70 against 50).
 - **The dark presets' mood** (`MoodReportTest`): still happy? Decides their degrees leaned (`rootDegree`)
   (Symphonic metal's and Dungeon synth's moods moved darker, `symphonic-darker`, `dungeon-darker`).
 - **Rock's and Metal's degrees** (`RockAndMetalReportTest`): Rock's ♭VII–I in 45% of sections, Metal's ♭VI in 19% of its
-  chords (a rock song's I–♭VII–IV loop decided by convention, *Genre conventions*; `rock-flat-seven`, `metal-flat-six`, the eighteenth round).
-- **Rock and metal against their bands** (`RockAndMetalReportTest`): the shuffle (`rock-shuffle`, the eighteenth round; the organ's solos heard, `rock-organ-solo`; Metal's clean
+  chords (a rock song's I–♭VII–IV loop decided by convention, *Genre conventions*; kept, `rock-flat-seven`, `metal-flat-six`).
+- **Rock and metal against their bands** (`RockAndMetalReportTest`): the shuffle (kept, `rock-shuffle`; the organ's solos heard, `rock-organ-solo`; Metal's clean
   quiet sections settled, calm sections kept). Decides the presets' weights.
 - **The wild ends** (`EveryPreset_ChoicesByEnd`): the wildest Rock 34% in 4/4, the wildest Jazz 56% swung; a wild
-  song's homes plainer than its chords. Decides raising the experimental shapes' amounts.
+  song's homes plainer than its chords. Decides raising the experimental shapes' amounts
+  (`rock-odd-meter`, the nineteenth round).
 - **How the wild end swings:** as often as a middling song (`Groove.Generate`). Decides a heavier swing at the wild end
   (built, `Groove.FeelLean`, `hiphop-wild-swing`).
 
