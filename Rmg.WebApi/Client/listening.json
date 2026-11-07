@@ -1,1 +1,212 @@
-[]
+[
+  {
+    "id": "surf-two-guitars",
+    "question": "A Surf band's chords on a second clean guitar beside the lead's, told apart by its part and its side, against the chords on a sound of their own, a jazz guitar, an organ or the muted guitar: a surf band's two guitars, or one sound too many?",
+    "decides": "Whether a part keeps apart from the melody's instrument where its genre's pool favours the same one (InstrumentRoles.Apart, review of 3 November #51), here Surf's chords on the clean guitar alone against its pool as it is, the chords never on the lead's clean guitar; heard better, a part kept apart only where its pool weighs another instrument as likely.",
+    "genre": "surf",
+    "with": {
+      "genre": {
+        "instrument.chords": {
+          "electricGuitarJazz": 0,
+          "rockOrgan": 0,
+          "electricGuitarMuted": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 1.5,
+        "from": 0,
+        "listen": [
+          "Chords (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 5.7,
+        "from": 4.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 1.5,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 32,
+        "from": 30.5,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 81.4,
+        "from": 80,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "postrock-two-guitars",
+    "question": "A Post-rock band's chords on a second clean guitar under the lead's, against the chords on a jazz guitar or the piano: the genre's ringing guitars, or one sound too many?",
+    "decides": "As surf-two-guitars, in Post-rock, its chords on the clean guitar alone against its pool as it is (a jazz guitar or the piano where the melody plays the clean guitar).",
+    "genre": "postRock",
+    "with": {
+      "genre": {
+        "instrument.chords": {
+          "electricGuitarJazz": 0,
+          "acousticGrandPiano": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "7",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 67.4,
+        "from": 65.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 65.5,
+        "from": 64.1,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 302.5,
+        "from": 300.2,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 210.4,
+        "from": 208.2,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "Y",
+        "at": 65.6,
+        "from": 63.6,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "doom-calm-lead",
+    "question": "A Doom song's quiet passage with its lead turned clean along with the guitars breaking the chords, against the same passage with the lead still distorted over them: a breath between the storms, or a lead that lost its voice?",
+    "decides": "Whether a calm section turns a lead on a driven guitar clean with its guitars (louderForms.leads, built 7 November 2026, the songs' own none, review of 3 November #92), here 100 against none; heard better, a genre's that turns its quieter sections calm given it.",
+    "genre": "doom",
+    "with": {
+      "genre": {
+        "louderForms": {
+          "leads": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "Y",
+        "at": 134.2,
+        "from": 130.8,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "k",
+        "at": 243.6,
+        "from": 240,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "m",
+        "at": 171.9,
+        "from": 168.4,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "r",
+        "at": 129.8,
+        "from": 127.5,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "1g",
+        "at": 28.9,
+        "from": 25.7,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "1r",
+        "at": 236.1,
+        "from": 232.1,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      }
+    ]
+  }
+]

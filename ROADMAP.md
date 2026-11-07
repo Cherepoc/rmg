@@ -128,7 +128,8 @@ ten places nothing differing, the trace's blast sections whose drums sound as wi
 (`pop-tune`, 0.19), Pop's melody sequence again (`pop-sequence`, 0.19, from 0.09; not told apart in the ninth round),
 a Jazz drum solo over the band's hits (`jazz-drum-hits`, 0.19, six songs of 128) and the Blues' late bend at 50 on both
 sides (`blues-late-bend`, 0.06, a device of few places). Left for a round with its code: the chords on a second clean
-guitar beside the melody's (#51), a trill's neighbour a step (#74) and a calm section's lead turned clean (#92).
+guitar beside the melody's (#51), a trill's neighbour a step (#74) and a calm section's lead turned clean (#92), asked
+in the sixteenth round.
 Answered on 7 November 2026, every one 6 to none for the device (the blast 12 to none, over twelve songs) and retired:
 IDM's form of its own, Funk's fade, the blast leaned to and Pop's tune faster and fuller taken into their presets
 (IDM's `formChances.forms` 50-30-0, Funk's `ending.fade` 80, Black metal's `figure.ground` own 40-60-80, Pop's
@@ -139,7 +140,14 @@ November 2026) asks the solo lines' patterns, each switched off by a choice of i
 or a tapper's wide one, against its shapes' plain ones (`solo-figures`, 0.47), a Rock run's figure played two to four
 times and the rest held against its cells run to the end (`solo-repeats`, 0.49), and a Blues soloist's silences after
 its held notes and licks against a pause as likely right after a run (`solo-settles`, 0.34); answered the same day,
-the figures and the repeats 6 to none and the silences 4 to 1 (one the same), each kept and retired.
+the figures and the repeats 6 to none and the silences 4 to 1 (one the same), each kept and retired. The sixteenth
+round (7 November 2026) asks two of the review of 3 November's left for a round: a part kept apart from the melody's
+instrument where its genre's pool favours the same one (#51), Surf's chords on a second clean guitar beside the lead's
+against its pool as it is, a jazz guitar, an organ or the muted guitar (`surf-two-guitars`, 0.52), and Post-rock's
+against a jazz guitar or the piano (`postrock-two-guitars`, 1.24), each its chords' pool patched to the clean guitar
+alone; and a calm section's lead on a driven guitar turned clean with its guitars (#92, `louderForms.leads`, built the
+same day, the songs' own none), in Doom against the lead kept distorted (`doom-calm-lead`, 0.71). #74, a trill's
+neighbour a step, not asked: it plays only in harmonic minor's and the Phrygian dominant's wide steps, unmeasured.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
