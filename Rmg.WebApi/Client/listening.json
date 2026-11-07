@@ -1,17 +1,13 @@
 [
   {
-    "id": "djent-thirteen",
-    "question": "A Djent song in 13/16, its bar a 16th short of seven 8ths, against the same song in 4/4: a riff that lurches, or too busy to follow?",
-    "decides": "Whether the odd meters of 16ths are worth their weight (Tempo: 13/16 too busy?, Djent's meter 13/16 0-3-10), here 13/16 alone against 4/4 alone; heard worse, the 16ths' odd meters lowered.",
-    "genre": "djent",
+    "id": "pop-last-twice",
+    "question": "A Pop song's last chorus played twice, against once: the lift a last chorus gets, or one chorus too many?",
+    "decides": "How often the last chorus comes back once more (The forms, a last chorus twice in 17%; Pop's lastRepeat.songs 60-55-40), here always against never; heard better, kept or raised, worse, lowered.",
+    "genre": "pop",
     "with": {
       "genre": {
-        "meter": {
-          "4/4": 0,
-          "7/8": 0,
-          "5/4": 0,
-          "13/16": 100,
-          "15/16": 0
+        "lastRepeat": {
+          "songs": 100
         }
       },
       "settings": {}
@@ -19,185 +15,165 @@
     "without": {
       "skip": [],
       "genre": {
-        "meter": {
-          "7/8": 0,
-          "5/4": 0,
-          "13/16": 0,
-          "15/16": 0
+        "lastRepeat": {
+          "songs": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "4",
-        "at": 51.5,
-        "from": 49.7,
+        "seed": "5",
+        "at": 199.2,
+        "from": 197,
         "listen": [
-          "Riff (Overdriven Guitar)",
-          "Rhythm part (Electric Guitar (clean))",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 128.1,
-        "from": 126.4,
-        "listen": [
+          "Chords (Pad 3 (polysynth))",
           "Bass (Electric Bass (pick))",
-          "Riff (Distortion Guitar)",
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 211.5,
-        "from": 209.9,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Chords (Electric Guitar (clean))",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 1.5,
-        "from": 0,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Chords (Distortion Guitar)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))",
-          "Riff's twin (Distortion Guitar)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 16.2,
-        "from": 14.6,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))",
-          "Chords (Distortion Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "rock-odd-meter",
-    "question": "A wild Rock song in an odd meter, 7/8, 5/4 or 7/4, against the same song in 4/4: a progressive band's edge, or rock losing its beat?",
-    "decides": "How often the wild end leaves 4/4 (The wild ends, the wildest Rock 34% in 4/4; Rock's meter 7/8 0-0-25, 5/4 0-0-15, 7/4 0-0-10), here an odd meter alone against 4/4 alone in the songs whose feel is wild; heard worse, the experimental meters' wild weights lowered.",
-    "genre": "rock",
-    "with": {
-      "genre": {
-        "meter": {
-          "4/4": 0,
-          "6/8": 0,
-          "7/8": 100,
-          "5/4": 100,
-          "7/4": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "meter": {
-          "6/8": 0,
-          "7/8": 0,
-          "5/4": 0,
-          "7/4": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "R",
-        "at": 213,
-        "from": 211.3,
-        "listen": [
-          "Rhythm part (Overdriven Guitar)",
-          "Chords (Distortion Guitar)",
           "Riff (Overdriven Guitar)"
         ]
       },
       {
-        "seed": "n",
-        "at": 192.9,
-        "from": 191.2,
+        "seed": "J",
+        "at": 211,
+        "from": 209.5,
         "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))",
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "x",
-        "at": 234.8,
-        "from": 232.6,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))",
-          "Riff (Distortion Guitar)",
-          "Chords (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "1D",
-        "at": 22.1,
-        "from": 18.9,
-        "listen": [
-          "Chords (Acoustic Guitar (steel))",
-          "Riff (Distortion Guitar)",
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Pad (Pad 2 (warm))",
           "Hi-Hat"
         ]
       },
       {
-        "seed": "1I",
-        "at": 214.7,
-        "from": 213.2,
+        "seed": "N",
+        "at": 254.9,
+        "from": 252.7,
         "listen": [
-          "Bass (Electric Bass (pick))",
-          "Chords (Distortion Guitar)",
-          "Melody (Harmonica)"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Hi-Hat",
+          "Pad (Pad 2 (warm))"
         ]
       },
       {
-        "seed": "1L",
-        "at": 220.4,
-        "from": 217.3,
+        "seed": "Q",
+        "at": 237.7,
+        "from": 235.4,
         "listen": [
-          "Chords (Overdriven Guitar)",
-          "Riff (Distortion Guitar)",
-          "Melody (Harmonica)"
+          "Rhythm part (Electric Guitar (clean))",
+          "Kick",
+          "Pad (Tremolo Strings)"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 180.8,
+        "from": 178.5,
+        "listen": [
+          "Rhythm part (Distortion Guitar)",
+          "Chords (Acoustic Guitar (steel))",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "Z",
+        "at": 167.8,
+        "from": 166.3,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Hi-Hat",
+          "Chords (Pizzicato Strings)"
         ]
       }
     ]
   },
   {
-    "id": "metal-harmonic-minor",
-    "question": "A Metal song in harmonic minor, its raised seventh leading home, against the same song in natural minor: a neoclassical shred's drama, or one exotic step too many?",
-    "decides": "Whether Metal leans to harmonic minor as far as it does (scale.harmonicMinor 30-40-50 beside naturalMinor 100, The section modes, Metal's harmonic minor in 20% of sections), here harmonic minor alone against natural minor alone; heard better, raised, worse, lowered.",
-    "genre": "metal",
+    "id": "pop-more-contrast",
+    "question": "A Pop song whose sections differ in loudness and busyness as far as they go, against Pop's own: verses that hold back and choruses that hit, or a song jumping about?",
+    "decides": "How far the sections' energy differs (The sections' energy, Decides the energy's contrast; Pop's dynamics.contrast 70), here 100 against Pop's 70; heard better, raised, worse, kept.",
+    "genre": "pop",
     "with": {
       "genre": {
-        "scale": {
-          "naturalMinor": 0,
-          "harmonicMinor": 100,
-          "phrygian": 0,
-          "phrygianDominant": 0,
-          "locrian": 0,
-          "mixolydian": 0,
-          "dorian": 0
+        "dynamics": {
+          "contrast": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Bass (Electric Bass (pick))",
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Bass (Electric Bass (finger))",
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 36.9,
+        "from": 35.4,
+        "listen": [
+          "Riff (Electric Guitar (muted))",
+          "Pad (String Ensemble 1)",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 35.2,
+        "from": 33,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Melody (Lead 1 (square))",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 24.8,
+        "from": 23.3,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Tambourine"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 12.7,
+        "from": 10.6,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Riff (Electric Guitar (clean))",
+          "Melody (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "disco-drums-open",
+    "question": "A Disco song opening on its drums alone for a while before the band comes in, against the band from the first bar: a DJ's way in, or a slow start?",
+    "decides": "How often a song opens on one part alone (Rests, entries and textures, parts held back at the start; Disco's openingAlone 10-20-20, the drums 60 and the bass 40), here always against never; heard better, raised, worse, lowered.",
+    "genre": "disco",
+    "with": {
+      "genre": {
+        "openingAlone": {
+          "songs": 100
         }
       },
       "settings": {}
@@ -205,72 +181,71 @@
     "without": {
       "skip": [],
       "genre": {
-        "scale": {
-          "harmonicMinor": 0,
-          "phrygian": 0,
-          "phrygianDominant": 0,
-          "locrian": 0,
-          "mixolydian": 0,
-          "dorian": 0
+        "openingAlone": {
+          "songs": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "6",
+        "seed": "3",
         "at": 0,
         "from": 0,
         "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))"
+          "Cowbell",
+          "Chords (Electric Guitar (clean))",
+          "Conga"
         ]
       },
       {
-        "seed": "8",
-        "at": 1.4,
+        "seed": "4",
+        "at": 197.3,
+        "from": 195.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Melody (Alto Sax)",
+          "Bass (Slap Bass 1)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 0,
         "from": 0,
         "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Chords (Distortion Guitar)"
+          "Chords (Acoustic Grand Piano)",
+          "Melody (Trumpet)",
+          "Hi-Hat"
         ]
       },
       {
-        "seed": "B",
-        "at": 33.6,
-        "from": 32,
+        "seed": "A",
+        "at": 0,
+        "from": 0,
         "listen": [
-          "Riff (Overdriven Guitar)",
-          "Melody (Electric Guitar (clean))",
-          "Rhythm part (Distortion Guitar)"
+          "Melody (Alto Sax)",
+          "Bass (Electric Bass (finger))",
+          "Kick"
         ]
       },
       {
         "seed": "H",
-        "at": 195.8,
-        "from": 193.9,
+        "at": 242,
+        "from": 240,
         "listen": [
-          "Rhythm part (Distortion Guitar)",
-          "Riff's twin (Distortion Guitar)",
-          "Riff (Distortion Guitar)"
+          "Rhythm part (Electric Guitar (clean))",
+          "Melody (Alto Sax)",
+          "Bass (Electric Bass (finger))"
         ]
       },
       {
-        "seed": "L",
-        "at": 10.8,
-        "from": 9.4,
+        "seed": "I",
+        "at": 217.1,
+        "from": 215.2,
         "listen": [
-          "Melody (Lead 5 (charang))",
-          "Bass (Electric Bass (pick))",
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 79.4,
-        "from": 77.4,
-        "listen": [
-          "Rhythm part (Overdriven Guitar)"
+          "Rhythm part (Electric Guitar (clean))",
+          "Bass (Synth Bass 1)",
+          "Melody (Trumpet)"
         ]
       }
     ]

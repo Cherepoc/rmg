@@ -59,22 +59,28 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("djent-thirteen", "A Djent song in 13/16, its bar a 16th short of seven 8ths, against the same song in 4/4: a riff that lurches, or too busy to follow?",
-            "Whether the odd meters of 16ths are worth their weight (Tempo: 13/16 too busy?, Djent's meter 13/16 0-3-10), here 13/16 alone against 4/4 alone; heard worse, the 16ths' odd meters lowered.", "djent", [],
-            new() { ["meter"] = new() { ["7/8"] = 0, ["5/4"] = 0, ["13/16"] = 0, ["15/16"] = 0 } },
+        new("pop-last-twice", "A Pop song's last chorus played twice, against once: the lift a last chorus gets, or one chorus too many?",
+            "How often the last chorus comes back once more (The forms, a last chorus twice in 17%; Pop's lastRepeat.songs 60-55-40), here always against never; heard better, kept or raised, worse, lowered.", "pop", [],
+            new() { ["lastRepeat"] = new() { ["songs"] = 0 } },
+            LastRepeat,
+            WithPatch: new() { ["lastRepeat"] = new() { ["songs"] = 100 } }),
+        new("pop-more-contrast", "A Pop song whose sections differ in loudness and busyness as far as they go, against Pop's own: verses that hold back and choruses that hit, or a song jumping about?",
+            "How far the sections' energy differs (The sections' energy, Decides the energy's contrast; Pop's dynamics.contrast 70), here 100 against Pop's 70; heard better, raised, worse, kept.", "pop", [],
+            null,
             x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["meter"] = new() { ["4/4"] = 0, ["7/8"] = 0, ["5/4"] = 0, ["13/16"] = 100, ["15/16"] = 0 } }),
-        new("rock-odd-meter", "A wild Rock song in an odd meter, 7/8, 5/4 or 7/4, against the same song in 4/4: a progressive band's edge, or rock losing its beat?",
-            "How often the wild end leaves 4/4 (The wild ends, the wildest Rock 34% in 4/4; Rock's meter 7/8 0-0-25, 5/4 0-0-15, 7/4 0-0-10), here an odd meter alone against 4/4 alone in the songs whose feel is wild; heard worse, the experimental meters' wild weights lowered.", "rock", [],
-            new() { ["meter"] = new() { ["6/8"] = 0, ["7/8"] = 0, ["5/4"] = 0, ["7/4"] = 0 } },
-            x => ((Unconventionality)x.Trace.Single(e => e.Point == TracePoints.SongUnconventionality).Value!)[Facet.Feel] >= WildFeel ? x.Map.Sections[0].Start : null,
-            WithPatch: new() { ["meter"] = new() { ["4/4"] = 0, ["6/8"] = 0, ["7/8"] = 100, ["5/4"] = 100, ["7/4"] = 100 } }),
-        new("metal-harmonic-minor", "A Metal song in harmonic minor, its raised seventh leading home, against the same song in natural minor: a neoclassical shred's drama, or one exotic step too many?",
-            "Whether Metal leans to harmonic minor as far as it does (scale.harmonicMinor 30-40-50 beside naturalMinor 100, The section modes, Metal's harmonic minor in 20% of sections), here harmonic minor alone against natural minor alone; heard better, raised, worse, lowered.", "metal", [],
-            new() { ["scale"] = new() { ["harmonicMinor"] = 0, ["phrygian"] = 0, ["phrygianDominant"] = 0, ["locrian"] = 0, ["mixolydian"] = 0, ["dorian"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["scale"] = new() { ["naturalMinor"] = 0, ["harmonicMinor"] = 100, ["phrygian"] = 0, ["phrygianDominant"] = 0, ["locrian"] = 0, ["mixolydian"] = 0, ["dorian"] = 0 } })
+            WithPatch: new() { ["dynamics"] = new() { ["contrast"] = 100 } }),
+        new("disco-drums-open", "A Disco song opening on its drums alone for a while before the band comes in, against the band from the first bar: a DJ's way in, or a slow start?",
+            "How often a song opens on one part alone (Rests, entries and textures, parts held back at the start; Disco's openingAlone 10-20-20, the drums 60 and the bass 40), here always against never; heard better, raised, worse, lowered.", "disco", [],
+            new() { ["openingAlone"] = new() { ["songs"] = 0 } },
+            x => 0,
+            WithPatch: new() { ["openingAlone"] = new() { ["songs"] = 100 } })
     ];
+
+    /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
+    private static double? LastRepeat(CorpusSong song) =>
+        (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!
+            ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
+            : null;
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
@@ -89,9 +95,6 @@ public sealed class ListeningQuestionsTest
 
     /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
     private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
-
-    /// <summary>How wild a song's feel is at least to be asked how a wild song plays.</summary>
-    private const double WildFeel = 0.6;
 
     /// <summary>The page's questions file, in the repository the tests run from.</summary>
     private static string QuestionsFile()
