@@ -59,21 +59,11 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("pop-last-twice", "A Pop song's last chorus played twice, against once: the lift a last chorus gets, or one chorus too many?",
-            "How often the last chorus comes back once more (The forms, a last chorus twice in 17%; Pop's lastRepeat.songs 60-55-40), here always against never; heard better, kept or raised, worse, lowered.", "pop", [],
-            new() { ["lastRepeat"] = new() { ["songs"] = 0 } },
-            LastRepeat,
-            WithPatch: new() { ["lastRepeat"] = new() { ["songs"] = 100 } }),
-        new("pop-more-contrast", "A Pop song whose sections differ in loudness and busyness as far as they go, against Pop's own: verses that hold back and choruses that hit, or a song jumping about?",
-            "How far the sections' energy differs (The sections' energy, Decides the energy's contrast; Pop's dynamics.contrast 70), here 100 against Pop's 70; heard better, raised, worse, kept.", "pop", [],
-            null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["dynamics"] = new() { ["contrast"] = 100 } }),
         new("celtic-flute-margin", "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
-            "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute; heard worse, a flute's margin lowered.", "celtic", [],
-            new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
-            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["solos"] = new() { ["sections"] = 100 } })
+            "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute, its solo part alone; heard worse, a flute's margin lowered.", "celtic", [],
+            new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["soloists"] = new() { ["rhythm"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
+            x => SoloPartSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: SoloPartSolos,
+            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["soloists"] = new() { ["rhythm"] = 0 }, ["solos"] = new() { ["sections"] = 100 } })
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
@@ -82,9 +72,9 @@ public sealed class ListeningQuestionsTest
             ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
             : null;
 
-    /// <summary>Where a song's pitched solos start, in beats.</summary>
-    private static double[] PitchedSolos(CorpusSong song) =>
-        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
+    /// <summary>Where a song's solos played by its solo part alone start, in beats.</summary>
+    private static double[] SoloPartSolos(CorpusSong song) =>
+        [..song.Solos.Where(x => x.Value.Soloists is [TrackRole.Solo]).Select(x => song.Map.Sections[x.Key].Start).Order()];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>

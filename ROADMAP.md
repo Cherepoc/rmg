@@ -186,7 +186,10 @@ gliding (`chiptune-glide`), Disco opening on its drums alone (`openingAlone`, `b
 reverb (`idm-space`, 4 to 2); a Rock soloist's pickups measured too
 faint (0.12, five songs), and Pop's chords panned wide the same as the songs' in 22 of 24 songs, the measure deaf to a
 pan, neither asked. Not askable by a genre's patch, as no choice of a genre's sets them: the drums' binding, the walks
-into a section and a chord soloist's planing.
+into a section and a chord soloist's planing. Answered the same day: Pop's last chorus twice 6 to none, its
+lastRepeat.songs raised to 75-75-60, and its sections' contrast 5 to none (one unsure), its dynamics.contrast raised
+to 100, both retired; the flute's margin heard nowhere, its songs soloing on the rhythm part's banjo or guitar,
+Celtic's soloists naming it, and asked again with the solo part alone (`soloists.rhythm` 0, 0.69).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -240,7 +243,9 @@ into a section and a chord soloist's planing.
   of the eighteenth round (7 November 2026), Rock's shuffle (`rock-shuffle`), Rock's lean to the ♭VII
   (`rock-flat-seven`) and Metal's to the ♭VI (`metal-flat-six`), each 6 to none; and of the nineteenth round (8
   November 2026), Djent's 13/16 (`djent-thirteen`), a wild Rock song's odd meters (`rock-odd-meter`) and Metal's
-  harmonic minor (`metal-harmonic-minor`), each heard better 6 to none and raised.
+  harmonic minor (`metal-harmonic-minor`), each heard better 6 to none and raised; and of the twentieth (8 November
+  2026), Pop's last chorus twice (`pop-last-twice`, 6 to none) and its sections' contrast (`pop-more-contrast`, 5 to
+  none), each raised.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -284,9 +289,9 @@ into a section and a chord soloist's planing.
   (`ConventionalityLevelsReportTest`): too adventurous for songs of no genre? Decides a centre of 0.375, or not.
 - **The forms:** verses and choruses heard as such, the chorus lifting; sections of 80 bars at the median; an intro or
   outro of its own material (a third and a seventh of middling songs) the same song; a last chorus twice (17%). Decides
-  the forms' weights and the last repeat's chance (`pop-last-twice`, the twentieth round).
+  the forms' weights and the last repeat's chance (Pop's raised, `pop-last-twice`).
 - **The sections' energy:** quieter sections heard as sections, louder ones lifting; a last appearance 0.10 louder
-  than the first. Decides the energy's contrast (`pop-more-contrast`, the twentieth round).
+  than the first. Decides the energy's contrast (Pop's raised to 100, `pop-more-contrast`).
 - **Rests, entries and textures:** breakdowns and melody-less sections as arrangement or parts gone missing; parts held
   back at the start (15-18%); one part alone (`orchestral-alone` heard better, 12 October 2026) or parts dropping out, leaned to the quieter sections (`TextureTest`).
   Decides the textures' weights and their lean (the opening alone kept, `ballad-piano-intro`).

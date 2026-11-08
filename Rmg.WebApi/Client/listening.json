@@ -1,179 +1,16 @@
 [
   {
-    "id": "pop-last-twice",
-    "question": "A Pop song's last chorus played twice, against once: the lift a last chorus gets, or one chorus too many?",
-    "decides": "How often the last chorus comes back once more (The forms, a last chorus twice in 17%; Pop's lastRepeat.songs 60-55-40), here always against never; heard better, kept or raised, worse, lowered.",
-    "genre": "pop",
-    "with": {
-      "genre": {
-        "lastRepeat": {
-          "songs": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "lastRepeat": {
-          "songs": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "5",
-        "at": 199.2,
-        "from": 197,
-        "listen": [
-          "Chords (Pad 3 (polysynth))",
-          "Bass (Electric Bass (pick))",
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 211,
-        "from": 209.5,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Pad (Pad 2 (warm))",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 254.9,
-        "from": 252.7,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Hi-Hat",
-          "Pad (Pad 2 (warm))"
-        ]
-      },
-      {
-        "seed": "Q",
-        "at": 237.7,
-        "from": 235.4,
-        "listen": [
-          "Rhythm part (Electric Guitar (clean))",
-          "Kick",
-          "Pad (Tremolo Strings)"
-        ]
-      },
-      {
-        "seed": "R",
-        "at": 180.8,
-        "from": 178.5,
-        "listen": [
-          "Rhythm part (Distortion Guitar)",
-          "Chords (Acoustic Guitar (steel))",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "Z",
-        "at": 167.8,
-        "from": 166.3,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Hi-Hat",
-          "Chords (Pizzicato Strings)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "pop-more-contrast",
-    "question": "A Pop song whose sections differ in loudness and busyness as far as they go, against Pop's own: verses that hold back and choruses that hit, or a song jumping about?",
-    "decides": "How far the sections' energy differs (The sections' energy, Decides the energy's contrast; Pop's dynamics.contrast 70), here 100 against Pop's 70; heard better, raised, worse, kept.",
-    "genre": "pop",
-    "with": {
-      "genre": {
-        "dynamics": {
-          "contrast": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "5",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Pad 3 (polysynth))",
-          "Bass (Electric Bass (pick))",
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Bass (Electric Bass (finger))",
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 36.9,
-        "from": 35.4,
-        "listen": [
-          "Riff (Electric Guitar (muted))",
-          "Pad (String Ensemble 1)",
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 35.2,
-        "from": 33,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Melody (Lead 1 (square))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 24.8,
-        "from": 23.3,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Tambourine"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 12.7,
-        "from": 10.6,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Riff (Electric Guitar (clean))",
-          "Melody (Electric Piano 1)"
-        ]
-      }
-    ]
-  },
-  {
     "id": "celtic-flute-margin",
     "question": "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
-    "decides": "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute; heard worse, a flute's margin lowered.",
+    "decides": "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute, its solo part alone; heard worse, a flute's margin lowered.",
     "genre": "celtic",
     "with": {
       "genre": {
         "instrument.solo": {
           "violin": 0
+        },
+        "soloists": {
+          "rhythm": 0
         },
         "solos": {
           "sections": 100
@@ -186,6 +23,9 @@
       "genre": {
         "instrument.solo": {
           "violin": 0
+        },
+        "soloists": {
+          "rhythm": 0
         },
         "solos": {
           "sections": 100
@@ -198,52 +38,51 @@
     },
     "seeds": [
       {
-        "seed": "A",
-        "at": 22.8,
-        "from": 20.9,
-        "listen": [
-          "Rhythm part (Banjo)"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 19,
-        "from": 16.6,
-        "listen": [
-          "Rhythm part (Banjo)"
-        ]
-      },
-      {
         "seed": "J",
-        "at": 20.9,
-        "from": 18.3,
+        "at": 135.7,
+        "from": 133.1,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "O",
-        "at": 19.3,
-        "from": 18.1,
-        "listen": [
-          "Rhythm part (Banjo)"
-        ]
-      },
-      {
-        "seed": "R",
-        "at": 95.7,
-        "from": 94.4,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (nylon))",
           "Solo (Flute)"
         ]
       },
       {
-        "seed": "S",
-        "at": 28.3,
-        "from": 26.6,
+        "seed": "R",
+        "at": 20.1,
+        "from": 18.9,
         "listen": [
-          "Rhythm part (Acoustic Guitar (nylon))"
+          "Solo (Flute)"
+        ]
+      },
+      {
+        "seed": "a",
+        "at": 63.4,
+        "from": 61.9,
+        "listen": [
+          "Solo (Flute)"
+        ]
+      },
+      {
+        "seed": "i",
+        "at": 62.6,
+        "from": 60.9,
+        "listen": [
+          "Solo (Flute)"
+        ]
+      },
+      {
+        "seed": "k",
+        "at": 230.2,
+        "from": 228.9,
+        "listen": [
+          "Solo (Flute)"
+        ]
+      },
+      {
+        "seed": "t",
+        "at": 35,
+        "from": 33.4,
+        "listen": [
+          "Solo (Flute)"
         ]
       }
     ]
