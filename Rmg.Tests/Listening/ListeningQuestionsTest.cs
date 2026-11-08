@@ -57,13 +57,61 @@ public sealed class ListeningQuestionsTest
         Func<CorpusSong, double?>? Contrast = null
     );
 
+    /// <summary>Jazz's soloists in a duel, the solo part and the chords, its others out, declared before the questions that read it.</summary>
+    private static readonly Dictionary<string, object> Duellists = new() { ["solo"] = 100, ["chords"] = 100, ["melody"] = 0, ["bass"] = 0, ["drum"] = 0 };
+
     private static readonly Question[] Questions =
     [
-        new("celtic-flute-margin", "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
-            "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute, its solo part alone; heard worse, a flute's margin lowered.", "celtic", [],
-            new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["soloists"] = new() { ["rhythm"] = 0 }, ["solos"] = new() { ["sections"] = 100 }, ["dynamics"] = new() { ["solo"] = 0 } },
+        new("pop-groove-hold", "A Pop beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a pop song's pulse, or a drum machine?",
+            "How steady a beat is held (The presets against their sentences, Pop's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Pop given it, worse, left as it is.", "pop", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["grooveHold"] = new() { ["held"] = 100 } }),
+        new("blues-loose", "A Blues song whose chords stray from the twelve bars' changes now and then, against the same song keeping to them: a band stretching the form, or the blues lost?",
+            "Whether Blues' twelve bars are loose enough (The presets against their sentences; strictness.rules 50-90-80), here 20 against its own; heard better, lowered, worse, kept.", "blues", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["strictness"] = new() { ["rules"] = 20 } }),
+        new("rock-uneven", "A Rock band's notes struck unevenly, each a little louder or softer than the last, against the same song struck as evenly as the songs strike it: a band playing, or a sloppy one?",
+            "How evenly the parts are struck (The velocity, the bass's and the chords' evenness; dynamics.evenness, the songs' 50), here 0 against 50; heard better, the songs' spread widened, worse, kept.", "rock", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["dynamics"] = new() { ["evenness"] = 0 } }),
+        new("pop-melody-rests", "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
+            "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.", "pop", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["rests"] = new() { ["melody"] = 100 } }),
+        new("metal-solos", "A Metal song with its guitar solo, against the same song with none: the solo a metal song needs, or one it could do without?",
+            "Whether Metal solos as often as it does (The presets against their sentences, Metal's solos in 91% of songs; solos.sections 5-12-30), here its own on the solo part alone against none; heard worse, lowered.", "metal", [],
+            new() { ["solos"] = new() { ["sections"] = 0 } },
             x => SoloPartSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: SoloPartSolos,
-            WithPatch: new() { ["instrument.solo"] = new() { ["violin"] = 0 }, ["soloists"] = new() { ["rhythm"] = 0 }, ["solos"] = new() { ["sections"] = 100 } })
+            WithPatch: new() { ["soloists"] = new() { ["solo"] = 100, ["riff"] = 0, ["drum"] = 0 } }),
+        new("pop-counter-melody", "A Pop song with a counter-melody, a second line answering the tune, against the same song without it: fuller, or two tunes at once?",
+            "How often a song plays a counter-melody (The Composition and Parts panels, the counter-melody in 60% of songs; Pop's parts.counterMelody 45), here always against never; heard better, raised, worse, lowered.", "pop", [],
+            new() { ["parts"] = new() { ["counterMelody"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["parts"] = new() { ["counterMelody"] = 100 } }),
+        new("metal-groove-hold", "A Metal beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a metal band's drive, or a drum machine?",
+            "How steady a beat is held (The presets against their sentences, Metal's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Metal given it, worse, left as it is.", "metal", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["grooveHold"] = new() { ["held"] = 100 } }),
+        new("folk-percussion", "A Folk song on hand percussion alone, against the same song on a drum kit: a folk band's, or a song missing its drums?",
+            "Whether Folk plays on percussion as often as it does (The drums, the percussion songs; drumSetup.percussion 20-25-25), here percussion alone against the kit alone; heard better, raised, worse, lowered.", "folk", [],
+            new() { ["drumSetup"] = new() { ["kit"] = 100, ["kitAndPercussion"] = 0, ["percussion"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["drumSetup"] = new() { ["kit"] = 0, ["kitAndPercussion"] = 0, ["percussion"] = 100 } }),
+        new("pop-abcd", "A Pop section whose bars each play a phrase of their own, four different, against the same section repeating its bars as Pop does: a tune that goes somewhere, or one with nothing to hold on to?",
+            "How many new bars a phrase brings (Phrases, question and answer; Pop's phraseScheme aaab 100, abab 60, aaaa 40, aaba 40), here four different bars against its own; heard better, ABCD given Pop, worse, kept out.", "pop", [],
+            null,
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["phraseScheme"] = new() { ["aaab"] = 0, ["abab"] = 0, ["aaaa"] = 0, ["aaba"] = 0, ["abcd"] = 100 } }),
+        new("jazz-duel", "A Jazz solo shared by two soloists, trading its phrases, against the same solo played by one: a band's conversation, or a solo cut into pieces?",
+            "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.", "jazz", [],
+            new() { ["soloCount"] = new() { ["one"] = 100, ["two"] = 0, ["three"] = 0 }, ["soloists"] = Duellists },
+            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
+            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists })
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
@@ -71,6 +119,10 @@ public sealed class ListeningQuestionsTest
         (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!
             ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
             : null;
+
+    /// <summary>Where a song's pitched solos start, in beats.</summary>
+    private static double[] PitchedSolos(CorpusSong song) =>
+        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
 
     /// <summary>Where a song's solos played by its solo part alone start, in beats.</summary>
     private static double[] SoloPartSolos(CorpusSong song) =>

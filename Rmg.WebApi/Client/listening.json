@@ -1,19 +1,332 @@
 [
   {
-    "id": "celtic-flute-margin",
-    "question": "A Celtic flute solo standing out over the band, a little louder than its loudest part, against the same solo played level with it: a tune that carries, or a flute too loud for its band?",
-    "decides": "Whether a soloist's margin over the band suits a flute as it does a guitar (Loudness, a flute too?; dynamics.solo, the songs' 0.06 of velocity at its middle, kept for Rock's guitar), here the middle against none, every song soloing on the flute, its solo part alone; heard worse, a flute's margin lowered.",
-    "genre": "celtic",
+    "id": "pop-groove-hold",
+    "question": "A Pop beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a pop song's pulse, or a drum machine?",
+    "decides": "How steady a beat is held (The presets against their sentences, Pop's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Pop given it, worse, left as it is.",
+    "genre": "pop",
     "with": {
       "genre": {
-        "instrument.solo": {
-          "violin": 0
-        },
+        "grooveHold": {
+          "held": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 110,
+        "from": 107.5,
+        "listen": [
+          "Counter-melody (Lead 2 (sawtooth))",
+          "Riff (Overdriven Guitar)",
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 125.8,
+        "from": 124.1,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 35.2,
+        "from": 33,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Hi-Hat",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 111.7,
+        "from": 110.2,
+        "listen": [
+          "Melody (Electric Piano 1)",
+          "Hi-Hat",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 3.6,
+        "from": 1.8,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Synth Bass 1)",
+          "Rhythm part (Electric Guitar (muted))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 8.8,
+        "from": 6.6,
+        "listen": [
+          "Tambourine",
+          "Chords (Acoustic Grand Piano)",
+          "Melody (Lead 1 (square))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blues-loose",
+    "question": "A Blues song whose chords stray from the twelve bars' changes now and then, against the same song keeping to them: a band stretching the form, or the blues lost?",
+    "decides": "Whether Blues' twelve bars are loose enough (The presets against their sentences; strictness.rules 50-90-80), here 20 against its own; heard better, lowered, worse, kept.",
+    "genre": "blues",
+    "with": {
+      "genre": {
+        "strictness": {
+          "rules": 20
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Harmonica)",
+          "Chords (Rock Organ)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 160.3,
+        "from": 157.3,
+        "listen": [
+          "Chords (Rock Organ)",
+          "Melody (Harmonica)"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 175.6,
+        "from": 172.7,
+        "listen": [
+          "Riff (Baritone Sax)",
+          "Counter-melody (Electric Guitar (clean))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 63.3,
+        "from": 60.7,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Acoustic Bass)",
+          "Rhythm part (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 38.6,
+        "from": 35.4,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Melody (Harmonica)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 48.4,
+        "from": 46.5,
+        "listen": [
+          "Rhythm part (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Melody (Harmonica)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-uneven",
+    "question": "A Rock band's notes struck unevenly, each a little louder or softer than the last, against the same song struck as evenly as the songs strike it: a band playing, or a sloppy one?",
+    "decides": "How evenly the parts are struck (The velocity, the bass's and the chords' evenness; dynamics.evenness, the songs' 50), here 0 against 50; heard better, the songs' spread widened, worse, kept.",
+    "genre": "rock",
+    "with": {
+      "genre": {
+        "dynamics": {
+          "evenness": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 7.3,
+        "from": 5.5,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 33.8,
+        "from": 32.1,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Riff (Overdriven Guitar)",
+          "Riff's twin (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 70,
+        "from": 68.3,
+        "listen": [
+          "Chords (Distortion Guitar)",
+          "Hi-Hat",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 24.1,
+        "from": 22.7,
+        "listen": [
+          "Chords (Rock Organ)",
+          "Bass (Electric Bass (pick))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 3.9,
+        "from": 1.9,
+        "listen": [
+          "Hi-Hat",
+          "Bass (Electric Bass (pick))",
+          "Melody (Harmonica)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pop-melody-rests",
+    "question": "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
+    "decides": "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.",
+    "genre": "pop",
+    "with": {
+      "genre": {
+        "rests": {
+          "melody": 100,
+          "drum": 50,
+          "bass": 50,
+          "chords": 50,
+          "pad": 50,
+          "counterMelody": 50,
+          "riff": 50,
+          "rhythm": 50
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "4",
+        "at": 125.8,
+        "from": 124.1,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Rhythm part (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 187.5,
+        "from": 185.6,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 31.7,
+        "from": 29.8,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 131.3,
+        "from": 129.2,
+        "listen": [
+          "Chords (Electric Piano 1)",
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 109.3,
+        "from": 107.3,
+        "listen": [
+          "Melody (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "metal-solos",
+    "question": "A Metal song with its guitar solo, against the same song with none: the solo a metal song needs, or one it could do without?",
+    "decides": "Whether Metal solos as often as it does (The presets against their sentences, Metal's solos in 91% of songs; solos.sections 5-12-30), here its own on the solo part alone against none; heard worse, lowered.",
+    "genre": "metal",
+    "with": {
+      "genre": {
         "soloists": {
-          "rhythm": 0
-        },
-        "solos": {
-          "sections": 100
+          "solo": 100,
+          "riff": 0,
+          "drum": 0
         }
       },
       "settings": {}
@@ -21,68 +334,493 @@
     "without": {
       "skip": [],
       "genre": {
-        "instrument.solo": {
-          "violin": 0
-        },
-        "soloists": {
-          "rhythm": 0
-        },
         "solos": {
-          "sections": 100
-        },
-        "dynamics": {
-          "solo": 0
+          "sections": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
+        "seed": "1",
+        "at": 62.5,
+        "from": 61.1,
+        "listen": [
+          "Solo (Overdriven Guitar)",
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 209.5,
+        "from": 206.2,
+        "listen": [
+          "Solo (Overdriven Guitar)",
+          "Melody (Lead 5 (charang))"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 90.7,
+        "from": 89.3,
+        "listen": [
+          "Solo (Lead 2 (sawtooth))",
+          "Rhythm part (Distortion Guitar)",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "o",
+        "at": 15.7,
+        "from": 13.8,
+        "listen": [
+          "Solo (Distortion Guitar)",
+          "Melody (Lead 5 (charang))"
+        ]
+      },
+      {
+        "seed": "16",
+        "at": 61.1,
+        "from": 59.6,
+        "listen": [
+          "Solo (Overdriven Guitar)",
+          "Kick",
+          "Riff (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "1E",
+        "at": 63.6,
+        "from": 62.1,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Melody (Electric Guitar (clean))",
+          "Solo (Distortion Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pop-counter-melody",
+    "question": "A Pop song with a counter-melody, a second line answering the tune, against the same song without it: fuller, or two tunes at once?",
+    "decides": "How often a song plays a counter-melody (The Composition and Parts panels, the counter-melody in 60% of songs; Pop's parts.counterMelody 45), here always against never; heard better, raised, worse, lowered.",
+    "genre": "pop",
+    "with": {
+      "genre": {
+        "parts": {
+          "counterMelody": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "parts": {
+          "counterMelody": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 110,
+        "from": 107.5,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Counter-melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 172.1,
+        "from": 169.8,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Counter-melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 195,
+        "from": 193.1,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 23.8,
+        "from": 21.8,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 74.5,
+        "from": 72.4,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Counter-melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 178.4,
+        "from": 176.3,
+        "listen": [
+          "Pad (Pad 2 (warm))",
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "metal-groove-hold",
+    "question": "A Metal beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a metal band's drive, or a drum machine?",
+    "decides": "How steady a beat is held (The presets against their sentences, Metal's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Metal given it, worse, left as it is.",
+    "genre": "metal",
+    "with": {
+      "genre": {
+        "grooveHold": {
+          "held": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 112.3,
+        "from": 109.8,
+        "listen": [
+          "Hi-Hat",
+          "Melody (Electric Guitar (clean))",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Riff's twin (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 137.9,
+        "from": 136.3,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (pick))",
+          "Tom"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 88.3,
+        "from": 86.4,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Rhythm part (Distortion Guitar)",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 90.8,
+        "from": 89.8,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Rhythm part (Overdriven Guitar)",
+          "Bass (Electric Bass (pick))"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 2.8,
+        "from": 1.4,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Bass (Electric Bass (finger))",
+          "Rhythm part (Overdriven Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "folk-percussion",
+    "question": "A Folk song on hand percussion alone, against the same song on a drum kit: a folk band's, or a song missing its drums?",
+    "decides": "Whether Folk plays on percussion as often as it does (The drums, the percussion songs; drumSetup.percussion 20-25-25), here percussion alone against the kit alone; heard better, raised, worse, lowered.",
+    "genre": "folk",
+    "with": {
+      "genre": {
+        "drumSetup": {
+          "kit": 0,
+          "kitAndPercussion": 0,
+          "percussion": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "drumSetup": {
+          "kit": 100,
+          "kitAndPercussion": 0,
+          "percussion": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 12,
+        "from": 10.5,
+        "listen": [
+          "Drums",
+          "Cabasa",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 75.8,
+        "from": 73.9,
+        "listen": [
+          "Drums",
+          "Hi-Hat",
+          "Maracas"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Maracas",
+          "Wood Block",
+          "Cabasa"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Drums",
+          "Cabasa",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Hi-Hat",
+          "Rhythm part (Banjo)",
+          "Tambourine"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 54.2,
+        "from": 52,
+        "listen": [
+          "Drums",
+          "Kick",
+          "Cabasa"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pop-abcd",
+    "question": "A Pop section whose bars each play a phrase of their own, four different, against the same section repeating its bars as Pop does: a tune that goes somewhere, or one with nothing to hold on to?",
+    "decides": "How many new bars a phrase brings (Phrases, question and answer; Pop's phraseScheme aaab 100, abab 60, aaaa 40, aaba 40), here four different bars against its own; heard better, ABCD given Pop, worse, kept out.",
+    "genre": "pop",
+    "with": {
+      "genre": {
+        "phraseScheme": {
+          "aaab": 0,
+          "abab": 0,
+          "aaaa": 0,
+          "aaba": 0,
+          "abcd": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 9.3,
+        "from": 7,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Bass (Electric Bass (finger))",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 12.4,
+        "from": 10.9,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Hi-Hat",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Lead 1 (square))",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
         "seed": "J",
-        "at": 135.7,
-        "from": 133.1,
+        "at": 6.2,
+        "from": 4.7,
         "listen": [
-          "Solo (Flute)"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Bass (Electric Bass (pick))",
+          "Melody (Lead 2 (sawtooth))"
         ]
       },
       {
-        "seed": "R",
-        "at": 20.1,
-        "from": 18.9,
+        "seed": "L",
+        "at": 21.7,
+        "from": 19.8,
         "listen": [
-          "Solo (Flute)"
+          "Bass (Synth Bass 1)",
+          "Hi-Hat",
+          "Melody (Lead 1 (square))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazz-duel",
+    "question": "A Jazz solo shared by two soloists, trading its phrases, against the same solo played by one: a band's conversation, or a solo cut into pieces?",
+    "decides": "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.",
+    "genre": "jazz",
+    "with": {
+      "genre": {
+        "soloCount": {
+          "one": 0,
+          "two": 100,
+          "three": 0
+        },
+        "soloists": {
+          "solo": 100,
+          "chords": 100,
+          "melody": 0,
+          "bass": 0,
+          "drum": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloCount": {
+          "one": 100,
+          "two": 0,
+          "three": 0
+        },
+        "soloists": {
+          "solo": 100,
+          "chords": 100,
+          "melody": 0,
+          "bass": 0,
+          "drum": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 211.4,
+        "from": 208.2,
+        "listen": [
+          "Chords (Vibraphone)",
+          "Solo (Tenor Sax)"
         ]
       },
       {
-        "seed": "a",
-        "at": 63.4,
-        "from": 61.9,
+        "seed": "4",
+        "at": 314.5,
+        "from": 313.5,
         "listen": [
-          "Solo (Flute)"
+          "Chords (Electric Piano 1)",
+          "Solo (Electric Guitar (jazz))"
         ]
       },
       {
-        "seed": "i",
-        "at": 62.6,
-        "from": 60.9,
+        "seed": "C",
+        "at": 205.2,
+        "from": 203.4,
         "listen": [
-          "Solo (Flute)"
+          "Chords (Electric Guitar (jazz))"
         ]
       },
       {
-        "seed": "k",
-        "at": 230.2,
-        "from": 228.9,
+        "seed": "G",
+        "at": 28.7,
+        "from": 26.9,
         "listen": [
-          "Solo (Flute)"
+          "Solo (Alto Sax)",
+          "Chords (Electric Piano 1)"
         ]
       },
       {
-        "seed": "t",
-        "at": 35,
-        "from": 33.4,
+        "seed": "J",
+        "at": 138.9,
+        "from": 136.4,
         "listen": [
-          "Solo (Flute)"
+          "Solo (Tenor Sax)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 82.1,
+        "from": 80.3,
+        "listen": [
+          "Rhythm part (Electric Guitar (jazz))",
+          "Kick",
+          "Solo (Tenor Sax)"
         ]
       }
     ]

@@ -189,7 +189,17 @@ pan, neither asked. Not askable by a genre's patch, as no choice of a genre's se
 into a section and a chord soloist's planing. Answered the same day: Pop's last chorus twice 6 to none, its
 lastRepeat.songs raised to 75-75-60, and its sections' contrast 5 to none (one unsure), its dynamics.contrast raised
 to 100, both retired; the flute's margin heard nowhere, its songs soloing on the rhythm part's banjo or guitar,
-Celtic's soloists naming it, and asked again with the solo part alone (`soloists.rhythm` 0, 0.69).
+Celtic's soloists naming it, and asked again with the solo part alone (`soloists.rhythm` 0, 0.69); answered 6 to
+none, one unsure, the margin kept for a flute too, and retired. The twenty-first round (8 November 2026) asks ten, each
+device checked against every question asked before, its choice and its stages: Pop's and Metal's beat held
+(`pop-groove-hold`, 1.00, `metal-groove-hold`, 1.05, grooveHold.held 100 against 50), Blues' chords looser
+(`blues-loose`, 0.78, strictness.rules 20 against 50-90-80), Rock struck unevenly (`rock-uneven`, 0.97,
+dynamics.evenness 0 against 50), Pop's melody resting a section more often (`pop-melody-rests`, 0.55, rests.melody 100
+against 50), Metal's solo against none (`metal-solos`, 0.50, on the solo part alone), Pop's counter-melody against none
+(`pop-counter-melody`, 0.28), Folk on percussion alone against the kit (`folk-percussion`, 0.64), Pop's phrases of four
+different bars against its own (`pop-abcd`, 0.82) and a Jazz solo shared by two against one (`jazz-duel`, 0.32, the
+solo part and the chords); Rock's fills at 100 against 65 measured too faint (0.03), and Ambient's drums against none
+heard by the measure in its chords and bass rather than its drums, neither asked.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -245,7 +255,7 @@ Celtic's soloists naming it, and asked again with the solo part alone (`soloists
   November 2026), Djent's 13/16 (`djent-thirteen`), a wild Rock song's odd meters (`rock-odd-meter`) and Metal's
   harmonic minor (`metal-harmonic-minor`), each heard better 6 to none and raised; and of the twentieth (8 November
   2026), Pop's last chorus twice (`pop-last-twice`, 6 to none) and its sections' contrast (`pop-more-contrast`, 5 to
-  none), each raised.
+  none), each raised, and a flute soloist's margin (`celtic-flute-margin`, 6 to none, one unsure).
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
