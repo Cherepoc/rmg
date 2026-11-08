@@ -193,13 +193,16 @@ Celtic's soloists naming it, and asked again with the solo part alone (`soloists
 none, one unsure, the margin kept for a flute too, and retired. The twenty-first round (8 November 2026) asks ten, each
 device checked against every question asked before, its choice and its stages: Pop's and Metal's beat held
 (`pop-groove-hold`, 1.00, `metal-groove-hold`, 1.05, grooveHold.held 100 against 50), Blues' chords looser
-(`blues-loose`, 0.78, strictness.rules 20 against 50-90-80), Rock struck unevenly (`rock-uneven`, 0.97,
-dynamics.evenness 0 against 50), Pop's melody resting a section more often (`pop-melody-rests`, 0.55, rests.melody 100
+(`blues-loose`, 0.78, strictness.rules 20 against 50-90-80), Pop's melody resting a section more often (`pop-melody-rests`, 0.55, rests.melody 100
 against 50), Metal's solo against none (`metal-solos`, 0.50, on the solo part alone), Pop's counter-melody against none
 (`pop-counter-melody`, 0.28), Folk on percussion alone against the kit (`folk-percussion`, 0.64), Pop's phrases of four
 different bars against its own (`pop-abcd`, 0.82) and a Jazz solo shared by two against one (`jazz-duel`, 0.32, the
 solo part and the chords); Rock's fills at 100 against 65 measured too faint (0.03), and Ambient's drums against none
-heard by the measure in its chords and bass rather than its drums, neither asked.
+heard by the measure in its chords and bass rather than its drums, neither asked. Answered the same day:
+`rock-uneven` heard worse, its notes' velocity jumping about twice as far (a bass's 8 to 14 of 127 note to note, the
+evenness at its least three times the spread), and taken out, the songs' evenness kept, a smaller step not asked;
+`pop-melody-rests` heard nothing at two songs' places, the question listening at every section, and since only
+where the song rests its melody that the song without the device plays it in, three songs replaced.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -347,7 +350,8 @@ heard by the measure in its chords and bass rather than its drums, neither asked
 
 ### Sound
 
-- **The velocity:** the bass's and the chords' evenness; bar layers adding 3 to 5. Decides the layers' spread.
+- **The velocity:** the bass's and the chords' evenness; bar layers adding 3 to 5. Decides the layers' spread (Rock's
+  at its least heard worse, `rock-uneven`, the songs' kept).
 - **The effects:** 1.9 gentle kinds a song at the middle, a strong one in 25% (`ExpressionTest.Report`); a vibrato on
   the line notes long enough to hear it alone, 3% of the corpus's, Orchestral's and Chamber's 8-9%, Rock's and Metal's
   2% (`GenreDevicesReportTest`, 19 October 2026). Decides the song's weights, and whether the parts' vibratos are rare.

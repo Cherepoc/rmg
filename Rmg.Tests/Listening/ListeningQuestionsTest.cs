@@ -72,15 +72,10 @@ public sealed class ListeningQuestionsTest
             null,
             x => x.Map.Sections[0].Start,
             WithPatch: new() { ["strictness"] = new() { ["rules"] = 20 } }),
-        new("rock-uneven", "A Rock band's notes struck unevenly, each a little louder or softer than the last, against the same song struck as evenly as the songs strike it: a band playing, or a sloppy one?",
-            "How evenly the parts are struck (The velocity, the bass's and the chords' evenness; dynamics.evenness, the songs' 50), here 0 against 50; heard better, the songs' spread widened, worse, kept.", "rock", [],
-            null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["dynamics"] = new() { ["evenness"] = 0 } }),
         new("pop-melody-rests", "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
             "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.", "pop", [],
             null,
-            x => x.Map.Sections[0].Start,
+            x => MelodyRests(x).Select(v => (double?)v).FirstOrDefault(), Places: MelodyRests,
             WithPatch: new() { ["rests"] = new() { ["melody"] = 100 } }),
         new("metal-solos", "A Metal song with its guitar solo, against the same song with none: the solo a metal song needs, or one it could do without?",
             "Whether Metal solos as often as it does (The presets against their sentences, Metal's solos in 91% of songs; solos.sections 5-12-30), here its own on the solo part alone against none; heard worse, lowered.", "metal", [],
@@ -119,6 +114,14 @@ public sealed class ListeningQuestionsTest
         (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!
             ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
             : null;
+
+    /// <summary>Where a song's sections rest its melody that the song without its rests' device plays it in, in beats.</summary>
+    private static double[] MelodyRests(CorpusSong song)
+    {
+        var without = Without(song, "pop-melody-rests");
+        bool Plays(CorpusSong of, SectionSpan span) => Notes(of, TrackRole.Melody).Any(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9);
+        return [..song.Map.Sections.Where(x => !Plays(song, x) && Plays(without, x)).Select(x => x.Start)];
+    }
 
     /// <summary>Where a song's pitched solos start, in beats.</summary>
     private static double[] PitchedSolos(CorpusSong song) =>

@@ -157,86 +157,6 @@
     ]
   },
   {
-    "id": "rock-uneven",
-    "question": "A Rock band's notes struck unevenly, each a little louder or softer than the last, against the same song struck as evenly as the songs strike it: a band playing, or a sloppy one?",
-    "decides": "How evenly the parts are struck (The velocity, the bass's and the chords' evenness; dynamics.evenness, the songs' 50), here 0 against 50; heard better, the songs' spread widened, worse, kept.",
-    "genre": "rock",
-    "with": {
-      "genre": {
-        "dynamics": {
-          "evenness": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 7.3,
-        "from": 5.5,
-        "listen": [
-          "Riff (Overdriven Guitar)",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 33.8,
-        "from": 32.1,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))",
-          "Chords (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Riff (Overdriven Guitar)",
-          "Riff's twin (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 70,
-        "from": 68.3,
-        "listen": [
-          "Chords (Distortion Guitar)",
-          "Hi-Hat",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 24.1,
-        "from": 22.7,
-        "listen": [
-          "Chords (Rock Organ)",
-          "Bass (Electric Bass (pick))",
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 3.9,
-        "from": 1.9,
-        "listen": [
-          "Hi-Hat",
-          "Bass (Electric Bass (pick))",
-          "Melody (Harmonica)"
-        ]
-      }
-    ]
-  },
-  {
     "id": "pop-melody-rests",
     "question": "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
     "decides": "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.",
@@ -272,32 +192,6 @@
         ]
       },
       {
-        "seed": "5",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Pad 3 (polysynth))",
-          "Rhythm part (Electric Piano 1)"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 187.5,
-        "from": 185.6,
-        "listen": [
-          "Melody (Acoustic Grand Piano)",
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 31.7,
-        "from": 29.8,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
         "seed": "G",
         "at": 131.3,
         "from": 129.2,
@@ -312,6 +206,32 @@
         "from": 107.3,
         "listen": [
           "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "Z",
+        "at": 86.1,
+        "from": 84.6,
+        "listen": [
+          "Counter-melody (Cello)",
+          "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 25.5,
+        "from": 23.4,
+        "listen": [
+          "Melody (Lead 1 (square))"
         ]
       }
     ]
