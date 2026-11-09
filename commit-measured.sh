@@ -35,7 +35,7 @@ dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint-songs > "$tree/after.txt"
 changed() { diff <("$1" "$tree/before.txt") <("$1" "$tree/after.txt") | grep -c '^<' || true; }
 corpus() { head -256 "$1"; }
 others() { tail -n +257 "$1"; }
-echo "songs changed: $(changed corpus) of 256 corpus and $(changed others) of 463 other"
+songs="songs changed: $(changed corpus) of 256 corpus and $(changed others) of 463 other"
 # and the listening questions as its songs have them
 "$tree/wt/test.sh" --treenode-filter "/*/*/ListeningQuestionsTest/Write" | grep -E "failed:|succeeded:" | tr -s ' \n' ' '
 echo
@@ -49,3 +49,5 @@ else
   echo "the listening questions written again, into the commit"
 fi
 git -C "$root" log --oneline -1
+# last, so that a tail of the output keeps it
+echo "$songs"

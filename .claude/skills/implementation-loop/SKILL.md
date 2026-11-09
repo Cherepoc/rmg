@@ -65,8 +65,7 @@ every step with its commit, its measurements, and whatever was postponed or left
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
 - Page tests: `./test.sh --page`, about 40 s, after a build of the solution.
 - A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs, a seed a test names then
-  the corpus's moved by it; for a change that redraws many songs, or now and then, each failure a bug to fix or a
-  calibration to give a wider sample, checked against the committed code first.
+  the corpus's moved by it; for a change that redraws many songs, or now and then.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
   builds the tests in the cap first.
