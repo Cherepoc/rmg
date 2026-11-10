@@ -429,6 +429,26 @@ middle), as its cells starting again a step on would leap back about an octave. 
 
 - **Listening:** slow solos with bends, heard by hand; the patterns kept on the fifteenth round's answers.
 
+### A broken chord's pulse (the owner's ask of 10 November 2026)
+
+IDM's seed Aq3oqdqKlFi breaks Cm7 up and down in steady 16ths on a piano, "beautiful", and "should be more common" in
+the genres with a piano, and a guitar's too (Lyrical, Ballad). The chords broke often, but in the part's own rhythm,
+drawn for struck chords: a chord played its pattern whole 39% of a piano chords part's time and 36% of a guitar's, two
+notes or fewer 44% and 46%.
+
+- **Built on 10 November 2026** (`BrokenPulse`, a stage after the figures): a part breaking its chords where its own
+  rhythm shows too little of the pattern a chord plays it in a steady pulse, quarters, 8ths or 16ths, the section's
+  drawn among those its chords hold the pattern whole in, no faster than 8 a second nor its shortest note (a calm
+  guitar's 8ths), a pulse each of the meter's groups holds whole, leaned by energy; its shorter chords on the same
+  pulse, no speed of a chord's own. Whole from 39% to 68% (piano) and 36% to 72% (guitar), two notes or fewer to 13%
+  and 15% (`BrokenPulseTest.Report`, 32 songs a preset); Pop's piano 42% to 89%, Ballad's guitar 37% to 87%,
+  Lyrical's 23% to 80%; 910 sections of 1568 songs, 305 in 16ths, 443 in 8ths, 162 in quarters.
+- **Listening:** Ballad's and Pop's piano, Lyrical's and Ballad's guitar, the song with the pulse and without.
+- **Left:** the pattern's place run on across a change rather than begun again at each chord, an arpeggiator's, should
+  a pattern still sound cut at a short chord; a part off the 16ths (Jazz's swung and triplet comping) keeps its own
+  rhythm, Jazz's 1% to 2% whole unmoved; the pulse's chord size the most notes of its section's broken chords, a
+  colour counted as one.
+
 ### From the review of 16 October 2026
 
 The review's fixes are its plan (outside the repository, `rmg-reviews/2026-10-16/plan/plan.md`), done but its
