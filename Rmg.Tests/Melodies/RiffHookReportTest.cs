@@ -3,17 +3,17 @@ using Rmg.Core.Events;
 
 namespace Rmg.Tests.Melodies;
 
-/// <summary>How faithfully a hooked riff keeps its figure: its repeated bars against their letter's first, as played.</summary>
+/// <summary>How faithfully a hooked riff or melody keeps its figure: its repeated bars against their letter's first, as played.</summary>
 public sealed class RiffHookReportTest
 {
     /// <summary>
-    ///     Every repeated bar of a hooked riff, the first time its section plays, against its letter's first bar in its
+    ///     Every repeated bar of a hooked riff, or of the part given, the first time its section plays, against its letter's first bar in its
     ///     pattern: whether its chord's root is another, whether it starts its notes where the first does, whether its notes,
     ///     by their lowest pitch, move the same way, and how many of its notes play the first's pitch at the same place, of how many.
     /// </summary>
-    internal static (bool OtherChord, bool Rhythm, bool Contour, int Kept, int Notes)[] Repeats(CorpusSong song)
+    internal static (bool OtherChord, bool Rhythm, bool Contour, int Kept, int Notes)[] Repeats(CorpusSong song, TrackRole role = TrackRole.Riff)
     {
-        if (!song.Song.Notes!.TryGetValue(song.Track(TrackRole.Riff), out var notes))
+        if (!song.Song.Notes!.TryGetValue(song.Track(role), out var notes))
             return [];
         var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
         return
@@ -48,9 +48,25 @@ public sealed class RiffHookReportTest
     [Explicit]
     public async Task Report()
     {
-        var bars = TestCorpus.Measure(256, Repeats).SelectMany(x => x).ToArray();
+        var bars = TestCorpus.Measure(256, song => Repeats(song)).SelectMany(x => x).ToArray();
         foreach (var group in bars.GroupBy(x => x.OtherChord).OrderBy(x => x.Key))
             Console.WriteLine($"  {group.Count()} repeated bars of a hooked riff over {(group.Key ? "another chord" : "the same chord")}: the first's rhythm in {group.Count(x => x.Rhythm) / (double)group.Count():P0}, " +
+                              $"its contour in {group.Count(x => x.Contour) / (double)group.Count():P0}, its pitches in {group.Sum(x => x.Kept) / (double)group.Sum(x => x.Notes):P0} of notes");
+                await Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     A hooked melody (<see cref="MelodyLayers.HookChanceOf" />) as heard: its repeated bars singing their letter's first
+    ///     bar's rhythm, contour and pitches, over the same chord and over another, where a note a semitone from the new
+    ///     chord is placed afresh (<c>LinePattern.FitsHook</c>).
+    /// </summary>
+    [Test]
+    [Explicit]
+    public async Task Melody()
+    {
+        var bars = TestCorpus.Measure(256, song => Repeats(song, TrackRole.Melody)).SelectMany(x => x).ToArray();
+        foreach (var group in bars.GroupBy(x => x.OtherChord).OrderBy(x => x.Key))
+            Console.WriteLine($"  {group.Count()} repeated bars of a hooked melody over {(group.Key ? "another chord" : "the same chord")}: the first's rhythm in {group.Count(x => x.Rhythm) / (double)group.Count():P0}, " +
                               $"its contour in {group.Count(x => x.Contour) / (double)group.Count():P0}, its pitches in {group.Sum(x => x.Kept) / (double)group.Sum(x => x.Notes):P0} of notes");
         await Task.CompletedTask;
     }
