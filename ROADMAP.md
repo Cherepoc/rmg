@@ -439,6 +439,34 @@ middle), as its cells starting again a step on would leap back about an octave. 
 
 - **Listening:** slow solos with bends, heard by hand; the patterns kept on the fifteenth round's answers.
 
+### Devices as heard (the audit of 11 November 2026)
+
+After the broken chords' pulse, every device whose effect another decision may defeat, audited (a reviewer, read only)
+and the riskiest measured in the notes. Guarded or measured already: ornaments, tremolo, let ring and held tones, the
+walking bass, the melody's sequence, the riff's hook and repeats, the pedal, solo answers, fills, pushes, imitation,
+bends and vibrato.
+
+- **An inner line's steps** (built, `eb208249`): each quarter a change of chord, the chords cut there and struck again
+  only where their next note came before the next step, so a fifth of the steps sounded nothing; struck now in the shape
+  its bar plays the held chord in. Quarters the chords strike 77.6% to 87.5% (the rest where they rest a bar or more),
+  sounding 73.1% of the lined time from 65.5%, 68.5% unlined (`InnerLineReportTest.Heard`); 7 of 256 songs changed.
+- **The melody's hook** (measured, the owner's to decide): a hooked chorus's repeated bars over the same chord keep
+  their first bar's rhythm 60-62%, contour 32-36%, pitches 75-76% of notes, over another chord 59-62%, 19-31%, 51-57%
+  (`RiffHookReportTest.Melody`), against a riff's 92%, 73%, 81%. The hook copies pitches only where a note falls where
+  the first bar's did, and a repeat's own rhythm differs, a phrase's last bar holding its note (seed 7's chorus: eight
+  notes, its repeat four from assembly on). Whether a melody's hook repeats its rhythm too, as a sung hook does, is a
+  design question: its rhythm copied with its pitches, or left, and asked in listening.
+- **The counter-melody's register** (measured, the owner's to decide): "under the melody" 77.5-84.4% of the time both
+  sound, over it 11.6-17.3%, mostly over in 12 and 25 of 150 songs (`CounterMelodyReportTest`), its registers drawn apart
+  from the melody's (`SongTracks`) and `Registers.Apart` moving the melody against the chords alone; at velocity 0.32-0.34
+  against the melody's 0.51-0.55, quiet enough that `pop-counter-melody` could not be asked. A descant over the tune is
+  an idiom; kept under, or allowed over and asked.
+- **Left to measure, each a report of its own:** the melody's double stops where a note starts off the bar line
+  (`LineChords`, no trace of the section's draw); a call and response's answer heard, its first note, its share of the
+  half and its loudness against the call's; a soloist landing on a chord tone at the changes, on and off; the echo where
+  it falls in a gap of its part; an alternating bass under a fast harmonic rhythm, both root and fifth on its strong
+  beats.
+
 ### A broken chord's pulse (the owner's ask of 10 November 2026)
 
 IDM's seed Aq3oqdqKlFi breaks Cm7 up and down in steady 16ths on a piano, "beautiful", and "should be more common" in
