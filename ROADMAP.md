@@ -1301,7 +1301,16 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
   `--disable-build-servers` and shut it down, a bare `dotnet build` leaving one running. The deploy (11 November) builds and publishes with no server too, and
   compiles its own assemblies ahead of time rather than a composite with the runtime's, whose .NET 11 writer needed 10 GB:
   a first song on one core 1.2 s against the composite's 1.0 s, 56 MB to send rather than 140; on the VPS a first song
-  after a start about 3 s, then 0.7 to 1.1 s. Since, each a step of its own: the projects'
+  after a start about 3 s, then 0.7 to 1.1 s. Since (11 November) compiled ahead of time (Native AOT): `genres.json` read by the
+  generated serializer, the endpoints' handlers generated in every build, the CLI, the core and the server
+  `IsAotCompatible` with a trim or AOT warning an error (`Directory.Build.targets`); the deploy refusing where the CLI
+  compiled the same way makes other songs than the tested build, and the page tests run against a published server
+  where `RMG_PAGE_SERVER` names one (146 passing against it). On the VPS a first song after a start 0.5 s from 3, the
+  next 0.4 to 0.8 s from 0.7 to 1.1, 36 MB sent from 57, 88 MB in memory. Not built, for listening time: a moment
+  marked in listening mode (good or bad, its seed and place), its devices compared with the corpus's, as a beautiful
+  moment led to the broken chords' pulse; and a texture report of every part's notes a chord, which tells a broken
+  chord's two notes from a struck one's no better than the arpeggio's own report (`BrokenPulseTest.Report`) and has no
+  targets to read it by. Since, each a step of its own: the projects'
   shared settings in one `Directory.Build.props`, TUnit 1.68 to 1.81 and Playwright 1.63 to 1.64; tiered PGO measured
   again and kept off (16 to 22 s against 24 to 28 s). Not done, not worth it: `IInstrumentTrack` as a `closed`
   hierarchy, which would spare one throwing arm (`Realizer`) of 38 places that test its kind, and

@@ -210,8 +210,9 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 # One executable compiled ahead of time (Native AOT), so the VPS needs no .NET of its own and compiles nothing as it
-# runs: on one core a first song after a start 0.1 s rather than 1.2 s compiled to ReadyToRun, songs one after
-# another twice as fast, in half the memory, the same as many cores make them (11 November 2026). Beside it only what
+# runs: on the VPS a first song after a start in 0.5 s rather than 3 s compiled to ReadyToRun, the next 0.4 to 0.8 s
+# rather than 0.7 to 1.1, network and all; here on one core 0.1 s rather than 1.2, songs one after another twice as
+# fast, in half the memory, the same as many cores make them (11 November 2026). Beside it only what
 # cannot go in: wwwroot, which is served from disk, and the native SQLite library. Its compile takes about 2 GB and a
 # minute, and clang to link.
 command -v clang >/dev/null || die "Native AOT links with clang, which is not installed."
