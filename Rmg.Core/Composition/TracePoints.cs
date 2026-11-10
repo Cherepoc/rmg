@@ -230,6 +230,9 @@ internal static class TracePoints
     /// <summary>How a section's chords are broken (an <see cref="Composition.ArpeggioPattern" />).</summary>
     public const string Arpeggio = "Arpeggio";
 
+    /// <summary>The steady pulse a section's part breaking its chords plays them in, in beats (<see cref="Composition.BrokenPulse" />), where its own rhythm does not stay.</summary>
+    public const string BrokenPulse = "Broken pulse";
+
     /// <summary>
     ///     A part's instrument in a section, where it switches or articulates: the section's place among the song's, the
     ///     part, its program, how it articulates and the variant (a tuple of an <c>int</c>, a <see cref="Songs.TrackRole" />,

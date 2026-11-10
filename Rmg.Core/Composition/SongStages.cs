@@ -159,6 +159,7 @@ internal static class SongStages
         new("Inner lines", Composition.InnerLines.Apply, CanSkip: true),
         new("Polymeter", Polymeter, CanSkip: true),
         new("Figures", Figures.Apply, CanSkip: true),
+        new("Broken pulse", Composition.BrokenPulse.Apply, CanSkip: true),
         new("Mutations", Composition.Mutations.Apply, CanSkip: true),
         new("Fills", Fills, CanSkip: false),
         new("Lift cues", LiftCues, CanSkip: true),

@@ -43,17 +43,17 @@
         "listen": [
           "Rhythm part (Acoustic Guitar (steel))",
           "Hi-Hat",
-          "Melody (Lead 1 (square))"
+          "Chords (Acoustic Grand Piano)"
         ]
       },
       {
         "seed": "J",
-        "at": 111.7,
-        "from": 110.2,
+        "at": 124.1,
+        "from": 122.6,
         "listen": [
-          "Melody (Electric Piano 1)",
+          "Bass (Synth Bass 1)",
           "Hi-Hat",
-          "Bass (Synth Bass 1)"
+          "Chords (Electric Guitar (clean))"
         ]
       },
       {
@@ -145,13 +145,12 @@
         ]
       },
       {
-        "seed": "K",
-        "at": 48.4,
-        "from": 46.5,
+        "seed": "M",
+        "at": 162.7,
+        "from": 160,
         "listen": [
           "Rhythm part (Overdriven Guitar)",
-          "Bass (Electric Bass (finger))",
-          "Melody (Harmonica)"
+          "Chords (Acoustic Grand Piano)"
         ]
       }
     ]
@@ -205,7 +204,8 @@
         "at": 109.3,
         "from": 107.3,
         "listen": [
-          "Melody (Electric Piano 1)"
+          "Melody (Electric Piano 1)",
+          "Chords (Pad 3 (polysynth))"
         ]
       },
       {
@@ -370,20 +370,20 @@
         ]
       },
       {
-        "seed": "B",
-        "at": 23.8,
-        "from": 21.8,
-        "listen": [
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
         "seed": "E",
         "at": 74.5,
         "from": 72.4,
         "listen": [
           "Melody (Acoustic Grand Piano)",
           "Counter-melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 86.9,
+        "from": 85.3,
+        "listen": [
+          "Solo (Alto Sax)"
         ]
       },
       {
@@ -594,8 +594,8 @@
         "at": 0,
         "from": 0,
         "listen": [
-          "Melody (Acoustic Grand Piano)",
-          "Chords (Electric Guitar (clean))"
+          "Chords (Electric Guitar (clean))",
+          "Melody (Acoustic Grand Piano)"
         ]
       },
       {
@@ -628,13 +628,12 @@
         ]
       },
       {
-        "seed": "J",
-        "at": 6.2,
-        "from": 4.7,
+        "seed": "I",
+        "at": 109.3,
+        "from": 107.3,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Bass (Electric Bass (pick))",
-          "Melody (Lead 2 (sawtooth))"
+          "Chords (Pad 3 (polysynth))",
+          "Bass (Synth Bass 2)"
         ]
       },
       {
@@ -644,7 +643,7 @@
         "listen": [
           "Bass (Synth Bass 1)",
           "Hi-Hat",
-          "Melody (Lead 1 (square))"
+          "Chords (Acoustic Grand Piano)"
         ]
       }
     ]

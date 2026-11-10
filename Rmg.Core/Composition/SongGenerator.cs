@@ -302,7 +302,8 @@ internal enum SongStream
     SoloFigures = 147,
     SoloOwnFigures = 148,
     SoloRepeats = 149,
-    SoloSettles = 150
+    SoloSettles = 150,
+    BrokenPulse = 151
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>
