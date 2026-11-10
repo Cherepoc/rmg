@@ -46,11 +46,11 @@ files to read (`CLAUDE.md` first), the files it may change, "do not commit", and
 - `model: "sonnet"` for the mundane: a mechanical edit over many files, a test or report written to a given plan, a
   preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
   critique, musicality and the implementation review.
-- One subagent that builds or runs tests at a time, and none while you do: the machine holds one suite (8 GB) and one
-  build. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
+- One build or suite at a time, a subagent's or yours: the machine holds one suite (8 GB) and one build, and a build
+  swaps the DLLs a running suite loads. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
   did not change.
 - Its "all green" and its facts are claims: build, run the suite and read the diff yourself before committing.
-- For a step that changes a mechanism, the implementation review may be a fresh subagent's (default model), given the
+- For a step that changes a mechanism, the implementation review is a fresh subagent's (default model), given the
   plan and the diff but not your conclusions, asked to answer "none found" rather than invent.
 
 ## Reporting

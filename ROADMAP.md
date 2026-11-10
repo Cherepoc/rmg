@@ -1291,6 +1291,11 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
 
 ### Tooling and tests
 
+- **A listening question's parts checked** (10 November 2026): a song's parts to listen to missed the device's own part
+  four times in one session (the Celtic flute's solo on the banjo, `pop-melody-rests` at sections resting nothing, the
+  Ballad's pulse under a solo sax, `pop-counter-melody` naming the melody), each found by the owner or by hand. A
+  question naming the roles its device plays, and `ListeningQuestionsTest.Write` saying which of its songs name none of
+  them, would find it before a round is deployed.
 - **Plainer prose:** comments that say in a plain sentence what the code cannot, and commits' lines of about a hundred
   characters; CLAUDE.md's paragraph on conventionality as rules a test can check.
 - **The server's figures read in full** (P4): the dashboard reads every song made in its window, nothing at hundreds a
