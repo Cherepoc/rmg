@@ -185,9 +185,12 @@ choice and every stage of the family. The id is `device-<family>`. For every dev
 - **End to end.** Its decision (where it is drawn, from which stream, leaned by which facet and genre choice), the stage
   or generator code that plays it, what the render does with it, its genre data (the presets that name it, the songs'
   own amounts), its tests (a rule that it plays where it should and never at the plain end where it must not, a report
-  of how often it plays), and its roadmap and listening entry. A device whose decision, stage or tests are missing, or
+  of how often it plays and one of how it is heard, what its doc says it does measured in the notes, as a broken
+  chord's pattern played whole before its chord changes), and its roadmap and listening entry. A device whose decision, stage or tests are missing, or
   that plays where its own doc says it does not, is a finding.
-- **Against the others.** The family's devices in pairs, and each against the devices of other families that edit the
+- **Against the others.** The decisions it plays through, its own part's rhythm, note lengths and chord changes: does
+  it read them, or is what they make together measured (a broken chord drawn apart from the rhythm it was played in
+  sounded two notes a chord, 10 November 2026)? The family's devices in pairs, and each against the devices of other families that edit the
   same notes or the same bars (stop time, drops, solos, textures, polymeters, figures, short bars, doubling, late
   entries, a section's calm or heavy form, call and response, held tones and let ring, the hook intro, a part opening the song alone, the kick-out, ensemble hits, the big ending, imitation, twin leads, a surf drop, a drum solo over the band's hits, a looping section's riff, a break on the tune, a tremolo and its build, a bend's and a vibrato's timing, the cadenza, the walking bass, a named progression, rubato, a tuning, a heavy return, an instrument switched along the song): does each keep out of the other where it should, through the kinds of `SongDraft.Holds` where the other is held there, and is what they make together intended? Most of the
   bugs a second corpus found were two devices meeting: a push moving a polymeter's cycle, a doubling silencing its

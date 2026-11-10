@@ -29,7 +29,7 @@ step's plan, with the reason, and report the steps as done.
    (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
    fingerprint (`Rmg.dll --fingerprint`, in `Rmg/bin/Release/<its target>/`); a change in behaviour says in the commit what
-   it changed, in numbers.
+   it changed, in numbers; a new device, how it is heard, what its doc says it does measured in the notes.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
    measure again.
