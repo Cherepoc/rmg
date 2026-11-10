@@ -743,5 +743,73 @@
         ]
       }
     ]
+  },
+  {
+    "id": "ballad-broken-pulse",
+    "question": "A Ballad's piano or guitar breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+    "decides": "Whether a broken chord plays in a steady pulse (BrokenPulse, the owner's ask of 10 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out or slowed.",
+    "genre": "ballad",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [
+        "Broken pulse"
+      ],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 0.5,
+        "from": 0.5,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 0.2,
+        "from": 0.2,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 18.5,
+        "from": 14.2,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 71.5,
+        "from": 67,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 2.5,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 0.3,
+        "from": 0.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      }
+    ]
   }
 ]

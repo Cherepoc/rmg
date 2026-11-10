@@ -106,8 +106,22 @@ public sealed class ListeningQuestionsTest
             "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.", "jazz", [],
             new() { ["soloCount"] = new() { ["one"] = 100, ["two"] = 0, ["three"] = 0 }, ["soloists"] = Duellists },
             x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists })
+            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists }),
+        new("ballad-broken-pulse", "A Ballad's piano or guitar breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+            "Whether a broken chord plays in a steady pulse (BrokenPulse, the owner's ask of 10 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out or slowed.", "ballad", ["Broken pulse"],
+            null,
+            x => PulsedSections(x).Select(v => (double?)v).FirstOrDefault(), Places: PulsedSections)
     ];
+
+    /// <summary>Where a song's piano or guitar plays its broken chords in a steady pulse, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
+    private static double[] PulsedSections(CorpusSong song)
+    {
+        var pulsed = song.Trace.Where(x => x.Point == TracePoints.BrokenPulse && song.Song.TrackDefinitions[x.Track] is PitchInstrumentTrack { InstrumentCode: < 8 or >= 24 and < 32 })
+            .Select(x => x.Section).ToHashSet();
+        // and none where a solo part plays, or in the bars it is heard from, whose line would be heard over it
+        bool Solos(SectionSpan span) => Notes(song, TrackRole.Solo).Any(x => x.Position >= span.Start - LookBack * span.Meter.BarDuration - 1e-9 && x.Position < span.End - 1e-9);
+        return [..song.Map.Sections.Where(x => pulsed.Contains(x.SectionId) && !song.IsSolo(x) && !Solos(x)).Select(x => x.Start)];
+    }
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
     private static double? LastRepeat(CorpusSong song) =>
