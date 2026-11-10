@@ -177,7 +177,8 @@ version="$(sed -n 's/^version //p' "$VERSION_FILE")"
 recorded="$(sed -n 's/^fingerprint //p' "$VERSION_FILE")"
 [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]{3,})$ ]] || die "VERSION has no line 'version 0.5.000', but '$version'."
 framework="$(sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' "$ROOT/Directory.Build.props")"
-fingerprint="$(capped dotnet "$ROOT/Rmg/bin/Release/$framework/Rmg.dll" --fingerprint)" || die "the songs' fingerprint failed."
+songs="$(capped dotnet "$ROOT/Rmg/bin/Release/$framework/Rmg.dll" --fingerprint)" || die "the songs' fingerprint failed."
+fingerprint="$songs"
 # and the page's genres, whose songs the corpus does not play
 fingerprint="$fingerprint-$(sha256sum "$ROOT/Rmg.WebApi/Client/genres.json" | cut -c1-8)"
 
@@ -208,30 +209,33 @@ fi
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-# One executable with the runtime inside, so the VPS needs no .NET of its own. Beside it are only what
-# cannot go in: wwwroot, which is served from disk, and the native SQLite library, which a single file
-# would otherwise unpack to a temporary directory on every start, and the service may have none to use.
-# Compressed, it is half the size, for a moment's decompression on start. Compiled ahead of time (ReadyToRun), a song
-# after a start is made sooner. Its own assemblies alone, not composite with the runtime's, whose libraries come compiled
-# ahead of time already: the CLI's first song on one core 1.2 s, against 1.5 s uncompiled and 1.0 s composite, where the
-# composite .NET 11 writes needs 10 GB and 2.5 minutes, out of memory in the cap's 8, and 140 MB to send rather than 56
-# (11 November 2026). Its compiler on four threads, which on every core once took the cap and ten minutes.
-step "Publishing a single self-contained file for $RUNTIME"
+# One executable compiled ahead of time (Native AOT), so the VPS needs no .NET of its own and compiles nothing as it
+# runs: on one core a first song after a start 0.1 s rather than 1.2 s compiled to ReadyToRun, songs one after
+# another twice as fast, in half the memory, the same as many cores make them (11 November 2026). Beside it only what
+# cannot go in: wwwroot, which is served from disk, and the native SQLite library. Its compile takes about 2 GB and a
+# minute, and clang to link.
+command -v clang >/dev/null || die "Native AOT links with clang, which is not installed."
+step "Publishing $RUNTIME, compiled ahead of time"
 capped dotnet publish "$ROOT/Rmg.WebApi" \
     -c Release \
     -r "$RUNTIME" \
-    --self-contained true \
-    -p:PublishSingleFile=true \
-    -p:EnableCompressionInSingleFile=true \
-    -p:PublishReadyToRun=true \
-    -p:PublishReadyToRunComposite=false \
-    -p:PublishReadyToRunCrossgen2ExtraArgs=--parallelism:4 \
+    -p:PublishAot=true \
     -p:DebugType=none \
     -o "$STAGE" \
     --nologo -v quiet "${unserved[@]}" \
     || die "the publish failed."
 
 [[ -x "$STAGE/Rmg.WebApi" ]] || die "published, but there is no Rmg.WebApi executable in the output."
+
+# The tests run the code as the JIT compiles it, and the server runs it compiled ahead of time: the CLI compiled the
+# same way must make the same songs, its fingerprint the one the tested build made, or nothing is deployed.
+step "Checking the songs compiled ahead of time"
+capped dotnet publish "$ROOT/Rmg" -c Release -r "$RUNTIME" -p:PublishAot=true -p:DebugType=none -o "$STAGE/cli" \
+    --nologo -v quiet "${unserved[@]}" || die "the CLI's publish failed."
+compiled="$(capped "$STAGE/cli/Rmg" --fingerprint)" || die "the compiled CLI's fingerprint failed."
+[[ $compiled == "$songs" ]] || die "compiled ahead of time the songs are $compiled, not the tested build's $songs."
+rm -rf "$STAGE/cli"
+note "the same songs: $songs"
 
 note "$(du -sh "$STAGE" | cut -f1) to send"
 

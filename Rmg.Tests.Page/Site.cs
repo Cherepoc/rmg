@@ -118,6 +118,13 @@ public sealed class Site : IAsyncInitializer, IAsyncDisposable
             }
         };
 
+        // or, where RMG_PAGE_SERVER names one, the server as published, compiled ahead of time, run from the project as the build's is
+        if (Environment.GetEnvironmentVariable("RMG_PAGE_SERVER") is { Length: > 0 } published)
+        {
+            start.FileName = File.Exists(published) ? published : throw new FileNotFoundException($"No server at RMG_PAGE_SERVER: {published}", published);
+            start.ArgumentList.Clear();
+        }
+
         var server = Process.Start(start) ?? throw new InvalidOperationException("The server did not start.");
         server.OutputDataReceived += (_, line) => Keep(line.Data);
         server.ErrorDataReceived += (_, line) => Keep(line.Data);
