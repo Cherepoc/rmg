@@ -202,7 +202,12 @@ heard by the measure in its chords and bass rather than its drums, neither asked
 `rock-uneven` heard worse, its notes' velocity jumping about twice as far (a bass's 8 to 14 of 127 note to note, the
 evenness at its least three times the spread), and taken out, the songs' evenness kept, a smaller step not asked;
 `pop-melody-rests` heard nothing at two songs' places, the question listening at every section, and since only
-where the song rests its melody that the song without the device plays it in, three songs replaced.
+where the song rests its melody that the song without the device plays it in, three songs replaced. Added on 10
+November 2026, a tenth: a Ballad's broken chords in a steady pulse against its part's own rhythm
+(`ballad-broken-pulse`, 0.50, the stage against none), at the sections its piano or guitar plays one in and no solo
+part over it. Answered the same day: Pop's beat held, Blues' looser chords and the Ballad's pulse, each with 6 to
+none, applied and retired: Pop's grooveHold.held 100, Blues' strictness.rules 20, `BrokenPulse` kept; the other
+six and `pop-melody-rests`'s three new songs not yet answered.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -258,7 +263,9 @@ where the song rests its melody that the song without the device plays it in, th
   November 2026), Djent's 13/16 (`djent-thirteen`), a wild Rock song's odd meters (`rock-odd-meter`) and Metal's
   harmonic minor (`metal-harmonic-minor`), each heard better 6 to none and raised; and of the twentieth (8 November
   2026), Pop's last chorus twice (`pop-last-twice`, 6 to none) and its sections' contrast (`pop-more-contrast`, 5 to
-  none), each raised, and a flute soloist's margin (`celtic-flute-margin`, 6 to none, one unsure).
+  none), each raised, and a flute soloist's margin (`celtic-flute-margin`, 6 to none, one unsure); and of the
+  twenty-first (10 November 2026), Pop's beat held (`pop-groove-hold`), Blues' chords looser (`blues-loose`) and a
+  broken chord's steady pulse (`ballad-broken-pulse`), each 6 to none.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure

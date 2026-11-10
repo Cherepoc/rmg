@@ -1,161 +1,5 @@
 [
   {
-    "id": "pop-groove-hold",
-    "question": "A Pop beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a pop song's pulse, or a drum machine?",
-    "decides": "How steady a beat is held (The presets against their sentences, Pop's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Pop given it, worse, left as it is.",
-    "genre": "pop",
-    "with": {
-      "genre": {
-        "grooveHold": {
-          "held": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 110,
-        "from": 107.5,
-        "listen": [
-          "Counter-melody (Lead 2 (sawtooth))",
-          "Riff (Overdriven Guitar)",
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 125.8,
-        "from": 124.1,
-        "listen": [
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 35.2,
-        "from": 33,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Hi-Hat",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 124.1,
-        "from": 122.6,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Hi-Hat",
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 3.6,
-        "from": 1.8,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Synth Bass 1)",
-          "Rhythm part (Electric Guitar (muted))"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 8.8,
-        "from": 6.6,
-        "listen": [
-          "Tambourine",
-          "Chords (Acoustic Grand Piano)",
-          "Melody (Lead 1 (square))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "blues-loose",
-    "question": "A Blues song whose chords stray from the twelve bars' changes now and then, against the same song keeping to them: a band stretching the form, or the blues lost?",
-    "decides": "Whether Blues' twelve bars are loose enough (The presets against their sentences; strictness.rules 50-90-80), here 20 against its own; heard better, lowered, worse, kept.",
-    "genre": "blues",
-    "with": {
-      "genre": {
-        "strictness": {
-          "rules": 20
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Melody (Harmonica)",
-          "Chords (Rock Organ)"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 160.3,
-        "from": 157.3,
-        "listen": [
-          "Chords (Rock Organ)",
-          "Melody (Harmonica)"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 175.6,
-        "from": 172.7,
-        "listen": [
-          "Riff (Baritone Sax)",
-          "Counter-melody (Electric Guitar (clean))",
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 63.3,
-        "from": 60.7,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Acoustic Bass)",
-          "Rhythm part (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 38.6,
-        "from": 35.4,
-        "listen": [
-          "Bass (Electric Bass (finger))",
-          "Melody (Harmonica)"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 162.7,
-        "from": 160,
-        "listen": [
-          "Rhythm part (Overdriven Guitar)",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      }
-    ]
-  },
-  {
     "id": "pop-melody-rests",
     "question": "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
     "decides": "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.",
@@ -183,8 +27,8 @@
     "seeds": [
       {
         "seed": "4",
-        "at": 125.8,
-        "from": 124.1,
+        "at": 125.6,
+        "from": 123.8,
         "listen": [
           "Melody (Electric Guitar (clean))",
           "Chords (Acoustic Guitar (steel))"
@@ -218,12 +62,12 @@
         ]
       },
       {
-        "seed": "Z",
-        "at": 86.1,
-        "from": 84.6,
+        "seed": "V",
+        "at": 98.1,
+        "from": 96.3,
         "listen": [
-          "Counter-melody (Cello)",
-          "Melody (Electric Piano 1)"
+          "Melody (Electric Guitar (clean))",
+          "Tambourine"
         ]
       },
       {
@@ -344,9 +188,17 @@
     },
     "seeds": [
       {
+        "seed": "1",
+        "at": 134,
+        "from": 132.1,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
         "seed": "3",
-        "at": 110,
-        "from": 107.5,
+        "at": 128.8,
+        "from": 126.4,
         "listen": [
           "Melody (Acoustic Grand Piano)",
           "Counter-melody (Lead 2 (sawtooth))"
@@ -363,8 +215,8 @@
       },
       {
         "seed": "8",
-        "at": 195,
-        "from": 193.1,
+        "at": 15,
+        "from": 13.1,
         "listen": [
           "Melody (Acoustic Grand Piano)"
         ]
@@ -376,14 +228,6 @@
         "listen": [
           "Melody (Acoustic Grand Piano)",
           "Counter-melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 86.9,
-        "from": 85.3,
-        "listen": [
-          "Solo (Alto Sax)"
         ]
       },
       {
@@ -599,6 +443,16 @@
         ]
       },
       {
+        "seed": "4",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
         "seed": "9",
         "at": 9.3,
         "from": 7,
@@ -619,31 +473,23 @@
         ]
       },
       {
-        "seed": "H",
-        "at": 0,
-        "from": 0,
+        "seed": "J",
+        "at": 55.9,
+        "from": 54.3,
         "listen": [
-          "Melody (Lead 1 (square))",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 109.3,
-        "from": 107.3,
-        "listen": [
-          "Chords (Pad 3 (polysynth))",
-          "Bass (Synth Bass 2)"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Acoustic Grand Piano)",
+          "Kick"
         ]
       },
       {
         "seed": "L",
-        "at": 21.7,
-        "from": 19.8,
+        "at": 14.4,
+        "from": 12.6,
         "listen": [
           "Bass (Synth Bass 1)",
-          "Hi-Hat",
-          "Chords (Acoustic Grand Piano)"
+          "Kick",
+          "Melody (Lead 1 (square))"
         ]
       }
     ]
@@ -740,74 +586,6 @@
           "Rhythm part (Electric Guitar (jazz))",
           "Kick",
           "Solo (Tenor Sax)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "ballad-broken-pulse",
-    "question": "A Ballad's piano or guitar breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-    "decides": "Whether a broken chord plays in a steady pulse (BrokenPulse, the owner's ask of 10 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out or slowed.",
-    "genre": "ballad",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [
-        "Broken pulse"
-      ],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 0.5,
-        "from": 0.5,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 0.2,
-        "from": 0.2,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 18.5,
-        "from": 14.2,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 71.5,
-        "from": 67,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 2.5,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "S",
-        "at": 0.3,
-        "from": 0.3,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Rhythm part (Acoustic Guitar (steel))"
         ]
       }
     ]

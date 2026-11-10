@@ -1100,7 +1100,7 @@
       "length": { "from": [140, 140, 140], "to": [330, 330, 330] },
       "vamp": { "sections": [5, 10, 15] },
       "harmonicRhythm": { "oneBar": 100, "twoBars": [10, 20, 25], "halfBar": [0, 5, 15] },
-      "strictness": { "rules": [50, 90, 80] },
+      "strictness": { "rules": 20 },
       "alternatingBass": { "sections": 0, "boogie": [30, 40, 50] },
       "sung": { "halves": [100, 80, 60], "eighths": [100, 80, 60] },
       "polymeter": { "sections": 0 },
@@ -1245,6 +1245,7 @@
     "name": "Pop",
     "description": "A verse, a pre-chorus and a chorus on a hook, now and then opening on the hook or landing it after a bar of silence, the last chorus now and then lifted a key or played twice, piano, synths and clean guitars, the kick and snare on the beat, plain triads and add9 chords, mostly major, 90 to 138.",
     "choices": {
+      "grooveHold": { "held": 100 },
       "dropKind": { "silent": 100, "filtered": 0 },
       "drop": { "lifts": [0, 10, 20], "rolls": 0 },
       "ornaments": { "graces": [0, 25, 100], "turns": [0, 8, 100], "trills": [0, 0, 15] },

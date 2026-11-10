@@ -62,16 +62,6 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("pop-groove-hold", "A Pop beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a pop song's pulse, or a drum machine?",
-            "How steady a beat is held (The presets against their sentences, Pop's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Pop given it, worse, left as it is.", "pop", [],
-            null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["grooveHold"] = new() { ["held"] = 100 } }),
-        new("blues-loose", "A Blues song whose chords stray from the twelve bars' changes now and then, against the same song keeping to them: a band stretching the form, or the blues lost?",
-            "Whether Blues' twelve bars are loose enough (The presets against their sentences; strictness.rules 50-90-80), here 20 against its own; heard better, lowered, worse, kept.", "blues", [],
-            null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["strictness"] = new() { ["rules"] = 20 } }),
         new("pop-melody-rests", "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
             "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.", "pop", [],
             null,
@@ -106,22 +96,8 @@ public sealed class ListeningQuestionsTest
             "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.", "jazz", [],
             new() { ["soloCount"] = new() { ["one"] = 100, ["two"] = 0, ["three"] = 0 }, ["soloists"] = Duellists },
             x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists }),
-        new("ballad-broken-pulse", "A Ballad's piano or guitar breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-            "Whether a broken chord plays in a steady pulse (BrokenPulse, the owner's ask of 10 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out or slowed.", "ballad", ["Broken pulse"],
-            null,
-            x => PulsedSections(x).Select(v => (double?)v).FirstOrDefault(), Places: PulsedSections)
+            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists })
     ];
-
-    /// <summary>Where a song's piano or guitar plays its broken chords in a steady pulse, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
-    private static double[] PulsedSections(CorpusSong song)
-    {
-        var pulsed = song.Trace.Where(x => x.Point == TracePoints.BrokenPulse && song.Song.TrackDefinitions[x.Track] is PitchInstrumentTrack { InstrumentCode: < 8 or >= 24 and < 32 })
-            .Select(x => x.Section).ToHashSet();
-        // and none where a solo part plays, or in the bars it is heard from, whose line would be heard over it
-        bool Solos(SectionSpan span) => Notes(song, TrackRole.Solo).Any(x => x.Position >= span.Start - LookBack * span.Meter.BarDuration - 1e-9 && x.Position < span.End - 1e-9);
-        return [..song.Map.Sections.Where(x => pulsed.Contains(x.SectionId) && !song.IsSolo(x) && !Solos(x)).Select(x => x.Start)];
-    }
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
     private static double? LastRepeat(CorpusSong song) =>
