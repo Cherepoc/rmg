@@ -1291,6 +1291,17 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
 
 ### Tooling and tests
 
+- **.NET 11** (built on 10 November 2026, `31b398ba`): every project on `net11.0` and C# 15, the SDK pinned in
+  `global.json`, the scripts reading the CLI's target from its project. Its one change to the songs, 59 of 256 and 95
+  of 463 others: `Math.Round(x, digits)` rounds the double as it is rather than scaled by a power of ten, so that a
+  midpoint such as 0.0965 to three digits is 0.097 where it was 0.096, a bend's rise (`Expression`, in milliseconds)
+  and a mix filter's step (`MixFilter`, in thousandths) moved by one; checked by those three made to scale and round,
+  every song then as before. The songs made faster (719 in about 17 s from 21 to 25 s) and the suite (9m51s from
+  10m24s to 12m25s). The MSBuild server is on by default from the .NET 11 SDK: the scripts pass
+  `--disable-build-servers` and shut it down, a bare `dotnet build` leaving one running. Left, each a step of its own:
+  TUnit 1.68 to 1.81 and Playwright 1.63 to 1.64 (and its browser), the projects' shared settings in one
+  `Directory.Build.props`, `IInstrumentTrack`'s two kinds as a `closed` hierarchy whose switches need no throwing arm,
+  `test.sh` given `--maximum-failed-tests` where TUnit's runner takes it.
 - **A listening question's parts checked** (10 November 2026): a song's parts to listen to missed the device's own part
   four times in one session (the Celtic flute's solo on the banjo, `pop-melody-rests` at sections resting nothing, the
   Ballad's pulse under a solo sax, `pop-counter-melody` naming the melody), each found by the owner or by hand. A

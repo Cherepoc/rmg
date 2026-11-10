@@ -32,7 +32,7 @@ page's editor makes and changes genres of one's own.
 
 ## Requirements
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download), the version `global.json` pins or a later feature band
 - Internet access on the first build of `Rmg.WebApi`, which downloads a pinned
   [esbuild](https://esbuild.github.io) for bundling the page (linux-x64; elsewhere pass
   `-p:EsbuildPath=/path/to/esbuild`)
