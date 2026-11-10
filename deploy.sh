@@ -173,7 +173,8 @@ readonly VERSION_FILE="$ROOT/VERSION"
 version="$(sed -n 's/^version //p' "$VERSION_FILE")"
 recorded="$(sed -n 's/^fingerprint //p' "$VERSION_FILE")"
 [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]{3,})$ ]] || die "VERSION has no line 'version 0.5.000', but '$version'."
-fingerprint="$(capped dotnet "$ROOT/Rmg/bin/Release/net10.0/Rmg.dll" --fingerprint)" || die "the songs' fingerprint failed."
+framework="$(sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' "$ROOT/Rmg/Rmg.csproj")"
+fingerprint="$(capped dotnet "$ROOT/Rmg/bin/Release/$framework/Rmg.dll" --fingerprint)" || die "the songs' fingerprint failed."
 # and the page's genres, whose songs the corpus does not play
 fingerprint="$fingerprint-$(sha256sum "$ROOT/Rmg.WebApi/Client/genres.json" | cut -c1-8)"
 

@@ -28,7 +28,7 @@ step's plan, with the reason, and report the steps as done.
 3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the suite
    (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
-   fingerprint (`dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint`); a change in behaviour says in the commit what
+   fingerprint (`Rmg.dll --fingerprint`, in `Rmg/bin/Release/<its target>/`); a change in behaviour says in the commit what
    it changed, in numbers.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and

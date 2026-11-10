@@ -26,12 +26,14 @@ build() {
     dotnet build "$1" -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers 2>&1 | grep -E " error |Error\(s\)" | sort -u
   dotnet build-server shutdown >/dev/null 2>&1 || true
 }
+# the CLI's build as the checked-out project targets it, which a commit may change, as the parent's .NET does the commit's
+cli() { echo "Rmg/bin/Release/$(sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' Rmg/Rmg.csproj)/Rmg.dll"; }
 # the parent's songs, then the commit's
 build Rmg/Rmg.csproj
-dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint-songs > "$tree/before.txt"
+dotnet "$(cli)" --fingerprint-songs > "$tree/before.txt"
 git checkout -q --detach "$commit"
 build Rmg.slnx
-dotnet Rmg/bin/Release/net10.0/Rmg.dll --fingerprint-songs > "$tree/after.txt"
+dotnet "$(cli)" --fingerprint-songs > "$tree/after.txt"
 changed() { diff <("$1" "$tree/before.txt") <("$1" "$tree/after.txt") | grep -c '^<' || true; }
 corpus() { head -256 "$1"; }
 others() { tail -n +257 "$1"; }
