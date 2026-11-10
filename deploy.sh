@@ -148,6 +148,9 @@ done
 # The build, the fingerprint and the publish in a memory cap of their own, on all the cores but four, as the tests are
 # (test.sh): the machine runs other work beside a deploy, and a compiler counts the whole machine's memory as its own.
 capped() { systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- "$@"; }
+# a build or a publish in its cap alone: no compiler or MSBuild server left running in one cap for the next to work in, as
+# the .NET 11 SDK starts one by default, and a publish's ReadyToRun compile ran out of memory in the build's (11 November 2026)
+unserved=(-p:UseSharedCompilation=false --disable-build-servers)
 
 step "Reaching $HOST"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$HOST" true \
@@ -164,7 +167,7 @@ step "Checking the working tree"
 note "clean, at $(git -C "$ROOT" rev-parse --short HEAD)"
 
 step "Building"
-capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet || die "the build failed."
+capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet "${unserved[@]}" || die "the build failed."
 
 # The songs' version goes up when the songs change: the fingerprint of the corpus's songs and the page's genres against the one VERSION
 # was last bumped for. A bump is a commit of its own, and the build is done again to stamp the new number.
@@ -188,7 +191,7 @@ else
     git -C "$ROOT" commit -q -m "Songs $bumped" -- VERSION || die "could not commit the songs' version $bumped."
     note "the songs changed: $version is now $bumped, committed"
 
-    capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet || die "the build of $bumped failed."
+    capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet "${unserved[@]}" || die "the build of $bumped failed."
 fi
 
 if $run_tests; then
@@ -223,7 +226,7 @@ capped dotnet publish "$ROOT/Rmg.WebApi" \
     -p:PublishReadyToRunCrossgen2ExtraArgs=--parallelism:4 \
     -p:DebugType=none \
     -o "$STAGE" \
-    --nologo -v quiet \
+    --nologo -v quiet "${unserved[@]}" \
     || die "the publish failed."
 
 [[ -x "$STAGE/Rmg.WebApi" ]] || die "published, but there is no Rmg.WebApi executable in the output."
