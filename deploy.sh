@@ -212,9 +212,10 @@ trap 'rm -rf "$STAGE"' EXIT
 # cannot go in: wwwroot, which is served from disk, and the native SQLite library, which a single file
 # would otherwise unpack to a temporary directory on every start, and the service may have none to use.
 # Compressed, it is half the size, for a moment's decompression on start. Compiled ahead of time (ReadyToRun), the
-# first songs after a restart are made in a third of the time, 0.4 s rather than 1 s, for 15 MB more to send. Its
-# compiler on four threads: on every core it took the cap's 3 GB and was still compiling after ten minutes, where on
-# four it is done in about one (1 November 2026); in 8 GB since it ran out of memory in 3 beside other work (6 November).
+# first songs after a restart are made in a third of the time, 0.4 s rather than 1 s. Its own assemblies alone, not
+# composite with the runtime's, whose libraries come compiled ahead of time already: the composite .NET 11 writes needed
+# 10 GB and ran out of memory in the cap's 8, where its own take 0.4 GB and 9 s, and 56 MB to send rather than 140
+# (11 November 2026). Its compiler on four threads, which on every core once took the cap and ten minutes.
 step "Publishing a single self-contained file for $RUNTIME"
 capped dotnet publish "$ROOT/Rmg.WebApi" \
     -c Release \
@@ -223,6 +224,7 @@ capped dotnet publish "$ROOT/Rmg.WebApi" \
     -p:PublishSingleFile=true \
     -p:EnableCompressionInSingleFile=true \
     -p:PublishReadyToRun=true \
+    -p:PublishReadyToRunComposite=false \
     -p:PublishReadyToRunCrossgen2ExtraArgs=--parallelism:4 \
     -p:DebugType=none \
     -o "$STAGE" \
