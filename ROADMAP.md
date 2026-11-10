@@ -1298,7 +1298,10 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
   and a mix filter's step (`MixFilter`, in thousandths) moved by one; checked by those three made to scale and round,
   every song then as before. The songs made faster (719 in about 17 s from 21 to 25 s) and the suite (9m51s from
   10m24s to 12m25s). The MSBuild server is on by default from the .NET 11 SDK: the scripts pass
-  `--disable-build-servers` and shut it down, a bare `dotnet build` leaving one running. Since, each a step of its own: the projects'
+  `--disable-build-servers` and shut it down, a bare `dotnet build` leaving one running. The deploy (11 November) builds and publishes with no server too, and
+  compiles its own assemblies ahead of time rather than a composite with the runtime's, whose .NET 11 writer needed 10 GB:
+  a first song on one core 1.2 s against the composite's 1.0 s, 56 MB to send rather than 140; on the VPS a first song
+  after a start about 3 s, then 0.7 to 1.1 s. Since, each a step of its own: the projects'
   shared settings in one `Directory.Build.props`, TUnit 1.68 to 1.81 and Playwright 1.63 to 1.64; tiered PGO measured
   again and kept off (16 to 22 s against 24 to 28 s). Not done, not worth it: `IInstrumentTrack` as a `closed`
   hierarchy, which would spare one throwing arm (`Realizer`) of 38 places that test its kind, and
