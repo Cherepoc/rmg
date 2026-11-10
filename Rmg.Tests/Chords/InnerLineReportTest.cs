@@ -36,6 +36,41 @@ public sealed class InnerLineReportTest
         return (moved, other);
     }
 
+    /// <summary>
+    ///     How an inner line is heard: over the stretches of a chord where its root voice has fallen (each moved quarter), the
+    ///     share of their time the chords part sounds, in the song with every section lining and the same song lining none,
+    ///     and the share of the moved quarters whose first beat the chords part strikes, carrying the fallen note, and that it
+    ///     strikes at all, the line's step heard.
+    /// </summary>
+    [Test]
+    [Explicit]
+    public async Task Heard()
+    {
+        static Genre Lining(double chance) => new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
+            .Add(GenreChoices.HarmonyDevices.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("innerLine", new ByConvention(chance, chance, chance))));
+        static double Sounding(CorpusSong song, double from, double to) =>
+            Enumerable.Range(0, (int)Math.Round((to - from) * 16)).Count(i => song.Song.Notes![song.Track(TrackRole.Chords)]
+                .Any(x => x.Position <= from + (i + 0.5) / 16 && x.Position + x.Value.Duration > from + (i + 0.5) / 16)) / 16.0;
+        var measured = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+        {
+            var (on, off) = (TestCorpus.Get(seed, new SongOverrides(Genre: Lining(1))), TestCorpus.Get(seed, new SongOverrides(Genre: Lining(0))));
+            if (on.Absent.Contains(TrackRole.Chords))
+                return (Beats: 0.0, On: 0.0, Off: 0.0, Quarters: 0, Struck: 0, Heard: 0);
+            var line = on.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(CompositionStateKinds.InnerLine).ToArray();
+            var moved = line.Zip(line.Skip(1)).Where(x => x.First.Value > 0).Select(x => (From: x.First.Position, To: x.Second.Position)).ToArray();
+            var chords = on.Song.Notes![on.Track(TrackRole.Chords)];
+            return (Beats: moved.Sum(x => x.To - x.From), On: moved.Sum(x => Sounding(on, x.From, x.To)), Off: moved.Sum(x => Sounding(off, x.From, x.To)),
+                Quarters: moved.Length, Struck: moved.Count(x => chords.Any(n => Math.Abs(n.Position - x.From) < 1e-6)),
+                Heard: moved.Count(x => chords.Any(n => n.Position > x.From - 1e-6 && n.Position < x.To - 1e-6)));
+        });
+        var beats = measured.Sum(x => x.Beats);
+        Console.WriteLine($"moved quarters {measured.Sum(x => x.Quarters)} over {beats} beats in {measured.Count(x => x.Quarters > 0)} of {measured.Length} songs: "
+                          + $"the chords sounding {measured.Sum(x => x.On) / beats:P1} of their time lining, {measured.Sum(x => x.Off) / beats:P1} the same songs not; "
+                          + $"a quarter's first beat struck {measured.Sum(x => x.Struck) / (double)Math.Max(1, measured.Sum(x => x.Quarters)):P1}, "
+                          + $"the quarter struck at all {measured.Sum(x => x.Heard) / (double)Math.Max(1, measured.Sum(x => x.Quarters)):P1}");
+        await Task.CompletedTask;
+    }
+
     [Test]
     [Explicit]
     public async Task Report()
