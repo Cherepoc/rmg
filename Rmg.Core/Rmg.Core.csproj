@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+        <!-- the server is compiled ahead of time (deploy.sh), where code that reads a type by reflection fails: the analysers find it at build -->
+        <IsAotCompatible>true</IsAotCompatible>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
     </PropertyGroup>
 

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
+        <!-- the server is compiled ahead of time (deploy.sh), where code that reads a type by reflection fails: the analysers find it at build -->
+        <IsAotCompatible>true</IsAotCompatible>
+        <!-- its endpoints' handlers generated at build, as a build compiled ahead of time has them, in every build, so that the tests serve requests as the server does -->
+        <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
         <InvariantGlobalization>true</InvariantGlobalization>
         <!-- Caddy compresses on the way out, and UseStaticFiles would never serve a .br or .gz of its own -->
         <CompressionEnabled>false</CompressionEnabled>

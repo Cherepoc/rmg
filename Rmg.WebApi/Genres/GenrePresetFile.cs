@@ -27,7 +27,8 @@ public static class GenrePresetFile
     {
         using var stream = typeof(GenrePresetFile).Assembly.GetManifestResourceStream("genres.json")
                            ?? throw new InvalidOperationException("The server is built without the page's genres.json.");
-        var file = JsonSerializer.Deserialize<List<GenrePreset>>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        // through the generated serializer, as a server compiled ahead of time reads no type by reflection
+        var file = JsonSerializer.Deserialize(stream, AppJsonContext.Default.ListGenrePreset)!;
         return [..file.Select(x => x with { Choices = Flat(x.Choices) })];
     }
 

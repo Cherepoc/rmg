@@ -1,0 +1,9 @@
+<Project>
+    <!--
+        A project the server is compiled ahead of time from fails its build where code would need what such a build
+        lacks, reflection over a type or code made at run time, rather than failing on the server on its first request.
+    -->
+    <PropertyGroup Condition="'$(IsAotCompatible)' == 'true'">
+        <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2046;IL2057;IL2060;IL2062;IL2067;IL2070;IL2072;IL2075;IL2077;IL2080;IL2087;IL2090;IL2091;IL2104;IL3050;IL3051;IL3053</WarningsAsErrors>
+    </PropertyGroup>
+</Project>
