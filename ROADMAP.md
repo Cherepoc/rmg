@@ -207,7 +207,10 @@ November 2026, a tenth: a Ballad's broken chords in a steady pulse against its p
 (`ballad-broken-pulse`, 0.50, the stage against none), at the sections its piano or guitar plays one in and no solo
 part over it. Answered the same day: Pop's beat held, Blues' looser chords and the Ballad's pulse, each with 6 to
 none, applied and retired: Pop's grooveHold.held 100, Blues' strictness.rules 20, `BrokenPulse` kept; the other
-six and `pop-melody-rests`'s three new songs not yet answered.
+six and `pop-melody-rests`'s three new songs not yet answered. `pop-counter-melody` taken out unanswered: in three
+of its six songs the counter-melody was not among the parts heard to differ, the melody making room for it changing
+more; at the sections whose melody it leaves as it was, 0.17, and still the melody or a solo heard there, its counter
+too quiet beside the band to ask about as it is.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
