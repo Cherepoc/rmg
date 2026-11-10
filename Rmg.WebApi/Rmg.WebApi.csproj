@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <LangVersion>15</LangVersion>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
         <InvariantGlobalization>true</InvariantGlobalization>
         <!-- Caddy compresses on the way out, and UseStaticFiles would never serve a .br or .gz of its own -->
         <CompressionEnabled>false</CompressionEnabled>

@@ -1,10 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net11.0</TargetFramework>
-        <LangVersion>15</LangVersion>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
         <!-- the corpus's songs are generated in parallel, and allocate a lot: server GC keeps the cores busy -->
         <ServerGarbageCollection>true</ServerGarbageCollection>
         <!-- a test run is too short for profile-guided optimisation to pay for its instrumentation: songs made 1.6 times faster without -->

@@ -26,8 +26,9 @@ build() {
     dotnet build "$1" -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers 2>&1 | grep -E " error |Error\(s\)" | sort -u
   dotnet build-server shutdown >/dev/null 2>&1 || true
 }
-# the CLI's build as the checked-out project targets it, which a commit may change, as the parent's .NET does the commit's
-cli() { echo "Rmg/bin/Release/$(sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' Rmg/Rmg.csproj)/Rmg.dll"; }
+# the CLI's build as the checked-out tree targets it, the projects' shared settings or, before them, its own project's,
+# which a commit may change, as the parent's .NET does the commit's
+cli() { echo "Rmg/bin/Release/$(cat Directory.Build.props Rmg/Rmg.csproj 2>/dev/null | sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' | head -1)/Rmg.dll"; }
 # the parent's songs, then the commit's
 build Rmg/Rmg.csproj
 dotnet "$(cli)" --fingerprint-songs > "$tree/before.txt"
