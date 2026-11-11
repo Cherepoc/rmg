@@ -450,15 +450,17 @@ bends and vibrato.
   only where their next note came before the next step, so a fifth of the steps sounded nothing; struck now in the shape
   its bar plays the held chord in. Quarters the chords strike 77.6% to 87.5% (the rest where they rest a bar or more),
   sounding 73.1% of the lined time from 65.5%, 68.5% unlined (`InnerLineReportTest.Heard`); 7 of 256 songs changed.
-- **The melody's hook moved along the scale** (the owner's choice of 11 November 2026; postponed, three attempts not
-  moving the measure): a hooked chorus's repeats keep their first bar's rhythm (100% over the same chord, 87% over
-  another, away from a phrase's end and its half) but over another chord its contour 37% and its pitches 53%
-  (`RiffHookReportTest.Melody`). Tried: `LinePattern.Hook` singing each first-bar note's scale steps above the new root
-  (`LinePlacement.GetScaleStep`), its bar in one octave, a genre option `hook.moves`; with `FitsHook`'s semitone rule,
-  without it, its octave by each pair of roots: the contour over another chord 37% to 39% at most, and over the same
-  chord 57% to 30%. Even unchanged, a repeat over the same chord keeping 87% of its pitches keeps its contour 57%: what
-  the hook sets is not what the realized line plays, a later step (the approaches into a chord, the landings, the
-  realizer's octaves of a placed line) reshaping it. To trace which first, then move the hook where its notes are final.
+- **The melody's hook over another chord** (built 11 November 2026, `3093edca`): the bar-level contour (57% kept over
+  the same chord) failed a bar on one note; measured interval by interval (`RiffHookReportTest.MelodyIntervals`) a
+  repeat moved as its first bar 80-83% over the same chord and 69-76% over another. Traced: nothing after the Notes stage
+  moves a melody note; inside `LinePattern.Place` the hook leaves a chord's landing (13% of its notes) and the approach
+  rewrites the note before a change after it, but the loss over another chord was `FitsHook`, a third of the hook's notes
+  there clashing and placed anew. Built, as a pop hook comes back over its chords: a clashing note bent a semitone or a
+  step to the nearest that fits, a common tone kept, every line's hook; and, a wild song's, the repeats moved along the
+  scale with the root (`hook.moves`, 0-25-100, every preset naming the hook given the songs' own). Over another chord
+  80-83% from 69-76%, 83-87% from 74-83% but its landings and approaches; 159 of 256 songs changed, the riffs' the most.
+  Asked as `pop-hook-moves` (moves at 100 against 0) it measured 0.09, faint, a few notes a chorus apart; not asked.
+  Left: the approaches and landings over a hooked repeat, which the hook leaves to the chords.
 - **The counter-melody's register** (measured, the owner's "keep it under"; postponed, two attempts not paying): "under
   the melody" 77.5-84.4% of the time both sound, over it 11.6-17.3% (`CounterMelodyReportTest`), at velocity 0.32-0.34
   against the melody's 0.51-0.55. Its range moved down by octaves to an octave under the melody's middle
