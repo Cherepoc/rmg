@@ -510,8 +510,7 @@ notes or fewer 44% and 46%.
   and 15% (`BrokenPulseTest.Report`, 32 songs a preset); Pop's piano 42% to 89%, Ballad's guitar 37% to 87%,
   Lyrical's 23% to 80%; 910 sections of 1568 songs, 305 in 16ths, 443 in 8ths, 162 in quarters.
 - **Listening:** Ballad's and Pop's piano, Lyrical's and Ballad's guitar, the song with the pulse and without.
-- **Left:** the pattern's place run on across a change rather than begun again at each chord, an arpeggiator's, now
-  step 3 of *Arpeggios as a song's vocabulary*; a part off the 16ths (Jazz's swung and triplet comping) keeps its own
+- **Left:** a part off the 16ths (Jazz's swung and triplet comping) keeps its own
   rhythm, Jazz's 1% to 2% whole unmoved; the pulse's chord size the most notes of its section's broken chords, a
   colour counted as one.
 
@@ -539,9 +538,14 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   the chord's start and its end, sized to the section's usual chord length (`BrokenPulse.ChordLength`) and its pulse,
   never to a length of its own, so that a run keeps its subdivision and plays fewer or more notes rather than speeding
   up; and its colour. Each step on a slot of its cell, so that a note a loose figure leaves out shifts none after it.
-- **The phase:** a cell begun again at a change only where the chord holds the whole of it, otherwise carried on into
-  the next chord, so that long chords start on their bass, as now, and fast ones share a long pattern, and a regular
-  harmonic rhythm brings it round on the bar line by itself; no draw and no stream of its own.
+- **The phase, built on 11 November 2026** (`Realizer`, `Arpeggios.Runs`): a run's place carried on into a chord too
+  short to hold its pattern over the notes it breaks into, an arpeggiator's, and begun again where the chord holds
+  it, the pattern changes or its section's pattern starts again; a pattern anchored on the bass (an Alberti, a pedal,
+  pairs, root and fifth, a montuno, a thumb, a roll) and an order of no pattern begun again at every chord. A third
+  of the chords broken upwards too short to hold their pattern (29-32%, Electronic's 10%), their first note the lowest
+  of theirs and the next chord's 41-47% against 48-61%, whole ones' 57-66% (`ArpeggioPhaseTest.Report`); an anchored
+  pattern's short chords their lowest first 89%. The measure reads the next chord's voicing too, which whole chords'
+  65% shows; a measure by the pattern's own rung, once the steps are state (step 6), would read it exactly.
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as
   a soloist's favourites are (`Generators.Favourites`); a section breaks its chords as often as the patterns that
@@ -560,7 +564,6 @@ written again:
 
 0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
    (1-5-10) would not, before more patterns are added.
-3. **The phase rule.**
 4. **The rhythm kinds:** the steady pulse, today's `BrokenPulse`, a run then let ring, notes at the start and the
    end; let ring tested by the notes a chord, on a clean instrument as now, rather than by the 8th between two notes
    (`Articulations.RingsFrom`). Reports: runs reaching their top rung, and notes ringing to the change.
@@ -568,8 +571,9 @@ written again:
    major seventh; the songs' weights now 0 at both ends.
 6. **The representation and a contour generator**, one step, as the lists earn their keep only once a generator fills
    them: the patterns as lists of rung sets over the ladder, the montuno, the thumb and the roll as cells, each note's
-   step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter and
-   `BrokenPulse.Cycle` gone; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
+   step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter gone and
+   `Arpeggios.NotesOf` with it, which counts a chord's notes before its voicing, an open chord's two and a held
+   colour's two more miscounted, as the broken pulse still reads it; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
    below or above, filling the vocabulary at the wild end, where its few figures heard again make even an order of no
    pattern the song's own. Its sequences and strides, a shredder's, left out.
 

@@ -245,13 +245,35 @@ internal static class Realizer
         var items = eventStateTimelineMap.WithDurations().ToArray();
         var notes = new TimelineItem<RealizedNote>[items.Length];
         crossings = [];
-        // a note's place since its chord came in, which an arpeggio plays its chord's notes in turn by
+        // a note's place in its pattern, which an arpeggio plays its chord's notes in turn by: on from the note before under the
+        // same chord, and at a change begun again where the new chord holds the whole of its pattern over the notes it breaks
+        // into, the pattern is another or its section's pattern starts again, so that a section played again plays as it did;
+        // but a run's carried on into a chord too short to hold it, so that fast chords share a long run, the next playing on
+        // where the one before left it, as an arpeggiator runs on through the changes, and a pattern anchored on the chord's
+        // bass, an Alberti's, sounds it under every chord (Arpeggios.Runs)
+        bool SameChord(int i) => UntilChange(changes, items[i - 1].Position) > items[i].Position - items[i - 1].Position + 1e-9;
+        bool CarriesOn(int i, int broken)
+        {
+            var state = items[i].Value.Value;
+            var pattern = (ArpeggioPattern)state.GetStateValue(CompositionStateKinds.Arpeggio).Value;
+            if (!Arpeggios.Runs(pattern) || (ArpeggioPattern)items[i - 1].Value.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value != pattern
+                || placeOf(items[i].Position).PatternBeat < placeOf(items[i - 1].Position).PatternBeat - 1e-9)
+                return false;
+            // the part's notes under the chord, from this one to the next change
+            var end = items[i].Position + UntilChange(changes, items[i].Position);
+            var under = 0;
+            while (i + under < items.Length && items[i + under].Position < end - 1e-9)
+                under++;
+            return under < Arpeggios.Cycle(pattern, broken);
+        }
+
         var place = 0;
         for (var i = 0; i < items.Length; i++)
         {
-            place = i > 0 && UntilChange(changes, items[i - 1].Position) > items[i].Position - items[i - 1].Position + 1e-9 ? place + 1 : 0;
             var (range, voiceLeader, from, shift, ceiling) = On(items[i].Value.Value);
-            notes[i] = RealizeNote(items[i], voiceLeader, track.Role, range, from, shift, ceiling, placeOf(items[i].Position), changes, place, out var unclipped);
+            notes[i] = RealizeNote(items[i], voiceLeader, track.Role, range, from, shift, ceiling, placeOf(items[i].Position), changes,
+                broken => i > 0 && (SameChord(i) || CarriesOn(i, broken)) ? place + 1 : 0, out var placed, out var unclipped);
+            place = placed;
             var change = items[i].Position + UntilChange(changes, items[i].Position);
             var next = i + 1 < items.Length ? items[i + 1].Position : double.PositiveInfinity;
             if (items[i].Position + unclipped > change + 1e-9 && next > change + 1e-9)
@@ -311,6 +333,8 @@ internal static class Realizer
     /// <param name="home">The range a line's note is placed in first, its part's where its section switches it to another instrument, else <paramref name="range" />.</param>
     /// <param name="shift">The semitones a line's note moves by from <paramref name="home" />, the octaves between the part's and the instrument's.</param>
     /// <param name="ceiling">The highest a raised line's range reaches, its instrument's top and as far past it as a solo reaches (<see cref="Soloist.TopExtension" />).</param>
+    /// <param name="placeFor">The note's place in its pattern, by the notes its chord breaks into, one where it is not broken.</param>
+    /// <param name="place">The place it played at, which the next note goes on from.</param>
     private static TimelineItem<RealizedNote> RealizeNote(
         TimelineItem<WithDuration<StateMap>> timelineItemWithDuration,
         VoiceLeader voiceLeader,
@@ -321,7 +345,8 @@ internal static class Realizer
         int ceiling,
         Place at,
         ImmutableArray<double> changes,
-        int place,
+        Func<int, int> placeFor,
+        out int place,
         out double unclipped
     )
     {
@@ -415,15 +440,24 @@ internal static class Realizer
                 : notes[0] - OctaveNoteCount >= range.Low ? [notes[0], notes[0] - OctaveNoteCount]
                 : notes;
 
-        // a broken chord plays one of its notes, by its pattern and its place since the chord came in, the colour its part
-        // lays on it among them; a rolled one whole, its colour too, which the articulations roll in 8ths (Articulations.ThreeFingerRoll)
+        // a broken chord plays one of its notes, by its pattern and its place in it, for as many notes as it breaks into, the
+        // colour its part lays on it among them; a rolled one whole, its colour too, which the articulations roll in 8ths
+        // (Articulations.ThreeFingerRoll); another note its place as a note of one
         var arpeggio = (ArpeggioPattern)stateMap.GetStateValue(CompositionStateKinds.Arpeggio).Value;
         var colour = open ? ChordColour.None : (ChordColour)stateMap.GetStateValue(CompositionStateKinds.Colour);
         if (role.PlaysChords() && !isLine && arpeggio == ArpeggioPattern.Roll)
+        {
             notes = [..Arpeggios.Coloured(notes, stateMap, ToNote(0), colour)];
+            place = placeFor(1);
+        }
         else if (role.PlaysChords() && !isLine && arpeggio != ArpeggioPattern.None)
-            notes = [Arpeggios.Pick(arpeggio, Arpeggios.Coloured(notes, stateMap, ToNote(0), colour), place, at.PatternBeat,
-                at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Beat)];
+        {
+            var broken = Arpeggios.Coloured(notes, stateMap, ToNote(0), colour);
+            place = placeFor(broken.Length);
+            notes = [Arpeggios.Pick(arpeggio, broken, place, at.PatternBeat, at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Beat)];
+        }
+        else
+            place = placeFor(1);
 
         return new RealizedNote(notes, noteVelocity, duration, stateMap).ToTimelineItem(position);
     }

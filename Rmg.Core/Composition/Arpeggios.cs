@@ -272,7 +272,16 @@ internal static class Arpeggios
     public static int NotesOf(StateMap note) =>
         Realizer.ChordTargets(note).Count() + ((ChordColour)note.GetStateValue(CompositionStateKinds.Colour) == ChordColour.None ? 0 : 1);
 
-    /// <summary>The note of a voiced chord, low to high, that its note of the given place since the chord came in plays.</summary>
+    /// <summary>
+    ///     Whether a pattern runs over the chord's notes, as an arpeggiator does, and so may run on into a chord too short
+    ///     to hold it, rather than being anchored on the chord's lowest note or its root, as an Alberti bass, a pedal or a
+    ///     thumb is, which every chord sounds first; an order of no pattern neither, as its notes are drawn by its place
+    ///     and position alike.
+    /// </summary>
+    public static bool Runs(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpDown or ArpeggioPattern.DownUp
+        or ArpeggioPattern.UpTwoOctaves;
+
+    /// <summary>The note of a voiced chord, low to high, that its note of the given place in its pattern plays (<see cref="Runs" />).</summary>
     /// <param name="position">Where the note falls in its section's pattern, in beats, which a chord broken in no pattern's order draws its notes by, the same at every pass.</param>
     /// <param name="onBeat">Whether the note falls on a beat of its bar, its meter's pulses counted from the bar's start, where a montuno plays the root.</param>
     /// <param name="root">The chord's root, any octave of it, which the root and fifth and the pedal play on, as the voicing may put another note lowest.</param>
