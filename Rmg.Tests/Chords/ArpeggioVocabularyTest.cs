@@ -19,12 +19,12 @@ public sealed class ArpeggioVocabularyTest
         var (parts, broken) = (0, 0);
         foreach (var song in TestCorpus.Stream(64))
         {
-            var vocabularies = song.Trace.Where(x => x.Point == TracePoints.ArpeggioVocabulary).ToDictionary(x => x.Track, x => (System.Collections.Immutable.ImmutableArray<ArpeggioPattern>)x.Value!);
+            var vocabularies = song.Trace.Where(x => x.Point == TracePoints.ArpeggioVocabulary).ToDictionary(x => x.Track, x => (System.Collections.Immutable.ImmutableArray<ArpeggioFigure>)x.Value!);
             foreach (var (track, patterns, _) in Parts(song))
             {
                 parts++;
                 broken += patterns.Count(x => x != ArpeggioPattern.None);
-                var vocabulary = vocabularies[track];
+                var vocabulary = vocabularies[track].Select(x => x.Pattern).ToArray();
                 await Assert.That(vocabulary.Length).IsBetween(0, 4).Because($"seed {song.Seed}, track {track}");
                 await Assert.That(vocabulary.Distinct().Count()).IsEqualTo(vocabulary.Length).Because($"seed {song.Seed}, track {track}");
                 await Assert.That(patterns.Where(x => x != ArpeggioPattern.None).All(vocabulary.Contains)).IsTrue().Because($"seed {song.Seed}, track {track}");

@@ -284,8 +284,13 @@ internal static partial class Articulations
             if (song.Tracks.Definitions[track].Role != TrackRole.Bass && timeline.Any(x => Has(x.Value, PartArticulation.Slurs)))
                 result[track] = Slur(timeline);
 
-        // and a part's broken chords let ring where it lets them, and where a chord strikes each of its notes once
+        // and a part's broken chords let ring where it lets them, and where a chord strikes each of its notes once: a run's
+        // and a split's always, a note of its pass that the chord's voicing has no note left for left out, as a pass strikes
+        // each of its chord's notes once
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        foreach (var (track, timeline) in result.ToArray())
+            if (song.Tracks.Definitions[track].Role.PlaysChords() && timeline.Any(x => x.Value.State.GetStateValue(CompositionStateKinds.ArpeggioPass) != 0))
+                result[track] = OncePerPass(timeline, changes);
         // but never into the silence of stop time or a stop the form makes, which a ringing note would fill
         var holds = draft.Holds(song);
         foreach (var (track, timeline) in result.ToArray())
@@ -373,6 +378,15 @@ internal static partial class Articulations
             var end = Math.Min(Math.Min(Math.Min(change, again), note.Position + map.MeterAt(note.Position).BarDuration), heldFrom(note.Position));
             return end - note.Position > note.Value.Duration ? (note.Value with { Duration = end - note.Position }).ToTimelineItem(note.Position) : note;
         }));
+    }
+
+    /// <summary>A part's notes of a pass, a run's or a split's, each struck once under its chord, a note striking a pitch its chord has sounded already left out, a solo's as it is.</summary>
+    private static EventTimeline<RealizedNote> OncePerPass(EventTimeline<RealizedNote> timeline, double[] changes)
+    {
+        var struck = new HashSet<(int Chord, int Pitch)>();
+        return EventTimeline.Create(timeline.Duration, timeline.Where(note =>
+            note.Value.State.GetStateValue(CompositionStateKinds.ArpeggioPass) == 0 || note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0
+            || note.Value.Pitches.Length != 1 || struck.Add((changes.Count(x => x <= note.Position + 1e-9), note.Value.Pitches[0]))));
     }
 
     /// <summary>The note after a part's <paramref name="i" />th struck later than it, a note struck with it, a chord's, passed over; -1 for none.</summary>

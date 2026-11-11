@@ -76,6 +76,28 @@ public enum ChordColour
     HeldDark
 }
 
+/// <summary>How a broken chord's notes fall under it.</summary>
+public enum ArpeggioRhythm
+{
+    /// <summary>In the part's own rhythm, or in a steady pulse where that shows too little of the pattern (<see cref="BrokenPulse" />).</summary>
+    Steady,
+
+    /// <summary>Its pattern once from the chord's start in a steady pulse, ending past the chord's middle, and let ring, as a harp's or a ballad pianist's run up the chord.</summary>
+    Run,
+
+    /// <summary>Its pattern once split between the chord's start and its end, its first half on the chord's first pulses and the rest on its last, leading into the next, let ring between.</summary>
+    Split
+}
+
+/// <summary>A figure a part breaks its chords in, its pattern and its rhythm.</summary>
+public readonly record struct ArpeggioFigure(ArpeggioPattern Pattern, ArpeggioRhythm Rhythm)
+{
+    /// <summary>The whole chord, struck at once.</summary>
+    public static ArpeggioFigure Whole { get; } = new(ArpeggioPattern.None, ArpeggioRhythm.Steady);
+
+    public override string ToString() => Rhythm == ArpeggioRhythm.Steady ? $"{Pattern}" : $"{Pattern} {Rhythm}";
+}
+
 /// <summary>
 ///     Arpeggios: a section's chords broken now and then, each note of the chords part one note of its chord, chosen by
 ///     the pattern from its place since the chord came in, in the part's own rhythm. By the chords facet: at the plain
@@ -153,33 +175,38 @@ internal static class Arpeggios
     }
 
     /// <summary>
-    ///     A voiced chord with its colour laid on it, each tone the nearest above its lowest note: a tone over the chord's
-    ///     root, or the key's steps held, each but one the chord's own scale moves, which it leaves out rather than bend.
+    ///     A voiced chord with its colour laid on it, each tone the nearest above its lowest note (<see cref="TonesOf" />)
+    ///     where the chord has it not already.
     /// </summary>
     /// <param name="state">The note's state, its chord's scale and the section's among it.</param>
     public static ImmutableArray<int> Coloured(ImmutableArray<int> voiced, StateMap state, int root, ChordColour colour)
     {
         if (colour == ChordColour.None || voiced.IsEmpty)
             return voiced;
-        IEnumerable<int> tones;
-        if (!Holds(colour))
-            tones = [root + SemitonesOf(colour)];
-        else
-        {
-            var (chordScale, _, _) = Realizer.GetChord(state);
-            var scale = state.GetStateValue(StateKinds.ScaleOffsets);
-            // the dark's two neighbours a semitone apart, the fifth and the sixth where they are, the first two where those are,
-            // and the next such pair where neither is, a rub in every scale of one
-            int[] steps = colour == ChordColour.Held ? [1, 2]
-                : new[] { 4, 0, 2, 1, 3, 5, 6 }.Where(x => x < scale.Length && (scale[(x + 1) % scale.Length] - scale[x]).Mod(12) == 1).Select(x => new[] { x, (x + 1) % scale.Length }).FirstOrDefault() ?? [4, 5];
-            // the key's own, neither moved with a chord a chromatic passing chord shifts by semitones nor by a step its own
-            // scale moves
-            var tonic = state.GetStateValue(StateKinds.KeyOffset);
-            tones = steps.Where(x => chordScale[x] == scale[x]).Select(x => tonic + scale[x]);
-        }
-
         var lowest = voiced.Min();
-        return [..voiced, ..tones.Select(x => lowest + (x - lowest).Mod(12)).Distinct().Where(x => !voiced.Contains(x))];
+        return [..voiced, ..TonesOf(state, root, colour).Select(x => lowest + (x - lowest).Mod(12)).Distinct().Where(x => !voiced.Contains(x))];
+    }
+
+    /// <summary>
+    ///     A colour's tones, in any octave: a tone over the chord's root, or the key's steps held, each but one the chord's own
+    ///     scale moves, which it leaves out rather than bend.
+    /// </summary>
+    private static IEnumerable<int> TonesOf(StateMap state, int root, ChordColour colour)
+    {
+        if (colour == ChordColour.None)
+            return [];
+        if (!Holds(colour))
+            return [root + SemitonesOf(colour)];
+        var (chordScale, _, _) = Realizer.GetChord(state);
+        var scale = state.GetStateValue(StateKinds.ScaleOffsets);
+        // the dark's two neighbours a semitone apart, the fifth and the sixth where they are, the first two where those are,
+        // and the next such pair where neither is, a rub in every scale of one
+        int[] steps = colour == ChordColour.Held ? [1, 2]
+            : new[] { 4, 0, 2, 1, 3, 5, 6 }.Where(x => x < scale.Length && (scale[(x + 1) % scale.Length] - scale[x]).Mod(12) == 1).Select(x => new[] { x, (x + 1) % scale.Length }).FirstOrDefault() ?? [4, 5];
+        // the key's own, neither moved with a chord a chromatic passing chord shifts by semitones nor by a step its own
+        // scale moves
+        var tonic = state.GetStateValue(StateKinds.KeyOffset);
+        return steps.Where(x => chordScale[x] == scale[x]).Select(x => tonic + scale[x]);
     }
 
     /// <summary>An arpeggio as a genre's page shows it.</summary>
@@ -217,13 +244,32 @@ internal static class Arpeggios
         ByConvention.Weigh(Patterns, unconventionality, PoolOf(genre, role));
 
     /// <summary>
-    ///     A chords part's vocabulary of a song, the patterns it breaks its chords in, in the order drawn: as many as it
-    ///     draws, each among those left, by the song's chords facet, among a genre's pool of the part's where it names one,
-    ///     the patterns that break the chord weighed among themselves, so that a pool that breaks it at no end of its own
-    ///     still has one for a calm section's guitar, as its nearer end plays it (<see cref="ByConvention.Filled{T}" />);
-    ///     none where the pool names no pattern that breaks it.
+    ///     The rhythms a part's figure breaks its chords in, by the song's chords facet: its own or a steady pulse the most
+    ///     often, a run up the chord let ring now and then, its notes split between the chord's start and its end the
+    ///     wilder; a run's and a split's only where its pattern strikes each of the chord's notes once a pass and its
+    ///     instrument rings, as their notes ring on (<see cref="Sweeps" />).
     /// </summary>
-    public static ImmutableArray<ArpeggioPattern> DrawVocabulary(IGenerationContext context, double unconventionality, Genre genre, TrackRole role)
+    public static ImmutableArray<(ArpeggioRhythm Rhythm, ByConvention Weight)> Rhythms { get; } =
+    [
+        (ArpeggioRhythm.Steady, new ByConvention(1, 0.7, 0.4)),
+        (ArpeggioRhythm.Run, new ByConvention(0.25, 0.2, 0.3)),
+        (ArpeggioRhythm.Split, new ByConvention(0, 0.1, 0.3))
+    ];
+
+    /// <summary>Whether a pattern strikes each of the chord's notes once a pass, up or down it, so that a pass of it rings unblurred.</summary>
+    public static bool Sweeps(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpTwoOctaves;
+
+    /// <summary>
+    ///     A chords part's vocabulary of a song, the figures it breaks its chords in, in the order drawn: as many patterns
+    ///     as it draws, each among those left, by the song's chords facet, among a genre's pool of the part's where it names
+    ///     one, the patterns that break the chord weighed among themselves, so that a pool that breaks it at no end of its
+    ///     own still has one for a calm section's guitar, as its nearer end plays it (<see cref="ByConvention.Filled{T}" />);
+    ///     none where the pool names no pattern that breaks it; and each pattern's rhythm, from a sequence of its own, drawn
+    ///     for every pattern alike and kept where it sweeps on an instrument that rings (<see cref="Rhythms" />).
+    /// </summary>
+    /// <param name="rhythms">The sequence the figures' rhythms are drawn from.</param>
+    /// <param name="program">The instrument the part plays, whose ringing a run and a split need.</param>
+    public static ImmutableArray<ArpeggioFigure> DrawVocabulary(IGenerationContext context, IGenerationContext rhythms, double unconventionality, Genre genre, TrackRole role, int program)
     {
         var count = context.Pick(ByConvention.Weigh(VocabularySizes, unconventionality));
         var pool = PoolOf(genre, role);
@@ -231,29 +277,35 @@ internal static class Arpeggios
         if (broken.Length == 0)
             return [];
         var weights = ByConvention.Weigh(broken, unconventionality, pool);
-        return context.Favourites(count, weights.Select(x => x.Value), left => [..weights.Where(x => left.Contains(x.Value))]);
+        var patterns = context.Favourites(count, weights.Select(x => x.Value), left => [..weights.Where(x => left.Contains(x.Value))]);
+        return [..patterns.Select(pattern => rhythms.Pick(ByConvention.Weigh(Rhythms, unconventionality)) is var rhythm && Sweeps(pattern) && InstrumentTraits.Rings(program)
+            ? new ArpeggioFigure(pattern, rhythm)
+            : new ArpeggioFigure(pattern, ArpeggioRhythm.Steady))];
     }
 
     /// <summary>
-    ///     A section's pattern of a part, by the chords facet of its unconventionality: broken as often as the patterns that
+    ///     A section's figure of a part, by the chords facet of its unconventionality: broken as often as the patterns that
     ///     break the chord weigh against the whole chord's there, among a genre's pool of the part's where it names one, so
-    ///     that the song's few patterns break it as often as all of them would; in one of its vocabulary's, by their weights
-    ///     there, its first where none weighs.
+    ///     that the song's few patterns break it as often as all of them would; in one of its vocabulary's, by their
+    ///     patterns' weights there, its first where none weighs.
     /// </summary>
-    public static ArpeggioPattern Draw(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioPattern> vocabulary)
+    public static ArpeggioFigure Draw(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioFigure> vocabulary)
     {
         var weights = Weights(unconventionality, genre, role);
         var breaks = weights.Where(x => x.Value != ArpeggioPattern.None).Sum(x => x.Weight) / weights.Sum(x => x.Weight);
-        return context.TestProbability(breaks) ? DrawBroken(context, unconventionality, genre, role, vocabulary) : ArpeggioPattern.None;
+        return context.TestProbability(breaks) ? DrawBroken(context, unconventionality, genre, role, vocabulary) : ArpeggioFigure.Whole;
     }
 
-    /// <summary>A pattern of a part's vocabulary that breaks the chord, by their weights at a section's facet, its first where none weighs; the whole chord where it has none, as the genre keeps its chords whole.</summary>
-    public static ArpeggioPattern DrawBroken(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioPattern> vocabulary)
+    /// <summary>A figure of a part's vocabulary that breaks the chord, by their patterns' weights at a section's facet, its first where none weighs; the whole chord where it has none, as the genre keeps its chords whole.</summary>
+    public static ArpeggioFigure DrawBroken(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioFigure> vocabulary)
     {
         if (vocabulary.IsEmpty)
-            return ArpeggioPattern.None;
-        var weights = Weights(unconventionality, genre, role).Where(x => vocabulary.Contains(x.Value)).ToImmutableArray();
-        return weights.IsEmpty ? vocabulary[0] : context.Pick(weights);
+            return ArpeggioFigure.Whole;
+        var weights = Weights(unconventionality, genre, role).Where(x => vocabulary.Any(f => f.Pattern == x.Value)).ToImmutableArray();
+        if (weights.IsEmpty)
+            return vocabulary[0];
+        var pattern = context.Pick(weights);
+        return vocabulary.First(x => x.Pattern == pattern);
     }
 
     /// <summary>How many notes a pattern plays before it comes round again, over a chord of the notes given.</summary>
@@ -268,9 +320,17 @@ internal static class Arpeggios
         _ => Math.Max(2, 2 * (notes - 1))
     };
 
-    /// <summary>The notes a broken chord cycles through, its chord's and the colour its part lays on it.</summary>
-    public static int NotesOf(StateMap note) =>
-        Realizer.ChordTargets(note).Count() + ((ChordColour)note.GetStateValue(CompositionStateKinds.Colour) == ChordColour.None ? 0 : 1);
+    /// <summary>
+    ///     The notes a broken chord cycles through, as the realizer voices it: an open chord's root and fifth, or its chord's
+    ///     steps and the colour its part lays on it, its tones the chord's notes leave out.
+    /// </summary>
+    public static int NotesOf(StateMap note)
+    {
+        if (note.GetStateValue(CompositionStateKinds.OpenChords) > 0)
+            return 2;
+        var (chord, steps, classes) = Realizer.GetChordNotes(note);
+        return steps.Distinct().Count() + TonesOf(note, chord.Root, (ChordColour)note.GetStateValue(CompositionStateKinds.Colour)).Select(x => x.Mod(12)).Distinct().Count(x => !classes.Contains(x));
+    }
 
     /// <summary>
     ///     Whether a pattern runs over the chord's notes, as an arpeggiator does, and so may run on into a chord too short

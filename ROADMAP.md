@@ -546,6 +546,18 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   of theirs and the next chord's 41-47% against 48-61%, whole ones' 57-66% (`ArpeggioPhaseTest.Report`); an anchored
   pattern's short chords their lowest first 89%. The measure reads the next chord's voicing too, which whole chords'
   65% shows; a measure by the pattern's own rung, once the steps are state (step 6), would read it exactly.
+- **The rhythm kinds, built on 11 November 2026** (`ArpeggioRhythm`, `ArpeggioFigure`, `BrokenPulse`): a figure a
+  pattern and a rhythm, steady (its own or a steady pulse), a run (its pattern once from each chord's start, its pulse
+  one whose last note falls past the chord's middle, drawn by energy) or a split (its first half on the chord's first
+  pulses, the rest on its last), the two let ring as each chord note sounds once; drawn by the song's chords facet,
+  1-0.7-0.4, 0.25-0.2-0.3 and 0-0.1-0.3, from a stream of their own, where the pattern sweeps (up, down, two octaves)
+  on an instrument that rings; a bar of a chord whose pass ended before it silent, ringing on; a note of a pass its
+  voicing has no note left for left out after the notes (0.0% of 1795 in 64 ballads, `Arpeggios.NotesOf` counting
+  the notes as the realizer voices them, an open chord's two, a held colour's tones the chord lacks). 521 chords run
+  or split in 64 ballads; runs ending past their chord's middle 69%, a chord twice the section's usual length's run
+  ending before it; their notes sounding to the change 100% (`ArpeggioRhythmTest`). Left: a run's ringing capped at
+  a bar (`Articulations.LetRing`), so that a chord of two bars or more falls silent after its first; a genre's pool of
+  the rhythms, none named yet, every genre the songs' weights.
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as
   a soloist's favourites are (`Generators.Favourites`); a section breaks its chords as often as the patterns that
@@ -564,18 +576,11 @@ written again:
 
 0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
    (1-5-10) would not, before more patterns are added.
-4. **The rhythm kinds:** the steady pulse, today's `BrokenPulse`, a run then let ring, notes at the start and the
-   end. Reports: runs reaching their top rung, and notes ringing to the change. Built before them on 11 November 2026:
-   a broken chord's notes let ring wherever a chord strikes each of its notes once, on a clean instrument, whatever
-   the part chose and however fast, as well as where the part lets them ring in 8ths or slower; 9% of the broken
-   notes on instruments that ring, those sounding over the next 72% against 69% (`LetRingTest.Report`, 256 songs).
 5. **Colours for the songs:** drawn into the vocabulary by convention, the safe tensions first, the ninth and the
    major seventh; the songs' weights now 0 at both ends.
 6. **The representation and a contour generator**, one step, as the lists earn their keep only once a generator fills
    them: the patterns as lists of rung sets over the ladder, the montuno, the thumb and the roll as cells, each note's
-   step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter gone and
-   `Arpeggios.NotesOf` with it, which counts a chord's notes before its voicing, an open chord's two and a held
-   colour's two more miscounted, as the broken pulse still reads it; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
+   step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter gone; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
    below or above, filling the vocabulary at the wild end, where its few figures heard again make even an order of no
    pattern the song's own. Its sequences and strides, a shredder's, left out.
 

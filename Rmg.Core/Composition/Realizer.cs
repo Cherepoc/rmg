@@ -250,13 +250,14 @@ internal static class Realizer
         // into, the pattern is another or its section's pattern starts again, so that a section played again plays as it did;
         // but a run's carried on into a chord too short to hold it, so that fast chords share a long run, the next playing on
         // where the one before left it, as an arpeggiator runs on through the changes, and a pattern anchored on the chord's
-        // bass, an Alberti's, sounds it under every chord (Arpeggios.Runs)
+        // bass, an Alberti's, sounds it under every chord (Arpeggios.Runs), as a run's or a split's pass begins under each
         bool SameChord(int i) => UntilChange(changes, items[i - 1].Position) > items[i].Position - items[i - 1].Position + 1e-9;
         bool CarriesOn(int i, int broken)
         {
             var state = items[i].Value.Value;
             var pattern = (ArpeggioPattern)state.GetStateValue(CompositionStateKinds.Arpeggio).Value;
-            if (!Arpeggios.Runs(pattern) || (ArpeggioPattern)items[i - 1].Value.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value != pattern
+            if (!Arpeggios.Runs(pattern) || state.GetStateValue(CompositionStateKinds.ArpeggioPass) != 0
+                || (ArpeggioPattern)items[i - 1].Value.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value != pattern
                 || placeOf(items[i].Position).PatternBeat < placeOf(items[i - 1].Position).PatternBeat - 1e-9)
                 return false;
             // the part's notes under the chord, from this one to the next change

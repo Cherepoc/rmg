@@ -41,8 +41,8 @@ internal sealed class SectionGenerator
     private readonly double _songRegisterFreedomShift;
     private readonly bool _departs;
 
-    // each part that plays the chords the patterns it breaks them in through the song, by its track
-    private readonly ImmutableDictionary<int, ImmutableArray<ArpeggioPattern>> _arpeggios;
+    // each part that plays the chords the figures it breaks them in through the song, by its track
+    private readonly ImmutableDictionary<int, ImmutableArray<ArpeggioFigure>> _arpeggios;
 
     // the drum half of making a section
     private readonly SectionDrumGenerator _drums;
@@ -51,7 +51,7 @@ internal sealed class SectionGenerator
     /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its id.</param>
     /// <param name="songPercussion">How far the song leans to sections of percussion only (<see cref="PercussionSections" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</param>
-    /// <param name="arpeggios">Each part that plays the chords the patterns it breaks them in through the song, by its track (<see cref="Arpeggios.DrawVocabulary" />).</param>
+    /// <param name="arpeggios">Each part that plays the chords the figures it breaks them in through the song, by its track (<see cref="Arpeggios.DrawVocabulary" />).</param>
     public SectionGenerator(
         IGenerationContext context,
         ulong seed,
@@ -66,7 +66,7 @@ internal sealed class SectionGenerator
         ImmutableHashSet<TrackRole> absent,
         DrumJob drumJob,
         bool departs,
-        ImmutableDictionary<int, ImmutableArray<ArpeggioPattern>> arpeggios,
+        ImmutableDictionary<int, ImmutableArray<ArpeggioFigure>> arpeggios,
         Genre genre
     )
     {
@@ -875,17 +875,24 @@ internal sealed class SectionGenerator
         if (_tracks.Definitions[trackNumber].Role.PlaysChords())
         {
             var stream = _tracks.Definitions[trackNumber].Role == TrackRole.Chords ? SectionStream.Arpeggio : SectionStream.RhythmArpeggio;
-            var arpeggio = Arpeggios.Draw(Stream(sectionId, stream), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
-            // a calm section's guitar breaking them, 8ths or slower, in a pattern of the song's where the section's drew none,
+            var figure = Arpeggios.Draw(Stream(sectionId, stream), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
+            // a calm section's guitar breaking them, 8ths or slower, in a figure of the song's where the section's drew none,
             // as its genre allows
             if (form.Breaker == trackNumber)
             {
-                if (arpeggio == ArpeggioPattern.None)
-                    arpeggio = Arpeggios.DrawBroken(Stream(sectionId, SectionStream.CalmArpeggio, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
+                if (figure.Pattern == ArpeggioPattern.None)
+                    figure = Arpeggios.DrawBroken(Stream(sectionId, SectionStream.CalmArpeggio, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
                 sectionTrackLayer.Add(CompositionStateKinds.ShortestNote, SectionForm.CalmShortest);
             }
+            var arpeggio = figure.Pattern;
             StateTrace.RecordSection(TracePoints.Arpeggio, trackNumber, sectionId, $"{arpeggio}", arpeggio);
             sectionTrackLayer.Add(CompositionStateKinds.Arpeggio, new LayerValue<int>(StateDepths.Section, (int)arpeggio));
+            // and how its notes fall under each chord, a run's or a split's where its figure's is
+            if (figure.Rhythm != ArpeggioRhythm.Steady)
+            {
+                StateTrace.RecordSection(TracePoints.ArpeggioRhythm, trackNumber, sectionId, $"{figure.Rhythm}", figure.Rhythm);
+                sectionTrackLayer.Add(CompositionStateKinds.ArpeggioRhythm, new LayerValue<int>(StateDepths.Section, (int)figure.Rhythm));
+            }
             // and, broken in no pattern's order, the seed of its order, from a sequence of its own
             if (arpeggio == ArpeggioPattern.Random)
                 sectionTrackLayer.Add(CompositionStateKinds.ArpeggioOrder, (long)Stream(sectionId, SectionStream.ArpeggioOrder, trackNumber).GenerateSeed());

@@ -266,11 +266,12 @@ internal sealed record SongDecisions(
         // own, from a sequence of its own
         var departs = Stream(SongStream.TimeChanges).TestProbability(Groove.DepartChance.At(songUnconventionality[Facet.Groove], genre.Chance(GenreChoices.TimeChanges, "songs")));
         StateTrace.RecordSong(TracePoints.TimeChanges, $"{departs}", departs);
-        // each part that plays the chords the few patterns it breaks them in through the song, from a sequence of its own, by the
+        // each part that plays the chords the few figures it breaks them in through the song, from a sequence of its own, by the
         // chords facet
         var arpeggios = tracks.Definitions.Where(x => x.Value.Role.PlaysChords()).ToImmutableDictionary(x => x.Key, x =>
         {
-            var vocabulary = Arpeggios.DrawVocabulary(SongGenerator.CreateStream(seed, SongStream.ArpeggioVocabulary, x.Key), songUnconventionality[Facet.Chords], genre, x.Value.Role.Source());
+            var vocabulary = Arpeggios.DrawVocabulary(SongGenerator.CreateStream(seed, SongStream.ArpeggioVocabulary, x.Key), SongGenerator.CreateStream(seed, SongStream.ArpeggioRhythm, x.Key),
+                songUnconventionality[Facet.Chords], genre, x.Value.Role.Source(), ((PitchInstrumentTrack)x.Value).InstrumentCode);
             StateTrace.Record(TracePoints.ArpeggioVocabulary, x.Key, 0, 0, StateMap.Default, 0, string.Join(", ", vocabulary), vocabulary);
             return vocabulary;
         });
