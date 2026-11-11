@@ -450,12 +450,15 @@ bends and vibrato.
   only where their next note came before the next step, so a fifth of the steps sounded nothing; struck now in the shape
   its bar plays the held chord in. Quarters the chords strike 77.6% to 87.5% (the rest where they rest a bar or more),
   sounding 73.1% of the lined time from 65.5%, 68.5% unlined (`InnerLineReportTest.Heard`); 7 of 256 songs changed.
-- **The melody's hook** (measured; its rhythm kept, its shape over another chord the owner's to decide): a hooked
-  chorus's repeated bars keep their first bar's rhythm 100% over the same chord and 87% over another, but where a phrase
-  ends or rests at its half, which hold their last note by design (`RiffHookReportTest.Melody`; with those bars, 60-62%).
-  Over another chord the contour stays 37% and the pitches 53%, a note a semitone from the new chord placed afresh
-  (`LinePattern.FitsHook`) rather than moved: the hook sung over the next chord by the scale's steps, as a sequence moves
-  (`MelodySequence`), would keep its shape, a design question for listening.
+- **The melody's hook moved along the scale** (the owner's choice of 11 November 2026; postponed, three attempts not
+  moving the measure): a hooked chorus's repeats keep their first bar's rhythm (100% over the same chord, 87% over
+  another, away from a phrase's end and its half) but over another chord its contour 37% and its pitches 53%
+  (`RiffHookReportTest.Melody`). Tried: `LinePattern.Hook` singing each first-bar note's scale steps above the new root
+  (`LinePlacement.GetScaleStep`), its bar in one octave, a genre option `hook.moves`; with `FitsHook`'s semitone rule,
+  without it, its octave by each pair of roots: the contour over another chord 37% to 39% at most, and over the same
+  chord 57% to 30%. Even unchanged, a repeat over the same chord keeping 87% of its pitches keeps its contour 57%: what
+  the hook sets is not what the realized line plays, a later step (the approaches into a chord, the landings, the
+  realizer's octaves of a placed line) reshaping it. To trace which first, then move the hook where its notes are final.
 - **The counter-melody's register** (measured, the owner's "keep it under"; postponed, two attempts not paying): "under
   the melody" 77.5-84.4% of the time both sound, over it 11.6-17.3% (`CounterMelodyReportTest`), at velocity 0.32-0.34
   against the melody's 0.51-0.55. Its range moved down by octaves to an octave under the melody's middle
@@ -469,14 +472,18 @@ bends and vibrato.
 - **Measured** (11 November, each a report, 128 or 256 songs at offsets 0 and a million):
   - *Line chords* heard as meant (`LineChordsReportTest`): on a melody whose instrument plays chords, 86% of the
     downbeats it strikes in a stacking section double stops, 12% not stacking; 10% of its bars strike nothing on the bar line.
-  - *An alternating bass* mostly not heard (`AlternatingBassReportTest`): a chord of one bar in an alternating section
-    has both its root and its fifth on the meter's beats (1 and 3) 13.7% of the time, 8.3% not alternating, its bass
-    striking 1.4 notes of rank 0 a chord, seldom the third beat; a chord of two bars 50%, of half a bar none, by design.
-    The cycle drawn apart from the rhythm it is played in, as the broken chord was: the bass's rhythm in an alternating
-    section to strike the meter's beats, the next fix.
-  - *The echo* masked at a quarter (`EchoReportTest`): an echo a quarter after its note falls in a gap of its own part
-    45-52% of the time, at a dotted 8th 90-97%, at an 8th 62% (Reggae's and Dub's songs): its delay drawn apart from
-    the part's rhythm; leaning it to the delays that fall in the part's gaps, a decision for listening.
+  - *An alternating bass* (built 11 November): a section's bass alternating leans by `AlternatingOnHalvesOdds` (16) to
+    a figure of strong beats (`Figure.Strong`, the boom on 1 and 3 or 6/8's 1 and 4) in a bar of two even groups where
+    its genre's pool has one, the figure's notes on the meter's groups struck strong; and its cycle starts at the step
+    its line landed the chord on, a fifth's landing going on to the root, a boogie from its root. Root and fifth on the
+    meter's beats, one-bar chords Country 15% to 38%, Bluegrass 18% to 44%, Folk 16% to 53%, Celtic 21% to 50%, two-bar
+    Country 55% to 87% (`AlternatingBassReportTest.Presets`); by turns on 97% of the strong notes after a chord's first,
+    13-20% not alternating (`AlternatingBassTest`). Left: 3/4's one strong beat a bar, alternating across bars; Bossa
+    nova's own bass figure, which the lean leaves.
+  - *The echo* (built 11 November, `cdcdd3c5`): its delay leaned by the share of its part's echoes falling in its own
+    gaps (`Expression.InGaps`, `EchoGapOdds` 16), its notes swung as they sound, a twin as its riff, the cascade as it
+    was: clear of the part's own notes Reggae 72.1% to 86.4%, Dub 69.5% to 81.8% (`EchoReportTest`), Dub's own lean to
+    the quarter kept.
   - *A soloist's landing* modest (`SoloLandingReportTest`): a chord tone struck on a change 36% with it, 29% without,
     landings drawn only for a run's note falling on the change.
   - *A call and response's answer* (`CallAndResponseReportTest`): sounding 80% of its half, at 0.30-0.34 against the
