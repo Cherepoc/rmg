@@ -558,6 +558,13 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   ending before it; their notes sounding to the change 100% (`ArpeggioRhythmTest`). Left: a run's ringing capped at
   a bar (`Articulations.LetRing`), so that a chord of two bars or more falls silent after its first; a genre's pool of
   the rhythms, none named yet, every genre the songs' weights.
+- **Colours for the songs, built on 11 November 2026** (`ChordColour.AddedNinth`): the songs' own colour an added
+  ninth, the chord scale's second where it is a whole tone over the root, so that it never leaves the chord's scale nor
+  rubs against the root, by the chords facet 0-0.15-0.4; every figure's colour drawn with it into the vocabulary from a
+  stream of its own, a part laying the same colour wherever it plays the figure, held tones dropped where a calm section
+  turns it to an instrument that does not ring. A ninth on 4-15% of the figures, plain to wild (`ArpeggioVocabularyTest.Report`).
+  The fixed ninth and major seventh kept the genres', as a major seventh over a dominant chord rubs its seventh and
+  metal's dissonances are meant.
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as
   a soloist's favourites are (`Generators.Favourites`); a section breaks its chords as often as the patterns that
@@ -576,8 +583,6 @@ written again:
 
 0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
    (1-5-10) would not, before more patterns are added.
-5. **Colours for the songs:** drawn into the vocabulary by convention, the safe tensions first, the ninth and the
-   major seventh; the songs' weights now 0 at both ends.
 6. **The representation and a contour generator**, one step, as the lists earn their keep only once a generator fills
    them: the patterns as lists of rung sets over the ladder, the montuno, the thumb and the roll as cells, each note's
    step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter gone; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal

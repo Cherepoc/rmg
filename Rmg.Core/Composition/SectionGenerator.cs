@@ -896,9 +896,8 @@ internal sealed class SectionGenerator
             // and, broken in no pattern's order, the seed of its order, from a sequence of its own
             if (arpeggio == ArpeggioPattern.Random)
                 sectionTrackLayer.Add(CompositionStateKinds.ArpeggioOrder, (long)Stream(sectionId, SectionStream.ArpeggioOrder, trackNumber).GenerateSeed());
-            // and the colour it lays on its broken chord, from a sequence of its own, by the instrument it plays here
-            var colour = Arpeggios.DrawColour(Stream(sectionId, SectionStream.Colour, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre,
-                calm ?? ((PitchInstrumentTrack)_tracks.Definitions[trackNumber]).InstrumentCode);
+            // and the colour its figure lays on its broken chord, held tones only on the instrument it plays here where that rings
+            var colour = figure.Colour is ChordColour.Held or ChordColour.HeldDark && calm is { } program && !InstrumentTraits.Rings(program) ? ChordColour.None : figure.Colour;
             if (arpeggio != ArpeggioPattern.None && colour != ChordColour.None)
                 sectionTrackLayer.Add(CompositionStateKinds.Colour, (int)colour);
         }
@@ -1275,7 +1274,6 @@ internal enum SectionStream
     OctaveBass = 40,
     ChordOwnScales = 41,
     Vamp = 42,
-    Colour = 43,
     HeldHome = 44,
     Breakdown = 45,
     AlternatingBass = 46,

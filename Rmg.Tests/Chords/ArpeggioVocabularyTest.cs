@@ -56,6 +56,12 @@ public sealed class ArpeggioVocabularyTest
                               $"{breaking.Length} parts breaking two sections or more, {distinct.DefaultIfEmpty().Average():F2} patterns each, most {distinct.DefaultIfEmpty().Max()}");
         }
 
+        // and the figures' colours, the songs' added ninth, by the song's chords facet
+        var figures = TestCorpus.Measure(256, song => song.Trace.Where(x => x.Point == TracePoints.ArpeggioVocabulary)
+            .SelectMany(x => (System.Collections.Immutable.ImmutableArray<ArpeggioFigure>)x.Value!).Select(x => (x.Colour, Chords: song.Unconventionality[Facet.Chords])).ToArray());
+        foreach (var band in figures.SelectMany(x => x).GroupBy(x => Math.Clamp((int)(x.Chords * 4), 0, 3)).OrderBy(x => x.Key))
+            Console.WriteLine($"  chords {band.Key}/4: {band.Count()} figures, an added ninth {band.Count(x => x.Colour == ChordColour.AddedNinth) / (double)band.Count():P0}");
+
         var together = parts.SelectMany(x => x.Together).ToArray();
         Console.WriteLine($"  sections with two parts broken: {together.Sum(x => x.Both) / (double)together.Length:P1} of {together.Length}");
         await Task.CompletedTask;

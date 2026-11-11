@@ -73,7 +73,14 @@ public enum ChordColour
     Held,
 
     /// <summary>The key's fifth and sixth held over every chord, or its first and second where they are a semitone apart: menacing, their rub against the tonic or its fifth.</summary>
-    HeldDark
+    HeldDark,
+
+    /// <summary>
+    ///     The chord's own scale's second over its root, where it is a whole tone above it, an added ninth that never leaves
+    ///     the chord's scale nor rubs a semitone against its root: the songs' own colour, as a pianist's or a guitarist's
+    ///     broken chord adds its ninth.
+    /// </summary>
+    AddedNinth
 }
 
 /// <summary>How a broken chord's notes fall under it.</summary>
@@ -89,13 +96,13 @@ public enum ArpeggioRhythm
     Split
 }
 
-/// <summary>A figure a part breaks its chords in, its pattern and its rhythm.</summary>
-public readonly record struct ArpeggioFigure(ArpeggioPattern Pattern, ArpeggioRhythm Rhythm)
+/// <summary>A figure a part breaks its chords in, its pattern, its rhythm and the colour it lays on them.</summary>
+public readonly record struct ArpeggioFigure(ArpeggioPattern Pattern, ArpeggioRhythm Rhythm, ChordColour Colour)
 {
     /// <summary>The whole chord, struck at once.</summary>
-    public static ArpeggioFigure Whole { get; } = new(ArpeggioPattern.None, ArpeggioRhythm.Steady);
+    public static ArpeggioFigure Whole { get; } = new(ArpeggioPattern.None, ArpeggioRhythm.Steady, ChordColour.None);
 
-    public override string ToString() => Rhythm == ArpeggioRhythm.Steady ? $"{Pattern}" : $"{Pattern} {Rhythm}";
+    public override string ToString() => string.Join(" ", new[] { $"{Pattern}", Rhythm == ArpeggioRhythm.Steady ? "" : $"{Rhythm}", Colour == ChordColour.None ? "" : $"{Colour}" }.Where(x => x != ""));
 }
 
 /// <summary>
@@ -124,10 +131,11 @@ internal static class Arpeggios
         (ArpeggioPattern.Roll, new ByConvention(0, 0, 0))
     ];
 
-    /// <summary>The colours a part breaking its chord lays on it, a genre's, which the songs never lay.</summary>
+    /// <summary>The colours a part breaking its chord lays on it: the songs' an added ninth, by the chords facet, never at the plain end; the others a genre's, which the songs never lay.</summary>
     public static ImmutableArray<(ChordColour Colour, ByConvention Weight)> Colours { get; } =
     [
         (ChordColour.None, new ByConvention(1, 1, 1)),
+        (ChordColour.AddedNinth, new ByConvention(0, 0.15, 0.4)),
         (ChordColour.Ninth, new ByConvention(0, 0, 0)),
         (ChordColour.MajorSeventh, new ByConvention(0, 0, 0)),
         (ChordColour.FlatSecond, new ByConvention(0, 0, 0)),
@@ -148,6 +156,7 @@ internal static class Arpeggios
         ChordColour.FlatSecond => "A flat second",
         ChordColour.SharpFourth => "A sharp fourth",
         ChordColour.Held => "Held tones, sweet",
+        ChordColour.AddedNinth => "An added ninth, the chord's own",
         _ => "Held tones, dark"
     };
 
@@ -162,8 +171,8 @@ internal static class Arpeggios
     };
 
     /// <summary>
-    ///     A section's colour of a part breaking its chord, by the chords facet, among a genre's pool where it names one; its
-    ///     held tones only on a clean instrument whose notes die away, where seconds ring as a colour, not as mud.
+    ///     A figure's colour of a part breaking its chord, by the song's chords facet, among a genre's pool where it names one;
+    ///     its held tones only on a clean instrument whose notes die away, where seconds ring as a colour, not as mud.
     /// </summary>
     public static ChordColour DrawColour(IGenerationContext context, double unconventionality, Genre genre, int program)
     {
@@ -188,13 +197,16 @@ internal static class Arpeggios
     }
 
     /// <summary>
-    ///     A colour's tones, in any octave: a tone over the chord's root, or the key's steps held, each but one the chord's own
-    ///     scale moves, which it leaves out rather than bend.
+    ///     A colour's tones, in any octave: a tone over the chord's root, an added ninth's the chord's own second, or the key's
+    ///     steps held, each but one the chord's own scale moves, which it leaves out rather than bend.
     /// </summary>
     private static IEnumerable<int> TonesOf(StateMap state, int root, ChordColour colour)
     {
         if (colour == ChordColour.None)
             return [];
+        // an added ninth the chord scale's second, where it is a whole tone over the root
+        if (colour == ChordColour.AddedNinth)
+            return Realizer.GetChord(state).Chord is var chord && (chord.GetPitch(1) - chord.Root).Mod(12) == 2 ? [root + 2] : [];
         if (!Holds(colour))
             return [root + SemitonesOf(colour)];
         var (chordScale, _, _) = Realizer.GetChord(state);
@@ -265,11 +277,14 @@ internal static class Arpeggios
     ///     one, the patterns that break the chord weighed among themselves, so that a pool that breaks it at no end of its
     ///     own still has one for a calm section's guitar, as its nearer end plays it (<see cref="ByConvention.Filled{T}" />);
     ///     none where the pool names no pattern that breaks it; and each pattern's rhythm, from a sequence of its own, drawn
-    ///     for every pattern alike and kept where it sweeps on an instrument that rings (<see cref="Rhythms" />).
+    ///     for every pattern alike and kept where it sweeps on an instrument that rings (<see cref="Rhythms" />), and its
+    ///     colour, from another, so that a part lays the same colour wherever it plays the figure.
     /// </summary>
     /// <param name="rhythms">The sequence the figures' rhythms are drawn from.</param>
-    /// <param name="program">The instrument the part plays, whose ringing a run and a split need.</param>
-    public static ImmutableArray<ArpeggioFigure> DrawVocabulary(IGenerationContext context, IGenerationContext rhythms, double unconventionality, Genre genre, TrackRole role, int program)
+    /// <param name="colours">The sequence the figures' colours are drawn from, one for every pattern (<see cref="DrawColour" />).</param>
+    /// <param name="program">The instrument the part plays, whose ringing a run, a split and held tones need.</param>
+    public static ImmutableArray<ArpeggioFigure> DrawVocabulary(IGenerationContext context, IGenerationContext rhythms, IGenerationContext colours, double unconventionality, Genre genre, TrackRole role,
+        int program)
     {
         var count = context.Pick(ByConvention.Weigh(VocabularySizes, unconventionality));
         var pool = PoolOf(genre, role);
@@ -278,9 +293,9 @@ internal static class Arpeggios
             return [];
         var weights = ByConvention.Weigh(broken, unconventionality, pool);
         var patterns = context.Favourites(count, weights.Select(x => x.Value), left => [..weights.Where(x => left.Contains(x.Value))]);
-        return [..patterns.Select(pattern => rhythms.Pick(ByConvention.Weigh(Rhythms, unconventionality)) is var rhythm && Sweeps(pattern) && InstrumentTraits.Rings(program)
-            ? new ArpeggioFigure(pattern, rhythm)
-            : new ArpeggioFigure(pattern, ArpeggioRhythm.Steady))];
+        return [..patterns.Select(pattern => new ArpeggioFigure(pattern,
+            rhythms.Pick(ByConvention.Weigh(Rhythms, unconventionality)) is var rhythm && Sweeps(pattern) && InstrumentTraits.Rings(program) ? rhythm : ArpeggioRhythm.Steady,
+            DrawColour(colours, unconventionality, genre, program)))];
     }
 
     /// <summary>

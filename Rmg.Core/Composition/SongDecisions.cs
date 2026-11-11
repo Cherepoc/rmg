@@ -271,6 +271,7 @@ internal sealed record SongDecisions(
         var arpeggios = tracks.Definitions.Where(x => x.Value.Role.PlaysChords()).ToImmutableDictionary(x => x.Key, x =>
         {
             var vocabulary = Arpeggios.DrawVocabulary(SongGenerator.CreateStream(seed, SongStream.ArpeggioVocabulary, x.Key), SongGenerator.CreateStream(seed, SongStream.ArpeggioRhythm, x.Key),
+                SongGenerator.CreateStream(seed, SongStream.ArpeggioColour, x.Key),
                 songUnconventionality[Facet.Chords], genre, x.Value.Role.Source(), ((PitchInstrumentTrack)x.Value).InstrumentCode);
             StateTrace.Record(TracePoints.ArpeggioVocabulary, x.Key, 0, 0, StateMap.Default, 0, string.Join(", ", vocabulary), vocabulary);
             return vocabulary;

@@ -374,14 +374,6 @@
         ]
       },
       {
-        "seed": "5",
-        "at": 18.1,
-        "from": 15.8,
-        "listen": [
-          "Rhythm part (Electric Piano 1)"
-        ]
-      },
-      {
         "seed": "9",
         "at": 9.3,
         "from": 7,
@@ -408,6 +400,16 @@
         "listen": [
           "Chords (Electric Guitar (clean))",
           "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 7.2,
+        "from": 5.4,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Melody (Lead 1 (square))",
+          "Kick"
         ]
       }
     ]
