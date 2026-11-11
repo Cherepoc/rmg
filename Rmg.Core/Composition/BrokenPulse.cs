@@ -14,7 +14,8 @@ namespace Rmg.Core.Composition;
 ///     nor than the part's shortest note, as a calm section's guitar keeps to 8ths, leaned to the faster by its energy; where
 ///     none holds it whole, the densest such, so that a shorter chord, a passing one or a turnaround's, plays on in the
 ///     pulse rather than speeding up. Its own rhythm stays where it shows the pattern already, as a synth's 16ths do,
-///     and where it plays a figure or off the 16ths, a triplet feel's; a three-finger roll keeps its own 8ths. Each note of
+///     and where it plays a figure, off the 16ths or in a feel other than straight, a triplet feel's, its notes on the
+///     16ths or not; a three-finger roll keeps its own 8ths. Each note of
 ///     the pulse is struck as the part's own note at or before it, in the bars the part plays, from its first note there,
 ///     a held one, a cadence's or an ending's, held as it was and nothing laid after it. Where its figure runs or splits
 ///     (<see cref="ArpeggioRhythm" />), the pattern once under each chord whatever its own rhythm, a run from the chord's
@@ -78,7 +79,10 @@ internal static class BrokenPulse
                 var own = notes.Where(x => Span.Within(x.Position, span.Start, span.End)).ToArray();
                 var broken = own.Where(x => Broken(x.Value)).ToArray();
                 var chordsFigure = role == TrackRole.Chords && draft.Figures.GetValueOrDefault(id)?.ContainsKey(FigurePlayer.Chords) == true;
-                if (broken.Length == 0 || chordsFigure || draft.Polymeters.Contains(id) || own.Any(x => !(x.Position * 4).IsEqualToByEpsilon(Math.Round(x.Position * 4))))
+                // a section in a feel other than straight, triplets or another tuplet's, keeps its part's rhythm, though its notes
+                // fall on the 16ths, as a held chord's do, so that no straight pulse runs against its groove
+                if (broken.Length == 0 || chordsFigure || draft.Polymeters.Contains(id) || song.SectionOf(id).Feel != Feels.Straight
+                    || own.Any(x => !(x.Position * 4).IsEqualToByEpsilon(Math.Round(x.Position * 4))))
                     continue;
 
                 var chord = ChordLength(changes, span);

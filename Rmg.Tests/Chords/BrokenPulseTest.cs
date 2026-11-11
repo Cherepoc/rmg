@@ -75,6 +75,45 @@ public class BrokenPulseTest
         await Task.CompletedTask;
     }
 
+    /// <summary>
+    ///     A rule: no pulse is laid in a section in a feel other than straight, triplets or another tuplet's, so that no
+    ///     straight pulse runs against its groove, its part's notes on the 16ths or not (as Lyrical's seed JhHF1774D6a's
+    ///     piano once laid 16ths over its first section's triplets).
+    /// </summary>
+    [Test]
+    public async Task NoPulse_RunsAgainstItsPartsFeel()
+    {
+        var (sections, felt) = (0, 0);
+        // the corpus's, Lyrical's and the song heard
+        var heard = Rmg.Core.Base62.ToSeed("JhHF1774D6a")!.Value;
+        CorpusSong Heard()
+        {
+            using var trace = StateTrace.Start(explains: false);
+            var made = SongGenerator.GenerateSong(heard, new SongOverrides(Genre: GenrePresets.Genre("lyrical")), new HashSet<string>(), CancellationToken.None);
+            return new CorpusSong(-1, heard, made, [..trace.Entries]);
+        }
+
+        var songs = TestCorpus.Stream(128).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("lyrical"))))).Append(Heard());
+        foreach (var song in songs)
+        {
+            // each section's feel, its own change of the song's or the song's, by the trace
+            var songFeel = (int)song.Trace.First(x => x.Point == TracePoints.Feel && x.Track == StateTrace.SongTrack).Value!;
+            var feels = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace).ToDictionary(x => x.Section, x => (int)x.Value!);
+            var pulsed = song.Trace.Where(x => x.Point == TracePoints.BrokenPulse).Select(x => (x.Track, x.Section)).ToArray();
+            foreach (var (track, section) in pulsed)
+            {
+                var feel = feels.GetValueOrDefault(section, songFeel);
+                await Assert.That(feel).IsEqualTo(Feels.Straight).Because($"seed {song.Seed}, track {track} in section {section}");
+            }
+
+            felt += song.Map.Sections.Select(x => x.SectionId).Distinct().Count(x => feels.GetValueOrDefault(x, songFeel) != Feels.Straight);
+            sections += pulsed.Length;
+        }
+
+        Console.WriteLine($"{felt} sections in a feel other than straight, {sections} given a pulse, none of them");
+        await Assert.That(felt).IsGreaterThan(5);
+    }
+
     /// <summary>A pulse is never faster than a hand plays at its section's tempo, and each of its meter's groups holds it whole.</summary>
     [Test]
     public async Task APulseIsNoFasterThanAHandAndFitsItsMeter()

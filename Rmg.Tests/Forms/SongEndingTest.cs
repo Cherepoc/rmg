@@ -275,6 +275,7 @@ public sealed class SongEndingTest
             false,
             SectionForm.Own,
             0,
+            Feels.Straight,
             DrumJob.Groove,
             null,
             Genre.None

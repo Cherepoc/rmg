@@ -351,6 +351,7 @@ internal sealed class SectionGenerator
             breakdown,
             form,
             timeFeel,
+            feelChange ?? Feels.Of(songStateMap),
             _drumJob,
             looped ? _firstDevices!.Id : null,
             _genre
@@ -1013,6 +1014,7 @@ internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool 
 /// <param name="Breakdown">Whether the section is a heavy band's breakdown (<see cref="Breakdowns" />), which leaves its lines and pad out.</param>
 /// <param name="Form">What its guitars play as, calm or heavy, and the parts it leaves out wherever it plays (<see cref="SectionForm" />).</param>
 /// <param name="TimeFeel">How its drums keep time, 1 in half time, -1 in double time and 0 in the song's (<see cref="Groove.DrawTimeFeel" />).</param>
+/// <param name="Feel">The feel its rhythm plays in, its own change of the song's or the song's (<see cref="Feels" />), a track's bar changing it now and then.</param>
 /// <param name="DrumJob">What the song's drums do, which a part left alone must carry.</param>
 /// <param name="LinesFrom">The section whose riff and bass it plays, the song's first, where it loops; none for its own.</param>
 internal sealed record GeneratedSection(
@@ -1040,6 +1042,7 @@ internal sealed record GeneratedSection(
     bool Breakdown,
     SectionForm Form,
     int TimeFeel,
+    int Feel,
     DrumJob DrumJob,
     int? LinesFrom,
     Genre Genre
