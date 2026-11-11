@@ -25,14 +25,15 @@ step's plan, with the reason, and report the steps as done.
    two things explicitly: **overengineering** (what could be cut, a smaller mechanism, a case that needs no code of
    its own) and **musicality** (how it will sound, what a player would do, what could sound wrong). Name what is
    wrong, risky or guessed, and revise the plan. Repeat until it is doable, or postpone.
-3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the suite
-   (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
+3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the step's own tests.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
    fingerprint (`Rmg.dll --fingerprint`, in `Rmg/bin/Release/<its target>/`); a change in behaviour says in the commit what
-   it changed, in numbers; a new device, how it is heard, what its doc says it does measured in the notes.
+   it changed, in numbers; a new device, how it is heard, what its doc says it does measured in the notes. A share
+   that looks wrong is first checked for the measure's own fault: a match too strict, a value before it is rendered,
+   songs the device cannot apply to.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
-   measure again.
+   measure again; then the suite (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 6. **Commit.** One summary line, no body, no trailers, on master. Do not push or deploy. `./commit-measured.sh
    "message" files...` commits a step, prints the songs it changed and writes its listening questions again into it,
    so that one suite may cover several steps, each committed apart; a deployed round's questions changed are said.
@@ -49,7 +50,7 @@ files to read (`CLAUDE.md` first), the files it may change, "do not commit", and
 - One build or suite at a time, a subagent's or yours: the machine holds one suite (8 GB) and one build, and a build
   swaps the DLLs a running suite loads. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
   did not change.
-- Its "all green" and its facts are claims: build, run the suite and read the diff yourself before committing.
+- Its "all green" and its facts are claims: check them and read the diff yourself.
 - For a step that changes a mechanism, the implementation review is a fresh subagent's (default model), given the
   plan and the diff but not your conclusions, asked to answer "none found" rather than invent.
 
