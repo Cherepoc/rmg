@@ -486,8 +486,9 @@ bends and vibrato.
     the quarter kept.
   - *A soloist's landing* modest (`SoloLandingReportTest`): a chord tone struck on a change 36% with it, 29% without,
     landings drawn only for a run's note falling on the change.
-  - *A call and response's answer* (`CallAndResponseReportTest`): sounding 80% of its half, at 0.30-0.34 against the
-    call's 0.48-0.52; 8-17% of the halves answered late, those nearly silent (0.02-0.07), not traced further.
+  - *A call and response's answer* heard as meant (`CallAndResponseReportTest`): sounding 81% of its half, as rendered
+    0.62 against the call's 0.65; 8% of the halves answered late, at 0.54 (their realized velocities, relative and
+    below 0 where soft, had read as near silence).
 
 ### A broken chord's pulse (the owner's ask of 10 November 2026)
 
