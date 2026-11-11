@@ -28,7 +28,7 @@ FAMILIES = {
         'choices': 'rootMotion progression rootDegree cadenceDegree cadenceRaise sectionHome chordScales ownMode passingChords passingKind planing harmonyDevices '
                    'turnaround vamp reharmonisation keyChanges keyLift sectionKey sectionPedal harmonicRhythm scale chordShape colour arpeggio gateParts '
                    'harmonyInterval strictness darkness',
-        'stages': 'Reharmonisation|Inner lines|Pedal|Line chords',
+        'stages': 'Reharmonisation|Inner lines|Pedal|Line chords|Broken pulse',
     },
     'lines': {
         'choices': 'bass octaveBass alternatingBass bassLanding glide melodyRange lineScale riffScale riff register tuning doubling ornaments tension '

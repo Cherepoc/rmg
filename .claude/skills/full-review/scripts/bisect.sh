@@ -18,10 +18,11 @@ mkdir -p "$R/holdout"
 step="$R/holdout/bisect-step.sh"
 cat > "$step" <<STEP
 #!/bin/bash
-# test.sh's settings, which a step's commit may be older than: 3 GB on all the cores but two, the heap 85% of it
+# test.sh's settings, which a step's commit may be older than: 8 GB on all the cores but four, the heap 85% of it, a
+# build with no compiler or MSBuild server
 export PATH=\$HOME/.dotnet:\$PATH DOTNET_GCHeapHardLimitPercent=0x55 RMG_CORPUS_OFFSET=$offset
-cap() { systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p AllowedCPUs=0-\$(( \$(nproc) - 3 )) -- "\$@"; }
-cap dotnet build Rmg.Tests -c Release --nologo -v quiet > /dev/null 2>&1 || exit 125
+cap() { systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-\$(( \$(nproc) - 5 )) -- "\$@"; }
+cap dotnet build Rmg.Tests -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers > /dev/null 2>&1 || exit 125
 out=\$(cap dotnet run --project Rmg.Tests -c Release --no-build -- --treenode-filter "/*/*/*/$test" 2>&1)
 echo "\$(git log --oneline -1 | cut -c1-70): \$(echo "\$out" | grep -E 'failed:|succeeded:' | tr -s ' \n' ' ')" >> "$log"
 echo "\$out" | grep -q 'failed: 0' && echo "\$out" | grep -q 'succeeded: [1-9]' && exit 0

@@ -186,7 +186,9 @@ choice and every stage of the family. The id is `device-<family>`. For every dev
   or generator code that plays it, what the render does with it, its genre data (the presets that name it, the songs'
   own amounts), its tests (a rule that it plays where it should and never at the plain end where it must not, a report
   of how often it plays and one of how it is heard, what its doc says it does measured in the notes, as a broken
-  chord's pattern played whole before its chord changes), and its roadmap and listening entry. A device whose decision, stage or tests are missing, or
+  chord's pattern played whole before its chord changes), and its roadmap and listening entry. A share that looks
+  wrong is first checked for the measure's own fault: a match too strict (a bar failed by one note), a value before
+  it is rendered (a realized velocity, relative and below 0 where soft), songs the device cannot apply to. A device whose decision, stage or tests are missing, or
   that plays where its own doc says it does not, is a finding.
 - **Against the others.** The decisions it plays through, its own part's rhythm, note lengths and chord changes: does
   it read them, or is what they make together measured (a broken chord drawn apart from the rhythm it was played in

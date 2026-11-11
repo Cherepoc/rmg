@@ -16,7 +16,8 @@ owner kept the surf drop at 0.04, the chromatic approach at 0.03 and IDM's 64ths
 asked). A measure is no reason to cut. Every song is heard where its device is: at the start of the difference holding
 the device's place, after a stretch alike, from the bar before, never seconds earlier to cover a place unsure (leads
 stacked to 10 s once, of the same music in both); a place where nothing differs is the trace's mistake or a device not
-heard there, reported and not asked. That measure counts the notes that differ, not the quality asked of them: a
+heard there, reported and not asked. That measure counts the notes that differ, and hears no effect: a device that only sets one, an echo's delay or a
+pan, plays the same notes with and without and cannot be asked so (`Write` refuses it). It counts the notes, not the quality asked of them: a
 question of a colour, a mood or a brightness, measures the colour first (a song's major chords at each end), as songs a
 mood moved by its draws alone were measured apart and heard the same. A question of a device that refers to other music
 (a break on the tune, a quote) checks that what it refers to is there to hear in its songs: the tune sung before, dense

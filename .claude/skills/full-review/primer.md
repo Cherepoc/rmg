@@ -2,7 +2,9 @@
 
 ## The project
 
-RMG (`/home/glyge/Projects/sw/rmg`) is a random music generator in C# 15 on .NET 11 with a web page:
+RMG (`/home/glyge/Projects/sw/rmg`) is a random music generator in C# 15 on .NET 11 with a web page, its server compiled ahead of time
+(Native AOT, `deploy.sh`), a reflection or code made at run time failing the build of the CLI, the core and the server
+(`IsAotCompatible`, `Directory.Build.targets`):
 
 - `Rmg.Core`: the generator. It makes a song (MIDI) from a seed and settings.
 - `Rmg.WebApi`: an ASP.NET server, which serves songs, analytics and an admin dashboard. `Rmg.WebApi/Client/` is the browser page, plain ES modules.

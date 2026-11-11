@@ -8,15 +8,16 @@
 set -u
 repo=$(realpath "$1"); R=$(realpath "$2"); mode=${3:-}
 S=$(dirname "$(realpath "$0")")
-# test.sh's settings, as the machine runs other work beside the review: everything on all the cores but two and in
-# 3 GB, the heap 85% of it, the corpus keeping no song in it (TestCorpus.SongsKept), the suite four tests at a time
+# test.sh's settings, as the machine runs other work beside the review: everything on all the cores but four and in
+# 8 GB, the heap 85% of it, the corpus keeping no song in it (TestCorpus.SongsKept), the suite four tests at a time;
+# a build with no compiler or MSBuild server, which the .NET 11 SDK starts by default and leaves running in the cap
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55
-cap() { systemd-run --user --scope --quiet -p MemoryMax=3G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 3 )) -- "$@"; }
+cap() { systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- "$@"; }
 build() { cap "$@"; }
 suite() { cap "$@"; }
 mkdir -p "$R/run"
 cd "$repo"
-build dotnet build Rmg.slnx -c Release --nologo -v quiet > "$R/run/build.txt" 2>&1 || { echo "build failed: $R/run/build.txt"; exit 1; }
+build dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers > "$R/run/build.txt" 2>&1 || { echo "build failed: $R/run/build.txt"; exit 1; }
 # the review's instruments first: a report that no longer runs is fixed before any reviewer reads its numbers
 if [ "$mode" != --holdout ]; then
   { cap dotnet run --project Rmg.Tests -c Release --no-build -- --treenode-filter "/*/*/GenreDevicesReportTest/TheReports_MeasureASongOfEveryPreset*" \
