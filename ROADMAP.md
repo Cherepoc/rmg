@@ -479,11 +479,14 @@ bends and vibrato.
     meter's beats, one-bar chords Country 15% to 38%, Bluegrass 18% to 44%, Folk 16% to 53%, Celtic 21% to 50%, two-bar
     Country 55% to 87% (`AlternatingBassReportTest.Presets`); by turns on 97% of the strong notes after a chord's first,
     13-20% not alternating (`AlternatingBassTest`). Left: 3/4's one strong beat a bar, alternating across bars; Bossa
-    nova's own bass figure, which the lean leaves.
+    nova's own bass figure, which the lean leaves. Asked against its own rhythm (`country-alternating-boom`, figure.bass halves
+    at 0 against its own) it measured 0.15, faint, the bass's rhythm alone differing, a beat or two; not asked.
   - *The echo* (built 11 November, `cdcdd3c5`): its delay leaned by the share of its part's echoes falling in its own
     gaps (`Expression.InGaps`, `EchoGapOdds` 16), its notes swung as they sound, a twin as its riff, the cascade as it
     was: clear of the part's own notes Reggae 72.1% to 86.4%, Dub 69.5% to 81.8% (`EchoReportTest`), Dub's own lean to
-    the quarter kept.
+    the quarter kept. Not askable: its with and without play the same notes, the delay the synthesizer's, which the
+    questions' measure, comparing notes, does not hear (as it does not a pan); a measure of the delay's time and sends
+    first.
   - *A soloist's landing* modest (`SoloLandingReportTest`): a chord tone struck on a change 36% with it, 29% without,
     landings drawn only for a run's note falling on the change.
   - *A call and response's answer* heard as meant (`CallAndResponseReportTest`): sounding 81% of its half, as rendered
