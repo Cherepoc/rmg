@@ -9,7 +9,7 @@ then draw the same), so that what is heard apart is the device. A patch of a poo
 the others kept as the preset has them, so a without on an instrument names every instrument it zeroes; and a variant
 whose instrument has no weight in the part's pool is left out of the song, so a without keeps the genre's own pool and
 switches the device off instead (a Funk bass forced to a finger bass slapped nowhere, 22 October's round 9). `Write`
-prints how far its songs differ; one under about 0.1 is not asked, as listeners have not told such apart, but a device
+prints how far its songs differ; one at 0.15 or under is not asked (the owner's, 11 November 2026), as listeners have not told such apart, but a device
 of a few places (a bar's slide into a section, a note in a run, a roll at a bar's end) is asked whatever its measure,
 its songs heard from its places: the measure takes 16 s around a moment of it, and a small place is heard clearly (the
 owner kept the surf drop at 0.04, the chromatic approach at 0.03 and IDM's 64ths at 0.05 on 23 October 2026, to be
