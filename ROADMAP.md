@@ -510,10 +510,74 @@ notes or fewer 44% and 46%.
   and 15% (`BrokenPulseTest.Report`, 32 songs a preset); Pop's piano 42% to 89%, Ballad's guitar 37% to 87%,
   Lyrical's 23% to 80%; 910 sections of 1568 songs, 305 in 16ths, 443 in 8ths, 162 in quarters.
 - **Listening:** Ballad's and Pop's piano, Lyrical's and Ballad's guitar, the song with the pulse and without.
-- **Left:** the pattern's place run on across a change rather than begun again at each chord, an arpeggiator's, should
-  a pattern still sound cut at a short chord; a part off the 16ths (Jazz's swung and triplet comping) keeps its own
+- **Left:** the pattern's place run on across a change rather than begun again at each chord, an arpeggiator's, now
+  step 3 of *Arpeggios as a song's vocabulary*; a part off the 16ths (Jazz's swung and triplet comping) keeps its own
   rhythm, Jazz's 1% to 2% whole unmoved; the pulse's chord size the most notes of its section's broken chords, a
   colour counted as one.
+
+### Arpeggios as a song's vocabulary (the owner's ask of 11 November 2026)
+
+Arpeggios differ in their order (up, down, both, a pedal, an order of no pattern), their rhythm (a steady pulse, notes
+and rests of mixed lengths, a run up or down that ends past the chord's middle and is let ring, some notes at the
+chord's start and some at its end), and in how they meet a change, a long pattern begun by one chord and ended by the
+next. Today each pattern is a case of `Arpeggios.Pick`, reading its place since the chord came in (`Realizer`'s
+counter, begun again at each change), the beat, the pulse and the bar for the three that need them (montuno, the
+alternating thumb, the roll, this one also in `Articulations`); `BrokenPulse.Cycle` repeats each pattern's length; the
+whole chord is one weight among thirteen patterns, so that a pattern added breaks the chords more often, and at the
+wild end a section keeps them whole 1 time in 14; and every section draws its pattern and its colour anew, so that a
+wild song plays a pedal in its verse, a montuno in its chorus and an order of no pattern in its bridge. The owner's
+ask: one general mechanism, and the song deciding the few arpeggios it plays.
+
+The plan, reviewed on 11 November 2026 for musicality, overengineering and generality:
+
+- **The ladder:** the voiced chord's notes low to high, rung `k` its note `k mod n` raised `k div n` octaves, so that a
+  pattern of four notes plays a triad's root an octave up and two octaves up is a span, not a pattern; `Realizer`
+  turns rungs into pitches, its register and voice leading its own.
+- **A figure:** a contour, a list of steps each a set of rungs (two struck together, as an oom-pah's dyad or a
+  pinch, is a step), each rung by its place from the bottom or the top or by its function, the root or the fifth,
+  which an inversion keeps, or drawn from a seed; and a rhythm kind, a steady pulse, a run then let ring, or notes at
+  the chord's start and its end, sized to the section's usual chord length (`BrokenPulse.ChordLength`) and its pulse,
+  never to a length of its own, so that a run keeps its subdivision and plays fewer or more notes rather than speeding
+  up; and its colour. Each step on a slot of its cell, so that a note a loose figure leaves out shifts none after it.
+- **The phase:** a cell begun again at a change only where the chord holds the whole of it, otherwise carried on into
+  the next chord, so that long chords start on their bass, as now, and fast ones share a long pattern, and a regular
+  harmonic rhythm brings it round on the bar line by itself; no draw and no stream of its own.
+- **The vocabulary:** each chords part's, once a song, from a stream keyed by its role, as a soloist's shapes are
+  (`Soloist.Favourites`, moved to a helper the two share): the chance it breaks its chords at all, by the chords facet,
+  never at 0 and every time at 1; its figures, one or two at the plain end and up to three or four at the wild, the
+  first drawn its main one and the most often played. A section breaks by a share, which may stop short of every
+  section, and takes a figure from the vocabulary, leaned to the denser by its energy, its pulse its own, so that a
+  verse's 8ths and a chorus's 16ths are one figure; a calm section's guitar takes one from it too. The whole chord
+  leaves the patterns' list. A part's own vocabulary, not one of the song, as the parts' pools differ (a banjo's roll,
+  a piano's Alberti).
+- **Kept out:** passing and neighbour tones, which, played again over every chord, rub against the melody; a colour
+  is already a rung of the chord's own. Two frames, groups anchored to a chord's end and a reach for runs, which the
+  cells and the phase rule cover.
+
+In order, each a commit of its own, from 2 on changing songs on purpose, counted and with the listening questions
+written again:
+
+0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
+   (1-5-10) would not, before more patterns are added.
+1. **The representation:** the patterns as lists of rung sets over the ladder, the montuno, the thumb and the roll
+   as cells, each note's step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments,
+   `Realizer`'s counter and `BrokenPulse.Cycle` gone. No songs changed, an order of no pattern's draws moved at most. A
+   rule test: every pattern resolves on a chord of one, two and four notes.
+2. **The vocabulary**, as above. A rule test: a part plays no more figures in a song than its vocabulary holds, read
+   from the trace; calibrations: the share of sections broken, before and after, the figures a song by facet, and the
+   share of sections in which two parts break together, which is not decided here.
+3. **The phase rule.**
+4. **The rhythm kinds:** the steady pulse, today's `BrokenPulse`, a run then let ring, notes at the start and the
+   end; let ring tested by the notes a chord, on a clean instrument as now, rather than by the 8th between two notes
+   (`Articulations.RingsFrom`). Reports: runs reaching their top rung, and notes ringing to the change.
+5. **Colours for the songs:** drawn into the vocabulary by convention, the safe tensions first, the ninth and the
+   major seventh; the songs' weights now 0 at both ends.
+6. **A contour generator:** a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
+   below or above, filling the vocabulary at the wild end, where its few figures heard again make even an order of no
+   pattern the song's own. Its sequences and strides, a shredder's, left out.
+
+Unchecked: whether a section played again shares its section's draws, which the figure a section takes must keep.
+Later, should it settle: one ladder and step list with the soloist's shapes (`SoloFigure`) and the bass's arpeggios.
 
 ### From the review of 16 October 2026
 
