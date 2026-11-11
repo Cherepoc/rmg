@@ -330,14 +330,16 @@ public static class Render
     }
 
     /// <summary>How the song swings, which moves where its every note plays, its pairs counted from each section's start in the meter it has.</summary>
-    internal static Swing GetSwing(Song song)
+    internal static Swing GetSwing(Song song) => GetSwing(song.TrackEventStateTimelineMap.CommonStateTimelineMap, song.Map);
+
+    /// <summary>How a song of the common state and the map given swings, as <see cref="GetSwing(Song)" />, which a stage before the notes reads too.</summary>
+    internal static Swing GetSwing(StateTimelineMap common, SongMap? map)
     {
-        var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
         var swing = new Swing(
             common.GetStateTimeline(StateKinds.SwingDelay).GetEffectiveValueAt(0),
             common.GetStateTimeline(StateKinds.SwingPeriod).GetEffectiveValueAt(0)
         );
-        return song.Map is not { } map ? swing : swing with
+        return map is null ? swing : swing with
         {
             Spans = [..map.Sections.Select(x => (x.Start, x.Meter.Pairs(swing.Period))), (map.Ending.Start, (map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter).Pairs(swing.Period))]
         };

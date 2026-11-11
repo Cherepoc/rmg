@@ -583,6 +583,22 @@ internal static class Expression
         (EchoKind.Cascade, 0.75, true, new ByConvention(0, 0, 0))
     ];
 
+    /// <summary>How much likelier an echo's delay is the more of its part's echoes it lets fall in the part's gaps, the odds at all of them against half.</summary>
+    public const double EchoGapOdds = 16;
+
+    /// <summary>How near a note of its own an echo is lost in it, in beats: a 32nd.</summary>
+    public const double EchoMasked = 0.125;
+
+    /// <summary>The share of a part's notes whose echo after the delay given, in beats, falls where the part strikes no note within <see cref="EchoMasked" />, a half where it has none.</summary>
+    /// <param name="onsets">The part's notes' onsets, in order.</param>
+    public static double InGaps(double[] onsets, double delay)
+    {
+        if (onsets.Length == 0)
+            return 0.5;
+        bool Struck(double at) => Array.BinarySearch(onsets, at - EchoMasked) is var i && (i < 0 ? ~i : i) is var from && from < onsets.Length && onsets[from] <= at + EchoMasked;
+        return onsets.Count(x => !Struck(x + delay)) / (double)onsets.Length;
+    }
+
     /// <summary>An echo's kind as a genre's page shows it.</summary>
     public static string LabelOf(EchoKind kind) => kind switch
     {
@@ -698,6 +714,7 @@ internal static class Expression
     /// <param name="pinchStream">The song's sequence of whether its guitars pinch and dive.</param>
     /// <param name="pinchStreams">A part's sequence of its pinches, by its track.</param>
     /// <param name="drawsAs">The track a part draws as, the riff's for its twin.</param>
+    /// <param name="onsetsOf">A part's notes' onsets as they sound, swung, in order, which the part that echoes leans its delay by; none for a part with no notes yet.</param>
     public static ExpressionPlan Plan(
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
@@ -712,7 +729,8 @@ internal static class Expression
         IGenerationContext pinchStream,
         Func<int, IGenerationContext> pinchStreams,
         Genre genre,
-        Func<int, int> drawsAs
+        Func<int, int> drawsAs,
+        Func<int, double[]> onsetsOf
     )
     {
         var ((songVibrato, songChorus, songSwell, songBends, _, _), carriers) = songEffects;
@@ -757,6 +775,14 @@ internal static class Expression
             vibrates &= !echoes;
             bendsHere &= !echoes;
             var echoKinds = ByConvention.Weigh(EchoKinds.Select(x => (x, x.Weight)), songSound, genre.Pool<EchoKind>(GenreChoices.Echo) is { } pool ? x => pool(x.Kind) : null);
+            // the part that echoes leaning to a delay its echoes fall in its own gaps at, as a dotted 8th falls between straight
+            // 8ths where a quarter lands on the next note and is lost in it, a twin as its riff, whose line it plays; but an echo
+            // heard once, the cascade, whose repeat fills the gaps between its notes by design, as it is
+            if (echoes)
+            {
+                var played = onsetsOf(drawsAs(track));
+                echoKinds = Tilt.Of(EchoGapOdds, 1).Weigh(echoKinds, x => x.Once ? 0 : 2 * InGaps(played, x.Delay) - 1);
+            }
             var (_, delay, once, _) = echoKinds[Generators.WeightedIndex(echoKinds)(part)].Value;
             var room = Reverb(role, genre);
             var reverb = (int)Math.Round(room + ReverbSpread.At(songSound) * (part.GenerateDouble() * 127 - room));

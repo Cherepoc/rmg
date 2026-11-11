@@ -481,7 +481,12 @@ internal static class SongStages
                 song.Stream(SongStream.Pinch),
                 track => song.Stream(SongStream.Pinch, song.DrawsAs(track)),
                 song.Genre,
-                song.DrawsAs
+                song.DrawsAs,
+                // a part's onsets as they sound, swung, as the delay waits in time, not in the grid's beats; none of a part with no
+                // notes yet, a soloist's before its solos, which leans its delay no way
+                track => Rendering.Render.GetSwing(draft.Timeline.CommonStateTimelineMap, song.Form.Map) is var swing && draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
+                    ? [..timeline.EventTimeline.Select(x => swing.Apply(x.Position)).Distinct().Order()]
+                    : []
             )
         };
 
