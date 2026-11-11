@@ -35,6 +35,25 @@ public static class Generators
         return last >= 0 ? options[last].Value : throw new InvalidOperationException($"The options' weights sum to {sum}, which picks none.");
     }
 
+    /// <summary>
+    ///     As many of the options as asked, in the order picked, each picked from those left by their weights among them,
+    ///     fewer where none left weighs: the few of many a player favours, such as a soloist's shapes.
+    /// </summary>
+    /// <param name="weigh">The weights of the options left, none where none of them weighs.</param>
+    public static ImmutableArray<T> Favourites<T>(this IGenerationContext context, int count, IEnumerable<T> options, Func<IReadOnlyList<T>, ImmutableArray<Weighted<T>>> weigh)
+    {
+        var left = options.ToList();
+        var favourites = new List<T>();
+        while (favourites.Count < count && weigh(left) is { IsEmpty: false } weights)
+        {
+            var favourite = context.Pick(weights);
+            favourites.Add(favourite);
+            left.RemoveAll(x => EqualityComparer<T>.Default.Equals(x, favourite));
+        }
+
+        return [..favourites];
+    }
+
     public static Func<IGenerationContext, int> WeightedIndex<T>(ImmutableArray<Weighted<T>> items)
     {
         var probabilityThresholds = items.ToProbabilityThresholds();

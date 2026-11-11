@@ -493,22 +493,15 @@ internal sealed record Soloist(
     }
 
     /// <summary>The options a soloist favours, as many as it draws, each picked from those left.</summary>
-    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody) =>
+    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody) where T : notnull =>
         Favourites(context, options, melody, new Tilt(0), _ => 0);
 
     /// <summary>The options a soloist favours, as many as it draws, each picked from those left, leaned by a tilt as each leans.</summary>
-    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody, Tilt tilt, Func<T, double> lean)
+    private static ImmutableArray<T> Favourites<T>(IGenerationContext context, ImmutableArray<(T Option, ByConvention Weight)> options, double melody, Tilt tilt, Func<T, double> lean) where T : notnull
     {
         var count = context.Pick(ByConvention.Weigh(Counts, melody));
-        var left = options.ToList();
-        var favourites = new List<T>();
-        while (favourites.Count < count && left.Any(x => x.Weight.At(melody) > 0))
-        {
-            var favourite = context.Pick(tilt.Weigh(ByConvention.Weigh(left, melody), lean));
-            favourites.Add(favourite);
-            left.RemoveAll(x => EqualityComparer<T>.Default.Equals(x.Option, favourite));
-        }
-
-        return [..favourites];
+        var weights = options.ToDictionary(x => x.Option, x => x.Weight);
+        return context.Favourites(count, options.Select(x => x.Option),
+            left => left.Any(x => weights[x].At(melody) > 0) ? tilt.Weigh(ByConvention.Weigh(left.Select(x => (x, weights[x])), melody), lean) : []);
     }
 }
