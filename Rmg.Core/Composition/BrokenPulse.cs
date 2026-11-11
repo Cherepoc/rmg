@@ -30,25 +30,9 @@ internal static class BrokenPulse
     /// <summary>What a pulse keeps out of: a part the form stops, stop time, the final chord and a figure run across the bar lines.</summary>
     private const Hold KeepsOutOf = Hold.Cut | Hold.Stop | Hold.Final | Hold.Polymeter;
 
-    /// <summary>How many notes a pattern plays before it comes round again, over a chord of the notes given.</summary>
-    public static int Cycle(ArpeggioPattern pattern, int notes) => pattern switch
-    {
-        ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.Random => notes,
-        ArpeggioPattern.UpTwoOctaves => 2 * notes,
-        ArpeggioPattern.UpDown or ArpeggioPattern.DownUp => Math.Max(2, 2 * notes - 2),
-        ArpeggioPattern.Alberti => 4,
-        ArpeggioPattern.Pairs or ArpeggioPattern.RootFifth => 2,
-        // the pedal's, the montuno's and the thumb's, the lowest or the thumb by turns with each of the others
-        _ => Math.Max(2, 2 * (notes - 1))
-    };
-
     /// <summary>Whether a part breaks its chord in a pattern the pulse plays: any but the whole chord and the roll, whose 8ths are its own.</summary>
     private static bool Broken(StateMap note) =>
         (ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value is not (ArpeggioPattern.None or ArpeggioPattern.Roll);
-
-    /// <summary>The notes a broken chord cycles through, its chord's and the colour its part lays on it.</summary>
-    private static int NotesOf(StateMap note) =>
-        Realizer.ChordTargets(note).Count() + ((ChordColour)note.GetStateValue(CompositionStateKinds.Colour) == ChordColour.None ? 0 : 1);
 
     /// <summary>
     ///     How long a section's chords last, as most of its time hears them: the length its chords' time is the most of, the
@@ -94,7 +78,7 @@ internal static class BrokenPulse
                     continue;
 
                 var chord = ChordLength(changes, span);
-                var cycle = broken.Max(x => Cycle((ArpeggioPattern)x.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value, NotesOf(x.Value)));
+                var cycle = broken.Max(x => Arpeggios.Cycle((ArpeggioPattern)x.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value, Arpeggios.NotesOf(x.Value)));
                 // its own notes to a chord, over the bars it plays in
                 var bars = Enumerable.Range(0, span.BarCount).Select(span.Bar).Count(b => own.Any(x => Span.Within(x.Position, b.Start, b.End)));
                 var ownPerChord = own.Length / Math.Max(1, bars * span.Meter.BarDuration / chord);

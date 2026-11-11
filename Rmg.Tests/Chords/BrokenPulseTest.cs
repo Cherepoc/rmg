@@ -46,7 +46,7 @@ public class BrokenPulseTest
                 if (chords.Length == 0)
                     continue;
                 var size = Math.Max(3, bounds.Zip(bounds.Skip(1), (a, b) => notes.Where(x => x.Position >= a - 1e-6 && x.Position < b - 1e-6).Select(x => x.Value.Pitches[0]).Distinct().Count()).Max());
-                var cycle = BrokenPulse.Cycle(pattern, size);
+                var cycle = Arpeggios.Cycle(pattern, size);
                 foreach (var (beats, count) in chords)
                     yield return (part, beats, count >= cycle, count <= 2);
             }

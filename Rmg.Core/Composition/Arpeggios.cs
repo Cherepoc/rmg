@@ -256,6 +256,22 @@ internal static class Arpeggios
         return weights.IsEmpty ? vocabulary[0] : context.Pick(weights);
     }
 
+    /// <summary>How many notes a pattern plays before it comes round again, over a chord of the notes given.</summary>
+    public static int Cycle(ArpeggioPattern pattern, int notes) => pattern switch
+    {
+        ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.Random => notes,
+        ArpeggioPattern.UpTwoOctaves => 2 * notes,
+        ArpeggioPattern.UpDown or ArpeggioPattern.DownUp => Math.Max(2, 2 * notes - 2),
+        ArpeggioPattern.Alberti => 4,
+        ArpeggioPattern.Pairs or ArpeggioPattern.RootFifth => 2,
+        // the pedal's, the montuno's and the thumb's, the lowest or the thumb by turns with each of the others
+        _ => Math.Max(2, 2 * (notes - 1))
+    };
+
+    /// <summary>The notes a broken chord cycles through, its chord's and the colour its part lays on it.</summary>
+    public static int NotesOf(StateMap note) =>
+        Realizer.ChordTargets(note).Count() + ((ChordColour)note.GetStateValue(CompositionStateKinds.Colour) == ChordColour.None ? 0 : 1);
+
     /// <summary>The note of a voiced chord, low to high, that its note of the given place since the chord came in plays.</summary>
     /// <param name="position">Where the note falls in its section's pattern, in beats, which a chord broken in no pattern's order draws its notes by, the same at every pass.</param>
     /// <param name="onBeat">Whether the note falls on a beat of its bar, its meter's pulses counted from the bar's start, where a montuno plays the root.</param>
