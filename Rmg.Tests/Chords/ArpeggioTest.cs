@@ -25,6 +25,10 @@ public sealed class ArpeggioTest
         await Assert.That(Play(ArpeggioPattern.RootFifth, 4, [60, 64, 67])).IsEquivalentTo(new[] { 60, 67, 60, 67 }, CollectionOrdering.Matching);
         await Assert.That(Play(ArpeggioPattern.RootFifth, 4, [55, 60, 64, 67])).IsEquivalentTo(new[] { 60, 67, 60, 67 }, CollectionOrdering.Matching);
         await Assert.That(Play(ArpeggioPattern.Pedal, 6, [55, 60, 64])).IsEquivalentTo(new[] { 60, 55, 60, 64, 60, 55 }, CollectionOrdering.Matching);
+        // the outside in and the middle out, and the top a pedal over the others downwards
+        await Assert.That(Play(ArpeggioPattern.Converge, 5)).IsEquivalentTo(new[] { 60, 72, 64, 67, 60 }, CollectionOrdering.Matching);
+        await Assert.That(Play(ArpeggioPattern.Diverge, 4)).IsEquivalentTo(new[] { 67, 64, 72, 60 }, CollectionOrdering.Matching);
+        await Assert.That(Play(ArpeggioPattern.PedalAbove, 7)).IsEquivalentTo(new[] { 72, 67, 72, 64, 72, 60, 72 }, CollectionOrdering.Matching);
         // a roll, the lowest under the two highest in 8ths of three, three and two from the bar's start, a bar of 8ths and the next
         await Assert.That(Play(ArpeggioPattern.Roll, 10)).IsEquivalentTo(new[] { 60, 67, 72, 60, 67, 72, 60, 67, 60, 67 }, CollectionOrdering.Matching);
     }

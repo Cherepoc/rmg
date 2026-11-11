@@ -578,16 +578,21 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   is already a rung of the chord's own. Two frames, groups anchored to a chord's end and a reach for runs, which the
   cells and the phase rule cover.
 
-In order, each a commit of its own, changing songs on purpose, counted and with the listening questions
-written again:
+Left:
 
-0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
-   (1-5-10) would not, before more patterns are added.
-6. **The representation and a contour generator**, one step, as the lists earn their keep only once a generator fills
-   them: the patterns as lists of rung sets over the ladder, the montuno, the thumb and the roll as cells, each note's
-   step written as state after assembly; `Pick`'s place, beat, pulse, order and bar arguments, `Realizer`'s counter gone; a rule test, every pattern resolving on a chord of one, two and four notes. And a shape (up, down, both, inward, outward, an order of no pattern), a span and a pedal
-   below or above, filling the vocabulary at the wild end, where its few figures heard again make even an order of no
-   pattern the song's own. Its sequences and strides, a shredder's, left out.
+- **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
+  (1-5-10) would not, before more patterns are added; a song's few figures against the sections' many before
+  (a wild song's), a run up the chord let ring (Ballad's piano), a split leading into the next chord, a long run
+  carried across short chords (Synthwave), the added ninth.
+- **Postponed, 11 November 2026: the representation and a contour generator.** A generator of contours, six shapes
+  over a span of one octave of the chord or two with a pedal below, above or none, was built and failed its review:
+  one drawn contour in six replayed a named pattern, every contour of one octave played up or down on an open chord's
+  two notes, a pedal over two octaves leapt up to 19 semitones every other note, and its index 0 stood for none. What
+  it brought new, converging, diverging and a pedal above, was built as three patterns instead (`ArpeggioPattern.Converge`,
+  `Diverge`, `PedalAbove`, the wildest songs', 0-0.005-1). The patterns as lists of rung sets wait for a need: they pay
+  only where many patterns are lists, and the montuno, the thumb and the roll read the beat. A step of two notes struck
+  together (an oom-pah's dyad, a pinch) waits for listening to the broken chords: the broken pulse, the ringing, a pass
+  struck once and their tests take a broken note for one pitch, which it would change everywhere.
 
 Later, should it settle: one ladder and step list with the soloist's shapes (`SoloFigure`) and the bass's arpeggios.
 

@@ -54,7 +54,16 @@ public enum ArpeggioPattern
     ///     A three-finger roll: the chord's lowest note under its two highest, cycling in 8ths grouped 3+3+2 from the bar's
     ///     start, so that its accents cross the beat, a banjo's forward roll.
     /// </summary>
-    Roll
+    Roll,
+
+    /// <summary>From the outside in, the lowest and the highest, the next and the next but highest, as an arpeggiator converges.</summary>
+    Converge,
+
+    /// <summary>From the middle out, as an arpeggiator diverges, the converging order turned round.</summary>
+    Diverge,
+
+    /// <summary>The highest note in turn with each of the others downwards, a pedal over them, as a little finger holds the top.</summary>
+    PedalAbove
 }
 
 /// <summary>A tone laid on a broken chord's notes for the part breaking it alone, which the band's chord leaves out.</summary>
@@ -109,7 +118,8 @@ public readonly record struct ArpeggioFigure(ArpeggioPattern Pattern, ArpeggioRh
 ///     Arpeggios: a section's chords broken now and then, each note of the chords part one note of its chord, chosen by
 ///     the pattern from its place since the chord came in, in the part's own rhythm. By the chords facet: at the plain
 ///     end the whole chord most often and the common patterns, up, up and down and Alberti, now and then; at the wild end
-///     every pattern and the whole chord alike, but a banjo's roll, a genre's alone.
+///     every pattern and the whole chord alike, converging, diverging and a pedal above among them, the wildest songs'
+///     alone, but a banjo's roll, a genre's alone.
 /// </summary>
 internal static class Arpeggios
 {
@@ -128,7 +138,10 @@ internal static class Arpeggios
         (ArpeggioPattern.Pedal, new ByConvention(0, 0.01, 1)),
         (ArpeggioPattern.Montuno, new ByConvention(0, 0.005, 1)),
         (ArpeggioPattern.AlternatingThumb, new ByConvention(0, 0.005, 1)),
-        (ArpeggioPattern.Roll, new ByConvention(0, 0, 0))
+        (ArpeggioPattern.Roll, new ByConvention(0, 0, 0)),
+        (ArpeggioPattern.Converge, new ByConvention(0, 0.005, 1)),
+        (ArpeggioPattern.Diverge, new ByConvention(0, 0.005, 1)),
+        (ArpeggioPattern.PedalAbove, new ByConvention(0, 0.005, 1))
     ];
 
     /// <summary>The colours a part breaking its chord lays on it: the songs' an added ninth, by the chords facet, never at the plain end; the others a genre's, which the songs never lay.</summary>
@@ -232,6 +245,7 @@ internal static class Arpeggios
         ArpeggioPattern.Pedal => "Pedal point",
         ArpeggioPattern.AlternatingThumb => "Alternating thumb",
         ArpeggioPattern.Roll => "A three-finger roll",
+        ArpeggioPattern.PedalAbove => "Pedal point above",
         _ => pattern.ToString()
     };
 
@@ -268,8 +282,8 @@ internal static class Arpeggios
         (ArpeggioRhythm.Split, new ByConvention(0, 0.1, 0.3))
     ];
 
-    /// <summary>Whether a pattern strikes each of the chord's notes once a pass, up or down it, so that a pass of it rings unblurred.</summary>
-    public static bool Sweeps(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpTwoOctaves;
+    /// <summary>Whether a pattern strikes each of the chord's notes once a pass, up or down it or from its outside in or its middle out, so that a pass of it rings unblurred.</summary>
+    public static bool Sweeps(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpTwoOctaves or ArpeggioPattern.Converge or ArpeggioPattern.Diverge;
 
     /// <summary>
     ///     A chords part's vocabulary of a song, the figures it breaks its chords in, in the order drawn: as many patterns
@@ -326,12 +340,12 @@ internal static class Arpeggios
     /// <summary>How many notes a pattern plays before it comes round again, over a chord of the notes given.</summary>
     public static int Cycle(ArpeggioPattern pattern, int notes) => pattern switch
     {
-        ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.Random => notes,
+        ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.Random or ArpeggioPattern.Converge or ArpeggioPattern.Diverge => notes,
         ArpeggioPattern.UpTwoOctaves => 2 * notes,
         ArpeggioPattern.UpDown or ArpeggioPattern.DownUp => Math.Max(2, 2 * notes - 2),
         ArpeggioPattern.Alberti => 4,
         ArpeggioPattern.Pairs or ArpeggioPattern.RootFifth => 2,
-        // the pedal's, the montuno's and the thumb's, the lowest or the thumb by turns with each of the others
+        // the pedals', the montuno's and the thumb's, the lowest, the highest or the thumb by turns with each of the others
         _ => Math.Max(2, 2 * (notes - 1))
     };
 
@@ -354,7 +368,7 @@ internal static class Arpeggios
     ///     and position alike.
     /// </summary>
     public static bool Runs(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpDown or ArpeggioPattern.DownUp
-        or ArpeggioPattern.UpTwoOctaves;
+        or ArpeggioPattern.UpTwoOctaves or ArpeggioPattern.Converge or ArpeggioPattern.Diverge;
 
     /// <summary>The note of a voiced chord, low to high, that its note of the given place in its pattern plays (<see cref="Runs" />).</summary>
     /// <param name="position">Where the note falls in its section's pattern, in beats, which a chord broken in no pattern's order draws its notes by, the same at every pass.</param>
@@ -391,6 +405,11 @@ internal static class Arpeggios
             ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
             ArpeggioPattern.UpTwoOctaves => notes[place % count] + 12 * (place / count % 2),
             ArpeggioPattern.Pedal => notes[place % 2 == 0 ? low : others[place / 2 % others.Length]],
+            // the top by turns with the others from the next down
+            ArpeggioPattern.PedalAbove => notes[place % 2 == 0 ? count - 1 : count - 2 - place / 2 % (count - 1)],
+            // the outside in, and its turn the middle out
+            ArpeggioPattern.Converge => notes[Inward(place % count, count)],
+            ArpeggioPattern.Diverge => notes[Inward(count - 1 - place % count, count)],
             // on the beat the root, off it the others up and down by its place
             ArpeggioPattern.Montuno => onBeat
                 ? notes[low]
@@ -408,6 +427,9 @@ internal static class Arpeggios
             _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, null)
         };
     }
+
+    /// <summary>The note of a chord of the notes given that a converging order plays at a place in its pass: the lowest, the highest, the next lowest and so on.</summary>
+    private static int Inward(int place, int count) => place % 2 == 0 ? place / 2 : count - 1 - place / 2;
 
     /// <summary>An alternating thumb's fingers: the notes above the fifth but the root, or where none is the notes neither thumb plays, or the top.</summary>
     private static int[] Fingers(int count, int low, int fifth) =>
