@@ -27,8 +27,36 @@ public sealed class LetRingTest
         return (ringing, all);
     }
 
+    /// <summary>
+    ///     The songs' broken chords on an instrument that rings, which ring wherever a chord strikes each of its notes once,
+    ///     whatever their part chose: such notes' share, and the share of broken notes sounding over the next.
+    /// </summary>
+    [Test, Explicit]
+    public async Task Report()
+    {
+        var measured = TestCorpus.Measure(256, song =>
+        {
+            var changes = song.ChordChanges;
+            var (once, over, all) = (0, 0, 0);
+            foreach (var (track, definition) in song.Song.TrackDefinitions.Where(x => x.Value.Role.PlaysChords() && x.Value is PitchInstrumentTrack))
+            {
+                if (!song.Song.Notes!.TryGetValue(track, out var timeline) || !InstrumentTraits.Rings(((PitchInstrumentTrack)definition).InstrumentCode))
+                    continue;
+                var notes = timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && x.Value.Pitches.Length == 1).ToArray();
+                all += notes.Length;
+                over += notes.Zip(notes.Skip(1)).Count(x => x.First.Position + x.First.Value.Duration > x.Second.Position + 1e-6);
+                once += notes.GroupBy(x => changes.Count(c => c <= x.Position + 1e-9)).Where(x => x.Select(n => n.Value.Pitches[0]).Distinct().Count() == x.Count()).Sum(x => x.Count());
+            }
+
+            return (once, over, all);
+        });
+        var (o, v, a) = (measured.Sum(x => x.once), measured.Sum(x => x.over), measured.Sum(x => x.all));
+        Console.WriteLine($"{a} broken notes on instruments that ring: in chords striking each note once {o / (double)a:P0}, sounding over the next {v / (double)a:P0}");
+        await Task.CompletedTask;
+    }
+
     [Test]
-    public async Task ABrokenChordLetRing_SoundsOnToItsChange_ABarAtMost_NeverOverItsOwnPitchStruckAgain_OrUnder8ths()
+    public async Task ABrokenChordLetRing_SoundsOnToItsChange_ABarAtMost_NeverOverItsOwnPitchStruckAgain_OrUnder8thsStruckAgain()
     {
         // the same 64 songs with ringing and without, for the rule and the calibration both
         var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(1)))).ToArray();
@@ -51,8 +79,11 @@ public sealed class LetRingTest
                 if (note.Value.Duration <= before[i].Value.Duration + 1e-9 || i == 0 && opened)
                     continue;
                 var because = $"seed {song.Seed} at {note.Position}";
-                // rung on: its figure an 8th or slower, to its chord's change, a bar at most, its own pitch not struck again
-                await Assert.That(next.Position - note.Position).IsGreaterThanOrEqualTo(Articulations.RingsFrom - 1e-9).Because(because);
+                // rung on: its figure an 8th or slower, or its chord's notes each struck once, to its chord's change, a bar at
+                // most, its own pitch not struck again
+                var (from, to) = (changes.LastOrDefault(x => x <= note.Position + 1e-9, 0), changes.FirstOrDefault(x => x > note.Position + 1e-9, double.MaxValue));
+                var chord = notes.Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9 && x.Value.Pitches.Length == 1).Select(x => x.Value.Pitches[0]).ToArray();
+                await Assert.That(next.Position - note.Position >= Articulations.RingsFrom - 1e-9 || chord.Distinct().Count() == chord.Length).IsTrue().Because(because);
                 await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(changes.FirstOrDefault(x => x > note.Position + 1e-9, double.MaxValue) + 1e-9).Because(because);
                 await Assert.That(note.Value.Duration).IsLessThanOrEqualTo(song.Map.MeterAt(note.Position).BarDuration + 1e-9).Because(because);
                 await Assert.That(notes.Skip(i + 1).Any(x => x.Position < note.Position + note.Value.Duration - 1e-9 && x.Value.Pitches.Contains(note.Value.Pitches[0]))).IsFalse().Because(because);

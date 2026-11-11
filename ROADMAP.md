@@ -565,8 +565,10 @@ written again:
 0. **Listening:** broken chords heard for their voicing, whether one voiced close sounds cramped where an open one
    (1-5-10) would not, before more patterns are added.
 4. **The rhythm kinds:** the steady pulse, today's `BrokenPulse`, a run then let ring, notes at the start and the
-   end; let ring tested by the notes a chord, on a clean instrument as now, rather than by the 8th between two notes
-   (`Articulations.RingsFrom`). Reports: runs reaching their top rung, and notes ringing to the change.
+   end. Reports: runs reaching their top rung, and notes ringing to the change. Built before them on 11 November 2026:
+   a broken chord's notes let ring wherever a chord strikes each of its notes once, on a clean instrument, whatever
+   the part chose and however fast, as well as where the part lets them ring in 8ths or slower; 9% of the broken
+   notes on instruments that ring, those sounding over the next 72% against 69% (`LetRingTest.Report`, 256 songs).
 5. **Colours for the songs:** drawn into the vocabulary by convention, the safe tensions first, the ninth and the
    major seventh; the songs' weights now 0 at both ends.
 6. **The representation and a contour generator**, one step, as the lists earn their keep only once a generator fills

@@ -115,7 +115,7 @@ internal static partial class Articulations
     /// <summary>What a tremolo and a roll keep out of: stop time and ensemble hits, whose hits strike with the kick and rest between.</summary>
     internal const Hold PicksOutOf = Hold.Stop;
 
-    /// <summary>The quickest a broken chord's notes follow each other and are let ring, in beats: an 8th, as faster ones would blur.</summary>
+    /// <summary>The quickest a broken chord's notes follow each other and are let ring where its part lets them, in beats: an 8th, as faster ones would blur, but a chord's notes each struck once.</summary>
     public const double RingsFrom = 0.5;
 
     /// <summary>How long a piano's rolled chord takes from its lowest note to its highest, in seconds: slower than a strum.</summary>
@@ -284,13 +284,13 @@ internal static partial class Articulations
             if (song.Tracks.Definitions[track].Role != TrackRole.Bass && timeline.Any(x => Has(x.Value, PartArticulation.Slurs)))
                 result[track] = Slur(timeline);
 
-        // and a part's broken chords let ring where it lets them
+        // and a part's broken chords let ring where it lets them, and where a chord strikes each of its notes once
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // but never into the silence of stop time or a stop the form makes, which a ringing note would fill
         var holds = draft.Holds(song);
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track] is PitchInstrumentTrack { } chords && chords.Role.PlaysChords())
-                result[track] = LetRing(timeline, chords.InstrumentCode, changes, song.Form.Map, (note, position) => Has(note, PartArticulation.LetsRing) && !holds.At(RingsOutOf, position, track),
+                result[track] = LetRing(timeline, chords.InstrumentCode, changes, song.Form.Map, note => Has(note, PartArticulation.LetsRing), position => holds.At(RingsOutOf, position, track),
                     position => holds.NextAfter(RingsOutOf, position, track));
 
         // the first 8th of its bar at or after a position, a short bar's end its next bar's first
@@ -341,23 +341,32 @@ internal static partial class Articulations
     /// <summary>
     ///     A part's broken chords let ring, as a guitar's strings or a piano's held keys ring: every note of one sounding to its
     ///     chord's change, a bar at most, or to where its pitch is struck again, so that its seconds ring together; on a
-    ///     clean instrument that dies away, and a figure of 8ths or slower, as faster ones or held sounds would blur.
+    ///     clean instrument that dies away, where the part lets them ring in a figure of 8ths or slower, as faster ones
+    ///     would blur, and wherever a chord strikes each of its notes once, a run up it or its notes at its start and its
+    ///     end, which nothing struck again blurs, as a player holds them whatever the speed.
     /// </summary>
-    /// <param name="rings">Whether the part lets a note ring where it is, by its state and its place.</param>
+    /// <param name="lets">Whether the part lets a note ring, by its state.</param>
+    /// <param name="keptOut">Whether a position is in a stretch no note rings in, stop time's or a stop's.</param>
     /// <param name="heldFrom">Where the part is next held silent after a position, which a ringing note stops at.</param>
-    private static EventTimeline<RealizedNote> LetRing(EventTimeline<RealizedNote> timeline, int own, double[] changes, SongMap map, Func<RealizedNote, double, bool> rings, Func<double, double> heldFrom)
+    private static EventTimeline<RealizedNote> LetRing(EventTimeline<RealizedNote> timeline, int own, double[] changes, SongMap map, Func<RealizedNote, bool> lets, Func<double, bool> keptOut,
+        Func<double, double> heldFrom)
     {
         var notes = timeline.ToArray();
+        static bool Broken(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && note.Pitches.Length == 1;
+        // each chord's broken notes, by the change it starts at, and whether it strikes each of their pitches once
+        int ChordOf(double position) => changes.Count(x => x <= position + 1e-9);
+        var once = notes.Where(x => Broken(x.Value)).GroupBy(x => ChordOf(x.Position))
+            .ToDictionary(x => x.Key, x => x.Select(n => n.Value.Pitches[0]).Distinct().Count() == x.Count());
         return EventTimeline.Create(timeline.Duration, notes.Select((note, i) =>
         {
             var program = InstrumentsOverTime.ProgramOf(note.Value.State, own);
-            var broken = note.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && note.Value.Pitches.Length == 1;
+            var broken = Broken(note.Value);
             // a broken chord's note on an instrument that holds its sound ends where the part's next starts, as an
             // arpeggiator's notes do, which held on would smear into a cluster
             if (broken && !InstrumentTraits.Rings(program))
                 return UntilNext(notes, i);
-            if (!rings(note.Value, note.Position) || !broken || !InstrumentTraits.Rings(program)
-                || i + 1 < notes.Length && notes[i + 1].Position - note.Position < RingsFrom - 1e-9)
+            if (!broken || !InstrumentTraits.Rings(program) || keptOut(note.Position)
+                || !once[ChordOf(note.Position)] && (!lets(note.Value) || i + 1 < notes.Length && notes[i + 1].Position - note.Position < RingsFrom - 1e-9))
                 return note;
             var change = changes.FirstOrDefault(x => x > note.Position + 1e-9, timeline.Duration);
             var again = notes.Skip(i + 1).FirstOrDefault(x => x.Value.Pitches.Contains(note.Value.Pitches[0]), new TimelineItem<RealizedNote>(timeline.Duration, note.Value)).Position;
