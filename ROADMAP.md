@@ -456,11 +456,16 @@ bends and vibrato.
   Over another chord the contour stays 37% and the pitches 53%, a note a semitone from the new chord placed afresh
   (`LinePattern.FitsHook`) rather than moved: the hook sung over the next chord by the scale's steps, as a sequence moves
   (`MelodySequence`), would keep its shape, a design question for listening.
-- **The counter-melody's register** (measured, the owner's to decide): "under the melody" 77.5-84.4% of the time both
-  sound, over it 11.6-17.3%, mostly over in 12 and 25 of 150 songs (`CounterMelodyReportTest`), its registers drawn apart
-  from the melody's (`SongTracks`) and `Registers.Apart` moving the melody against the chords alone; at velocity 0.32-0.34
-  against the melody's 0.51-0.55, quiet enough that `pop-counter-melody` could not be asked. A descant over the tune is
-  an idiom; kept under, or allowed over and asked.
+- **The counter-melody's register** (measured, the owner's "keep it under"; postponed, two attempts not paying): "under
+  the melody" 77.5-84.4% of the time both sound, over it 11.6-17.3% (`CounterMelodyReportTest`), at velocity 0.32-0.34
+  against the melody's 0.51-0.55. Its range moved down by octaves to an octave under the melody's middle
+  (`Registers.Under`, tried) gave 86.7%: in 44 of 150 songs its instrument is at its lowest already, a flute (7), an
+  oboe (6), a violin (4), strings (3), a piccolo or a clarinet over a jazz guitar's, a horn's or an alto sax's melody;
+  the melody raised where the counter could not go down gave 88.9%, but moves the lead an octave for its accompaniment,
+  undone. The cause is the instrument: the counter-melody's drawn apart from the melody's register. The fix, the
+  owner's to choose: its instrument picked among those that sound under the melody's middle (`InstrumentRoles.Pick`
+  given the melody's range, which the parts' octaves are drawn after now), every genre's pool kept but its high
+  instruments under a low melody; or a descant over the tune allowed and left as it is.
 - **Measured** (11 November, each a report, 128 or 256 songs at offsets 0 and a million):
   - *Line chords* heard as meant (`LineChordsReportTest`): on a melody whose instrument plays chords, 86% of the
     downbeats it strikes in a stacking section double stops, 12% not stacking; 10% of its bars strike nothing on the bar line.
