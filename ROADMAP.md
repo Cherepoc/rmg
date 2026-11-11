@@ -461,11 +461,21 @@ bends and vibrato.
   from the melody's (`SongTracks`) and `Registers.Apart` moving the melody against the chords alone; at velocity 0.32-0.34
   against the melody's 0.51-0.55, quiet enough that `pop-counter-melody` could not be asked. A descant over the tune is
   an idiom; kept under, or allowed over and asked.
-- **Left to measure, each a report of its own:** the melody's double stops where a note starts off the bar line
-  (`LineChords`, no trace of the section's draw); a call and response's answer heard, its first note, its share of the
-  half and its loudness against the call's; a soloist landing on a chord tone at the changes, on and off; the echo where
-  it falls in a gap of its part; an alternating bass under a fast harmonic rhythm, both root and fifth on its strong
-  beats.
+- **Measured** (11 November, each a report, 128 or 256 songs at offsets 0 and a million):
+  - *Line chords* heard as meant (`LineChordsReportTest`): on a melody whose instrument plays chords, 86% of the
+    downbeats it strikes in a stacking section double stops, 12% not stacking; 10% of its bars strike nothing on the bar line.
+  - *An alternating bass* mostly not heard (`AlternatingBassReportTest`): a chord of one bar in an alternating section
+    has both its root and its fifth on the meter's beats (1 and 3) 13.7% of the time, 8.3% not alternating, its bass
+    striking 1.4 notes of rank 0 a chord, seldom the third beat; a chord of two bars 50%, of half a bar none, by design.
+    The cycle drawn apart from the rhythm it is played in, as the broken chord was: the bass's rhythm in an alternating
+    section to strike the meter's beats, the next fix.
+  - *The echo* masked at a quarter (`EchoReportTest`): an echo a quarter after its note falls in a gap of its own part
+    45-52% of the time, at a dotted 8th 90-97%, at an 8th 62% (Reggae's and Dub's songs): its delay drawn apart from
+    the part's rhythm; leaning it to the delays that fall in the part's gaps, a decision for listening.
+  - *A soloist's landing* modest (`SoloLandingReportTest`): a chord tone struck on a change 36% with it, 29% without,
+    landings drawn only for a run's note falling on the change.
+  - *A call and response's answer* (`CallAndResponseReportTest`): sounding 80% of its half, at 0.30-0.34 against the
+    call's 0.48-0.52; 8-17% of the halves answered late, those nearly silent (0.02-0.07), not traced further.
 
 ### A broken chord's pulse (the owner's ask of 10 November 2026)
 
