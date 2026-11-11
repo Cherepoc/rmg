@@ -285,6 +285,9 @@ internal static class TracePoints
     /// <summary>Whether a section's melody is on a hook, its repeated bars singing their first's notes (a <c>bool</c>).</summary>
     public const string MelodyHook = "Melody hook";
 
+    /// <summary>Whether a hooked section's melody moves its repeats along the scale over another chord (a <c>bool</c>; <see cref="Composition.MelodyLayers.HookMovesChance" />).</summary>
+    public const string MelodyHookMoves = "Melody hook moves";
+
     /// <summary>A section's phrase scheme, which bars repeat which (a <see cref="Composition.PhraseScheme" />).</summary>
     public const string PhraseScheme = "Phrase scheme";
 

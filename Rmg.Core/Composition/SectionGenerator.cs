@@ -274,7 +274,7 @@ internal sealed class SectionGenerator
         var drums = _drums.GenerateDrums(Stream(sectionId, SectionStream.Drums), sectionId, sectionStateMap, activeDrumTrackNumbers, doubles, feelLeads, sectionRoles, sectionStrokes, barDrums, barStateTimelineMap, sectionRhythm, timeFeel, meter).ToArray();
         // a loop's riff and bass playing the first section's, its devices the first's, its own drawn all the same
         T Loops<T>(T drawn, Func<LineDevices, T> first) => looped ? first(_firstDevices ?? throw new InvalidOperationException("A section loops before the song's first is made.")) : drawn;
-        var (powerChords, chugs, octaveBass, hooks) = DrawDevices(sectionId, plan.Role, facets);
+        var (powerChords, chugs, octaveBass, hooks, hookMoves) = DrawDevices(sectionId, plan.Role, facets);
         (powerChords, chugs, octaveBass) = (Loops(powerChords, x => x.PowerChords), Loops(chugs, x => x.Chugs), Loops(octaveBass, x => x.OctaveBass));
         StateTrace.RecordSection(TracePoints.OctaveBass, SectionTrace, sectionId, $"{octaveBass}", octaveBass);
         // a section its riff's twin leads in, in a song with a twin, from a sequence of its own: the riff in single notes, never
@@ -307,7 +307,7 @@ internal sealed class SectionGenerator
             _firstDevices = new LineDevices(sectionId, powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook);
         if (looped)
             StateTrace.RecordSection(TracePoints.LinesFrom, SectionTrace, sectionId, $"{_firstDevices!.Id}", _firstDevices.Id);
-        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, powerChords, chugs, drone, riffHook, twinLead, form, plan.KeepsSongScale, looped).ToArray();
+        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, powerChords, chugs, drone, riffHook, twinLead, form, plan.KeepsSongScale, looped).ToArray();
         // the section's pattern played once, twice or four times, its melody as a question and its answer, from a sequence
         // of its own, the less conventional the section the likelier it plays other than twice
         var plays = DrawPlays(sectionId, plan.Role, plan.PlaysLean, meter.Phrases);
@@ -484,7 +484,7 @@ internal sealed class SectionGenerator
     ///     The section's devices, each a genre's the more and from a sequence of its own: its riff in power chords, its guitars'
     ///     repeats palm-muted, its bass in octaves and its melody on a hook.
     /// </summary>
-    private (bool PowerChords, bool Chugs, bool OctaveBass, bool Hooks) DrawDevices(int sectionId, SectionRole role, Unconventionality facets)
+    private (bool PowerChords, bool Chugs, bool OctaveBass, bool Hooks, bool HookMoves) DrawDevices(int sectionId, SectionRole role, Unconventionality facets)
     {
         // its riff in power chords, a genre's, which the songs never play, from a sequence of its own, the louder the section the
         // likelier, as a band plays its verse's riff in single notes and its chorus's in power chords
@@ -500,7 +500,11 @@ internal sealed class SectionGenerator
         var hooks = Stream(sectionId, SectionStream.Hook).TestProbability(MelodyLayers.HookChanceOf(role)
             .At(facets[Facet.Melody], _genre.Chance(GenreChoices.Hook, role is Composition.SectionRole.Chorus or Composition.SectionRole.PostChorus ? "choruses" : "sections")));
         StateTrace.RecordSection(TracePoints.MelodyHook, SectionTrace, sectionId, $"{hooks}", hooks);
-        return (powerChords, chugs, octaveBass, hooks);
+        // and its hook's repeats over another chord moved along the scale, as a sequence moves, its shape kept, rather than
+        // held where they fit and bent where they clash, a wild song's, a genre's, from a sequence of its own
+        var hookMoves = Stream(sectionId, SectionStream.HookMoves).TestProbability(MelodyLayers.HookMovesChance.At(facets[Facet.Melody], _genre.Chance(GenreChoices.Hook, "moves")));
+        StateTrace.RecordSection(TracePoints.MelodyHookMoves, SectionTrace, sectionId, $"{hooks && hookMoves}", hooks && hookMoves);
+        return (powerChords, chugs, octaveBass, hooks, hookMoves);
     }
 
     /// <summary>
@@ -620,6 +624,7 @@ internal sealed class SectionGenerator
         SectionRhythm sectionRhythm,
         Meter meter,
         bool hooks,
+        bool hookMoves,
         bool powerChords,
         bool pedal,
         bool drone,
@@ -648,6 +653,9 @@ internal sealed class SectionGenerator
             // each track from a sequence of its own
             var context = Stream(sectionId, SectionStream.PitchedTracks, trackNumber);
             var trackStateMap = TrackStateMap(context, trackNumber, sectionId, sectionStateMap, sectionRhythm, powerChords, pedal, drone, twinLead, form);
+            // a hooked melody's repeats moved along the scale over another chord (LinePattern.Hook)
+            if (hooks && hookMoves && _tracks.Definitions[trackNumber].Role == TrackRole.Melody)
+                trackStateMap = trackStateMap.With(CompositionStateKinds.LineHookMoves, 1);
             if (_tracks.Definitions[trackNumber].Role == TrackRole.Pad)
             {
                 yield return (trackNumber, GeneratePad(trackNumber, trackStateMap, barStateTimelineMap, harmonicRhythm, meter), null);
@@ -1281,5 +1289,6 @@ internal enum SectionStream
     MinorMediants = 68,
     MelodyRhythms = 70,
     VerseOverRiff = 71,
-    NamedProgression = 72
+    NamedProgression = 72,
+    HookMoves = 73
 }

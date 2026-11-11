@@ -212,4 +212,12 @@ internal static class MelodyLayers
     ///     wildest; another section's never, but by a genre's (<see cref="GenreChoices.Hook" />).
     /// </summary>
     public static ByConvention HookChanceOf(SectionRole role) => role is SectionRole.Chorus or SectionRole.PostChorus ? new ByConvention(1, 0.6, 0) : new ByConvention(0, 0, 0);
+
+    /// <summary>
+    ///     The chance a hooked section's repeats over another chord sing its first bar's notes moved along the scale, each
+    ///     its steps above the new root as above the first's, as a sequence moves, its shape kept, rather than held where they
+    ///     fit and bent where they clash, as a pop hook comes back (<c>LinePattern.Hook</c>): never in the plainest songs, a
+    ///     quarter of the time in the middle, always in the wildest.
+    /// </summary>
+    public static ByConvention HookMovesChance { get; } = new(0, 0.25, 1);
 }

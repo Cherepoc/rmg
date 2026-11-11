@@ -240,9 +240,14 @@ internal sealed class LinePattern
         }
     }
 
+    /// <summary>How far a hook's note is bent to fit its repeat's chord, in semitones, in the order tried: none, then a semitone below or above, then a whole step.</summary>
+    private static readonly int[] HookBends = [0, -1, 1, -2, 2];
+
     /// <summary>
     ///     A hooked section's repeated bars singing their letter's first bar's notes, each where the first played it in
-    ///     its pattern and the same note of its figure, where it fits the chord there as a restated phrase's does (<see cref="Restate" />), and a landing
+    ///     its pattern and the same note of its figure, where it fits the chord there as a restated phrase's does (<see cref="Restate" />),
+    ///     bent to the nearest that does where not, or over another chord moved along the scale where its hook moves
+    ///     (<see cref="CompositionStateKinds.LineHookMoves" />), and a landing
     ///     as it lands: a chorus's figure coming back as a tune, and a riff's as a figure, where
     ///     a bar's figure otherwise comes back placed anew over its chord.
     /// </summary>
@@ -269,10 +274,25 @@ internal sealed class LinePattern
             if (bar == first || lands(i))
                 continue;
             // the same note of the figure, so that a riff whose cycle is not its bar's, a polymeter's, keeps to its cycle
-            if (at.TryGetValue(Math.Round(position - (bar - first) * span.Meter.BarDuration, 6), out var source)
-                && notes[source].Note.State.GetStateValue(CompositionStateKinds.NoteKey) == notes[i].Note.State.GetStateValue(CompositionStateKinds.NoteKey)
-                && FitsHook(notes[i], notes[source].Pitch))
-                notes[i] = notes[i] with { Pitch = notes[source].Pitch };
+            if (!at.TryGetValue(Math.Round(position - (bar - first) * span.Meter.BarDuration, 6), out var source)
+                || notes[source].Note.State.GetStateValue(CompositionStateKinds.NoteKey) != notes[i].Note.State.GetStateValue(CompositionStateKinds.NoteKey))
+                continue;
+            // over another chord, where the section's hook moves, the first's steps above this chord's root as above the
+            // first's, in the octave nearest the first's, as a sequence moves; else the first's own where it fits the chord,
+            // and over another chord, where it does not, the nearest that does, a semitone or a step from it, the nearer below
+            // where as near, as a singer bends the one note that clashes and holds the rest, a common tone kept; a moved note that
+            // clashes bent so too; placed anew where none does, and over the same root where its own does not, a chord of another kind
+            var pitch = notes[source].Pitch;
+            var otherRoot = (notes[i].Note.Chord.Root - notes[source].Note.Chord.Root).Mod(12) != 0;
+            // a sequence's every note by as far as its root moved, folded to under half an octave either way, so that the bar keeps
+            // its shape in one octave, each then the step of the scale nearest it
+            if (otherRoot && notes[i].Note.State.GetStateValue(CompositionStateKinds.LineHookMoves) > 0
+                && notes[i].Note.Chord.GetPitch(LinePlacement.GetScaleStep(notes[source].Note.Chord, pitch)) is var step
+                && pitch + ((notes[i].Note.Chord.Root - notes[source].Note.Chord.Root + 6).Mod(12) - 6) is var aim
+                && step + 12 * (int)Math.Round((aim - step) / 12.0) is var moved && FitsHook(notes[i], moved))
+                notes[i] = notes[i] with { Pitch = moved };
+            else if ((otherRoot ? HookBends : [0]).Select(x => pitch + x).Where(x => FitsHook(notes[i], x)).Select(x => (int?)x).FirstOrDefault() is { } fitting)
+                notes[i] = notes[i] with { Pitch = fitting };
         }
     }
 

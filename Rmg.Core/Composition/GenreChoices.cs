@@ -455,7 +455,8 @@ public static class GenreChoices
     ///     chorus's alone (<see cref="MelodyLayers.HookChanceOf" />).
     /// </summary>
     public static GenreChoice Hook { get; } = Chances("hook", "Hook",
-        [("choruses", "Choruses on a hook", MelodyLayers.HookChanceOf(SectionRole.Chorus)), ("sections", "Other sections on a hook", MelodyLayers.HookChanceOf(SectionRole.Verse))]);
+        [("choruses", "Choruses on a hook", MelodyLayers.HookChanceOf(SectionRole.Chorus)), ("sections", "Other sections on a hook", MelodyLayers.HookChanceOf(SectionRole.Verse)),
+            ("moves", "A hook's repeats over another chord moved along the scale", MelodyLayers.HookMovesChance)]);
 
     /// <summary>
     ///     The chance a section's melody is sung in lines, resting at half its phrase as at its end; the songs' every

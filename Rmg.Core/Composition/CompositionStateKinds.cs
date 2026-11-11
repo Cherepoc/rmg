@@ -41,6 +41,9 @@ internal static class CompositionStateKinds
     // a hooked line's bar's letter in its phrase's scheme, from 1, where its section hooks (LinePattern.Hook); 0 for none
     public static StateKind<int> LineHookBar { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineHookBar", StateScope.Render);
 
+    // 1 where a hooked line's repeats over another chord sing its first bar's notes moved along the scale (LinePattern.Hook)
+    public static StateKind<int> LineHookMoves { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineHookMoves", StateScope.Render);
+
     // how far a section moves a line's range up or down its instrument's, with where it aims, in semitones, such as a
     // chorus's melody over its verse's (MelodyLayers.EnergyRegister)
     public static StateKind<double> LineLift { get; } = StateKinds.CreateAdditive<double>(Prefix + "LineLift", StateScope.Render);
