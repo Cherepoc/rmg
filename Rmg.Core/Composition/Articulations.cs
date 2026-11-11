@@ -166,6 +166,8 @@ internal static partial class Articulations
             // whether each note was played an octave from the note before, which the next of a run of weak notes turns back
             // to, and the pitches each was played at
             var octaved = new bool[timeline.Count];
+            // the step of its cycle the chord a bass cycles on starts at, the one its line landed the chord on
+            var cycleStart = 0;
             var played = new ImmutableArray<int>[timeline.Count];
             // the strumming grid, the shortest step between the part's chords, a 16th at the finest, a strum down on its
             // even steps and up on its odd; its own chords', not a walk's into a change, which its few quick chords would
@@ -219,11 +221,21 @@ internal static partial class Articulations
                     pitches = octaved[i - 1] ? played[i - 2 < 0 ? 0 : i - 2] : [..before.Select(x => before.All(y => y + 12 <= top) ? x + 12 : x - 12)];
                     octaved[i] = !octaved[i - 1];
                 }
-                // a bass on a cycle of its chord's steps, its strong notes after the first taking them by turns while the chord
-                // lasts, each nearest the strong note before, below where as near, in its range: the root and the fifth below
-                // it, as a country bass plays, or a boogie climbing and coming back; but where it holds a pedal
+                // a bass on a cycle of its chord's steps, its strong notes taking them by turns while the chord lasts, an
+                // alternation's from the step its line landed the chord on, as its approach led into it, the root where it landed
+                // on neither, a boogie's from its root, and each
+                // after its first nearest the strong note before, below where as near, in its range: the root and the fifth below
+                // it, as a country bass plays, a fifth's landing going on to the root, or a boogie climbing and coming back; but
+                // where it holds a pedal or walks, its passing notes between the chord's
                 var cycle = section >= 0 ? song.Sections[section].BassCycle : [];
-                if (part.Role == TrackRole.Bass && ownLine && !doubled && !cycle.IsEmpty && strongPlaces[i] > 0 && cycle[strongPlaces[i] % cycle.Length] is var step and not 0
+                // an alternation's, which has no first; a boogie climbs from its root
+                cycleStart = strongPlaces[i] == 0 ? 0 : cycleStart;
+                if (strongPlaces[i] == 0 && cycle.SequenceEqual(SectionGenerator.RootAndFifth) && pitches.Length == 1)
+                {
+                    var (landed, _, _) = Realizer.GetChordNotes(note.Value.State);
+                    cycleStart = Math.Max(0, Array.FindIndex(cycle.ToArray(), x => (landed.GetPitch(x) - pitches[0]).Mod(12) == 0));
+                }
+                if (part.Role == TrackRole.Bass && ownLine && !doubled && !walks && !cycle.IsEmpty && strongPlaces[i] > 0 && cycle[(strongPlaces[i] + cycleStart) % cycle.Length] is var step
                     && pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.BassPedal) == 0)
                 {
                     // its sixth and seventh a boogie's over the root, the major sixth and the flat seventh, whatever the

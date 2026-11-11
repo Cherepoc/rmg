@@ -55,6 +55,26 @@ public sealed class AlternatingBassReportTest
         return result;
     }
 
+    /// <summary>The presets whose bass alternates, each over its own sections that alternate, as the genre plays them.</summary>
+    [Test]
+    [Explicit]
+    public async Task Presets()
+    {
+        foreach (var preset in new[] { "country", "bluegrass", "folk", "celtic", "bossa" })
+        {
+            var genre = Rmg.Tests.Genres.GenrePresets.Genre(preset);
+            var songs = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+            {
+                var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+                return Measure(song, song.Trace.Where(t => t.Point == TracePoints.AlternatingBass && (bool)t.Value!).Select(t => t.Section).ToHashSet());
+            });
+            var parts = new[] { "one bar", "two bars" }.Select(k => (k, Chords: songs.Sum(x => x.GetValueOrDefault(k).Chords), OnBeats: songs.Sum(x => x.GetValueOrDefault(k).OnBeats))).ToArray();
+            Console.WriteLine($"{preset}: root and fifth on the meter's beats, " + string.Join(", ", parts.Select(x => $"{x.k} {x.OnBeats} of {x.Chords} ({x.OnBeats / (double)Math.Max(1, x.Chords):P1})")));
+        }
+
+        await Task.CompletedTask;
+    }
+
     [Test]
     [Explicit]
     public async Task Report()

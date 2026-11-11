@@ -36,7 +36,13 @@ public enum FigurePlayer
 ///     each onset a note of its own, passing on the meter's backbeats between the chord's notes on the others
 ///     (<see cref="Figures.Walked" />).
 /// </param>
-public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false)
+/// <param name="Strong">
+///     Whether its onsets are a bar's strong beats, as the boom on 1 and 3 is, its notes on the meter's groups struck as strong ones
+///     (<see cref="CompositionStateKinds.BeatRank" /> 0) whatever the player's own note it is struck as was, its own notes a
+///     loose figure keeps as they were, so that a bass's cycle of its chord's steps takes them by turns there
+///     (<see cref="SectionGenerator.RootAndFifth" />).
+/// </param>
+public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false)
 {
     /// <summary>
     ///     Whether it is played as a player varies it, its onsets and the player's own notes each by a chance, by how
@@ -129,6 +135,9 @@ internal static class Figures
     /// </summary>
     public static ByConvention Strictness { get; } = new(1, 0.9, 0.6);
 
+    /// <summary>How much likelier an alternating bass plays a figure of strong beats (<see cref="Figure.Strong" />) where its genre has one, the odds against the others.</summary>
+    public const double AlternatingOnHalvesOdds = 16;
+
     /// <summary>A player's own rhythm, as its pool names it.</summary>
     public const string Own = "own";
 
@@ -175,7 +184,7 @@ internal static class Figures
         new("rolling", "Rolling, the three 16ths after every beat's kick", FigurePlayer.Bass, [1, 2, 3, 5, 6, 7, 9, 10, 11, 13, 14, 15], 16, null, 1, true),
         new("offbeat", "On the offbeats, the 8th between the kicks", FigurePlayer.Bass, [2, 6, 10, 14], 16, null, 0, true),
         // a pulse, the root hammered in even 8ths or 16ths, a disco's, a synthwave's, a darksynth's
-        new("halves", "The boom, on 1 and 3", FigurePlayer.Bass, [0, 8], 16, null, 0, false),
+        new("halves", "The boom, on 1 and 3", FigurePlayer.Bass, [0, 8], 16, null, 0, false, Strong: true),
         // a walking bass, a quarter on every beat of any meter, its line moving on at each, passing on 2 and 4 between
         // the chord's notes on 1 and 3
         new("walk", "Walking, a quarter on every beat", FigurePlayer.Bass, [0, 4, 8, 12], 16, null, 0, false, Walks: true),
@@ -241,6 +250,12 @@ internal static class Figures
                     song.Genre.Pool<string>(GenreChoices.Figures[player], x => x)).Where(x => Of(player, x.Value)?.Fits(meter) ?? true)];
                 if (options.Length == 0)
                     options = [new Weighted<string>(1, Own)];
+                // a bass alternating its chord's root and fifth the likelier on a figure striking the halves of a bar of two like halves, the
+                // boom on 1 and 3 or 6/8's 1 and 4, each a strong beat its cycle takes the next step on, as a country bass plays,
+                // where its own rhythm strikes a bar's one strong note; as likely in the genre's pool as the genre has it, none
+                // where it has none
+                if (player == FigurePlayer.Bass && section.BassCycle.SequenceEqual(SectionGenerator.RootAndFifth) && meter.Groups is [var first, var second] && first == second)
+                    options = [..Tilt.Of(AlternatingOnHalvesOdds, 1).Weigh(options, x => Of(player, x) is { Strong: true } ? 1 : 0)];
                 var name = context.Pick(energy.Weigh(options, x => Of(player, x)?.EnergyLean ?? 0));
                 // a figure an earlier player drew that this one plays too, a blast's snare with its kick, drawn all the same
                 // so that the draws are as many
@@ -370,6 +385,8 @@ internal static class Figures
                                 : [..onsets.Where(In)];
                             played.AddRange(kept.Select(at => own.Where(x => x.Position <= at + 1e-9).DefaultIfEmpty(own[0]).Last() is var source && figure.Walks
                                 ? Walked(source, at, bar, span.Meter).ToTimelineItem(at)
+                                : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && span.Meter.Levels[1].Any(g => Math.Abs(bar + g.Start / 4.0 - at) < 1e-9)
+                                    ? source.Value.With(CompositionStateKinds.BeatRank, 0).ToTimelineItem(at)
                                 : source.Value.ToTimelineItem(at)));
                         }
                     }

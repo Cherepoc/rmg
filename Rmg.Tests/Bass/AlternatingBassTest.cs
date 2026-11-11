@@ -13,47 +13,49 @@ public sealed class AlternatingBassTest
     private static Genre With(string preset, double chance) => GenrePresets.With(preset, GenreChoices.AlternatingBass, ("sections", chance));
 
     /// <summary>
-    ///     The share of the bass's strong notes, but the first of each chord, that sound their chord's fifth, in the
-    ///     sections that alternate and in the others.
+    ///     The bass's strong notes but the first of each chord, in the sections that alternate and in the others, and those
+    ///     that alternate: the chord's root or its fifth, the other of the two from the strong note before.
     /// </summary>
     private static (int Fifths, int Strong) Measure(CorpusSong song, bool alternating)
     {
         var sections = song.Trace.Where(t => t.Point == TracePoints.AlternatingBass && (bool)t.Value! == alternating).Select(t => t.Section).ToHashSet();
         var bass = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Bass).SelectMany(x => x.Value).ToArray();
-        var (fifths, strong) = (0, 0);
-        TimelineItem<RealizedNote>? first = null;
-        foreach (var note in bass.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.BeatRank) == 0))
+        var (alternates, strong) = (0, 0);
+        TimelineItem<RealizedNote>? before = null;
+        static int? SideOf(TimelineItem<RealizedNote> note)
         {
-            var chordStart = first is { } f && f.Value.State.GetStateValue(StateKinds.ChordChange) == note.Value.State.GetStateValue(StateKinds.ChordChange)
-                                             && song.Map.SectionAt(f.Position) == song.Map.SectionAt(note.Position);
-            if (!chordStart)
-            {
-                first = note;
-                continue;
-            }
-
-            if (!sections.Contains(song.Map.SectionAt(note.Position)?.SectionId ?? -1) || note.Value.Pitches.Length != 1)
-                continue;
-            strong++;
-            var fifth = Rmg.Core.Composition.Realizer.GetChord(note.Value.State).Chord.GetPitch(4);
-            fifths += ((note.Value.Pitches[0] - fifth) % 12 + 12) % 12 == 0 ? 1 : 0;
+            var chord = Rmg.Core.Composition.Realizer.GetChord(note.Value.State).Chord;
+            var pitch = note.Value.Pitches[0];
+            return ((pitch - chord.GetPitch(0)) % 12 + 12) % 12 == 0 ? 0 : ((pitch - chord.GetPitch(4)) % 12 + 12) % 12 == 0 ? 4 : null;
         }
 
-        return (fifths, strong);
+        foreach (var note in bass.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.BeatRank) == 0 && x.Value.Pitches.Length == 1))
+        {
+            var sameChord = before is { } b && b.Value.State.GetStateValue(StateKinds.ChordChange) == note.Value.State.GetStateValue(StateKinds.ChordChange)
+                                            && song.Map.SectionAt(b.Position) == song.Map.SectionAt(note.Position);
+            var last = before;
+            before = note;
+            if (!sameChord || !sections.Contains(song.Map.SectionAt(note.Position)?.SectionId ?? -1))
+                continue;
+            strong++;
+            alternates += SideOf(note) is { } side && SideOf(last!.Value) is { } previous && side != previous ? 1 : 0;
+        }
+
+        return (alternates, strong);
     }
 
-    /// <summary>In a section that alternates, the bass sounds its chord's fifth on far more of its strong notes than in one that does not.</summary>
+    /// <summary>In a section that alternates, the bass's strong notes take its chord's root and fifth by turns far more often than in one that does not.</summary>
     [Test]
-    public async Task AnAlternatingBass_SoundsTheFifth_OnItsStrongNotesAfterTheRoot()
+    public async Task AnAlternatingBass_TakesItsRootAndFifthByTurns_OnItsStrongNotes()
     {
         (int Fifths, int Strong) Sum(double chance, bool alternating) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("country", chance))))
             .Select(x => Measure(x, alternating)).Aggregate((0, 0), (a, b) => (a.Item1 + b.Fifths, a.Item2 + b.Strong));
         var (fifths, strong) = Sum(1, true);
         var (plainFifths, plainStrong) = Sum(0, false);
-        Console.WriteLine($"the fifth on {fifths} of {strong} strong notes after a chord's first, against {plainFifths} of {plainStrong} where none alternates");
+        Console.WriteLine($"root and fifth by turns on {fifths} of {strong} strong notes after a chord's first, against {plainFifths} of {plainStrong} where none alternates");
         await Assert.That(strong).IsGreaterThan(50);
         await Assert.That(plainStrong).IsGreaterThan(50);
-        // seen over three corpora's 64 songs: the fifth on 76% to 85% of the strong notes, against 22% to 27% where none alternates
+        // seen at offsets 0 and a million, 64 songs: by turns on 97.2% to 97.6% of the strong notes, against 13.0% to 19.6% where none alternates
         await Assert.That(fifths).IsGreaterThan(strong / 3);
         await Assert.That(fifths / (double)strong).IsGreaterThan(2 * plainFifths / (double)plainStrong);
     }
