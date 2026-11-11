@@ -450,12 +450,12 @@ bends and vibrato.
   only where their next note came before the next step, so a fifth of the steps sounded nothing; struck now in the shape
   its bar plays the held chord in. Quarters the chords strike 77.6% to 87.5% (the rest where they rest a bar or more),
   sounding 73.1% of the lined time from 65.5%, 68.5% unlined (`InnerLineReportTest.Heard`); 7 of 256 songs changed.
-- **The melody's hook** (measured, the owner's to decide): a hooked chorus's repeated bars over the same chord keep
-  their first bar's rhythm 60-62%, contour 32-36%, pitches 75-76% of notes, over another chord 59-62%, 19-31%, 51-57%
-  (`RiffHookReportTest.Melody`), against a riff's 92%, 73%, 81%. The hook copies pitches only where a note falls where
-  the first bar's did, and a repeat's own rhythm differs, a phrase's last bar holding its note (seed 7's chorus: eight
-  notes, its repeat four from assembly on). Whether a melody's hook repeats its rhythm too, as a sung hook does, is a
-  design question: its rhythm copied with its pitches, or left, and asked in listening.
+- **The melody's hook** (measured; its rhythm kept, its shape over another chord the owner's to decide): a hooked
+  chorus's repeated bars keep their first bar's rhythm 100% over the same chord and 87% over another, but where a phrase
+  ends or rests at its half, which hold their last note by design (`RiffHookReportTest.Melody`; with those bars, 60-62%).
+  Over another chord the contour stays 37% and the pitches 53%, a note a semitone from the new chord placed afresh
+  (`LinePattern.FitsHook`) rather than moved: the hook sung over the next chord by the scale's steps, as a sequence moves
+  (`MelodySequence`), would keep its shape, a design question for listening.
 - **The counter-melody's register** (measured, the owner's to decide): "under the melody" 77.5-84.4% of the time both
   sound, over it 11.6-17.3%, mostly over in 12 and 25 of 150 songs (`CounterMelodyReportTest`), its registers drawn apart
   from the melody's (`SongTracks`) and `Registers.Apart` moving the melody against the chords alone; at velocity 0.32-0.34

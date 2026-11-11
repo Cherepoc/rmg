@@ -11,7 +11,7 @@ public sealed class RiffHookReportTest
     ///     pattern: whether its chord's root is another, whether it starts its notes where the first does, whether its notes,
     ///     by their lowest pitch, move the same way, and how many of its notes play the first's pitch at the same place, of how many.
     /// </summary>
-    internal static (bool OtherChord, bool Rhythm, bool Contour, int Kept, int Notes)[] Repeats(CorpusSong song, TrackRole role = TrackRole.Riff)
+    internal static (bool OtherChord, bool Rhythm, bool Contour, int Kept, int Notes)[] Repeats(CorpusSong song, TrackRole role = TrackRole.Riff, bool unended = false)
     {
         if (!song.Song.Notes!.TryGetValue(song.Track(role), out var notes))
             return [];
@@ -28,7 +28,9 @@ public sealed class RiffHookReportTest
                     var letter = played.Select(x => x.Value.State.GetStateValue(CompositionStateKinds.LineHookBar)).FirstOrDefault(x => x > 0);
                     return (Pattern: span.PatternOf(start), Letter: letter, Start: start, Played: played,
                         Root: common.GetEffectiveStateMapAt(start).GetStateValue(StateKinds.ChordRoot));
-                }).Where(x => x.Letter > 0 && x.Played.Length >= 2).ToArray();
+                }).Where(x => x.Letter > 0 && x.Played.Length >= 2
+                              && !(unended && (int)Math.Round((x.Start - span.Start) / span.Meter.BarDuration) % span.Meter.PhraseBars is var inPhrase
+                                   && (inPhrase == span.Meter.PhraseBars - 1 || inPhrase == span.Meter.PhraseBars / 2 - 1))).ToArray();
                 return bars.GroupBy(x => (x.Pattern, x.Letter)).SelectMany(group =>
                 {
                     var first = group.First();
@@ -64,10 +66,14 @@ public sealed class RiffHookReportTest
     [Explicit]
     public async Task Melody()
     {
-        var bars = TestCorpus.Measure(256, song => Repeats(song, TrackRole.Melody)).SelectMany(x => x).ToArray();
-        foreach (var group in bars.GroupBy(x => x.OtherChord).OrderBy(x => x.Key))
-            Console.WriteLine($"  {group.Count()} repeated bars of a hooked melody over {(group.Key ? "another chord" : "the same chord")}: the first's rhythm in {group.Count(x => x.Rhythm) / (double)group.Count():P0}, " +
-                              $"its contour in {group.Count(x => x.Contour) / (double)group.Count():P0}, its pitches in {group.Sum(x => x.Kept) / (double)group.Sum(x => x.Notes):P0} of notes");
+        // every bar, and those but a phrase's last bar and the one before its half, where it may end or rest, holding its last note
+        foreach (var (name, unended) in new[] { ("", false), (", no phrase ending in either", true) })
+        {
+            var bars = TestCorpus.Measure(256, song => Repeats(song, TrackRole.Melody, unended)).SelectMany(x => x).ToArray();
+            foreach (var group in bars.GroupBy(x => x.OtherChord).OrderBy(x => x.Key))
+                Console.WriteLine($"  {group.Count()} repeated bars of a hooked melody over {(group.Key ? "another chord" : "the same chord")}{name}: the first's rhythm in {group.Count(x => x.Rhythm) / (double)group.Count():P0}, " +
+                                  $"its contour in {group.Count(x => x.Contour) / (double)group.Count():P0}, its pitches in {group.Sum(x => x.Kept) / (double)group.Sum(x => x.Notes):P0} of notes");
+        }
         await Task.CompletedTask;
     }
 }
