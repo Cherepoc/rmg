@@ -35,6 +35,14 @@
         ]
       },
       {
+        "seed": "F",
+        "at": 129.2,
+        "from": 127.7,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
         "seed": "G",
         "at": 131.3,
         "from": 129.2,
@@ -57,17 +65,8 @@
         "at": 0,
         "from": 0,
         "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "V",
-        "at": 98.1,
-        "from": 96.3,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Tambourine"
+          "Melody (Acoustic Grand Piano)",
+          "Chords (Acoustic Grand Piano)"
         ]
       },
       {
@@ -107,11 +106,10 @@
     "seeds": [
       {
         "seed": "1",
-        "at": 62.5,
-        "from": 61.1,
+        "at": 125,
+        "from": 123.6,
         "listen": [
-          "Solo (Overdriven Guitar)",
-          "Melody (Lead 2 (sawtooth))"
+          "Solo (Overdriven Guitar)"
         ]
       },
       {
@@ -129,8 +127,8 @@
         "from": 89.3,
         "listen": [
           "Solo (Lead 2 (sawtooth))",
-          "Rhythm part (Distortion Guitar)",
-          "Ride"
+          "Ride",
+          "Chords (Overdriven Guitar)"
         ]
       },
       {
@@ -219,7 +217,7 @@
         "listen": [
           "Riff (Distortion Guitar)",
           "Rhythm part (Distortion Guitar)",
-          "Hi-Hat"
+          "Chords (Overdriven Guitar)"
         ]
       },
       {
@@ -317,8 +315,8 @@
         "from": 0,
         "listen": [
           "Hi-Hat",
-          "Rhythm part (Banjo)",
-          "Tambourine"
+          "Tambourine",
+          "Rhythm part (Banjo)"
         ]
       },
       {
@@ -371,8 +369,16 @@
         "from": 0,
         "listen": [
           "Melody (Electric Guitar (clean))",
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Bass (Synth Bass 1)"
+          "Bass (Synth Bass 1)",
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 18.1,
+        "from": 15.8,
+        "listen": [
+          "Rhythm part (Electric Piano 1)"
         ]
       },
       {
@@ -396,23 +402,12 @@
         ]
       },
       {
-        "seed": "J",
-        "at": 55.9,
-        "from": 54.3,
+        "seed": "C",
+        "at": 31.7,
+        "from": 29.8,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Acoustic Grand Piano)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 14.4,
-        "from": 12.6,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Kick",
-          "Melody (Lead 1 (square))"
+          "Chords (Electric Guitar (clean))",
+          "Melody (Electric Piano 1)"
         ]
       }
     ]

@@ -41,6 +41,9 @@ internal sealed class SectionGenerator
     private readonly double _songRegisterFreedomShift;
     private readonly bool _departs;
 
+    // each part that plays the chords the patterns it breaks them in through the song, by its track
+    private readonly ImmutableDictionary<int, ImmutableArray<ArpeggioPattern>> _arpeggios;
+
     // the drum half of making a section
     private readonly SectionDrumGenerator _drums;
 
@@ -48,6 +51,7 @@ internal sealed class SectionGenerator
     /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its id.</param>
     /// <param name="songPercussion">How far the song leans to sections of percussion only (<see cref="PercussionSections" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</param>
+    /// <param name="arpeggios">Each part that plays the chords the patterns it breaks them in through the song, by its track (<see cref="Arpeggios.DrawVocabulary" />).</param>
     public SectionGenerator(
         IGenerationContext context,
         ulong seed,
@@ -62,10 +66,12 @@ internal sealed class SectionGenerator
         ImmutableHashSet<TrackRole> absent,
         DrumJob drumJob,
         bool departs,
+        ImmutableDictionary<int, ImmutableArray<ArpeggioPattern>> arpeggios,
         Genre genre
     )
     {
         _departs = departs;
+        _arpeggios = arpeggios;
         _absent = absent;
         _drumJob = drumJob;
         _genre = genre;
@@ -864,17 +870,18 @@ internal sealed class SectionGenerator
         int? calm = form.Kind == SectionFormKind.Calm && form.Programs.TryGetValue(trackNumber, out var turned) ? turned : null;
         if (calm is { } calmProgram)
             sectionTrackLayer.Add(CompositionStateKinds.Program, InstrumentsOverTime.Stated(calmProgram));
-        // the chords broken now and then, each part that plays them from a sequence of its own, by the section's chords facet
+        // the chords broken now and then, in the song's patterns of the part's, each part that plays them from a sequence of its
+        // own, by the section's chords facet
         if (_tracks.Definitions[trackNumber].Role.PlaysChords())
         {
             var stream = _tracks.Definitions[trackNumber].Role == TrackRole.Chords ? SectionStream.Arpeggio : SectionStream.RhythmArpeggio;
-            var arpeggio = Arpeggios.Draw(Stream(sectionId, stream), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source());
-            // a calm section's guitar breaking them, 8ths or slower, in a pattern of its own where the section's drew none, as
-            // its genre allows
+            var arpeggio = Arpeggios.Draw(Stream(sectionId, stream), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
+            // a calm section's guitar breaking them, 8ths or slower, in a pattern of the song's where the section's drew none,
+            // as its genre allows
             if (form.Breaker == trackNumber)
             {
                 if (arpeggio == ArpeggioPattern.None)
-                    arpeggio = Arpeggios.DrawBroken(Stream(sectionId, SectionStream.CalmArpeggio, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source());
+                    arpeggio = Arpeggios.DrawBroken(Stream(sectionId, SectionStream.CalmArpeggio, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
                 sectionTrackLayer.Add(CompositionStateKinds.ShortestNote, SectionForm.CalmShortest);
             }
             StateTrace.RecordSection(TracePoints.Arpeggio, trackNumber, sectionId, $"{arpeggio}", arpeggio);

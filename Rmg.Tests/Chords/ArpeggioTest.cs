@@ -30,14 +30,37 @@ public sealed class ArpeggioTest
     }
 
     [Test]
-    public async Task ThePlainestSections_BreakTheirChordsTheCommonWays_OrNot()
+    public async Task ThePlainestSongs_BreakTheirChordsTheCommonWays_InOneOrTwo()
     {
         var context = new GenerationContext(3);
-        var plain = Enumerable.Range(0, 2000).Select(_ => Arpeggios.Draw(context, 0, Genre.None, TrackRole.Chords)).ToHashSet();
+        var plain = Enumerable.Range(0, 2000).Select(_ => Arpeggios.DrawVocabulary(context, 0, Genre.None, TrackRole.Chords)).ToArray();
 
-        await Assert.That(plain.SetEquals([ArpeggioPattern.None, ArpeggioPattern.Up, ArpeggioPattern.UpDown, ArpeggioPattern.Alberti])).IsTrue();
-        // every pattern at the wild end, but the roll, a genre's alone
-        await Assert.That(Enumerable.Range(0, 4000).Select(_ => Arpeggios.Draw(context, 1, Genre.None, TrackRole.Chords)).Distinct().Count()).IsEqualTo(Enum.GetValues<ArpeggioPattern>().Length - 1);
+        await Assert.That(plain.SelectMany(x => x).ToHashSet().SetEquals([ArpeggioPattern.Up, ArpeggioPattern.UpDown, ArpeggioPattern.Alberti])).IsTrue();
+        await Assert.That(plain.All(x => x.Length is 1 or 2 && x.Distinct().Count() == x.Length)).IsTrue();
+        // every pattern at the wild end, but the roll, a genre's alone, and four at most a song
+        var wild = Enumerable.Range(0, 4000).Select(_ => Arpeggios.DrawVocabulary(context, 1, Genre.None, TrackRole.Chords)).ToArray();
+        await Assert.That(wild.SelectMany(x => x).Distinct().Count()).IsEqualTo(Enum.GetValues<ArpeggioPattern>().Length - 2);
+        await Assert.That(wild.Max(x => x.Length)).IsEqualTo(4);
+    }
+
+    /// <summary>A section breaks its chords as often as the patterns that break it weigh against the whole chord's at its facet, in its part's vocabulary only.</summary>
+    [Test]
+    public async Task ASection_BreaksItsChordsAsOftenAsThePatternsWeigh_InItsVocabulary()
+    {
+        var context = new GenerationContext(5);
+        ImmutableArray<ArpeggioPattern> vocabulary = [ArpeggioPattern.UpDown];
+        var drawn = Enumerable.Range(0, 4000).Select(_ => Arpeggios.Draw(context, 0, Genre.None, TrackRole.Chords, vocabulary)).ToArray();
+
+        // at the plain end the whole chord 0.7 of 1
+        await Assert.That(drawn.Distinct().Order().ToArray()).IsEquivalentTo(new[] { ArpeggioPattern.None, ArpeggioPattern.UpDown }, CollectionOrdering.Matching);
+        await Assert.That(drawn.Count(x => x == ArpeggioPattern.None) / 4000.0).IsBetween(0.67, 0.73);
+        // a genre whose broken patterns weigh nothing at the plain end a vocabulary there all the same, its calm guitar's, and
+        // its sections there their chords whole
+        var jazz = Rmg.Tests.Genres.GenrePresets.Genre("jazz");
+        await Assert.That(Arpeggios.DrawVocabulary(context, 0, jazz, TrackRole.Chords).IsEmpty).IsFalse();
+        await Assert.That(Enumerable.Range(0, 200).All(_ => Arpeggios.Draw(context, 0, jazz, TrackRole.Chords, [ArpeggioPattern.Up]) == ArpeggioPattern.None)).IsTrue();
+        // and a vocabulary none of whose patterns weighs there its first
+        await Assert.That(Arpeggios.DrawBroken(context, 0, Genre.None, TrackRole.Chords, [ArpeggioPattern.Pedal])).IsEqualTo(ArpeggioPattern.Pedal);
     }
 
     /// <summary>

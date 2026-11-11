@@ -200,18 +200,60 @@ internal static class Arpeggios
     private static Func<ArpeggioPattern, ByConvention?>? PoolOf(Genre genre, TrackRole role) =>
         genre.Pool<ArpeggioPattern>(GenreChoices.PartArpeggios[role]) ?? genre.Pool<ArpeggioPattern>(GenreChoices.Arpeggio);
 
-    /// <summary>A pattern that breaks the chord, any but the whole chord, among a genre's pool where it names one; the whole chord where it names none of them, as the genre keeps its chords whole.</summary>
-    public static ArpeggioPattern DrawBroken(IGenerationContext context, double unconventionality, Genre genre, TrackRole role)
+    /// <summary>
+    ///     How many patterns a chords part breaks its chords in through a song, by the song's chords facet: one or two at
+    ///     the plain end, up to four at the wild, so that a song keeps to a few shapes, as one player's hands do.
+    /// </summary>
+    public static ImmutableArray<(int Count, ByConvention Weight)> VocabularySizes { get; } =
+    [
+        (1, new ByConvention(1, 0.45, 0.2)),
+        (2, new ByConvention(0.5, 0.4, 0.35)),
+        (3, new ByConvention(0, 0.15, 0.3)),
+        (4, new ByConvention(0, 0, 0.15))
+    ];
+
+    /// <summary>The patterns' weights at a facet, among a genre's pool of the part's where it names one.</summary>
+    private static ImmutableArray<Weighted<ArpeggioPattern>> Weights(double unconventionality, Genre genre, TrackRole role) =>
+        ByConvention.Weigh(Patterns, unconventionality, PoolOf(genre, role));
+
+    /// <summary>
+    ///     A chords part's vocabulary of a song, the patterns it breaks its chords in, in the order drawn: as many as it
+    ///     draws, each among those left, by the song's chords facet, among a genre's pool of the part's where it names one,
+    ///     the patterns that break the chord weighed among themselves, so that a pool that breaks it at no end of its own
+    ///     still has one for a calm section's guitar, as its nearer end plays it (<see cref="ByConvention.Filled{T}" />);
+    ///     none where the pool names no pattern that breaks it.
+    /// </summary>
+    public static ImmutableArray<ArpeggioPattern> DrawVocabulary(IGenerationContext context, double unconventionality, Genre genre, TrackRole role)
     {
+        var count = context.Pick(ByConvention.Weigh(VocabularySizes, unconventionality));
         var pool = PoolOf(genre, role);
         var broken = Patterns.Where(x => x.Pattern != ArpeggioPattern.None && (pool is null || pool(x.Pattern) is not null)).ToArray();
-        return broken.Length == 0 ? ArpeggioPattern.None : context.Pick(ByConvention.Weigh(broken, unconventionality, pool));
+        if (broken.Length == 0)
+            return [];
+        var weights = ByConvention.Weigh(broken, unconventionality, pool);
+        return context.Favourites(count, weights.Select(x => x.Value), left => [..weights.Where(x => left.Contains(x.Value))]);
     }
 
-    /// <summary>A section's pattern of a part, by the chords facet of its unconventionality, among a genre's pool of the part's where it names one.</summary>
-    public static ArpeggioPattern Draw(IGenerationContext context, double unconventionality, Genre genre, TrackRole role)
+    /// <summary>
+    ///     A section's pattern of a part, by the chords facet of its unconventionality: broken as often as the patterns that
+    ///     break the chord weigh against the whole chord's there, among a genre's pool of the part's where it names one, so
+    ///     that the song's few patterns break it as often as all of them would; in one of its vocabulary's, by their weights
+    ///     there, its first where none weighs.
+    /// </summary>
+    public static ArpeggioPattern Draw(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioPattern> vocabulary)
     {
-        return context.Pick(ByConvention.Weigh(Patterns, unconventionality, PoolOf(genre, role)));
+        var weights = Weights(unconventionality, genre, role);
+        var breaks = weights.Where(x => x.Value != ArpeggioPattern.None).Sum(x => x.Weight) / weights.Sum(x => x.Weight);
+        return context.TestProbability(breaks) ? DrawBroken(context, unconventionality, genre, role, vocabulary) : ArpeggioPattern.None;
+    }
+
+    /// <summary>A pattern of a part's vocabulary that breaks the chord, by their weights at a section's facet, its first where none weighs; the whole chord where it has none, as the genre keeps its chords whole.</summary>
+    public static ArpeggioPattern DrawBroken(IGenerationContext context, double unconventionality, Genre genre, TrackRole role, ImmutableArray<ArpeggioPattern> vocabulary)
+    {
+        if (vocabulary.IsEmpty)
+            return ArpeggioPattern.None;
+        var weights = Weights(unconventionality, genre, role).Where(x => vocabulary.Contains(x.Value)).ToImmutableArray();
+        return weights.IsEmpty ? vocabulary[0] : context.Pick(weights);
     }
 
     /// <summary>The note of a voiced chord, low to high, that its note of the given place since the chord came in plays.</summary>
