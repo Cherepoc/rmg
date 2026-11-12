@@ -204,7 +204,7 @@ internal static class CompositionStateKinds
     // the deepest layer's
     public static StateKind<LayerValue<int>> ArpeggioRhythm { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "ArpeggioRhythm", StateScope.Render);
 
-    // the notes a pass of a section's broken chords plays over each chord, the same over every chord (ArpeggioSlots); none
+    // the notes a pass of a part's figure plays over each chord, the same over every chord of the song (ArpeggioSlots); none
     // for the chord's own notes
     public static StateKind<LayerValue<int>> ArpeggioSlots { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "ArpeggioSlots", StateScope.Render);
 

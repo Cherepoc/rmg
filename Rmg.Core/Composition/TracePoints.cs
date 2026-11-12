@@ -236,7 +236,7 @@ internal static class TracePoints
     /// <summary>How a section's broken chords fall under each chord, where not in the part's own rhythm or a steady pulse (an <see cref="Composition.ArpeggioRhythm" />).</summary>
     public const string ArpeggioRhythm = "Arpeggio rhythm";
 
-    /// <summary>The notes a pass of a section's broken chords plays over each of its chords, a part's (an <c>int</c>, <see cref="Composition.ArpeggioSlots" />).</summary>
+    /// <summary>The notes a pass of a part's figure plays over each of its chords through the song, as a section plays it (an <c>int</c>, <see cref="Composition.ArpeggioSlots" />).</summary>
     public const string ArpeggioSlots = "Arpeggio slots";
 
     /// <summary>The steady pulse a section's part breaking its chords plays them in, in beats (<see cref="Composition.BrokenPulse" />), where its own rhythm does not stay.</summary>

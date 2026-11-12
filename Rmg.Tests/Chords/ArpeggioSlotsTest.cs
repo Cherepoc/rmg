@@ -6,14 +6,14 @@ using Rmg.Tests.Genres;
 
 namespace Rmg.Tests.Chords;
 
-/// <summary>A section's slots of a part breaking its chords, the same over every chord (<see cref="ArpeggioSlots" />).</summary>
+/// <summary>A part's slots of a figure it breaks its chords in, the same over every chord of the song (<see cref="ArpeggioSlots" />).</summary>
 public sealed class ArpeggioSlotsTest
 {
     private static int[] Play(ArpeggioPattern pattern, ImmutableArray<int> chord, int notes, int? slots) =>
         [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord, place, place * 0.5, place % 2 == 0, place / 2, chord[0], 0, place * 0.5 % 4, slots))];
 
     [Test]
-    public async Task ATriadInFourSlots_PlaysOnUpItsOctave_ASeventhChordInThreeLeavesItsTopOut()
+    public async Task ATriadInFourSlots_PlaysOnUpItsOctave_ASeventhChordInThreeLeavesItsFifthOut()
     {
         ImmutableArray<int> triad = [60, 64, 67], seventh = [60, 64, 67, 70];
 
@@ -22,13 +22,17 @@ public sealed class ArpeggioSlotsTest
         await Assert.That(Play(ArpeggioPattern.Up, seventh, 8, 4)).IsEquivalentTo(new[] { 60, 64, 67, 70, 60, 64, 67, 70 }, CollectionOrdering.Matching);
         // the pedal 1-3-1-5-1-8
         await Assert.That(Play(ArpeggioPattern.Pedal, triad, 6, 4)).IsEquivalentTo(new[] { 60, 64, 60, 67, 60, 72 }, CollectionOrdering.Matching);
+        // a ninth chord in four slots its fifth left out, as a pianist leaves it, not its top
+        await Assert.That(Arpeggios.Ladder([60, 64, 67, 70, 74], 4, null, 60)).IsEquivalentTo(new[] { 60, 64, 70, 74 }, CollectionOrdering.Matching);
+        // a voicing spread over more than an octave on up the chord's next pitches, none twice
+        await Assert.That(Arpeggios.Ladder([64, 73, 76, 80], 5)).IsEquivalentTo(new[] { 64, 73, 76, 80, 85 }, CollectionOrdering.Matching);
         // a triad with no room above for its octave its fifth below, 5-1-3-5, and room enough leaving it as it is
         await Assert.That(Arpeggios.Ladder([60, 64, 67], 4, (40, 70))).IsEquivalentTo(new[] { 55, 60, 64, 67 }, CollectionOrdering.Matching);
         await Assert.That(Arpeggios.Ladder([60, 64, 67], 4, (40, 90))).IsEquivalentTo(new[] { 60, 64, 67, 72 }, CollectionOrdering.Matching);
         // up two octaves of the slots, the ladder twice their length, no octave struck twice running
         await Assert.That(Play(ArpeggioPattern.UpTwoOctaves, triad, 8, 4)).IsEquivalentTo(new[] { 60, 64, 67, 72, 76, 79, 84, 88 }, CollectionOrdering.Matching);
-        // a chord of more notes than the slots its top left out, and an Alberti's as it was, the same over every chord already
-        await Assert.That(Play(ArpeggioPattern.Up, seventh, 3, 3)).IsEquivalentTo(new[] { 60, 64, 67 }, CollectionOrdering.Matching);
+        // a chord of more notes than the slots its fifth left out, and an Alberti's as it was, the same over every chord already
+        await Assert.That(Play(ArpeggioPattern.Up, seventh, 3, 3)).IsEquivalentTo(new[] { 60, 64, 70 }, CollectionOrdering.Matching);
         await Assert.That(Play(ArpeggioPattern.Alberti, triad, 4, 4)).IsEquivalentTo(Play(ArpeggioPattern.Alberti, triad, 4, null), CollectionOrdering.Matching);
     }
 
@@ -74,18 +78,18 @@ public sealed class ArpeggioSlotsTest
     }
 
     /// <summary>
-    ///     A rule: every chord of a section a part breaks strikes as many distinct notes as its section's slots, whatever
-    ///     its own size, where it plays a pass of a pattern that strikes every slot.
+    ///     A rule: every chord a part breaks strikes as many distinct notes as its figure's slots, through every section the
+    ///     part plays the figure in, whatever the chord's own size, where it plays a pass of a pattern that strikes every slot.
     /// </summary>
     [Test]
-    public async Task EveryChordOfASection_BreaksIntoItsSlots()
+    public async Task EveryChordOfAFigure_BreaksIntoItsSlots()
     {
         var songs = TestCorpus.Stream(128).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("lyrical")))));
         var chords = songs.SelectMany(Chords).ToArray();
         foreach (var (slots, struck, seed, at, notes) in chords)
             await Assert.That(struck).IsEqualTo(slots).Because($"seed {seed} at {at}: {notes}");
 
-        Console.WriteLine($"{chords.Length} chords broken into their sections' slots");
+        Console.WriteLine($"{chords.Length} chords broken into their figures' slots");
         await Assert.That(chords.Length).IsGreaterThan(200);
     }
 
