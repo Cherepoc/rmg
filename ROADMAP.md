@@ -565,6 +565,17 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   turns it to an instrument that does not ring. A ninth on 4-15% of the figures, plain to wild (`ArpeggioVocabularyTest.Report`).
   The fixed ninth and major seventh kept the genres', as a major seventh over a dominant chord rubs its seventh and
   metal's dissonances are meant.
+- **A section's slots, built on 12 November 2026** (`ArpeggioSlots`, `Arpeggios.Ladder`; the owner's note, a pattern
+  of 8 played 3+3+2 over a triad and 4+4 over a seventh chord, a picking hand's being the strings', not the chord's):
+  each section's part breaks every chord into as many slots, the most notes its chords have but no more than one past
+  the size most have, a chord of fewer on up its octaves (a triad's 1-3-5-8, its window slid down to 5-1-3-5 where the
+  instrument has no room above), one of more its top left out; every pattern but those the same over every chord
+  already (Alberti, the pairs, root and fifth, the roll) and those that keep to the beat (the montuno, the thumb,
+  whose fingers the root's octave would take); up two octaves the ladder twice the slots; a stage before the broken
+  pulse, which counts the slots, as the phase does. Sections whose broken chords break into different numbers of
+  notes, by their first 8: Lyrical's 57% to 0%, Ballad's 44% to 0%, Pop's 44% to 6%, Synthwave's 51% to 10%, the rest
+  a measure reaching a second bar (`ArpeggioSlotsTest.Report`, 64 songs each, the stage on and off); every chord of
+  3974 broken into its section's slots (`EveryChordOfASection_BreaksIntoItsSlots`).
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as
   a soloist's favourites are (`Generators.Favourites`); a section breaks its chords as often as the patterns that

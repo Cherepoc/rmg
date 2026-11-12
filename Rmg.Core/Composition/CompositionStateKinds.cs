@@ -204,6 +204,10 @@ internal static class CompositionStateKinds
     // the deepest layer's
     public static StateKind<LayerValue<int>> ArpeggioRhythm { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "ArpeggioRhythm", StateScope.Render);
 
+    // the notes a pass of a section's broken chords plays over each chord, the same over every chord (ArpeggioSlots); none
+    // for the chord's own notes
+    public static StateKind<LayerValue<int>> ArpeggioSlots { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "ArpeggioSlots", StateScope.Render);
+
     // 1 for a broken chord's note the broken pulse laid in a pass of its pattern under its chord, a run's or a split's
     public static StateKind<int> ArpeggioPass { get; } = StateKinds.CreateAdditive<int>(Prefix + "ArpeggioPass", StateScope.Render);
 

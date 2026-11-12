@@ -547,7 +547,7 @@ internal static partial class Articulations
             }
             return strokes.Select((at, k) => (struck.Value with
             {
-                Pitches = [Arpeggios.Pick(ArpeggioPattern.Roll, voiced, k, at, false, 0, voiced[0], 0, inBar(at))],
+                Pitches = [Arpeggios.Pick(ArpeggioPattern.Roll, voiced, k, at, false, 0, voiced[0], 0, inBar(at), null)],
                 Duration = (k + 1 < strokes.Count ? strokes[k + 1] : end) - at,
                 State = struck.Value.State.With(CompositionStateKinds.Strum, 0.0)
             }).ToTimelineItem(at));

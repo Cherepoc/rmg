@@ -10,7 +10,7 @@ public sealed class ArpeggioTest
     private static readonly System.Collections.Immutable.ImmutableArray<int> Chord = [60, 64, 67, 72];
 
     private static int[] Play(ArpeggioPattern pattern, int notes, System.Collections.Immutable.ImmutableArray<int>? chord = null) =>
-        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord ?? Chord, place, place * 0.5, place % 2 == 0, place / 2, 60, 0, place * 0.5 % 4))];
+        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord ?? Chord, place, place * 0.5, place % 2 == 0, place / 2, 60, 0, place * 0.5 % 4, null))];
 
     [Test]
     public async Task APattern_PlaysTheChordsNotes_InItsOrder()

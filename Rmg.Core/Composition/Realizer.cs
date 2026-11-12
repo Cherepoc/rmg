@@ -453,9 +453,13 @@ internal static class Realizer
         }
         else if (role.PlaysChords() && !isLine && arpeggio != ArpeggioPattern.None)
         {
+            // over its section's slots where its pattern keeps to them, so that every chord of the section breaks alike
             var broken = Arpeggios.Coloured(notes, stateMap, ToNote(0), colour);
-            place = placeFor(broken.Length);
-            notes = [Arpeggios.Pick(arpeggio, broken, place, at.PatternBeat, at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Beat)];
+            int? slots = stateMap.GetStateValue(CompositionStateKinds.ArpeggioSlots) is { IsSet: true } kept && Arpeggios.Slotted(arpeggio) ? kept.Value : null;
+            place = placeFor(slots ?? broken.Length);
+            // within the instrument's top, the slots slid down the chord's octaves where its ladder would pass it
+            notes = [Arpeggios.Pick(arpeggio, broken, place, at.PatternBeat, at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Beat, slots,
+                (range.Low, ceiling - Soloist.TopExtension))];
         }
         else
             place = placeFor(1);

@@ -350,6 +350,38 @@ internal static class Arpeggios
     };
 
     /// <summary>
+    ///     Whether a pattern's pass is as long as its chord has notes, so that a section keeps it to slots of its own over
+    ///     every chord (<see cref="ArpeggioSlots" />): every pattern but an Alberti's, the pairs', the root and fifth's and the
+    ///     roll's, whose passes are the same over every chord already, and a montuno's and a thumb's, which keep to the beat,
+    ///     their fingers on the chord's own notes above its root and fifth, which a root's octave on the ladder would take.
+    /// </summary>
+    public static bool Slotted(ArpeggioPattern pattern) =>
+        pattern is not (ArpeggioPattern.None or ArpeggioPattern.Alberti or ArpeggioPattern.Pairs or ArpeggioPattern.RootFifth or ArpeggioPattern.Roll
+            or ArpeggioPattern.Montuno or ArpeggioPattern.AlternatingThumb);
+
+    /// <summary>
+    ///     A voiced chord's pitches, low to high and each once, in as many slots as given: its notes on up its octaves where
+    ///     it has fewer, a triad's 1-3-5-8, its top left out where it has more.
+    /// </summary>
+    /// <param name="room">The lowest and the highest the instrument plays, the ladder slid down a rung at a time, from the
+    /// chord's lowest note, while its top is above the highest and its foot stays in, so that a triad with no room for
+    /// its octave plays 5-1-3-5; none to leave it where it is.</param>
+    public static int[] Ladder(int[] notes, int slots, (int Low, int High)? room = null)
+    {
+        int Rung(int k) => notes[k.Mod(notes.Length)] + 12 * (int)Math.Floor(k / (double)notes.Length);
+        var from = 0;
+        while (room is { } bounds && Rung(from + slots - 1) > bounds.High && Rung(from - 1) >= bounds.Low)
+            from--;
+        return [..Enumerable.Range(from, slots).Select(Rung)];
+    }
+
+    /// <summary>The notes a broken chord cycles through: its section's slots where its pattern keeps to them (<see cref="ArpeggioSlots" />), its own notes otherwise (<see cref="NotesOf" />).</summary>
+    public static int SlotsOf(StateMap note) =>
+        note.GetStateValue(CompositionStateKinds.ArpeggioSlots) is { IsSet: true } slots && Slotted((ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value)
+            ? slots.Value
+            : NotesOf(note);
+
+    /// <summary>
     ///     The notes a broken chord cycles through, as the realizer voices it: an open chord's root and fifth, or its chord's
     ///     steps and the colour its part lays on it, its tones the chord's notes leave out.
     /// </summary>
@@ -370,15 +402,19 @@ internal static class Arpeggios
     public static bool Runs(ArpeggioPattern pattern) => pattern is ArpeggioPattern.Up or ArpeggioPattern.Down or ArpeggioPattern.UpDown or ArpeggioPattern.DownUp
         or ArpeggioPattern.UpTwoOctaves or ArpeggioPattern.Converge or ArpeggioPattern.Diverge;
 
-    /// <summary>The note of a voiced chord, low to high, that its note of the given place in its pattern plays (<see cref="Runs" />).</summary>
+    /// <summary>The note of a voiced chord, low to high, or of its section's slots over it, that its note of the given place in its pattern plays (<see cref="Runs" />).</summary>
     /// <param name="position">Where the note falls in its section's pattern, in beats, which a chord broken in no pattern's order draws its notes by, the same at every pass.</param>
     /// <param name="onBeat">Whether the note falls on a beat of its bar, its meter's pulses counted from the bar's start, where a montuno plays the root.</param>
     /// <param name="root">The chord's root, any octave of it, which the root and fifth and the pedal play on, as the voicing may put another note lowest.</param>
     /// <param name="order">The seed a chord broken in no pattern's order draws its notes by (<see cref="CompositionStateKinds.ArpeggioOrder" />).</param>
     /// <param name="inBar">Where the note falls in its bar, in beats, which a roll counts its 8ths from.</param>
-    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, long order, double inBar)
+    /// <param name="slots">The section's slots its pattern keeps to over every chord (<see cref="ArpeggioSlots" />); none for the chord's own notes.</param>
+    /// <param name="room">The lowest and the highest the instrument plays, which a section's slots keep within (<see cref="Ladder" />); none where it has no slots.</param>
+    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, long order, double inBar, int? slots,
+        (int Low, int High)? room = null)
     {
-        var notes = voiced.Order().ToArray();
+        // a section's slots filled from the chord's pitches, each once, a voicing's doubled pitch among them once
+        var notes = slots is { } count0 && Slotted(pattern) && voiced.Distinct().Count() > 1 ? Ladder([..voiced.Distinct().Order()], count0, room) : voiced.Order().ToArray();
         var count = notes.Length;
         if (count == 1 || pattern == ArpeggioPattern.None)
             return notes[0];
@@ -403,7 +439,8 @@ internal static class Arpeggios
             ArpeggioPattern.RootFifth => notes[place % 2 == 0 ? low : fifth],
             // an order of no pattern, the section's drawn, the same for the same place in the pattern, at every pass
             ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
-            ArpeggioPattern.UpTwoOctaves => notes[place % count] + 12 * (place / count % 2),
+            // over a section's slots on up the ladder twice their number, so that a triad's octave is not struck twice running
+            ArpeggioPattern.UpTwoOctaves => slots is { } twice && voiced.Distinct().Count() > 1 ? Ladder([..voiced.Distinct().Order()], 2 * twice, room)[place % (2 * twice)] : notes[place % count] + 12 * (place / count % 2),
             ArpeggioPattern.Pedal => notes[place % 2 == 0 ? low : others[place / 2 % others.Length]],
             // the top by turns with the others from the next down
             ArpeggioPattern.PedalAbove => notes[place % 2 == 0 ? count - 1 : count - 2 - place / 2 % (count - 1)],
