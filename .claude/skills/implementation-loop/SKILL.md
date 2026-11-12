@@ -33,9 +33,10 @@ step's plan, with the reason, and report the steps as done.
    songs the device cannot apply to.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
-   measure again; then the suite (`./test.sh`), and the page tests when the page (`Rmg.WebApi/Client/`) changed.
+   measure again; then the suite (`./test.sh`), never beside the review, and the page tests when the page
+   (`Rmg.WebApi/Client/`) changed.
 6. **Commit.** One summary line, no body, no trailers, on master. Do not push or deploy. `./commit-measured.sh
-   "message" files...` commits a step, prints the songs it changed and writes its listening questions again into it,
+   "message" files...` commits a step, the songs it changed in its message, and writes its listening questions again into it,
    so that one suite may cover several steps, each committed apart; a deployed round's questions changed are said.
 7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
    (`grep -c "^## " ROADMAP.md` before and after).

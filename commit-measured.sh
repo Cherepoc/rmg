@@ -2,8 +2,9 @@
 # Commits the files given with the message given, measured: builds the commit in a worktree of its own, prints how many
 # songs it changed against its parent's (of the corpus's 256 and the 463 others, --fingerprint-songs), and writes the
 # listening questions again there (ListeningQuestionsTest.Write), amending listening.json into the commit where it changed,
-# so that the questions' songs are the songs the commit makes (CLAUDE.md). The message says how many songs changed, from
-# what this prints, written in with git commit --amend after. Run with nothing else building or testing.
+# so that the questions' songs are the songs the commit makes (CLAUDE.md), and adds how many songs changed to the
+# message, "; 3 of 256 songs changed (5 of 463 others)", a reason amended in after where one is worth it. Run with
+# nothing else building or testing.
 #
 #   ./commit-measured.sh "The bass's fix (review #12)" Rmg.Core/Composition/Bass.cs Rmg.Tests/Bass/BassTest.cs
 set -eu
@@ -51,6 +52,8 @@ else
   git commit -q --amend --no-edit
   echo "the listening questions written again, into the commit"
 fi
+# the songs it changed in its message
+git -C "$root" commit -q --amend -m "$(git -C "$root" log -1 --format=%s); $(changed corpus) of 256 songs changed ($(changed others) of 463 others)"
 git -C "$root" log --oneline -1
 # last, so that a tail of the output keeps it
 echo "$songs"
