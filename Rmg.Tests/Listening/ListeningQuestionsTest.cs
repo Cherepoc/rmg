@@ -91,7 +91,22 @@ public sealed class ListeningQuestionsTest
             "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.", "jazz", [],
             new() { ["soloCount"] = new() { ["one"] = 100, ["two"] = 0, ["three"] = 0 }, ["soloists"] = Duellists },
             x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists })
+            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists }),
+        new("idm-mutation", "An IDM track whose beat writhes through a section, a hit shifted, dropped, doubled or ratcheted most bars and kept, against the same track's beat taking an edit now and then in every section: a beat that evolves, or one that falls apart?",
+            "How IDM's groove mutates (mutation, songs 0-60-100, sections 60-75-90 by energy, bars 45-65-85), against the thin rate it had in every section (bars 20-35-50, every song and section); heard better, kept, worse, the bars' rate lowered.", "idm", [],
+            new() { ["mutation"] = new() { ["songs"] = 100, ["sections"] = 100, ["bars"] = new[] { 20, 35, 50 } } },
+            x => Mutated(x).Select(v => (double?)v).FirstOrDefault(), Places: Mutated),
+        new("techno-mutation-shape", "A Techno track whose beat takes an edit every few bars through a section and keeps it, against the same track's beat taking one now and then in every section, as its kept mutation did: the groove working itself out, or a loop that should hold?",
+            "How Techno's groove mutates (mutation, songs 0-25-50, sections 40-50-60 by energy, bars 15-25-35), against the thin rate kept on 5 November (bars 0-5-15, every song and section, techno-mutation); heard better, kept, worse, the old rate back.", "techno", [],
+            new() { ["mutation"] = new() { ["songs"] = 100, ["sections"] = 100, ["bars"] = new[] { 0, 5, 15 } } },
+            x => Mutated(x).Select(v => (double?)v).FirstOrDefault(), Places: Mutated)
+    ];
+
+    /// <summary>Where a song's sections' appearances edit their groove, their starts, in beats.</summary>
+    private static double[] Mutated(CorpusSong song) =>
+    [
+        ..song.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => ((int Index, int Made))x.Value!).Where(x => x.Made > 0)
+            .Select(x => song.Map.Sections[x.Index].Start).Order()
     ];
 
     /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>

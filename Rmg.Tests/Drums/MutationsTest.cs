@@ -9,9 +9,9 @@ namespace Rmg.Tests.Drums;
 public sealed class MutationsTest
 {
     /// <summary>Every drum hit of a section's bar, by its track and its place in the bar, in 32nds.</summary>
-    private static HashSet<(int, int)> Bar(CorpusSong song, SectionSpan span, int bar) =>
+    private static HashSet<(int, int)> Bar(Song song, SectionSpan span, int bar) =>
     [
-        ..song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Drum).SelectMany(x => x.Value
+        ..song.Notes!.Where(x => song.TrackDefinitions[x.Key].Role == TrackRole.Drum).SelectMany(x => x.Value
             .Where(n => n.Position >= span.Start + bar * span.Meter.BarDuration - 1e-9 && n.Position < span.Start + (bar + 1) * span.Meter.BarDuration - 1e-9)
             .Select(n => (x.Key, (int)Math.Round((n.Position - span.Start - bar * span.Meter.BarDuration) / 0.125))))
     ];
@@ -34,6 +34,22 @@ public sealed class MutationsTest
         }
 
         await Assert.That(checkedSections).IsGreaterThan(10);
+    }
+
+    /// <summary>The plainest IDM song's groove, its facet supplied at 0, never mutating, its song's chance none there (<see cref="Mutations.SongChance" />).</summary>
+    [Test]
+    public async Task ThePlainestSong_NeverMutates()
+    {
+        var sections = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16),
+                     seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("idm"), Facets: TestCorpus.FacetsOf((Facet.Groove, 0))))))
+        foreach (var (index, made) in song.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => ((int, int))x.Value!))
+        {
+            await Assert.That(made).IsEqualTo(0).Because($"seed {song.Seed}, section {index}");
+            sections++;
+        }
+
+        await Assert.That(sections).IsGreaterThan(10);
     }
 
     /// <summary>
@@ -89,32 +105,56 @@ public sealed class MutationsTest
         await Assert.That(polymeters).IsGreaterThan(0);
     }
 
+    /// <summary>
+    ///     How much a mutating groove is heard, in the same songs with the stage and without: the songs and sections that
+    ///     mutate, their edits, and a bar's hits unlike its section's first bar's, struck in one and not the other, by the bar's place, a phrase's last bar,
+    ///     which its fill plays, left out; over every section, and over the sections that mutate alone, as the song and the section drew.
+    /// </summary>
     [Test]
     [Explicit]
     public async Task Report()
     {
+        int[] places = [1, 2, 5, 9, 13];
         foreach (var name in new[] { "idm", "dnb", "techno", "trap", "rock" })
         {
-            var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(name))));
-            var edits = songs.SelectMany(x => x.Trace.Where(t => t.Point == TracePoints.Mutations).Select(t => (((int, int))t.Value!).Item2)).ToArray();
-            // a bar's hits not in the section's first bar's, as a share of its hits, by the bar's place, the fills' last bars left out
-            var differing = new Dictionary<int, List<double>>();
-            foreach (var song in songs)
-            foreach (var span in song.Map.Sections)
+            var genre = GenrePresets.Genre(name);
+            var pairs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => (With: TestCorpus.Get(seed, new SongOverrides(Genre: genre)),
+                Without: SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), System.Collections.Immutable.ImmutableHashSet.Create("Mutations"),
+                    (_, _) => { }, CancellationToken.None)));
+            var (songs, sections, edited, edits) = (0, 0, 0, 0);
+            var unlike = places.ToDictionary(x => x, _ => (With: new List<double>(), Without: new List<double>(), Edited: new List<double>(), EditedWithout: new List<double>()));
+            foreach (var (with, without) in pairs)
             {
-                var first = Bar(song, span, 0);
-                var bars = span.BarCount;
-                // but a phrase's last bar, which its fill plays, whatever its phrases' length
-                foreach (var bar in new[] { 1, 2, 5, 9, 13 }.Where(x => x < bars && (x + 1) % span.Meter.PhraseBars != 0))
+                var made = with.Trace.Where(t => t.Point == TracePoints.Mutations).Select(t => ((int Index, int Made))t.Value!).ToDictionary(x => x.Index, x => x.Made);
+                // the song's decision and its sections', as drawn, a section mutating whether or not it finds edits to make
+                songs += with.Trace.Any(t => t.Point == TracePoints.MutatingSong && (bool)t.Value!) ? 1 : 0;
+                var mutating = with.Trace.Where(t => t.Point == TracePoints.MutatingSection && (bool)t.Value!).Select(t => t.Section).ToHashSet();
+                foreach (var (span, index) in with.Map.Sections.Select((x, i) => (x, i)))
                 {
-                    var hits = Bar(song, span, bar);
-                    if (hits.Count > 0)
-                        (differing.TryGetValue(bar, out var list) ? list : differing[bar] = []).Add(hits.Count(x => !first.Contains(x)) / (double)hits.Count);
+                    sections++;
+                    var editing = mutating.Contains(span.SectionId);
+                    edited += editing ? 1 : 0;
+                    edits += made.GetValueOrDefault(index);
+                    foreach (var bar in places.Where(x => x < span.BarCount && (x + 1) % span.Meter.PhraseBars != 0))
+                    foreach (var (song, list, editedList) in new[] { (with.Song, unlike[bar].With, unlike[bar].Edited), (without, unlike[bar].Without, unlike[bar].EditedWithout) })
+                    {
+                        var (first, hits) = (Bar(song, span, 0), Bar(song, span, bar));
+                        var both = hits.Union(first).Count();
+                        if (both == 0)
+                            continue;
+                        // the hits either bar strikes and the other not, as a share of both's, a drop as heard as a hit added
+                        var share = (hits.Count(x => !first.Contains(x)) + first.Count(x => !hits.Contains(x))) / (double)both;
+                        list.Add(share);
+                        if (editing)
+                            editedList.Add(share);
+                    }
                 }
             }
 
-            Console.WriteLine($"{name}: sections mutating {edits.Count(x => x > 0) / (double)Math.Max(1, edits.Length):P0}, {edits.DefaultIfEmpty().Average():F1} edits an appearance; " +
-                              $"hits unlike the first bar's by bar {string.Join(", ", differing.OrderBy(x => x.Key).Select(x => $"{x.Key + 1}: {x.Value.Average():P0}"))}");
+            static string Of(List<double> x) => x.Count == 0 ? "-" : $"{x.Average():P0}";
+            Console.WriteLine($"{name}: songs mutating {songs / 64.0:P0}, appearances of mutating sections {edited / (double)sections:P0}, {edits / (double)Math.Max(1, edited):F1} edits each; " +
+                              $"hits unlike the first bar's, with / without, by bar {string.Join(", ", places.Select(x => $"{x + 1}: {Of(unlike[x].With)} / {Of(unlike[x].Without)}"))}; " +
+                              $"in the mutating sections {string.Join(", ", places.Select(x => $"{x + 1}: {Of(unlike[x].Edited)} / {Of(unlike[x].EditedWithout)}"))}");
         }
 
         await Task.CompletedTask;

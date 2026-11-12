@@ -31,13 +31,15 @@ public enum MutationKind
 public sealed record Mutation(MutationKind Kind, int Track, double At, double By);
 
 /// <summary>
-///     A groove that mutates, as a programmed break evolves: every bar of a section's appearance after its first takes an
-///     edit or two now and then, by a vocabulary as data (<see cref="MutationKind" />), and keeps every edit made before it,
+///     A groove that mutates, as a programmed break evolves: in a song whose groove mutates, every bar of a mutating
+///     section's appearance after its first takes an edit or two now and then, by a vocabulary as data (<see cref="MutationKind" />), and keeps every edit made before it,
 ///     so that the groove strays further from its own as the section goes on, each bar its own pattern with the edits laid
 ///     on it; at a phrase's start it snaps back to its own now and then, the likelier the plainer. The downbeat's kick and
-///     the backbeat's snare kept but at the wild end. Each bar's chance by the groove facet, a genre's alone, an IDM or a drum and bass track's, the
-///     songs' never, as a played groove is not resequenced, and leaned by the section's energy. A stage of the song after
-///     its figures and before its fills, which play over it (<see cref="SongStages" />), from a sequence of its own an
+///     the backbeat's snare kept but at the wild end. Whether the song mutates is the song's choice and which of its
+///     sections mutate each section's, every appearance alike, leaned by its energy, so that one song's groove evolves while
+///     another's loops, as an IDM track's beat writhes or holds; each by the groove facet, a genre's alone, an IDM or a drum
+///     and bass track's, the songs' never, as a played groove is not resequenced. A stage of the song after
+///     its figures and before its fills, which play over it (<see cref="SongStages" />), its bars from a sequence of its own an
 ///     appearance.
 /// </summary>
 internal static class Mutations
@@ -45,8 +47,17 @@ internal static class Mutations
     /// <summary>What the edits keep out of: a polymeter's cycle, whose section plays none, a drop's build roll and a part the form stops.</summary>
     internal const Hold KeepsOutOf = Hold.Build | Hold.Cut;
 
-    /// <summary>The chance a bar adds an edit, by the groove facet: a genre's alone, a programmed break's.</summary>
-    public static ByConvention Chance { get; } = new(0, 0, 0);
+    /// <summary>The chance a song's groove mutates, by its groove facet: a genre's alone, a programmed break's.</summary>
+    public static ByConvention SongChance { get; } = new(0, 0, 0);
+
+    /// <summary>The chance a section of a song whose groove mutates mutates, by its groove facet, leaned by its energy: a genre's alone.</summary>
+    public static ByConvention SectionChance { get; } = new(0, 0, 0);
+
+    /// <summary>The chance a mutating section's bar adds an edit, by its groove facet: a genre's alone.</summary>
+    public static ByConvention BarChance { get; } = new(0, 0, 0);
+
+    /// <summary>How a section's energy leans its chance to mutate, through its odds: a louder section the likelier.</summary>
+    public const double EnergyLean = 1;
 
     /// <summary>The edits, and how likely each is.</summary>
     public static ImmutableArray<Weighted<MutationKind>> Kinds { get; } =
@@ -81,6 +92,18 @@ internal static class Mutations
         var any = false;
         var claves = DrumGroups.GetTrackNumber(DrumDefinitions.Claves);
         var holds = draft.Holds(song);
+        // whether the song's groove mutates, and each of its sections, every section drawn all the same
+        var mutates = song.Stream(SongStream.MutatingSongs)
+            .TestProbability(SongChance.At(song.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Mutation, "songs")));
+        var mutating = song.SectionIds.Distinct().ToDictionary(id => id, id =>
+        {
+            var section = song.SectionOf(id);
+            var chance = section.EnergyTilt.Chance(SectionChance.At(section.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Mutation, "sections")), EnergyLean);
+            return song.Stream(SongStream.MutatingSections, id).TestProbability(chance) && mutates;
+        });
+        StateTrace.RecordSong(TracePoints.MutatingSong, $"{mutates}", mutates);
+        foreach (var (id, mutated) in mutating)
+            StateTrace.RecordSection(TracePoints.MutatingSection, FillGenerator.DrumsTrace, id, $"{mutated}", mutated);
         // every stretch the song plays as a section, an intro's window and a hook intro as their sections, from their sections'
         // sequences, but the ending's final chord
         foreach (var (span, index, isOwn) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index, x.IsOwn)))
@@ -98,7 +121,8 @@ internal static class Mutations
             ];
             var groove = section.Facets[Facet.Groove];
             var context = song.AppearanceStream(SongStream.Mutations, index);
-            var chance = section.EnergyTilt.Chance(Chance.At(groove, song.Genre.Chance(GenreChoices.Mutation, "bars")), 1);
+            // a section that does not mutate drawing its bars all the same
+            var chance = mutating[span.SectionId] ? BarChance.At(groove, song.Genre.Chance(GenreChoices.Mutation, "bars")) : 0;
             var anchored = context.TestProbability(KeepsAnchors.At(groove));
             var edits = new List<Mutation>();
             var made = 0;
@@ -154,7 +178,10 @@ internal static class Mutations
         IReadOnlySet<int> kicks, IReadOnlySet<int> snares, bool anchored)
     {
         var kind = context.Pick(Kinds);
-        var track = drums.Length == 0 ? -1 : drums[context.GenerateInt(0, drums.Length)];
+        // a drum striking in the bar, as a hit's edit finds one to edit; a swap's and a trade's drums their own
+        int[] striking = [..drums.Where(x => HitsIn(played[x], start, length).Any())];
+        var drawn = context.GenerateInt(0, Math.Max(1, striking.Length));
+        var track = striking.Length == 0 ? -1 : striking[drawn];
         var pick = context.GenerateDouble();
         var by = context.TestProbability(0.5) ? 1 : -1;
         var slices = (int)Math.Floor(length / (2 * Sixteenth) + 1e-9);

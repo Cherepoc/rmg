@@ -509,5 +509,166 @@
         ]
       }
     ]
+  },
+  {
+    "id": "idm-mutation",
+    "question": "An IDM track whose beat writhes through a section, a hit shifted, dropped, doubled or ratcheted most bars and kept, against the same track's beat taking an edit now and then in every section: a beat that evolves, or one that falls apart?",
+    "decides": "How IDM's groove mutates (mutation, songs 0-60-100, sections 60-75-90 by energy, bars 45-65-85), against the thin rate it had in every section (bars 20-35-50, every song and section); heard better, kept, worse, the bars' rate lowered.",
+    "genre": "idm",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "mutation": {
+          "songs": 100,
+          "sections": 100,
+          "bars": [
+            20,
+            35,
+            50
+          ]
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "E",
+        "at": 9.3,
+        "from": 7,
+        "listen": [
+          "Kick",
+          "Hi-Hat",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 192,
+        "from": 190.2,
+        "listen": [
+          "Kick",
+          "Electric Snare",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 105.5,
+        "from": 103.8,
+        "listen": [
+          "Electric Snare",
+          "Kick",
+          "Tom"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 171.8,
+        "from": 169.4,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 110.2,
+        "from": 107.7,
+        "listen": [
+          "Hi-Hat",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 381.8,
+        "from": 379.1,
+        "listen": [
+          "Hi-Hat",
+          "Kick",
+          "Acoustic Snare"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "techno-mutation-shape",
+    "question": "A Techno track whose beat takes an edit every few bars through a section and keeps it, against the same track's beat taking one now and then in every section, as its kept mutation did: the groove working itself out, or a loop that should hold?",
+    "decides": "How Techno's groove mutates (mutation, songs 0-25-50, sections 40-50-60 by energy, bars 15-25-35), against the thin rate kept on 5 November (bars 0-5-15, every song and section, techno-mutation); heard better, kept, worse, the old rate back.",
+    "genre": "techno",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "mutation": {
+          "songs": 100,
+          "sections": 100,
+          "bars": [
+            0,
+            5,
+            15
+          ]
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "f",
+        "at": 194.2,
+        "from": 192.4,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "r",
+        "at": 356.7,
+        "from": 354.9,
+        "listen": [
+          "Electric Snare"
+        ]
+      },
+      {
+        "seed": "12",
+        "at": 93.5,
+        "from": 91.8,
+        "listen": [
+          "Cymbal",
+          "Tom"
+        ]
+      },
+      {
+        "seed": "1D",
+        "at": 155.5,
+        "from": 153.6,
+        "listen": [
+          "Kick",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "1G",
+        "at": 370.2,
+        "from": 368.4,
+        "listen": [
+          "Electric Snare"
+        ]
+      },
+      {
+        "seed": "1j",
+        "at": 201.8,
+        "from": 200.1,
+        "listen": [
+          "Cymbal"
+        ]
+      }
+    ]
   }
 ]

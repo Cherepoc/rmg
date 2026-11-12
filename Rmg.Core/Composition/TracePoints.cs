@@ -403,6 +403,12 @@ internal static class TracePoints
     /// <summary>A section's appearance's drum edits, its place and how many (a <c>(int, int)</c>; <see cref="Composition.Mutations" />).</summary>
     public const string Mutations = "Mutations";
 
+    /// <summary>Whether the song's groove mutates, its sections then drawing whether they do (a <c>bool</c>; <see cref="Composition.Mutations.SongChance" />).</summary>
+    public const string MutatingSong = "Mutating song";
+
+    /// <summary>Whether a section's groove mutates, every appearance of it, in a song whose groove does (a <c>bool</c>; <see cref="Composition.Mutations.SectionChance" />).</summary>
+    public const string MutatingSection = "Mutating section";
+
     /// <summary>Where the song's whole mix is filtered (<see cref="Composition.MixFilterPlan" />).</summary>
     public const string MixFilter = "Mix filter";
 

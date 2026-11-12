@@ -306,7 +306,9 @@ internal enum SongStream
     BrokenPulse = 151,
     ArpeggioVocabulary = 152,
     ArpeggioRhythm = 153,
-    ArpeggioColour = 154
+    ArpeggioColour = 154,
+    MutatingSongs = 155,
+    MutatingSections = 156
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

@@ -142,8 +142,15 @@ public static class GenreChoices
             _ => throw new ArgumentOutOfRangeException(nameof(x.Role), x.Role, "No label for the gate's part.")
         }, x.Weight)));
 
-    /// <summary>The chance a drum bar adds an edit to a mutating groove, an IDM or a drum and bass track's (<see cref="Composition.Mutations" />).</summary>
-    public static GenreChoice Mutation { get; } = Chances("mutation", "A groove that mutates", [("bars", "Bars adding an edit", Composition.Mutations.Chance)]);
+    /// <summary>
+    ///     The chances a song's groove mutates, a section of it mutates and a mutating section's drum bar adds an edit, an
+    ///     IDM or a drum and bass track's (<see cref="Composition.Mutations" />).
+    /// </summary>
+    public static GenreChoice Mutation { get; } = Chances("mutation", "A groove that mutates",
+    [
+        ("songs", "Songs whose groove mutates", Composition.Mutations.SongChance), ("sections", "Their sections mutating", Composition.Mutations.SectionChance),
+        ("bars", "A mutating section's bars adding an edit", Composition.Mutations.BarChance)
+    ]);
 
     /// <summary>What a drum solo's feet keep time with: the groove's kick, the hi-hat's pedal on 2 and 4, a double kick, a bossa's kick (<see cref="DrumSolos.Feet" />).</summary>
     public static GenreChoice DrumSoloFeet { get; } = Pool("drumSoloFeet", "A drum solo's feet",

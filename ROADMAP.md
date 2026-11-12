@@ -210,7 +210,10 @@ none, applied and retired: Pop's grooveHold.held 100, Blues' strictness.rules 20
 six and `pop-melody-rests`'s three new songs not yet answered. `pop-counter-melody` taken out unanswered: in three
 of its six songs the counter-melody was not among the parts heard to differ, the melody making room for it changing
 more; at the sections whose melody it leaves as it was, 0.17, and still the melody or a solo heard there, its counter
-too quiet beside the band to ask about as it is.
+too quiet beside the band to ask about as it is. Added on 13 November 2026, two: IDM's groove mutating as the song's and its sections'
+choice, its mutating sections' bars editing far oftener, against the thin rate it had in every section
+(`idm-mutation`), and Techno's the same way against its rate kept on 5 November (`techno-mutation-shape`), each at the
+sections that edit (see *A groove's mutation as a song's and a section's*).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -494,6 +497,23 @@ bends and vibrato.
   - *A call and response's answer* heard as meant (`CallAndResponseReportTest`): sounding 81% of its half, as rendered
     0.62 against the call's 0.65; 8% of the halves answered late, at 0.54 (their realized velocities, relative and
     below 0 where soft, had read as near silence).
+
+### A groove's mutation as a song's and a section's (the owner's ask of 13 November 2026)
+
+The owner heard IDM's drums change between sections and not within them. They did mutate within them, a bar's edit
+kept by the bars after, but thinly in every section: 2.2 edits an appearance, a bar's hits unlike its section's first
+bar's 3 to 5 points above the same songs without (`MutationsTest.Report`). Research of real IDM (Attack Magazine's
+breakdown of Aphex Twin's "Vordhosbn", Lyon on Aphex's loops, Sound On Sound on Autechre, 2004) found the beat's
+evolving a track's choice, a static loop as idiomatic as a writhing beat; within a track, calm stretches thinned rather
+than looped; the 8- or 16-bar grid kept in either; and two kinds of mutation, a pattern varied around its base and
+restored, and a directed drift that accumulates. Built: the song's choice whether its groove mutates
+(`mutation.songs`) and each section's (`mutation.sections`, by energy), a mutating section's bars editing far oftener
+(`mutation.bars`), asked against the thin rate (`idm-mutation`, `techno-mutation-shape`). Left:
+
+- **A pattern varied around its base** (a drawn option of the song, `drift` against `vary` by `ByConvention`): each bar
+  a fresh variant of the section's own, its edits not kept, as a tracker's re-chopped break or a probability trigger
+  over a base sequence plays; the accumulating drift built is Autechre's. To build after the listening question is
+  answered, and measured against the drift by the same report.
 
 ### A broken chord's pulse (the owner's ask of 10 November 2026)
 
