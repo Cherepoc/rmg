@@ -136,8 +136,9 @@ internal static class StopTime
     ///     goes on through it: the lines, where they sound through half its rest at least; else the drums keeping time,
     ///     which play on through it; a phrase with a bar neither carries is not stopped, the band playing it as it was. The
     ///     drums play the phrase's last half bar as they have it, a fill there as heavy as a section's leading the band back.
-    ///     Ensemble hits alike, a bar of them its band striking the kick's notes there together, each part its note sounding
-    ///     at each, the drums whatever falls on one; a bar of more than half its 8ths' hits, which leave no rests, not struck.
+    ///     Ensemble hits alike, a bar of them its band striking the kick's notes there together, the drums whatever falls on
+    ///     one; a bar of more than half its 8ths' hits, which leave no rests, not struck. At every hit, stop time's, a bar of
+    ///     hits' or a drum solo's, each pitched part but the lines strikes its note sounding there, or one just after it.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
@@ -182,15 +183,14 @@ internal static class StopTime
         // every stopped bar's carrier: the lines, or the drums keeping time; a phrase with a bar neither carries played as it
         // was, stop time being the phrase's device
         var carriers = new Dictionary<double, Carrier>();
-        foreach (var (start, end, bar) in soloHits)
-            for (var at = start; at < end - 1e-9; at += bar)
-                carriers[Math.Round(at, 6)] = Carrier.Solo;
-        foreach (var (start, end, bar) in drawn)
+        foreach (var bar in soloHits.SelectMany(Bars))
+            carriers[Math.Round(bar.Start, 6)] = Carrier.Solo;
+        foreach (var phrase in drawn)
         {
             var bars = new List<(double At, Carrier Carrier)>();
-            for (var at = start; at < end - 1e-9; at += bar)
+            foreach (var (at, to) in Bars(phrase))
             {
-                var (from, to) = (at + Hit, Math.Min(end, at + bar));
+                var from = at + Hit;
                 // a bar of hits that leave no rests between them, or of none, not struck
                 var hits = HitsOf(at, to);
                 if (hits.Length == 0 || hits.Length > EighthsOf(to - at) / 2)
@@ -254,22 +254,40 @@ internal static class StopTime
             bool InAHitBar(double position) => hitBars.Any(b => Span.Within(position, b.Start, b.End));
             bool Fills(double position) => role == TrackRole.Drum && InAFill(position)
                                            || role == TrackRole.Bass && (InAHitBar(position) ? walks.Any(x => Span.Within(position, x.From, x.To)) : InAFill(position));
-            // a pitched part's every hit in a bar of ensemble hits, the note it sounds there, or its last before, struck, of the
-            // chord there, never one the chord changed since, as loud as the song is there
-            var struck = role == TrackRole.Drum ? [] : hitBars.SelectMany(b => HitsOf(b.Start, b.End).Where(at => Place(at, track).In && !Fills(at))
-                .Select(at => (At: at, Note: timeline.Where(x => x.Position <= at + 1e-6 && x.Position >= chordChanges.LastOrDefault(c => c <= at + 1e-6) - 1e-9
-                                                                && (x.Position >= b.Start - 1e-9 || x.Position + x.Value.Duration > b.Start + 1e-6)).Select(x => (TimelineItem<RealizedNote>?)x).LastOrDefault()))
+            // a pitched part's every hit in a struck bar, stop time's, a bar of ensemble hits or a drum solo's, the note it sounds
+            // there, or its last before, struck, of the chord there, never one the chord changed since, and where it sounds none,
+            // its first within a hit's length after, before the next hit, of the same chord and not one it plays on through
+            // (Fills), so that a part whose note starts before the beat or just after it strikes it with the band, a late
+            // entry left out; as loud as the song is there
+            TimelineItem<RealizedNote>? NoteAt(double at, double next, double barStart)
+            {
+                var change = chordChanges.LastOrDefault(c => c <= at + 1e-6);
+                var before = timeline.Where(x => x.Position <= at + 1e-6 && x.Position >= change - 1e-9
+                                                 && (x.Position >= barStart - 1e-9 || x.Position + x.Value.Duration > barStart + 1e-6)).Select(x => (TimelineItem<RealizedNote>?)x).LastOrDefault();
+                return before ?? timeline.Where(x => x.Position > at + 1e-6 && x.Position < Math.Min(next, at + Hit) - 1e-6 && !Fills(x.Position)
+                                                     && !chordChanges.Any(c => c > at + 1e-6 && c <= x.Position + 1e-6))
+                    .Select(x => (TimelineItem<RealizedNote>?)x).FirstOrDefault();
+            }
+
+            IEnumerable<(double At, double Next, double BarStart)> HitsIn((double Start, double End) bar)
+            {
+                var hits = HitsOf(bar.Start, bar.End);
+                return hits.Select((at, i) => (at, i + 1 < hits.Length ? hits[i + 1] : bar.End, bar.Start));
+            }
+
+            var struck = role == TrackRole.Drum ? [] : phrases.SelectMany(b => Bars(b).SelectMany(HitsIn))
+                .Where(x => Place(x.At, track).In && !Fills(x.At))
+                .Select(x => (x.At, Note: NoteAt(x.At, x.Next, x.BarStart)))
                 .Where(x => x.Note is not null)
                 .Select(x => (x.Note!.Value.Value with { Duration = Math.Min(x.Note.Value.Value.Duration, Hit) })
-                    .WithVelocity(x.Note.Value.Value.Velocity + Loudness(x.At) - Loudness(x.Note.Value.Position)).ToTimelineItem(x.At))).ToArray();
-            // a hit bar's own notes given up for those struck, the drums' but on a hit, and a note held into it ending at its start
-            bool IsHitBar(double at) => hitStarts.Contains(Math.Round(at, 6));
-            // a note held into a struck phrase, stop time's or a bar of hits, ending at its first hit
+                    .WithVelocity(x.Note.Value.Value.Velocity + Loudness(x.At) - Loudness(x.Note.Value.Position)).ToTimelineItem(x.At)).ToArray();
+            // a note held into a struck phrase, stop time's, a bar of hits or a drum solo's, ending at its first hit
             double? HeldInto(TimelineItem<RealizedNote> note) => role == TrackRole.Drum ? null : phrases
                 .Where(b => note.Position < b.Start - 1e-9 && note.Position + note.Value.Duration > b.Start + 1e-6 && Place(b.Start, track).In && !Fills(b.Start))
                 .Select(b => (double?)b.Start).FirstOrDefault();
+            // a struck bar's own notes given up for those struck, the drums' but on a hit
             result[track] = EventTimeline.Create(timeline.Duration, timeline
-                .Where(note => Place(note.Position, track) is not { In: true } place || place.OnAHit && (role == TrackRole.Drum || !IsHitBar(place.At)) || Fills(note.Position))
+                .Where(note => Place(note.Position, track) is not { In: true } place || place.OnAHit && role == TrackRole.Drum || Fills(note.Position))
                 .Select(note => Place(note.Position, track).In && !Fills(note.Position)
                     ? (note.Value with { Duration = Math.Min(note.Value.Duration, Hit) }).ToTimelineItem(note.Position)
                     : HeldInto(note) is { } cut ? (note.Value with { Duration = cut - note.Position }).ToTimelineItem(note.Position) : note)
@@ -278,6 +296,13 @@ internal static class StopTime
         }
 
         return draft with { Notes = result.ToImmutable(), Stopped = [..phrases.Where(p => carriers[Math.Round(p.Start, 6)] != Carrier.None)] };
+    }
+
+    /// <summary>A struck phrase's bars, each its start and end, its last cut at the phrase's end.</summary>
+    private static IEnumerable<(double Start, double End)> Bars((double Start, double End, double BarDuration) phrase)
+    {
+        for (var at = phrase.Start; at < phrase.End - 1e-9; at += phrase.BarDuration)
+            yield return (at, Math.Min(phrase.End, at + phrase.BarDuration));
     }
 
     /// <summary>How many 8ths a bar lasts.</summary>
