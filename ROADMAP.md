@@ -113,9 +113,10 @@ shuffling its 8ths against its 16ths (`soul-shuffle`, 0.35) and Chiptune's lead 
 places). Not asked: Trance's energy by intensity (#47), its device kept twice already (`trance-fierce`, `trance-calm`)
 and its `moodEnergy` entry the same as the songs' own in 24 of 24 drawn songs, differing only toward the wild end, where
 the songs' own follow the intensity half the time and Trance's always, which a question over drawn songs would not hear; Lyrical guitar's cascade at 40-60-80 (#300), which played in 4 of 64 songs against 2, a share to set rather than
-a question. Found building it, to fix: the solo's landing trace (`TracePoints.SoloLanding`) records landings no part
-plays, 37 places in 24 Jazz songs; the instrument switch's trace records switches a later choice overrides, the notes
-on another program; and `HeardDifference` samples bends every 0.25 s, missing a 0.1 s glide. Answered on 5 November 2026, each 6 to
+a question. Found building it, and fixed: the solo's landing trace recording a trading soloist's landings in another's
+turns (17 November 2026, `SoloLines.TraceLandings`), the instrument switch's trace recording a switch no note of its
+section takes (17 November, `InstrumentsOverTime.Takes`), and `HeardDifference` sampling a glide too coarsely (5
+November). Answered on 5 November 2026, each 6 to
 none but Techno's mutation, 5 to none (one the same): the drum marks, the mutation, Funk's riff chord, Disco's run, the
 Jazz solo's landing and Rock's switches kept, and the three asked as a change preferred, to be made: Jazz's solos each
 its own line (`solos.own` raised in the presets whose solos improvise), Soul's 8ths shuffled (`feelValues.sixteenths`
@@ -216,7 +217,8 @@ choice, its mutating sections' bars editing far oftener, against the thin rate i
 sections that edit (see *A groove's mutation as a song's and a section's*). Answered by 16 November 2026, none
 preferring the song without: Metal's solo (6 to none), IDM's and Techno's mutation (5 to none, one unsure each) kept;
 Pop's melody resting (5 to none on its current songs, 10 to none with its replaced ones') raised, rests.melody 100;
-Metal's beat held (3 to none, three unsure) given grooveHold.held 100 as Pop's; Folk on percussion (6 to none) raised,
+Metal's beat held (3 to none, three unsure) given grooveHold.held 100 as Pop's, its unsure songs those whose riff,
+rhythm guitar or bass the hold changed most, which leans every part's rhythm layers, the question naming the drums alone; Folk on percussion (6 to none) raised,
 drumSetup.percussion 35-45-45 from 20-25-25; Pop's ABCD (6 to none) given Pop, phraseScheme.abcd 0-40-60; a Jazz duel
 (5 to none, one unsure) raised, soloCount.two 20-35-50 from 10-20-30; the round retired. The twenty-second round (16
 November 2026) asks four of the broken chords' built devices, each the stage against none, at the sections its part
@@ -299,9 +301,9 @@ and not heard from.
   and of 19 October, measured too faint to ask: a blues soloist's bends (0.08), Celtic's vibrato (0.10, in 17 of 24
   songs its soloists' alone), the articulation variants (#77, 0.10), and the two-step and the boom played loosely
   (0.03, 0.08), so that a switch for the figures' strictness is not built; and of the ninth round (21 October), not
-  told apart and kept as built, to be asked again once they are changed: a solo's run landing on the change
-  (`solo-landing`, 0.28), and a melody's later bar on its first's rhythm (`melody-sequence`, 0.20), the bars of a
-  letter sharing their rhythm already.
+  told apart, a solo's run landing on the change (`solo-landing`, 0.28), and a melody's later bar on its first's rhythm
+  (`melody-sequence`, 0.20), the bars of a letter sharing their rhythm already, each asked again and kept 6 to none
+  (`jazz-landing`, `pop-sequence`, 5 November 2026).
 - **Decided by genre judgment, not heard** (the seventh round, retired 19 October 2026, side B taken): Dark jazz's
   8ths swung, never its 16ths (#345); Jazz's bass in two now and then, 25-20-10, the plainer the likelier (#343);
   House's offbeat bass, 15-30-40, Techno's pump leaning wild (#350); Psytrance's texture built and thinned, steadier
