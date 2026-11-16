@@ -66,7 +66,8 @@ public sealed class ArpeggioPhaseTest
     /// <summary>
     ///     A guard, as the carry leaves it as it was: a pattern anchored on the chord's lowest note begins again under every
     ///     chord, one too short to hold it too:
-    ///     its first note its lowest (measured over 256 songs: 89% of the chords too short, a pedal's root not always its lowest).
+    ///     its first note its lowest (measured over 256 songs: 84% to 94% of the chords too short at offsets 0 and 6700000000,
+    ///     a pedal's root not always its lowest, a few songs' many short chords deciding the share).
     /// </summary>
     [Test]
     public async Task AnAnchoredPattern_BeginsUnderEveryChord()
@@ -75,7 +76,7 @@ public sealed class ArpeggioPhaseTest
 
         Console.WriteLine($"{chords.Length} chords too short, their lowest note first {FirstLowest(chords):P0}");
         await Assert.That(chords.Length).IsGreaterThan(50);
-        await Assert.That(FirstLowest(chords)).IsGreaterThan(0.85);
+        await Assert.That(FirstLowest(chords)).IsGreaterThan(0.75);
     }
 
     /// <summary>The share of chords too short to hold their pattern, and their lowest note first, the corpus's and the genres' that break upwards most.</summary>

@@ -13,7 +13,8 @@ public sealed class RiffTwinTest
     public async Task ATwin_PlaysTheRiffsNotes_ByAStepOfItsOwn_AllTheWayToTheOtherSide()
     {
         var (twins, matched) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        // 128 songs, as 64 held two twins at 6700000000
+        foreach (var song in TestCorpus.Stream(128))
         {
             var absent = song.Absent;
             var riffPan = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)]).Pan;
