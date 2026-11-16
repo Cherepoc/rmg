@@ -43,6 +43,15 @@ internal static class InstrumentsOverTime
     /// <summary>A program switched to as the state keeps it (<see cref="CompositionStateKinds.Program" />), which <see cref="ProgramOf" /> reads.</summary>
     public static int Stated(int program) => program + 1;
 
+    /// <summary>
+    ///     Whether a note keeps its program whatever its part switches to: a note in a section's form, calm or heavy
+    ///     (<see cref="SectionForm" />), and a soloist's, which plays its solo on the instrument its line was planned for.
+    /// </summary>
+    private static bool Keeps(StateMap note) => note.GetStateValue(CompositionStateKinds.Program) != 0 || note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
+
+    /// <summary>Whether a note sounds in the program its part switches to: neither kept (<see cref="Keeps" />) nor in another part's sound, which takes that part's.</summary>
+    private static bool Takes(StateMap note) => !Keeps(note) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
+
     /// <summary>The chance a section switches a part to another instrument of its role.</summary>
     public static ByConvention SwitchChance { get; } = new(0, 0.015, 1);
 
@@ -257,7 +266,8 @@ internal static class InstrumentsOverTime
                 // played on the instrument the song ended in
                 var inSpan = notes[track].Select((x, i) => (Note: x, Index: i)).Where(x => map.PlayingAt(x.Note.Position)?.Index == index).ToArray();
                 var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => x.Note.Value.Velocity).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
-                if (switches || mode != ArticulationMode.None && !variants.IsEmpty)
+                // traced where a note of the section takes it, none where the part rests or every note keeps its own
+                if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State)))
                     StateTrace.RecordSection(TracePoints.InstrumentOverTime, track, span.SectionId, $"{program} {mode} {variant}", (index, pitched.Role, program, variants.IsEmpty ? ArticulationMode.None : mode, variant));
                 foreach (var (note, i) in inSpan)
                 {
@@ -281,8 +291,7 @@ internal static class InstrumentsOverTime
                 notes[track].Duration,
                 // but a note in a section's form, calm or heavy (SectionForm), which keeps it, and a soloist's, which plays its
                 // solo on the instrument its line was planned for, its own
-                notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && x.Value.State.GetStateValue(CompositionStateKinds.Program) == 0
-                                              && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && !Keeps(x.Value.State)
                     ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position)
                     : x)
             );
