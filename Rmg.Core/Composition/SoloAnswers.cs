@@ -120,8 +120,9 @@ internal static class SoloAnswers
 
                 var gap = span with { Start = start, Duration = end - start };
                 // its strong beats on its section's bars
-                var (line, _) = SoloLines.Generate(new GenerationContext(Seeds.Derive(lineSeed, i)), new GenerationContext(Seeds.Derive(voicingSeed, i)), new GenerationContext(Seeds.Derive(motifSeed, i)),
+                var (line, _, landings) = SoloLines.Generate(new GenerationContext(Seeds.Derive(lineSeed, i)), new GenerationContext(Seeds.Derive(voicingSeed, i)), new GenerationContext(Seeds.Derive(motifSeed, i)),
                     new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, band, chordAt, groove, track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
+                SoloLines.TraceLandings(landings, span, line);
                 var lift = Solos.Lift(
                     Realizer.GetNoteStates(EventStateTimelineMap.Create(song.Duration, EventTimeline.Create(song.Duration, line), track.StateTimelineMap), definitions[soloTrack], song.CommonStateTimelineMap).ToArray(),
                     heard - Quieter);

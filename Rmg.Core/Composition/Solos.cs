@@ -352,14 +352,15 @@ internal static class Solos
             var (chordsHeld, chordAt, groove) = Band(song, trackOf, definitions, changes, span, solo.Soloists);
             var turn = solo.Mode == SoloMode.Trading && solo.Soloists.Length > 1 ? SoloPlan.TurnOf(span) : span.Duration;
             // a soloist's line in its own vocabulary and range, from sequences of its own but the first's, the solo's; the
-            // first's traced, as the solo's plan is
-            (TimelineItem<StateMap>[] Line, SoloLines.Segment[] Segments) LineOf(TrackRole soloist, int place)
+            // first's traced, as the solo's plan is, and each one's landings where it plays them
+            (TimelineItem<StateMap>[] Line, SoloLines.Segment[] Segments, (double Position, int Steps)[] Landings) LineOf(TrackRole soloist, int place)
             {
                 using var _ = place == 0 ? null : StateTrace.Pause();
                 return SoloLines.Generate(place == 0 ? context : streams(index, place), voicings(index, place), motifs(index, place), pickups(index, place), span, turn, span, soloists[soloist], isOwn, isOwn,
                     melody, tune, solo.Rolls, chordsHeld, chordAt, groove, song.TrackTimelineMap[trackOf[soloist]], (PitchInstrumentTrack)definitions[trackOf[soloist]], song.CommonStateTimelineMap);
             }
-            var (line, segments) = LineOf(solo.Soloists[0], 0);
+            var firstLine = LineOf(solo.Soloists[0], 0);
+            var (line, segments) = (firstLine.Line, firstLine.Segments);
             StateTrace.RecordSection(TracePoints.SoloGestures, first, span.SectionId, $"{(isOwn ? "own" : "on the melody")}, {segments.Length} segments", (index, isOwn, segments));
 
             // as loud as the band's loudest part there and a margin over it, the melody resting and the drums apart
@@ -389,14 +390,19 @@ internal static class Solos
                     return note.With(StateKinds.ScaleStep, note.GetStateValue(StateKinds.ScaleStep) + step + Scales.StepCount * (firstRaise - raise)).With(CompositionStateKinds.LineRaise, raise);
                 }
 
+                // a line of its own where it trades, the first's where it plays together
+                var own = solo.Mode == SoloMode.Trading && place > 0 ? LineOf(soloist, place) : firstLine;
                 TimelineItem<StateMap>[] notes = solo.Mode == SoloMode.Trading
-                    ? [..(place == 0 ? line : LineOf(soloist, place).Line).Where(x => solo.TurnAt(span, x.Position) == place)]
+                    ? [..own.Line.Where(x => solo.TurnAt(span, x.Position) == place)]
                     : place == 0
                         ? line
                         : line.Select((x, i) => (x, Kept: !context.TestProbability(LeftOutChance))).ToArray() is var drawn && solo.Step == 0
                             ? [..line.Select(x => Together(x.Value, 0).ToTimelineItem(x.Position))]
                             : [..drawn.Where((x, i) => x.Kept && (i + 1 >= line.Length || line[i + 1].Position - x.x.Position >= TogetherShortest - 1e-9))
                                 .Select(x => Together(x.x.Value, solo.Step).With(StateKinds.Alteration, 0).ToTimelineItem(x.x.Position))];
+                // its own line's landings where it plays them, the first's once
+                if (place == 0 || solo.Mode == SoloMode.Trading)
+                    SoloLines.TraceLandings(own.Landings, span, notes);
                 // over the band, however loud its part and its draws there, as a pad that solos is not comping any more
                 var track = song.TrackTimelineMap[trackOf[soloist]];
                 var heard = Realizer.GetNoteStates(

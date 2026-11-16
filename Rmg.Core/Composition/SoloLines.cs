@@ -254,7 +254,10 @@ internal static class SoloLines
     /// <summary>The steps above a chord's root a triad's notes are, the root, the third and the fifth, where no part carries the chord's shape.</summary>
     private static readonly int[] ChordSteps = [0, 2, 4];
 
-    /// <summary>A solo's line, and every segment's intensity and gesture, by its start.</summary>
+    /// <summary>
+    ///     A solo's line, every segment's intensity and gesture, by its start, and where its runs land on a change and by how
+    ///     many steps (<see cref="TraceLandings" />), which its caller traces where the line is played.
+    /// </summary>
     /// <param name="melody">The melody's notes in the solo, which a solo on the melody aims at and quotes, and every note takes its state from.</param>
     /// <param name="tune">The tune a solo on the melody plays, as an appearance before sang it, moved to the solo: its notes' starts, pitches and held lengths; none for a solo of its own.</param>
     /// <param name="rolls">Whether a solo on the melody rolls 8ths of its chords round the tune, a picker's break, rather than playing it as sung.</param>
@@ -269,7 +272,7 @@ internal static class SoloLines
     /// <param name="voicing">The sequence that draws which gestures the soloist stacks, a stream of its own.</param>
     /// <param name="motifs">The sequence that draws which phrases open on the phrase before's motif, a stream of its own.</param>
     /// <param name="pickups">The sequence that draws which phrases come in on a pickup, a stream of its own.</param>
-    public static (TimelineItem<StateMap>[] Line, Segment[] Segments) Generate(
+    public static (TimelineItem<StateMap>[] Line, Segment[] Segments, (double Position, int Steps)[] Landings) Generate(
         IGenerationContext context,
         IGenerationContext voicing,
         IGenerationContext motifs,
@@ -349,6 +352,7 @@ internal static class SoloLines
         // every note's pitch as planned, in the line's order, placed once the whole line is, so that a note may be moved for
         // what comes after it
         var planned = new List<PlannedNote>();
+        var landings = new List<(double Position, int Steps)>();
         var placing = 0;
         void Add(double position, int pitch, double intensity, double held = 0, bool accented = false, bool release = false, bool stacked = false, bool octave = false, bool ghosts = false, bool run = false, double lift = 0) =>
             planned.Add(new PlannedNote(position, pitch, intensity, held, accented, release, stacked, octave, ghosts, run, placing, false, lift));
@@ -687,7 +691,7 @@ internal static class SoloLines
 
                 for (var i = first; i <= last; i++)
                     planned[i] = planned[i] with { Pitch = PitchAt(i) };
-                StateTrace.RecordSection(TracePoints.SoloLanding, SectionGenerator.SectionTrace, span.SectionId, $"{note.Position}: {move} steps", (note.Position, move));
+                landings.Add((note.Position, move));
                 return;
             }
         }
@@ -725,7 +729,17 @@ internal static class SoloLines
                 var state = x.Value.With(StateKinds.Velocity, x.Value.GetStateValue(StateKinds.Velocity) + arc[i]);
                 return (Approaches(i) ? state.With(CompositionStateKinds.LinePlanes, 1) : state).ToTimelineItem(x.Position);
             })
-        ], plan);
+        ], plan, [..landings]);
+    }
+
+    /// <summary>
+    ///     A line's landings traced where it is played, a note of it struck there, so that a trading soloist's landings in
+    ///     another's turns, which it never plays, are not.
+    /// </summary>
+    public static void TraceLandings(IEnumerable<(double Position, int Steps)> landings, SectionSpan span, IReadOnlyCollection<TimelineItem<StateMap>> played)
+    {
+        foreach (var (position, steps) in landings.Where(x => played.Any(n => Math.Abs(n.Position - x.Position) < 1e-9)))
+            StateTrace.RecordSection(TracePoints.SoloLanding, SectionGenerator.SectionTrace, span.SectionId, $"{position}: {steps} steps", (position, steps));
     }
 
     /// <summary>
