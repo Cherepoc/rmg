@@ -213,7 +213,17 @@ more; at the sections whose melody it leaves as it was, 0.17, and still the melo
 too quiet beside the band to ask about as it is. Added on 13 November 2026, two: IDM's groove mutating as the song's and its sections'
 choice, its mutating sections' bars editing far oftener, against the thin rate it had in every section
 (`idm-mutation`), and Techno's the same way against its rate kept on 5 November (`techno-mutation-shape`), each at the
-sections that edit (see *A groove's mutation as a song's and a section's*).
+sections that edit (see *A groove's mutation as a song's and a section's*). Answered by 16 November 2026, none
+preferring the song without: Metal's solo (6 to none), IDM's and Techno's mutation (5 to none, one unsure each) kept;
+Pop's melody resting (5 to none on its current songs, 10 to none with its replaced ones') raised, rests.melody 100;
+Metal's beat held (3 to none, three unsure) given grooveHold.held 100 as Pop's; Folk on percussion (6 to none) raised,
+drumSetup.percussion 35-45-45 from 20-25-25; Pop's ABCD (6 to none) given Pop, phraseScheme.abcd 0-40-60; a Jazz duel
+(5 to none, one unsure) raised, soloCount.two 20-35-50 from 10-20-30; the round retired. The twenty-second round (16
+November 2026) asks four of the broken chords' built devices, each the stage against none, at the sections its part
+plays the device in and no solo part over it: the steady pulse on Pop's piano (`pop-broken-pulse`, 0.56) and Lyrical's
+guitar (`lyrical-broken-pulse`, 0.69), and a figure's slots on Lyrical's guitar (`lyrical-slots`, 0.40) and a Ballad's
+piano and guitar (`ballad-slots`, 0.33), the slots' sections whose chords are all one size alike with and without
+and not heard from.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -271,7 +281,10 @@ sections that edit (see *A groove's mutation as a song's and a section's*).
   2026), Pop's last chorus twice (`pop-last-twice`, 6 to none) and its sections' contrast (`pop-more-contrast`, 5 to
   none), each raised, and a flute soloist's margin (`celtic-flute-margin`, 6 to none, one unsure); and of the
   twenty-first (10 November 2026), Pop's beat held (`pop-groove-hold`), Blues' chords looser (`blues-loose`) and a
-  broken chord's steady pulse (`ballad-broken-pulse`), each 6 to none.
+  broken chord's steady pulse (`ballad-broken-pulse`), each 6 to none; and its others (16 November 2026), Metal's
+  solo (`metal-solos`), IDM's and Techno's mutation (`idm-mutation`, `techno-mutation-shape`) kept, and Pop's melody
+  resting (`pop-melody-rests`), Metal's beat held (`metal-groove-hold`), Folk on percussion (`folk-percussion`), Pop's
+  ABCD (`pop-abcd`) and a Jazz duel (`jazz-duel`) given or raised.
 - **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -529,7 +542,8 @@ notes or fewer 44% and 46%.
   pulse, no speed of a chord's own. Whole from 39% to 68% (piano) and 36% to 72% (guitar), two notes or fewer to 13%
   and 15% (`BrokenPulseTest.Report`, 32 songs a preset); Pop's piano 42% to 89%, Ballad's guitar 37% to 87%,
   Lyrical's 23% to 80%; 910 sections of 1568 songs, 305 in 16ths, 443 in 8ths, 162 in quarters.
-- **Listening:** Ballad's and Pop's piano, Lyrical's and Ballad's guitar, the song with the pulse and without.
+- **Listening:** Ballad's and Pop's piano, Lyrical's and Ballad's guitar, the song with the pulse and without: the
+  Ballad's kept (`ballad-broken-pulse`), Pop's piano and Lyrical's guitar asked in the twenty-second round.
 - **Left:** a part off the 16ths (Jazz's swung and triplet comping) keeps its own
   rhythm, Jazz's 1% to 2% whole unmoved; the pulse's chord size the most notes of its section's broken chords, a
   colour counted as one.
@@ -598,7 +612,8 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   Synthwave's 51% to 10%, the rest a measure reaching a second bar (`ArpeggioSlotsTest.Report`, 64 songs each, the
   stage on and off); a figure's sections in different slots, when they were each a section's, 61% of the corpus's
   and 40% of Lyrical's, none since; every chord broken into its figure's slots (`EveryChordOfAFigure_BreaksIntoItsSlots`).
-  Left to listening: a triad verse playing 1-3-5-8 throughout in a song of seventh chords, and a spread voicing's top
+  Left to listening: a triad verse playing 1-3-5-8 throughout in a song of seventh chords (asked as `lyrical-slots`
+  and `ballad-slots`, 16 November 2026), and a spread voicing's top
   slot the chord's next pitch rather than its octave (1-5-3-5 over 48-55-64).
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as

@@ -57,86 +57,52 @@ public sealed class ListeningQuestionsTest
         Func<CorpusSong, double?>? Contrast = null
     );
 
-    /// <summary>Jazz's soloists in a duel, the solo part and the chords, its others out, declared before the questions that read it.</summary>
-    private static readonly Dictionary<string, object> Duellists = new() { ["solo"] = 100, ["chords"] = 100, ["melody"] = 0, ["bass"] = 0, ["drum"] = 0 };
-
     private static readonly Question[] Questions =
     [
-        new("pop-melody-rests", "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
-            "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.", "pop", [],
+        new("pop-broken-pulse", "A Pop piano breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+            "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Pop's piano; heard better, kept, worse, kept out of Pop.", "pop", ["Broken pulse"],
             null,
-            x => MelodyRests(x).Select(v => (double?)v).FirstOrDefault(), Places: MelodyRests,
-            WithPatch: new() { ["rests"] = new() { ["melody"] = 100 } }),
-        new("metal-solos", "A Metal song with its guitar solo, against the same song with none: the solo a metal song needs, or one it could do without?",
-            "Whether Metal solos as often as it does (The presets against their sentences, Metal's solos in 91% of songs; solos.sections 5-12-30), here its own on the solo part alone against none; heard worse, lowered.", "metal", [],
-            new() { ["solos"] = new() { ["sections"] = 0 } },
-            x => SoloPartSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: SoloPartSolos,
-            WithPatch: new() { ["soloists"] = new() { ["solo"] = 100, ["riff"] = 0, ["drum"] = 0 } }),
-        new("metal-groove-hold", "A Metal beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a metal band's drive, or a drum machine?",
-            "How steady a beat is held (The presets against their sentences, Metal's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Metal given it, worse, left as it is.", "metal", [],
+            x => PulsedSections(x, Piano).Select(v => (double?)v).FirstOrDefault(), Places: x => PulsedSections(x, Piano)),
+        new("lyrical-broken-pulse", "A Lyrical guitar picking its chords in a steady run of notes, each chord's pattern played whole, against the same song picking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+            "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Lyrical's guitar; heard better, kept, worse, kept out of Lyrical.", "lyrical", ["Broken pulse"],
             null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["grooveHold"] = new() { ["held"] = 100 } }),
-        new("folk-percussion", "A Folk song on hand percussion alone, against the same song on a drum kit: a folk band's, or a song missing its drums?",
-            "Whether Folk plays on percussion as often as it does (The drums, the percussion songs; drumSetup.percussion 20-25-25), here percussion alone against the kit alone; heard better, raised, worse, lowered.", "folk", [],
-            new() { ["drumSetup"] = new() { ["kit"] = 100, ["kitAndPercussion"] = 0, ["percussion"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["drumSetup"] = new() { ["kit"] = 0, ["kitAndPercussion"] = 0, ["percussion"] = 100 } }),
-        new("pop-abcd", "A Pop section whose bars each play a phrase of their own, four different, against the same section repeating its bars as Pop does: a tune that goes somewhere, or one with nothing to hold on to?",
-            "How many new bars a phrase brings (Phrases, question and answer; Pop's phraseScheme aaab 100, abab 60, aaaa 40, aaba 40), here four different bars against its own; heard better, ABCD given Pop, worse, kept out.", "pop", [],
+            x => PulsedSections(x, Guitar).Select(v => (double?)v).FirstOrDefault(), Places: x => PulsedSections(x, Guitar)),
+        new("lyrical-slots", "A Lyrical guitar picking every chord in the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song picking each chord in its own number: a picking pattern that keeps its shape, or one stretched over chords it does not fit?",
+            "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here Lyrical's guitar; heard better, kept, worse, taken out.", "lyrical", ["Arpeggio slots"],
             null,
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["phraseScheme"] = new() { ["aaab"] = 0, ["abab"] = 0, ["aaaa"] = 0, ["aaba"] = 0, ["abcd"] = 100 } }),
-        new("jazz-duel", "A Jazz solo shared by two soloists, trading its phrases, against the same solo played by one: a band's conversation, or a solo cut into pieces?",
-            "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.", "jazz", [],
-            new() { ["soloCount"] = new() { ["one"] = 100, ["two"] = 0, ["three"] = 0 }, ["soloists"] = Duellists },
-            x => PitchedSolos(x).Select(v => (double?)v).FirstOrDefault(), Places: PitchedSolos,
-            WithPatch: new() { ["soloCount"] = new() { ["one"] = 0, ["two"] = 100, ["three"] = 0 }, ["soloists"] = Duellists }),
-        new("idm-mutation", "An IDM track whose beat writhes through a section, a hit shifted, dropped, doubled or ratcheted most bars and kept, against the same track's beat taking an edit now and then in every section: a beat that evolves, or one that falls apart?",
-            "How IDM's groove mutates (mutation, songs 0-60-100, sections 60-75-90 by energy, bars 45-65-85), against the thin rate it had in every section (bars 20-35-50, every song and section); heard better, kept, worse, the bars' rate lowered.", "idm", [],
-            new() { ["mutation"] = new() { ["songs"] = 100, ["sections"] = 100, ["bars"] = new[] { 20, 35, 50 } } },
-            x => Mutated(x).Select(v => (double?)v).FirstOrDefault(), Places: Mutated),
-        new("techno-mutation-shape", "A Techno track whose beat takes an edit every few bars through a section and keeps it, against the same track's beat taking one now and then in every section, as its kept mutation did: the groove working itself out, or a loop that should hold?",
-            "How Techno's groove mutates (mutation, songs 0-25-50, sections 40-50-60 by energy, bars 15-25-35), against the thin rate kept on 5 November (bars 0-5-15, every song and section, techno-mutation); heard better, kept, worse, the old rate back.", "techno", [],
-            new() { ["mutation"] = new() { ["songs"] = 100, ["sections"] = 100, ["bars"] = new[] { 0, 5, 15 } } },
-            x => Mutated(x).Select(v => (double?)v).FirstOrDefault(), Places: Mutated)
+            x => Slotted(x).Select(v => (double?)v).FirstOrDefault(), Places: Slotted),
+        new("ballad-slots", "A Ballad's piano or guitar breaking every chord into the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song breaking each chord into its own number: a pattern that keeps its shape, or one stretched over chords it does not fit?",
+            "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out.", "ballad", ["Arpeggio slots"],
+            null,
+            x => Slotted(x).Select(v => (double?)v).FirstOrDefault(), Places: Slotted)
     ];
 
-    /// <summary>Where a song's sections' appearances edit their groove, their starts, in beats.</summary>
-    private static double[] Mutated(CorpusSong song) =>
-    [
-        ..song.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => ((int Index, int Made))x.Value!).Where(x => x.Made > 0)
-            .Select(x => song.Map.Sections[x.Index].Start).Order()
-    ];
+    /// <summary>Whether an instrument is a piano, by its General MIDI program.</summary>
+    private static bool Piano(int instrument) => instrument < 8;
 
-    /// <summary>Where a song plays its last section once more, the second pass's start, in beats; none where it does not.</summary>
-    private static double? LastRepeat(CorpusSong song) =>
-        (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!
-            ? song.Map.Sections.Zip(song.Map.Sections.Skip(1)).Last(x => x.First.SectionId == x.Second.SectionId).Second.Start
-            : null;
+    /// <summary>Whether an instrument is a guitar, by its General MIDI program.</summary>
+    private static bool Guitar(int instrument) => instrument is >= 24 and < 32;
 
-    /// <summary>Where a song's sections rest its melody that the song without its rests' device plays it in, in beats.</summary>
-    private static double[] MelodyRests(CorpusSong song)
+    /// <summary>Where a song's part of an instrument plays its broken chords in a steady pulse, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
+    private static double[] PulsedSections(CorpusSong song, Func<int, bool> instrument) =>
+        Traced(song, TracePoints.BrokenPulse, instrument);
+
+    /// <summary>Where a song's piano or guitar breaks its chords into a figure's slots, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
+    private static double[] Slotted(CorpusSong song) => Traced(song, TracePoints.ArpeggioSlots, x => Piano(x) || Guitar(x));
+
+    /// <summary>The appearances of the sections a trace point names for a part of an instrument, but a solo's and one a solo part plays in or is heard from, their starts in beats.</summary>
+    private static double[] Traced(CorpusSong song, string point, Func<int, bool> instrument)
     {
-        var without = Without(song, "pop-melody-rests");
-        bool Plays(CorpusSong of, SectionSpan span) => Notes(of, TrackRole.Melody).Any(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9);
-        return [..song.Map.Sections.Where(x => !Plays(song, x) && Plays(without, x)).Select(x => x.Start)];
+        var traced = song.Trace.Where(x => x.Point == point && song.Song.TrackDefinitions[x.Track] is PitchInstrumentTrack track && instrument(track.InstrumentCode))
+            .Select(x => x.Section).ToHashSet();
+        // and none where a solo part plays, or in the bars it is heard from, whose line would be heard over it
+        bool Solos(SectionSpan span) => Notes(song, TrackRole.Solo).Any(x => x.Position >= span.Start - LookBack * span.Meter.BarDuration - 1e-9 && x.Position < span.End - 1e-9);
+        return [..song.Map.Sections.Where(x => traced.Contains(x.SectionId) && !song.IsSolo(x) && !Solos(x)).Select(x => x.Start)];
     }
-
-    /// <summary>Where a song's pitched solos start, in beats.</summary>
-    private static double[] PitchedSolos(CorpusSong song) =>
-        [..song.Solos.Where(x => !x.Value.IsDrumSolo).Select(x => song.Map.Sections[x.Key].Start).Order()];
-
-    /// <summary>Where a song's solos played by its solo part alone start, in beats.</summary>
-    private static double[] SoloPartSolos(CorpusSong song) =>
-        [..song.Solos.Where(x => x.Value.Soloists is [TrackRole.Solo]).Select(x => song.Map.Sections[x.Key].Start).Order()];
 
     /// <summary>A song's notes of a role's parts, in order.</summary>
     private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
         song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == role).SelectMany(x => x.Value).OrderBy(x => x.Position);
-
-    /// <summary>A song of a question's made as the song without its device is, its genre patched as the page patches it.</summary>
-    private static CorpusSong Without(CorpusSong song, string id) => TestCorpus.OfSongSeed(song.SongSeed, OverridesOf(Questions.Single(x => x.Id == id), true));
 
     /// <summary>The sections the trace finds a point in, of a track or of any.</summary>
     private static HashSet<int> SectionsOf(CorpusSong song, string point, Func<StateTraceEntry, bool>? takes = null) =>

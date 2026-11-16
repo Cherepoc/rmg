@@ -1,672 +1,277 @@
 [
   {
-    "id": "pop-melody-rests",
-    "question": "A Pop song whose melody rests through a section now and then, the band carrying it, against the same song with the melody resting as the songs rest it: room to breathe, or the tune gone missing?",
-    "decides": "How often a section goes without the melody (Rests, entries and textures, melody-less sections; rests.melody, the songs' 50), here 100 against 50; heard better, raised, worse, kept.",
+    "id": "pop-broken-pulse",
+    "question": "A Pop piano breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+    "decides": "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Pop's piano; heard better, kept, worse, kept out of Pop.",
     "genre": "pop",
     "with": {
-      "genre": {
-        "rests": {
-          "melody": 100,
-          "drum": 50,
-          "bass": 50,
-          "chords": 50,
-          "pad": 50,
-          "counterMelody": 50,
-          "riff": 50,
-          "rhythm": 50
-        }
-      },
+      "genre": {},
       "settings": {}
     },
     "without": {
-      "skip": [],
+      "skip": [
+        "Broken pulse"
+      ],
       "genre": {},
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "4",
-        "at": 125.6,
-        "from": 123.8,
+        "seed": "5",
+        "at": 9.2,
+        "from": 7,
         "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Chords (Acoustic Guitar (steel))"
+          "Rhythm part (Electric Piano 1)"
         ]
       },
       {
-        "seed": "F",
-        "at": 129.2,
-        "from": 127.7,
+        "seed": "E",
+        "at": 116.1,
+        "from": 114.1,
         "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 131.3,
-        "from": 129.2,
-        "listen": [
-          "Chords (Electric Piano 1)",
-          "Melody (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 109.3,
-        "from": 107.3,
-        "listen": [
-          "Melody (Electric Piano 1)",
-          "Chords (Pad 3 (polysynth))"
+          "Chords (Acoustic Grand Piano)",
+          "Rhythm part (Electric Guitar (muted))"
         ]
       },
       {
         "seed": "U",
-        "at": 0,
+        "at": 0.2,
         "from": 0,
         "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "c",
-        "at": 25.5,
-        "from": 23.4,
-        "listen": [
-          "Melody (Lead 1 (square))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "metal-solos",
-    "question": "A Metal song with its guitar solo, against the same song with none: the solo a metal song needs, or one it could do without?",
-    "decides": "Whether Metal solos as often as it does (The presets against their sentences, Metal's solos in 91% of songs; solos.sections 5-12-30), here its own on the solo part alone against none; heard worse, lowered.",
-    "genre": "metal",
-    "with": {
-      "genre": {
-        "soloists": {
-          "solo": 100,
-          "riff": 0,
-          "drum": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "solos": {
-          "sections": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "1",
-        "at": 125,
-        "from": 123.6,
-        "listen": [
-          "Solo (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 209.5,
-        "from": 206.2,
-        "listen": [
-          "Solo (Overdriven Guitar)",
-          "Melody (Lead 5 (charang))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 90.7,
-        "from": 89.3,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))",
-          "Ride",
-          "Chords (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "o",
-        "at": 15.7,
-        "from": 13.8,
-        "listen": [
-          "Solo (Distortion Guitar)",
-          "Melody (Lead 5 (charang))"
-        ]
-      },
-      {
-        "seed": "16",
-        "at": 61.1,
-        "from": 59.6,
-        "listen": [
-          "Solo (Overdriven Guitar)",
-          "Kick",
-          "Riff (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "1E",
-        "at": 63.6,
-        "from": 62.1,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Riff (Overdriven Guitar)",
-          "Solo (Distortion Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "metal-groove-hold",
-    "question": "A Metal beat held steady, its backbeat on 2 and 4 and its groove the same bar after bar, against the same song's beat moving as the songs move it: a metal band's drive, or a drum machine?",
-    "decides": "How steady a beat is held (The presets against their sentences, Metal's beat without groove hold; grooveHold.held, the songs' 50), here 100 against 50; heard better, Metal given it, worse, left as it is.",
-    "genre": "metal",
-    "with": {
-      "genre": {
-        "grooveHold": {
-          "held": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 112.3,
-        "from": 109.8,
-        "listen": [
-          "Hi-Hat",
-          "Melody (Electric Guitar (clean))",
-          "Ride"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Riff's twin (Distortion Guitar)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 137.9,
-        "from": 136.3,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))",
-          "Tom"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 88.3,
-        "from": 86.4,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Rhythm part (Distortion Guitar)",
-          "Chords (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 90.8,
-        "from": 89.8,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Rhythm part (Overdriven Guitar)",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 2.8,
-        "from": 1.4,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))",
-          "Rhythm part (Overdriven Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "folk-percussion",
-    "question": "A Folk song on hand percussion alone, against the same song on a drum kit: a folk band's, or a song missing its drums?",
-    "decides": "Whether Folk plays on percussion as often as it does (The drums, the percussion songs; drumSetup.percussion 20-25-25), here percussion alone against the kit alone; heard better, raised, worse, lowered.",
-    "genre": "folk",
-    "with": {
-      "genre": {
-        "drumSetup": {
-          "kit": 0,
-          "kitAndPercussion": 0,
-          "percussion": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "drumSetup": {
-          "kit": 100,
-          "kitAndPercussion": 0,
-          "percussion": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "1",
-        "at": 12,
-        "from": 10.5,
-        "listen": [
-          "Drums",
-          "Cabasa",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 75.8,
-        "from": 73.9,
-        "listen": [
-          "Drums",
-          "Hi-Hat",
-          "Maracas"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Maracas",
-          "Wood Block",
-          "Cabasa"
-        ]
-      },
-      {
-        "seed": "E",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Drums",
-          "Cabasa",
-          "Ride"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Hi-Hat",
-          "Tambourine",
-          "Rhythm part (Banjo)"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 54.2,
-        "from": 52,
-        "listen": [
-          "Drums",
-          "Kick",
-          "Cabasa"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "pop-abcd",
-    "question": "A Pop section whose bars each play a phrase of their own, four different, against the same section repeating its bars as Pop does: a tune that goes somewhere, or one with nothing to hold on to?",
-    "decides": "How many new bars a phrase brings (Phrases, question and answer; Pop's phraseScheme aaab 100, abab 60, aaaa 40, aaba 40), here four different bars against its own; heard better, ABCD given Pop, worse, kept out.",
-    "genre": "pop",
-    "with": {
-      "genre": {
-        "phraseScheme": {
-          "aaab": 0,
-          "abab": 0,
-          "aaaa": 0,
-          "aaba": 0,
-          "abcd": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Bass (Synth Bass 1)",
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 9.3,
-        "from": 7,
-        "listen": [
-          "Bass (Electric Bass (finger))",
-          "Chords (Pad 3 (polysynth))",
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "A",
-        "at": 12.4,
-        "from": 10.9,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Hi-Hat",
           "Chords (Acoustic Grand Piano)"
         ]
       },
       {
-        "seed": "C",
-        "at": 31.7,
-        "from": 29.8,
+        "seed": "m",
+        "at": 0.5,
+        "from": 0.5,
         "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Melody (Electric Piano 1)"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 7.2,
-        "from": 5.4,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Melody (Lead 1 (square))",
-          "Kick"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "jazz-duel",
-    "question": "A Jazz solo shared by two soloists, trading its phrases, against the same solo played by one: a band's conversation, or a solo cut into pieces?",
-    "decides": "How often two soloists share a solo (Solos; Jazz's soloCount.two 10-20-30 beside one 100), here two always against one, the solo part and the chords; heard better, raised, worse, lowered.",
-    "genre": "jazz",
-    "with": {
-      "genre": {
-        "soloCount": {
-          "one": 0,
-          "two": 100,
-          "three": 0
-        },
-        "soloists": {
-          "solo": 100,
-          "chords": 100,
-          "melody": 0,
-          "bass": 0,
-          "drum": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "soloCount": {
-          "one": 100,
-          "two": 0,
-          "three": 0
-        },
-        "soloists": {
-          "solo": 100,
-          "chords": 100,
-          "melody": 0,
-          "bass": 0,
-          "drum": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 211.4,
-        "from": 208.2,
-        "listen": [
-          "Chords (Vibraphone)",
-          "Solo (Tenor Sax)"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 314.5,
-        "from": 313.5,
-        "listen": [
-          "Chords (Electric Piano 1)",
-          "Solo (Electric Guitar (jazz))"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 205.2,
-        "from": 203.4,
-        "listen": [
-          "Chords (Electric Guitar (jazz))"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 28.7,
-        "from": 26.9,
-        "listen": [
-          "Solo (Alto Sax)",
           "Chords (Electric Piano 1)"
         ]
       },
       {
-        "seed": "J",
-        "at": 138.9,
-        "from": 136.4,
+        "seed": "1P",
+        "at": 1.4,
+        "from": 0,
         "listen": [
-          "Solo (Tenor Sax)"
+          "Chords (Electric Piano 1)"
         ]
       },
       {
-        "seed": "K",
-        "at": 82.1,
-        "from": 80.3,
+        "seed": "1a",
+        "at": 0.1,
+        "from": 0.1,
         "listen": [
-          "Rhythm part (Electric Guitar (jazz))",
-          "Kick",
-          "Solo (Tenor Sax)"
+          "Chords (Electric Piano 1)"
         ]
       }
     ]
   },
   {
-    "id": "idm-mutation",
-    "question": "An IDM track whose beat writhes through a section, a hit shifted, dropped, doubled or ratcheted most bars and kept, against the same track's beat taking an edit now and then in every section: a beat that evolves, or one that falls apart?",
-    "decides": "How IDM's groove mutates (mutation, songs 0-60-100, sections 60-75-90 by energy, bars 45-65-85), against the thin rate it had in every section (bars 20-35-50, every song and section); heard better, kept, worse, the bars' rate lowered.",
-    "genre": "idm",
+    "id": "lyrical-broken-pulse",
+    "question": "A Lyrical guitar picking its chords in a steady run of notes, each chord's pattern played whole, against the same song picking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
+    "decides": "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Lyrical's guitar; heard better, kept, worse, kept out of Lyrical.",
+    "genre": "lyrical",
     "with": {
       "genre": {},
       "settings": {}
     },
     "without": {
-      "skip": [],
-      "genre": {
-        "mutation": {
-          "songs": 100,
-          "sections": 100,
-          "bars": [
-            20,
-            35,
-            50
-          ]
-        }
-      },
+      "skip": [
+        "Broken pulse"
+      ],
+      "genre": {},
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "E",
-        "at": 9.3,
-        "from": 7,
+        "seed": "5",
+        "at": 12.4,
+        "from": 9.1,
         "listen": [
-          "Kick",
-          "Hi-Hat",
-          "Acoustic Snare"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 23.1,
+        "from": 20.2,
+        "listen": [
+          "Chords (Acoustic Guitar (nylon))",
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       },
       {
         "seed": "F",
-        "at": 192,
-        "from": 190.2,
+        "at": 94.4,
+        "from": 92,
         "listen": [
-          "Kick",
-          "Electric Snare",
-          "Acoustic Snare"
+          "Chords (Acoustic Guitar (nylon))"
         ]
       },
       {
-        "seed": "I",
-        "at": 105.5,
-        "from": 103.8,
+        "seed": "L",
+        "at": 41.5,
+        "from": 38.9,
         "listen": [
-          "Electric Snare",
-          "Kick",
-          "Tom"
+          "Chords (Acoustic Guitar (nylon))",
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       },
       {
-        "seed": "O",
-        "at": 171.8,
-        "from": 169.4,
+        "seed": "N",
+        "at": 17.3,
+        "from": 14.5,
         "listen": [
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "Q",
-        "at": 110.2,
-        "from": 107.7,
-        "listen": [
-          "Hi-Hat",
-          "Kick"
+          "Chords (Acoustic Guitar (nylon))"
         ]
       },
       {
         "seed": "S",
-        "at": 381.8,
-        "from": 379.1,
+        "at": 0.4,
+        "from": 0.4,
         "listen": [
-          "Hi-Hat",
-          "Kick",
-          "Acoustic Snare"
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       }
     ]
   },
   {
-    "id": "techno-mutation-shape",
-    "question": "A Techno track whose beat takes an edit every few bars through a section and keeps it, against the same track's beat taking one now and then in every section, as its kept mutation did: the groove working itself out, or a loop that should hold?",
-    "decides": "How Techno's groove mutates (mutation, songs 0-25-50, sections 40-50-60 by energy, bars 15-25-35), against the thin rate kept on 5 November (bars 0-5-15, every song and section, techno-mutation); heard better, kept, worse, the old rate back.",
-    "genre": "techno",
+    "id": "lyrical-slots",
+    "question": "A Lyrical guitar picking every chord in the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song picking each chord in its own number: a picking pattern that keeps its shape, or one stretched over chords it does not fit?",
+    "decides": "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here Lyrical's guitar; heard better, kept, worse, taken out.",
+    "genre": "lyrical",
     "with": {
       "genre": {},
       "settings": {}
     },
     "without": {
-      "skip": [],
-      "genre": {
-        "mutation": {
-          "songs": 100,
-          "sections": 100,
-          "bars": [
-            0,
-            5,
-            15
-          ]
-        }
-      },
+      "skip": [
+        "Arpeggio slots"
+      ],
+      "genre": {},
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "f",
-        "at": 194.2,
-        "from": 192.4,
+        "seed": "0",
+        "at": 5.9,
+        "from": 3.1,
         "listen": [
-          "Hi-Hat"
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       },
       {
-        "seed": "r",
-        "at": 356.7,
-        "from": 354.9,
+        "seed": "5",
+        "at": 12.2,
+        "from": 8.9,
         "listen": [
-          "Electric Snare"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Electric Guitar (clean))"
         ]
       },
       {
-        "seed": "12",
-        "at": 93.5,
-        "from": 91.8,
+        "seed": "B",
+        "at": 112.3,
+        "from": 109.6,
         "listen": [
-          "Cymbal",
-          "Tom"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Electric Guitar (clean))"
         ]
       },
       {
-        "seed": "1D",
-        "at": 155.5,
-        "from": 153.6,
+        "seed": "F",
+        "at": 7.4,
+        "from": 4.9,
         "listen": [
-          "Kick",
-          "Acoustic Snare"
+          "Chords (Electric Guitar (clean))",
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       },
       {
-        "seed": "1G",
-        "at": 370.2,
-        "from": 368.4,
+        "seed": "G",
+        "at": 243.4,
+        "from": 240.6,
         "listen": [
-          "Electric Snare"
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       },
       {
-        "seed": "1j",
-        "at": 201.8,
-        "from": 200.1,
+        "seed": "I",
+        "at": 36.1,
+        "from": 33.4,
         "listen": [
-          "Cymbal"
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Acoustic Guitar (nylon))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ballad-slots",
+    "question": "A Ballad's piano or guitar breaking every chord into the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song breaking each chord into its own number: a pattern that keeps its shape, or one stretched over chords it does not fit?",
+    "decides": "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out.",
+    "genre": "ballad",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [
+        "Arpeggio slots"
+      ],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 190.6,
+        "from": 186.9,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 1,
+        "from": 1,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 268,
+        "from": 265,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Rhythm part (Electric Guitar (muted))",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 5,
+        "from": 1.7,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
         ]
       }
     ]
