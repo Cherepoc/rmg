@@ -9,8 +9,8 @@ namespace Rmg.Tests.Chords;
 /// <summary>A part's slots of a figure it breaks its chords in, the same over every chord of the song (<see cref="ArpeggioSlots" />).</summary>
 public sealed class ArpeggioSlotsTest
 {
-    private static int[] Play(ArpeggioPattern pattern, ImmutableArray<int> chord, int notes, int? slots) =>
-        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord, place, place * 0.5, place % 2 == 0, place / 2, chord[0], 0, place * 0.5 % 4, slots))];
+    private static int[] Play(ArpeggioPattern pattern, ImmutableArray<int> chord, int notes, int? slots, (int Low, int High)? room = null) =>
+        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord, place, place * 0.5, place % 2 == 0, place / 2, chord[0], 0, place * 0.5 % 4, slots, room))];
 
     [Test]
     public async Task ATriadInFourSlots_PlaysOnUpItsOctave_ASeventhChordInThreeLeavesItsFifthOut()
@@ -31,6 +31,8 @@ public sealed class ArpeggioSlotsTest
         await Assert.That(Arpeggios.Ladder([60, 64, 67], 4, (40, 90))).IsEquivalentTo(new[] { 60, 64, 67, 72 }, CollectionOrdering.Matching);
         // up two octaves of the slots, the ladder twice their length, no octave struck twice running
         await Assert.That(Play(ArpeggioPattern.UpTwoOctaves, triad, 8, 4)).IsEquivalentTo(new[] { 60, 64, 67, 72, 76, 79, 84, 88 }, CollectionOrdering.Matching);
+        // and one octave of them where two would pass the part's top, its foot at the part's bottom
+        await Assert.That(Play(ArpeggioPattern.UpTwoOctaves, triad, 8, 4, (60, 80))).IsEquivalentTo(new[] { 60, 64, 67, 72, 60, 64, 67, 72 }, CollectionOrdering.Matching);
         // a chord of more notes than the slots its fifth left out, and an Alberti's as it was, the same over every chord already
         await Assert.That(Play(ArpeggioPattern.Up, seventh, 3, 3)).IsEquivalentTo(new[] { 60, 64, 70 }, CollectionOrdering.Matching);
         await Assert.That(Play(ArpeggioPattern.Alberti, triad, 4, 4)).IsEquivalentTo(Play(ArpeggioPattern.Alberti, triad, 4, null), CollectionOrdering.Matching);
@@ -71,15 +73,20 @@ public sealed class ArpeggioSlotsTest
                 // a note struck again at once, a tremolo's, once
                 var struck = all.Where(x => x.Position >= from - 1e-6 && x.Position < end - 1e-6 && x.Value.Pitches.Length == 1).Select(x => x.Value.Pitches[0]).ToArray();
                 int[] notes = [..struck.Where((x, i) => i == 0 || struck[i - 1] != x)];
+                // up two octaves one octave of them where two would pass the part's top (Arpeggios.Pick)
+                var range = Realizer.GetRange((PitchInstrumentTrack)song.Song.TrackDefinitions[track]);
+                var once = notes.Distinct().Order().ToArray();
+                var expected = pattern == ArpeggioPattern.UpTwoOctaves && once.Length == count && Arpeggios.Ladder(once, 2 * count, range)[^1] > range.High ? count : distinct;
                 if (notes.Length >= Arpeggios.Cycle(pattern, count))
-                    yield return (distinct, notes.Take(Arpeggios.Cycle(pattern, count)).Distinct().Count(), song.Seed, from, $"{pattern} t{track}: {string.Join(" ", all.Where(x => x.Position >= from - 1e-6 && x.Position < to - 1e-6).Select(x => $"{x.Position - from:0.##}:{string.Join("/", x.Value.Pitches)}{(x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0 ? "s" : "")}{(x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 ? "w" : "")}"))}");
+                    yield return (expected, notes.Take(Arpeggios.Cycle(pattern, count)).Distinct().Count(), song.Seed, from, $"{pattern} t{track}: {string.Join(" ", all.Where(x => x.Position >= from - 1e-6 && x.Position < to - 1e-6).Select(x => $"{x.Position - from:0.##}:{string.Join("/", x.Value.Pitches)}{(x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0 ? "s" : "")}{(x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 ? "w" : "")}"))}");
             }
         }
     }
 
     /// <summary>
     ///     A rule: every chord a part breaks strikes as many distinct notes as its figure's slots, through every section the
-    ///     part plays the figure in, whatever the chord's own size, where it plays a pass of a pattern that strikes every slot.
+    ///     part plays the figure in, whatever the chord's own size, where it plays a pass of a pattern that strikes every slot;
+    ///     up two octaves twice as many, or as many where two octaves would pass the part's top.
     /// </summary>
     [Test]
     public async Task EveryChordOfAFigure_BreaksIntoItsSlots()

@@ -199,11 +199,11 @@
       },
       {
         "seed": "I",
-        "at": 36.1,
-        "from": 33.4,
+        "at": 1.3,
+        "from": 1.3,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Acoustic Guitar (nylon))"
+          "Chords (Electric Guitar (clean))",
+          "Rhythm part (Acoustic Guitar (steel))"
         ]
       }
     ]
@@ -225,6 +225,14 @@
       "settings": {}
     },
     "seeds": [
+      {
+        "seed": "2",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
       {
         "seed": "5",
         "at": 190.6,
@@ -254,15 +262,6 @@
         "at": 268,
         "from": 265,
         "listen": [
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Rhythm part (Electric Guitar (muted))",
           "Chords (Acoustic Guitar (steel))"
         ]
       },

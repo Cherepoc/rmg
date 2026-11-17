@@ -465,8 +465,11 @@ internal static class Arpeggios
             ArpeggioPattern.RootFifth => notes[place % 2 == 0 ? low : fifth],
             // an order of no pattern, the section's drawn, the same for the same place in the pattern, at every pass
             ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
-            // over a section's slots on up the ladder twice their number, so that a triad's octave is not struck twice running
-            ArpeggioPattern.UpTwoOctaves => slots is { } twice && voiced.Distinct().Count() > 1 ? Ladder([..voiced.Distinct().Order()], 2 * twice, room, root)[place % (2 * twice)] : notes[place % count] + 12 * (place / count % 2),
+            // over a section's slots on up the ladder twice their number, so that a triad's octave is not struck twice running;
+            // one octave of them where two would pass the part's top
+            ArpeggioPattern.UpTwoOctaves => slots is { } twice && voiced.Distinct().Count() > 1
+                ? Ladder([..voiced.Distinct().Order()], 2 * twice, room, root) is var ladder && !(room is { } bounds && ladder[^1] > bounds.High) ? ladder[place % (2 * twice)] : notes[place % count]
+                : notes[place % count] + 12 * (place / count % 2),
             ArpeggioPattern.Pedal => notes[place % 2 == 0 ? low : others[place / 2 % others.Length]],
             // the top by turns with the others from the next down
             ArpeggioPattern.PedalAbove => notes[place % 2 == 0 ? count - 1 : count - 2 - place / 2 % (count - 1)],
