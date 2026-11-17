@@ -59,50 +59,61 @@ public sealed class ListeningQuestionsTest
 
     private static readonly Question[] Questions =
     [
-        new("pop-broken-pulse", "A Pop piano breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-            "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Pop's piano; heard better, kept, worse, kept out of Pop.", "pop", ["Broken pulse"],
-            null,
-            x => PulsedSections(x, Piano).Select(v => (double?)v).FirstOrDefault(), Places: x => PulsedSections(x, Piano)),
-        new("lyrical-broken-pulse", "A Lyrical guitar picking its chords in a steady run of notes, each chord's pattern played whole, against the same song picking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-            "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Lyrical's guitar; heard better, kept, worse, kept out of Lyrical.", "lyrical", ["Broken pulse"],
-            null,
-            x => PulsedSections(x, Guitar).Select(v => (double?)v).FirstOrDefault(), Places: x => PulsedSections(x, Guitar)),
-        new("lyrical-slots", "A Lyrical guitar picking every chord in the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song picking each chord in its own number: a picking pattern that keeps its shape, or one stretched over chords it does not fit?",
-            "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here Lyrical's guitar; heard better, kept, worse, taken out.", "lyrical", ["Arpeggio slots"],
-            null,
-            x => Slotted(x).Select(v => (double?)v).FirstOrDefault(), Places: Slotted),
-        new("ballad-slots", "A Ballad's piano or guitar breaking every chord into the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song breaking each chord into its own number: a pattern that keeps its shape, or one stretched over chords it does not fit?",
-            "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out.", "ballad", ["Arpeggio slots"],
-            null,
-            x => Slotted(x).Select(v => (double?)v).FirstOrDefault(), Places: Slotted)
+        new("dungeon-timpani", "A Dungeon synth song's bass played on the timpani, against the same bass on a synth bass, a contrabass, a tuba or a bassoon: a dungeon's drums of doom, or a bass that lost its line?",
+            "Whether Dungeon synth's bass keeps the timpani in its pool (instrument.bass's timpani 10-15-30, built with the instruments where they belong), here the timpani alone against the pool without it; heard worse, taken out.", "dungeon", [],
+            new() { ["instrument.bass"] = new() { ["timpani"] = 0 } },
+            x => Played(x, TrackRole.Bass, 47).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Bass, 47),
+            WithPatch: new() { ["instrument.bass"] = new() { ["timpani"] = 100, ["synthBass2"] = 0, ["contrabass"] = 0, ["tuba"] = 0, ["bassoon"] = 0 } }),
+        new("orchestral-timpani", "An Orchestral song's bass played on the timpani, against the same bass on a contrabass, a tuba or a bassoon: the orchestra's drums under it, or a bass that lost its line?",
+            "As dungeon-timpani, in Orchestral (instrument.bass's timpani 10-20-30); heard worse, taken out.", "orchestral", [],
+            new() { ["instrument.bass"] = new() { ["timpani"] = 0 } },
+            x => Played(x, TrackRole.Bass, 47).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Bass, 47),
+            WithPatch: new() { ["instrument.bass"] = new() { ["timpani"] = 100, ["contrabass"] = 0, ["tuba"] = 0, ["bassoon"] = 0 } }),
+        new("jazz-organ-bass", "A Jazz song's bass played on the organ, against the same bass on an upright or a contrabass: an organ trio's left hand, or out of place?",
+            "Whether Jazz's bass keeps the organ in its pool (instrument.bass's drawbarOrgan 0-10-20), here the organ alone against the pool without it; heard worse, taken out.", "jazz", [],
+            new() { ["instrument.bass"] = new() { ["drawbarOrgan"] = 0 } },
+            x => Played(x, TrackRole.Bass, 16).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Bass, 16),
+            WithPatch: new() { ["instrument.bass"] = new() { ["drawbarOrgan"] = 100, ["acousticBass"] = 0, ["contrabass"] = 0 } }),
+        new("soul-organ-bass", "A Soul song's bass played on the organ, against the same bass on an electric or an upright bass: an organist's bass pedals, or out of place?",
+            "As jazz-organ-bass, in Soul (instrument.bass's drawbarOrgan 10-15-20); heard worse, taken out.", "soul", [],
+            new() { ["instrument.bass"] = new() { ["drawbarOrgan"] = 0 } },
+            x => Played(x, TrackRole.Bass, 16).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Bass, 16),
+            WithPatch: new() { ["instrument.bass"] = new() { ["drawbarOrgan"] = 100, ["electricBassFinger"] = 0, ["acousticBass"] = 0 } }),
+        new("darkjazz-church-pad", "A Dark jazz song's pad held on the church organ, against the same pad on strings, choirs or a warm synth: a smoky room's chill, or out of place?",
+            "Whether Dark jazz's pad keeps the church organ in its pool (instrument.pad's churchOrgan 60), here the organ alone against the pool without it; heard worse, taken out.", "darkJazz", [],
+            new() { ["instrument.pad"] = new() { ["churchOrgan"] = 0 } },
+            x => Played(x, TrackRole.Pad, 19).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Pad, 19),
+            WithPatch: new() { ["instrument.pad"] = new() { ["churchOrgan"] = 100, ["stringEnsemble1"] = 0, ["choirAahs"] = 0, ["pad2Warm"] = 0, ["atmosphereFX4"] = 0, ["synthStrings1"] = 0 } }),
+        new("idm-musicbox-riff", "An IDM song's riff played on a music box or a kalimba, against the same riff on a square or a saw lead: a toy's glitter, or too sweet?",
+            "Whether IDM's riff keeps the music box and the kalimba in its pool (instrument.riff's musicBox 40, kalimba 30), here those two alone against the pool without them; heard worse, taken out.", "idm", [],
+            new() { ["instrument.riff"] = new() { ["musicBox"] = 0, ["kalimba"] = 0 } },
+            x => Played(x, TrackRole.Riff, 10, 108).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Riff, 10, 108),
+            WithPatch: new() { ["instrument.riff"] = new() { ["musicBox"] = 100, ["kalimba"] = 100, ["lead1Square"] = 0, ["lead2Sawtooth"] = 0, ["lead8BassAndLead"] = 0 } }),
+        new("chiptune-saw-chords", "A Chiptune song's chords on a saw wave, against the same chords on a square wave: a brighter buzz, or a harsher one?",
+            "Whether Chiptune's chords keep the saw in their pool beside the square (instrument.chords's lead2Sawtooth 60), here the saw alone against the square alone; heard worse, the saw taken out of the chords.", "chiptune", [],
+            new() { ["instrument.chords"] = new() { ["lead2Sawtooth"] = 0, ["lead1Square"] = 100 } },
+            x => Played(x, TrackRole.Chords, 81).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Chords, 81),
+            WithPatch: new() { ["instrument.chords"] = new() { ["lead2Sawtooth"] = 100, ["lead1Square"] = 0 } }),
+        new("bluegrass-tune-break", "A Bluegrass break playing the song's tune on the banjo or a guitar, the fill rolling between its notes, against the same break playing a line of its own: the tune passed round the band, or a break you cannot follow?",
+            "Whether a Bluegrass break plays the tune as often as it does (solos.own 0-20-40, the break on the melody rebuilt 22 October 2026, folk-tune withdrawn unanswered), here as it is against every break its own (own 100); heard better, kept, worse, own raised.", "bluegrass", [],
+            new() { ["solos"] = new() { ["own"] = 100 } },
+            x => TuneBreaks(x).Select(v => (double?)v).FirstOrDefault(), Places: TuneBreaks)
     ];
 
-    /// <summary>Whether an instrument is a piano, by its General MIDI program.</summary>
-    private static bool Piano(int instrument) => instrument < 8;
-
-    /// <summary>Whether an instrument is a guitar, by its General MIDI program.</summary>
-    private static bool Guitar(int instrument) => instrument is >= 24 and < 32;
-
-    /// <summary>Where a song's part of an instrument plays its broken chords in a steady pulse, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
-    private static double[] PulsedSections(CorpusSong song, Func<int, bool> instrument) =>
-        Traced(song, TracePoints.BrokenPulse, instrument);
-
-    /// <summary>Where a song's piano or guitar breaks its chords into a figure's slots, each appearance of such a section but a solo's and one a solo part plays in, in beats.</summary>
-    private static double[] Slotted(CorpusSong song) => Traced(song, TracePoints.ArpeggioSlots, x => Piano(x) || Guitar(x));
-
-    /// <summary>The appearances of the sections a trace point names for a part of an instrument, but a solo's and one a solo part plays in or is heard from, their starts in beats.</summary>
-    private static double[] Traced(CorpusSong song, string point, Func<int, bool> instrument)
+    /// <summary>Where a song's part of a role plays on one of those General MIDI programs, each appearance of such a section but a solo's, in beats.</summary>
+    private static double[] Played(CorpusSong song, TrackRole role, params int[] programs)
     {
-        var traced = song.Trace.Where(x => x.Point == point && song.Song.TrackDefinitions[x.Track] is PitchInstrumentTrack track && instrument(track.InstrumentCode))
-            .Select(x => x.Section).ToHashSet();
-        // and none where a solo part plays, or in the bars it is heard from, whose line would be heard over it
-        bool Solos(SectionSpan span) => Notes(song, TrackRole.Solo).Any(x => x.Position >= span.Start - LookBack * span.Meter.BarDuration - 1e-9 && x.Position < span.End - 1e-9);
-        return [..song.Map.Sections.Where(x => traced.Contains(x.SectionId) && !song.IsSolo(x) && !Solos(x)).Select(x => x.Start)];
+        var notes = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack track && track.Role == role && programs.Contains(track.InstrumentCode))
+            .SelectMany(x => x.Value).Select(x => x.Position).ToArray();
+        return [..song.Map.Sections.Where(x => !song.IsSolo(x) && notes.Any(n => n >= x.Start - 1e-9 && n < x.End - 1e-9)).Select(x => x.Start)];
     }
 
-    /// <summary>A song's notes of a role's parts, in order.</summary>
-    private static IEnumerable<TimelineItem<RealizedNote>> Notes(CorpusSong song, TrackRole role) =>
-        song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == role).SelectMany(x => x.Value).OrderBy(x => x.Position);
+    /// <summary>Where a song's break plays the melody's tune, each such solo's start, in beats.</summary>
+    private static double[] TuneBreaks(CorpusSong song)
+    {
+        var tuned = SectionsOf(song, TracePoints.SoloTune);
+        return [..song.Map.Sections.Where(x => song.IsSolo(x) && tuned.Contains(x.SectionId)).Select(x => x.Start)];
+    }
 
     /// <summary>The sections the trace finds a point in, of a track or of any.</summary>
     private static HashSet<int> SectionsOf(CorpusSong song, string point, Func<StateTraceEntry, bool>? takes = null) =>

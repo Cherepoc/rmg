@@ -227,7 +227,15 @@ guitar (`lyrical-broken-pulse`, 0.69), and a figure's slots on Lyrical's guitar 
 piano and guitar (`ballad-slots`, 0.33), the slots' sections whose chords are all one size alike with and without
 and not heard from. Answered by 17 November 2026, each 6 to none and kept, `BrokenPulse` and `ArpeggioSlots` as built:
 `ballad-slots` on its songs written again with the broken chord kept within its part's range (`08166470`), redeployed
-before it was answered.
+before it was answered. The twenty-third round (17 November 2026) asks eight not asked before, each an
+instrument alone against its pool without it but the last: the timpani as Dungeon synth's and Orchestral's bass
+(`dungeon-timpani`, 0.85, `orchestral-timpani`, 0.76), the organ as Jazz's and Soul's bass (`jazz-organ-bass`, 0.46,
+`soul-organ-bass`, 0.29), the church organ on Dark jazz's pad (`darkjazz-church-pad`, 0.38), a music box or a kalimba
+on IDM's riff (`idm-musicbox-riff`, 0.54), Chiptune's chords on the saw against the square (`chiptune-saw-chords`,
+0.75), and a Bluegrass break on the tune against every break its own (`bluegrass-tune-break`, 0.63, solos.own 100),
+`folk-tune`'s question on the reworked preset; Black metal's church organ pad measured too faint to ask (0.14), under
+its guitars. Left unmeasured, each wanting a switch: two guitars on one driven sound in a heavy appearance, a trill's
+neighbour a step, a spread voicing's top slot and the broken chords' close or open voicing.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -1782,9 +1790,9 @@ left:
 - **A link replacing the settings kept** (a decision): opening a shared song makes its settings this browser's own,
   so that the next song goes on in them; keeping one's own and offering a way back to them is the other way, should
   listening to shared songs ask for it.
-- **Instruments by listening:** the timpani as Dungeon's and Orchestral's bass, an organ's bass under Jazz and Soul,
-  the church organ on the dark genres' pads, a music box and a kalimba on IDM's riff, Chiptune's square and saw on
-  every part, General MIDI's triangle missing (its bass a bass-and-lead or a square).
+- **Instruments by listening:** asked in the twenty-third round but the dark genres' church organ pads beyond Dark
+  jazz's (Black metal's too faint under its guitars) and Chiptune's other parts; General MIDI's triangle missing (its
+  bass a bass-and-lead or a square).
 
 ## Parked
 

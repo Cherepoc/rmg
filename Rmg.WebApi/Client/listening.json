@@ -1,244 +1,271 @@
 [
   {
-    "id": "pop-broken-pulse",
-    "question": "A Pop piano breaking its chords in a steady run of notes, each chord's pattern played whole, against the same song breaking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-    "decides": "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Pop's piano; heard better, kept, worse, kept out of Pop.",
-    "genre": "pop",
+    "id": "dungeon-timpani",
+    "question": "A Dungeon synth song's bass played on the timpani, against the same bass on a synth bass, a contrabass, a tuba or a bassoon: a dungeon's drums of doom, or a bass that lost its line?",
+    "decides": "Whether Dungeon synth's bass keeps the timpani in its pool (instrument.bass's timpani 10-15-30, built with the instruments where they belong), here the timpani alone against the pool without it; heard worse, taken out.",
+    "genre": "dungeon",
     "with": {
-      "genre": {},
+      "genre": {
+        "instrument.bass": {
+          "timpani": 100,
+          "synthBass2": 0,
+          "contrabass": 0,
+          "tuba": 0,
+          "bassoon": 0
+        }
+      },
       "settings": {}
     },
     "without": {
-      "skip": [
-        "Broken pulse"
-      ],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "5",
-        "at": 9.2,
-        "from": 7,
-        "listen": [
-          "Rhythm part (Electric Piano 1)"
-        ]
+      "skip": [],
+      "genre": {
+        "instrument.bass": {
+          "timpani": 0
+        }
       },
-      {
-        "seed": "E",
-        "at": 116.1,
-        "from": 114.1,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Rhythm part (Electric Guitar (muted))"
-        ]
-      },
-      {
-        "seed": "U",
-        "at": 0.2,
-        "from": 0,
-        "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "m",
-        "at": 0.5,
-        "from": 0.5,
-        "listen": [
-          "Chords (Electric Piano 1)"
-        ]
-      },
-      {
-        "seed": "1P",
-        "at": 1.4,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Piano 1)"
-        ]
-      },
-      {
-        "seed": "1a",
-        "at": 0.1,
-        "from": 0.1,
-        "listen": [
-          "Chords (Electric Piano 1)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "lyrical-broken-pulse",
-    "question": "A Lyrical guitar picking its chords in a steady run of notes, each chord's pattern played whole, against the same song picking them in the part's own rhythm, a note or two a chord: a flowing accompaniment, or a busy one?",
-    "decides": "Whether a broken chord plays in a steady pulse beyond the Ballad (BrokenPulse, kept on ballad-broken-pulse; the stage against none), here Lyrical's guitar; heard better, kept, worse, kept out of Lyrical.",
-    "genre": "lyrical",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [
-        "Broken pulse"
-      ],
-      "genre": {},
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "5",
-        "at": 12.4,
-        "from": 9.1,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 23.1,
-        "from": 20.2,
-        "listen": [
-          "Chords (Acoustic Guitar (nylon))",
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 94.4,
-        "from": 92,
-        "listen": [
-          "Chords (Acoustic Guitar (nylon))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 41.5,
-        "from": 38.9,
-        "listen": [
-          "Chords (Acoustic Guitar (nylon))",
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 17.3,
-        "from": 14.5,
-        "listen": [
-          "Chords (Acoustic Guitar (nylon))"
-        ]
-      },
-      {
-        "seed": "S",
-        "at": 0.4,
-        "from": 0.4,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "lyrical-slots",
-    "question": "A Lyrical guitar picking every chord in the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song picking each chord in its own number: a picking pattern that keeps its shape, or one stretched over chords it does not fit?",
-    "decides": "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here Lyrical's guitar; heard better, kept, worse, taken out.",
-    "genre": "lyrical",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [
-        "Arpeggio slots"
-      ],
-      "genre": {},
       "settings": {}
     },
     "seeds": [
       {
         "seed": "0",
-        "at": 5.9,
-        "from": 3.1,
+        "at": 238.8,
+        "from": 236.3,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))"
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 23,
+        "from": 20.1,
+        "listen": [
+          "Bass (Timpani)"
         ]
       },
       {
         "seed": "5",
-        "at": 12.2,
-        "from": 8.9,
+        "at": 0,
+        "from": 0,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Electric Guitar (clean))"
+          "Bass (Timpani)"
         ]
       },
       {
-        "seed": "B",
-        "at": 112.3,
-        "from": 109.6,
+        "seed": "6",
+        "at": 20.7,
+        "from": 18.2,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Electric Guitar (clean))"
+          "Bass (Timpani)"
         ]
       },
       {
-        "seed": "F",
-        "at": 7.4,
-        "from": 4.9,
+        "seed": "V",
+        "at": 0,
+        "from": 0,
         "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Rhythm part (Acoustic Guitar (steel))"
+          "Bass (Timpani)"
         ]
       },
       {
-        "seed": "G",
-        "at": 243.4,
-        "from": 240.6,
+        "seed": "i",
+        "at": 26.3,
+        "from": 23,
         "listen": [
-          "Rhythm part (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 1.3,
-        "from": 1.3,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Rhythm part (Acoustic Guitar (steel))"
+          "Bass (Timpani)"
         ]
       }
     ]
   },
   {
-    "id": "ballad-slots",
-    "question": "A Ballad's piano or guitar breaking every chord into the same number of notes, a triad's on up to its octave where a seventh chord plays four, against the same song breaking each chord into its own number: a pattern that keeps its shape, or one stretched over chords it does not fit?",
-    "decides": "Whether a figure breaks every chord into the same slots (ArpeggioSlots, 12 November 2026; the stage against none), here a Ballad's piano and guitar; heard better, kept, worse, taken out.",
-    "genre": "ballad",
+    "id": "orchestral-timpani",
+    "question": "An Orchestral song's bass played on the timpani, against the same bass on a contrabass, a tuba or a bassoon: the orchestra's drums under it, or a bass that lost its line?",
+    "decides": "As dungeon-timpani, in Orchestral (instrument.bass's timpani 10-20-30); heard worse, taken out.",
+    "genre": "orchestral",
     "with": {
-      "genre": {},
+      "genre": {
+        "instrument.bass": {
+          "timpani": 100,
+          "contrabass": 0,
+          "tuba": 0,
+          "bassoon": 0
+        }
+      },
       "settings": {}
     },
     "without": {
-      "skip": [
-        "Arpeggio slots"
-      ],
-      "genre": {},
+      "skip": [],
+      "genre": {
+        "instrument.bass": {
+          "timpani": 0
+        }
+      },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "2",
+        "seed": "3",
+        "at": 21.9,
+        "from": 19.2,
+        "listen": [
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 8.6,
+        "from": 6.5,
+        "listen": [
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 32,
+        "from": 29.3,
+        "listen": [
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "D",
         "at": 0,
         "from": 0,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 239.2,
+        "from": 236.5,
+        "listen": [
+          "Bass (Timpani)"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Timpani)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazz-organ-bass",
+    "question": "A Jazz song's bass played on the organ, against the same bass on an upright or a contrabass: an organ trio's left hand, or out of place?",
+    "decides": "Whether Jazz's bass keeps the organ in its pool (instrument.bass's drawbarOrgan 0-10-20), here the organ alone against the pool without it; heard worse, taken out.",
+    "genre": "jazz",
+    "with": {
+      "genre": {
+        "instrument.bass": {
+          "drawbarOrgan": 100,
+          "acousticBass": 0,
+          "contrabass": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.bass": {
+          "drawbarOrgan": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 6.1,
+        "from": 3.1,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "1",
+        "at": 175.2,
+        "from": 172.5,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 12,
+        "from": 9,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 2.9,
+        "from": 0,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 46.9,
+        "from": 45.3,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soul-organ-bass",
+    "question": "A Soul song's bass played on the organ, against the same bass on an electric or an upright bass: an organist's bass pedals, or out of place?",
+    "decides": "As jazz-organ-bass, in Soul (instrument.bass's drawbarOrgan 10-15-20); heard worse, taken out.",
+    "genre": "soul",
+    "with": {
+      "genre": {
+        "instrument.bass": {
+          "drawbarOrgan": 100,
+          "electricBassFinger": 0,
+          "acousticBass": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.bass": {
+          "drawbarOrgan": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 40,
+        "from": 37.5,
+        "listen": [
+          "Bass (Drawbar Organ)"
         ]
       },
       {
         "seed": "5",
-        "at": 190.6,
-        "from": 186.9,
+        "at": 0,
+        "from": 0,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Drawbar Organ)"
         ]
       },
       {
@@ -246,31 +273,339 @@
         "at": 0,
         "from": 0,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Drawbar Organ)"
         ]
       },
       {
         "seed": "B",
-        "at": 1,
-        "from": 1,
+        "at": 2.2,
+        "from": 0,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Drawbar Organ)"
         ]
       },
       {
-        "seed": "G",
-        "at": 268,
-        "from": 265,
+        "seed": "D",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 4,
+        "from": 2.1,
+        "listen": [
+          "Bass (Drawbar Organ)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "darkjazz-church-pad",
+    "question": "A Dark jazz song's pad held on the church organ, against the same pad on strings, choirs or a warm synth: a smoky room's chill, or out of place?",
+    "decides": "Whether Dark jazz's pad keeps the church organ in its pool (instrument.pad's churchOrgan 60), here the organ alone against the pool without it; heard worse, taken out.",
+    "genre": "darkJazz",
+    "with": {
+      "genre": {
+        "instrument.pad": {
+          "churchOrgan": 100,
+          "stringEnsemble1": 0,
+          "choirAahs": 0,
+          "pad2Warm": 0,
+          "atmosphereFX4": 0,
+          "synthStrings1": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.pad": {
+          "churchOrgan": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 181.8,
+        "from": 178.2,
+        "listen": [
+          "Pad (Church Organ)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 103.4,
+        "from": 99.7,
+        "listen": [
+          "Pad (Church Organ)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 43,
+        "from": 39.4,
+        "listen": [
+          "Pad (Church Organ)"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 203.5,
+        "from": 199.9,
+        "listen": [
+          "Pad (Church Organ)",
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Pad (Church Organ)"
+        ]
+      },
+      {
+        "seed": "b",
+        "at": 130.8,
+        "from": 127.2,
+        "listen": [
+          "Chords (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "idm-musicbox-riff",
+    "question": "An IDM song's riff played on a music box or a kalimba, against the same riff on a square or a saw lead: a toy's glitter, or too sweet?",
+    "decides": "Whether IDM's riff keeps the music box and the kalimba in its pool (instrument.riff's musicBox 40, kalimba 30), here those two alone against the pool without them; heard worse, taken out.",
+    "genre": "idm",
+    "with": {
+      "genre": {
+        "instrument.riff": {
+          "musicBox": 100,
+          "kalimba": 100,
+          "lead1Square": 0,
+          "lead2Sawtooth": 0,
+          "lead8BassAndLead": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.riff": {
+          "musicBox": 0,
+          "kalimba": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "j",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Riff (Music Box)"
+        ]
+      },
+      {
+        "seed": "t",
+        "at": 91,
+        "from": 88.8,
+        "listen": [
+          "Riff (Music Box)",
+          "Pad (Synth Strings 2)"
+        ]
+      },
+      {
+        "seed": "x",
+        "at": 0.1,
+        "from": 0.1,
+        "listen": [
+          "Riff (Music Box)"
+        ]
+      },
+      {
+        "seed": "17",
+        "at": 101,
+        "from": 97.8,
+        "listen": [
+          "Melody (Lead 1 (square))",
+          "Chords (Pad 1 (new age))"
+        ]
+      },
+      {
+        "seed": "1c",
+        "at": 205.7,
+        "from": 203.6,
+        "listen": [
+          "Riff (Kalimba)"
+        ]
+      },
+      {
+        "seed": "1m",
+        "at": 143.5,
+        "from": 141.8,
+        "listen": [
+          "Melody (Lead 4 (chiff))",
+          "Riff (Music Box)",
+          "Chords (Pad 3 (polysynth))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chiptune-saw-chords",
+    "question": "A Chiptune song's chords on a saw wave, against the same chords on a square wave: a brighter buzz, or a harsher one?",
+    "decides": "Whether Chiptune's chords keep the saw in their pool beside the square (instrument.chords's lead2Sawtooth 60), here the saw alone against the square alone; heard worse, the saw taken out of the chords.",
+    "genre": "chiptune",
+    "with": {
+      "genre": {
+        "instrument.chords": {
+          "lead2Sawtooth": 100,
+          "lead1Square": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrument.chords": {
+          "lead2Sawtooth": 0,
+          "lead1Square": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 12.4,
+        "from": 10.8,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 10.5,
+        "from": 9.2,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Lead 2 (sawtooth))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bluegrass-tune-break",
+    "question": "A Bluegrass break playing the song's tune on the banjo or a guitar, the fill rolling between its notes, against the same break playing a line of its own: the tune passed round the band, or a break you cannot follow?",
+    "decides": "Whether a Bluegrass break plays the tune as often as it does (solos.own 0-20-40, the break on the melody rebuilt 22 October 2026, folk-tune withdrawn unanswered), here as it is against every break its own (own 100); heard better, kept, worse, own raised.",
+    "genre": "bluegrass",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "solos": {
+          "own": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "4",
+        "at": 17,
+        "from": 15.6,
+        "listen": [
+          "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 67.7,
+        "from": 66,
         "listen": [
           "Chords (Acoustic Guitar (steel))"
         ]
       },
       {
-        "seed": "N",
-        "at": 5,
-        "from": 1.7,
+        "seed": "B",
+        "at": 49.5,
+        "from": 48,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Rhythm part (Banjo)",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 32.5,
+        "from": 31.2,
+        "listen": [
+          "Rhythm part (Banjo)",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 18.3,
+        "from": 17.2,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 84.1,
+        "from": 82.3,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))",
+          "Rhythm part (Banjo)"
         ]
       }
     ]
