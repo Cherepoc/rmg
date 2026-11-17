@@ -145,6 +145,9 @@ public sealed class RiffTest
             var targetNotes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == target).Value;
             if (targetNotes.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0)
                 targetAt = [..targetAt.Skip(1)];
+            // and the note its fill with the drums lands on at the section's start, its own (LineFills)
+            else if (song.Trace.Any(x => x.Point == TracePoints.LineFill && x.Track == song.Track(target) && Math.Abs((((double Line, double[]))x.Value!).Line - span.Start) < 1e-6))
+                targetAt = [..targetAt.Where(x => Math.Abs(x - span.Start) > 1e-6)];
             if (targetAt.Length == 0)
                 continue;
 

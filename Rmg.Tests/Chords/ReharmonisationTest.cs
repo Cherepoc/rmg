@@ -38,8 +38,10 @@ public sealed class ReharmonisationTest
             if (substitutes is null || without is null)
                 continue;
             reharmonised++;
-            // each note as its place and its own pitch, a double stop's under it the band's chord's, which changes with it
-            string[] Melody(Song song) => [..song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody))?.Select(x => $"{x.Position:F3} {x.Value.Pitches[0]}") ?? []];
+            // each note as its place and its own pitch, a double stop's under it the band's chord's, which changes with it; but
+            // a solo the melody plays, which improvises over the chords as they are
+            string[] Melody(Song song) => [..song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody))?.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
+                .Select(x => $"{x.Position:F3} {x.Value.Pitches[0]}") ?? []];
             await Assert.That(Melody(with)).IsEquivalentTo(Melody(without), CollectionOrdering.Matching).Because($"seed {seed}");
         }
 

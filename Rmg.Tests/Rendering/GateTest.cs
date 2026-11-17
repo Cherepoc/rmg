@@ -80,6 +80,11 @@ public sealed class GateTest
         await Assert.That(windowed).IsGreaterThan(2);
     }
 
+    /// <summary>Whether a place falls in a bar of ensemble hits, which the band strikes on the kick's notes, off the beats too (StopTime).</summary>
+    private static bool InHitBar(CorpusSong song, double position) =>
+        song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)
+            .Any(start => song.Map.PlayingAt(start) is { } play && position >= start - 1e-9 && position < start + play.Span.Meter.BarDuration - 1e-9);
+
     [Test]
     public async Task AGatedPart_ChangesItsHeldChords_OnlyOnTheBarsBeats_AnArpeggioPlayingAsItFalls()
     {
@@ -87,7 +92,8 @@ public sealed class GateTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Gating))))
         foreach (var timeline in song.Song.Notes!.Values.Where(n => n.Any(y => y.Value.State.GetStateValue(CompositionStateKinds.Gate) != 0)))
         foreach (var section in song.Map.Sections)
-        foreach (var note in timeline.Where(x => x.Position >= section.Start - 1e-9 && x.Position < section.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0))
+        foreach (var note in timeline.Where(x => x.Position >= section.Start - 1e-9 && x.Position < section.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                                                 && !InHitBar(song, x.Position)))
         {
             gated++;
             var inBar = (note.Position - section.Start) % section.Meter.BarDuration;

@@ -1093,6 +1093,19 @@ section's lift over 256 songs). Left:
   alone four times of four), to read when they fail
   again.
 
+Run at 6700000000 on 17 November 2026 (11 failing, ten older than that day's commits, each traced): stop time's and a
+drum solo's hits struck by every part sounding there (a polymeter's chords silent under a drum solo's hits); a broken
+chord's slots within its part's range and up two octaves only where they fit (an electric piano's at 85 over its 71); no
+verse over the intro's riff in a song without one; three tests reading what their rule is not about (ensemble hits under
+a gate, a bass's own line fill under a doubling, a broken chord's colour over an inner line, a melody's solo over a
+reharmonised appearance) and three calibrations given their range. Left:
+
+- **A dominant into a diminished chord** (`ADominant_AsPlayed_NeverLeadsIntoADiminishedChord`, seed 42 at 308, every
+  appearance applied and reharmonised): the reharmonised appearance (292-356, its substitute traced at 352 alone)
+  strikes a dominant of its own scale at 304, its root a major seventh's of the first appearance's at 80 moved by the
+  appearance's key, and the six-note chord at 308 the first played at 84, read as diminished; what made the 304 chord a
+  dominant, the applied chord scale drawn for the later appearance and not the first, to trace.
+
 ### Put off, with their reasons
 
 Each taken up when its reason no longer holds or listening asks:
