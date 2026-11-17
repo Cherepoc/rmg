@@ -462,9 +462,9 @@ internal sealed class SectionGenerator
         // so that its other draws stay, a genre's, from a sequence of its own (GenreChoices.Loop)
         var loops = Stream(sectionId, SectionStream.Loop).TestProbability(Loop.At(facets[Facet.Form], _genre.Chance(GenreChoices.Loop, "sections")));
         // or a verse over the intro's riff where the song opens on one whose form plays it, the intro then playing its riff
-        // (SongDecisions), a genre's, from a sequence of its own
+        // (SongDecisions), a genre's, from a sequence of its own; none in a song without a riff
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
-                 && plan.Role == SectionRole.Verse && _firstRole == SectionRole.Intro && !_firstLeavesRiff;
+                 && plan.Role == SectionRole.Verse && _firstRole == SectionRole.Intro && !_firstLeavesRiff && !_absent.Contains(TrackRole.Riff);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
         var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null);
         if (plan.KeepsSongScale)
