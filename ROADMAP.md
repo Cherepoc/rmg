@@ -234,8 +234,11 @@ instrument alone against its pool without it but the last: the timpani as Dungeo
 on IDM's riff (`idm-musicbox-riff`, 0.54), Chiptune's chords on the saw against the square (`chiptune-saw-chords`,
 0.75), and a Bluegrass break on the tune against every break its own (`bluegrass-tune-break`, 0.63, solos.own 100),
 `folk-tune`'s question on the reworked preset; Black metal's church organ pad measured too faint to ask (0.14), under
-its guitars. Left unmeasured, each wanting a switch: two guitars on one driven sound in a heavy appearance, a trill's
-neighbour a step, a spread voicing's top slot and the broken chords' close or open voicing. Answered by 18 November 2026: the timpani,
+its guitars. Left unmeasured, each wanting a device of its own: a trill's neighbour a step (few places, harmonic minor's and the
+Phrygian dominant's wide steps alone) and the broken chords' close or open voicing; the two guitars on one driven sound
+settled by the double tracking, and a spread voicing's top slot measured too faint to ask (18 November 2026, a switch
+filling the slots past a chord's notes with its voicing's octaves, built and reverted: 2 of 24 Ballad songs differing,
+0.05, 10 of 24 Lyrical, 0.13), as a spread voicing seldom has fewer notes than its figure's slots. Answered by 18 November 2026: the timpani,
 the organ basses, Dark jazz's church organ, IDM's music box and the Bluegrass tune break each 6 to none and kept as
 they are; Chiptune's saw chords heard worse, 6 to none, and taken out, its chords on the square alone.
 
@@ -633,8 +636,8 @@ The plan, reviewed on 11 November 2026 for musicality, overengineering and gener
   stage on and off); a figure's sections in different slots, when they were each a section's, 61% of the corpus's
   and 40% of Lyrical's, none since; every chord broken into its figure's slots (`EveryChordOfAFigure_BreaksIntoItsSlots`).
   A triad verse playing 1-3-5-8 throughout in a song of seventh chords heard better (`lyrical-slots`, `ballad-slots`,
-  6 to none each, 17 November 2026). Left to listening: a spread voicing's top
-  slot the chord's next pitch rather than its octave (1-5-3-5 over 48-55-64).
+  6 to none each, 17 November 2026). A spread voicing's top slot the chord's next pitch rather than its octave
+  (1-5-3-5 over 48-55-64) measured too faint to ask (0.05 in Ballad, 0.13 in Lyrical, 18 November 2026), kept.
 - **The vocabulary, built on 11 November 2026** (`Arpeggios.DrawVocabulary`): each chords part's, once a song, from
   a stream keyed by its track, one to four patterns by the song's chords facet (`Arpeggios.VocabularySizes`), drawn as
   a soloist's favourites are (`Generators.Favourites`); a section breaks its chords as often as the patterns that
@@ -846,11 +849,11 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   solo builds its last chord from the melody's state. The solo's own ending (1933dfef) takes its soloist's note; left: the
   other parts' shapes read where the melody stood, to read the solo's chord or the chords part's, should a song ending in
   a solo be heard to end off its chord.
-- **A heavy section driving two parts onto one sound** (found fixing #158): a heavy appearance turns every clean
-  guitar to one driven program, so that the chords and the rhythm part may play it together (seed 37, 10 of 5375 notes
-  struck together, both on the overdriven guitar), where their parts are otherwise kept apart (`RhythmPartTest` exempts a
-  heavy appearance). To ask whether two guitars on one driven sound there sound as a band's, with #51's question, before
-  `SectionForms.Draw` keeps them apart.
+- **A heavy section driving two parts onto one sound** (found fixing #158), settled on 18 November 2026 without
+  asking: every driven chords, rhythm and riff part is double-tracked, its second take on the other driven guitar at
+  the other side (`DoubleTracking.SecondTake`), so that each plays overdriven and distorted already; the two parts on
+  the driven guitars in turn (`louderForms.apart`, built and reverted) would only swap the sounds' sides, which the
+  questions' measure, deaf to a pan, put at 0.78 for Post-rock while hardly a difference is heard.
 - **An imitation under call and response** (#10): a part doubling the melody rests with it, and holds its copy of the
   call's last note, by its copy's own position, which for an imitation, a bar after the melody, lands its rests and its
   held note a bar off. Medieval's, Orchestral's and Chamber's imitate and name no call and response, taking the songs'
