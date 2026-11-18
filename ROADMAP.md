@@ -235,7 +235,9 @@ on IDM's riff (`idm-musicbox-riff`, 0.54), Chiptune's chords on the saw against 
 0.75), and a Bluegrass break on the tune against every break its own (`bluegrass-tune-break`, 0.63, solos.own 100),
 `folk-tune`'s question on the reworked preset; Black metal's church organ pad measured too faint to ask (0.14), under
 its guitars. Left unmeasured, each wanting a switch: two guitars on one driven sound in a heavy appearance, a trill's
-neighbour a step, a spread voicing's top slot and the broken chords' close or open voicing.
+neighbour a step, a spread voicing's top slot and the broken chords' close or open voicing. Answered by 18 November 2026: the timpani,
+the organ basses, Dark jazz's church organ, IDM's music box and the Bluegrass tune break each 6 to none and kept as
+they are; Chiptune's saw chords heard worse, 6 to none, and taken out, its chords on the square alone.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -298,8 +300,12 @@ neighbour a step, a spread voicing's top slot and the broken chords' close or op
   resting (`pop-melody-rests`), Metal's beat held (`metal-groove-hold`), Folk on percussion (`folk-percussion`), Pop's
   ABCD (`pop-abcd`) and a Jazz duel (`jazz-duel`) given or raised; and of the twenty-second (16 November 2026), the
   broken chord's steady pulse on Pop's piano and Lyrical's guitar (`pop-broken-pulse`, `lyrical-broken-pulse`) and a
-  figure's slots on Lyrical's guitar and a Ballad's piano and guitar (`lyrical-slots`, `ballad-slots`), each 6 to none.
-- **Taken out or lowered:** Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
+  figure's slots on Lyrical's guitar and a Ballad's piano and guitar (`lyrical-slots`, `ballad-slots`), each 6 to none; and of the
+  twenty-third (17 November 2026), the timpani as Dungeon synth's and Orchestral's bass, the organ as Jazz's and
+  Soul's, Dark jazz's church organ pad, IDM's music box riff and a Bluegrass break on the tune (`dungeon-timpani`,
+  `orchestral-timpani`, `jazz-organ-bass`, `soul-organ-bass`, `darkjazz-church-pad`, `idm-musicbox-riff`,
+  `bluegrass-tune-break`), each 6 to none.
+- **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
   alone), the songs' double time halved (a scramble), Doom's blues scale reduced, Rock's key lift halved, the melody's

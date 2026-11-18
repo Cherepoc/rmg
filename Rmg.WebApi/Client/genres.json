@@ -3473,7 +3473,7 @@
   {
     "id": "chiptune",
     "name": "Chiptune",
-    "description": "Square and saw waves on every part, as an old games console's sound chip plays them: chords broken into fast arpeggios, a pulse bass, a catchy hook repeated, a small electronic kit, straight, 110 to 190, a game loop or a few minutes long, major or minor.",
+    "description": "Square and saw waves, the chords on the square, as an old games console's sound chip plays them: chords broken into fast arpeggios, a pulse bass, a catchy hook repeated, a small electronic kit, straight, 110 to 190, a game loop or a few minutes long, major or minor.",
     "choices": {
       "soloists": { "solo": 100, "chords": [10, 13, 20], "riff": [10, 10, 20] },
       "intensity": { "from": -20, "to": 100 },
@@ -3509,7 +3509,7 @@
       "parts": { "melody": 100, "chords": 100, "bass": 100, "pad": 0, "counterMelody": [20, 30, 40], "drum": 95, "riff": [30, 30, 40], "riffTwin": 0, "rhythm": 0, "solo": [0, 10, 30] },
       "instrument": {
         "melody": { "lead1Square": 100, "lead2Sawtooth": 50, "lead3Calliope": 20 },
-        "chords": { "lead1Square": 100, "lead2Sawtooth": 60 },
+        "chords": { "lead1Square": 100 },
         "bass": { "lead8BassAndLead": 60, "lead1Square": 60, "synthBass1": 30 },
         "counterMelody": { "lead2Sawtooth": 100, "lead1Square": 60 },
         "riff": { "lead1Square": 100, "lead2Sawtooth": 60 },
