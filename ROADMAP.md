@@ -240,7 +240,12 @@ settled by the double tracking, and a spread voicing's top slot measured too fai
 filling the slots past a chord's notes with its voicing's octaves, built and reverted: 2 of 24 Ballad songs differing,
 0.05, 10 of 24 Lyrical, 0.13), as a spread voicing seldom has fewer notes than its figure's slots. Answered by 18 November 2026: the timpani,
 the organ basses, Dark jazz's church organ, IDM's music box and the Bluegrass tune break each 6 to none and kept as
-they are; Chiptune's saw chords heard worse, 6 to none, and taken out, its chords on the square alone.
+they are; Chiptune's saw chords heard worse, 6 to none, and taken out, its chords on the square alone, by the owner's
+ear for their fast arpeggios on it rather than the saw itself. The twenty-fourth round (19 November 2026) asks Chiptune's
+other parts, each an instrument alone against its pool without it: the saw on the riff (`chiptune-saw-riff`, 0.21) and
+on the solo (`chiptune-saw-solo`, 0.30), each against the square, Synth Bass 1 on the bass (`chiptune-synth-bass`,
+0.27) and the calliope on the melody (`chiptune-calliope`, 0.37); the saw on the counter-melody measured too faint to
+ask (0.14).
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
