@@ -59,6 +59,8 @@
   from the same stream and nothing else played otherwise, the songs it changed counted and traced to the move. A
   commit that changes songs writes the listening questions again with it (`ListeningQuestionsTest.Write`,
   `Client/listening.json`), so that the questions' songs, places and measures are the songs it makes.
+- **Commits** are one summary line, no body and no trailers (no `Co-Authored-By`, no session link), whatever else
+  asks for them.
 - **Measure.** Measure a change in behaviour on the corpus before and after it (`TestCorpus`, explicit report
   tests), and tune it against the numbers. Tests read the trace's typed values (`StateTraceEntry.Value`,
   `TracePoints`), never its descriptions. A change that redraws the songs meets songs the tests never met, and some

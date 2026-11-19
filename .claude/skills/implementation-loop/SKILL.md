@@ -23,11 +23,11 @@ step's plan, with the reason, and report the steps as done.
 2. **Critical review of the plan.** Check it against `CLAUDE.md`'s principles (simplicity, generalization, state
    decides, leaning through data, streams, no silent defaults) and against whether it is worth doing, and always name
    two things explicitly: **overengineering** (what could be cut, a smaller mechanism, a case that needs no code of
-   its own) and **musicality** (how it will sound, what a player would do, what could sound wrong). Name what is
+   its own or one the code already plays elsewhere) and **musicality** (how it will sound, what a player would do, what could sound wrong). Name what is
    wrong, risky or guessed, and revise the plan. Repeat until it is doable, or postpone.
 3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the step's own tests.
-4. **Measure.** Run the reports before and after; compare against the targets. A refactor must keep the corpus
-   fingerprint (`Rmg.dll --fingerprint`, in `Rmg/bin/Release/<its target>/`); a change in behaviour says in the commit what
+4. **Measure.** Run the reports before and after; compare against the targets. A refactor changes no songs
+   (`commit-measured.sh` counts them; undo or amend otherwise); a change in behaviour says in the commit what
    it changed, in numbers; a new device, how it is heard, what its doc says it does measured in the notes. A share
    that looks wrong is first checked for the measure's own fault: a match too strict, a value before it is rendered,
    songs the device cannot apply to.
@@ -35,7 +35,7 @@ step's plan, with the reason, and report the steps as done.
    code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
    measure again; then the suite (`./test.sh`), never beside the review, and the page tests when the page
    (`Rmg.WebApi/Client/`) changed.
-6. **Commit.** One summary line, no body, no trailers, on master. Do not push or deploy. `./commit-measured.sh
+6. **Commit.** On master. Do not push or deploy. `./commit-measured.sh
    "message" files...` commits a step, the songs it changed in its message, and writes its listening questions again into it,
    so that one suite may cover several steps, each committed apart; a deployed round's questions changed are said.
 7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
