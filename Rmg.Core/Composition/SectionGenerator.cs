@@ -149,23 +149,26 @@ internal sealed class SectionGenerator
     /// </summary>
     public static Probabilities.ByConvention Vamp { get; } = new(0, 0, 0);
 
-    // the song's first section's harmony, which a section of a loop plays, and its meter
-    private (SectionHarmony Harmony, Meter Meter)? _firstHarmony;
-
-    // the song's first section's role, an intro's whose riff its verses may play over
-    private SectionRole? _firstRole;
-
-    // whether the song's first section's form leaves its riff out wherever it plays, a calm intro's, whose riff no verse
-    // plays over, as none heard it
-    private bool _firstLeavesRiff;
-
-    // the song's first section's riff and bass, by track, its bars and its line, and the devices they play, which a section
-    // of a loop plays
-    private readonly Dictionary<int, (GeneratedBars Bars, SectionLine Line)> _firstLines = [];
-    private LineDevices? _firstDevices;
+    // the song's first section, as a section of a loop plays it, once it is made
+    private LoopSource? _loopSource;
 
     /// <summary>A section's devices of its riff and bass, which a section of a loop plays as the song's first does.</summary>
-    private sealed record LineDevices(int Id, bool PowerChords, bool Chugs, bool OctaveBass, bool AlternatingBass, bool Boogie, bool Drone, bool RiffHook);
+    private sealed record LineDevices(bool PowerChords, bool Chugs, bool OctaveBass, bool AlternatingBass, bool Boogie, bool Drone, bool RiffHook);
+
+    /// <summary>
+    ///     The song's first section as a section that loops it takes it, one record of every decision its riff and bass were
+    ///     made over, so that a loop plays the first's lines over what they were made over, its own draws made all the same.
+    /// </summary>
+    /// <param name="Role">Its role, an intro's whose riff its verses may play over.</param>
+    /// <param name="LeavesRiff">Whether its form leaves its riff out wherever it plays, a calm intro's, whose riff no verse plays over, as none heard it.</param>
+    /// <param name="Harmony">Its harmony, which a loop plays, in its meter.</param>
+    /// <param name="Devices">The devices its riff and bass play.</param>
+    /// <param name="Lines">Its riff and bass, by track, their bars and their lines.</param>
+    private sealed record LoopSource(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter, LineDevices Devices,
+        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines);
+
+    /// <summary>The song's first section, as a loop takes it; an error before it is made.</summary>
+    private LoopSource Source => _loopSource ?? throw new InvalidOperationException("A section loops before the song's first is made.");
 
     /// <summary>The random sequence a decision of a section draws from, apart from its own and every other decision's.</summary>
     private IGenerationContext Stream(int sectionId, SectionStream stream)
@@ -209,7 +212,8 @@ internal sealed class SectionGenerator
         var (songStateMap, energy) = GetEnergy(sectionId, rhythm);
         var tilt = SectionEnergy.Tilt(energy, rhythm.Coupling);
 
-        var ((scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _), looped) = DrawHarmony(plan, facets, energy, tilt);
+        var (harmony, looped) = DrawHarmony(plan, facets, energy, tilt);
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _) = harmony;
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
         var feelChange = Feels.DrawChange(Stream(sectionId, SectionStream.Feel), Feels.Of(songStateMap), Feels.SectionChange, facets[Facet.Feel], _genre, GenreChoices.Feel);
@@ -279,7 +283,7 @@ internal sealed class SectionGenerator
         // the drums from a sequence of their own, so that the pitched tracks are the same whichever drums the song plays
         var drums = _drums.GenerateDrums(Stream(sectionId, SectionStream.Drums), sectionId, sectionStateMap, activeDrumTrackNumbers, doubles, feelLeads, sectionRoles, sectionStrokes, barDrums, barStateTimelineMap, sectionRhythm, timeFeel, meter).ToArray();
         // a loop's riff and bass playing the first section's, its devices the first's, its own drawn all the same
-        T Loops<T>(T drawn, Func<LineDevices, T> first) => looped ? first(_firstDevices ?? throw new InvalidOperationException("A section loops before the song's first is made.")) : drawn;
+        T Loops<T>(T drawn, Func<LineDevices, T> first) => looped ? first(Source.Devices) : drawn;
         var (powerChords, chugs, octaveBass, hooks, hookMoves) = DrawDevices(sectionId, plan.Role, facets);
         (powerChords, chugs, octaveBass) = (Loops(powerChords, x => x.PowerChords), Loops(chugs, x => x.Chugs), Loops(octaveBass, x => x.OctaveBass));
         StateTrace.RecordSection(TracePoints.OctaveBass, SectionTrace, sectionId, $"{octaveBass}", octaveBass);
@@ -309,11 +313,9 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.Drone, SectionTrace, sectionId, $"{drone}", drone);
         var riffHook = Loops(Stream(sectionId, SectionStream.RiffHook).TestProbability(RiffHookChance.At(facets[Facet.Melody], _genre.Chance(GenreChoices.Riff, "hook"))), x => x.RiffHook);
         StateTrace.RecordSection(TracePoints.RiffHook, SectionTrace, sectionId, $"{riffHook}", riffHook);
-        if (plan.KeepsSongScale)
-            _firstDevices = new LineDevices(sectionId, powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook);
         if (looped)
-            StateTrace.RecordSection(TracePoints.LinesFrom, SectionTrace, sectionId, $"{_firstDevices!.Id}", _firstDevices.Id);
-        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, powerChords, chugs, drone, riffHook, twinLead, form, plan.KeepsSongScale, looped).ToArray();
+            StateTrace.RecordSection(TracePoints.LinesFrom, SectionTrace, sectionId, $"{Source.Id}", Source.Id);
+        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, powerChords, chugs, drone, riffHook, twinLead, form, looped).ToArray();
         // the section's pattern played once, twice or four times, its melody as a question and its answer, from a sequence
         // of its own, the less conventional the section the likelier it plays other than twice
         var plays = DrawPlays(sectionId, plan.Role, plan.PlaysLean, meter.Phrases);
@@ -322,8 +324,6 @@ internal sealed class SectionGenerator
         // the parts the section leaves out the first time it plays
         var arrangementSeed = StreamSeed(sectionId, SectionStream.Arrangement);
         var resting = FirstRests(sectionId, plan.Role, tilt);
-        if (plan.KeepsSongScale)
-            _firstLeavesRiff = form.Leaves.Contains(TrackRole.Riff);
         ImmutableArray<SectionLine> lines = [..pitched.Select(x => x.Line).OfType<SectionLine>()];
         var section = new GeneratedSection(
             timeline,
@@ -353,9 +353,14 @@ internal sealed class SectionGenerator
             timeFeel,
             feelChange ?? Feels.Of(songStateMap),
             _drumJob,
-            looped ? _firstDevices!.Id : null,
+            looped ? Source.Id : null,
             _genre
         );
+        // the song's first section, as a loop takes it
+        if (plan.KeepsSongScale)
+            _loopSource = new LoopSource(sectionId, plan.Role, form.Leaves.Contains(TrackRole.Riff), harmony, meter,
+                new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
+                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)));
         // every part, which each appearance leaves out of it what it rests
         return section;
     }
@@ -464,19 +469,15 @@ internal sealed class SectionGenerator
         // or a verse over the intro's riff where the song opens on one whose form plays it, the intro then playing its riff
         // (SongDecisions), a genre's, from a sequence of its own; none in a song without a riff
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
-                 && plan.Role == SectionRole.Verse && _firstRole == SectionRole.Intro && !_firstLeavesRiff && !_absent.Contains(TrackRole.Riff);
+                 && plan.Role == SectionRole.Verse && _loopSource is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
         var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null);
-        if (plan.KeepsSongScale)
-            (_firstHarmony, _firstRole) = ((harmony, meter), plan.Role);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home
-        var looped = !plan.KeepsSongScale && loops
-                     && (_firstHarmony ?? throw new InvalidOperationException("A section loops before the song's first is made.")).Meter.Equals(meter)
-                     && (!plan.HasTonicHome || _firstHarmony.Value.Harmony.Home == 0);
+        var looped = !plan.KeepsSongScale && loops && Source.Meter.Equals(meter) && (!plan.HasTonicHome || Source.Harmony.Home == 0);
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
         if (looped)
-            harmony = _firstHarmony!.Value.Harmony;
+            harmony = Source.Harmony;
         (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, _, _) = harmony;
         StateTrace.RecordSection(TracePoints.SectionScale, SectionTrace, sectionId, scale.Name, scale);
         StateTrace.RecordSection(TracePoints.HarmonicRhythm, SectionTrace, sectionId, $"{harmonicRhythm.Span}", harmonicRhythm);
@@ -638,7 +639,6 @@ internal sealed class SectionGenerator
         bool riffHook,
         bool twinLead,
         SectionForm form,
-        bool isFirst,
         bool looped
     )
     {
@@ -742,11 +742,9 @@ internal sealed class SectionGenerator
                 // and a loop's riff and bass the first section's line, its bars as made and its leading, over the same chords,
                 // so that a looping song is one groove, its sections told apart by the rest, played on the instrument its own
                 // section's form plays it on
-                if (role is TrackRole.Bass or TrackRole.Riff && isFirst)
-                    _firstLines[trackNumber] = (bars, line);
-                else if (role is TrackRole.Bass or TrackRole.Riff && looped)
+                if (role is TrackRole.Bass or TrackRole.Riff && looped)
                 {
-                    var (first, own) = (_firstLines[trackNumber], line.Bars);
+                    var (first, own) = (Source.Lines[trackNumber], line.Bars);
                     (bars, line) = (first.Bars, first.Line with
                     {
                         Bars = PlayedOn(first.Line.Bars, own, trackNumber),
