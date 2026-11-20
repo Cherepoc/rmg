@@ -439,10 +439,15 @@ internal static class Solos
             && !closing.Soloists.Contains(TrackRole.Melody) && song.TrackTimelineMap.ContainsKey(trackOf[closing.Soloists[0]]))
         {
             var melodyTrack = trackOf[TrackRole.Melody];
+            // raised as the solo's last note before it was, so that the song's last note sounds where the solo played, not
+            // down in the soloist's own part's range; as the part solos up where the solo played none
+            var closer = trackOf[closing.Soloists[0]];
+            var raise = song.TrackTimelineMap[closer].EventTimeline.LastOrDefault(x => x.Position < ending.Start - 1e-9 && x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 1)
+                is { Value: { } lastSolo } ? lastSolo.GetStateValue(CompositionStateKinds.LineRaise) : SoloLines.RaiseOf((PitchInstrumentTrack)definitions[closer]);
             TimelineItem<StateMap>[] taken =
             [
                 ..song.TrackTimelineMap[melodyTrack].EventTimeline.Where(x => x.IsWithin(ending.Start, ending.End))
-                    .Select(x => x.Value.With(CompositionStateKinds.LineSolo, 1).ToTimelineItem(x.Position))
+                    .Select(x => x.Value.With(CompositionStateKinds.LineSolo, 1).With(CompositionStateKinds.LineRaise, raise).ToTimelineItem(x.Position))
             ];
             song = song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
             {

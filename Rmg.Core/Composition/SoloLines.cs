@@ -859,7 +859,8 @@ internal static class SoloLines
                 && before.End - before.Start >= lead + (before.Gesture == SoloGesture.Pause ? PickupRoom : 1) - 1e-9 && (before.Gesture == SoloGesture.Pause || before.IsRelease))
             {
                 segments[^1] = before with { End = from - lead };
-                var pace = soloist.Speeds.Where(x => x <= PickupSpeed).DefaultIfEmpty(soloist.Speeds[0]).Max();
+                // as fast as 16ths at most, and no faster than the soloist plays at the tempo there
+                var pace = soloist.Speeds.Where(x => x <= PickupSpeed && x * beatsASecond(from - lead) <= soloist.MaxNotesASecond + 1e-9).DefaultIfEmpty(soloist.Speeds[0]).Max();
                 segments.Add(new Segment(from - lead, from, peak * Contour(contour, 0), SoloGesture.Run, pace, soloist.Shapes[0], soloist.Groups ? [..soloist.CellSizes] : [soloist.CellSizes[0]], false, phrase, false));
                 // the run it starts, which the phrase's first run goes on from, kept to the soloist's stamina with it
                 played.Clear();

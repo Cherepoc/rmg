@@ -1119,7 +1119,8 @@ public sealed class SoloTest
     public async Task ARun_KeepsToItsSoloistsStamina_AtEverySpeed_AndToItsCap()
     {
         var checkedRuns = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Facets(1, 1))))
+        // wild soloists, and plain ones, whose cap a fast tempo meets, a pickup's run among their runs
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed / 2, Facets(1, seed % 2))))
         {
             var soloists = song.Soloists;
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
@@ -1617,6 +1618,12 @@ public sealed class SoloTest
             ending++;
             await Assert.That(In(TrackRole.Melody)).IsEqualTo(0).Because($"seed {song.Seed}, {song.Map.Ending.Kind}");
             await Assert.That(In(solo.Soloists[0])).IsGreaterThan(0).Because($"seed {song.Seed}, {song.Map.Ending.Kind}, {solo.Soloists[0]}");
+            // raised as the solo's last note before it was, so that the song's last note sounds where the solo played
+            var notes = song.Song.Notes![song.Track(solo.Soloists[0])];
+            if (notes.LastOrDefault(x => x.Position < start - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1).Value is { } before)
+                foreach (var note in notes.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9))
+                    await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.LineRaise)).IsEqualTo(before.State.GetStateValue(CompositionStateKinds.LineRaise))
+                        .Because($"seed {song.Seed} at {note.Position}");
         }
 
         Console.WriteLine($"{ending} songs ending on a pitched solo");
