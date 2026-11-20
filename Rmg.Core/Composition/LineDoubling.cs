@@ -120,6 +120,24 @@ internal static class LineDoubling
         _ => throw new ArgumentOutOfRangeException(nameof(step), step, "A unison has no interval to harmonise in.")
     };
 
+    /// <summary>
+    ///     A pair's steps as a genre's intervals play them: each interval the genre keeps as heavy as it names it at each
+    ///     end, its weight shared among the pair's steps of it as their own weights share it, evenly where the pair plays it
+    ///     nowhere, so that a genre's fourths reach a melody's harmony that the songs keep in thirds; the steps of an interval
+    ///     the genre leaves out left out.
+    /// </summary>
+    internal static ImmutableArray<(int Step, ByConvention Weight)> Leaned(ImmutableArray<(int Step, ByConvention Weight)> steps, Func<int, ByConvention?> intervals)
+    {
+        var kept = steps.Where(x => intervals(x.Step) is not null).ToArray();
+        double Share(int step, double own, Func<ByConvention, double> end)
+        {
+            var of = kept.Where(x => IntervalOf(x.Step) == IntervalOf(step)).ToArray();
+            var total = of.Sum(x => end(x.Weight));
+            return end(intervals(step)!.Value) * (total > 0 ? own / total : 1.0 / of.Length);
+        }
+        return [..kept.Select(x => (x.Step, new ByConvention(Share(x.Step, x.Weight.Plain, w => w.Plain), Share(x.Step, x.Weight.Tuned, w => w.Tuned), Share(x.Step, x.Weight.Wild, w => w.Wild))))];
+    }
+
     /// <summary>The parts that play their line in octaves now and then.</summary>
     public static ImmutableArray<TrackRole> OctaveRoles { get; } = [TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Riff];
 
@@ -193,12 +211,13 @@ internal static class LineDoubling
         bool Traces(string point, int track, int index) => traced.Add((point, track, index));
         foreach (var ((source, target, steps, chance, option, isTwin, bars), pair) in Pairs.Select((x, i) => (x, i)))
         {
-            // the pair's own steps leaned by a genre's intervals over the songs', so that a genre naming the songs' amounts
-            // plays as they do, but an imitation's octave, which harmonises nothing, and the bass with the riff in unison,
-            // which no interval of a genre's moves
-            var intervals = bars == 0 && steps.Any(x => x.Step != 0) ? genre.Lean<int>(GenreChoices.HarmonyInterval, IntervalOf) : null;
+            // the pair's own steps, or a genre's intervals in their place, each its amount shared among the pair's steps of it
+            // (Leaned); but an imitation's octave, which harmonises nothing, and the bass with the riff in unison, which no
+            // interval of a genre's moves
+            var intervals = bars == 0 && steps.Any(x => x.Step != 0) ? genre.Pool<int>(GenreChoices.HarmonyInterval, IntervalOf) : null;
+            var leaned = intervals is null ? steps : Leaned(steps, intervals);
             // a genre whose intervals keep none of the pair's never doubles it
-            var allowed = intervals is null || steps.Any(x => intervals(x.Step) is not null);
+            var allowed = leaned.Length > 0;
             if (!trackOf.TryGetValue(source, out var sourceTrack) || !trackOf.TryGetValue(target, out var targetTrack))
                 continue;
 
@@ -216,7 +235,7 @@ internal static class LineDoubling
                 // the pair's draws made all the same, but a pair a genre's intervals all leave out never doubling
                 if (!allowed)
                     continue;
-                var step = context.Pick(ByConvention.Lean(steps, melody, intervals));
+                var step = context.Pick(intervals is null ? ByConvention.Weigh(steps, melody) : ByConvention.WeighFilled(leaned, melody));
                 // nor a final chord a solo runs over, a cadenza's, the melody running alone over the band's hold
                 if (holds.Meets(Hold.Final, span.Start, span.End) && holds.Meets(Hold.Solo, span.Start, span.End))
                     continue;
