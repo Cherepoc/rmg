@@ -1,3 +1,4 @@
+using Rmg.Core.Events;
 using Rmg.Core.Composition;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
@@ -126,5 +127,35 @@ public sealed class InstrumentRolesTest
 
             await Assert.That(Program(TrackRole.Melody)).IsNotEqualTo(Program(TrackRole.Chords)).Because($"seed {seed}");
         }
+    }
+
+    /// <summary>
+    ///     A rule: a section's instrument switch keeps the melody and the chords apart too, each section's notes on two
+    ///     instruments, the songs' at the wild sound, whose sections switch the most.
+    /// </summary>
+    [Test]
+    public async Task ASectionsSwitch_KeepsTheMelodyAndTheChordsApart()
+    {
+        var sections = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 1))))))
+        {
+            var tracks = song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Value.Role, x => (Track: x.Key, Own: ((PitchInstrumentTrack)x.Value).InstrumentCode));
+            HashSet<int> Programs(TrackRole role, SectionSpan span) =>
+            [
+                ..song.Song.Notes!.GetValueOrDefault(tracks[role].Track)?.Where(x => span.IsWithin(x.Position) && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
+                    .Select(x => InstrumentsOverTime.ProgramOf(x.Value.State, tracks[role].Own)) ?? []
+            ];
+            foreach (var span in song.Map.Sections)
+            {
+                var (melody, chords) = (Programs(TrackRole.Melody, span), Programs(TrackRole.Chords, span));
+                if (melody.Count == 0 || chords.Count == 0)
+                    continue;
+                sections++;
+                await Assert.That(melody.Overlaps(chords)).IsFalse().Because($"seed {song.Seed}, section at {span.Start}: {string.Join(",", melody)} and {string.Join(",", chords)}");
+            }
+        }
+
+        Console.WriteLine($"{sections} sections of the melody and the chords");
+        await Assert.That(sections).IsGreaterThan(200);
     }
 }
