@@ -118,8 +118,8 @@ turns (17 November 2026, `SoloLines.TraceLandings`), the instrument switch's tra
 section takes (17 November, `InstrumentsOverTime.Takes`), and `HeardDifference` sampling a glide too coarsely (5
 November). Answered on 5 November 2026, each 6 to
 none but Techno's mutation, 5 to none (one the same): the drum marks, the mutation, Funk's riff chord, Disco's run, the
-Jazz solo's landing and Rock's switches kept, and the three asked as a change preferred, to be made: Jazz's solos each
-its own line (`solos.own` raised in the presets whose solos improvise), Soul's 8ths shuffled (`feelValues.sixteenths`
+Jazz solo's landing and Rock's switches kept, and the three asked as a change preferred, made on 20 November (2a398569, 56da4232, 0184638a): Jazz's solos each
+its own line (`solos.own` 0-85-100 in the presets whose solos improvise), Soul's 8ths shuffled (`feelValues.sixteenths`
 0) and Chiptune's glide (0-10-20, 16-bit game's 0-5-15); retired. The fourteenth round
 (5 November 2026) asks nine more of the review's, each against the device off or at the songs' own: IDM in a form of its
 own (`idm-form`, 1.95, formChances.forms 50-30-0 against 100-70-0), Cinematic piano's ornaments (`film-ornaments`,

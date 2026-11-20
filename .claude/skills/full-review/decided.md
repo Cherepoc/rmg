@@ -192,7 +192,7 @@ rejected while fixing: the place, what was decided, why.
 - A riff landing on a chord at a section's start (`lineChords.riff`, 50) kept on listening in Funk, 6 to none (`funk-riff-chord`, 5 November 2026): not a cut candidate again.
 - Disco's counter-melody run into a section (`lineRun.counterMelody`) kept on listening, 6 to none (`disco-run`, 5 November 2026): not a cut candidate again.
 - A solo's run landing on the change (`soloLanding.runs`) kept on listening in Jazz, 6 to none (`jazz-landing`, 5 November 2026), after Rock's was not told apart: not a cut candidate again.
-- Jazz's solos each a line of their own (`solos.own` 100) preferred on listening to half replaying the head, 6 to none (`jazz-solo-own`, 5 November 2026): own to be raised in the presets whose solos improvise.
+- Jazz's solos each a line of their own (`solos.own` 100) preferred on listening to half replaying the head, 6 to none (`jazz-solo-own`, 5 November 2026): own raised to 0-85-100 in every preset whose solos improvise, the folk presets' kept (2a398569, 20 November 2026).
 - The songs' own instrument switches (`instrumentSwitches.sections`) kept on listening in Rock, 6 to none (`rock-switch`, 5 November 2026): not a cut candidate again.
-- A swung Soul song shuffling its 8ths (`feelValues.sixteenths` 0) preferred on listening to its 16ths swung, 6 to none (`soul-shuffle`, 5 November 2026).
-- Chiptune's lead gliding (`glide.lead` 0-10-20) preferred on listening to none, 6 to none (`chiptune-glide`, 5 November 2026).
+- A swung Soul song shuffling its 8ths (`feelValues.sixteenths` 0) preferred on listening to its 16ths swung, 6 to none (`soul-shuffle`, 5 November 2026); made in 56da4232.
+- Chiptune's lead gliding (`glide.lead` 0-10-20) preferred on listening to none, 6 to none (`chiptune-glide`, 5 November 2026); made in 0184638a, the 16-bit game's 0-5-15.
