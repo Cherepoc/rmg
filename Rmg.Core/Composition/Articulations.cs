@@ -357,7 +357,9 @@ internal static partial class Articulations
         Func<double, double> heldFrom)
     {
         var notes = timeline.ToArray();
-        static bool Broken(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && note.Pitches.Length == 1;
+        // a note of another part's line on the part, a solo's or a riff it doubles, plays the line, not the section's broken chord
+        static bool Broken(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 && note.Pitches.Length == 1
+                                                 && !Realizer.PlaysAnothersLine(note.State);
         // each chord's broken notes, by the change it starts at, and whether it strikes each of their pitches once
         int ChordOf(double position) => changes.Count(x => x <= position + 1e-9);
         var once = notes.Where(x => Broken(x.Value)).GroupBy(x => ChordOf(x.Position))

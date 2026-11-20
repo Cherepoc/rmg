@@ -295,7 +295,7 @@ internal static class Realizer
     ///     Whether a note plays another part's line, a solo's on any part or a line it doubles, as the rhythm part or the
     ///     bass plays the riff, so that it sounds as its line does, held across a change of chord rather than struck again.
     /// </summary>
-    private static bool PlaysAnothersLine(StateMap state) =>
+    internal static bool PlaysAnothersLine(StateMap state) =>
         state.GetStateValue(CompositionStateKinds.LineSolo) == 1
         || state.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && ((TrackRole)(source - 1)).PlaysLine();
 
