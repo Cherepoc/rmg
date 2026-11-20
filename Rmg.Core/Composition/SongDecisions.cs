@@ -415,8 +415,8 @@ internal sealed record SongDecisions(
             absent
         );
         // but the part the song opens on alone, which plays from the start, its draws made all the same; and the riff of an
-        // intro a verse plays over, which the intro plays steady, its riff in it whatever it draws, so that the verse is heard
-        // to play it again
+        // intro a later section plays the lines of, which the intro plays steady, its riff in it whatever it draws, so that the
+        // section is heard to play it again, the assembly bringing it in first (SongFormGenerator.Assemble)
         if (plan.First is { } opening)
             lateEntries = lateEntries.Remove(opening);
         var riffIntro = structure.Roles[played[0]] == SectionRole.Intro && played.Any(id => generateSection(id).LinesFrom == played[0]);
@@ -566,7 +566,7 @@ internal sealed record SongDecisions(
         // a section's last bar cut short before the next now and then, each from a stream of its own
         var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, id), sectionIds.Distinct(), songUnconventionality[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
-        var form = formGenerator.Assemble(plan, played, sections, shortBars);
+        var form = formGenerator.Assemble(plan, played, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, generateSection, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,

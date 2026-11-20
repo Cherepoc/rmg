@@ -200,7 +200,9 @@ internal sealed class SongFormGenerator
     /// <param name="sectionIds">The sections in the song's order.</param>
     /// <param name="sections">Every section in the song's order, as generated.</param>
     /// <param name="shortBars">The sections whose last bar is cut short wherever they play but at the song's end (<see cref="ShortBars" />).</param>
-    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars)
+    /// <param name="hook">The chorus a hook intro quotes, by its section's id (<see cref="HookOf" />); none for another intro.</param>
+    /// <param name="riffFirst">Whether the intro plays its riff first, as a later section plays its lines (<see cref="SongDecisions" />).</param>
+    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars, int? hook, bool riffFirst)
     {
         // the meter the song starts in, its first section's, which its intro plays in, and the one it ends in
         var meter = sections[0].Meter;
@@ -208,21 +210,18 @@ internal sealed class SongFormGenerator
         var first = sections[0];
         plan = plan with { Window = plan.Window.FittedTo(first.Meter, first.Plays) };
         // the chorus a hook intro quotes, its first appearance (HookOf)
-        var hook = sections.Select((x, i) => (Section: x, Index: i)).FirstOrDefault(x => x.Section.Role == SectionRole.Chorus);
-        if (plan.Intro == IntroKind.Hook && hook.Section is null)
+        if (plan.Intro == IntroKind.Hook && hook is null)
             throw new InvalidOperationException("A hook intro was planned for a song without a chorus to quote.");
+        var quoted = hook is { } chorus ? sectionIds.Select((x, i) => (Id: x, Index: i)).First(x => x.Id == chorus).Index : 0;
         // an intro of entries before the first section plays its first bars, the parts cleared until they come in
         var windowDuration = plan.Window.Bars * meter.BarDuration;
         var introBlock = plan.Intro switch
         {
             IntroKind.Entries when plan.Window.IsBefore => first.Timeline.Trim(windowDuration),
             IntroKind.CountIn => CreateCountIn(first, plan.HalfCountIn, _roles),
-            IntroKind.Hook => hook.Section.Timeline.Trim(hook.Section.Meter.PhraseDuration),
+            IntroKind.Hook => sections[quoted].Timeline.Trim(sections[quoted].Meter.PhraseDuration),
             _ => null
         };
-        // its riff first where a later section plays its lines, which it is then heard to play again, as the song's decisions
-        // bring its riff in from the start (SongDecisions)
-        var riffFirst = first.Role == SectionRole.Intro && sections.Any(x => x.LinesFrom == sectionIds[0]);
         ImmutableArray<IntroEntry> entries = plan.Intro == IntroKind.Entries ? DrawEntries(first, plan.Window, plan.First, riffFirst) : [];
 
         // the first section starts after the intro's bars, and the ending after the last
@@ -256,7 +255,7 @@ internal sealed class SongFormGenerator
         };
         var map = new SongMap(
             meter,
-            new IntroSpan(plan.Intro, origin, plan.Window, entries, plan.Intro == IntroKind.Hook ? hook.Index : 0),
+            new IntroSpan(plan.Intro, origin, plan.Window, entries, plan.Intro == IntroKind.Hook ? quoted : 0),
             spans.ToImmutable(),
             new EndingSpan(plan.Ending, end, endingDuration, held, plan.Stop, plan.SlowsDown)
         );
@@ -282,7 +281,7 @@ internal sealed class SongFormGenerator
                 break;
             // the hook's drums fill into the first section, as the chorus's would into the section after it
             case IntroKind.Hook when fillSections[0].HasDrums && fillSections[0].DrumsFrom == 0:
-                lines.Insert(0, new FillLine(origin, fillSections[hook.Index], fillSections[0], 0));
+                lines.Insert(0, new FillLine(origin, fillSections[quoted], fillSections[0], 0));
                 break;
             case IntroKind.Entries:
             {
@@ -472,7 +471,7 @@ internal sealed class SongFormGenerator
         // the drums mark it or not, a hook intro's into the first among them
         List<(double Position, FillSection Ending, FillSection Next)> changes = [..map.Sections.Skip(1).Select((x, i) => (x.Start, fillSections[i], fillSections[i + 1]))];
         if (plan.Intro == IntroKind.Hook)
-            changes.Insert(0, (origin, fillSections[hook.Index], fillSections[0]));
+            changes.Insert(0, (origin, fillSections[quoted], fillSections[0]));
         songState = songState.MergeWith(CreateLifts(changes, end, drops, Math.Pow(FormLayers.GenreLiftReach, _genre.Shift(GenreChoices.Dynamics, "lift")), map.BarBefore, map.Sections[0].Start));
 
         return new SongAssembly(map, blocks.ToImmutable(), lines.ToImmutable(), edits, songState, [..drops.Order()], [..filtered.Order()], [..builds]);
