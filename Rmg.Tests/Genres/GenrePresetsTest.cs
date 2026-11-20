@@ -96,9 +96,15 @@ public sealed class GenrePresetsTest
         {
             var song = TestCorpus.Get(cases[i].Seed, new SongOverrides(Base: cases[i].Base, Genre: GenrePresets.Genre(cases[i].Preset)));
             return (cases[i].Preset, cases[i].Base, cases[i].Seed, Notes: song.Song.Notes!.Values.Sum(n => n.Count),
-                TimeFeels: song.Trace.Count(x => x.Point == TracePoints.TimeFeel && (int)x.Value! != 0));
+                TimeFeels: song.Trace.Count(x => x.Point == TracePoints.TimeFeel && (int)x.Value! != 0),
+                Unscaled: song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is Rmg.Core.Songs.PitchInstrumentTrack)
+                    .Sum(x => x.Value.Count(n => n.Value.State.GetStateValue(Rmg.Core.Events.StateKinds.ScaleOffsets).IsEmpty && !Risers.IsRiser(n.Value.State)))
+                        + song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(Rmg.Core.Events.StateKinds.ScaleOffsets).Count(x => x.Value.IsEmpty));
         });
         await Assert.That(made.Where(x => x.Notes == 0).Select(x => $"{x.Preset.Name} {x.Base} {x.Seed}")).IsEmpty();
+        // and every pitched note over a scale, and the song's state over one to its end, as an ending's past its home bar once
+        // was not, an imitation entering there played over a chromatic scale; but a riser, a reverse cymbal of no harmony
+        await Assert.That(made.Where(x => x.Unscaled > 0).Select(x => $"{x.Preset.Name} {x.Base} {x.Seed}")).IsEmpty().Because(string.Join(", ", made.Where(x => x.Unscaled > 0).Select(x => $"{x.Preset.Name} {x.Base} {x.Seed} {x.Unscaled}")));
 
         // a preset's plain end of half or double time, which a flat amount names at every end
         bool NamesAtThePlainEnd(GenrePresets.Preset preset) => preset.Choices.TryGetValue(GenreChoices.FeelChances.Name, out var chances)
@@ -367,14 +373,20 @@ public sealed class GenrePresetsReportTest
             return string.Join(", ", all.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(3).Select(x => $"{x.Key} {100.0 * x.Count() / all.Length:0}%"));
         }
 
+        var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         void Print(string name, Genre genre)
         {
             Console.WriteLine($"== {name}");
-            // a song that fails to be made reported, its seed and base named, the others measured
+            // a song that fails to be made reported, its seed and base named, the others measured, and the report failing
             CorpusSong[] Made(double @base) => [..TestCorpus.InParallel(Enumerable.Range(0, Count), seed =>
             {
                 try { return TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: genre)); }
-                catch (Exception e) { Console.WriteLine($"  fails at base {@base}, seed {seed}: {e.GetBaseException().Message}"); return null; }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"  fails at base {@base}, seed {seed}: {e.GetBaseException().Message}");
+                    failures.Add($"{name} at base {@base}, seed {seed}");
+                    return null;
+                }
             }).OfType<CorpusSong>()];
             var ends = new[] { 0.0, 0.5, 1.0 }.Select(Made).ToArray();
             void Row(string choice, Func<CorpusSong, IEnumerable<string>> of) =>
@@ -394,7 +406,7 @@ public sealed class GenrePresetsReportTest
         Print("none", Genre.None);
         foreach (var preset in GenrePresets.All)
             Print(preset.Name, GenrePresets.Genre(preset));
-        await Task.CompletedTask;
+        await Assert.That(failures).IsEmpty().Because(string.Join("; ", failures));
     }
 
     /// <summary>

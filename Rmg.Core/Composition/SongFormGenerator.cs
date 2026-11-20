@@ -676,9 +676,15 @@ internal sealed class SongFormGenerator
                 );
             }
         );
+        // the song's state the home bar's, and past it, where the ending is longer, the home chord's that every part holds,
+        // so that a note there, as an imitation entering a bar late, plays over it
+        var bar = lastSection.Meter.BarDuration;
+        var common = duration > bar + 1e-9
+            ? new[] { homeBar.CommonStateTimelineMap, homeBar.CommonStateTimelineMap.GetEffectiveStateMapAt(0).ToStateTimelineMap(duration - bar) }.Unroll()
+            : homeBar.CommonStateTimelineMap;
         return TrackEventStateTimelineMap.Merge(
             [
-                TrackEventStateTimelineMap.Create(lastSection.Meter.BarDuration, tracks, homeBar.CommonStateTimelineMap),
+                TrackEventStateTimelineMap.Create(common.Duration, tracks, common),
                 TrackEventStateTimelineMap.Create<StateMap>(duration)
             ]
         );
