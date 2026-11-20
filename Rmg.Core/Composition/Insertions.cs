@@ -21,14 +21,15 @@ public readonly record struct Insertion(InsertionKind Kind, TrackRole Part);
 
 /// <summary>
 ///     The insertion effect a song plays one part through, as a Roland GS player has one for all its parts: a wah on a
-///     guitar or a clavinet comping, a phaser on held chords; a genre's, and a wild song's now and then, drawn for the
-///     song by its sound facet, and the part among those it suits.
+///     guitar or a clavinet comping, a phaser on held chords; a genre's, and a wild song's the more often the wilder,
+///     the wildest's every time a part it plays suits it, drawn for the song by its sound facet, and the part among
+///     those it suits.
 /// </summary>
 internal static class Insertions
 {
     public static ImmutableArray<(InsertionKind Kind, ByConvention Weight)> Kinds { get; } =
     [
-        (InsertionKind.None, new ByConvention(1, 1, 0.5)),
+        (InsertionKind.None, new ByConvention(1, 1, 0)),
         (InsertionKind.Wah, new ByConvention(0, 0, 0.2)),
         (InsertionKind.Phaser, new ByConvention(0, 0, 0.3))
     ];

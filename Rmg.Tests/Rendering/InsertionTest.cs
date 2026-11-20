@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Probabilities;
 using Rmg.Core.Rendering;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
@@ -59,6 +60,17 @@ public sealed class InsertionTest
         var middling = new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0.5)));
         foreach (var seed in Enumerable.Range(0, 8))
             await Assert.That(GsMessages(TestCorpus.Get(seed, middling).Rendered).Where(x => x is [0x40, 0x03, 0x00, ..] or [0x40, _, 0x22, ..])).IsEmpty();
+    }
+
+    /// <summary>
+    ///     An insertion is an unconventional thing the songs' own pool plays never at the sound facet's plain end and every
+    ///     time at its wild end, the wildest song drawing no none.
+    /// </summary>
+    [Test]
+    public async Task TheSongsInsertion_IsNeverAtThePlainEnd_AndEveryTimeAtTheWild()
+    {
+        await Assert.That(ByConvention.Weigh(Insertions.Kinds, 0).Select(x => x.Value)).IsEquivalentTo([InsertionKind.None]);
+        await Assert.That(ByConvention.Weigh(Insertions.Kinds, 1).Select(x => x.Value)).DoesNotContain(InsertionKind.None);
     }
 
     /// <summary>
