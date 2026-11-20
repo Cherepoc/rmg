@@ -74,10 +74,11 @@ internal static class InnerLines
                 var played = chords?.LastOrDefault(x => x.Position <= at + 1e-9).Value;
                 var state = played is null ? common.GetEffectiveStateMapAt(at) : Realizer.StateAt(played, at, chordsMap!, chordsTrack.Value, common);
                 var (offsets, root, chord) = Realizer.GetChord(state);
-                // the fallen note a step or two under the root, the step nearest it raised or lowered onto it where the scale
-                // has it not, the chord's own alterations kept
+                // the fallen note a step or two under the root, the seventh's step for the first two quarters and the sixth's
+                // for the third, each within a semitone of it in every mode, raised or lowered onto it where the scale has it
+                // not, the chord's own alterations kept: a minor chord's flat sixth raised, never its seventh lowered beside it
                 var target = chord.Root - quarter;
-                var step = new[] { -1, -2 }.MinBy(x => Math.Abs(chord.GetPitch(x) - target));
+                var step = quarter < 3 ? -1 : -2;
                 var alterations = state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own ? own.Value : StepAlterations.None;
                 var index = (root + step).Mod(offsets.Length);
                 var by = target - chord.GetPitch(step);

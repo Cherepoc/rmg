@@ -24,6 +24,9 @@ public sealed class InnerLineTest
             await Assert.That(falls is >= 1 and <= 3).IsTrue();
             await Assert.That(classes.Contains((root - falls).Mod(12)) && !classes.Contains(root)).IsTrue()
                 .Because($"seed {song.Seed} at {note.Position}: root {root}, falls {falls}, classes {string.Join(",", classes)}");
+            // its scale keeping a seventh, the sixth raised onto the line's third note rather than the seventh lowered onto it
+            var chord = Realizer.GetChord(note.Value.State).Chord;
+            await Assert.That(chord.Root - chord.GetPitch(-1) is 1 or 2).IsTrue().Because($"seed {song.Seed} at {note.Position}: falls {falls}, the step under the root {chord.Root - chord.GetPitch(-1)} under it");
             // and its pitches the chord's, or a broken chord's colour its part lays on it (Arpeggios.Coloured)
             var colour = (ChordColour)note.Value.State.GetStateValue(CompositionStateKinds.Colour);
             var coloured = Arpeggios.Coloured([note.Value.Pitches[0]], note.Value.State, Realizer.GetChord(note.Value.State).Chord.Root, colour).Select(x => x.Mod(12));
