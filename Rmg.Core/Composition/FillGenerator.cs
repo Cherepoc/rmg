@@ -221,7 +221,8 @@ internal sealed class FillGenerator
         var play = line.HasFill ? DrawPlay(drummer, ending, tilt, direction, weight) : FillPlay.None;
         var rhythm = FillRhythm.Of(ending.Groove.Source, play.Layer, minNote, meter);
         _lastRun = [];
-        var span = Fill(song, edits, play, line.Position, ending.Groove, rhythm, minNote, ending.SectionId, meter, line.Room);
+        // the play as the fill played it, a kick-out with nothing to take out kept
+        (var span, play) = Fill(song, edits, play, line.Position, ending.Groove, rhythm, minNote, ending.SectionId, meter, line.Room);
         // a run into a change of section, another appearance of the same section's too, which the lines walk with
         if (span > 0 && (line.Ending != line.Next || map.Sections.Any(x => Math.Abs(x.Start - line.Position) < 1e-9)) && !_lastRun.IsEmpty)
             Runs.Add(new PlayedRun(line.Position, _lastRun, line.Lift));
@@ -413,8 +414,8 @@ internal sealed class FillGenerator
     ///     A fill before the line: the groove in its span kept, left by the drums the fill plays, or stopped, then its
     ///     run.
     /// </summary>
-    /// <returns>How long the fill is, in beats; 0 for none.</returns>
-    private double Fill(
+    /// <returns>How long the fill is, in beats, 0 for none, and the play as it played it, a kick-out with nothing to take out kept.</returns>
+    private (double Span, FillPlay Play) Fill(
         TrackEventStateTimelineMap<StateMap> song,
         TimelineEdits edits,
         FillPlay play,
@@ -428,7 +429,7 @@ internal sealed class FillGenerator
     )
     {
         if (play.Span <= 0)
-            return 0;
+            return (0, play);
 
         // the bar's last node of the span's length in four
         var span = meter.SpanOf(play.Span);
@@ -480,7 +481,7 @@ internal sealed class FillGenerator
         // around a fill keep out of; a kick-out alone, its groove playing on, is a kick-out's
         if (play.Treatment == GrooveTreatment.Stop || !_lastRun.IsEmpty)
             Spans.Add((from, line));
-        return span;
+        return (span, play);
     }
 
     /// <summary>

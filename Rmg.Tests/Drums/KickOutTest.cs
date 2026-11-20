@@ -17,7 +17,9 @@ public sealed class KickOutTest
             var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
             // but a riser into a drop, which a song without a pad or chords plays on the bass's track
             var bass = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Bass).SelectMany(x => x.Value).Where(x => !Risers.IsRiser(x.Value.State)).ToArray();
-            foreach (var (from, to) in kickOuts)
+            // but in a solo the bass plays, whose line goes on
+            var soloing = song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Bass)).Select(x => song.Map.Sections[x.Key]).ToArray();
+            foreach (var (from, to) in kickOuts.Where(x => !soloing.Any(s => s.Start < x.To - 1e-9 && s.End > x.From + 1e-9)))
             {
                 spans++;
                 // nothing of the bass struck in it, nor sounding into it
@@ -49,5 +51,50 @@ public sealed class KickOutTest
 
         Console.WriteLine($"{spans} kick-outs, the groove playing on in {playing}");
         await Assert.That(playing / (double)spans).IsGreaterThan(0.8);
+    }
+
+    /// <summary>A line's fill traced as a kick-out only where its kick was taken out: as many kick-outs decided as played, each at its span.</summary>
+    [Test]
+    public async Task AKickOutTraced_IsAKickOutPlayed()
+    {
+        var spans = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("techno", GenreChoices.KickOut, ("lines", 1))))))
+        {
+            var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
+            var traced = song.Trace.Count(x => x.Point == TracePoints.FillDecision && ((FillDecision)x.Value!).Treatment == GrooveTreatment.KickOut);
+            spans += kickOuts.Length;
+            await Assert.That(traced).IsEqualTo(kickOuts.Length).Because($"seed {song.Seed}");
+        }
+
+        await Assert.That(spans).IsGreaterThan(20);
+    }
+
+    /// <summary>A bass soloing plays its line on through a kick-out, the groove's low end dropping under it, not its solo.</summary>
+    [Test]
+    public async Task AKickOut_LeavesABassSolo_AsItIs()
+    {
+        var genre = GenrePresets.With("techno", GenreChoices.KickOut, ("lines", 1));
+        genre = genre with
+        {
+            Choices = genre.Choices.SetItem(GenreChoices.Soloists.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(TrackRole.Bass)), new(1, 1, 1)))
+                .SetItem(GenreChoices.Solos.Name, genre.Choices[GenreChoices.Solos.Name].SetItem("sections", new(0.5, 0.5, 0.5)))
+        };
+        var (spans, sounding) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
+            var solo = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Bass).SelectMany(x => x.Value)
+                .Where(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1).ToArray();
+            foreach (var (index, plan) in song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Bass)))
+            foreach (var (from, to) in kickOuts.Where(x => song.Map.Sections[index].Start < x.To - 1e-9 && song.Map.Sections[index].End > x.From + 1e-9))
+            {
+                spans++;
+                sounding += solo.Any(x => x.Position < to - 1e-9 && x.Position + x.Value.Duration > from + 1e-9) ? 1 : 0;
+            }
+        }
+
+        Console.WriteLine($"{spans} kick-outs in a bass solo, the solo sounding in {sounding}");
+        await Assert.That(spans).IsGreaterThan(3);
+        await Assert.That(sounding).IsGreaterThan(spans / 2);
     }
 }

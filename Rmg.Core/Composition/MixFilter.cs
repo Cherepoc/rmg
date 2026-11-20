@@ -31,6 +31,17 @@ internal static class MixFilter
     /// <summary>The odds the closing's chance is leaned by against an ending on a hit (<see cref="FormLayers.HitEndings" />), whose last chord it would muffle.</summary>
     private const double ClosingOdds = 8;
 
+    /// <summary>
+    ///     A filtered drop's bar before it closing all the way, opening on its downbeat (<see cref="FormLayers.DropKinds" />), a
+    ///     form device of the drop's, written where the mix filter's own devices may be left out (<see cref="SongStages" />), so
+    ///     that the song without them keeps its drops; the mix filter writes them again with its own.
+    /// </summary>
+    internal static SongDraft Drops(SongDecisions song, SongDraft draft) => Written(draft, [..DropRamps(song)]);
+
+    /// <summary>The ramps of the song's filtered drops, each its bar before it closing all the way.</summary>
+    private static IEnumerable<(double From, double To, double Start, double End)> DropRamps(SongDecisions song) =>
+        song.Form.FilteredDrops.Select(drop => (drop - song.Form.Map.BarBefore(drop), drop, 0.0, 1.0));
+
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var map = song.Form.Map;
@@ -70,8 +81,7 @@ internal static class MixFilter
         }
 
         // a filtered drop's bar before it closing all the way, opening on its downbeat (FormLayers.DropKinds)
-        foreach (var drop in song.Form.FilteredDrops)
-            ramps.Add((drop - song.Form.Map.BarBefore(drop), drop, 0, 1));
+        ramps.AddRange(DropRamps(song));
 
         var closes = stream.TestProbability(Tilt.Of(ClosingOdds, FormLayers.HitEndings.Contains(map.Ending.Kind) ? -1 : 0).Chance(Chance(ClosingChance, "closing"), 1));
         var closingDepth = 0.6 + 0.4 * stream.GenerateDouble();
@@ -85,6 +95,12 @@ internal static class MixFilter
 
         var plan = new MixFilterPlan(opens, dips.ToImmutable(), closes, song.Form.FilteredDrops);
         StateTrace.RecordSong(TracePoints.MixFilter, $"{plan}", plan);
+        return Written(draft, ramps);
+    }
+
+    /// <summary>The mix closed over the ramps given, in place of any closed before, none where there are none.</summary>
+    private static SongDraft Written(SongDraft draft, List<(double From, double To, double Start, double End)> ramps)
+    {
         if (ramps.Count == 0)
             return draft;
 
@@ -103,7 +119,7 @@ internal static class MixFilter
         }
 
         var mix = StateTimeline.Create(duration, CompositionStateKinds.MixClosed, items);
-        var common = StateTimelineMap.Merge([draft.Timeline.CommonStateTimelineMap, StateTimelineMap.Create(duration, [mix])]);
+        var common = StateTimelineMap.Merge([draft.Timeline.CommonStateTimelineMap.Except([CompositionStateKinds.MixClosed]), StateTimelineMap.Create(duration, [mix])]);
         return draft with { Timeline = TrackEventStateTimelineMap.Create(duration, draft.Timeline.TrackTimelineMap, common) };
     }
 }

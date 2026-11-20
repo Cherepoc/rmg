@@ -111,6 +111,29 @@ public sealed class DropTest
         await Assert.That(drops).IsGreaterThan(5);
     }
 
+    /// <summary>A filtered drop is the drop's, not the mix filter's: a song made without the mix filter's devices closes its mix into it all the same.</summary>
+    [Test]
+    public async Task AFilteredDrop_ClosesTheMix_WithoutTheMixFilter()
+    {
+        var drops = 0;
+        var overrides = new SongOverrides(Genre: GenrePresets.Genre("techno"));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, overrides)))
+        {
+            double[] filtered = [..song.Trace.Where(x => x.Point == TracePoints.FilteredDrop).Select(x => (double)x.Value!)];
+            if (filtered.Length == 0)
+                continue;
+            var without = SongGenerator.GenerateSong(song.SongSeed, overrides, new HashSet<string> { "Mix filter" }, CancellationToken.None);
+            var mix = without.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(CompositionStateKinds.MixClosed);
+            foreach (var at in filtered)
+            {
+                drops++;
+                await Assert.That(mix.GetEffectiveValueAt(at - 0.25)).IsGreaterThan(0.8).Because($"seed {song.Seed} at {at}");
+            }
+        }
+
+        await Assert.That(drops).IsGreaterThan(2);
+    }
+
     /// <summary>
     ///     Every drop, silent or filtered, takes one riser ending on it, on a channel of its own beside its part's, so that
     ///     over a filtered drop the part plays on under it.

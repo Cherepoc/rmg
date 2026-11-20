@@ -176,6 +176,7 @@ internal static class SongStages
         new("Articulation choices", Articulations.Choose, CanSkip: true),
         new("Instrument choices", InstrumentChoices, CanSkip: false),
         new("Expression choices", ExpressionChoices, CanSkip: false),
+        new("Filtered drops", Composition.MixFilter.Drops, CanSkip: false),
         new("Mix filter", Composition.MixFilter.Apply, CanSkip: true),
         new("Notes", RealizeNotes, CanSkip: false),
         new("Drum marks", DrumMarks.Apply, CanSkip: true),
@@ -522,15 +523,17 @@ internal static class SongStages
 
     /// <summary>
     ///     The bass out with the kick where the drums take it out, the low end leaving together into the downbeat: its notes
-    ///     there taken out, and one sounding into the span ending where it starts.
+    ///     there taken out, and one sounding into the span ending where it starts; but in a solo the bass plays, whose line
+    ///     goes on, as a soloist's does, whatever the groove under it drops.
     /// </summary>
     internal static SongDraft KickOutBass(SongDecisions song, SongDraft draft)
     {
         var notes = draft.Notes!;
+        var soloing = song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Bass)).Select(x => song.Form.Map.Sections[x.Key]).ToArray();
         foreach (var track in song.Roles.Where(x => x.Value == TrackRole.Bass).Select(x => x.Key).Where(notes.ContainsKey))
         {
             var timeline = notes[track];
-            foreach (var (_, from, to, _) in draft.Holds(song).Of(Hold.KickOut))
+            foreach (var (_, from, to, _) in draft.Holds(song).Of(Hold.KickOut).Where(x => !soloing.Any(s => s.Start < x.End - 1e-9 && s.End > x.Start + 1e-9)))
                 timeline = timeline.Cleared(from, to);
             notes = notes.SetItem(track, timeline);
         }
