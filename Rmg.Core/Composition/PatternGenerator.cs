@@ -229,13 +229,15 @@ internal sealed class PatternGenerator
             .MergeWith(trackStateMap);
         // the bar's change of the feel it comes to, now and then, a passage in another feel, from a sequence of its own
         // by the bar pattern's seed, so that a drum playing its lead's bar patterns changes as its lead does; among the
-        // part's own feels where the genre names them, the song's otherwise
+        // part's own feels where the genre names them, the song's otherwise; none for a pinned part, which plays its figure
+        // every bar alike, the song's and its section's feel but no bar's of its own
+        var pinned = trackStateMap.GetStateValue(CompositionStateKinds.Pinned) > 0;
         var part = _trackDefinitions[trackNumber].Role == TrackRole.Drum ? DrumRoles.PartOf(DrumRoles.Of(stateMap)) : GenreRhythm.PartOf(_trackDefinitions[trackNumber].Role);
         var feelPool = part is { } own && _genre.Names(GenreChoices.PartFeels[own]) ? GenreChoices.PartFeels[own] : GenreChoices.Feel;
-        if (Feels.DrawChange(new GenerationContext(Seeds.Derive(seed, FeelStream)), Feels.Of(stateMap), Feels.BarChange, feelUnconventionality, _genre, feelPool) is { } barFeel)
+        if (!pinned && Feels.DrawChange(new GenerationContext(Seeds.Derive(seed, FeelStream)), Feels.Of(stateMap), Feels.BarChange, feelUnconventionality, _genre, feelPool) is { } barFeel)
             stateMap = stateMap.MergeWith(Feels.At(StateDepths.BarPattern, barFeel));
         // a pinned part, a drum or a pitched one, plays its rhythm as its song gives it, every layer's moves of it let go of
-        if (trackStateMap.GetStateValue(CompositionStateKinds.Pinned) > 0)
+        if (pinned)
             stateMap = stateMap.Except(DrumRoles.PinnedKinds).MergeWith(_trackDefinitions[trackNumber].StateMap.Subset(DrumRoles.PinnedKinds));
         // a track on another's feel plays its tuplet, all its layers' steps of it in place of its own
         if (leadFeel is not null)
