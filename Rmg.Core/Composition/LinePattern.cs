@@ -501,8 +501,12 @@ internal sealed class LinePattern
     ///     held until the rest before the next phrase. A bar with no note before the beat keeps its first, if it starts
     ///     before the rest. A phrase end of 0 leaves the bar as it is.
     /// </summary>
-    /// <param name="end">The beat, from 1, before which the phrase's last note starts; 0 for none.</param>
-    public static EventTimeline<StateMap> EndPhrase(EventTimeline<StateMap> notes, int end)
+    /// <param name="end">
+    ///     The beat, from 1, of a bar of four before which the phrase's last note starts, as far into a bar of another
+    ///     length (<see cref="Meter.ReferenceBar" />), so that a phrase ends at the same place in its bar in every meter; 0 for none.
+    /// </param>
+    /// <param name="bar">How long the section's bar is, in beats.</param>
+    public static EventTimeline<StateMap> EndPhrase(EventTimeline<StateMap> notes, int end, double bar)
     {
         if (end <= 0)
             return notes;
@@ -510,7 +514,7 @@ internal sealed class LinePattern
         // the bar's timeline lasts the bar
         var holdEnd = notes.Duration - MelodyLayers.PhraseEndRest;
         // in a short bar, the end before the rest whatever beat was drawn
-        var kept = notes.Where(x => x.Position < Math.Min(end, holdEnd)).ToList();
+        var kept = notes.Where(x => x.Position < Math.Min(end * bar / Meter.ReferenceBar, holdEnd)).ToList();
         if (kept.Count == 0 && notes.Count > 0 && notes[0].Position < holdEnd)
             kept.Add(notes[0]);
         if (kept.Count == 0)

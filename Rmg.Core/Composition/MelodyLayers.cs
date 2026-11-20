@@ -47,7 +47,8 @@ internal static class MelodyLayers
     public const double RhythmVariation = -0.2;
 
     /// <summary>
-    ///     Where a phrase ends in its last bar, as the beat before which its last note starts, and how likely each is;
+    ///     Where a phrase ends in its last bar, as the beat of a bar of four before which its last note starts, as far into a
+    ///     bar of another length (<see cref="LinePattern.EndPhrase" />), and how likely each is;
     ///     0 for a phrase that runs on into the next, the pattern's last alone, a phrase within it ending always. The last note is held until <see cref="PhraseEndRest" /> before
     ///     the bar line, so the earlier it starts the longer it is.
     /// </summary>

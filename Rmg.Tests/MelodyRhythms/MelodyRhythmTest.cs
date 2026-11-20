@@ -21,7 +21,7 @@ public sealed class MelodyRhythmTest
     [Test]
     public async Task EndPhrase_LeavesOutTheNotesFromTheEnd_AndHoldsTheLastUntilTheRest()
     {
-        var ended = LinePattern.EndPhrase(CreateBar(0, 1, 1.5, 2, 3), 2);
+        var ended = LinePattern.EndPhrase(CreateBar(0, 1, 1.5, 2, 3), 2, 4);
 
         await Assert.That(ended.Select(x => x.Position).ToArray()).IsEquivalentTo([0.0, 1.0, 1.5], CollectionOrdering.Matching);
         await Assert.That(ended[2].Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(4 - MelodyLayers.PhraseEndRest - 1.5);
@@ -30,10 +30,21 @@ public sealed class MelodyRhythmTest
         await Assert.That(ended[2].Value.GetStateValue(StateKinds.Velocity)).IsEqualTo(3);
     }
 
+    /// <summary>A phrase ends as far into a bar of another length as into a bar of four: a 12/8 bar's second end at its half, on its third dotted beat.</summary>
+    [Test]
+    public async Task EndPhrase_EndsAsFarIntoABarOfAnyLength()
+    {
+        var bar = EventTimeline.Create(6, new[] { 0, 1.5, 3, 4.5 }.Select((x, i) => StateMap.FromStates([StateKinds.Velocity.CreateState(i + 1.0)]).ToTimelineItem(x)));
+        var ended = LinePattern.EndPhrase(bar, 2, 6);
+
+        await Assert.That(ended.Select(x => x.Position).ToArray()).IsEquivalentTo([0.0, 1.5], CollectionOrdering.Matching);
+        await Assert.That(ended[1].Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(6 - MelodyLayers.PhraseEndRest - 1.5);
+    }
+
     [Test]
     public async Task EndPhrase_WithNoNoteBeforeTheEnd_HoldsTheFirst()
     {
-        var ended = LinePattern.EndPhrase(CreateBar(1.5, 2.5), 1);
+        var ended = LinePattern.EndPhrase(CreateBar(1.5, 2.5), 1, 4);
 
         await Assert.That(ended.Select(x => x.Position).ToArray()).IsEquivalentTo([1.5], CollectionOrdering.Matching);
         await Assert.That(ended[0].Value.GetStateValue(StateKinds.HeldDuration)).IsEqualTo(4 - MelodyLayers.PhraseEndRest - 1.5);
@@ -45,8 +56,8 @@ public sealed class MelodyRhythmTest
         var bar = CreateBar(0, 2);
         var late = CreateBar(3, 3.5);
 
-        await Assert.That(LinePattern.EndPhrase(bar, 0)).IsSameReferenceAs(bar);
-        await Assert.That(LinePattern.EndPhrase(late, 1)).IsSameReferenceAs(late);
+        await Assert.That(LinePattern.EndPhrase(bar, 0, 4)).IsSameReferenceAs(bar);
+        await Assert.That(LinePattern.EndPhrase(late, 1, 4)).IsSameReferenceAs(late);
     }
 
     [Test]

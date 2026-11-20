@@ -266,7 +266,7 @@ internal sealed class PatternGenerator
         // a melody's phrase ends where its bar has it, or where its answer does
         var barEnd = barStateTimelineMap.GetEffectiveStateMapAt(patternBar * _meter.BarDuration).GetStateValue(CompositionStateKinds.MelodyPhraseEnd);
         if (_trackDefinitions[trackNumber].Role == TrackRole.Melody)
-            notes = LinePattern.EndPhrase(notes, patternBar == _meter.PatternBarCount - 1 && phraseEnd is { } answerEnd ? answerEnd : barEnd);
+            notes = LinePattern.EndPhrase(notes, patternBar == _meter.PatternBarCount - 1 && phraseEnd is { } answerEnd ? answerEnd : barEnd, _meter.BarDuration);
         feels.Add(new BarFeel(trackNumber, barIndex, stateMap, notes.Count));
         return notes.ToEventStateTimelineMap(stateMap.OfScope(StateScope.Render));
     }
