@@ -127,11 +127,11 @@ internal static class Realizer
     ///     A pitched track's notes, where a note of the chords or the bass that would sound across a change of chord stops
     ///     there and is struck again on the change, over the new chord, as a player strikes a new chord where it comes: the
     ///     bass's on the new root, as the bass lands most often, and the chords' in the shape of their next note, which
-    ///     their pool picked for the new chord, voiced from the chord before; and the chords' at an inner line's step, their
-    ///     chord held with its root voice fallen, in the shape their bar plays it in. Only where the track plays on within a bar
-    ///     of the change, and for the chords where their next note is of the chord changed to or the change a step of their
-    ///     line: a part that stops, for a rest or a section it sits out, only stops. Again until no note sounds across a
-    ///     change, as a struck note may sound across the next.
+    ///     their pool picked for the new chord, and over its figure's slots, voiced from the chord before; and the chords' at
+    ///     an inner line's step, their chord held with its root voice fallen, in the shape their bar plays it in. Only where
+    ///     the track plays on within a bar of the change, and for the chords where their next note is of the chord changed
+    ///     to or the change a step of their line: a part that stops, for a rest or a section it sits out, only stops. Again
+    ///     until no note sounds across a change, as a struck note may sound across the next.
     /// </summary>
     private static EventTimeline<RealizedNote> RealizeStruck(
         PitchInstrumentTrack track,
@@ -171,7 +171,7 @@ internal static class Realizer
                     struck.Add(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0).ToTimelineItem(change));
                 }
                 else if (next.Position < change + UntilChange(changes, change) - 1e-9)
-                    struck.Add(note.OnShapeOf(next.Value).ToTimelineItem(change));
+                    struck.Add(AsNext(note, next.Value).ToTimelineItem(change));
                 // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone, each
                 // step sounding, cut by the next and struck again there, in the shape its bar plays the held chord in: its next
                 // note's, where that comes in the bar before the line ends, or its own, where it is the bar's
@@ -181,7 +181,7 @@ internal static class Realizer
                     bool InBar(double position) => position > change - place.Beat - 1e-9 && position < change - place.Beat + place.Meter.BarDuration - 1e-9;
                     var ends = changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerLine) == 0, double.MaxValue);
                     if (InBar(next.Position) && next.Position < ends - 1e-9)
-                        struck.Add(note.OnShapeOf(next.Value).ToTimelineItem(change));
+                        struck.Add(AsNext(note, next.Value).ToTimelineItem(change));
                     else if (InBar(events[index].Position))
                         struck.Add(note.ToTimelineItem(change));
                 }
@@ -283,6 +283,13 @@ internal static class Realizer
 
         return EventTimeline.Create(eventStateTimelineMap.Duration, notes);
     }
+
+    /// <summary>
+    ///     A chord's note struck again at a change as its next note plays the new chord: in its shape, and broken over the
+    ///     slots of its figure, a section's that the note held into from another may not have (<see cref="ArpeggioSlots" />).
+    /// </summary>
+    private static StateMap AsNext(StateMap note, StateMap next) =>
+        note.OnShapeOf(next).Except([CompositionStateKinds.ArpeggioSlots]).MergeWith(next.Subset([CompositionStateKinds.ArpeggioSlots]));
 
     /// <summary>
     ///     Whether a note plays another part's line, a solo's on any part or a line it doubles, as the rhythm part or the
