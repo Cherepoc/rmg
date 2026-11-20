@@ -442,6 +442,35 @@ public sealed class DrumSoloTest
     }
 
     /// <summary>
+    ///     A rule: drum soloists trading take the drums' phrases in turn, every one of them playing where the drums have as
+    ///     many phrases as soloists, a pitched solo's turns traded with the drums among them, whose phrases are not theirs.
+    /// </summary>
+    [Test]
+    public async Task DrumSoloistsTrading_EachTakeATurn()
+    {
+        var trades = 0;
+        // Jazz's trades with the drums, given hand drums to solo on beside the kit, at the wild groove, which trades the most
+        var songs = WithPercussion(1).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("jazz"),
+            DrumSetup: DrumSetup.KitAndPercussion, DrumPieces: ["kick", "acousticSnare", "hiHat", "ride", "conga", "bongo"], Facets: TestCorpus.FacetsOf((Facet.Groove, 1), (Facet.Form, 1))))));
+        foreach (var song in songs)
+        foreach (var (span, plan, _, solo) in DrumSolos(song).Where(x => x.Solo.Mode == SoloMode.Trading && x.Solo.Soloists.Length > 1))
+        {
+            var turns = plan.Where(x => x.Gesture != SoloGesture.Pause).GroupBy(x => x.Phrase).Select(x => (Start: x.Min(y => y.Start), End: x.Max(y => y.End))).ToArray();
+            if (turns.Length < solo.Soloists.Length)
+                continue;
+            trades++;
+            foreach (var player in solo.Soloists)
+            {
+                var struck = solo.Tracks[player].Sum(track => song.Song.Notes!.GetValueOrDefault(track)?.Count(n => turns.Any(t => n.Position >= t.Start - 1e-9 && n.Position < t.End - 1e-9)) ?? 0);
+                await Assert.That(struck).IsGreaterThan(0).Because($"seed {song.Seed}, section at {span.Start}, soloist {player}");
+            }
+        }
+
+        Console.WriteLine($"{trades} drum solos traded among soloists");
+        await Assert.That(trades).IsGreaterThan(0);
+    }
+
+    /// <summary>
     ///     A pitched solo trading with the drums, Jazz's: in the drums' turns the drums solo and no pitched part plays, the
     ///     band laid out; in the others the soloists play.
     /// </summary>

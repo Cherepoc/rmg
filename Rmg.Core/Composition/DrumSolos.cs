@@ -437,6 +437,9 @@ internal static class DrumSolos
             // round the kit, on the triplets or as it is; and its build after them, a segment of its own
             var themeDraws = themes(index);
             var phrases = played.Select(x => x.Phrase).Distinct().ToArray();
+            // a phrase's turn among the drums' own, a trade's pitched turns' phrases not counted, the build's after the last,
+            // which the soloists trading take in turn
+            int Turn(int phrase) => Array.IndexOf(phrases, phrase) is var i and >= 0 ? i : phrases.Length;
             var varied = new Dictionary<double, bool>();
             foreach (var phrase in phrases)
             {
@@ -502,7 +505,7 @@ internal static class DrumSolos
                 // where it is quoted as it plays, the soloists' own drums playing the groove there as they did, the others as
                 // in any gesture
                 var quoted = gesture == SoloGesture.Quote && !varied.ContainsKey(Math.Round(start, 6))
-                    ? (mode == SoloMode.Trading ? [soloists[phrase % soloists.Count]] : soloists).SelectMany(x => x.Tracks).ToHashSet()
+                    ? (mode == SoloMode.Trading ? [soloists[Turn(phrase) % soloists.Count]] : soloists).SelectMany(x => x.Tracks).ToHashSet()
                     : [];
                 bool IsIn(TimelineItem<StateMap> note) => note.IsWithin(start, end);
                 // every drum cleared but the feet's where they replay the groove's kick, and a quoting soloist's
@@ -536,7 +539,7 @@ internal static class DrumSolos
                 var heard = HeardAt(start, level);
                 var (accented, tapped) = (heard + AccentGap, heard - TapDrop);
                 // the soloists in turn by phrase, or together
-                foreach (var player in mode == SoloMode.Trading ? [soloists[phrase % soloists.Count]] : soloists)
+                foreach (var player in mode == SoloMode.Trading ? [soloists[Turn(phrase) % soloists.Count]] : soloists)
                 {
                     var scale = player.Scale;
                     // the player's drums from the highest to the lowest the hands play, a kit's toms, or a player's sounds
