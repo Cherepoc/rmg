@@ -121,6 +121,41 @@ public sealed class ReharmonisationTest
     }
 
     /// <summary>
+    ///     A melody note struck before a substitute and sounding on into it, held or until its next note, fits the substitute
+    ///     at its change, one of its notes or none of them a semitone from it, as a note struck over it does.
+    /// </summary>
+    [Test]
+    public async Task ANoteHeldIntoASubstitute_FitsIt()
+    {
+        var genre = Rmg.Tests.Genres.GenrePresets.With("soul", GenreChoices.HarmonyDevices, ("reharmonised", 1));
+        var held = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            if (song.Trace.Single(x => x.Point == TracePoints.Reharmonisation).Value is not (int, ImmutableArray<double> substitutes))
+                continue;
+            var map = song.Song.TrackEventStateTimelineMap;
+            var (track, definition) = (map.TrackTimelineMap[song.Track(TrackRole.Melody)], song.Song.TrackDefinitions[song.Track(TrackRole.Melody)]);
+            var placed = LinePlacement.GetNotes(track, definition, map.CommonStateTimelineMap);
+            for (var i = 0; i < placed.Length; i++)
+            {
+                var end = placed[i].State.GetStateValue(StateKinds.HeldDuration) is var length and > 0 ? placed[i].Position + length
+                    : i + 1 < placed.Length ? placed[i + 1].Position : map.Duration;
+                foreach (var at in substitutes.Where(x => placed[i].Position < x - 1e-9 && end > x + 1e-9))
+                {
+                    held++;
+                    var pitch = LinePlacement.PitchOf(placed[i].Chord, placed[i].Note.Value);
+                    var classes = LinePlacement.GetNotes(track.WithEvents(EventTimeline.Create(map.Duration, new[] { placed[i].Note.Value.ToTimelineItem(at) })), definition,
+                        map.CommonStateTimelineMap)[0].Classes;
+                    await Assert.That(classes.Contains(pitch.Mod(12)) || !classes.Any(x => (x - pitch).Mod(12) is 1 or 11)).IsTrue().Because($"seed {song.Seed} at {at}, the note at {placed[i].Position}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{held} melody notes held into a substitute");
+        await Assert.That(held).IsGreaterThan(5);
+    }
+
+    /// <summary>
     ///     A pattern's chord substituted is substituted alike at every pass of the pattern, a fade's passes after it too, as a
     ///     band keeps the changes it learned: the songs' own, and songs that always fade for the fade's passes, as few songs
     ///     both fade and reharmonise the appearance their fade plays on (none of 256 at one offset, 8 at another).

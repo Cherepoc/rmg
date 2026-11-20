@@ -166,7 +166,7 @@ internal static class Reharmonisation
     /// <summary>
     ///     The plan's substitutes under the melody as placed, as the song's state: each kept where every note of the melody
     ///     over it on a strong beat fits it, one of its notes or none of them a semitone from it, a ninth, an eleventh or a
-    ///     sus note, and where no inner line moves inside the chord, which keeps its own; a root moved from each kept chord to
+    ///     sus note, a note held into it from before its change among them, and where no inner line moves inside the chord, which keeps its own; a root moved from each kept chord to
     ///     the next change, and the melody's notes over it kept at the pitches they sing, their steps counted from the new
     ///     chord's root. The song as it was where none is kept or none planned.
     /// </summary>
@@ -182,14 +182,23 @@ internal static class Reharmonisation
         if (plan is not null)
         {
             // the melody's notes over every substitute at once, each substitute judged by its own chord's
-            var under = LinePlacement.GetNotes(track, melody.Value, song.MergeStateTimelineMap(RootsOf(plan.Substitutes, common.Duration)).CommonStateTimelineMap);
+            var substituted = song.MergeStateTimelineMap(RootsOf(plan.Substitutes, common.Duration)).CommonStateTimelineMap;
+            var under = LinePlacement.GetNotes(track, melody.Value, substituted);
             var lines = common.GetStateTimeline(CompositionStateKinds.InnerLine).Where(x => x.Value != 0).Select(x => x.Position).ToArray();
             bool IsStrong(LineNote note) => (note.State.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : note.State.GetStateValue(CompositionStateKinds.BeatRank)) <= profile.StrongestWeakRank;
-            bool Fits(int i) => under[i].Classes.Count == 0 || under[i].Classes.Contains(pitches[i].Mod(12)) || !under[i].Classes.Any(x => (x - pitches[i]).Mod(12) is 1 or 11);
+            bool Fits(IReadOnlySet<int> classes, int pitch) => classes.Count == 0 || classes.Contains(pitch.Mod(12)) || !classes.Any(x => (x - pitch).Mod(12) is 1 or 11);
+            // a note struck before a substitute and sounding on into it, held or until the next, heard over the substitute's
+            // change: judged by the substitute's chord there, as the note's state reads it at the change
+            double EndOf(int i) => placed[i].State.GetStateValue(StateKinds.HeldDuration) is var held and > 0 ? placed[i].Position + held
+                : i + 1 < placed.Length ? placed[i + 1].Position : common.Duration;
+            bool FitsAcross(int i, double at) => Fits(LinePlacement.GetNotes(track.WithEvents(EventTimeline.Create(common.Duration, new[] { placed[i].Note.Value.ToTimelineItem(at) })), melody.Value,
+                substituted)[0].Classes, pitches[i]);
             kept =
             [
                 ..plan.Substitutes.Where(x => !lines.Any(at => Span.Within(at, x.At, x.Next))
-                                              && Enumerable.Range(0, placed.Length).All(i => placed[i].Position < x.At - 1e-9 || placed[i].Position >= x.Next - 1e-9 || !IsStrong(placed[i]) || Fits(i)))
+                                              && Enumerable.Range(0, placed.Length).All(i => placed[i].Position < x.At - 1e-9 || placed[i].Position >= x.Next - 1e-9 || !IsStrong(placed[i])
+                                                                                           || Fits(under[i].Classes, pitches[i]))
+                                              && Enumerable.Range(0, placed.Length).All(i => placed[i].Position >= x.At - 1e-9 || EndOf(i) <= x.At + 1e-9 || FitsAcross(i, x.At)))
             ];
         }
 
