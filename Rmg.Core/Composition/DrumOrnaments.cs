@@ -26,12 +26,15 @@ internal static class DrumOrnaments
     /// <summary>How many grace strokes a drum plays a second: a flam's grace about 35 ms before its note.</summary>
     public const double Rate = 28;
 
-    /// <summary>Whether the song flams and drags, each by a chance of its own from one sequence, a genre's (<see cref="SongDecisions.Rudiments" />).</summary>
+    /// <summary>Whether the song flams and drags, each by a chance of its own from one sequence, a genre's, neither where its drums mark the form (<see cref="SongDecisions.Rudiments" />).</summary>
     internal static (bool Flams, bool Drags) Rudiments(SongDecisions song)
     {
         var context = song.Stream(SongStream.DrumOrnaments);
         var flams = context.TestProbability(FlamChance.At(song.Facets[Facet.Fills], song.Genre.Chance(GenreChoices.Rudiments, "flams")));
-        return (flams, context.TestProbability(DragChance.At(song.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Rudiments, "drags"))));
+        var drags = context.TestProbability(DragChance.At(song.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Rudiments, "drags")));
+        // none where the drums mark the form, whose strikes keep no backbeat nor fill to ornament, drawn all the same
+        var grooves = song.DrumJob == DrumJob.Groove;
+        return (flams && grooves, drags && grooves);
     }
 
     /// <summary>

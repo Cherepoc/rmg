@@ -125,8 +125,9 @@ internal static class DrumMarks
             var swelling = song.AppearanceStream(SongStream.DrumMarks, index);
             // and its strikes and its roll from sequences of its own, so that an earlier section's places leave them
             var (striking, rolling) = (song.AppearanceStream(SongStream.DrumMarks, index, 1), song.AppearanceStream(SongStream.DrumMarks, index, 2));
-            // the drum swelling into the section's start, which no roll on it doubles
+            // the drum swelling into the section's start, which no roll on it doubles, and those struck on it
             int? swelled = null;
+            var struck = new HashSet<int>();
             foreach (var (at, strength) in places)
             {
                 // drawn for every place, so that the draws are as many
@@ -143,13 +144,24 @@ internal static class DrumMarks
                 {
                     var note = Typical(drum, span);
                     strikes.Add((drum, note.WithVelocity(Render.ScaleLoudness(note.Velocity, loudness)).ToTimelineItem(at)));
+                    if (strength == 0)
+                        struck.Add(drum);
                 }
             }
 
-            // a roll into the section on the beat before it, where the drums play the section, but on a drum swelling into it
+            // a roll into the section on the beat before it, where the drums play the section, but on a drum swelling into it,
+            // ending on the section's first strike on its drum, struck where its start drew none; none into a cadenza's
+            // ending, whose start the drums leave to the melody alone
             var (rolls, rate, roller) = (rolling.TestProbability(often.Chance(energy.Chance(RollChance, 1), 1)), rolling.Pick(RollRates), marking[rolling.GenerateInt(0, marking.Length)]);
-            if (rolls && plays && span.Start >= 1 && swelled != roller)
+            if (rolls && plays && span.Start >= 1 && swelled != roller && Math.Abs(from - span.Start) < 1e-9)
+            {
                 marks[roller].AddRange(Roll(Typical(roller, span), span.Start, 1, 0, rate));
+                if (!struck.Contains(roller))
+                {
+                    var note = Typical(roller, span);
+                    strikes.Add((roller, note.WithVelocity(Render.ScaleLoudness(note.Velocity, Places[0].Loudness)).ToTimelineItem(span.Start)));
+                }
+            }
         }
 
         foreach (var (drum, strike) in strikes.Where(x => !swollen.Any(s => s.Drum == x.Drum && x.Note.Position > s.From - 1e-9 && x.Note.Position < s.To - 1e-9)))

@@ -72,6 +72,40 @@ public sealed class DrumMarksTest
         await Assert.That(marked).IsGreaterThan(windows / 3);
     }
 
+    /// <summary>A roll into a section, the beat before it rolled and nothing after, ends on a strike on its drum at the section's start.</summary>
+    [Test]
+    public async Task ARollIntoASection_EndsOnItsFirstStrike()
+    {
+        var rolls = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Marking()))))
+        foreach (var (_, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PercussionInstrumentTrack && x.Value.Count > 0))
+        foreach (var start in song.PlayedSpans.Select(x => x.Start).Append(song.Map.Ending.Start).Distinct())
+        {
+            if (notes.Count(n => n.Position > start - 1 - 1e-6 && n.Position < start - 1e-6) < 2 || notes.Any(n => n.Position > start + 1e-6 && n.Position < start + 1))
+                continue;
+            rolls++;
+            await Assert.That(notes.Any(n => Math.Abs(n.Position - start) < 1e-6)).IsTrue().Because($"seed {song.Seed} at {start}");
+        }
+
+        Console.WriteLine($"{rolls} rolls into a section");
+        await Assert.That(rolls).IsGreaterThan(10);
+    }
+
+    /// <summary>Drums marking the form, which keep no time, neither flam, drag, ghost nor roll their hats, a genre naming them all.</summary>
+    [Test]
+    public async Task MarkingDrums_PlayNoOrnamentsGhostsNorHatRolls()
+    {
+        static ImmutableDictionary<string, ByConvention> All(params string[] names) => names.ToImmutableDictionary(x => x, _ => new ByConvention(1, 1, 1));
+        var genre = new Genre(Marking().Choices.Add(GenreChoices.Rudiments.Name, All("flams", "drags")).Add(GenreChoices.Ghosts.Name, All("sections"))
+            .Add(GenreChoices.HatRolls.Name, All("bars")));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            await Assert.That(((bool, bool))song.Trace.Single(x => x.Point == TracePoints.DrumOrnaments).Value!).IsEqualTo((false, false)).Because($"seed {song.Seed}");
+            await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Ghosts).All(x => !(bool)x.Value!)).IsTrue().Because($"seed {song.Seed}");
+            await Assert.That(song.Trace.Where(x => x.Point == TracePoints.HatRolls).All(x => ((ImmutableArray<(double, double, int)>)x.Value!).IsEmpty)).IsTrue().Because($"seed {song.Seed}");
+        }
+    }
+
     /// <summary>A song marking its form plays a kit that colours, the orchestra's where its genre names none, and of its genre's pool where it does.</summary>
     [Test]
     public async Task MarkingDrums_PlayAKitThatColours_NeverABands()

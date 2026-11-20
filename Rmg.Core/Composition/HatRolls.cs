@@ -41,7 +41,7 @@ internal static class HatRolls
 
     /// <summary>
     ///     The rolls the song plays, each bar's decision, a genre's, from a sequence of its own for each appearance, drawn for
-    ///     every bar so that the draws are as many, before a fill or stop time keeps one out (<see cref="SongDecisions.HatRolls" />).
+    ///     every bar so that the draws are as many, none where the drums mark the form, before a fill or stop time keeps one out (<see cref="SongDecisions.HatRolls" />).
     /// </summary>
     internal static ImmutableArray<(double From, double To, int Rate)> Planned(SongDecisions song)
     {
@@ -61,7 +61,8 @@ internal static class HatRolls
                 ImmutableArray<Weighted<double>> ends = [..pulses.Select(x => new Weighted<double>(x == end ? BarEndOdds : 1, x))];
                 // drawn for every bar, so that the draws are as many
                 var (rolls1, rate, length, into) = (context.TestProbability(chance), context.Pick(rates), context.Pick(Lengths), context.Pick(ends));
-                if (rolls1)
+                // none where the drums mark the form, which keep no time to roll from
+                if (rolls1 && song.DrumJob == DrumJob.Groove)
                     rolls.Add((into - length, into, rate));
             }
         }

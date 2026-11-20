@@ -29,7 +29,7 @@ internal static class Ghosts
 
     /// <summary>
     ///     Every section's draw of each 16th of its bar, none where it does not ghost, its decision from a sequence of its own
-    ///     by its groove facet, a genre's, drawn for every section so that the draws are as many (<see cref="SongDecisions.Ghosts" />).
+    ///     by its groove facet, a genre's, none where the drums mark the form, drawn for every section so that the draws are as many (<see cref="SongDecisions.Ghosts" />).
     /// </summary>
     internal static ImmutableDictionary<int, ImmutableArray<double>?> Draws(SongDecisions song) =>
         song.SectionIds.Distinct().ToImmutableDictionary(id => id, id =>
@@ -37,7 +37,8 @@ internal static class Ghosts
             var context = song.Stream(SongStream.Ghosts, id);
             var ghosts = context.TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Ghosts, "sections")));
             ImmutableArray<double> draws = [..Enumerable.Range(0, (int)Math.Round(song.SectionMeters[id].BarDuration / Length)).Select(_ => context.GenerateDouble())];
-            return ghosts ? draws : (ImmutableArray<double>?)null;
+            // none where the drums mark the form, which keep no time to ghost around, drawn all the same
+            return ghosts && song.DrumJob == DrumJob.Groove ? draws : (ImmutableArray<double>?)null;
         });
 
     /// <summary>
