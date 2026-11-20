@@ -251,9 +251,6 @@ internal static class SoloLines
     /// <summary>The place a note's draw of whether it approaches its next chromatically is derived from its key by, a sequence of its own.</summary>
     private const int ChromaticStream = 3;
 
-    /// <summary>The steps above a chord's root a triad's notes are, the root, the third and the fifth, where no part carries the chord's shape.</summary>
-    private static readonly int[] ChordSteps = [0, 2, 4];
-
     /// <summary>
     ///     A solo's line, every segment's intensity and gesture, by its start, and where its runs land on a change and by how
     ///     many steps (<see cref="TraceLandings" />), which its caller traces where the line is played.
@@ -340,10 +337,15 @@ internal static class SoloLines
         // every octave a register may reach, a piccolo's lead high in its range as a bass's low in its own
         int[] ScaleNotes(double position) => Notes(position, Enumerable.Range(-4 * Scales.StepCount, 16 * Scales.StepCount));
         // the chord's own notes, as the band's shape has them, a sus or a power chord's without the third it leaves out; the
-        // triad's where no part carries a shape there
-        int[] ShapeSteps(double position) => chordAt(position) is { } state ? [..Realizer.GetChordNotes(state).Steps] : ChordSteps;
+        // melody's shape there where the chords part strikes none, which every pitched part's notes carry
+        int[] ShapeSteps(double position) =>
+            [..Realizer.GetChordNotes(chordAt(position) ?? Realizer.StateAt(MelodyAt(position).Value, position, track, definition, common)).Steps];
         var chordChanges = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-        int[] ChordNotes(double position) => Notes(position, Enumerable.Range(-4, 16).SelectMany(octave => ShapeSteps(position).Select(x => x + octave * Scales.StepCount)));
+        int[] ChordNotes(double position)
+        {
+            var steps = ShapeSteps(position);
+            return Notes(position, Enumerable.Range(-4, 16).SelectMany(octave => steps.Select(x => x + octave * Scales.StepCount)));
+        }
         int Nearest(int[] notes, int pitch) => notes.Length == 0 ? Math.Clamp(pitch, bottom, top) : notes.MinBy(x => Math.Abs(x - pitch));
 
         // the louder the more intense, around none, as the caller sets how loud the line plays as heard (Solos.Lift)
