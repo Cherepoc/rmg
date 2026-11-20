@@ -164,8 +164,9 @@ internal sealed class SectionGenerator
     /// <param name="Harmony">Its harmony, which a loop plays, in its meter.</param>
     /// <param name="Devices">The devices its riff and bass play.</param>
     /// <param name="Lines">Its riff and bass, by track, their bars and their lines.</param>
+    /// <param name="FeelChange">Its change of the song's feel, none for the song's, which its lines were made in.</param>
     private sealed record LoopSource(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter, LineDevices Devices,
-        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines);
+        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange);
 
     /// <summary>The song's first section, as a loop takes it; an error before it is made.</summary>
     private LoopSource Source => _loopSource ?? throw new InvalidOperationException("A section loops before the song's first is made.");
@@ -217,6 +218,9 @@ internal sealed class SectionGenerator
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
         var feelChange = Feels.DrawChange(Stream(sectionId, SectionStream.Feel), Feels.Of(songStateMap), Feels.SectionChange, facets[Facet.Feel], _genre, GenreChoices.Feel);
+        // a loop's the first's, which its riff and bass were made in, its own drawn all the same
+        if (looped)
+            feelChange = Source.FeelChange;
         if (feelChange is { } feelOfSection)
             StateTrace.RecordSection(TracePoints.Feel, SectionTrace, sectionId, $"{feelOfSection}", feelOfSection);
         var sectionStateMap = CreateSectionStateMap(
@@ -360,7 +364,8 @@ internal sealed class SectionGenerator
         if (plan.KeepsSongScale)
             _loopSource = new LoopSource(sectionId, plan.Role, form.Leaves.Contains(TrackRole.Riff), harmony, meter,
                 new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
-                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)));
+                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
+                feelChange);
         // every part, which each appearance leaves out of it what it rests
         return section;
     }
