@@ -1103,15 +1103,11 @@ listening questions' seeds cut to an int past 2^31, a silent start's held openin
 again leaping back as planned, a section's clavinet's dead notes, a build's note pushed an 8th early, a last
 section's lift over 256 songs). Left:
 
-- **Two at 924000000, older than the review of 16 October:** a drum doubling a lead off the lead's beats (seed 26,
+- **One at 924000000, older than the review of 16 October** (the other, a percussion-only section struck by the intro's landing, fixed in 7c5ab3a6): a drum doubling a lead off the lead's beats (seed 26,
   section 9 at 672, a tambourine on the kick at 682 and 698, `DoublingTest`; traced on 23 October 2026 to `Polymeter`,
   which lays a drum bound to the kick from its own first cell apart from the kick's, so that the tambourine strikes a
   cell's start the kick no longer plays; to keep a doubling or accenting drum to its lead's notes as laid, the section's
-  bindings would need their kind, a figure of its own on the lead's feel kept apart, a mechanism for one tambourine);
-  and a percussion-only section struck by the kit (seed 2, section 16-48, `PercussionSectionsTest`): an intro of
-  entries over the first section brings the kit in, and its fill's landing, a kick and a crash, falls on the first beat
-  of the percussion-only section after it, whose line should take the percussion's landings (`FillGenerator`, the
-  landings by `line.Next.IsPercussionOnly`), to read where the intro's line takes its next section from.
+  bindings would need their kind, a figure of its own on the lead's feel kept apart, a mechanism for one tambourine).
 - **Three page tests seen failing once each,** their messages not kept: the seek readout's
   (`TheKeyChordTempoAndMeter_AreShown_AndFollowASeek`), the length's
   (`ALength_ShowsHowLongTheSongPlayed_AndGiven_IsAskedFor`) and the bar dragged by hand's
