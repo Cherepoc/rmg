@@ -453,7 +453,7 @@ internal static class Realizer
         // colour its part lays on it among them; a rolled one whole, its colour too, which the articulations roll in 8ths
         // (Articulations.ThreeFingerRoll); another note its place as a note of one
         var arpeggio = (ArpeggioPattern)stateMap.GetStateValue(CompositionStateKinds.Arpeggio).Value;
-        var colour = open ? ChordColour.None : (ChordColour)stateMap.GetStateValue(CompositionStateKinds.Colour);
+        var colour = open ? ChordColour.None : (ChordColour)stateMap.GetStateValue(CompositionStateKinds.Colour).Value;
         if (role.PlaysChords() && !isLine && arpeggio == ArpeggioPattern.Roll)
         {
             notes = [..Arpeggios.Coloured(notes, stateMap, ToNote(0), colour)];
@@ -467,7 +467,7 @@ internal static class Realizer
             place = placeFor(slots ?? broken.Length);
             // within the part's range, as its chords are voiced, the slots slid down the chord's octaves where its ladder would
             // pass its top, so that a broken chord does not climb into a lead's register
-            notes = [Arpeggios.Pick(arpeggio, broken, place, at.PatternBeat, at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder), at.Meter, at.Beat, slots,
+            notes = [Arpeggios.Pick(arpeggio, broken, place, at.PatternBeat, at.OnPulse, at.Pulse, ToNote(0), stateMap.GetStateValue(CompositionStateKinds.ArpeggioOrder).Value, at.Meter, at.Beat, slots,
                 (range.Low, range.High))];
         }
         else

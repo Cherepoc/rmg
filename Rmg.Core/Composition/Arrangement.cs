@@ -11,7 +11,10 @@ namespace Rmg.Core.Composition;
 ///     all but never where the section has a verse's, a pre-chorus's, a chorus's or a post-chorus's role, which a tune
 ///     carries, and the more often in an intro or an outro. A section
 ///     keeps its harmony: where both the bass and the chords would rest, the chords play; and it never falls silent:
-///     where every part the song has would rest, the one least likely to plays.
+///     where every part the song has would rest, the one least likely to plays. A section's rests lean by its energy and
+///     the genre, by no facet, as a song's parts do (<see cref="SongParts" />): a breakdown without drums or a pad brought
+///     in to lift a chorus is a plain arranger's craft, neither plainer nor stranger, and the plainest song, which plays
+///     every part through a section (<see cref="Texture" />), changes its parts where a section does, as these draw.
 /// </summary>
 internal static class Arrangement
 {

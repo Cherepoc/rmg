@@ -560,8 +560,8 @@ internal sealed class SectionGenerator
         return phrases == 1 ? drawn : Math.Max(1, (int)Math.Round(drawn / (double)phrases));
     }
 
-    /// <summary>How far a section strays from convention, facet by facet, each from a sequence of its own.</summary>
-    private Unconventionality Facets(int sectionId)
+    /// <summary>How far a section strays from convention, facet by facet, each from a sequence of its own, the same however often asked, which the section's meter is drawn by before it is made.</summary>
+    public Unconventionality Facets(int sectionId)
     {
         return _songFacets.GenerateSection(facet => Stream(sectionId, SectionStream.Unconventionality, (int)facet));
     }
@@ -918,11 +918,11 @@ internal sealed class SectionGenerator
             }
             // and, broken in no pattern's order, the seed of its order, from a sequence of its own
             if (arpeggio == ArpeggioPattern.Random)
-                sectionTrackLayer.Add(CompositionStateKinds.ArpeggioOrder, (long)Stream(sectionId, SectionStream.ArpeggioOrder, trackNumber).GenerateSeed());
+                sectionTrackLayer.Add(CompositionStateKinds.ArpeggioOrder, new LayerValue<ulong>(StateDepths.Section, Stream(sectionId, SectionStream.ArpeggioOrder, trackNumber).GenerateSeed()));
             // and the colour its figure lays on its broken chord, held tones only on the instrument it plays here where that rings
             var colour = figure.Colour is ChordColour.Held or ChordColour.HeldDark && calm is { } program && !InstrumentTraits.Rings(program) ? ChordColour.None : figure.Colour;
             if (arpeggio != ArpeggioPattern.None && colour != ChordColour.None)
-                sectionTrackLayer.Add(CompositionStateKinds.Colour, (int)colour);
+                sectionTrackLayer.Add(CompositionStateKinds.Colour, new LayerValue<int>(StateDepths.Section, (int)colour));
         }
         // fuller and busier the more energy the section has, as its drums are
         return CreateSectionTrackLayer(context, trackNumber, sectionRhythm, sectionRhythm.Energy, null)

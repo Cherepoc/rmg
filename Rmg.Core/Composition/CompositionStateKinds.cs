@@ -197,8 +197,8 @@ internal static class CompositionStateKinds
     // how a section's chords are broken, an ArpeggioPattern, 0 for the whole chord at once, the deepest layer's
     public static StateKind<LayerValue<int>> Arpeggio { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "Arpeggio", StateScope.Render);
 
-    // the seed a chord broken in no pattern's order draws its notes by, the section's own for its part
-    public static StateKind<long> ArpeggioOrder { get; } = StateKinds.CreateAdditive<long>(Prefix + "ArpeggioOrder", StateScope.Render);
+    // the seed a chord broken in no pattern's order draws its notes by, the section's own for its part, the deepest layer's
+    public static StateKind<LayerValue<ulong>> ArpeggioOrder { get; } = StateKinds.CreateLowestLayerWins<ulong>(Prefix + "ArpeggioOrder", StateScope.Render);
 
     // how a section's broken chords fall under each chord, an ArpeggioRhythm, 0 for the part's own rhythm or a steady pulse,
     // the deepest layer's
@@ -211,8 +211,8 @@ internal static class CompositionStateKinds
     // 1 for a broken chord's note the broken pulse laid in a pass of its pattern under its chord, a run's or a split's
     public static StateKind<int> ArpeggioPass { get; } = StateKinds.CreateAdditive<int>(Prefix + "ArpeggioPass", StateScope.Render);
 
-    // the tone a part breaking its chord lays on it, a ChordColour, 0 for none
-    public static StateKind<int> Colour { get; } = StateKinds.CreateAdditive<int>(Prefix + "Colour", StateScope.Render);
+    // the tone a part breaking its chord lays on it, a ChordColour, 0 for none, the deepest layer's
+    public static StateKind<LayerValue<int>> Colour { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "Colour", StateScope.Render);
 
     // 1 for a note of a solo's line, which any part plays as a line, one note at a time, rather than as its part would
     public static StateKind<int> LineSolo { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineSolo", StateScope.Render);

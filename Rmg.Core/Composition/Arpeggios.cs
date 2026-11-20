@@ -416,7 +416,7 @@ internal static class Arpeggios
         if (note.GetStateValue(CompositionStateKinds.OpenChords) > 0)
             return 2;
         var (chord, steps, classes) = Realizer.GetChordNotes(note);
-        return steps.Distinct().Count() + TonesOf(note, chord.Root, (ChordColour)note.GetStateValue(CompositionStateKinds.Colour)).Select(x => x.Mod(12)).Distinct().Count(x => !classes.Contains(x));
+        return steps.Distinct().Count() + TonesOf(note, chord.Root, (ChordColour)note.GetStateValue(CompositionStateKinds.Colour).Value).Select(x => x.Mod(12)).Distinct().Count(x => !classes.Contains(x));
     }
 
     /// <summary>
@@ -437,7 +437,7 @@ internal static class Arpeggios
     /// <param name="inBar">Where the note falls in its bar, in beats, which a roll counts its 8ths from.</param>
     /// <param name="slots">The slots its figure keeps to over every chord of the song (<see cref="ArpeggioSlots" />); none for the chord's own notes.</param>
     /// <param name="room">The lowest and the highest the instrument plays, which a figure's slots keep within (<see cref="Ladder" />); none where it has no slots.</param>
-    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, long order, Meter meter, double inBar, int? slots,
+    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, ulong order, Meter meter, double inBar, int? slots,
         (int Low, int High)? room = null)
     {
         // a figure's slots filled from the chord's pitches, each once, a voicing's doubled pitch among them once
@@ -465,7 +465,7 @@ internal static class Arpeggios
             ArpeggioPattern.Pairs => notes[place % 2 == 0 ? 0 : count - 1],
             ArpeggioPattern.RootFifth => notes[place % 2 == 0 ? low : fifth],
             // an order of no pattern, the section's drawn, the same for the same place in the pattern, at every pass
-            ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive((ulong)order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
+            ArpeggioPattern.Random => notes[(int)(Probabilities.Seeds.Derive(order, Probabilities.Seeds.Key((long)Math.Round(position * SongMap.PlacesPerBeat), place)) % (ulong)count)],
             // over a section's slots on up the ladder twice their number, so that a triad's octave is not struck twice running;
             // one octave of them where two would pass the part's top
             ArpeggioPattern.UpTwoOctaves => slots is { } twice && voiced.Distinct().Count() > 1

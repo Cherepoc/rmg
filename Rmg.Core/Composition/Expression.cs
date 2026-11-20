@@ -359,14 +359,19 @@ internal static class Expression
     /// <summary>
     ///     A vibrato among those an instrument suits, within a genre's widths, leaned to the wider by a part's strength and
     ///     its section's energy; the narrow one it plays in place of a wide one (<see cref="NarrowFor" />) where the genre's
-    ///     widths are none it suits, such as a bass in a genre of the wide alone.
+    ///     widths are none it suits, such as a bass in a genre of the wide alone, its draw spent all the same, so that the
+    ///     draws after it are those of a genre whose widths it suits.
     /// </summary>
     private static Vibrato PickVibrato(IGenerationContext context, Tilt lean, double conventionality, int program, Func<Vibrato, ByConvention?>? widths)
     {
         var suited = Vibratos.Where(x => Suits(x.Width, program)).ToArray();
-        return widths is not null && !ByConvention.Weighs(suited.Select(x => x.Width), widths)
-            ? NarrowFor(program)
-            : context.Pick(lean.Weigh(ByConvention.Weigh(suited, conventionality, widths), Lean));
+        if (widths is not null && !ByConvention.Weighs(suited.Select(x => x.Width), widths))
+        {
+            context.GenerateDouble();
+            return NarrowFor(program);
+        }
+
+        return context.Pick(lean.Weigh(ByConvention.Weigh(suited, conventionality, widths), Lean));
     }
 
     /// <summary>Whether a width suits an instrument: a wide one an electric guitar's or a synth lead's, and one needing a sound that sustains any but one that rings.</summary>
