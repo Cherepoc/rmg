@@ -907,6 +907,12 @@ internal static class Expression
             // a dived note's length, held to the section it dives into, and the notes it lets go of after it
             var held = new double?[timeline.Count];
             var dropped = new bool[timeline.Count];
+            // whether an earlier note of the part still sounds where a note starts, as a broken chord's let ring, which a
+            // swell, the channel's loudness from the note's start, would duck with it
+            var overlapped = new bool[timeline.Count];
+            var ringing = double.NegativeInfinity;
+            for (var i = 0; i < timeline.Count; i++)
+                (overlapped[i], ringing) = (ringing > timeline[i].Position + 1e-9, Math.Max(ringing, timeline[i].Position + timeline[i].Value.Duration));
             var trackCuts = cuts(track);
             // the first note at or after a position
             int first(double position)
@@ -1069,8 +1075,8 @@ internal static class Expression
                             .With(CompositionStateKinds.VibratoDelay, (int)Math.Round(10 * VibratoWait(shape, rise, seconds, eighth, width.Rate, sings)));
                     // a soloist attacks its notes rather than swell into them, and a melody swells only into its phrase's held last
                     // note, as a voice or a bow lets a phrase bloom, on a sound that holds, where a softer attack on every long
-                    // note would blur its rhythm
-                    if (swells && !isSolo && gate == 0 && (isSung
+                    // note would blur its rhythm; none under a note still ringing, which it would duck
+                    if (swells && !isSolo && gate == 0 && !overlapped[i] && (isSung
                             ? note.Value.State.GetStateValue(StateKinds.HeldDuration) > 0 && note.Value.Duration >= LineSwellBeats && !InstrumentTraits.Has(noteProgram, InstrumentTrait.Decays)
                             : note.Value.Duration >= 1))
                         state = state.With(CompositionStateKinds.Swell, 1);

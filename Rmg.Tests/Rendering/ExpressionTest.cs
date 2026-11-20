@@ -419,6 +419,33 @@ public sealed class ExpressionTest
         await Assert.That(others).IsGreaterThan(0);
     }
 
+    /// <summary>
+    ///     A rule: no note swells where an earlier note of its part still sounds, as a broken chord let ring does, which the
+    ///     swell, the channel's loudness from its note's start, would duck with it.
+    /// </summary>
+    [Test]
+    public async Task ANoteSwells_OnlyWhereNoEarlierNoteOfItsPartStillSounds()
+    {
+        var swelled = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, Sound(1))))
+        foreach (var (track, notes) in song.Song.Notes!.Where(x => !song.IsDrum(x.Key)))
+        {
+            var ringing = double.NegativeInfinity;
+            foreach (var note in notes)
+            {
+                if (note.Value.State.GetStateValue(CompositionStateKinds.Swell) == 1)
+                {
+                    swelled++;
+                    await Assert.That(ringing).IsLessThanOrEqualTo(note.Position + 1e-6).Because($"seed {song.Seed}, track {track} at {note.Position}");
+                }
+                ringing = Math.Max(ringing, note.Position + note.Value.Duration);
+            }
+        }
+
+        Console.WriteLine($"{swelled} swells");
+        await Assert.That(swelled).IsGreaterThan(0);
+    }
+
     [Test]
     public async Task OnlyALineOfAnInstrumentThatBends_Bends_InOctavesToo()
     {
