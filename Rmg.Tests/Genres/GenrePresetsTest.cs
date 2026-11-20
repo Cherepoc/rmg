@@ -52,6 +52,23 @@ public sealed class GenrePresetsTest
         }
     }
 
+    /// <summary>
+    ///     A rule: a preset that plays a drum solo over the band's hits (solos.hits) has the drums among its soloists where it
+    ///     names them, as one whose soloists leave the drums out can never draw a drum solo, the setting then doing nothing.
+    /// </summary>
+    [Test]
+    public async Task APresetsDrumSoloOverHits_HasTheDrumsAmongItsSoloists()
+    {
+        foreach (var preset in GenrePresets.All)
+        {
+            var choices = GenrePresets.Genre(preset).Choices;
+            if (!choices.TryGetValue(GenreChoices.Solos.Name, out var solos) || !solos.TryGetValue("hits", out var hits) || hits is { Plain: 0, Tuned: 0, Wild: 0 }
+                || !choices.TryGetValue(GenreChoices.Soloists.Name, out var soloists))
+                continue;
+            await Assert.That(soloists.TryGetValue("drum", out var drum) && drum is not { Plain: 0, Tuned: 0, Wild: 0 }).IsTrue().Because(preset.Name);
+        }
+    }
+
     [Test]
     public async Task EveryPreset_NamesTheInstrumentsOfEveryPartItMayPlay_SoThatNoneFallsOnTheSongsPool()
     {
