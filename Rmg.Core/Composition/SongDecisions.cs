@@ -499,6 +499,7 @@ internal sealed record SongDecisions(
                 Timeline = section.Timeline.MergeStateMap(StateMap.FromStates([StateKinds.Velocity.CreateState(FormLayers.LiftVelocity * energyStep)])),
                 Energy = section.Energy + energyStep
             };
+            StateTrace.RecordSection(TracePoints.AppearanceEnergy, SectionGenerator.SectionTrace, id, $"{section.Energy:F2}", (index, section.Energy));
             if (solo is not null)
             {
                 solos[index] = solo;

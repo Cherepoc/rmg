@@ -80,29 +80,36 @@ public sealed class SongDescriptionsTest
         await Assert.That(rooted).IsGreaterThan(100);
     }
 
+    /// <summary>
+    ///     The loudest appearance is described loud and the quietest quiet, each by its energy as the song plays it, its
+    ///     section's stepped by its place, as a last chorus is louder than the first.
+    /// </summary>
     [Test]
-    public async Task TheLoudestSection_IsLoud_AndTheQuietestQuiet()
+    public async Task TheLoudestAppearance_IsLoud_AndTheQuietestQuiet()
     {
-        var checkedSongs = 0;
+        var (checkedSongs, apart) = (0, 0);
         foreach (var song in TestCorpus.Stream(32))
         {
-            var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((SectionEnergyTrace)x.First().Value!).Energy);
+            var energies = song.Trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
             if (energies.Values.Distinct().Count() < 3)
                 continue;
 
             checkedSongs++;
             var description = Describe(song);
-            var loudest = energies.MaxBy(x => x.Value).Key;
-            var quietest = energies.MinBy(x => x.Value).Key;
-            foreach (var (section, span) in description.Sections.Zip(song.Map.Sections))
+            var (loudest, quietest) = (energies.Values.Max(), energies.Values.Min());
+            foreach (var (section, index) in description.Sections.Select((x, i) => (x, i)))
             {
-                if (span.SectionId == loudest)
-                    await Assert.That(section.Energy).IsEqualTo("loud");
-                if (span.SectionId == quietest)
-                    await Assert.That(section.Energy).IsEqualTo("quiet");
+                if (energies[index] == loudest)
+                    await Assert.That(section.Energy).IsEqualTo("loud").Because($"seed {song.Seed}, appearance {index}");
+                if (energies[index] == quietest)
+                    await Assert.That(section.Energy).IsEqualTo("quiet").Because($"seed {song.Seed}, appearance {index}");
             }
+
+            // and appearances of one section told apart where their steps set them apart
+            apart += description.Sections.Select((x, i) => (x.Energy, song.Map.Sections[i].SectionId)).GroupBy(x => x.SectionId).Count(x => x.Select(y => y.Energy).Distinct().Count() > 1);
         }
 
+        Console.WriteLine($"{apart} sections described at two levels or more by their appearances");
         await Assert.That(checkedSongs).IsGreaterThan(8);
     }
 

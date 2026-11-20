@@ -41,8 +41,9 @@ public static class SongDescriptions
         var songBpm = Bpm(origin);
         var songFeel = Value<int>(TracePoints.Feel);
 
-        // the sections' energies against the song's: its quietest third quiet and its loudest loud
-        var energies = trace.Where(x => x.Point == TracePoints.SectionEnergy).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((SectionEnergyTrace)x.First().Value!).Energy);
+        // the appearances' energies against the song's, each its section's stepped by its place, as a last chorus louder than
+        // the first: its quietest third quiet and its loudest loud
+        var energies = trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
         var levels = Thirds(energies, "quiet", "medium", "loud");
         var structure = Value<SongStructure>(TracePoints.SongForm);
         var letters = structure.SectionIds.Distinct().Select((id, i) => (id, i)).ToDictionary(x => x.id, x => (char)('A' + x.i));
@@ -137,7 +138,7 @@ public static class SongDescriptions
                 index + 1,
                 role == SectionRole.Free ? $"Section {letters[id]}" : RoleName(role),
                 span.BarCount,
-                levels[id],
+                levels[index],
                 densities[index],
                 key == songKey ? null : key,
                 span.Meter.HasSameBar(map.Meter) ? null : TimeSignature(span.Meter),

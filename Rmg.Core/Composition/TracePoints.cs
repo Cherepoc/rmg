@@ -9,6 +9,9 @@ internal static class TracePoints
     /// <summary>A section's energy, with its pull (<see cref="SectionEnergyTrace" />).</summary>
     public const string SectionEnergy = "Section energy";
 
+    /// <summary>An appearance's energy, its section's stepped by its place in the song, by its index (an <c>(int Index, double Energy)</c>; <see cref="SongDecisions.Energies" />).</summary>
+    public const string AppearanceEnergy = "Appearance energy";
+
     /// <summary>How a section's drums keep time: 1 half time, -1 double time, 0 the song's (an <c>int</c>).</summary>
     public const string TimeFeel = "Time feel";
 
