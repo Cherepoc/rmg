@@ -277,9 +277,10 @@ internal static class StopTime
 
             var struck = role == TrackRole.Drum ? [] : phrases.SelectMany(b => Bars(b).SelectMany(HitsIn))
                 .Where(x => Place(x.At, track).In && !Fills(x.At))
-                .Select(x => (x.At, Note: NoteAt(x.At, x.Next, x.BarStart)))
+                .Select(x => (x.At, x.Next, Note: NoteAt(x.At, x.Next, x.BarStart)))
                 .Where(x => x.Note is not null)
-                .Select(x => (x.Note!.Value.Value with { Duration = Math.Min(x.Note.Value.Value.Duration, Hit) })
+                // let go of by the next hit, or the bar's end, as the band lets go together, never over the next bar's chord
+                .Select(x => (x.Note!.Value.Value with { Duration = Math.Min(Math.Min(x.Note.Value.Value.Duration, Hit), x.Next - x.At) })
                     .WithVelocity(x.Note.Value.Value.Velocity + Loudness(x.At) - Loudness(x.Note.Value.Position)).ToTimelineItem(x.At)).ToArray();
             // a note held into a struck phrase, stop time's, a bar of hits or a drum solo's, ending at its first hit
             double? HeldInto(TimelineItem<RealizedNote> note) => role == TrackRole.Drum ? null : phrases
