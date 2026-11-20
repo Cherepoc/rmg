@@ -196,3 +196,4 @@ rejected while fixing: the place, what was decided, why.
 - The songs' own instrument switches (`instrumentSwitches.sections`) kept on listening in Rock, 6 to none (`rock-switch`, 5 November 2026): not a cut candidate again.
 - A swung Soul song shuffling its 8ths (`feelValues.sixteenths` 0) preferred on listening to its 16ths swung, 6 to none (`soul-shuffle`, 5 November 2026); made in 56da4232.
 - Chiptune's lead gliding (`glide.lead` 0-10-20) preferred on listening to none, 6 to none (`chiptune-glide`, 5 November 2026); made in 0184638a, the 16-bit game's 0-5-15.
+- A genre's drum stroke at a Values 0 (`drumStrokes.crossStick` 0) leans the stroke to its least odds, never out: Dungeon synth's cross-stick 5% of its snare notes and Orchestral's 4% kept (#277 of 20 November 2026), as a Values choice leans and does not decide (CLAUDE.md).
