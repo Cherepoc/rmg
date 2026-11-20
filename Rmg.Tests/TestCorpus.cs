@@ -287,7 +287,8 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
             .Where(x => Map.Intro.Duration > 0 || x > Origin + 1e-9)
             .Concat(FormLayers.HasFinalChord(Map.Ending.Kind) ? [Map.Sections[^1].End] : []);
         var windowEnd = Map.Intro.Kind == IntroKind.Entries && !Map.Intro.Window.IsBefore ? Origin + Map.Intro.Window.Bars * Map.Meter.BarDuration : double.NaN;
-        // the window's end a line of its own, a phrase in, though a longer pattern goes on past it
+        // the window's end a line of its own, a phrase in, though a longer pattern goes on past it; at the next section's
+        // start only where its drums come in there, as no line leads into a section whose drums rest
         patterns = patterns.Concat(double.IsNaN(windowEnd) ? [] : [windowEnd]);
         var drumSolos = Solos.Where(x => x.Value.IsDrumSolo).Select(x => Map.Sections[x.Key]).ToArray();
         // a line at a phrase a build's drums have come in by, with the fill they come in on
@@ -306,7 +307,7 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
             ..patterns
                 .Where(x => x >= Map.Sections[^1].End - 1e-9
                             || HasDrums(Map.Sections.Last(s => s.Start <= x + 1e-9)) && IsAfterDrumsComeIn(x)
-                            || Math.Abs(x - windowEnd) < 1e-9 && HasDrums(Map.Sections[0]))
+                            || Math.Abs(x - windowEnd) < 1e-9 && HasDrums(Map.Sections[0]) && windowEnd < Map.Sections[0].End - 1e-9)
                 .Where(x => !drumSolos.Any(span => x > span.Start + 1e-9 && x < span.End - 1e-9))
                 .Distinct()
                 .Order()

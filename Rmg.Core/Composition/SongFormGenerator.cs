@@ -294,19 +294,20 @@ internal sealed class SongFormGenerator
                 foreach (var track in entry.Tracks)
                     edits.Clear(track, windowStart, windowStart + entry.Entry);
 
-                // where the first section's drums play, the line the window ends on, or a new one where no line is there,
-                // as where the section changes into one whose drums rest; in one whose drums rest, the parts simply come in;
-                // a fill in the second half of the bar at most where one part opens the song alone for a bar, which it has
+                // where the first section's drums play, the drums with a fill and a landing at the window's end; in one
+                // whose drums rest, the parts simply come in; a fill in the second half of the bar at most where one part opens the song alone for a bar, which it has
                 // to itself until then, as a fill stopping drums that open alone would otherwise leave the bar silent
                 if (fillSections[0].HasDrums)
                 {
+                    // the line the window ends on, at the next section's start where the window is the first section
+                    // whole, the drums landing as they land into it, on percussion where its drums are percussion alone;
+                    // none where its drums rest there, which no line leads into, as the parts simply come in
                     var room = plan.First is not null && windowDuration <= first.Meter.BarDuration + 1e-9 ? first.Meter.BarDuration / 2 : double.PositiveInfinity;
-                    var landing = new FillLine(windowEnd, fillSections[0], fillSections[0], 0, IsLandingForced: true, Room: room);
                     var windowLine = lines.Select((x, i) => (x, i)).FirstOrDefault(x => x.x.Position.IsEqualToByEpsilon(windowEnd), (null!, -1)).i;
                     if (windowLine >= 0)
-                        lines[windowLine] = landing;
-                    else
-                        lines.Insert(lines.Count(x => x.Position < windowEnd), landing);
+                        lines[windowLine] = lines[windowLine] with { Weight = 0, HasFill = true, IsLandingForced = true, Room = room };
+                    else if (windowEnd < origin + fillSections[0].Duration - 1e-9)
+                        lines.Insert(lines.Count(x => x.Position < windowEnd), new FillLine(windowEnd, fillSections[0], fillSections[0], 0, IsLandingForced: true, Room: room));
                 }
 
                 break;
