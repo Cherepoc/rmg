@@ -172,6 +172,20 @@ internal static class TracePoints
     /// </summary>
     public const string SoloAnswers = "Solo answers";
 
+    /// <summary>
+    ///     Every bar the band strikes, stop time's, a bar of ensemble hits' or a drum solo's, a phrase nothing carries not
+    ///     among them, with its hits (an <see cref="System.Collections.Immutable.ImmutableArray{T}" /> of tuples of its start,
+    ///     its end and its hits' places, an <see cref="System.Collections.Immutable.ImmutableArray{T}" /> of <c>double</c>s).
+    /// </summary>
+    public const string StruckBars = "Struck bars";
+
+    /// <summary>
+    ///     An echoing part's lean to a delay its echoes fall in its own gaps at (<see cref="Expression.InGaps" />): the share
+    ///     of its notes whose echo falls clear, expected over its delays as the songs weigh them, and as the lean weighs them
+    ///     (a tuple of two <c>double</c>s).
+    /// </summary>
+    public const string EchoGaps = "Echo gaps";
+
     /// <summary>A part that solos in the song, and the soloist it is (a tuple of a <see cref="Songs.TrackRole" /> and a <see cref="Soloist" />).</summary>
     public const string Soloist = "Soloist";
 
@@ -327,6 +341,12 @@ internal static class TracePoints
 
     /// <summary>The parts a song leaves out (an <c>ImmutableHashSet</c> of <see cref="Songs.TrackRole" />).</summary>
     public const string SongParts = "Song parts";
+
+    /// <summary>A section's own key, in semitones from the song's, 0 for none, apart from any lift (an <c>int</c>, <see cref="Composition.KeyChange.SectionSteps" />).</summary>
+    public const string SectionKey = "Section key";
+
+    /// <summary>The band of a genre's tempo range a song plays in, where the genre weighs them; none otherwise (a <see cref="Composition.TempoBand" />?).</summary>
+    public const string TempoBand = "Tempo band";
 
     /// <summary>Where a song changes key, and by how many semitones, up or down (an <c>ImmutableArray</c> of <see cref="Composition.KeyChange" />, empty for none).</summary>
     public const string KeyChange = "Key change";

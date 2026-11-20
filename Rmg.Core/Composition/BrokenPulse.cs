@@ -35,7 +35,7 @@ internal static class BrokenPulse
     ///     time's phrases and ensemble hits' bars as drawn (<see cref="SongDecisions.StopTime" />), as stop time, a later stage,
     ///     plays them.
     /// </summary>
-    private const Hold KeepsOutOf = Hold.Cut | Hold.Final | Hold.Polymeter;
+    internal const Hold KeepsOutOf = Hold.Cut | Hold.Final | Hold.Polymeter;
 
     /// <summary>Whether a part breaks its chord in a pattern the pulse plays: any but the whole chord and the roll, whose 8ths are its own.</summary>
     private static bool Broken(StateMap note) =>

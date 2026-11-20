@@ -233,6 +233,7 @@ internal sealed record SongDecisions(
         TempoBand? band = genre.Pool<TempoBand>(GenreChoices.TempoBand) is { } bands
             ? Stream(SongStream.TempoBand).Pick(ByConvention.Weigh(SongGenerator.TempoBands, songUnconventionality[Facet.Feel], bands))
             : null;
+        StateTrace.RecordSong(TracePoints.TempoBand, $"{band?.ToString() ?? "none"}", band);
         var commonStateMap = CreateCommonStateMap(Stream(SongStream.Common), songUnconventionality[Facet.Feel], overrides, genre, band);
         // a length given leans the form to it, by how long an appearance of each role plays on the average at the tempo
         var tempo = commonStateMap.GetStateValue(StateKinds.Tempo);

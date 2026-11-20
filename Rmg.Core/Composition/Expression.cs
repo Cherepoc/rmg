@@ -786,7 +786,15 @@ internal static class Expression
             if (echoes)
             {
                 var played = onsetsOf(drawsAs(track));
+                var unleaned = echoKinds;
                 echoKinds = Tilt.Of(EchoGapOdds, 1).Weigh(echoKinds, x => x.Once ? 0 : 2 * InGaps(played, x.Delay) - 1);
+                if (StateTrace.IsRunning)
+                {
+                    double Clear(ImmutableArray<Weighted<(EchoKind Kind, double Delay, bool Once, ByConvention Weight)>> kinds) =>
+                        kinds.Sum(x => x.Weight * InGaps(played, x.Value.Delay)) / Math.Max(1e-12, kinds.Sum(x => x.Weight));
+                    var (asWeighed, leaned) = (Clear(unleaned), Clear(echoKinds));
+                    StateTrace.Record(TracePoints.EchoGaps, track, 0, 0, StateMap.Default, 0, $"{asWeighed:P0} to {leaned:P0} clear", (asWeighed, leaned));
+                }
             }
             var (_, delay, once, _) = echoKinds[Generators.WeightedIndex(echoKinds)(part)].Value;
             var room = Reverb(role, genre);

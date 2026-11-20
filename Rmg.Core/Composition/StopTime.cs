@@ -170,6 +170,7 @@ internal static class StopTime
         if (phrases.Length == 0)
         {
             Record(_ => false);
+            StateTrace.RecordSong(TracePoints.StruckBars, "", ImmutableArray<(double Start, double End, ImmutableArray<double> Hits)>.Empty);
             return draft;
         }
 
@@ -214,6 +215,13 @@ internal static class StopTime
         }
 
         Record(p => carriers[Math.Round(p.Start, 6)] != Carrier.None);
+        // every bar struck, stop time's, a bar of hits' or a drum solo's, with its hits, as a test reads them
+        if (StateTrace.IsRunning)
+        {
+            ImmutableArray<(double Start, double End, ImmutableArray<double> Hits)> struckBars =
+                [..phrases.SelectMany(Bars).Where(b => carriers[Math.Round(b.Start, 6)] != Carrier.None).Select(b => (b.Start, b.End, HitsOf(b.Start, b.End).ToImmutableArray()))];
+            StateTrace.RecordSong(TracePoints.StruckBars, $"{struckBars.Length} bars", struckBars);
+        }
 
         // where a note falls in a struck bar, a bar a part plays through left out: its bar's start and hits, and whether it
         // falls on one of them

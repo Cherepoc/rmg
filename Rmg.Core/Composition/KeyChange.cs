@@ -122,6 +122,8 @@ public sealed record KeyChange(double Position, int Semitones)
         });
         // a section that loops another's lines in its source's key, its own drawn all the same
         ownKeys = ownKeys.ToDictionary(x => x.Key, x => linesFrom(x.Key) is { } source ? ownKeys[source] : x.Value);
+        foreach (var (id, own) in ownKeys)
+            StateTrace.RecordSection(TracePoints.SectionKey, SectionGenerator.SectionTrace, id, $"{own}", own);
         var changes = ImmutableArray.CreateBuilder<KeyChange>();
         // how far the key has moved for good, and the key playing, both from the song's own
         var lift = 0;
