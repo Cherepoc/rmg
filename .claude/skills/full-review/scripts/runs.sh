@@ -48,4 +48,6 @@ cap dotnet run --project Rmg.Tests -c Release --no-build -- --treenode-filter "/
 cap dotnet run --project Rmg.Tests -c Release --no-build -- --treenode-filter "/*/*/SoundingReportTest/Report" --output detailed > "$R/run/sounding.txt" 2>&1
 # every preset's mood at its ends, the same seeds at darkness and intensity -1, 0 and 1 given
 cap dotnet run --project Rmg.Tests -c Release --no-build -- --treenode-filter "/*/*/MoodReportTest/Ends" --output detailed > "$R/run/mood.txt" 2>&1
+# a song a report could not make, which it catches and prints rather than fails on
+python3 "$S/report_failures.py" "$R"
 echo "runs done: $R/run"

@@ -13,7 +13,7 @@ RMG (`/home/glyge/Projects/sw/rmg`) is a random music generator in C# 15 on .NET
 
 **Read `/home/glyge/Projects/sw/rmg/CLAUDE.md` first.** Its principles are the project's rules, and a breach of one is a finding.
 
-**Read `decided.md` (beside this primer) too.** It lists findings that earlier reviews raised and the project decided against or kept on purpose, with the reasons. Do not raise one again unless the code it names has changed since in a way that undoes the reason; then say so. `ROADMAP.md`'s *Decided, and kept* and *Parked* sections are decisions of the same kind.
+**Read `decided.md` (beside this primer) too.** It lists findings that earlier reviews raised and the project decided against or kept on purpose, with the reasons. Do not raise one again unless the code it names has changed since in a way that undoes the reason; then say so. `ROADMAP.md`'s *Decided, and kept* and *Parked* sections, and its *Settled by listening* list (under *Listening*), are decisions of the same kind.
 
 ## How a song is made
 
@@ -38,20 +38,27 @@ A section's texture leaves parts out by its phrases (`GeneratedSection.PhraseSil
 stage asking where a part plays in a section asks it phrase by phrase (`SectionSpan.Phrases`), as one asking by
 pattern doubled silence into a phrase its source sat out.
 
-### Since the review of 22 October 2026
-New devices a reviewer reads against the mechanisms above, as the last review's newest devices were found copying
-their neighbours: the cadenza (the band holding the last chord, the melody alone over it, `SongFormGenerator`,
-`FormLayers`), the walking bass (`Figures`' walk, `Figure.Walks`), named progressions (`GenreChoices.Progression`,
-`Progressions.Templates`), the tempo at a phrase's edges (`Rubato`), the tremolo following the energy, its build into a
-louder section and its carrying through rests (`Articulations`, `articulation.tremoloBuild`, `tremoloThrough`), a
-genre's tuning (`Registers.TuningOn`), a heavy appearance only where it comes back louder (`louderForms`), a form as a
-cycle (`WrittenForm.Repeats`, `vvbv+`) and a head played out, a club intro of entries (`introWindow`), a part alone at
-a leading part's level, a doubling to its last note's phrase's end (`LineDoubling`), a kit's solo over the band's hits,
-the comp in clave, 6/8's frame, a tom groove, a fill's feet, a jazz drummer's comping, the banjo's roll, and the song's
-energy by its intensity (`moodEnergy`).
+### Since the review of 3 November 2026
+New devices a reviewer reads against the mechanisms above, as each review's newest devices were found copying their
+neighbours: arpeggios as a song's vocabulary (`Arpeggios`: each chords part's few patterns drawn once a song, a ladder
+of the chord's notes, steady, run and split rhythms, converging, diverging and a pedal above at the wild end, the phase
+carried across a short chord, `Arpeggios.Cycle`, `NotesOf`), a section's and a figure's slots (`ArpeggioSlots`, every
+chord broken into as many notes), a broken chord's steady pulse (`BrokenPulse`), the colour an added ninth, broken
+notes let ring, a soloist's patterns (`soloPatterns`: its own figures `SoloFigure`, a run's figure played again
+`SoloLines.RepeatsAt`, a pause after a run), a solo's range and window climbing to its climax, a hook's repeats held
+and bent over another chord and moved along the scale (`hook`), an echo's delay leaned into its part's gaps
+(`Expression.InGaps`), the alternating bass on a figure of strong beats, a groove's mutation as the song's and its
+sections' choice (`mutation.songs`, `mutation.sections`), the song's final chord as a hold (`Hold.Final`), a play's
+source (`Play.Source`, `Play.IsOwn`), a part's instrument kept apart in a section as in the song
+(`InstrumentRoles.Apart`, `Genre.AsSongs`, `Genre.Gives`), a soloist's margin over the band (`dynamics.solo`,
+`Solos.MarginOf`), a swing's amount leaned by the feel facet (`Groove.FeelLean`), a calm section's lead turned clean
+(`louderForms.leads`), named progressions leaned by the mood (`ProgressionTemplate.Darkness`) and five more of them,
+an option named at none at every end left out of a pool (`Genre.Pool`), the doubling's draws keyed by appearance
+(`SongDecisions.AppearanceStream`), a place's beat in its pattern (`Place.PatternBeat`), every pitched part striking a
+struck bar's hits, and the server compiled ahead of time (Native AOT).
 
 ### What the song holds
-`SongDraft.Holds(song)` lists the stretches the song holds (`HeldSpan`, by kind `Hold`: every fill, a kick-out, a drop's build, stop time as played and its ensemble hits, a solo, a drum solo's turns, a polymeter's sections, a part cut by the form, a call and its answer), and a stage keeps out of the kinds it names (`Holds.Meets`, `At`, `NextAfter`, `Of`). A stage that makes such a stretch writes it to `SongDraft.Held` (the fills, the kick-outs, the polymeter, the drum solos do); the form's own (a build, a cut) come from the assembly. A stage keeping out of a stretch by a list of its own, or one making a stretch others should keep out of without writing it, is a finding; `HoldsTest` reads each stage's own kinds (figures, mutations, ghosts, hat rolls, drum ornaments, surf drops) against the song's whole holds, so a stage that adds notes is added to it.
+`SongDraft.Holds(song)` lists the stretches the song holds (`HeldSpan`, by kind `Hold`: the song's final chord (`Hold.Final`), every fill, a kick-out, a drop's build, stop time as played and its ensemble hits, a solo, a drum solo's turns, a polymeter's sections, a part cut by the form, a call and its answer), and a stage keeps out of the kinds it names (`Holds.Meets`, `At`, `NextAfter`, `Of`). A stage that makes such a stretch writes it to `SongDraft.Held` (the fills, the kick-outs, the polymeter, the drum solos do); the form's own (a build, a cut) come from the assembly. A stage keeping out of a stretch by a list of its own, or one making a stretch others should keep out of without writing it, is a finding; `HoldsTest` reads each stage's own kinds (figures, mutations, ghosts, hat rolls, drum ornaments, surf drops) against the song's whole holds, so a stage that adds notes is added to it.
 
 ### Conventionality
 `Unconventionality` runs from 0 (plainest) to 1 (wildest), per facet: Feel, Groove, Chords, Progression, Melody, Form, Sound, Fills, Scale.
@@ -92,7 +99,7 @@ Doc comments are dense English prose describing the music. The style is delibera
    - A draw after the notes that reads no note, which belongs before them (see *How a song is made*).
    - A choice stored as an additive state, which a note's own choice would add to rather than replace; and a value of an additive kind merged (`MergeWith`) into a note that may carry its own where it is meant to replace it, which `With` sets: an ending's hold merged into a pad's note, held to its next change, and a phrase's held last note added the two, the pad ringing 2-8 beats past the band's last chord in half the endings on one (fixed 2 November 2026).
    - A part made from another's notes (a doubling, a soloist's track, a hook intro) taking its source's whole state rather than what it plays as, and its source's choices only where it plays its line: `Solos` makes a soloist's track from the melody's, which keeps `Articulations.Choose` just before the notes.
-3. **Overengineering:** code that could be cut, merged with a sibling mechanism, made data, or simplified. Duplicated logic, above all a new device copying its neighbour's lines where a helper answers: a span cleared of a part's notes (`RealizedNotes.Cleared`, `EventTimeline.RemoveSpan`), the chords part's chord as it strikes it (`Realizer.ChordStateAt`), a pitch into a range by octaves (`Realizer.IntoRange`), a lift into a louder section (`SongDecisions.LiftsInto`), a guitar's program (`InstrumentTraits.IsGuitar`), a trade's turns (`SoloPlan.Turns`).
+3. **Overengineering:** code that could be cut, merged with a sibling mechanism, made data, or simplified. Duplicated logic, above all a new device copying its neighbour's lines where a helper answers: a span cleared of a part's notes (`RealizedNotes.Cleared`, `EventTimeline.RemoveSpan`), the chords part's chord as it strikes it (`Realizer.ChordStateAt`), a pitch into a range by octaves (`Realizer.IntoRange`), a lift into a louder section (`SongDecisions.LiftsInto`), a guitar's program (`InstrumentTraits.IsGuitar`), a trade's turns (`SoloPlan.Turns`), a play's source (`Play.Source`), an appearance's stream (`SongDecisions.AppearanceStream`), a player's favourites (`Generators.Favourites`), a chord's broken notes (`Arpeggios.NotesOf`).
 4. **Optimization:**
    - Hot paths in generation and rendering: per-note or per-bar loops doing O(n) scans inside O(n) loops, repeated LINQ re-enumeration, repeated allocation, `ToArray`/`ToList` in loops, repeated `GetEffectiveStateMapAt` or `Where(...).Any` on whole timelines, recomputing what could be cached.
    - Estimate the cost: how often the code runs, per song or per note. Ignore one-offs.

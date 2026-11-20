@@ -22,8 +22,8 @@ delta reads enough.
 **One agent at a time.** Launch an agent, wait for its notification, check that its file exists and parses, then launch
 the next. Run several at once only where the user asked for it, and as many as they said.
 
-A full run is about 40 slices (about half of them the tests), 9 angles, the architecture and the foundations reviewers, 6 device families
-and 8 genre clusters, about 25 verifier batches, and three runs of the suite; a delta run has as many slices as changed
+A full run is about 53 slices (24 of them the tests), 10 angles, the architecture and the foundations reviewers, 6 device families
+and 8 genre clusters, about 20 verifier batches, and three runs of the suite; a delta run has as many slices as changed
 files fill, and neither design reviewer. Confirm with the user before starting where they did not ask for the review by
 name, and ask: delta or full, whether to include the tests, which model the agents use (the current one by default: the
 user chose it over a faster one, and Sonnet, tried on two slices and a verifier batch on 4 November 2026, missed two of
@@ -46,6 +46,9 @@ rejected a finding the fixing confirmed), and whether to run agents one at a tim
 - **The review's record**, `$R/review.json`: the commit read, the date, the mode, the offsets and the holdout.
 
 ## Phase 0: what changed, and the briefs brought up to date
+
+The review reads a worktree of its commit, `<repo>` = `~/Projects/sw/rmg-review-wt` (`git -C <repo> checkout --detach
+<commit>` first), so that work on master goes on beside it; every prompt names it, the briefs staying in the repository.
 
 ```
 python3 $S/scripts/manifest.py <repo> $R --last $L    # a delta; no --last for a full review; --no-tests to leave them out
@@ -74,7 +77,8 @@ one that has rotted is fixed before any reviewer reads its numbers (a review onc
 them). Then the suite at the review's offsets and the four preset reports (the fourth, `sounding.txt`, how the parts sound together), one at a time under the memory cap (`test.sh`'s: 8 GB on all the cores but four, the suite four tests at a time), every
 failure run again alone at its offset, and every failure a finding (`findings/run-<offset>.json`) with its seed and
 offset: category `run` for the verifiers to trace, or `flaky` where it passed alone, a test racing under the suite's
-load rather than a song breaking it. Then the device ledger, from the reports:
+load rather than a song breaking it; and every song a report could not make, which it prints rather than fails on
+(`findings/run-reports.json`). Then the device ledger, from the reports:
 
 ```
 python3 $S/scripts/ledger.py <repo> $R               # ledger.md: each device's presets, plays, code, past findings, questions
