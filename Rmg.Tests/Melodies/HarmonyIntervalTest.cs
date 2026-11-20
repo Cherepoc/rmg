@@ -22,6 +22,29 @@ public sealed class HarmonyIntervalTest
     }
 
     /// <summary>
+    ///     A calibration: a genre of thirds and fourths alike, as Medieval's and Fusion's name both, harmonises the melody in
+    ///     both about evenly, each interval its share however many steps the pair has of it, though the songs' own melody
+    ///     harmony plays no fourths (measured 46% fourths of 159 steps in 64 songs; 4% before the pair's steps were leaned
+    ///     over its own amounts, the songs' fourths at the middle 0.05 and the pair's 0).
+    /// </summary>
+    [Test]
+    public async Task AGenreOfThirdsAndFourths_HarmonisesTheMelodyInBoth()
+    {
+        var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
+            .Add("harmonyInterval", ImmutableDictionary<string, ByConvention>.Empty.Add("thirds", new(1, 1, 1)).Add("fourths", new(1, 1, 1)))
+            .Add("doubling", ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
+        var steps = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
+            .SelectMany(song => song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int, TrackRole Source, TrackRole, int Step))x.Value!))
+            .Where(x => x.Source == TrackRole.Melody).Select(x => x.Step).ToArray();
+        var fourths = steps.Count(x => x is 3 or -3 or 4 or -4) / (double)steps.Length;
+
+        Console.WriteLine($"{fourths:P0} fourths of {steps.Length} steps");
+        await Assert.That(steps.Length).IsGreaterThan(100);
+        await Assert.That(steps.All(x => x is 2 or -2 or 5 or -5 or 3 or -3 or 4 or -4)).IsTrue();
+        await Assert.That(fourths).IsBetween(0.25, 0.75);
+    }
+
+    /// <summary>
     ///     A harmony's weak notes over a sus chord off the third the chord leaves out, moved to the chord's note beside it:
     ///     measured 1.7% of 229 in 64 songs asked to harmonise every section; of the songs' own counter-melody's 5.2% (19.0%
     ///     before), its own line's 7.0%.
