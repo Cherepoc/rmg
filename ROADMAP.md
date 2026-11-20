@@ -905,6 +905,33 @@ Its proposals, reviewed as plans on 5 November 2026, each against how the idiom 
   sends, `soloStyle`, an `IntroKind` played as its section's calm form, a `LineChords` way, `instrumentSwitches` by
   phrase), none a stage; taken up after the ones above, in this order, each asked against none once built.
 
+### From the review of 20 November 2026
+
+The review's report (`rmg-reviews/2026-11-20/report.md`), its packages in `plan/plan.md`. Its third architecture
+proposal, a loop handed its source's frame (#74), built on 20 November 2026 (`SectionGenerator.LoopSource`, the loop's
+feel and chords its source's). Accepted as plans, not built:
+
+- **A doubling planned at its stage and copied after the lines' last edit** (#47, its members #99, #11 and #100):
+  `LineDoubling.Apply` split into a plan, stage 13 'Doubling' making every draw it makes now from the same appearance
+  streams (`SongDraft.Doublings`), and the copy, a stage after 'Chugs' and before 'Pedal' (a pedal still wins over a
+  doubling), made from the source's notes as they are then. A unison copy takes the source's power chord and its
+  landing's voices (`LineDoubling.SourceKinds`), so that a rhythm guitar doubling a power-chord riff plays the power
+  chord rather than its root (#99, Metal, Djent, Doom); call and response reads the plan, an answerer that doubles in
+  the appearance no answerer, and rests the melody alone, the imitation's copy then made from the rested melody, a bar
+  late by construction (#11, #10 of 3 November). Steps: the split inside the stage (fingerprint kept), call and
+  response on the plan (counted), the copy moved (counted, `RhythmRiffReportTest` counting the whole pitch set), the
+  source's kinds on the copy (counted). Later, its own step: the instruments planned before the doubling, so that the
+  bass under a driven riff reads the program a switched section sounds (#100, #125 of 3 November).
+- **A note's beat accent added where its velocity is realized** (#56, its members #10 and #109, #36 and #130 of 3
+  November): two render-scope kinds set where the accent is drawn now, `AccentScale` (the accent's share at the note's
+  dynamics) and `AccentTop` (the rhythm's top rank), the note's velocity its level alone and the Realizer adding
+  `AccentScale x GetAccent(BeatRank, AccentTop)`, so that a copy or a restrike sets its rank and nothing else: the
+  three hand-written re-accents (`PatternGenerator`'s chord approach, `LineFills`' walk, `BrokenPulse` and its private
+  `RankOf`) replaced, and after the notes a stop-time hit's (#109) and a drum solo's keepers by
+  `RealizedNote.AtRank`. Steps: the kinds set and read by nothing (fingerprint kept; `AllocationReportTest` before and
+  after), the Realizer adding the accent and the copies setting their rank (counted, Pop's four-on-the-floor kick's
+  evenness measured as #36 measured it), the hits and keepers on `AtRank` (counted).
+
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19
