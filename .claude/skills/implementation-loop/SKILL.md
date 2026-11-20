@@ -28,11 +28,12 @@ step's plan, with the reason, and report the steps as done.
 3. **Implement.** Follow the surrounding code's style and comment density. Build, and run the step's own tests.
 4. **Measure.** Run the reports before and after; compare against the targets. A refactor changes no songs
    (`commit-measured.sh` counts them; undo or amend otherwise); a change in behaviour says in the commit what
-   it changed, in numbers; a new device, how it is heard, what its doc says it does measured in the notes. A share
+   it changed, in numbers; a new device, its row in `GenreDevicesReportTest` and how it is heard, what its doc says it does measured in the notes. A share
    that looks wrong is first checked for the measure's own fault: a match too strict, a value before it is rendered,
    songs the device cannot apply to.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
-   code, tests reading the trace's typed values, what the measurements do and do not show. Fix, edit or undo, and
+   code, tests reading the trace's typed values, a new device's rule test, its plain end among it, and a stage that adds
+   notes in `HoldsTest`, what the measurements do and do not show. Fix, edit or undo, and
    measure again; then the suite (`./test.sh`), never beside the review, and the page tests when the page
    (`Rmg.WebApi/Client/`) changed.
 6. **Commit.** On master. Do not push or deploy. `./commit-measured.sh
@@ -66,8 +67,8 @@ every step with its commit, its measurements, and whatever was postponed or left
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
 - Page tests: `./test.sh --page`, about 40 s, after a build of the solution.
-- A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs, a seed a test names then
-  the corpus's moved by it; for a change that redraws many songs, or now and then.
+- A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs; for a change that redraws
+  many songs, or now and then.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
   builds the tests in the cap first.
