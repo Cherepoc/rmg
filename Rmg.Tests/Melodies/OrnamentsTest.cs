@@ -25,7 +25,7 @@ public sealed class OrnamentsTest
     }
 
     [Test]
-    public async Task AnOrnamentsNotes_AreTheNotesNeighbours_ATrillsAStepOfTheKey_WithinItsLength_OnTheLinesAlone_InOctavesToo()
+    public async Task AnOrnamentsNotes_AreTheNotesNeighbours_ATrillsAStepOfTheKey_WithinItsLength_OnTheLinesAlone_InOctavesToo_TheNoteUnbent()
     {
         var (ornaments, octaves) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ornamenting))))
@@ -38,6 +38,8 @@ public sealed class OrnamentsTest
                 var ornament = OrnamentOf(note.Value);
                 var because = $"seed {song.Seed} track {track} at {note.Position}";
                 await Assert.That(song.Song.TrackDefinitions[track].Role is TrackRole.Melody or TrackRole.CounterMelody).IsTrue().Because(because);
+                // and bent no way, its quick notes on its channel under a bend off their neighbours
+                await Assert.That((BendKind)note.Value.State.GetStateValue(CompositionStateKinds.Bend)).IsEqualTo(BendKind.None).Because(because);
                 await Assert.That(ornament.All(x => Math.Abs(x) <= 4) && ornament.Any(x => x != 0)).IsTrue().Because(because);
                 await Assert.That(ornament.Length * note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep)).IsLessThan(note.Value.Duration).Because(because);
                 // a note of one pitch, or a line's in octaves, never a block of voices
