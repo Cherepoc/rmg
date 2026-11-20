@@ -30,8 +30,12 @@ internal static class BrokenPulse
     /// <summary>The most notes a second a pulse plays, 16ths at 120 beats a minute.</summary>
     public const double MostPerSecond = 8;
 
-    /// <summary>What a pulse keeps out of: a part the form stops, stop time, the final chord and a figure run across the bar lines.</summary>
-    private const Hold KeepsOutOf = Hold.Cut | Hold.Stop | Hold.Final | Hold.Polymeter;
+    /// <summary>
+    ///     What a pulse keeps out of: a part the form stops, the final chord and a figure run across the bar lines; and stop
+    ///     time's phrases and ensemble hits' bars as drawn (<see cref="SongDecisions.StopTime" />), as stop time, a later stage,
+    ///     plays them.
+    /// </summary>
+    private const Hold KeepsOutOf = Hold.Cut | Hold.Final | Hold.Polymeter;
 
     /// <summary>Whether a part breaks its chord in a pattern the pulse plays: any but the whole chord and the roll, whose 8ths are its own.</summary>
     private static bool Broken(StateMap note) =>
@@ -58,6 +62,7 @@ internal static class BrokenPulse
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
+        var stops = song.StopTime.Concat(song.EnsembleHits).ToArray();
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // the sections as the song plays them, an intro's window and a hook intro as their sources, each decided where it plays as itself
@@ -139,7 +144,8 @@ internal static class BrokenPulse
                         var (bar, end) = span.Bar(index);
                         bool In(double position) => Span.Within(position, bar, end);
                         var own = played.Where(x => In(x.Position)).OrderBy(x => x.Position).ToArray();
-                        if (own.Length == 0 || !own.All(x => Heard(x).All(Broken)) || holds.Meets(KeepsOutOf, bar, end, track))
+                        if (own.Length == 0 || !own.All(x => Heard(x).All(Broken)) || holds.Meets(KeepsOutOf, bar, end, track)
+                            || stops.Any(x => x.Start < end - 1e-9 && x.End > bar + 1e-9))
                             continue;
                         // the pulse from the bar's first note to its first held one, or its end, the held one kept
                         var held = Array.FindIndex(own, x => Heard(x).Any(n => n.GetStateValue(StateKinds.HeldDuration) > 0));
