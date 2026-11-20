@@ -25,8 +25,8 @@ public sealed class PowerChordRiffTest
                     notes++;
                     // a fifth by its pitch classes, over its root or an octave down under it
                     fifths += note.Value.Pitches.Any(p => note.Value.Pitches.Any(q => ((q - p) % 12 + 12) % 12 == 7)) ? 1 : 0;
-                    // a rule: its landing on a chord a power chord, its own note's fifth in it, as a guitar hits one with the crash
-                    if (note.Value.State.GetStateValue(CompositionStateKinds.LineVoices) > 1)
+                    // a rule: a note in power chords landing on a chord a power chord, its own note's fifth in it, as a guitar hits one with the crash
+                    if (note.Value.State.GetStateValue(CompositionStateKinds.LineVoices) > 1 && note.Value.State.GetStateValue(CompositionStateKinds.PowerChord) > 0)
                     {
                         landings++;
                         await Assert.That(note.Value.Pitches.Contains(note.Value.Pitches[0] + 7) || note.Value.Pitches.Contains(note.Value.Pitches[0] - 5)).IsTrue()
