@@ -69,14 +69,13 @@ internal static class SectionLength
 
     private static ImmutableArray<Weighted<int>> Weights(double unconventionality, SectionRole role, double lean, Genre genre)
     {
-        // the plays the role leans to, halved or doubled by a genre's, as a hip-hop hook is half its verse, within the
-        // lengths the genre's pool keeps
+        // the plays the role leans to, halved or doubled by a genre's, as a hip-hop hook is half its verse, the length the
+        // genre's pool keeps nearest it, the shorter of two as near, so that a role's lean holds where the pool leaves its
+        // own length out, as a hip-hop intro's
         var weights = ByConvention.Weigh(Options, unconventionality, genre.Pool<int>(GenreChoices.SectionLength, NameOf));
         var kept = weights.Where(x => x.Weight > 0).Select(x => x.Value).DefaultIfEmpty(Options[0].Plays).ToArray();
-        var rolePlays = GetRolePlays(role) is { } plays && LengthRoles.Contains(role)
-            && Math.Round(2 * genre.Shift(GenreChoices.RoleLength, GenreChoices.Name(role.ToString()))) is var doublings and not 0
-            ? Math.Clamp((int)(plays * Math.Pow(2, doublings)), kept.Min(), kept.Max())
-            : GetRolePlays(role);
+        var doublings = LengthRoles.Contains(role) ? Math.Round(2 * genre.Shift(GenreChoices.RoleLength, GenreChoices.Name(role.ToString()))) : 0;
+        int? rolePlays = GetRolePlays(role) is { } own ? kept.MinBy(x => (Math.Round(Math.Abs(Math.Log2((double)x / own) - doublings), 9), x)) : null;
         weights = Tilt.Of(RoleOdds, 1).Weigh(weights, plays => plays == rolePlays ? 1 : 0);
         return lean == 0 ? weights : Tilt.Of(LengthOdds, lean).Weigh(weights, plays => Math.Log2(plays) - 1);
     }

@@ -24,6 +24,22 @@ public sealed class SectionLengthReportTest
         }
     }
 
+    /// <summary>
+    ///     A role leans its section to the length the genre's pool keeps nearest its own where the pool leaves its own out:
+    ///     a Hip-hop intro, leaning to four bars, which its pool has not, to eight, rather than drawn by the pool alone.
+    /// </summary>
+    [Test]
+    public async Task ARolesLength_LeftOutOfTheGenresPool_LeansToTheNearestItKeeps()
+    {
+        var genre = Rmg.Tests.Genres.GenrePresets.Genre("hipHop");
+        var context = new Rmg.Core.Probabilities.GenerationContext(1);
+        var plays = Enumerable.Range(0, 4000).Select(_ => SectionLength.Draw(context, 0.5, SectionRole.Intro, 0, genre)).ToArray();
+        var eight = plays.Count(x => x == 2) / (double)plays.Length;
+        Console.WriteLine($"Hip-hop intros of eight bars {eight:P0}");
+        await Assert.That(plays).DoesNotContain(1);
+        await Assert.That(eight).IsGreaterThan(0.5);
+    }
+
     [Test]
     [Explicit]
     public async Task Report()
