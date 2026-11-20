@@ -83,7 +83,7 @@ internal static class StopTime
         // and but in a solo, whose soloists play over the band as loud as it was measured, as a push leaves a solo be, and an
         // appearance whose texture leaves parts out of its first phrase, building or opening on one part alone, as the
         // section an intro builds is left
-        bool Thinned(int index) => song.Sections[index].PhraseSilent is [{ Count: > 0 }, ..];
+        bool Thinned(int index) => song.Sections[index].TextureKind is TextureKind.Build or TextureKind.Alone;
         return
         [
             ..sections.Where((x, i) => Stopped(x, i) && x != built && !song.Solos.ContainsKey(i) && !Thinned(i))
@@ -93,11 +93,14 @@ internal static class StopTime
 
     /// <summary>
     ///     Where the band strikes its hits under a drum solo over them, its whole section, a hit every bar or every second
-    ///     (<see cref="SoloPlan.HitEvery" />), the drums soloing between, as stop time is played but the solo its carrier.
+    ///     (<see cref="SoloPlan.HitEvery" />), the drums soloing between, as stop time is played but the solo its carrier;
+    ///     only where the drum solos played it (<see cref="Hold.DrumSolo" />), none where they are left out, the drums keeping
+    ///     the groove there.
     /// </summary>
-    internal static (double Start, double End, double BarDuration)[] SoloHits(SongDecisions song) => song.StopTimeSkipped ? [] :
+    internal static (double Start, double End, double BarDuration)[] SoloHits(SongDecisions song, Holds holds) => song.StopTimeSkipped ? [] :
     [
         ..song.Solos.Where(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 }).Select(x => (Span: song.Form.Map.Sections[x.Key], Plan: x.Value))
+            .Where(x => holds.Meets(Hold.DrumSolo, x.Span.Start, x.Span.End))
             .Select(x => (x.Span.Start, x.Span.End, x.Plan.HitStep(x.Span)))
     ];
 
@@ -149,7 +152,7 @@ internal static class StopTime
         var hitBars = song.EnsembleHits.Where(x => !holds.Meets(KeepsOutOf | Hold.Polymeter, x.Start, x.End)).ToImmutableArray();
         var drawn = song.StopTime.Where(x => !holds.Meets(KeepsOutOf, x.Start, x.End)).Concat(hitBars).ToImmutableArray();
         // and a drum solo's hits, the solo carrying them, which are not the song's stop time
-        var soloHits = SoloHits(song);
+        var soloHits = SoloHits(song, holds);
         var phrases = drawn.Concat(soloHits).ToImmutableArray();
         // where a section plays in stop time, as it is played: the starts of its appearances' phrases stopped, a phrase drawn
         // that nothing carries not

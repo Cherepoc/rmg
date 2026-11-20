@@ -172,7 +172,8 @@ public sealed class DrumSoloTest
         var genre = Rmg.Tests.Genres.GenrePresets.With("rock", GenreChoices.Solos, ("sections", 1), ("hits", 1));
         var (solos, struck) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Wild with { Genre = genre })))
-        foreach (var (index, solo) in song.Solos.Where(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 }))
+        // a drum solo the drums play, as the trace has it, one no player takes playing as written (StopTime.SoloHits)
+        foreach (var (index, solo) in song.Solos.Where(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 } && DrumSolos(song).Any(d => d.Solo.Index == x.Key)))
         {
             solos++;
             var span = song.Map.Sections[index];
