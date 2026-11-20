@@ -682,7 +682,7 @@ public sealed class SoloTest
                 continue;
 
             var notes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == solo.Soloists[0]).Value;
-            var shapes = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[]))x.Value!).ToDictionary(x => Math.Round(x.Start, 6), x => x.Shape);
+            var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[] Sizes))x.Value!).ToDictionary(x => Math.Round(x.Start, 6));
             foreach (var (start, end, _, gesture) in segments)
             {
                 var played = notes.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9).ToArray();
@@ -691,7 +691,10 @@ public sealed class SoloTest
                 // its way by less than an octave as a cell starts again (SoloLines.WalkCells); but across a change of chord,
                 // whose scale the run takes up from there, and into a chromatic approach, a note off the scale a semitone from
                 // the next
-                if (gesture == SoloGesture.Run && shapes.GetValueOrDefault(Math.Round(start, 6)) == SoloShape.Scale && scaleRuns++ >= 0)
+                if (gesture == SoloGesture.Run && cells.TryGetValue(Math.Round(start, 6), out var run) && run.Shape == SoloShape.Scale && scaleRuns++ >= 0)
+                {
+                    // where each of the run's cells starts, among its notes
+                    var starts = run.Sizes.Select((_, k) => run.Sizes.Take(k).Sum()).ToHashSet();
                     for (var i = 1; i < played.Length; i++)
                     {
                         var (a, b) = (played[i - 1], played[i]);
@@ -704,9 +707,14 @@ public sealed class SoloTest
                         // before the segment where it goes on from one
                         var before = notes.LastOrDefault(x => x.Position < a.Position - 1e-9 && x.Value.Pitches[0] != a.Value.Pitches[0] && x.Position >= start - 2 - 1e-9);
                         var way = before.Value is { } previous ? Math.Sign(a.Value.Pitches[0] - previous.Pitches[0]) : 0;
-                        var restarts = way != 0 && Math.Sign(move) == -way && Math.Abs(move) < 12;
+                        // or a cell started again at the run's edge, its highest or lowest note, and turning back from it,
+                        // as a run that fits no way plays in place, turned round at the range's end (SoloLines.Cells)
+                        var turns = starts.Contains(i) && i + 1 < played.Length && Math.Sign(played[i + 1].Value.Pitches[0] - b.Value.Pitches[0]) == -Math.Sign(move)
+                                    && b.Value.Pitches[0] == (move > 0 ? played.Max(x => x.Value.Pitches[0]) : played.Min(x => x.Value.Pitches[0]));
+                        var restarts = (way != 0 && Math.Sign(move) == -way || turns) && Math.Abs(move) < 12;
                         await Assert.That(Math.Abs(move) <= 3 || restarts).IsTrue().Because($"seed {song.Seed} at {b.Position}");
                     }
+                }
                 if (gesture == SoloGesture.Held && played.Length > 0)
                 {
                     held++;

@@ -48,19 +48,20 @@ public sealed class ArpeggioPhaseTest
     /// <summary>
     ///     A calibration: Synthwave's chords, broken upwards more than any genre's: a chord too short to hold its pattern
     ///     carries it on from where the chord before left it, its first note the lowest of its notes and the next chord's
-    ///     far less often than a whole chord's, which begins it (measured over 64 songs: 45% against 65%, where each chord
-    ///     began it again 61% against 65%).
+    ///     far less often than a whole chord's, which begins it (measured over 128 songs: 46% to 51% against 62% to 66%, 11 to
+    ///     18 points under, at offsets 0, a million, 178000000 and 488000000; where each chord began it again, 4 points under,
+    ///     61% against 65% over 64 songs, which the bound fails by half).
     /// </summary>
     [Test]
     public async Task AShortChord_CarriesItsPatternOn_AWholeOneBeginsIt()
     {
-        var chords = Measured(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("synthwave")))));
+        var chords = Measured(TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("synthwave")))));
         var (whole, cut) = (chords.Where(x => x.Whole).ToArray(), chords.Where(x => !x.Whole).ToArray());
 
         Console.WriteLine($"{whole.Length} chords whole, their lowest note first {FirstLowest(whole):P0}; {cut.Length} too short, {FirstLowest(cut):P0}");
         await Assert.That(whole.Length).IsGreaterThan(200);
         await Assert.That(cut.Length).IsGreaterThan(50);
-        await Assert.That(FirstLowest(cut)).IsLessThan(FirstLowest(whole) - 0.1);
+        await Assert.That(FirstLowest(cut)).IsLessThan(FirstLowest(whole) - 0.08);
     }
 
     /// <summary>

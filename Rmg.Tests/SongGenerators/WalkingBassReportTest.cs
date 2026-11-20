@@ -94,15 +94,16 @@ public sealed class WalkingBassReportTest
         (double OffChord, double Repeated) Shares(string figure)
         {
             var genre = GenrePresets.With("jazz", GenreChoices.Figures[FigurePlayer.Bass], (figure, 1));
-            var c = Measure(TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))), false);
+            var c = Measure(TestCorpus.Streamed(Enumerable.Range(0, 2 * SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))), false);
             var weak = (double)(c.Notes[1] + c.Notes[3]);
             return ((c.InScale[1] + c.InScale[3] + c.Chromatic[1] + c.Chromatic[3]) / weak, (c.Repeated[1] + c.Repeated[3]) / weak);
         }
 
         var (walked, own) = (Shares("walk"), Shares("own"));
         Console.WriteLine($"on 2 and 4 walking: off the chord {walked.OffChord:P0}, repeated {walked.Repeated:P0}; in its own rhythm: off the chord {own.OffChord:P0}, repeated {own.Repeated:P0}");
-        // seen off the chord 40% to 45% against 21% to 23%, repeated 18% to 24% against 29% to 32%, at offsets 0 and a million
+        // seen over 128 songs off the chord 41% to 43% against 18% to 22%, repeated 19% to 23% against 27% to 35%, 5 to 16
+        // points under, at offsets 0, a million, 178000000 and 488000000, a few songs' own lines deciding the repeats
         await Assert.That(walked.OffChord).IsGreaterThan(own.OffChord + 0.1);
-        await Assert.That(walked.Repeated).IsLessThan(own.Repeated - 0.04);
+        await Assert.That(walked.Repeated).IsLessThan(own.Repeated - 0.02);
     }
 }

@@ -64,43 +64,43 @@ public sealed class StateTraceTest
     }
 
     /// <summary>
-    ///     The snare's bar patterns of the corpus's first song that plays a snare, traced, as a song of another corpus may
-    ///     play none; failing where none of the first 64 does.
+    ///     The snare's bar patterns of the corpus's first song that plays a snare, traced, those the test asks for among them,
+    ///     as a song of another corpus may play none, or its snare in another role; failing where none of the first 64 does.
     /// </summary>
-    private static StateTraceEntry[] SnareBarPatterns()
+    private static StateTraceEntry[] SnareBarPatterns(Func<StateTraceEntry, bool>? asked = null)
     {
         for (var index = 1; index <= 64; index++)
         {
             using var trace = StateTrace.Start();
             SongGenerator.GenerateSong(TestCorpus.SongSeed(index));
-            var entries = trace.Entries.Where(x => x.Point == TracePoints.BarPattern && SnareTracks.Contains(x.Track)).ToArray();
+            var entries = trace.Entries.Where(x => x.Point == TracePoints.BarPattern && SnareTracks.Contains(x.Track) && (asked is null || asked(x))).ToArray();
             if (entries.Length > 0)
                 return entries;
         }
 
-        throw new InvalidOperationException("None of the corpus's first 64 songs traced a snare's bar pattern.");
+        throw new InvalidOperationException("None of the corpus's first 64 songs traced a snare's bar pattern as asked.");
     }
 
     [Test]
     public async Task SnareBackbeat_IsExplainedByItsLayers()
     {
         var kind = CompositionStateKinds.Rhythm.Phase.Rank;
-        // a snare-group drum playing the backbeat there, as a clap may play the ground or a colour
-        var snareEntries = SnareBarPatterns().Where(x => (DrumRole)x.StateMap.GetStateValue(CompositionStateKinds.DrumRole).Value == DrumRole.Backbeat).ToArray();
-
-        await Assert.That(snareEntries.Length).IsGreaterThan(0);
-        // a value the layers add up to 0 is the default, which a map does not keep, nor its parts
-        var explained = snareEntries.Where(x => x.StateMap.GetStateValue(kind) != 0).ToArray();
+        // a snare-group drum playing the backbeat there, as a clap may play the ground or a colour, its rank one the layers
+        // add up to past 0, the default, which a map does not keep, nor its parts
+        var explained = SnareBarPatterns(x => (DrumRole)x.StateMap.GetStateValue(CompositionStateKinds.DrumRole).Value == DrumRole.Backbeat && x.StateMap.GetStateValue(kind) != 0);
         await Assert.That(explained.Length).IsGreaterThan(0);
         foreach (var entry in explained)
         {
             var contributions = entry.StateMap.Explain(kind);
 
-            // the backbeat's +1 is there, from the snare's role, every layer is a known one, and the parts add up to the value
-            await Assert.That(contributions).Contains(new StateContribution(DrumRoles.Layer, 1));
+            // every layer is a known one, and the parts add up to the value
             await Assert.That(contributions.All(x => Layers.Contains(x.Layer))).IsTrue();
             await Assert.That(contributions.Sum(x => (int)x.Value)).IsEqualTo(entry.StateMap.GetStateValue(kind));
         }
+
+        // and the backbeat's +1 is there, from the snare's role, in the bars whose layers above them keep it, as a section
+        // moving the phase back to 0 drops it with its parts and a bar's move is then its alone
+        await Assert.That(explained.Any(x => x.StateMap.Explain(kind).Contains(new StateContribution(DrumRoles.Layer, 1)))).IsTrue();
     }
 
     [Test]
