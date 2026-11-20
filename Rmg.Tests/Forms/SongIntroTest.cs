@@ -77,7 +77,7 @@ public sealed class SongIntroTest
     }
 
     /// <summary>
-    ///     A club intro over the first section whole brings its parts in a pattern at a time, every entry on a pattern's or, where it plays its pattern fewer times than parts come in, a phrase's
+    ///     A club intro over the first section whole brings its parts in a pattern at a time, every entry on a pattern's or, where it plays its pattern fewer times than parts come in, a phrase's, or a bar's where it has fewer phrases too,
     ///     start and the parts left at the section's end, some after its first pattern, as a club track opens on its beat.
     /// </summary>
     [Test]
@@ -92,11 +92,14 @@ public sealed class SongIntroTest
             whole++;
             var first = song.Map.Sections[0];
             await Assert.That(intro.Window.Bars * first.Meter.BarDuration).IsEqualTo(first.Duration).Within(1e-6).Because($"seed {song.Seed}");
-            // each on a pattern's line, or a phrase's where the section plays its pattern fewer times than parts come in
+            // each on a pattern's line, or a phrase's where the section plays its pattern fewer times than parts come in, or a
+            // bar's where it has fewer phrases than that too
+            var phrases = (int)Math.Round(first.Duration / first.Meter.PhraseDuration);
+            var unit = intro.Entries.Count(x => x.Entry < first.Duration - 1e-6) > phrases ? first.Meter.BarDuration : first.Meter.PhraseDuration;
             foreach (var entry in intro.Entries)
             {
-                var off = entry.Entry % first.Meter.PhraseDuration;
-                await Assert.That(Math.Min(off, first.Meter.PhraseDuration - off)).IsLessThan(1e-6).Because($"seed {song.Seed}, {entry.Part} at {entry.Entry}");
+                var off = entry.Entry % unit;
+                await Assert.That(Math.Min(off, unit - off)).IsLessThan(1e-6).Because($"seed {song.Seed}, {entry.Part} at {entry.Entry}");
             }
             late += intro.Entries.Any(x => x.Entry > first.Meter.PatternDuration - 1e-6 && x.Entry < first.Duration - 1e-6) ? 1 : 0;
         }

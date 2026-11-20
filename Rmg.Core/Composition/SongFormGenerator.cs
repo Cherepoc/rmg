@@ -370,11 +370,14 @@ internal sealed class SongFormGenerator
                 songState = songState.MergeWith(cadenza ? CreateRitardando(end + held, end + held, held) : CreateRitardando(end, end + held, last.BarDuration));
         }
 
+        // the start of the last two plays of the last section's pattern, as the map has them, an appearance before the last
+        // cut short among them
+        var lastTwo = map.Sections.SelectMany(x => x.Patterns.Select(p => p.Start)).TakeLast(2).First();
         // a fading song plays its last section once more, as the song plans it, and fades out over it, over two plays of
         // its pattern at least, a section of one play's pattern played twice
         if (plan.Ending == EndingKind.Fade)
         {
-            var fadeStart = Math.Min(spans[^1].Start, end - 2 * last.PatternDuration);
+            var fadeStart = Math.Min(spans[^1].Start, lastTwo);
             songState = songState.MergeWith(CreateFade(fadeStart, end));
         }
 
@@ -384,7 +387,7 @@ internal sealed class SongFormGenerator
         // last part standing leading out
         if (plan.Ending == EndingKind.Strip)
         {
-            var stripStart = end - 2 * last.PatternDuration;
+            var stripStart = lastTwo;
             var final = sections[^1];
             // the solo part, whose notes are played later over the melody's, heard where the melody is
             bool Heard(TrackRole role) => role == TrackRole.Solo ? _roles.Values.Contains(role) && Heard(TrackRole.Melody) : !final.Resting.Contains(role) && final.HasNotes(role);
@@ -521,9 +524,12 @@ internal sealed class SongFormGenerator
         order = [..alone, ..riff, ..order.Except(alone).Except(riff)];
 
         var inWindow = order.Count <= 1 ? order.Count : Generators.Int(1, order.Count)(new GenerationContext(countSeed));
-        // a part a pattern over the whole section, or a phrase where it plays its pattern fewer times than parts come in
+        // a part a pattern over the whole section, or a phrase where it plays its pattern fewer times than parts come in, or
+        // a bar where it has fewer phrases than that too
         var (unit, units) = window.Whole
-            ? first.Plays >= inWindow ? (first.Meter.PatternDuration, first.Plays) : (first.Meter.PhraseDuration, first.Plays * first.Meter.Phrases)
+            ? first.Plays >= inWindow ? (first.Meter.PatternDuration, first.Plays)
+            : first.Plays * first.Meter.Phrases >= inWindow ? (first.Meter.PhraseDuration, first.Plays * first.Meter.Phrases)
+            : (first.Meter.BarDuration, first.Plays * first.Meter.PatternBarCount)
             : (first.Meter.BarDuration, window.Bars);
         return
         [
