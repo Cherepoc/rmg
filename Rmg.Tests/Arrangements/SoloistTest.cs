@@ -93,6 +93,28 @@ public sealed class SoloistTest
         await Assert.That(wild.Select(x => string.Join(",", x.CellSizes)).Distinct().Count()).IsGreaterThan(10);
     }
 
+    /// <summary>The chances of a soloist's unconventional traits, the songs' own: none at the plain end.</summary>
+    [Test]
+    public async Task ASoloistsUnconventionalTrait_IsNeverAtThePlainEnd()
+    {
+        foreach (var (name, chance) in new[]
+                 {
+                     ("space", Soloist.SpaceChances), ("riffs", Soloist.RiffChances), ("approaches", Soloist.ApproachChance), ("octaves", Soloist.OctaveChance),
+                     ("planes", Soloist.PlaneChance), ("inversion", Soloist.MotifInversionChance), ("jumps", Soloist.JumpChances)
+                 })
+            await Assert.That(chance.At(0)).IsEqualTo(0).Because(name);
+    }
+
+    /// <summary>A plain soloist builds steadily, never throwing a gesture's intensity anywhere; a wild one throws it, each its own chance.</summary>
+    [Test]
+    public async Task APlainSoloist_NeverThrowsItsIntensity()
+    {
+        await Assert.That(Draw(0).Select(x => x.JumpChance).Distinct()).IsEquivalentTo([0.0]);
+        var wild = Draw(1);
+        await Assert.That(wild.All(x => x.JumpChance > 0)).IsTrue();
+        await Assert.That(wild.Select(x => x.JumpChance).Distinct().Count()).IsGreaterThan(10);
+    }
+
     /// <summary>The soloists of the corpus, by fifth of the melody facet: their speeds, their cells, their grouping and how they swing.</summary>
     [Test]
     [Explicit]

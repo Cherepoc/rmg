@@ -71,9 +71,6 @@ internal static class SoloLines
     /// <summary>How much a quote of the melody weighs among a solo's gestures.</summary>
     public const double QuoteWeight = 0.15;
 
-    /// <summary>A beat's places, which a solo note's draws are keyed by.</summary>
-    private const int PlacesPerBeat = 48;
-
     /// <summary>
     ///     How far apart a solo on the melody's fill strikes between the tune's notes, in beats, an 8th, as a picker's roll
     ///     keeps going, and how near a tune's note it strikes at the closest.
@@ -147,9 +144,6 @@ internal static class SoloLines
 
     /// <summary>How far the soloist's volatility moves a phrase's peak and a gesture's intensity about.</summary>
     public const double Drift = 0.4;
-
-    /// <summary>The chance a gesture's intensity is thrown anywhere, times the soloist's volatility, about 0.7 at the most.</summary>
-    public const double JumpRate = 0.5;
 
     /// <summary>The shape a phrase's intensity takes, up to its peak and down, how likely each is.</summary>
     public static ImmutableArray<Weighted<PhraseContour>> Contours { get; } =
@@ -359,9 +353,9 @@ internal static class SoloLines
         void Add(double position, int pitch, double intensity, double held = 0, bool accented = false, bool release = false, bool stacked = false, bool octave = false, bool ghosts = false, bool run = false, double lift = 0) =>
             planned.Add(new PlannedNote(position, pitch, intensity, held, accented, release, stacked, octave, ghosts, run, placing, false, lift));
 
-        // a note's place in the section, in places a beat from 1, which its draws are keyed by, so that a note added or
-        // left out before it, a pickup's or a displaced motif's, leaves them as they were
-        long PlaceOf(double position) => (long)Math.Round((position - span.Start) * PlacesPerBeat) + 1;
+        // a note's place in the section, in the map's places a beat from 1, which its draws are keyed by, so that a note added
+        // or left out before it, a pickup's or a displaced motif's, leaves them as they were
+        long PlaceOf(double position) => (long)Math.Round((position - span.Start) * SongMap.PlacesPerBeat) + 1;
         // a note's key, its melody note's and its place, which its own draws are made by
         long KeyOf(double position) => Seeds.Key(MelodyAt(position).Value.GetStateValue(CompositionStateKinds.NoteKey), PlaceOf(position));
         // a note's draw of a decision, by its key and the decision's stream
@@ -842,7 +836,7 @@ internal static class SoloLines
             var place = ((from + to) / 2 - span.Start) / span.Duration;
             var pattern = span.Meter.PatternDuration;
             var arc = span.Meter.PatternBarCount >= WaveBars && span.Duration >= 2 * pattern - 1e-9
-                ? Arc(((from + to) / 2 - span.Start) % pattern / pattern) * (WaveFloor + (1 - WaveFloor) * Arc(place))
+                ? Arc(((from + to) / 2 - span.PatternAt((from + to) / 2).Start) / pattern) * (WaveFloor + (1 - WaveFloor) * Arc(place))
                 : Arc(place);
             var peak = Math.Clamp(arc + soloist.Volatility * Drift * Generators.SplineValue()(context), 0.05, 1);
             var contour = context.Pick(Contours);
@@ -859,8 +853,9 @@ internal static class SoloLines
                 && before.End - before.Start >= lead + (before.Gesture == SoloGesture.Pause ? PickupRoom : 1) - 1e-9 && (before.Gesture == SoloGesture.Pause || before.IsRelease))
             {
                 segments[^1] = before with { End = from - lead };
-                // as fast as 16ths at most, and no faster than the soloist plays at the tempo there
-                var pace = soloist.Speeds.Where(x => x <= PickupSpeed && x * beatsASecond(from - lead) <= soloist.MaxNotesASecond + 1e-9).DefaultIfEmpty(soloist.Speeds[0]).Max();
+                // as fast as 16ths at most, and no faster than the soloist plays at the tempo there, nor keeps up for the lead
+                var pace = soloist.Speeds.Where(x => x <= PickupSpeed && x * beatsASecond(from - lead) <= soloist.MaxNotesASecond + 1e-9 && lead <= soloist.BeatsAt(x) + 1e-9)
+                    .DefaultIfEmpty(soloist.Speeds[0]).Max();
                 segments.Add(new Segment(from - lead, from, peak * Contour(contour, 0), SoloGesture.Run, pace, soloist.Shapes[0], soloist.Groups ? [..soloist.CellSizes] : [soloist.CellSizes[0]], false, phrase, false));
                 // the run it starts, which the phrase's first run goes on from, kept to the soloist's stamina with it
                 played.Clear();
@@ -880,7 +875,7 @@ internal static class SoloLines
             {
                 // the intensity there, as the contour has it, moved about, or thrown somewhere else
                 var target = peak * Contour(contour, (at - from) / (to - from));
-                var jumps = context.TestProbability(soloist.Volatility * JumpRate);
+                var jumps = context.TestProbability(soloist.JumpChance);
                 var thrown = context.GenerateDouble();
                 var drift = Generators.SplineValue()(context);
                 var level = Math.Clamp(jumps ? thrown : target + soloist.Volatility * Drift * drift, 0, 1);

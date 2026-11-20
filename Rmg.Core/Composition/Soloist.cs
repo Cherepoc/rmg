@@ -73,6 +73,7 @@ internal sealed record Soloist(
     ImmutableArray<SoloShape> Shapes,
     double PauseRate,
     double Volatility,
+    double JumpChance,
     int RegisterSteps,
     double BendLean,
     double SlideLean,
@@ -121,10 +122,10 @@ internal sealed record Soloist(
     public bool Spacious { get; init; }
 
     /// <summary>
-    ///     The chance a pitched soloist leaves space, by the melody facet, no more apt in a wild song than in a middling one;
-    ///     a genre's where it names it, the Blues' most.
+    ///     The chance a pitched soloist leaves space, by the melody facet: never at the plain end, and no more apt in a wild
+    ///     song than in a middling one; a genre's where it names it, the Blues' most.
     /// </summary>
-    public static ByConvention SpaceChances { get; } = new(0.05, 0.1, 0.1);
+    public static ByConvention SpaceChances { get; } = new(0, 0.1, 0.1);
 
     /// <summary>
     ///     Whether the soloist riffs on the band's rhythm now and then, a note or two struck on its onsets, as a funk horn or a
@@ -367,7 +368,11 @@ internal sealed record Soloist(
         (3, new ByConvention(0, 0.1, 0.25))
     ];
 
-    /// <summary>The chance a soloist anchors its figures of the scale on the chord's notes, by the melody facet, no more apt in a wild song than in a middling one.</summary>
+    /// <summary>
+    ///     The chance a soloist anchors its figures of the scale on the chord's notes rather than the scale's steps, by the
+    ///     melody facet: a choice between two plain ways, each played at every end, the chord's a little the likelier past
+    ///     the plain end and no likelier at the wild end than in the middle.
+    /// </summary>
     public static ByConvention AnchorOnChordChance { get; } = new(0.3, 0.4, 0.4);
 
     /// <summary>How many times a drawn figure turns in itself, by the melody facet: once the plainer, three times the wilder.</summary>
@@ -432,6 +437,16 @@ internal sealed record Soloist(
     /// <summary>How far and how fast its intensity swings, a plain soloist building steadily and a wild one leaping.</summary>
     public static ByConvention Volatilities { get; } = new(0.1, 0.3, 0.9);
 
+    /// <summary>
+    ///     The chance a gesture's intensity is thrown anywhere rather than following its phrase, by the melody facet: never at
+    ///     the plain end, a plain soloist building steadily, leaned by how far the soloist's volatility strays from its
+    ///     facet's (<see cref="VolatilitySpreadOdds" />).
+    /// </summary>
+    public static ByConvention JumpChances { get; } = new(0, 0.15, 0.45);
+
+    /// <summary>How far a soloist's chance of throwing its intensity strays with its volatility from its facet's, as odds, half or twice as likely at most.</summary>
+    public const double VolatilitySpreadOdds = 2;
+
     /// <summary>How wide it ranges, in scale steps, about which each draws its own.</summary>
     public static ByConvention Registers { get; } = new(8, 11, 15);
 
@@ -471,7 +486,10 @@ internal sealed record Soloist(
         var shapes = program == DrumsProgram ? Favourites(context, ShapeOptions, melody)
             : Favourites(context, PitchedShapeOptions, melody, Tilt.Of(WideSuitOdds, InstrumentTraits.IsGuitar(program) ? 1 : -1), x => x == SoloShape.Wide ? 1 : 0);
         var pauseRate = PauseRates.At(melody) * (0.5 + context.GenerateDouble());
-        var volatility = Volatilities.At(melody) * (0.5 + context.GenerateDouble());
+        var volatilityDraw = context.GenerateDouble();
+        var volatility = Volatilities.At(melody) * (0.5 + volatilityDraw);
+        // and the chance it throws a gesture's intensity, about its facet's by the same draw, spread in its odds
+        var jumpChance = Tilt.Of(VolatilitySpreadOdds, 2 * volatilityDraw - 1).Chance(JumpChances.At(melody), 1);
         var register = (int)Math.Round(Registers.At(melody)) + context.GenerateInt(-2, 3);
         var bendLean = ExpressionLean + ExpressionSpread.At(sound) * Generators.SplineValue()(context);
         var slideLean = ExpressionLean + ExpressionSpread.At(sound) * Generators.SplineValue()(context);
@@ -487,7 +505,7 @@ internal sealed record Soloist(
         var planes = context.TestProbability(PlaneChance.At(melody));
         var octaves = context.TestProbability(OctaveChance.At(melody));
         var approaches = context.TestProbability(ApproachChance.At(melody));
-        return new Soloist([..speeds.Concat(fastest).Order()], sizes, groups && sizes.Length > 1, shapes, pauseRate, volatility, register, bendLean, slideLean, MaxNotesASeconds.At(melody), bends, vibrates, stamina,
+        return new Soloist([..speeds.Concat(fastest).Order()], sizes, groups && sizes.Length > 1, shapes, pauseRate, volatility, jumpChance, register, bendLean, slideLean, MaxNotesASeconds.At(melody), bends, vibrates, stamina,
             phraseBars, OffBarChances.At(melody), BreathChances.At(melody), SoloLines.Gestures.ToImmutableDictionary(x => x.Gesture, x => x.Weight.At(melody)), BendRates.At(sound), chordRate, voices, planes, octaves, approaches, MotifInversionChance.At(melody),
             LandingChances.At(melody, genreLandings), (int)Math.Round(TopExtension * TopReaches.At(melody)), SoloLines.PhraseArc * dynamics);
     }

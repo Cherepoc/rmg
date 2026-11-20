@@ -100,14 +100,6 @@
     },
     "seeds": [
       {
-        "seed": "g",
-        "at": 55.1,
-        "from": 53.1,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
         "seed": "1B",
         "at": 34.7,
         "from": 33.2,
@@ -127,6 +119,14 @@
         "seed": "1n",
         "at": 64.4,
         "from": 63,
+        "listen": [
+          "Solo (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "1o",
+        "at": 175.9,
+        "from": 174.3,
         "listen": [
           "Solo (Lead 2 (sawtooth))"
         ]
