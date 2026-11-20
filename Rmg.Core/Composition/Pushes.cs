@@ -44,7 +44,7 @@ internal static class Pushes
         // band strikes together where it lands, a cadenza's last chord among it
         var pushes = song.Form.Map.Plays.Select(x => x.Span).Where(x => pushing[x.SectionId] && !holds.Meets(KeepsOutOf, x.Start, x.End))
             .SelectMany(span => changes.Where(x => span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
-                .Select(x => (At: x, span.Meter.BarDuration)))
+                .Select(x => (At: x, span.Meter.BarDuration, span.SectionId)))
             .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
             .ToArray();
         if (pushes.Length == 0)
@@ -57,25 +57,28 @@ internal static class Pushes
         // sound, the others as themselves, where none strikes there already; only drums keeping time, as drums that only
         // mark the form mark it where it moves
         var kicks = DrumGroups.Kick.Tracks.Where(notes.ContainsKey).ToArray();
-        var onKick = song.SectionIds.Distinct().Where(id => pushing[id]).SelectMany(id => song.SectionOf(id).Bindings.Where(x => kicks.Contains(x.Value)).Select(x => x.Key));
-        int[] withKicks = [..kicks, ..onKick.Distinct().Except(kicks).Where(notes.ContainsKey)];
         var crash = DrumGroups.GetTrackNumber(DrumDefinitions.Cymbal);
-        foreach (var group in song.DrumJob == DrumJob.Groove ? new[] { withKicks, notes.ContainsKey(crash) ? [crash] : Array.Empty<int>() } : [])
+        // a push's drums: the crash, or the kicks and the drums its own section binds to them, not another pushing section's
+        int[] GroupOf(int sectionId, bool lands) => lands
+            ? [crash]
+            : [..kicks, ..song.SectionOf(sectionId).Bindings.Where(x => kicks.Contains(x.Value)).Select(x => x.Key).Distinct().Except(kicks).Where(notes.ContainsKey)];
+        foreach (var lands in song.DrumJob == DrumJob.Groove ? notes.ContainsKey(crash) ? new[] { false, true } : [false] : [])
         {
             // the kicks where they played the bar before, the crash wherever it strikes the change, a fill's landing too, so
             // that the landing goes with the band
-            var lands = group.Contains(crash);
-            var own = pushes.Where(x => group.Any(t => lands ? notes[t].Any(n => Math.Abs(n.Position - x.At) < 1e-6) : notes[t].Any(n => n.IsWithin(x.At - x.BarDuration, x.At))))
-                .Select(x => x.At).ToArray();
-            bool On(double position) => own.Any(x => Math.Abs(x - position) < 1e-6);
-            bool Early(double position) => group.Any(t => notes[t].Any(n => Math.Abs(n.Position - (position - Pushes.Early)) < 1e-6));
-            foreach (var track in group)
+            var own = pushes.Select(x => (x.At, Group: GroupOf(x.SectionId, lands), x.BarDuration))
+                .Where(x => x.Group.Any(t => lands ? notes[t].Any(n => Math.Abs(n.Position - x.At) < 1e-6) : notes[t].Any(n => n.IsWithin(x.At - x.BarDuration, x.At))))
+                .Select(x => (x.At, x.Group))
+                .ToArray();
+            (double At, int[] Group)? On(int track, double position) => own.Where(x => Math.Abs(x.At - position) < 1e-6 && x.Group.Contains(track)).Select(x => ((double, int[])?)x).FirstOrDefault();
+            bool Early((double At, int[] Group) push) => push.Group.Any(t => notes[t].Any(n => Math.Abs(n.Position - (push.At - Pushes.Early)) < 1e-6));
+            foreach (var track in own.SelectMany(x => x.Group).Distinct())
             {
                 var timeline = notes[track];
                 var isKick = kicks.Contains(track);
                 result[track] = EventTimeline.Create(timeline.Duration, timeline
-                    .Where(note => !(On(note.Position) && Early(note.Position)))
-                    .Select(note => On(note.Position)
+                    .Where(note => !(On(track, note.Position) is { } push && Early(push)))
+                    .Select(note => On(track, note.Position) is not null
                         ? (isKick && timeline.LastOrDefault(n => n.Position < note.Position - 1e-6).Value is { } before ? note.Value with { Pitches = before.Pitches } : note.Value)
                             .ToTimelineItem(note.Position - Pushes.Early)
                         : note)
