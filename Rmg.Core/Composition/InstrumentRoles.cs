@@ -216,7 +216,8 @@ internal static class InstrumentRoles
             new(102, "Echoes (FX 7)", new ByConvention(0, 0.05, 0.4), VoiceLeadingLayers.Sustained),
             new(103, "Sci-fi (FX 8)", new ByConvention(0, 0, 0.2), VoiceLeadingLayers.Sustained)
         ],
-        VoiceLeadingLayers.Piano
+        // a pad of a genre's of no family listed, a church organ or bagpipes, holding its notes as every pad does
+        VoiceLeadingLayers.Sustained
     );
 
     /// <summary>The instruments that comp beside the chords: guitars most, a clavinet, an electric piano, an organ, a banjo.</summary>

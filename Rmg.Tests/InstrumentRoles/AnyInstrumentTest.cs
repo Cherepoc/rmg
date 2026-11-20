@@ -8,6 +8,14 @@ namespace Rmg.Tests.InstrumentRoles;
 /// <summary>Any General MIDI instrument in any role, a genre's (<see cref="InstrumentRole.Everything" />); the songs' own lists as they were.</summary>
 public sealed class AnyInstrumentTest
 {
+    /// <summary>A pad of any instrument holds its notes as a pad does, a church organ's or bagpipes', of a family the role lists none of.</summary>
+    [Test]
+    public async Task APad_OfAnyInstrument_LeadsAsAHeldSound()
+    {
+        foreach (var program in new[] { 19, 109 })
+            await Assert.That(Rmg.Core.Composition.InstrumentRoles.Pad.Everything.Single(x => x.Program == program).Leading).IsEqualTo(VoiceLeadingLayers.Sustained);
+    }
+
     [Test]
     public async Task AGenre_PlaysAnInstrumentItsPartDoesNotList_AChoirOnTheBass()
     {
