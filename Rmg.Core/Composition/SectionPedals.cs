@@ -28,11 +28,12 @@ internal static class SectionPedals
             var progression = song.SectionOf(id).Facets[Facet.Progression];
             var pedals = context.TestProbability(Chance.At(progression, song.Genre.Chance(GenreChoices.HarmonyDevices, "pedal")));
             var place = context.Pick(ByConvention.Weigh(Places, progression, song.Genre.Pool<PedalPlace>(GenreChoices.SectionPedal)));
-            StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, id, pedals ? $"{place}" : "none", pedals ? place : null);
             return pedals ? place : (PedalPlace?)null;
         });
-        // a section that loops another's lines held as its source is, its own drawn all the same
+        // a section that loops another's lines held as its source is, its own drawn all the same, and traced as it is held
         pedalling = pedalling.ToDictionary(x => x.Key, x => song.SectionOf(x.Key).LinesFrom is { } source ? pedalling[source] : x.Value);
+        foreach (var (id, place) in pedalling)
+            StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, id, place is { } held ? $"{held}" : "none", place);
         // a pedal under chords that change, none under a vamp or a home held, which it would only flatten onto one note
         var common = draft.Timeline.CommonStateTimelineMap;
         // a chord's root and its move by semitones, a planed chord's

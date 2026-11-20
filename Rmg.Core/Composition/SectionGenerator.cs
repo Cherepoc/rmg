@@ -226,7 +226,7 @@ internal sealed class SectionGenerator
         var tilt = SectionEnergy.Tilt(energy, rhythm.Coupling);
 
         var (harmony, looped) = DrawHarmony(plan, facets, energy, tilt);
-        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _) = harmony;
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _) = harmony;
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
         var feelChange = Feels.DrawChange(Stream(sectionId, SectionStream.Feel), Feels.Of(songStateMap), Feels.SectionChange, facets[Facet.Feel], _genre, GenreChoices.Feel);
@@ -403,7 +403,6 @@ internal sealed class SectionGenerator
         var home = Progressions.GenerateHome(Stream(sectionId, SectionStream.Home), scale, plan.Role, _genre, facets[Facet.Progression]);
         if (plan.HasTonicHome)
             home = 0;
-        StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
         // how often its chords change, from a sequence of its own, faster the more energy it has
         var harmonicRhythm = HarmonicRhythm.Draw(Stream(sectionId, SectionStream.HarmonicRhythm), tilt, meter, facets[Facet.Progression], _genre);
         // a phrase of four and two its first four bars' chords and its last two's again
@@ -428,7 +427,7 @@ internal sealed class SectionGenerator
         if (turnaround)
             progression = Progressions.TurnAround(progression, harmonicRhythm.Changes.Count(x => x >= meter.PatternDuration - meter.BarDuration - 1e-9));
         // whether it turns, and whether that changes a chord, as a last bar on V already plays no turnaround
-        StateTrace.RecordSection(TracePoints.Turnaround, SectionTrace, sectionId, $"{turnaround}", (Turns: turnaround, Changes: !progression.SequenceEqual(untouched)));
+        var turns = (Turns: turnaround, Changes: !progression.SequenceEqual(untouched));
         // the cadence raising the seventh for a major chord on the fifth, where the scale allows it, by the progression
         // facet, from a sequence of its own
         // a named progression's major fifth raised wherever it plays, every time, though a turnaround moves its last chord
@@ -464,7 +463,6 @@ internal sealed class SectionGenerator
         // a section vamping on its home, a genre's, from a sequence of its own, as planing does without its moves, the
         // cadence's raise with it, the progression's other draws made all the same
         var vamps = Stream(sectionId, SectionStream.Vamp).TestProbability(Vamp.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Vamp, "sections")));
-        StateTrace.RecordSection(TracePoints.Vamp, SectionTrace, sectionId, $"{vamps}", vamps);
         if (vamps)
             // the changes as drawn, without the passing chords', which a vamp on one chord has none of
             (harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep) = (drawnRhythm, [..Enumerable.Repeat(0, drawnRhythm.Count)],
@@ -484,7 +482,6 @@ internal sealed class SectionGenerator
         // its chords' scales replaced, the cadence's raise with them
         if (planes)
             (progression, chordScales, shifts, raisable, raisedStep) = ([..progression.Select(_ => 0)], inModes ? modes : [..chordScales.Select(_ => ChordScale.Section)], planed, null, null);
-        StateTrace.RecordSection(TracePoints.Planing, SectionTrace, sectionId, planes ? string.Join(" ", planed) : "none", planes ? planed : null);
         // a section of a loop plays the first section's harmony where its meter is the first's, its own drawn all the same
         // so that its other draws stay, a genre's, from a sequence of its own (GenreChoices.Loop)
         var loops = Stream(sectionId, SectionStream.Loop).TestProbability(Loop.At(facets[Facet.Form], _genre.Chance(GenreChoices.Loop, "sections")));
@@ -493,14 +490,19 @@ internal sealed class SectionGenerator
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
                  && plan.Role == SectionRole.Verse && _loopSource is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
-        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null);
+        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home
         var looped = !plan.KeepsSongScale && loops && Source.Meter.Equals(meter) && (!plan.HasTonicHome || Source.Harmony.Home == 0);
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
         if (looped)
             harmony = Source.Harmony;
-        (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, _, _) = harmony;
+        // traced as it plays, a loop's its source's
+        (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps) = harmony;
+        StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
+        StateTrace.RecordSection(TracePoints.Turnaround, SectionTrace, sectionId, $"{turns.Turns}", turns);
+        StateTrace.RecordSection(TracePoints.Vamp, SectionTrace, sectionId, $"{vamps}", vamps);
+        StateTrace.RecordSection(TracePoints.Planing, SectionTrace, sectionId, planes ? string.Join(" ", shifts) : "none", planes ? shifts : null);
         StateTrace.RecordSection(TracePoints.SectionScale, SectionTrace, sectionId, scale.Name, scale);
         StateTrace.RecordSection(TracePoints.HarmonicRhythm, SectionTrace, sectionId, $"{harmonicRhythm.Span}", harmonicRhythm);
         StateTrace.RecordSection(TracePoints.Progression, SectionTrace, sectionId, string.Join(" ", progression), progression);
@@ -999,7 +1001,9 @@ internal sealed record SectionHarmony(
     int? Raisable,
     int? Raised,
     bool Planes,
-    string? Named
+    string? Named,
+    (bool Turns, bool Changes) Turnaround,
+    bool Vamps
 );
 
 /// <summary>A section's place in the song's form, which some of its draws keep to.</summary>
