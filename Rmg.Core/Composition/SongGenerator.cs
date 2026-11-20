@@ -88,9 +88,11 @@ public static class SongGenerator
         var room = genre.Pool<int>(GenreChoices.Room, GenreChoices.RoomNameOf) is { } rooms
             ? Stream(SongStream.Room).Pick(ByConvention.Weigh(GenreChoices.Rooms.Select(x => (x.Macro, default(ByConvention))), songUnconventionality[Facet.Sound], rooms))
             : (int?)null;
-        // and the effect it plays one part through, if any, from a stream of its own
+        // and the effect it plays one part through, if any, from a stream of its own, on a part every instrument of which, its
+        // own and those its notes switch to, suits it, a riser on its track another track's sound
         var insertion = Insertions.Draw(Stream(SongStream.Insertion), songUnconventionality[Facet.Sound], genre,
-            tracks.Definitions.Values.OfType<PitchInstrumentTrack>().Where(x => !song.Absent.Contains(x.Role)).Select(x => (x.Role, x.InstrumentCode)));
+            tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !song.Absent.Contains(x.Value.Role)).Select(x => (x.Key, Part: (PitchInstrumentTrack)x.Value))
+                .Select(x => (x.Part.Role, (IEnumerable<int>)[x.Part.InstrumentCode, ..notes.GetValueOrDefault(x.Key)?.Where(n => !Risers.IsRiser(n.Value.State)).Select(n => InstrumentsOverTime.ProgramOf(n.Value.State, x.Part.InstrumentCode)) ?? []])));
 
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,

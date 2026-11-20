@@ -61,6 +61,33 @@ public sealed class InsertionTest
             await Assert.That(GsMessages(TestCorpus.Get(seed, middling).Rendered).Where(x => x is [0x40, 0x03, 0x00, ..] or [0x40, _, 0x22, ..])).IsEmpty();
     }
 
+    /// <summary>
+    ///     A song's effect is on its part's channel all through, so that every instrument the part plays suits it, a calm
+    ///     section's acoustic guitar or a switch's too: Funk rock's and Rock's wahs, which a quieter section's guitars meet.
+    /// </summary>
+    [Test]
+    [Arguments("funkRock")]
+    [Arguments("rock")]
+    public async Task AnInsertion_SuitsEveryInstrumentItsPartPlays(string genre)
+    {
+        var played = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
+        {
+            if (song.Song.Draws!.Insertion is not { } insertion)
+                continue;
+            played++;
+            foreach (var (track, definition) in song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack && x.Value.Role == insertion.Part))
+            foreach (var note in song.Song.Notes!.GetValueOrDefault(track)?.Where(x => !Risers.IsRiser(x.Value.State)) ?? [])
+            {
+                var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)definition).InstrumentCode);
+                await Assert.That(Insertions.Suits(insertion.Kind, insertion.Part, program)).IsTrue().Because($"seed {song.Seed} at {note.Position}, program {program}");
+            }
+        }
+
+        Console.WriteLine($"{genre}: an insertion in {played} of 128 songs");
+        await Assert.That(played).IsGreaterThan(8);
+    }
+
     [Test]
     [Explicit]
     public async Task Report()

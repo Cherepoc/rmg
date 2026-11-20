@@ -57,12 +57,15 @@ internal static class Insertions
         _ => false
     };
 
-    /// <summary>The song's insertion effect and its part, none where it draws none or no part it plays suits it.</summary>
-    /// <param name="parts">The parts the song plays and their instruments.</param>
-    public static Insertion? Draw(IGenerationContext context, double sound, Genre genre, IEnumerable<(TrackRole Role, int Program)> parts)
+    /// <summary>
+    ///     The song's insertion effect and its part, none where it draws none or no part it plays suits it on every
+    ///     instrument it plays, as the effect is on its channel for the whole song, a calm section's acoustic guitar too.
+    /// </summary>
+    /// <param name="parts">The parts the song plays and every instrument each plays.</param>
+    public static Insertion? Draw(IGenerationContext context, double sound, Genre genre, IEnumerable<(TrackRole Role, IEnumerable<int> Programs)> parts)
     {
         var kind = context.Pick(ByConvention.Weigh(Kinds, sound, genre.Pool<InsertionKind>(GenreChoices.Insertion)));
-        ImmutableArray<Weighted<TrackRole>> suited = [..parts.Where(x => Suits(kind, x.Role, x.Program)).Select(x => new Weighted<TrackRole>(1, x.Role))];
+        ImmutableArray<Weighted<TrackRole>> suited = [..parts.Where(x => x.Programs.All(program => Suits(kind, x.Role, program))).Select(x => new Weighted<TrackRole>(1, x.Role))];
         return suited.IsEmpty ? null : new Insertion(kind, context.Pick(suited));
     }
 }
