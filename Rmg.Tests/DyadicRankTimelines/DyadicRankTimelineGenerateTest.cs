@@ -4,6 +4,25 @@ namespace Rmg.Tests.DyadicRankTimelines;
 
 public sealed class DyadicRankTimelineGenerateTest
 {
+    /// <summary>
+    ///     Cycles restarting within the duration, cut off before each restart, never put two slots at one place: a slot a
+    ///     hair under a restart, which the grid snaps onto it, left to the next cycle's first.
+    /// </summary>
+    [Test]
+    [Arguments(14.0, 2 / 3.0, 7.0)]
+    [Arguments(10.0, 2 / 3.0, 5.0)]
+    [Arguments(5.0, 1 / 3.0, 2.5)]
+    [Arguments(7.0, 1 / 3.0, 3.5)]
+    [Arguments(6.0, 4 / 7.0, 3.0)]
+    [Arguments(12.0, 4 / 7.0, 6.0)]
+    public async Task CyclesRestarting_PutNoTwoSlotsAtOnePlace(double duration, double period, double restart)
+    {
+        var positions = DyadicRankTimeline.GenerateSlots(duration, 0, period, 1, restart, 2).Select(x => x.Position).ToArray();
+
+        await Assert.That(positions.Distinct().Count()).IsEqualTo(positions.Length);
+        await Assert.That(positions).Contains(restart);
+    }
+
     [Test]
     public async Task MaxAllowedRank_ResultsIn_Timeline()
     {

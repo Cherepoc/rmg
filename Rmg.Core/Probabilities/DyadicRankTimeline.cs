@@ -97,8 +97,11 @@ public sealed class DyadicRankTimeline
                 .Stretch(length)
                 .PhaseShift(phase * length)
                 .Shift(start);
+            // cut where the cycle is, as the grid has it, so that a slot a hair under its end, which snaps onto it, is the
+            // next cycle's first, not a second slot there
+            var cut = TimelineGrid.Snap(end);
             for (var slot = 0; slot < shifted.Count; slot++)
-                if (shifted[slot].Position < end)
+                if (TimelineGrid.Snap(shifted[slot].Position) < cut)
                     slots.Add(new DyadicRankSlot(shifted[slot].Position, shifted[slot].Value, cycle, slot));
         }
 
