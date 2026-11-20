@@ -2866,7 +2866,7 @@
       "tempo": { "from": [65, 65, 60], "to": [135, 135, 150] },
       "meter": { "4/4": 100, "6/8": [20, 25, 25], "3/4": [0, 0, 10], "12/8": [20, 25, 25] },
       "feelChances": { "swing": [40, 50, 50], "halfTime": [0, 8, 8], "doubleTime": [0, 2, 2] },
-      "feelValues": { "swing": 60 },
+      "feelValues": { "swing": 60, "sixteenths": 0 },
       "scale": { "major": 100, "dorian": 60, "mixolydian": 50, "naturalMinor": 40 },
       "chordShape": { "seventh": 100, "ninth": [30, 70, 100], "sixNine": 40, "sixth": 30, "sevenSus4": 40, "eleventh": [10, 20, 30], "thirteenth": [10, 20, 40], "triad": [100, 60, 30] },
       "chordScales": { "applied": [50, 60, 60], "borrowed": [20, 30, 30], "own": 0, "mediant": [0, 10, 15] },
