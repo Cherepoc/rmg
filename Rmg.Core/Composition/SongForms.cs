@@ -201,9 +201,9 @@ internal static class SongForms
     /// <summary>
     ///     The chance a song of a cycle of three passes or more plays its last pass as its head, the tune sung, none of its
     ///     sections soloed, as a jazz band plays the head out after the solos, by its form facet: a convention, every time at
-    ///     the plain end, now and then not in the wildest songs.
+    ///     the plain end and never at the wild.
     /// </summary>
-    public static ByConvention HeadOutChance { get; } = new(1, 0.9, 0.5);
+    public static ByConvention HeadOutChance { get; } = new(1, 0.9, 0);
 
     /// <summary>The chance a song takes one of the forms, by its form facet: the plainest always, the wildest never.</summary>
     public static ByConvention FormsChance { get; } = RhythmicUnconventionality.Ends(FormChance, -1);

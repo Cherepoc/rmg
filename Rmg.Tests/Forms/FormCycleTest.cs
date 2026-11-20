@@ -72,6 +72,14 @@ public sealed class FormCycleTest
         await Assert.That(heads).IsGreaterThan(20);
     }
 
+    /// <summary>A rule: the head out is a convention, which the wildest song never plays (<see cref="SongForms.HeadOutChance" />).</summary>
+    [Test]
+    public async Task AWildSong_NeverPlaysItsHeadOut()
+    {
+        foreach (var song in Songs(Cycling, 1))
+            await Assert.That(song.Trace.Single(x => x.Point == TracePoints.HeadOut).Value is true).IsFalse().Because($"seed {song.Seed}");
+    }
+
     /// <summary>
     ///     Jazz now and with its AABA a cycle, at the plain end and as drawn: the songs with a bridge, in a free form, and
     ///     within Jazz's range of lengths, the passes a cycle plays, the sections after the first soloed, and the songs whose
@@ -80,13 +88,13 @@ public sealed class FormCycleTest
     /// <summary>
     ///     A rule: a song playing its head out solos none of its form's last pass nor an appearance it adds after it, a last
     ///     repeat's or a fade's, which replay the head, where a fading or repeating cycle had slid the head past its first A,
-    ///     which it then soloed; Jazz's songs as drawn and at the wild end, where they fade and repeat.
+    ///     which it then soloed; Jazz's songs as drawn and near the wild end, where they fade and repeat, and the wildest play no head out.
     /// </summary>
     [Test]
     public async Task ASongPlayingItsHeadOut_SolosNoneOfItsLastPass_NorWhatItAddsAfter()
     {
         var (heads, added) = (0, 0);
-        foreach (var song in new double?[] { null, 1 }.SelectMany(@base => TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Cycling, Base: @base)))))
+        foreach (var song in new double?[] { null, 0.9 }.SelectMany(@base => TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Cycling, Base: @base)))))
         {
             if (song.Trace.Single(x => x.Point == TracePoints.HeadOut).Value is not true)
                 continue;
