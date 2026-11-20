@@ -477,4 +477,39 @@ public sealed class FiguresTest
         Console.WriteLine($"Techno: {figured} sections whose bass plays a figure, {doubled} whose bass doubles the riff");
         await Assert.That(figured).IsGreaterThan(30);
     }
+
+    /// <summary>
+    ///     A calibration: in a song with no riff, a kick with the riff strikes with the bass standing in for it as the bass's own
+    ///     figure plays it, not the bass's rhythm from before its figure (Rock with no riff, its bass on the tumbao).
+    /// </summary>
+    [Test]
+    public async Task AKickWithTheRiff_InASongWithNone_StrikesWithTheBasssFigure()
+    {
+        var preset = GenrePresets.Genre("rock");
+        var genre = preset with
+        {
+            Choices = preset.Choices
+                .SetItem("parts", preset.Choices["parts"].SetItem("riff", new(0, 0, 0)))
+                .SetItem(GenreChoices.Figures[FigurePlayer.Ground].Name, ImmutableDictionary<string, ByConvention>.Empty.Add("withRiff", new(1, 1, 1)))
+                .SetItem(GenreChoices.Figures[FigurePlayer.Bass].Name, ImmutableDictionary<string, ByConvention>.Empty.Add("tumbao", new(1, 1, 1)))
+        };
+        var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
+        var (hits, on) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var onsets = song.Song.TrackEventStateTimelineMap.TrackTimelineMap[song.Track(TrackRole.Bass)].EventTimeline.Select(x => x.Position).ToArray();
+            var sections = Playing(song, FigurePlayer.Ground, "withRiff").Intersect(Playing(song, FigurePlayer.Bass, "tumbao"));
+            foreach (var (span, bar, position) in Hits(song, kicks, sections, window: true))
+            {
+                if (!onsets.Any(x => x >= bar - 1e-9 && x < bar + span.Meter.BarDuration - 1e-9))
+                    continue;
+                hits++;
+                on += onsets.Any(x => Math.Abs(x - position) < 0.13) ? 1 : 0;
+            }
+        }
+
+        Console.WriteLine($"of {hits} hits of a kick with the bass's tumbao, {on / (double)Math.Max(1, hits):P1} on the bass's notes");
+        await Assert.That(hits).IsGreaterThan(50);
+        await Assert.That(on / (double)hits).IsGreaterThan(0.8);
+    }
 }

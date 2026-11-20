@@ -114,9 +114,12 @@ internal static class Figures
     /// <summary>What a drum's figure keeps out of: a drop's build roll, which the form wrote into its bars, and a part the form stops.</summary>
     internal const Hold KeepsOutOf = Hold.Build | Hold.Cut;
 
-    /// <summary>The players in the turns they play their figures in, each turn after what it follows.</summary>
+    /// <summary>
+    ///     The players in the turns they play their figures in, each turn after what it follows; the last the kick's with the
+    ///     riff where the bass stands in for it and plays a figure of its own, which the kick then strikes with.
+    /// </summary>
     // the snare's comping a turn after its backbeat's, the two its tracks, so that neither's edit takes the other's place
-    private static readonly FigurePlayer[][] Turns = [[FigurePlayer.Riff, FigurePlayer.Backbeat, FigurePlayer.Time, FigurePlayer.Claves], [FigurePlayer.Ground, FigurePlayer.Chords, FigurePlayer.Comp], [FigurePlayer.Bass]];
+    private static readonly FigurePlayer[][] Turns = [[FigurePlayer.Riff, FigurePlayer.Backbeat, FigurePlayer.Time, FigurePlayer.Claves], [FigurePlayer.Ground, FigurePlayer.Chords, FigurePlayer.Comp], [FigurePlayer.Bass], [FigurePlayer.Ground]];
 
     /// <summary>The part a player is, the drums' for the drums' players.</summary>
     public static TrackRole RoleOf(FigurePlayer player) => player switch
@@ -325,12 +328,18 @@ internal static class Figures
             _ => tracks[player]
         };
 
+        // a figure that follows the riff where the bass stands in for it and plays a figure of its own there, not one around
+        // the kick, which it then follows as that figure plays it, in the last turn
+        bool AfterBass(Figure figure, SectionSpan span) => figure.Follows == FigurePlayer.Riff && tracks[FigurePlayer.Riff].Length == 0
+                                                          && drawn[span.SectionId][FigurePlayer.Bass] is { Follows: null, AnswersKick: false };
+
         // the parts the form stops, a stop ending's silence, which no figure strikes into
         var holds = draft.Holds(song);
         // the players in turn by what they follow: the kick with the riff as its figure plays it, the bass around the kick
         // as its figure plays it
         foreach (var turn in Turns)
         {
+            var late = turn == Turns[^1];
             var timelines = draft.Timeline.TrackTimelineMap;
             var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
             foreach (var player in turn)
@@ -341,7 +350,7 @@ internal static class Figures
                     // the sections as the song plays them, an intro's window and a hook intro as their sources
                     foreach (var span in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span))
                     {
-                        if (drawn[span.SectionId][player] is not { } figure)
+                        if (drawn[span.SectionId][player] is not { } figure || AfterBass(figure, span) != late)
                             continue;
                         // the snare comping only where it colours the groove, never where it leads the backbeat
                         if (player == FigurePlayer.Comp && song.SectionOf(span.SectionId).DrumRoles.GetValueOrDefault(track) != DrumRole.Colour)
