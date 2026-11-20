@@ -372,7 +372,6 @@ internal sealed class FillGenerator
     }
 
     /// <summary>What was decided at a line, recorded in the last bar before it, where its fill is.</summary>
-    /// <param name="line">Where the line is, from the start of the song's first section.</param>
     private void RecordDecision(
         int sectionId,
         int bar,

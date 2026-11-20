@@ -24,7 +24,6 @@ public sealed class SungMelodyReportTest
         var (legato, legatoCount, offEighth, onDownbeat, runBeats) = (0.0, 0, 0, 0, 0.0);
         var notesPerRun = new List<int>();
         var leapSizes = new int[25];
-        var together = 0;
         var gaps = new int[4];
         var (lastEnds, lastCount, innerEnds, innerCount, halfRests, halfCount) = (0, 0, 0, 0, 0, 0);
         var durations = new List<double>();
@@ -72,7 +71,6 @@ public sealed class SungMelodyReportTest
                     if (ioi > 1e-6 && ioi <= 2)
                         (legato, legatoCount) = (legato + Math.Min(1, n[i].Value.Duration / ioi), legatoCount + 1);
                     var interval = Math.Abs(n[i + 1].Value.Offset - n[i].Value.Offset);
-                    together += ioi < 1e-6 ? 1 : 0;
                     if (!endsRun && interval > 9) leapSizes[Math.Min(24, interval)]++;
                     if (!endsRun)
                     {
@@ -109,7 +107,7 @@ public sealed class SungMelodyReportTest
                           $"4ths-6ths {fourthsToSixths / (double)intervals:P0}, over a 6th {leaps / (double)intervals:P0}");
         report.AppendLine($"legato (duration over the gap to the next) {legato / legatoCount:P0}; off the 8ths {offEighth / (double)notes:P0}; " +
                           $"durations: median {durations[durations.Count / 2]:0.00}, 90th {durations[durations.Count * 9 / 10]:0.00} beats");
-        report.AppendLine($"onsets together {together}; leaps over a 6th by size: {string.Join(", ", leapSizes.Select((c, i) => (c, i)).Where(x => x.c > 0).Select(x => $"{x.i}:{x.c}"))}");
+        report.AppendLine($"leaps over a 6th by size: {string.Join(", ", leapSizes.Select((c, i) => (c, i)).Where(x => x.c > 0).Select(x => $"{x.i}:{x.c}"))}");
         report.AppendLine($"a rest in a phrase's last bar: the pattern's last phrase {lastEnds / (double)lastCount:P0} of {lastCount}, a phrase within it {innerEnds / (double)Math.Max(1, innerCount):P0} of {innerCount}; at half a phrase {halfRests / (double)Math.Max(1, halfCount):P0} of {halfCount}");
         report.AppendLine($"onsets apart, as written: a 16th or less {gaps[0] / (double)gaps.Sum():P0}, a triplet's 8th {gaps[1] / (double)gaps.Sum():P0}, an 8th {gaps[2] / (double)gaps.Sum():P0}, longer {gaps[3] / (double)gaps.Sum():P0}");
         Console.WriteLine(report);

@@ -9,7 +9,13 @@ public readonly struct ProbabilityThreshold<T>
 
     public ProbabilityThreshold(double threshold, T value)
     {
-        ProbabilityThreshold.ValidateProbabilityThreshold(threshold);
+        // from 0, a first option weighing nothing, up to 1
+        if (threshold is < 0 or > 1)
+            throw new ArgumentOutOfRangeException(
+                nameof(threshold),
+                threshold,
+                "Value must be greater than or equal to 0 and lesser or equal to 1."
+            );
 
         Threshold = threshold;
         Value = value;
@@ -18,17 +24,6 @@ public readonly struct ProbabilityThreshold<T>
 
 public static class ProbabilityThreshold
 {
-    /// <summary>A threshold from 0, a first option weighing nothing, up to 1.</summary>
-    public static void ValidateProbabilityThreshold(double value)
-    {
-        if (value is < 0 or > 1)
-            throw new ArgumentOutOfRangeException(
-                nameof(value),
-                value,
-                "Value must be greater than or equal to 0 and lesser or equal to 1."
-            );
-    }
-
     /// <summary>
     ///     A probability to look up, as a random double gives it: from 0, which it can give, up to 1. Unlike a
     ///     threshold it can be 0, which falls to the first threshold.

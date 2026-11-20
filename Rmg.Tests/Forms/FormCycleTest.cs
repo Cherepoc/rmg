@@ -10,7 +10,7 @@ public sealed class FormCycleTest
     /// <summary>Jazz, its AABA a cycle, as heard 6-0 against its AABA once and twice on 26 October 2026.</summary>
     private static readonly Genre Cycling = GenrePresets.Genre("jazz");
 
-    /// <summary>Jazz with its AABA played once, its other forms as they are, as it played before the cycle but for its twice through, which the cycle folded in.</summary>
+    /// <summary>Jazz with its AABA played once, its other forms (the free v+ among them) left out, as it played before the cycle but for its twice through, which the cycle folded in.</summary>
     private static readonly Genre Before = GenrePresets.With("jazz", GenreChoices.Form, ("vvbv", 1), ("vcvcbc", 0.1));
 
     private static CorpusSong[] Songs(Genre genre, double? @base) =>
@@ -81,11 +81,6 @@ public sealed class FormCycleTest
     }
 
     /// <summary>
-    ///     Jazz now and with its AABA a cycle, at the plain end and as drawn: the songs with a bridge, in a free form, and
-    ///     within Jazz's range of lengths, the passes a cycle plays, the sections after the first soloed, and the songs whose
-    ///     last pass of the form is sung, the head played out, rather than soloed.
-    /// </summary>
-    /// <summary>
     ///     A rule: a song playing its head out solos none of its form's last pass nor an appearance it adds after it, a last
     ///     repeat's or a fade's, which replay the head, where a fading or repeating cycle had slid the head past its first A,
     ///     which it then soloed; Jazz's songs as drawn and near the wild end, where they fade and repeat, and the wildest play no head out.
@@ -111,6 +106,11 @@ public sealed class FormCycleTest
         await Assert.That(added).IsGreaterThan(3);
     }
 
+    /// <summary>
+    ///     Jazz now and with its AABA a cycle, at the plain end and as drawn: the songs with a bridge, in a free form, and
+    ///     within Jazz's range of lengths, the passes a cycle plays, the sections after the first soloed, and the songs whose
+    ///     last pass of the form is sung, the head played out, rather than soloed.
+    /// </summary>
     [Test]
     [Explicit]
     public async Task Report()

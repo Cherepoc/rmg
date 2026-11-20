@@ -24,18 +24,18 @@ internal static class ArpeggioSlots
         int ChordOf(double position) => changes.Count(x => x <= position + 1e-9);
         // the sections where they play as themselves, whose chords decide a figure's slots, which every note of the figure
         // then takes, an intro's window's, a hook intro's and the ending's as their sources'
-        var own = song.Form.Map.Plays.Where(x => x.IsOwn && !x.IsEnding).Select(x => x.Span).DistinctBy(x => x.SectionId).ToArray();
+        var own = song.Form.Map.FirstPlays.ToArray();
         var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
         foreach (var (track, _) in song.Playing.Where(x => x.Value.PlaysChords() && draft.Timeline.TrackTimelineMap.ContainsKey(x.Key)))
         {
             // the notes as they read their state, their own over the track's, its section's arpeggio among it, and each one's
             // pattern by its place
             var notes = Realizer.GetNoteStates(draft.Timeline.TrackTimelineMap[track], song.Tracks.Definitions[track], draft.Timeline.CommonStateTimelineMap).ToArray();
-            var patterns = notes.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => PatternOf(x.First().Value));
+            var patterns = notes.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => Arpeggios.PatternOf(x.First().Value));
             // each figure's chords over every section the part plays it in as itself, the notes each breaks into as its first
             // broken note's
-            var slots = notes.Where(x => own.Any(span => Span.Within(x.Position, span.Start, span.End)) && Arpeggios.Slotted(PatternOf(x.Value)))
-                .GroupBy(x => PatternOf(x.Value)).ToDictionary(x => x.Key, figure =>
+            var slots = notes.Where(x => own.Any(span => span.IsWithin(x.Position)) && Arpeggios.Slotted(Arpeggios.PatternOf(x.Value)))
+                .GroupBy(x => Arpeggios.PatternOf(x.Value)).ToDictionary(x => x.Key, figure =>
                 {
                     var sizes = figure.GroupBy(x => ChordOf(x.Position)).Select(x => Arpeggios.NotesOf(x.First().Value)).ToArray();
                     var commonest = sizes.GroupBy(x => x).OrderByDescending(x => x.Count()).ThenByDescending(x => x.Key).First().Key;
@@ -44,7 +44,7 @@ internal static class ArpeggioSlots
             if (slots.Count == 0)
                 continue;
             foreach (var span in own)
-                if (notes.Where(x => Span.Within(x.Position, span.Start, span.End)).Select(x => PatternOf(x.Value)).FirstOrDefault(slots.ContainsKey) is var pattern && slots.ContainsKey(pattern))
+                if (notes.Where(x => span.IsWithin(x.Position)).Select(x => Arpeggios.PatternOf(x.Value)).FirstOrDefault(slots.ContainsKey) is var pattern && slots.ContainsKey(pattern))
                     StateTrace.RecordSection(TracePoints.ArpeggioSlots, track, span.SectionId, $"{slots[pattern]}", slots[pattern]);
 
             // the figure's slots on each of its notes, as the song decides them for its part
@@ -56,6 +56,4 @@ internal static class ArpeggioSlots
 
         return edits.Count == 0 ? draft : draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
     }
-
-    private static ArpeggioPattern PatternOf(StateMap note) => (ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value;
 }

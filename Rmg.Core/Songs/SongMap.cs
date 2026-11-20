@@ -61,6 +61,9 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     /// </summary>
     public ImmutableArray<Play> Plays => [..PlaysOf()];
 
+    /// <summary>Each section's first appearance as itself, which a stage deciding a section once by its notes reads, an intro's window and a hook intro as their sources.</summary>
+    public IEnumerable<SectionSpan> FirstPlays => Plays.Where(x => x.IsOwn).Select(x => x.Span).DistinctBy(x => x.SectionId);
+
     private IEnumerable<Play> PlaysOf()
     {
         if (Sections.IsEmpty)

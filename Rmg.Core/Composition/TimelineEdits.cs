@@ -136,7 +136,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
     /// <summary>
     ///     The notes once they are decided, as the band stops at every cut: a pitched track's last note before it held
     ///     until there, unless it ends sooner as a phrase's last note is held, and every note that would sound past it,
-    ///     such as a chord that outlasts the notes after it, ending there. A drum's hit keeps its length.
+    ///     such as a chord that outlasts the notes after it, ending there. A drum's hit is never held to the cut, only ended there where it would sound past it.
     /// </summary>
     /// <param name="roles">What every track plays, by its number.</param>
     public ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> CutNotes(

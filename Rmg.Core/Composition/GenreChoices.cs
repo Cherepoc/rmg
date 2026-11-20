@@ -541,7 +541,7 @@ public static class GenreChoices
     /// <summary>How wide the melody's range is, from 0, narrow as a hook's, through 50, as the songs have it, to 100, wide as a jazz tune's (<see cref="MelodyLayers.GenreRangeReach" />).</summary>
     public static GenreChoice MelodyRange { get; } = Values("melodyRange", "Melody's range", [("wide", "Wide")], Facet.Melody);
 
-    /// <summary>The chance a song's bass glides into its notes from the note before, an 808's or an acid line's (<see cref="Expression.GlideChance" />).</summary>
+    /// <summary>The chance a song's bass or its lead glides into its notes from the note before, an 808's, an acid line's or a G-funk lead's (<see cref="Expression.GlideChance" />).</summary>
     public static GenreChoice Glide { get; } = Chances("glide", "Glide", [("bass", "A gliding bass", Expression.GlideChance), ("lead", "A gliding lead", Expression.GlideChance)]);
 
     /// <summary>How long a role's section leans to, from 0, a quarter of the songs', through 50, theirs, to 100, four times (<see cref="Composition.SectionLength.LengthRoles" />).</summary>

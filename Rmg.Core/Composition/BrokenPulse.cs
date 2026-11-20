@@ -39,7 +39,7 @@ internal static class BrokenPulse
 
     /// <summary>Whether a part breaks its chord in a pattern the pulse plays: any but the whole chord and the roll, whose 8ths are its own.</summary>
     private static bool Broken(StateMap note) =>
-        (ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value is not (ArpeggioPattern.None or ArpeggioPattern.Roll);
+        Arpeggios.PatternOf(note) is not (ArpeggioPattern.None or ArpeggioPattern.Roll);
 
     /// <summary>
     ///     How long a section's chords last, as most of its time hears them: the length its chords' time is the most of, the
@@ -78,10 +78,10 @@ internal static class BrokenPulse
             var pulses = new Dictionary<int, double>();
             // and each section's rhythm where its figure runs or splits, which lays each chord's pass
             var passes = new Dictionary<int, ArpeggioRhythm>();
-            foreach (var span in plays.Where(x => x.IsOwn).Select(x => x.Span).DistinctBy(x => x.SectionId))
+            foreach (var span in song.Form.Map.FirstPlays)
             {
                 var id = span.SectionId;
-                var own = notes.Where(x => Span.Within(x.Position, span.Start, span.End)).ToArray();
+                var own = notes.Where(x => span.IsWithin(x.Position)).ToArray();
                 var broken = own.Where(x => Broken(x.Value)).ToArray();
                 var chordsFigure = role == TrackRole.Chords && draft.Figures.GetValueOrDefault(id)?.ContainsKey(FigurePlayer.Chords) == true;
                 // a section in a feel other than straight, triplets or another tuplet's, keeps its part's rhythm, though its notes
@@ -91,7 +91,7 @@ internal static class BrokenPulse
                     continue;
 
                 var chord = ChordLength(changes, span);
-                var cycle = broken.Max(x => Arpeggios.Cycle((ArpeggioPattern)x.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value, Arpeggios.SlotsOf(x.Value)));
+                var cycle = broken.Max(x => Arpeggios.Cycle(Arpeggios.PatternOf(x.Value), Arpeggios.SlotsOf(x.Value)));
                 // a pulse each of the meter's groups holds whole, no faster than a hand nor the part's shortest note
                 var perSecond = Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(span.Start));
                 var shortest = own.Max(x => x.Value.GetStateValue(CompositionStateKinds.ShortestNote));
@@ -182,7 +182,7 @@ internal static class BrokenPulse
                 if (own.FirstOrDefault(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9) is not { Value: not null } under)
                     return false;
                 var state = Heard(under)[0];
-                var notes = Arpeggios.Cycle((ArpeggioPattern)state.GetStateValue(CompositionStateKinds.Arpeggio).Value, Arpeggios.SlotsOf(state));
+                var notes = Arpeggios.Cycle(Arpeggios.PatternOf(state), Arpeggios.SlotsOf(state));
                 // its pulses since the chord came in and to its end, a chord off the pulse's grid counted from the pulse after its start
                 var (since, left) = ((int)Math.Floor((at - from) / pulse + 1e-9), (int)Math.Ceiling((to - at) / pulse - 1e-9));
                 var first = rhythm == ArpeggioRhythm.Run ? notes : (notes + 1) / 2;

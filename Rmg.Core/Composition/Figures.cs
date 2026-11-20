@@ -5,7 +5,7 @@ using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
-/// <summary>Who plays a figure: the kick, the snare, the riff, the chords, the claves, the bass, the drum keeping time or the snare comping, in the order a section draws them.</summary>
+/// <summary>Who plays a figure: the kick, the snare, the riff, the claves, the chords, the bass, the drum keeping time or the snare comping, in the order a section draws them.</summary>
 public enum FigurePlayer
 {
     Ground,

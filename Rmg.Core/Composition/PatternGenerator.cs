@@ -490,7 +490,7 @@ internal sealed class PatternGenerator
             .Add(CompositionStateKinds.Rhythm.Period.Value, rhythm.PeriodValue)
             .Add(CompositionStateKinds.Rhythm.Phase.Value, rhythm.PhaseValue)
             .Add(CompositionStateKinds.Rhythm.MaxRank, rhythm.MaxRank)
-            .Add(stateMap.GetState(CompositionStateKinds.Rhythm.RankOffset).Map(x => x.BounceInBounds(0, rhythm.MaxRank)))
+            .Add(CompositionStateKinds.Rhythm.RankOffset, rhythm.RankOffset)
             .Add(stateMap.GetState(CompositionStateKinds.Rhythm.Seed))
             .ToStateMap(_context);
     }
@@ -662,7 +662,7 @@ internal static class IncrementalGenerators
     /// <summary>
     ///     A walk of an offset from note to note along a pattern: every note moves it on by the consecutive offset
     ///     and strays from it at random by the random offset, both scaled by the multiplier at its position; a zero
-    ///     multiplier turns the offset off, which for the chord note means the whole chord plays. It remembers where
+    ///     multiplier turns the offset off, which leaves the note's sound to the layers above. It remembers where
     ///     it is, so a walk is made for one pattern and its notes in order.
     /// </summary>
     public static Func<IGenerationContext, double, ImmutableArray<double>> ToIncrementalGenerator(

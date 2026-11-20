@@ -3,6 +3,10 @@ using Rmg.Core.Probabilities;
 
 namespace Rmg.Core.Events;
 
+/// <summary>
+///     A layer's states built up: the single states and the state maps added. Whatever order they were added in, the
+///     single states are drawn and aggregated first, then the maps, in their order.
+/// </summary>
 public sealed class StateMapBuilder
 {
     private readonly string _layer;

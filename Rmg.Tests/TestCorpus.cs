@@ -163,6 +163,17 @@ internal static class TestCorpus
 
     private static CorpusSong Generate(int seed, SongOverrides overrides) => Generate(seed, SongSeed(seed), overrides);
 
+    /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
+    public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
+
+    /// <summary>The song of its own seed, named by a corpus's, with the stages named left out, traced and made afresh.</summary>
+    public static CorpusSong Skipping(int seed, ulong songSeed, SongOverrides overrides, params string[] skipped)
+    {
+        using var trace = StateTrace.Start(explains: false);
+        var song = SongGenerator.GenerateSong(songSeed, overrides, skipped.ToHashSet(), CancellationToken.None);
+        return new CorpusSong(seed, songSeed, song, [..trace.Entries]);
+    }
+
     /// <summary>The seed the song of a corpus's seed is made from, moved by the offset, for a test that makes the song itself.</summary>
     public static ulong SongSeed(int seed) => unchecked((ulong)seed + Offset);
 

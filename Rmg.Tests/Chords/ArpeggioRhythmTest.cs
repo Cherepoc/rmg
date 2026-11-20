@@ -39,12 +39,7 @@ public sealed class ArpeggioRhythmTest
     private static CorpusSong[] Ballads(int count) => TestCorpus.InParallel(Enumerable.Range(0, count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("ballad"))));
 
     /// <summary>A ballad of a corpus's seed, traced, with the stages named left out.</summary>
-    private static CorpusSong Ballad(int seed, params string[] skipped)
-    {
-        using var trace = Core.Events.StateTrace.Start(explains: false);
-        var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: GenrePresets.Genre("ballad")), skipped.ToHashSet(), CancellationToken.None);
-        return new CorpusSong(seed, TestCorpus.SongSeed(seed), song, [..trace.Entries]);
-    }
+    private static CorpusSong Ballad(int seed, params string[] skipped) => TestCorpus.Skipping(seed, new SongOverrides(Genre: GenrePresets.Genre("ballad")), skipped);
 
     /// <summary>
     ///     A rule: a run's notes begin at its chord's start, its first in the chord's first half; and a calibration: a pass

@@ -22,8 +22,6 @@ public sealed class HarmonyReportTest
 
     // a place on the unconventionality's scale, in fifths: a section's chords facet for its chords, and the song's scale
     // facet for its scales, its key change and its pentatonic melodies
-    private static int ChordsBand(HarmonicUnconventionality harmony) => Math.Clamp((int)(harmony.Chords * 5), 0, 4);
-
     private static int Band(double facet) => Math.Clamp((int)(facet * 5), 0, 4);
 
     [Test]
@@ -102,19 +100,19 @@ public sealed class HarmonyReportTest
                         var isClose = chord.IsVoicingFixed ? (bool?)null : chord.Heights.SequenceEqual(chord.Shape.Targets.Order().Select(h => h / 12));
                         return (place, chord.Shape.Unconventionality, isClose);
                     });
-                return new SectionChords(ChordsBand(sectionHarmony[section.Key]), [..played]);
+                return new SectionChords(Band(sectionHarmony[section.Key].Chords), [..played]);
             });
 
         var facets = song.Trace.Where(x => x.Point == TracePoints.SectionUnconventionality).ToDictionary(x => x.Section, x => (Unconventionality)x.Value!);
         var progressions = song.Trace.Where(x => x.Point == TracePoints.Progression)
-            .Select(x => (Math.Clamp((int)(facets[x.Section][Facet.Progression] * 5), 0, 4), (ImmutableArray<int>)x.Value!));
+            .Select(x => (Band(facets[x.Section][Facet.Progression]), (ImmutableArray<int>)x.Value!));
 
         var songFacets = song.Unconventionality;
         // the chords' bars that start afresh in a register of their own, rather than led from the chord before
         var bars = song.Song.Notes![song.Song.Track(TrackRole.Chords)]
             .Where(x => song.Map.SectionAt(x.Position) is not null)
             .GroupBy(x => Math.Round(x.Position - song.Map.BeatInBar(x.Position), 6))
-            .Select(x => (Band: ChordsBand(sectionHarmony[song.Map.SectionAt(x.First().Position)!.SectionId]), IsReset: x.First().Value.State.GetStateValue(StateKinds.ChordVoicingReset) > 0));
+            .Select(x => (Band: Band(sectionHarmony[song.Map.SectionAt(x.First().Position)!.SectionId].Chords), IsReset: x.First().Value.State.GetStateValue(StateKinds.ChordVoicingReset) > 0));
 
         var raises = song.Trace.Where(x => x.Point == TracePoints.CadenceRaise)
             .Select(x => (Section: x.Section, Value: ((int? Raisable, bool IsRaised))x.Value!))

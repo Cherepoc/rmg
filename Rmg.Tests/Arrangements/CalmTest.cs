@@ -52,7 +52,7 @@ public sealed class CalmTest
             {
                 var notes = song.Song.Notes!.GetValueOrDefault(track)?.Where(n => n.IsWithin(span.Start, end)).ToArray() ?? [];
                 var programs = notes.Select(n => InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)definition).InstrumentCode)).Distinct().ToArray();
-                if (notes.Length < 2 || !programs.Any(p => p is >= 24 and <= 31))
+                if (notes.Length < 2 || !programs.Any(InstrumentTraits.IsGuitar))
                     continue;
                 var onsets = notes.Select(n => n.Position).Distinct().Order().ToArray();
                 rows.Add((definition.Role, onsets.Length / (end - span.Start), onsets.Zip(onsets.Skip(1), (a, b) => b - a).Min()));

@@ -206,11 +206,18 @@ public sealed class GenrePresetsReportTest
 {
     private const int Count = 64;
 
+    /// <summary>Prints for none's songs and then for every preset's, over the same seeds.</summary>
+    private static void ForNoneAndEveryPreset(Action<string, IReadOnlyList<CorpusSong>> print)
+    {
+        print("none", TestCorpus.Range(Count));
+        foreach (var preset in GenrePresets.All)
+            print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+    }
+
     [Test]
     [Explicit]
     public async Task EveryPreset_AgainstNone()
     {
-        var none = TestCorpus.Range(Count);
         void Print(string name, IReadOnlyList<CorpusSong> songs)
         {
             GenreReportTest.Report(name, [..songs.Select(GenreReportTest.Measure)]);
@@ -221,9 +228,7 @@ public sealed class GenrePresetsReportTest
             GenreRhythmReportTest.Report(name, [..songs.Select(GenreRhythmReportTest.Falls)]);
         }
 
-        Print("none", none);
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -255,9 +260,7 @@ public sealed class GenrePresetsReportTest
                 : "-";
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -274,9 +277,7 @@ public sealed class GenrePresetsReportTest
             Console.WriteLine($"{name}: energy {energies.Average(x => x.Average()):0.00}, sections' spread {spread:0.00}");
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -293,9 +294,7 @@ public sealed class GenrePresetsReportTest
             Console.WriteLine($"{name}: " + string.Join(", ", forms.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(4).Select(x => $"{x.Key} {100.0 * x.Count() / forms.Length:0}%")));
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -311,9 +310,7 @@ public sealed class GenrePresetsReportTest
             Console.WriteLine($"{name}: " + string.Join(", ", roles.Select(role => $"{role} {tracks.Where(x => x.Role == role).Select(x => Math.Abs(x.Pan)).DefaultIfEmpty(0).Average():0.00}")));
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -330,9 +327,7 @@ public sealed class GenrePresetsReportTest
                               + string.Join(", ", effects.GroupBy(x => x.Strong).OrderBy(x => x.Key).Select(x => $"{x.Key} {100.0 * x.Count() / effects.Length:0}%")));
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -349,9 +344,7 @@ public sealed class GenrePresetsReportTest
                 .Select(k => $"{k} {100.0 * kinds.Count(x => x.Kind == k) / kinds.Length:0}%")));
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 
@@ -369,9 +362,7 @@ public sealed class GenrePresetsReportTest
             Console.WriteLine($"{name}: " + string.Join(", ", moves.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(4).Select(x => $"{x.Key} {100.0 * x.Count() / moves.Length:0}%")));
         }
 
-        Print("none", TestCorpus.Range(Count));
-        foreach (var preset in GenrePresets.All)
-            Print(preset.Name, TestCorpus.InParallel(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(preset)))));
+        ForNoneAndEveryPreset(Print);
         await Task.CompletedTask;
     }
 

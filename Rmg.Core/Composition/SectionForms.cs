@@ -88,8 +88,8 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
 
     /// <summary>
     ///     A section's form, from a sequence of its own, every draw made whatever the section is: calm where its energy is
-    ///     under the song's, its own where its parts have no such form or it breaks down, and else heavy where it draws its
-    ///     guitars or its strings so, which its appearances louder than the song play.
+    ///     under the song's, unless it breaks down, its own where its parts have no such form, and else, a breakdown too,
+    ///     heavy where it draws its guitars or its strings so, which its appearances louder than the song play.
     /// </summary>
     /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
     /// <param name="parts">The pitched parts the song plays, by their tracks, with their roles and programs.</param>

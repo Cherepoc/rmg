@@ -12,12 +12,7 @@ public class BrokenPulseTest
     private static readonly string[] Named = ["ballad", "pop", "lyrical", "filmPiano", "chamber", "country", "jazz", "latin", "rock"];
 
     /// <summary>A preset's song of a corpus's seed, traced, with the stages named left out.</summary>
-    private static CorpusSong Song(int seed, string genre, params string[] skipped)
-    {
-        using var trace = StateTrace.Start(explains: false);
-        var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: GenrePresets.Genre(genre)), skipped.ToHashSet(), CancellationToken.None);
-        return new CorpusSong(seed, TestCorpus.SongSeed(seed), song, [..trace.Entries]);
-    }
+    private static CorpusSong Song(int seed, string genre, params string[] skipped) => TestCorpus.Skipping(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)), skipped);
 
     /// <summary>A program's family, as the report groups them.</summary>
     private static string Family(int program) => program switch { < 8 => "piano", < 16 => "mallets", < 24 => "organ", < 32 => "guitar", >= 80 and < 104 => "synth", _ => "other" };
@@ -86,12 +81,7 @@ public class BrokenPulseTest
         var (sections, felt) = (0, 0);
         // the corpus's, Lyrical's and the song heard
         var heard = Rmg.Core.Base62.ToSeed("JhHF1774D6a")!.Value;
-        CorpusSong Heard()
-        {
-            using var trace = StateTrace.Start(explains: false);
-            var made = SongGenerator.GenerateSong(heard, new SongOverrides(Genre: GenrePresets.Genre("lyrical")), new HashSet<string>(), CancellationToken.None);
-            return new CorpusSong(-1, heard, made, [..trace.Entries]);
-        }
+        CorpusSong Heard() => TestCorpus.Skipping(-1, heard, new SongOverrides(Genre: GenrePresets.Genre("lyrical")));
 
         var songs = TestCorpus.Stream(128).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("lyrical"))))).Append(Heard());
         foreach (var song in songs)

@@ -58,8 +58,7 @@ public sealed class StopsReportTest
     {
         double Stopping(Genre genre) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
             .Count(x => x.Trace.Any(t => t.Point == TracePoints.StopTime && ((ImmutableArray<double>)t.Value!).Length > 0)) / 64.0;
-        var metal = GenrePresets.Genre("metal");
-        var (own, all) = (Stopping(metal), Stopping(metal with { Choices = metal.Choices.SetItem(GenreChoices.Stops.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("songs", new(1, 1, 1))) }));
+        var (own, all) = (Stopping(GenrePresets.Genre("metal")), Stopping(GenrePresets.With("metal", GenreChoices.Stops, ("songs", 1))));
         Console.WriteLine($"  Metal's songs in stop time: {own:P0}, {all:P0} with every song stopping");
         await Assert.That(all).IsGreaterThan(own + 0.15);
         await Assert.That(own).IsLessThan(0.5);
@@ -68,13 +67,7 @@ public sealed class StopsReportTest
     /// <summary>Metal with every song stopping and every section in stop time, its later appearances' chance the one given.</summary>
     private static Genre Stopping(double returns)
     {
-        var metal = GenrePresets.Genre("metal");
-        ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention> Chances(params (string Option, double Chance)[] options) =>
-            options.ToImmutableDictionary(x => x.Option, x => new Rmg.Core.Probabilities.ByConvention(x.Chance, x.Chance, x.Chance));
-        return metal with
-        {
-            Choices = metal.Choices.SetItem(GenreChoices.Stops.Name, Chances(("songs", 1))).SetItem(GenreChoices.StopTime.Name, Chances(("sections", 1), ("returns", returns)))
-        };
+        return GenrePresets.With("metal", (GenreChoices.Stops, [("songs", 1)]), (GenreChoices.StopTime, [("sections", 1), ("returns", returns)]));
     }
 
     /// <summary>A stop-time section whose later appearances never stop again stops in its first alone.</summary>

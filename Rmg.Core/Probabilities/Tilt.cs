@@ -28,7 +28,8 @@ public readonly record struct Tilt(double LogOdds)
 
     /// <summary>
     ///     How unlikely the low side is, the negative log of its chance, log(1 + e^LogOdds), computed so that it stays
-    ///     exact at odds however far out, where 1 minus the high chance would round to 0 or 1.
+    ///     exact at high odds, where 1 minus the high chance would round to 0 or 1; below odds of about e^-30 it rounds to 0, and the chance overflows past about e^709,
+    ///     which the callers' scales never reach.
     /// </summary>
     private double LowLogChance => LogOdds > 0 ? LogOdds + Math.Log(1 + Math.Exp(-LogOdds)) : Math.Log(1 + Math.Exp(LogOdds));
 

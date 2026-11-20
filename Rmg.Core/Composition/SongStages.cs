@@ -62,7 +62,7 @@ internal sealed record SongDraft(
         ..Stopped.Select(x => new HeldSpan(Hold.Stop, x.Start, x.End, null)),
         ..song.Solos.Keys.Select(x => song.Form.Map.Sections[x]).Select(x => new HeldSpan(Hold.Solo, x.Start, x.End, null)),
         // a cadenza's hold, the melody's solo over the band's held chord
-        ..(song.Form.Map.Ending is { Kind: EndingKind.Cadenza } ending ? [new HeldSpan(Hold.Solo, ending.Start, ending.Start + ending.Held, null)] : Array.Empty<HeldSpan>()),
+        ..(song.Form.Map.Ending is { Kind: EndingKind.Cadenza } ending ? [new HeldSpan(Hold.Solo | Hold.Cadenza, ending.Start, ending.Start + ending.Held, null)] : Array.Empty<HeldSpan>()),
         // the song's final chord, the band's last hit, a ring-out's held chord, a big ending's roll and a cadenza's hold and
         // its last chord, as long as the ending plays
         ..(FormLayers.HasFinalChord(song.Form.Map.Ending.Kind) && song.Form.Map.Ending is { Duration: > 1e-9 } last
@@ -107,7 +107,10 @@ internal enum Hold
     Polymeter = 512,
 
     /// <summary>The song's ending on a final chord, the whole of it (<see cref="FormLayers.HasFinalChord" />), which the band strikes together.</summary>
-    Final = 1024
+    Final = 1024,
+
+    /// <summary>A cadenza's hold, from the ending's start to its held chord's end, the melody running alone over the band; a solo as well (<see cref="Solo" />).</summary>
+    Cadenza = 2048
 }
 
 /// <summary>A stretch the song holds, of a kind, a part's own or the whole band's.</summary>

@@ -91,10 +91,10 @@ internal static class ExpressionRender
     {
         if (map is null)
             return at - Math.Floor(at);
-        var (_, _, beat, meter, _) = map.PlaceOf(at);
-        var last = meter.Pulses.Where(x => x <= beat + 1e-9).DefaultIfEmpty(0).Max();
-        var next = meter.Pulses.Where(x => x > beat + 1e-9).DefaultIfEmpty(meter.BarDuration).Min();
-        return (beat - last) / (next - last);
+        var place = map.PlaceOf(at);
+        var pulses = place.Meter.Pulses;
+        var next = place.Pulse + 1 < pulses.Length ? pulses[place.Pulse + 1] : place.Meter.BarDuration;
+        return place.SincePulse / (next - pulses[place.Pulse]);
     }
 
     /// <summary>Where the whole mix's closing changes, swung, and how closed it is from there, in the brightness controller's steps (<see cref="CompositionStateKinds.MixClosed" />).</summary>

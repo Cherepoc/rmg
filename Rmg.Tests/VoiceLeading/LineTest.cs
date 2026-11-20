@@ -136,7 +136,7 @@ public sealed class LineTest
         var line = new Line(MelodyLayers.Line, MinNote, MaxNote);
         var low = Place(line, C, CTones, Strong, 0, -7);
 
-        // the phrase now aims 7 above the middle, 14 above the melody: it goes up whatever the note meant
+        // the phrase now aims 7 above the middle, some 12 above the melody, 14 above where it aimed before: it goes up whatever the note meant
         var next = Place(line, C, CTones, Weak, -1, 7);
 
         await Assert.That(next).IsGreaterThan(low);

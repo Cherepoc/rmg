@@ -8,7 +8,7 @@ namespace Rmg.Core.Composition;
 /// <summary>
 ///     A section's polymeter: a cycle of a length of its own, in 16ths, that divides no bar, played again and again across
 ///     the bar lines, as a guitar and a kick run against the hi-hat and the snare, and meeting the bar
-///     again where every pattern, or every second at the wilder, starts it afresh. A cycle is a cell, or a cell
+///     again where a frame of one to eight patterns, or the whole section where it runs on, starts it afresh. A cycle is a cell, or a cell
 ///     played again and then a closing one of another length, as 7, 7 and 9 make 23; each cell plays the same motif, cut
 ///     to its length. The riff plays it, or the bass where the song has no riff, the bass with the riff now and then, and
 ///     the kick with them, the oftener the wilder, and the snare on its cells' starts against the hi-hat's pulse; each
@@ -20,8 +20,6 @@ namespace Rmg.Core.Composition;
 internal static class Polymeter
 {
     public static ByConvention Chance { get; } = new(0, 0.01, 0.5);
-
-    // the states that are a chord's shape, which a note takes from its place
 
     /// <summary>
     ///     The figure's length in 16ths, three against four, a dotted 8th's, and a dotted quarter's, the most common and the
@@ -83,7 +81,7 @@ internal static class Polymeter
     public static ByConvention GrowChance { get; } = new(0, 0.1, 0.3);
 
     /// <summary>
-    ///     How many patterns of four bars the cycle drifts over before it starts afresh on a downbeat, a power of two, and how
+    ///     How many patterns the cycle drifts over before it starts afresh on a downbeat, a power of two, and how
     ///     likely: a pattern at the plain end, and the longer drifts, 8, 16 or 32 bars, the wilder, as a band built on such
     ///     cycles lets its riff run against a steady bar until the bar line is lost and the return lands as an arrival.
     /// </summary>
@@ -189,7 +187,7 @@ internal static class Polymeter
     private static bool Drifts(int cycle, int bar) => bar % cycle != 0 && cycle % bar != 0;
 
     /// <summary>
-    ///     The song with every section's polymeter played: each part's notes of every frame, a pattern or two, its first
+    ///     The song with every section's polymeter played: each part's notes of every frame, one to eight patterns or the whole section where it runs on, its first
     ///     cell's played cell by cell from the frame's start to its end, each cut to its cell's length, its own others there
     ///     given up, in the bars it plays; the drums bound to the kick, doubling or accenting it, with it.
     /// </summary>

@@ -170,12 +170,11 @@ internal static class DrumMarks
         // none in a part the form stops, a stop ending's silence, which a swell into it rolls up to, nor in a cadenza's hold,
         // the drums out while the melody runs alone, a swell into its last chord struck on it alone
         var holds = draft.Holds(song);
-        bool InCadenza(double position) => map.Ending.Kind == EndingKind.Cadenza && Span.Within(position, map.Ending.Start, map.Ending.Start + map.Ending.Held);
         var result = notes.ToBuilder();
         foreach (var track in drums)
             result[track] = EventTimeline.Create<RealizedNote>(notes[track].Duration,
                 marks.TryGetValue(track, out var own)
-                    ? own.Where(x => !holds.At(Hold.Cut, x.Position, track) && !InCadenza(x.Position)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position)
+                    ? own.Where(x => !holds.At(Hold.Cut | Hold.Cadenza, x.Position, track)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position)
                     : []);
         StateTrace.RecordSong(TracePoints.DrumMarks, string.Join(", ", marking), marking.ToImmutableArray());
         return draft with { Notes = result.ToImmutable() };

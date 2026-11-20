@@ -101,12 +101,7 @@ public sealed class ArpeggioSlotsTest
     }
 
     /// <summary>A song of a corpus's seed, traced, in a genre, with the stages named left out.</summary>
-    private static CorpusSong Song(int seed, string genre, params string[] skipped)
-    {
-        using var trace = StateTrace.Start(explains: false);
-        var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: GenrePresets.Genre(genre)), skipped.ToHashSet(), CancellationToken.None);
-        return new CorpusSong(seed, TestCorpus.SongSeed(seed), song, [..trace.Entries]);
-    }
+    private static CorpusSong Song(int seed, string genre, params string[] skipped) => TestCorpus.Skipping(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)), skipped);
 
     /// <summary>
     ///     The sections whose broken chords break into different numbers of notes, by each chord's first 8, the same songs

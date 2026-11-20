@@ -44,7 +44,7 @@ public enum Sticking
 ///     the moving others, a gesture of the climax starting on a crash. In most solos the feet keep time, the section's
 ///     kick under the line, softer, and the kick is then none of the hands' drums. A held note is a roll swelling or
 ///     fading into the next gesture, and the release every phrase ends on a crash with the kick where it is loud, the floor
-///     tom's where not; a pause is the hands silent; a quote is the section's own groove. It builds as a drummer does, its
+///     tom's with the kick where not; a pause is the hands silent; a quote is the section's own groove. It builds as a drummer does, its
 ///     loudness by the solo's arc, its cells' first strokes accents over taps near a ghost's, flammed now and then.
 ///     It leaves its last bar to the fill into the section after, so that the band comes back in on its landing. Every
 ///     percussion drum is a player of its own, its sounds its scale: as many soloists as the pitched solos have, drawn
@@ -620,7 +620,7 @@ internal static class DrumSolos
                         }
                         case SoloGesture.Held:
                         {
-                            // a release, a loud one a crash with the kick, a quieter one the floor tom's; a player's its lowest sound
+                            // a release, a loud one a crash with the kick, a quieter one the floor tom's with the kick; a player's its lowest sound
                             var rings = player.IsKit && crash is not null && level >= CrashRelease;
                             if (rings)
                                 Strike(crash!, start, accented);

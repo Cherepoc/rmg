@@ -12,7 +12,7 @@ namespace Rmg.Core.Composition;
 ///     chord's root, moved by the interval, so that it stays in the scale over the same chords; a part plays it from its own
 ///     first note in the section to its last, and a section where either part rests is not doubled; but under a riff on a
 ///     driven guitar the bass plays every phrase of a section it plays in, the riff's where it would rest. A twin, the riff's,
-///     plays the whole line wherever it plays, in every section, a third above or a sixth below, having no notes of its
+///     plays the whole line in every section it leads, a third above or a sixth below, having no notes of its
 ///     own; or by its own part an octave apart, the melody's, the counter-melody's or the riff's, the likelier the louder
 ///     the section and a little the wilder the song, a part playing one doubling at a time. The bass with the riff is a
 ///     convention, always in the plainest songs and never in the wildest, the harmony alike at every end, and the twin's
@@ -237,7 +237,7 @@ internal static class LineDoubling
                     continue;
                 var step = context.Pick(intervals is null ? ByConvention.Weigh(steps, melody) : ByConvention.WeighFilled(leaned, melody));
                 // nor a final chord a solo runs over, a cadenza's, the melody running alone over the band's hold
-                if (holds.Meets(Hold.Final, span.Start, span.End) && holds.Meets(Hold.Solo, span.Start, span.End))
+                if (holds.Meets(Hold.Cadenza, span.Start, span.End))
                     continue;
                 var events = song.TrackTimelineMap;
                 bool Plays(int track) => events[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));

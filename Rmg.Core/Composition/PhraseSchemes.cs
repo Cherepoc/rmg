@@ -30,7 +30,8 @@ public sealed record PhraseScheme(ImmutableArray<int> Letters, ImmutableArray<bo
 
     /// <summary>
     ///     The scheme of a phrase of four played over a phrase of another length (<see cref="PhraseLengths.BarsOf" />), its
-    ///     letters counted again in the order they come, a bar varied only where its letter came before.
+    ///     letters counted again in the order they come, a bar varied only where its letter came before; a scheme is fitted before any
+    ///     letter borrows, so that none is carried over.
     /// </summary>
     public PhraseScheme Fitted(int phraseBars)
     {
@@ -39,9 +40,7 @@ public sealed record PhraseScheme(ImmutableArray<int> Letters, ImmutableArray<bo
         var bars = PhraseLengths.BarsOf(phraseBars);
         var order = bars.Select(x => Letters[x]).Distinct().ToArray();
         ImmutableArray<int> letters = [..bars.Select(x => Array.IndexOf(order, Letters[x]))];
-        // and its borrowed rhythms by the letters as counted again, where both letters are still played
-        var borrowed = Borrowed.Where(x => order.Contains(x.Key) && order.Contains(x.Value)).ToImmutableDictionary(x => Array.IndexOf(order, x.Key), x => Array.IndexOf(order, x.Value));
-        return new PhraseScheme(letters, [..bars.Select((x, i) => IsVaried[x] && letters[..i].Contains(letters[i]))]) { Borrowed = borrowed };
+        return new PhraseScheme(letters, [..bars.Select((x, i) => IsVaried[x] && letters[..i].Contains(letters[i]))]);
     }
 
     /// <summary>The scheme with every repeat played as it was first, none varied.</summary>

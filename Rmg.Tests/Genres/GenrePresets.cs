@@ -37,6 +37,21 @@ internal static class GenrePresets
         return genre with { Choices = genre.Choices.SetItem(choice.Name, options.ToImmutableDictionary(x => x.Option, x => new ByConvention(x.Chance, x.Chance, x.Chance))) };
     }
 
+    /// <summary>A preset with several of its choices set, each to the options given at their amounts at every end, the choices' others not played.</summary>
+    public static Genre With(string id, params (GenreChoice Choice, (string Option, double Chance)[] Options)[] choices)
+    {
+        var genre = Genre(id);
+        return genre with { Choices = choices.Aggregate(genre.Choices, (all, x) => all.SetItem(x.Choice.Name, x.Options.ToImmutableDictionary(o => o.Option, o => new ByConvention(o.Chance, o.Chance, o.Chance)))) };
+    }
+
+    /// <summary>A preset with an option added to one of its choices, played always at every end, the choice's own options as they are.</summary>
+    public static Genre Adding(string id, GenreChoice choice, string option)
+    {
+        var genre = Genre(id);
+        var own = genre.Choices.GetValueOrDefault(choice.Name, ImmutableDictionary<string, ByConvention>.Empty);
+        return genre with { Choices = genre.Choices.SetItem(choice.Name, own.SetItem(option, new ByConvention(1, 1, 1))) };
+    }
+
     /// <summary>A preset without one of its choices, which its songs then take at the songs' own amounts: the same songs with its device as the songs have it.</summary>
     public static Genre Without(string id, string choice)
     {

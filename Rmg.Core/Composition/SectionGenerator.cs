@@ -285,7 +285,7 @@ internal sealed class SectionGenerator
         // a heavy band's breakdown now and then, a genre's, from a sequence of its own
         // in a song that leaves its time, whose departure a breakdown in half time is; but a section looping another's lines,
         // which plays its source's riff as it is
-        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.KeepsSongScale)
+        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst)
                         && Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs
                         && !looped;
         StateTrace.RecordSection(TracePoints.Breakdown, SectionTrace, sectionId, $"{breakdown}", breakdown);
@@ -1008,12 +1008,13 @@ internal sealed record SectionHarmony(
 
 /// <summary>A section's place in the song's form, which some of its draws keep to.</summary>
 /// <param name="HasTonicHome">Whether its home is the song's tonic, as the song's last section's is, where the song ends.</param>
+/// <param name="IsFirst">Whether it is the song's first section.</param>
 /// <param name="KeepsSongScale">Whether it plays in the song's scale, as the song's first does, which sets the key.</param>
 /// <param name="Role">What it does in the song's form, which leans its length and its home.</param>
 /// <param name="Meter">The meter its bars are in.</param>
 /// <param name="Drums">Its drums, as the song drew them before its sections (<see cref="SectionGenerator.DrawDrums" />).</param>
 /// <param name="PlaysLean">How far the song's length leans how many times the section plays its pattern (<see cref="SectionLength.Draw" />).</param>
-internal sealed record SectionPlan(int Id, bool HasTonicHome, bool KeepsSongScale, SectionRole Role, Meter Meter, SectionDrums Drums, double PlaysLean);
+internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, bool KeepsSongScale, SectionRole Role, Meter Meter, SectionDrums Drums, double PlaysLean);
 
 /// <summary>A section's drums: whether it plays its percussion without the drum kit, and the kit it plays.</summary>
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>

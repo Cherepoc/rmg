@@ -8,13 +8,6 @@ namespace Rmg.Tests.Genres;
 /// <summary>Djent's riff on an open string's drone, Black metal's driven guitar acoustic or clean in its calm sections between the storms, and a heavy section's guitars driven and strings bowed.</summary>
 public sealed class DroneAndQuieterFormTest
 {
-    private static Genre With(string preset, GenreChoice choice, string option)
-    {
-        var genre = GenrePresets.Genre(preset);
-        var own = genre.Choices.GetValueOrDefault(choice.Name, ImmutableDictionary<string, ByConvention>.Empty);
-        return genre with { Choices = genre.Choices.SetItem(choice.Name, own.SetItem(option, new ByConvention(1, 1, 1))) };
-    }
-
     /// <summary>
     ///     A riff's weak notes, those off its beats, on its open string, the lowest of the key's tonic it plays, and its strong
     ///     ones' leaps over it, in semitones, in the sections given.
@@ -47,7 +40,7 @@ public sealed class DroneAndQuieterFormTest
     [Test]
     public async Task ADroningRiff_PlaysItsWeakNotesOnItsOpenString_ItsMelodyLeapingOverIt()
     {
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("djent", GenreChoices.Riff, "drone"))));
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("djent", GenreChoices.Riff, "drone"))));
         var drones = songs.Select(x => Pedal(x, x.Trace.Where(t => t.Point == TracePoints.Drone && (bool)t.Value!).Select(t => t.Section).ToHashSet())).ToArray();
         var (onPedal, weak, above, strong) = (drones.Sum(x => x.OnPedal), drones.Sum(x => x.Weak), drones.Sum(x => x.Above), drones.Sum(x => x.Strong));
         // the melody over the string as far as the guitar reaches, the restated and led notes among the rest, against the
@@ -67,7 +60,7 @@ public sealed class DroneAndQuieterFormTest
     [Test]
     public async Task ACalmSection_PlaysItsGuitarsAcousticOrClean_ItsChordsBrokenSlowly_TheDrumsSparser()
     {
-        var calm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("blackMetal", GenreChoices.LouderForms, "quieter"))));
+        var calm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("blackMetal", GenreChoices.LouderForms, "quieter"))));
         var storm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Without("blackMetal", GenreChoices.LouderForms.Name))));
         var (sections, guitarNotes, drumsCalm, drumsOwn, gapsSlow, gapsAll) = (0, 0, 0.0, 0.0, 0, 0);
         foreach (var (song, own) in calm.Zip(storm))
@@ -118,7 +111,7 @@ public sealed class DroneAndQuieterFormTest
     public async Task AHeavySection_DrivesItsCleanGuitars_ItsChordsStruck()
     {
         var (heavyNotes, cleanNotes) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("rock", GenreChoices.LouderForms, "guitars")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("rock", GenreChoices.LouderForms, "guitars")))))
         {
             var heavy = song.Trace.Single(t => t.Point == TracePoints.HeavyAppearances).Value is ImmutableArray<int> indices ? indices.ToHashSet() : [];
             var heavyIds = song.Trace.Where(t => t.Point == TracePoints.SectionForm && (SectionFormKind)t.Value! == SectionFormKind.Heavy).Select(t => t.Section).ToHashSet();
@@ -161,7 +154,7 @@ public sealed class DroneAndQuieterFormTest
     public async Task AHeavySection_BowsItsHeldStrings_InItsLouderAppearances()
     {
         var (bowed, plain, plainBowed) = (0, 0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("orchestral", GenreChoices.LouderForms, "strings")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("orchestral", GenreChoices.LouderForms, "strings")))))
         {
             var heavy = song.Trace.Single(t => t.Point == TracePoints.HeavyAppearances).Value is ImmutableArray<int> indices ? indices.ToHashSet() : [];
             var heavyIds = song.Trace.Where(t => t.Point == TracePoints.SectionForm && (SectionFormKind)t.Value! == SectionFormKind.Heavy).Select(t => t.Section).ToHashSet();

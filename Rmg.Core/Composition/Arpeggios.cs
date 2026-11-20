@@ -349,6 +349,9 @@ internal static class Arpeggios
         _ => Math.Max(2, 2 * (notes - 1))
     };
 
+    /// <summary>The arpeggio pattern a note's state plays.</summary>
+    public static ArpeggioPattern PatternOf(StateMap note) => (ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value;
+
     /// <summary>
     ///     Whether a pattern's pass is as long as its chord has notes, so that a section keeps it to slots of its own over
     ///     every chord (<see cref="ArpeggioSlots" />): every pattern but an Alberti's, the pairs', the root and fifth's and the
@@ -403,7 +406,7 @@ internal static class Arpeggios
 
     /// <summary>The notes a broken chord cycles through: its figure's slots where its pattern keeps to them (<see cref="ArpeggioSlots" />), its own notes otherwise (<see cref="NotesOf" />).</summary>
     public static int SlotsOf(StateMap note) =>
-        note.GetStateValue(CompositionStateKinds.ArpeggioSlots) is { IsSet: true } slots && Slotted((ArpeggioPattern)note.GetStateValue(CompositionStateKinds.Arpeggio).Value)
+        note.GetStateValue(CompositionStateKinds.ArpeggioSlots) is { IsSet: true } slots && Slotted(PatternOf(note))
             ? slots.Value
             : NotesOf(note);
 

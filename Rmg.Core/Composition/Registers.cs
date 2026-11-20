@@ -87,8 +87,11 @@ public static class Registers
         program / InstrumentRanges.FamilySize == part.InstrumentCode / InstrumentRanges.FamilySize ? part.StateMap.GetStateValue(CompositionStateKinds.Tuning) : 0;
 
     /// <summary>A part's own instrument's range, as the part tunes it.</summary>
-    public static (int Low, int High) RangeOf(PitchInstrumentTrack part) =>
-        (InstrumentRanges.Of(part.InstrumentCode), part.StateMap.GetStateValue(CompositionStateKinds.Tuning)) is var ((low, high), tuning) ? (low + tuning, high + tuning) : default;
+    public static (int Low, int High) RangeOf(PitchInstrumentTrack part)
+    {
+        var ((low, high), tuning) = (InstrumentRanges.Of(part.InstrumentCode), part.StateMap.GetStateValue(CompositionStateKinds.Tuning));
+        return (low + tuning, high + tuning);
+    }
 
     /// <summary>How many octaves a genre moves a part, the riff's twin as the riff: -1, 0 or 1, by its register's shift.</summary>
     public static int OctavesOf(Genre genre, TrackRole role) =>
@@ -120,10 +123,18 @@ public static class Registers
         return (melody, chords);
     }
 
-    private static double MiddleOf(PitchInstrumentTrack part) => Realizer.GetRange(part) is var (low, high) ? (low + high) / 2.0 : 0;
+    private static double MiddleOf(PitchInstrumentTrack part)
+    {
+        var (low, high) = Realizer.GetRange(part);
+        return (low + high) / 2.0;
+    }
 
-    private static double MiddleOfMelody(PitchInstrumentTrack melody) =>
-        Realizer.GetRange(melody) is var (low, high) && Line.GetSingableRange(low, high, MelodyLayers.Line.RangeWidth) is var (from, to) ? (from + to) / 2.0 : 0;
+    private static double MiddleOfMelody(PitchInstrumentTrack melody)
+    {
+        var (low, high) = Realizer.GetRange(melody);
+        var (from, to) = Line.GetSingableRange(low, high, MelodyLayers.Line.RangeWidth);
+        return (from + to) / 2.0;
+    }
 
     private static PitchInstrumentTrack Moved(PitchInstrumentTrack part, int min, int max) => min == part.MinOctaveOffset && max == part.MaxOctaveOffset
         ? part

@@ -167,12 +167,10 @@ public sealed class TextureTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 0.5))))))
         {
             var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
-            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Texture && form.Roles[x.Section] == SectionRole.PreChorus
-                                                         && !song.Solos.ContainsKey(((ValueTuple<int, TextureKind, System.Collections.Immutable.ImmutableArray<System.Collections.Immutable.ImmutableHashSet<TrackRole>>>)x.Value!).Item1)))
+            foreach (var span in song.Map.Sections.Where(x => form.Roles[x.SectionId] == SectionRole.PreChorus && !song.IsSolo(x)))
             {
                 preChoruses++;
-                await Assert.That(((ValueTuple<int, TextureKind, System.Collections.Immutable.ImmutableArray<System.Collections.Immutable.ImmutableHashSet<TrackRole>>>)entry.Value!).Item2)
-                    .IsNotIn([TextureKind.Thin, TextureKind.Alone]).Because($"seed {song.Seed}, section {entry.Section}");
+                await Assert.That(song.Texture(span).Kind).IsNotIn([TextureKind.Thin, TextureKind.Alone]).Because($"seed {song.Seed}, section {span.SectionId}");
             }
         }
 

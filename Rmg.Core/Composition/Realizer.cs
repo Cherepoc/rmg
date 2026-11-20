@@ -93,7 +93,8 @@ internal static class Realizer
     {
         var (low, high) = ((minOctave + ZeroOctaveOffset) * OctaveNoteCount + tuning, (maxOctave + ZeroOctaveOffset + 1) * OctaveNoteCount - 1 + tuning);
         var highestOctave = Registers.OctavesOf(program).High;
-        var (lowest, highest) = InstrumentRanges.Of(program) is var (l, h) ? (l + tuning, h + tuning + OctaveNoteCount * Math.Max(0, maxOctave - highestOctave)) : default;
+        var (l, h) = InstrumentRanges.Of(program);
+        var (lowest, highest) = (l + tuning, h + tuning + OctaveNoteCount * Math.Max(0, maxOctave - highestOctave));
         var (from, top) = (Math.Min(Math.Max(low, lowest), high - OctaveNoteCount + 1), Math.Min(high, highest));
         // an octave's width down from the instrument's top where it cuts the octaves short, as an oboe's line high in its
         // range keeps below its top note
@@ -255,9 +256,9 @@ internal static class Realizer
         bool CarriesOn(int i, int broken)
         {
             var state = items[i].Value.Value;
-            var pattern = (ArpeggioPattern)state.GetStateValue(CompositionStateKinds.Arpeggio).Value;
+            var pattern = Arpeggios.PatternOf(state);
             if (!Arpeggios.Runs(pattern) || state.GetStateValue(CompositionStateKinds.ArpeggioPass) != 0
-                || (ArpeggioPattern)items[i - 1].Value.Value.GetStateValue(CompositionStateKinds.Arpeggio).Value != pattern
+                || Arpeggios.PatternOf(items[i - 1].Value.Value) != pattern
                 || placeOf(items[i].Position).PatternBeat < placeOf(items[i - 1].Position).PatternBeat - 1e-9)
                 return false;
             // the part's notes under the chord, from this one to the next change
@@ -452,7 +453,7 @@ internal static class Realizer
         // a broken chord plays one of its notes, by its pattern and its place in it, for as many notes as it breaks into, the
         // colour its part lays on it among them; a rolled one whole, its colour too, which the articulations roll in 8ths
         // (Articulations.ThreeFingerRoll); another note its place as a note of one
-        var arpeggio = (ArpeggioPattern)stateMap.GetStateValue(CompositionStateKinds.Arpeggio).Value;
+        var arpeggio = Arpeggios.PatternOf(stateMap);
         var colour = open ? ChordColour.None : (ChordColour)stateMap.GetStateValue(CompositionStateKinds.Colour).Value;
         if (role.PlaysChords() && !isLine && arpeggio == ArpeggioPattern.Roll)
         {

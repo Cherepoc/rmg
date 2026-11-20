@@ -19,10 +19,9 @@ public sealed class CadenzaTest
     /// <summary>The songs of a genre, the songs' own where none is named, every one ending on a cadenza.</summary>
     private static IEnumerable<CorpusSong> SongsOf(string? preset)
     {
-        var cadenza = ImmutableDictionary<string, Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(EndingKind.Cadenza)), new(1, 1, 1));
         var genre = preset is null
             ? TestCorpus.Always(GenreChoices.Ending, GenreChoices.Name(nameof(EndingKind.Cadenza)))
-            : Tests.Genres.GenrePresets.Genre(preset) is var named ? named with { Choices = named.Choices.SetItem(GenreChoices.Ending.Name, cadenza) } : null!;
+            : Tests.Genres.GenrePresets.With(preset, GenreChoices.Ending, (GenreChoices.Name(nameof(EndingKind.Cadenza)), 1));
         return TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)));
     }
 

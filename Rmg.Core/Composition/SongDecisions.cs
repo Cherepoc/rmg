@@ -375,7 +375,7 @@ internal sealed record SongDecisions(
         }) ?? 0;
         // every section is generated once, where it first plays
         var generateSection = ((Func<int, GeneratedSection>)(id => sectionGenerator.Generate(
-                new SectionPlan(id, id == plan.TonicHomeSectionId, id == sectionIds[0], structure.Roles[id], sectionMeters[id], sectionDrums[id], playsLean))))
+                new SectionPlan(id, id == plan.TonicHomeSectionId, id == sectionIds[0], id == sectionIds[0], structure.Roles[id], sectionMeters[id], sectionDrums[id], playsLean))))
             .CacheGeneratedValues();
         // the first made first, whose harmony a section of a loop plays (SectionGenerator.Loop); every section draws from
         // sequences of its own, so the order they are made in changes none of them

@@ -97,8 +97,8 @@ internal static class HatRolls
             var rolled = timeline.ToList();
             foreach (var (from, to, rate) in rolls)
             {
-                // the drum's note where the roll starts, which every note of it plays, where it plays there, on its stroke,
-                // never an accent's or a cue's open hat
+                // the drum's first sound where the roll starts, its closed hat, which every note of it plays whatever its
+                // stroke there, never an accent's or a cue's open hat
                 var own = timeline.FirstOrDefault(x => x.IsWithin(from, to));
                 if (own.Value is null)
                     continue;

@@ -45,8 +45,7 @@ public sealed class TremoloTest
                 // as long as it sounds before the part's next note, which the hand moves to
                 await Assert.That(Math.Min(note.Value.Duration, notes.Where(x => x.Position > note.Position + 1e-9).Select(x => x.Position - note.Position).DefaultIfEmpty(double.MaxValue).Min()))
                     .IsLessThan(Articulations.TremoloStrokes * Articulations.TremoloSteps[0]).Because($"seed {song.Seed}, track {entry.Track} at {note.Position}");
-            // the strokes, each a step after the one before, no quicker than the hand but at a 16th, a fast
-            // picker's never slower than it could, a measured one's 16ths
+            // the strokes, each a step after the one before, no quicker than the hand but at an 8th, a measured one's 16ths
             // (a note's strokes among those of another struck with it apart, by their pitches)
             foreach (var (a, b) in notes.GroupBy(x => string.Join(",", x.Value.Pitches)).SelectMany(x => x.Zip(x.Skip(1)))
                          .Where(x => x.First.Value.State.GetStateValue(CompositionStateKinds.Picked) is var stroke and > 0 && x.Second.Value.State.GetStateValue(CompositionStateKinds.Picked) == stroke + 1))

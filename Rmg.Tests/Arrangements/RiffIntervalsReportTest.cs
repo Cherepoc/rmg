@@ -9,7 +9,7 @@ public sealed class RiffIntervalsReportTest
 {
     /// <summary>
     ///     A preset's riffs' intervals from one note to the next, by their lowest pitch: the share repeating, a semitone, a tone,
-    ///     a third to a fifth, a tritone, a major seventh or a minor ninth, and past an octave; and the share off the riff's
+    ///     a third to an octave but for the tritone, the major seventh and the minor ninth, each apart, and past an octave; and the share off the riff's
     ///     pedal, its most played note, that return to it.
     /// </summary>
     [Test]
