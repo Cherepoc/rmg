@@ -227,8 +227,10 @@ internal sealed class LinePattern
         foreach (var span in map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => x.Meter.Phrases > 2))
         {
             var phrase = span.Meter.PhraseDuration;
-            foreach (var start in span.Patterns.Select(x => x.Start))
-            for (var restating = 1; restating < span.Meter.Phrases - 1; restating++)
+            // a restating phrase within its pattern as the play has it, so that a play shorter than its pattern, an intro's
+            // window or a hook intro, restates nothing past it into the section after it
+            foreach (var (start, end) in span.Patterns.Select(x => (x.Start, x.End)))
+            for (var restating = 1; restating < span.Meter.Phrases - 1 && start + (restating + 1) * phrase <= end + 1e-9; restating++)
                 for (var i = 0; i < notes.Length; i++)
                 {
                     var position = notes[i].Note.Position;
