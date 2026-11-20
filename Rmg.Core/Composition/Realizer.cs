@@ -428,19 +428,20 @@ internal static class Realizer
             _ => throw new ArgumentOutOfRangeException(nameof(role), role, "A pitched track plays the chords, the melody, the bass or a pad.")
         };
 
-        // a line's stacked note, a solo's or a riff's, plays its note on top and the chord's under it, from a minor third down so that its note
-        // stays clear, where its note is the chord's, and alone where not, or the chord's shape from its top down, planed
-        // with the line whatever its note; a chord's notes in no octave of their own
-        var voices = stateMap.GetStateValue(CompositionStateKinds.LineVoices);
-        if (isLine && voices > 1)
-            notes = [notes[0], ..Stack(notes[0], voices - 1, stateMap).Where(x => x >= range.Low)];
         // a riff in power chords plays its note, the perfect fifth over it whatever the scale, as a power chord is never
         // diminished, and its octave where the range has it; at the top of its range, where the fifth is not, the shape an
-        // octave down, its note the octave on top, as a guitar plays it lower on the neck
-        else if (isLine && stateMap.GetStateValue(CompositionStateKinds.PowerChord) > 0)
+        // octave down, its note the octave on top, as a guitar plays it lower on the neck; its landing on a chord a power
+        // chord too, as a guitar hits one with the crash (LineChords)
+        var voices = stateMap.GetStateValue(CompositionStateKinds.LineVoices);
+        if (isLine && stateMap.GetStateValue(CompositionStateKinds.PowerChord) > 0)
             notes = notes[0] + PerfectFifth > range.High && notes[0] - OctaveNoteCount >= range.Low
                 ? [notes[0], notes[0] - OctaveNoteCount, notes[0] - OctaveNoteCount + PerfectFifth]
                 : [notes[0], ..new[] { notes[0] + PerfectFifth, notes[0] + OctaveNoteCount }.Where(x => x <= range.High)];
+        // a line's stacked note, a solo's or a riff's, plays its note on top and the chord's under it, from a minor third down so that its note
+        // stays clear, where its note is the chord's, and alone where not, or the chord's shape from its top down, planed
+        // with the line whatever its note; a chord's notes in no octave of their own
+        else if (isLine && voices > 1)
+            notes = [notes[0], ..Stack(notes[0], voices - 1, stateMap).Where(x => x >= range.Low)];
         // a line in octaves plays its note and the note an octave above, or below where above would leave the range, its
         // own first
         else if (isLine && stateMap.GetStateValue(CompositionStateKinds.Octave) > 0)

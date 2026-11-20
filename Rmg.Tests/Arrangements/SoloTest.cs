@@ -1424,7 +1424,9 @@ public sealed class SoloTest
         ];
     }
 
-    private static bool IsStacked(RealizedNote note) => note.Pitches.Length > 1 && note.State.GetStateValue(CompositionStateKinds.LineVoices) > 1;
+    // a note in power chords plays the power chord, its own note at the bottom, wherever its line stacks it (Realizer)
+    private static bool IsStacked(RealizedNote note) => note.Pitches.Length > 1 && note.State.GetStateValue(CompositionStateKinds.LineVoices) > 1
+                                                        && note.State.GetStateValue(CompositionStateKinds.PowerChord) == 0;
 
     [Test]
     public async Task ASoloistOnAnInstrumentThatPlaysChords_StacksItsHeldNotesMoreThanItsRuns_TheBandsChordUnderItsOwnNote()

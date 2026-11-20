@@ -35,7 +35,9 @@ public sealed class RiffTest
                          .Where(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0))
             {
                 var isStart = sectionStarts.Contains(Math.Round(note.Position, 6));
-                var isStacked = note.Value.Pitches.Length > 1 && note.Value.State.GetStateValue(CompositionStateKinds.LineVoices) > 1;
+                // the band's chord under its note; in power chords, which the songs never play, the power chord (PowerChordRiffTest)
+                var isStacked = note.Value.Pitches.Length > 1 && note.Value.State.GetStateValue(CompositionStateKinds.LineVoices) > 1
+                                && note.Value.State.GetStateValue(CompositionStateKinds.PowerChord) == 0;
                 if (isStacked)
                 {
                     await Assert.That(isStart).IsTrue().Because($"seed {song.Seed} at {note.Position}");
