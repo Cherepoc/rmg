@@ -932,6 +932,57 @@ feel and chords its source's). Accepted as plans, not built:
   after), the Realizer adding the accent and the copies setting their rank (counted, Pop's four-on-the-floor kick's
   evenness measured as #36 measured it), the hits and keepers on `AtRank` (counted).
 
+Its two foundations proposals and fifteen idiom gaps, reviewed as plans, each folded into one mechanism where it
+shares one, accepted, not built (P3, the order the review's listening and its owner choose):
+
+- **A section's sound by its energy** (#71, with #246, #272 and #289): every sound a part may take given a loudness
+  from -1 to 1 in one table by program beside `InstrumentTraits` (an acoustic guitar -1, a clean one 0, a driven one 1;
+  the held strings 0 and the tremolo strings 1; an electric piano -0.5 and a saw lead 1), and a section moving from the
+  song's sound by its energy against the song's as `DrumStrokes` leans a stroke: its chance of moving by
+  `SectionEnergy.Tilt` at the sound facet's coupling, each candidate by its weight times the odds to the power of its
+  loudness over the current one's times the energy's sign, applied to the instrument switch (`InstrumentsOverTime.Plan`)
+  and the time role (`DrumRoles.DrawSection`), their draws and streams kept. Plain end: a move only where a genre names
+  one, within the player's own sounds (the guitarist's acoustic, clean and driven, the drummer's hat, ride and crash),
+  always the conventional way: the chorus on the ride (#246, #272, fifteen presets), a breakdown's lead on the pool's
+  softer sound (#289, the club presets); wild end: any of the role's instruments. The louder forms keep their
+  arrangements and give the programs to the rule; the roadmap's stroke by energy becomes the same lean.
+- **A feel in groups of three** (#33, #259): a feel moving the slots of each group of a level of the meter with the
+  group's ends kept, the warp `Swing.Apply` makes of a pair: a pair's second slot late, the swing; a three's at
+  long-short-medium, a jig's lilt; a 3/4 bar's second beat early, the waltz's. The song draws a feel by its chance and
+  depth as now, its meter deciding the template; a genre leans an amount through `feelValues`, Celtic's lilt named at
+  its plain end; the pocket's genre reach both ways, a band rushing as well as laying back (#387 of 16 October).
+- **The inner line's second kind, the suspension** (#245): the chord's third lifted to the fourth, or lowered to the
+  second, and back within a chord held a bar or more, each step a chord change of the same root as the cliché's are
+  (`InnerLines`, `harmonyDevices.innerLine` beside it): plain end the cadence's chord alone, sus4 then the third; wild
+  end any held chord, sus2 then sus4 then the third. Rock, Pop, Power ballad, Folk, Country, Celtic, Soul.
+- **The rootless voicing** (#248): a voicing of four notes or more with the root left out of the chords part's voicing
+  where the song has a bass, not out of the chord's notes, and the voicings a genre's pool (`voicing` beside
+  `chordShape`): Jazz's comping rootless 60-70-70 beside close and drop 2; Jazz, Dark jazz, Jazz-funk, Fusion, Soul,
+  Bossa nova.
+- **A figure by the form's solos** (#249): the bass's figure drawn apart for the sections a solo plays, so that a head
+  in two opens into a walk under the soloist (`Figures`, a player's figure leaned by `Solos.Draw`'s plan): Jazz, Western
+  swing's Country, Bluegrass.
+- **The band left to its riddim** (#253): `Texture`'s Alone given a set of parts rather than one, the drums and the
+  bass alone together a phrase or an appearance, the band coming back: Dub's long stretches, Reggae's, Disco's and
+  Funk's breaks, Hip-hop's.
+- **Three figures more** (#254, #304): the cáscara, a time figure on the timbales' shell in the quieter sections, the
+  bell in the louder (Latin, Disco), and the d-beat, a ground and backbeat figure beside the blast (Punk, Black metal,
+  the planned skank beat #370): rows of `Figures`' data.
+- **The modal shuttle** (#275): I-bVII and i-bVII a template of `Progressions.Templates` beside i-bVI and I-IV, named
+  by Celtic, Medieval, Dungeon synth, Rock and the metal family.
+- **The build's stutter over the build** (#287): the tremolo build (`articulation.tremoloBuild`) laid over a drop's
+  build bars on the snare roll's halving grid, quarters to 32nds, where the build's band plays, rather than the last
+  bar alone, which a silent drop rests: Trance, Psytrance, House, Techno, Drum and bass.
+- **The deceptive cadence** (#302): a phrase's V moving to vi (bVI in minor) where the progression cadences home, the
+  phrase then extended or played again to its cadence, a chance of the cadence's beside `cadenceRaise`: Chamber,
+  Orchestral, Cinematic piano, Symphonic, Power ballad, Pop, Soul.
+- **The channel echo** (#305): a doubling pair of a lead with itself on a second voice of its own sound, an 8th or a
+  dotted 8th later and quieter (`LineDoubling.Pairs`, the imitation's delay in beats rather than bars): Chiptune and
+  the 16-bit game.
+- **Parked, the phase loop** (#265): a part looping its own phrase of a length that does not divide the section's
+  pattern (Ambient, IDM) needs a line placed by its own loop rather than its section's patterns, which every line's
+  placement, its leading and its fills assume; parked until a genre's listening asks for it.
+
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19
