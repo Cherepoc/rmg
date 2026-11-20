@@ -65,6 +65,12 @@ public sealed class SongsVersionTest
         await Assert.That(SongsVersion.Label(62)).EndsWith("seed 10");
     }
 
+    /// <summary>
+    ///     The fingerprint the same twice, of one plain song and, as <see cref="SongFingerprint.Compute" /> always plays them,
+    ///     every set of values supplied on its seeds, some 120 songs made afresh each time: on purpose, the fingerprint's
+    ///     determinism within one process, their generation in parallel and in order making the same songs every run, not a
+    ///     cheap check.
+    /// </summary>
     [Test]
     public async Task TheFingerprint_IsTheSameEveryTime()
     {

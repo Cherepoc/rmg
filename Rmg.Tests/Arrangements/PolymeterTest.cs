@@ -136,8 +136,11 @@ public sealed class PolymeterTest
             }
         }
 
+        var (longShare, shortShare) = (longJoined / (double)Math.Max(1, longPlans), (joined - longJoined) / (double)Math.Max(1, plans - longPlans));
+        Console.WriteLine($"chords joining: {longJoined} of {longPlans} long-celled plans ({longShare:P0}), {joined - longJoined} of {plans - longPlans} short-celled ({shortShare:P0})");
         await Assert.That(joined).IsGreaterThan(5);
-        await Assert.That(longJoined / (double)Math.Max(1, longPlans)).IsGreaterThan((joined - longJoined) / (double)Math.Max(1, plans - longPlans));
+        // seen 36% against 28% and 46% against 34% of 298 to 345 long-celled and 215 to 243 short-celled plans, at offsets 0 and a million
+        await Assert.That(longShare).IsGreaterThan(shortShare);
     }
 
     [Test]
@@ -176,8 +179,10 @@ public sealed class PolymeterTest
         var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre)));
         // every plainest song playing one
         await Assert.That(songs.All(x => !x.PolymeterPlans.IsEmpty)).IsTrue();
-        foreach (var (plan, drums) in songs.SelectMany(x => x.PolymeterPlans.Values.Select(plan => (plan, x.PlaysDrums))))
+        foreach (var (plan, drums, bass) in songs.SelectMany(x => x.PolymeterPlans.Values.Select(plan => (plan, x.PlaysDrums, !x.Absent.Contains(TrackRole.Bass)))))
         {
+            // the bass in the riff's cycle, where the song has a bass
+            await Assert.That(plan.Parts.Contains(TrackRole.Bass) || !bass).IsTrue().Because(string.Join(", ", plan.Parts));
             await Assert.That(plan.Cells.All(x => x is 3 or 6)).IsTrue().Because(string.Join("+", plan.Cells));
             // the kick with the riff, where the song has drums
             await Assert.That(plan.Kick || !plan.Parts.Contains(TrackRole.Riff) || !drums).IsTrue();

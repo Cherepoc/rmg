@@ -411,7 +411,7 @@ public sealed class DrumSoloTest
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(GenreChoices.Stickings.Name,
             ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(Sticking.Cascade)), new(1, 1, 1))));
         var (tom, kick) = (DrumGroups.GetTrackNumber(DrumDefinitions.Tom), DrumGroups.GetTrackNumber(DrumDefinitions.Kick));
-        var (gestures, down, kicking, kicked) = (0, 0, 0, 0);
+        var (gestures, down, rolling, kicking, kicked) = (0, 0, 0, 0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, Wild with { Genre = genre })))
         // but a solo over the band's hits, whose hands a hit clears a 16th either side of, a run's first notes among them
         foreach (var (_, plan, _, _) in KitSolos(song).Where(x => !x.Feet && song.Song.Notes!.GetValueOrDefault(tom)?.Count > 0 && song.Solos[x.Solo.Index].HitEvery == 0))
@@ -424,6 +424,8 @@ public sealed class DrumSoloTest
             // a run down from the highest tom to the lowest it reaches, turning back only there; a lick rocking from the highest
             // of its two
             var lowest = toms.Length == 0 ? 0 : Array.IndexOf(toms, toms.Min());
+            // down the toms at all: two of them struck or more
+            rolling += toms.Distinct().Count() >= 2 ? 1 : 0;
             down += toms.Length == 0 || (segment.Gesture == SoloGesture.Run
                 ? toms.Take(lowest + 1).Zip(toms.Skip(1).Take(lowest)).All(x => x.Second <= x.First)
                 : toms[0] == toms.Max()) ? 1 : 0;
@@ -435,9 +437,11 @@ public sealed class DrumSoloTest
             }
         }
 
-        Console.WriteLine($"{gestures} cascading runs and licks, {down} going down from their first tom; {kicked} of {kicking} on a kit with a kick striking it");
+        Console.WriteLine($"{gestures} cascading runs and licks, {down} going down from their first tom, {rolling} striking two toms or more; {kicked} of {kicking} on a kit with a kick striking it");
         await Assert.That(gestures).IsGreaterThan(5);
         await Assert.That(down).IsEqualTo(gestures);
+        // seen 101 of 102 and 117 of 117 at offsets 0 and a million
+        await Assert.That(rolling).IsGreaterThan(gestures / 2);
         // seen 91 of 99 and 108 of 116 at offsets 0 and a million, a gesture too short to reach the foot or a motif restated in the hands alone aside
         await Assert.That(kicked).IsGreaterThan(kicking / 2);
     }

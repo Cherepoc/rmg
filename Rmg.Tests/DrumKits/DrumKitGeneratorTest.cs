@@ -35,7 +35,7 @@ public sealed class DrumKitGeneratorTest
             await Assert.That(kit.Count(x => x.MainRole == DrumRole.Backbeat && GroupOf(x) != DrumGroups.Percussion)).IsEqualTo(1);
             // a timekeeper wherever the song has one of the kit
             if (song.Any(x => GroupOf(x) == DrumGroups.Timekeepers && x.Family.HasFlag(DrumFamily.Kit)))
-                await Assert.That(section.Leads[DrumRole.Time]).IsNotNull();
+                await Assert.That(section.Leads.ContainsKey(DrumRole.Time)).IsTrue().Because($"seed {seed}");
         }
     }
 

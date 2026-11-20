@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
 
@@ -134,5 +136,80 @@ public sealed class StopTimeTest
 
         Console.WriteLine($"stop-time phrases ending within their section {ends}, filled out of {filled / (double)Math.Max(1, ends):P0}");
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     A stopping song's struck bars, stop time's, ensemble hits' or a drum solo's, with their hits, and its notes just
+    ///     before stop time strikes them and just after, each part's by its role.
+    /// </summary>
+    private static (ImmutableArray<(double Start, double End, ImmutableArray<double> Hits)> Bars, Dictionary<int, TimelineItem<RealizedNote>[]> Before,
+        Dictionary<int, TimelineItem<RealizedNote>[]> After, IReadOnlyDictionary<int, TrackRole> Roles) Struck(int seed, Genre genre)
+    {
+        using var trace = StateTrace.Start(explains: false);
+        var (before, after) = (new Dictionary<int, TimelineItem<RealizedNote>[]>(), new Dictionary<int, TimelineItem<RealizedNote>[]>());
+        SongDraft? previous = null;
+        var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), ImmutableHashSet<string>.Empty, (stage, draft) =>
+        {
+            if (stage == "Stop time")
+            {
+                foreach (var (track, notes) in previous?.Notes ?? ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>.Empty)
+                    before[track] = [..notes];
+                foreach (var (track, notes) in draft.Notes ?? ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>.Empty)
+                    after[track] = [..notes];
+            }
+
+            previous = draft;
+        }, CancellationToken.None);
+        var bars = (ImmutableArray<(double, double, ImmutableArray<double>)>)trace.Entries.Single(x => x.Point == TracePoints.StruckBars).Value!;
+        return (bars, before, after, song.TrackDefinitions.ToDictionary(x => x.Key, x => x.Value.Role));
+    }
+
+    /// <summary>
+    ///     At every hit of a struck bar each pitched part but the lines strikes the note it sounds there, or one of the same
+    ///     chord just after, so that a part held into the bar or entering just after its beat strikes with the band rather
+    ///     than playing through the stop (a calibration, of the parts sounding in the bar before stop time, every hit struck
+    ///     within a 32nd); and a rule: each struck note let go of by the next hit or the bar's end, a hit's length at most, as
+    ///     the band lets go together, in Funk's, Rock's and Metal's songs, every one stopping.
+    /// </summary>
+    [Test]
+    public async Task AStruckBarsHits_AreStruckByEveryPitchedPartButTheLines_EachLetGoOfByTheNext()
+    {
+        var (pairs, struck, notes) = (0, 0, 0);
+        foreach (var genre in new[] { "funk", "rock", "metal" })
+        {
+            var stopping = GenrePresets.With(genre, GenreChoices.Stops, ("songs", 1));
+            foreach (var (seed, (bars, before, after, roles)) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (seed, Struck(seed, stopping))))
+            foreach (var (start, end, hits) in bars)
+            foreach (var (track, role) in roles.Where(x => x.Value is not (TrackRole.Drum or TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo)))
+            {
+                var played = after.GetValueOrDefault(track) ?? [];
+                // the part sounding in the bar before stop time struck it, its every hit struck within a 32nd
+                if ((before.GetValueOrDefault(track) ?? []).Any(x => x.Position < end - 1e-9 && x.Position + x.Value.Duration > start + 1e-6))
+                {
+                    pairs++;
+                    struck += hits.All(h => played.Any(x => Math.Abs(x.Position - h) < 0.125)) ? 1 : 0;
+                }
+
+                // each note struck on a hit, but the bass's, which walks with the drums' fills as it was, let go of by the next
+                // hit or the bar's end
+                if (role == TrackRole.Bass)
+                    continue;
+                foreach (var note in played.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9))
+                {
+                    notes++;
+                    var because = $"{genre} seed {seed}, track {track} ({role}) at {note.Position}, the bar struck at {start}";
+                    var at = hits.Where(h => Math.Abs(h - note.Position) < 1e-6).Select(h => (double?)h).FirstOrDefault();
+                    await Assert.That(at).IsNotNull().Because($"{because}: on a hit");
+                    var next = hits.Where(h => h > note.Position + 1e-6).DefaultIfEmpty(end).Min();
+                    await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(Math.Min(next, note.Position + StopTime.Hit) + 1e-6).Because(because);
+                }
+            }
+        }
+
+        Console.WriteLine($"{pairs} struck bars' parts sounding there, {struck} striking every hit ({struck / (double)Math.Max(1, pairs):P1}); {notes} struck notes let go of by the next hit");
+        await Assert.That(pairs).IsGreaterThan(200);
+        await Assert.That(notes).IsGreaterThan(200);
+        // seen 93.9% and 96.0% of 1,955 and 2,574 at offsets 0 and a million
+        await Assert.That(struck / (double)pairs).IsGreaterThan(0.85);
     }
 }

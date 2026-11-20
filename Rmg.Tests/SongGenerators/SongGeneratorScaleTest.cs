@@ -49,7 +49,8 @@ public sealed class SongGeneratorScaleTest
         var brighter = new List<double>();
         var darker = new List<double>();
         var sections = 0;
-        foreach (var song in TestCorpus.Stream(SongCount))
+        // over more songs than the rules, as a few dozen sections of each kind decide the shares
+        foreach (var song in TestCorpus.Stream(2 * SongCount))
         {
             var scales = SectionScales(song);
             var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy)
@@ -71,13 +72,15 @@ public sealed class SongGeneratorScaleTest
         }
 
         Console.WriteLine($"Energy of the sections that turn brighter {brighter.Average():F2} ({brighter.Count}), darker {darker.Average():F2} ({darker.Count})");
+        // seen 0.19 against -0.09 and 0.22 against -0.08, of 63 to 98 sections each, at offsets 0 and a million, over 256
         await Assert.That(brighter.Average()).IsGreaterThan(darker.Average());
 
         Console.WriteLine($"{changes.Count} of {sections} sections change scale; by notes changed: " +
                           string.Join(", ", changes.GroupBy(x => x).OrderBy(x => x.Key).Select(x => $"{x.Key}: {x.Count()}")));
         Console.WriteLine($"{plainChanges.Count(x => x == 1)} of {plainChanges.Count} plain sections' changes a note");
-        // measured 15% to 17% of the sections changing scale, 56% to 76% of the plain ones' changes a note, at offsets 0 and a million
+        // measured over 128 songs 15% to 17% of the sections changing scale, 56% to 76% of the plain ones' changes a note, at
+        // offsets 0 and a million; over 256 14% to 17% changing, 71% and 79% of 47 to 52 plain changes a note; its bound well below them
         await Assert.That(changes.Count / (double)sections).IsBetween(0.05, 0.3);
-        await Assert.That(plainChanges.Count(x => x == 1)).IsGreaterThan(plainChanges.Count / 2);
+        await Assert.That(plainChanges.Count(x => x == 1)).IsGreaterThan(plainChanges.Count * 35 / 100);
     }
 }

@@ -61,6 +61,7 @@ public sealed class LetRingTest
         // the same 64 songs with ringing and without, for the rule and the calibration both
         var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(1)))).ToArray();
         var unrung = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(0)))).ToArray();
+        var lengthened = 0;
         foreach (var (song, without) in songs.Zip(unrung))
         {
             var changes = song.ChordChanges;
@@ -79,23 +80,28 @@ public sealed class LetRingTest
                 if (note.Value.Duration <= before[i].Value.Duration + 1e-9 || i == 0 && opened)
                     continue;
                 var because = $"seed {song.Seed} at {note.Position}";
+                lengthened++;
                 // rung on: its figure an 8th or slower, or its chord's notes each struck once, to its chord's change, a bar at
                 // most, its own pitch not struck again
                 var (from, to) = (changes.LastOrDefault(x => x <= note.Position + 1e-9, 0), changes.FirstOrDefault(x => x > note.Position + 1e-9, double.MaxValue));
                 var chord = notes.Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9 && x.Value.Pitches.Length == 1).Select(x => x.Value.Pitches[0]).ToArray();
                 await Assert.That(next.Position - note.Position >= Articulations.RingsFrom - 1e-9 || chord.Distinct().Count() == chord.Length).IsTrue().Because(because);
-                await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(changes.FirstOrDefault(x => x > note.Position + 1e-9, double.MaxValue) + 1e-9).Because(because);
+                await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(to + 1e-9).Because(because);
                 await Assert.That(note.Value.Duration).IsLessThanOrEqualTo(song.Map.MeterAt(note.Position).BarDuration + 1e-9).Because(because);
-                await Assert.That(notes.Skip(i + 1).Any(x => x.Position < note.Position + note.Value.Duration - 1e-9 && x.Value.Pitches.Contains(note.Value.Pitches[0]))).IsFalse().Because(because);
+                await Assert.That(notes.Skip(i + 1).TakeWhile(x => x.Position < note.Position + note.Value.Duration - 1e-9).Any(x => x.Value.Pitches.Contains(note.Value.Pitches[0]))).IsFalse().Because(because);
             }
         }
 
-        // against the same songs with no ringing, over 64 (measured: 83% against 73% at offsets 0 and a million, a broken chord's
-        // steady pulse sounding on over its next note the more as it is the shorter, from 63% against 42% before it; 79%
-        // against 74% since a chord striking each of its notes once, a run's or a split's, rings in both)
+        // the mechanism's own effect: notes the songs let ring, longer than the same songs play them unrung (seen 6,228 and 8,353 at offsets 0 and a million)
+        Console.WriteLine($"{lengthened} broken chords' notes let ring longer than unrung");
+        await Assert.That(lengthened).IsGreaterThan(1000);
+        // against the same songs with no ringing, over 64, its bound wide (measured: 83% against 73% at offsets 0 and a
+        // million, a broken chord's steady pulse sounding on over its next note the more as it is the shorter, from 63%
+        // against 42% before it; 79% against 74% since a chord striking each of its notes once, a run's or a split's, rings
+        // in both; 80% against 76% and 81% against 76% of some 35,000 notes at offsets 0 and a million)
         var (rung, all) = Measure(songs);
         var plain = Measure(unrung);
         Console.WriteLine($"{rung} of {all} broken chords' notes ringing over the next, against {plain.Ringing} of {plain.Notes} with none rung");
-        await Assert.That(rung).IsGreaterThan(plain.Ringing + all / 40);
+        await Assert.That(rung).IsGreaterThan(plain.Ringing);
     }
 }

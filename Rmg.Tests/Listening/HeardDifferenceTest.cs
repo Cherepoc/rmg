@@ -7,9 +7,12 @@ namespace Rmg.Tests.Listening;
 /// <summary>The listening measure (<see cref="HeardDifference" />), which chooses the listening questions' songs and where to listen.</summary>
 public sealed class HeardDifferenceTest
 {
-    // the song with a part's tracks taken out, its notes all gone
+    // the song with a part's tracks taken out, its notes all gone, and the rest of it as it was, its effects among it
     private static RenderedSong Without(RenderedSong song, TrackRole role) =>
-        new(song.Duration, song.Meters, song.TempoTimeline, song.FadeTimeline, [..song.Tracks.Where(x => x.Role != role)]);
+        new(song.Duration, song.Meters, song.TempoTimeline, song.FadeTimeline, [..song.Tracks.Where(x => x.Role != role)])
+        {
+            Room = song.Room, Insertion = song.Insertion, Echo = song.Echo, EchoOnce = song.EchoOnce, Harmony = song.Harmony
+        };
 
     // a song of eight beats, a note on each, every note moved by the beats given, as a swing or a pocket moves it
     private static RenderedSong Moved(double by) =>

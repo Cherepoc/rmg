@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
 
@@ -19,7 +20,7 @@ public sealed class TremoloTest
     public async Task APickingAppearancesNotes_AreTremoloPicked_NoQuickerThanTheHand(string genre, bool fast)
     {
         var picking = GenrePresets.With(genre, GenreChoices.Articulation, ("tremolo", 1));
-        var (sections, strokes, rates) = (0, 0, new List<double>());
+        var (sections, strokes, picked, rates) = (0, 0, 0, new List<double>());
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: picking))))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Tremolo))
         {
@@ -59,12 +60,35 @@ public sealed class TremoloTest
                 if (step < Articulations.TremoloSteps[0] - 1e-6)
                     await Assert.That(perSecond).IsLessThanOrEqualTo(Articulations.FastStrokes + 0.01).Because($"seed {song.Seed} at {a.Position}");
             }
+
+            // and a note's strokes outside a build at the finest step its part picks that the hand plays at the quicker tempo
+            // of its start and its end, an 8th where none is
+            double BeatsPerSecond(double at) => Meter.BeatsPerSecond(song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(at).GetStateValue(StateKinds.Tempo));
+            foreach (var group in notes.GroupBy(x => string.Join(",", x.Value.Pitches)))
+            {
+                var played = group.ToArray();
+                for (var i = 0; i < played.Length; i++)
+                {
+                    if (played[i].Value.State.GetStateValue(CompositionStateKinds.Picked) != 1)
+                        continue;
+                    var run = played.Skip(i).Select((x, k) => (x, k)).TakeWhile(x => x.x.Value.State.GetStateValue(CompositionStateKinds.Picked) == x.k + 1).Select(x => x.x).ToArray();
+                    var choice = run[0].Value.State.GetStateValue(CompositionStateKinds.Articulation).Value;
+                    if (run.Length < 2 || choice.BuildFrom > 0)
+                        continue;
+                    var perSecond = Math.Max(BeatsPerSecond(run[0].Position), BeatsPerSecond(run[^1].Position + run[^1].Value.Duration - 1e-6));
+                    var finest = Articulations.TremoloSteps.Where(x => x >= choice.TremoloStep - 1e-9).LastOrDefault(x => perSecond / x <= Articulations.FastStrokes + 1e-9, Articulations.TremoloSteps[0]);
+                    picked++;
+                    foreach (var (a, b) in run.Zip(run.Skip(1)))
+                        await Assert.That(b.Position - a.Position).IsEqualTo(finest).Within(1e-6).Because($"seed {song.Seed} at {a.Position}, picking {choice.TremoloStep} at {perSecond:F2} beats a second");
+                }
+            }
         }
 
         rates.Sort();
         Console.WriteLine($"{genre}: {sections} sections picking, {strokes} strokes, a median {rates.ElementAtOrDefault(rates.Count / 2):F1} a second, from {rates.FirstOrDefault():F1} to {rates.LastOrDefault():F1}");
         await Assert.That(sections).IsGreaterThan(3);
         await Assert.That(strokes).IsGreaterThan(100);
+        await Assert.That(picked).IsGreaterThan(10);
     }
 
     /// <summary>The plainest of the songs pick no tremolo, the songs' own chance of it none.</summary>

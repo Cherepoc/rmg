@@ -35,7 +35,9 @@ public sealed class PinchTest
                     note.Value.Duration * seconds, 0.5 * seconds, Expression.PinchRate, true);
                 await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Vibrato) > 0).IsEqualTo(holds).Because(because);
                 shaken += holds ? 1 : 0;
-                await Assert.That(song.Song.TrackDefinitions[track].Role).IsNotEqualTo(TrackRole.Chords).Because(because);
+                // a part that plays a line, never the bass, nor the chords
+                var role = song.Song.TrackDefinitions[track].Role;
+                await Assert.That(role.PlaysLine() && role != TrackRole.Bass).IsTrue().Because($"{because}: {role}");
                 // its phrase where it plays, a hook intro's quote its own
                 var span = song.Map.PlayingAt(note.Position)!.Value.Span;
                 await Assert.That(phrases.Add((span.Start, span.PhraseOf(note.Position))))

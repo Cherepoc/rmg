@@ -234,8 +234,10 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
         origin = Origin;
     }
 
-    /// <summary>How the song swings, which moves where a note decided at a place is rendered.</summary>
-    public Swing Swing => Render.GetSwing(Song);
+    /// <summary>How the song swings, which moves where a note decided at a place is rendered, read once, as tests ask it of every note.</summary>
+    public Swing Swing => _swing ??= Render.GetSwing(Song);
+
+    private Swing? _swing;
 
     /// <summary>Where the song's chords change, as its sections have them.</summary>
     public double[] ChordChanges => [..Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
@@ -316,6 +318,31 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
 
     /// <summary>The track that plays the part in the song.</summary>
     public int Track(TrackRole role) => Song.Track(role);
+
+    /// <summary>
+    ///     A pitched track's state where a note of it plays, as the realizer reads it, its stored note's at or before the place
+    ///     merged with its track's, its definition's and the song's, the chord's shape among them, which a realized note's own
+    ///     state does not carry; none where the track stores no note there.
+    /// </summary>
+    public StateMap? HeardAt(int track, double position)
+    {
+        var states = NoteStates.GetOrAdd(track, x => Song.TrackEventStateTimelineMap.TrackTimelineMap.TryGetValue(x, out var timeline)
+            ? [..Realizer.GetNoteStates(timeline, Song.TrackDefinitions[x], Song.TrackEventStateTimelineMap.CommonStateTimelineMap)]
+            : []);
+        var (low, high) = (0, states.Length - 1);
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (states[middle].Position <= position + 1e-9)
+                low = middle + 1;
+            else
+                high = middle - 1;
+        }
+
+        return high >= 0 ? states[high].Value : null;
+    }
+
+    private ConcurrentDictionary<int, TimelineItem<StateMap>[]> NoteStates => field ??= new();
 
     /// <summary>How unconventional the song is, by each facet, as it drew it.</summary>
     public Unconventionality Unconventionality => (Unconventionality)Trace.Single(t => t.Point == TracePoints.SongUnconventionality).Value!;

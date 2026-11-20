@@ -74,7 +74,11 @@ public sealed class MoodLeansTest
         var (from, _, _) = genre.Range(GenreChoices.Darkness, 0.5)!.Value;
         double DarknessOf(string name) => Rmg.Core.Composition.Scales.All.Single(x => GenreChoices.Name(x.Name) == name).Darkness;
         var brightest = Mood.OfAmount(from);
-        foreach (var darkness in new[] { 0, (brightest + Math.Max(0, brightest - 0.2)) / 2 }.Where(x => x < brightest - 1e-6))
+        // both brighter than the genre's span, so that each is tested: the middle mood and one above it
+        var darknesses = new[] { 0, (brightest + Math.Max(0, brightest - 0.2)) / 2 }.Where(x => x < brightest - 1e-6).ToArray();
+        await Assert.That(darknesses.Length).IsEqualTo(2).Because($"the span's brightest darkness {brightest}");
+        await Assert.That(darknesses.Any(x => x > 1e-6)).IsTrue();
+        foreach (var darkness in darknesses)
         {
             var reached = genre.AtMood(new Mood(darkness, 0), 0.5).Choices[GenreChoices.Scale.Name].Where(x => x.Value.Tuned > 0 && !own.Contains(x.Key)).Select(x => x.Key).ToArray();
             await Assert.That(reached).IsNotEmpty().Because($"darkness {darkness}");

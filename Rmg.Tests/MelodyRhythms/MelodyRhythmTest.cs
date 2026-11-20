@@ -222,7 +222,8 @@ public sealed class MelodyRhythmTest
             .Select(_ => MelodyLayers.GenerateContour(context, context, unconventionality, Meter.DefaultPhraseBars))
             .Count(x => x[0].IsEqualToByEpsilon(x[2]) && x[1].IsEqualToByEpsilon(x[3])) / 2_000.0;
 
-        await Assert.That(WaveShare(0)).IsLessThan(0.1);
+        // a rule at the plain end, whose wave weighs nothing; a calibration at the wild, about half the contours waving there
+        await Assert.That(WaveShare(0)).IsEqualTo(0);
         await Assert.That(WaveShare(1)).IsGreaterThan(0.4);
     }
 }

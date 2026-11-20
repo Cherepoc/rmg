@@ -63,8 +63,6 @@ public sealed class GenreIdiomsReportTest
         var fours = map.Sections.Sum(x => x.Duration / x.Meter.BarDuration) / 4;
 
         var melody = notes.GetValueOrDefault(song.Track(TrackRole.Melody))?.ToArray() ?? [];
-        var drumVelocities = song.Song.TrackDefinitions.Where(x => x.Value is PercussionInstrumentTrack && notes.ContainsKey(x.Key)).SelectMany(x => notes[x.Key]).Select(x => 127 * Render.GetMidiVelocity(x.Value)).ToArray();
-        var melodyVelocities = melody.Select(x => 127 * Render.GetMidiVelocity(x.Value)).ToArray();
         var moves = melody.Zip(melody.Skip(1)).Select(x => Math.Abs(x.Second.Value.Pitches[0] - x.First.Value.Pitches[0])).ToArray();
         // a bar of the melody as the one before it, its notes where they fall in it and their pitches, a short last bar against
         // the start of the bar before
@@ -121,7 +119,6 @@ public sealed class GenreIdiomsReportTest
                 .Select(x => ((System.Collections.Immutable.ImmutableArray<int>)x.First().Value!).Distinct().Count() == 1 ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
             ["sections sharing a progression"] = progressions.Length > 1 ? progressions.Skip(1).Count(x => x == progressions[0]) / (double)(progressions.Length - 1) : double.NaN,
             ["fills a minute"] = song.Trace.Count(x => x.Point == TracePoints.FillDecision && ((FillDecision)x.Value!).Span > 0) / minutes,
-            ["drums over the melody"] = drumVelocities.Length > 0 && melodyVelocities.Length > 0 ? drumVelocities.Average() - melodyVelocities.Average() : double.NaN,
             ["kick on 1"] = bars.Length > 0 ? bars.Count(x => HitsAt(kicks, x)) / (double)bars.Length : double.NaN,
             ["kick hits a bar"] = bars.Length > 0 ? bars.Average(x => kicks.Sum(t => notes[t].Count(n => n.Position >= x - 1e-9 && n.Position < x + 4 - 1e-9))) : double.NaN,
             ["kick on every beat"] = bars.Length > 0 ? bars.Count(x => Enumerable.Range(0, 4).All(b => HitsAt(kicks, x + b))) / (double)bars.Length : double.NaN,
@@ -178,15 +175,15 @@ public sealed class GenreIdiomsReportTest
     {
         ["hipHop"] =
         [
-            ("chords in 4 bars", 0, 2), ("sections sharing a progression", 0.8, 1), ("fills a minute", 0, 2), ("drums over the melody", 10, 127),
+            ("chords in 4 bars", 0, 2), ("sections sharing a progression", 0.8, 1), ("fills a minute", 0, 2), ("drums' loudness over the melody's", 10, 127),
             ("kick on 1", 0.9, 1), ("snare on 2 and 4", 0.9, 1), ("melody bars repeated", 0.2, 1), ("tempo", 70, 100)
         ],
         ["electronic"] =
         [
-            ("chords in 4 bars", 0, 2), ("sections sharing a progression", 0.6, 1), ("fills a minute", 0, 2), ("drums over the melody", 5, 127),
+            ("chords in 4 bars", 0, 2), ("sections sharing a progression", 0.6, 1), ("fills a minute", 0, 2), ("drums' loudness over the melody's", 5, 127),
             ("kick on every beat", 0.85, 1), ("melody bars repeated", 0.2, 1), ("lifts dropped", 0.5, 1), ("tempo", 117, 135)
         ],
-        ["techno"] = [("chords in 4 bars", 0, 2), ("kick on every beat", 0.85, 1), ("drums over the melody", 10, 127), ("tempo", 125, 140)],
+        ["techno"] = [("chords in 4 bars", 0, 2), ("kick on every beat", 0.85, 1), ("drums' loudness over the melody's", 10, 127), ("tempo", 125, 140)],
         ["synthwave"] = [("snare on 2 and 4", 0.8, 1), ("kick on every beat", 0, 0.3), ("tempo", 85, 118), ("songs fading", 0.5, 1)],
         ["rock"] = [("kick on 1", 0.85, 1), ("snare on 2 and 4", 0.85, 1), ("chords in 4 bars", 2, 4), ("melody pentatonic or blues", 0.5, 1)],
         ["latin"] = [("time in the tresillo (1 and-of-2 4 alone)", 0.5, 1), ("sections sharing a progression", 0.3, 1), ("melody bars repeated", 0.08, 1), ("solo appearances", 0.08, 0.3),

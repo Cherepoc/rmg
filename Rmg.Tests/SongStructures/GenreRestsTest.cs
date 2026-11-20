@@ -17,10 +17,12 @@ public sealed class GenreRestsTest
     [Test]
     public async Task AGenresPart_RestsOftenerTheMoreItSays_AndAsTheSongsAtTheMiddle()
     {
-        var songs = DrumsRest(Genre.None);
+        var (songs, most, least) = (DrumsRest(Genre.None), DrumsRest(Drums(1)), DrumsRest(Drums(0)));
+        Console.WriteLine($"a verse's drums resting: the songs' own {songs:P1}, at the genre's 1 {most:P1}, at its 0 {least:P1}");
 
         await Assert.That(DrumsRest(Drums(0.5))).IsEqualTo(songs);
-        await Assert.That(DrumsRest(Drums(1))).IsGreaterThan(songs * 3);
-        await Assert.That(DrumsRest(Drums(0))).IsLessThan(songs / 2);
+        // measured 7.7% the songs' own, 33.6% at 1 and 1.5% at 0, over the same 2,000 draws every run
+        await Assert.That(most).IsGreaterThan(songs * 3);
+        await Assert.That(least).IsLessThan(songs / 2);
     }
 }

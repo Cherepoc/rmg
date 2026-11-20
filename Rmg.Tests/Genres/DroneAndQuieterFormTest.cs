@@ -26,10 +26,12 @@ public sealed class DroneAndQuieterFormTest
         foreach (var span in song.Map.Sections.Where(x => sections.Contains(x.SectionId) && !song.IsSolo(x)))
         {
             var inSpan = notes.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.Pitches.Length == 1).ToArray();
+            // the lowest pitch the span plays of each pitch class, its open string for a tonic of that class
+            var lowest = inSpan.Select(x => x.Value.Pitches[0]).GroupBy(x => (x % 12 + 12) % 12).ToDictionary(x => x.Key, x => x.Min());
             foreach (var note in inSpan)
             {
                 var tonic = Rmg.Core.Composition.Realizer.GetChord(note.Value.State).Chord.Tonic;
-                var open = inSpan.Select(x => x.Value.Pitches[0]).Where(x => ((x - tonic) % 12 + 12) % 12 == 0).DefaultIfEmpty(int.MinValue).Min();
+                var open = lowest.GetValueOrDefault((tonic % 12 + 12) % 12, int.MinValue);
                 if (note.Value.State.GetStateValue(CompositionStateKinds.BeatRank) > 0)
                     (weak, onPedal) = (weak + 1, onPedal + (note.Value.Pitches[0] == open ? 1 : 0));
                 // a strong note's leap where the riff plays its string
@@ -184,6 +186,7 @@ public sealed class DroneAndQuieterFormTest
         Console.WriteLine($"{bowed} held strings' notes bowed in the louder appearances of heavy sections, {plainBowed} of {plain} in their others");
         await Assert.That(bowed).IsGreaterThan(100);
         await Assert.That(plain).IsGreaterThan(0);
+        // seen 6.7% and 4.9% of some 4,000 at offsets 0 and a million
         await Assert.That(plainBowed / (double)plain).IsLessThan(0.5);
     }
 
@@ -230,6 +233,46 @@ public sealed class DroneAndQuieterFormTest
         }
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     A calm section's lead on a driven guitar turned clean with its guitars where the genre turns its leads (Doom's
+    ///     <c>louderForms.leads</c>), the melody's or the counter-melody's sounding a calm program there, against the same
+    ///     songs whose leads stay driven, every quieter section calm.
+    /// </summary>
+    [Test]
+    public async Task ACalmSectionsDrivenLead_TurnsCleanWithItsGuitars_WhereTheGenreTurnsIt()
+    {
+        Genre Leads(double leads) => GenrePresets.With("doom", GenreChoices.LouderForms, ("quieter", 1), ("leads", leads));
+        var turned = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Leads(1))));
+        var kept = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Leads(0))));
+        var (sections, calmNotes, drivenNotes) = (0, 0, 0);
+        foreach (var (song, own) in turned.Zip(kept))
+        {
+            var calmIds = song.Trace.Where(t => t.Point == TracePoints.SectionForm && (SectionFormKind)t.Value! == SectionFormKind.Calm).Select(t => t.Section).ToHashSet();
+            // a lead on a driven guitar, the melody's or the counter-melody's
+            var leads = song.Song.TrackDefinitions.Where(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Melody or TrackRole.CounterMelody } part
+                                                              && InstrumentTraits.Has(part.InstrumentCode, InstrumentTrait.Driven)).Select(x => x.Key).ToArray();
+            foreach (var span in song.Map.Sections.Where(x => calmIds.Contains(x.SectionId) && !song.IsSolo(x)))
+            foreach (var track in leads)
+            {
+                // its own notes, a solo's aside
+                IEnumerable<int> Programs(CorpusSong of) => of.Song.Notes!.GetValueOrDefault(track)?.Where(n => span.IsWithin(n.Position) && n.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
+                    .Select(n => InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)of.Song.TrackDefinitions[track]).InstrumentCode)) ?? [];
+                var (programs, ownPrograms) = (Programs(song).ToArray(), Programs(own).ToArray());
+                if (programs.Length == 0)
+                    continue;
+                sections++;
+                calmNotes += programs.Length;
+                drivenNotes += ownPrograms.Count(x => !SectionForm.CalmPrograms.Contains(x));
+                await Assert.That(programs.All(SectionForm.CalmPrograms.Contains)).IsTrue().Because($"seed {song.Seed}, track {track} at {span.Start}");
+            }
+        }
+
+        Console.WriteLine($"{sections} calm sections' driven leads, {calmNotes} notes on a calm program; with the leads kept, {drivenNotes} notes there on their own");
+        await Assert.That(sections).IsGreaterThan(5);
+        // the same sections' leads driven where the genre keeps them
+        await Assert.That(drivenNotes).IsGreaterThan(0);
     }
 
     /// <summary>How often the presets drone and play a calm section.</summary>

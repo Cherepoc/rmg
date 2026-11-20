@@ -44,7 +44,7 @@ public sealed class CalibrationSamplesTest
         await Task.CompletedTask;
     }
 
-    /// <summary>The song counts a source draws: a range of seeds from 0, the corpus's range, or a corpus measured.</summary>
+    /// <summary>The song counts a source draws: a range of seeds from 0, the corpus's range or its stream, or a corpus measured.</summary>
     private static int[] Counts(string source) =>
-        Regex.Matches(source, @"(?:Enumerable\.Range\(0,\s*|TestCorpus\.Range\(|TestCorpus\.Measure\()(\d+)[),]").Select(x => int.Parse(x.Groups[1].Value)).ToArray();
+        Regex.Matches(source, @"(?:Enumerable\.Range\(0,\s*|TestCorpus\.Range\(|TestCorpus\.Stream\(|TestCorpus\.Measure\()(\d+)[),]").Select(x => int.Parse(x.Groups[1].Value)).ToArray();
 }

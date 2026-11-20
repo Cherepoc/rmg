@@ -110,10 +110,15 @@ public sealed class FillTest
         {
             var decisions = song.Trace.Where(x => x.Point == TracePoints.FillDecision).Select(x => (FillDecision)x.Value!).ToArray();
             var lines = song.FillLines();
-            for (var i = 0; i < lines.Length && i < decisions.Length; i++)
+            // a decision for every line, paired in order
+            await Assert.That(decisions.Length).IsEqualTo(lines.Length).Because($"seed {song.Seed}");
+            for (var i = 0; i < lines.Length; i++)
             {
-                var span = song.Map.Sections.LastOrDefault(x => x.Start < lines[i] - 1e-9);
-                var endsPattern = span is null || Math.Abs((lines[i] - span.Start) / span.Meter.PatternDuration - Math.Round((lines[i] - span.Start) / span.Meter.PatternDuration)) < 1e-9;
+                // a pattern's end: a section's start or end, a cut section's among them, or a play of its pattern's start
+                var line = lines[i];
+                var span = song.Map.Sections.LastOrDefault(x => x.Start < line - 1e-9);
+                var endsPattern = span is null || song.Map.Sections.Any(x => Math.Abs(x.Start - line) < 1e-9 || Math.Abs(x.End - line) < 1e-9)
+                                               || span.Patterns.Any(x => Math.Abs(x.Start - line) < 1e-9);
                 (endsPattern ? outer : inner).Add(decisions[i]);
             }
         }

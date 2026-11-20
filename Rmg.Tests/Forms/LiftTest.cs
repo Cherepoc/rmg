@@ -48,6 +48,7 @@ public sealed class LiftTest
         // another note there
         Console.WriteLine($"{louder} of {earlier} notes before the last bar louder");
         await Assert.That(earlier).IsGreaterThan(0);
+        // seen 27,530 of 27,556 and 29,009 of 29,018 at offsets 0 and a million
         await Assert.That((double)louder).IsGreaterThan(earlier * 0.95);
         Console.WriteLine($"{outside} notes elsewhere moved more than a hair");
         // and none, or nearly, swelling outside its window, a lift that started too early (measured: 0 and 1 notes, at offsets 0 and a million)

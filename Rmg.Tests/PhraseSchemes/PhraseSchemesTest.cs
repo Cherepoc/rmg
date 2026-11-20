@@ -44,18 +44,26 @@ public sealed class PhraseSchemesTest
         static double Adventurous(Dictionary<string, int> counts) =>
             (counts.GetValueOrDefault("ABAC") + counts.GetValueOrDefault("ABCD")) / (double)DrawCount;
 
-        await Assert.That(Adventurous(DrawSchemes(1))).IsGreaterThan(Adventurous(DrawSchemes(0.5)) * 2);
-        await Assert.That(Adventurous(DrawSchemes(0))).IsLessThan(Adventurous(DrawSchemes(0.5)) / 2);
+        var (plain, middle, wild) = (DrawSchemes(0), DrawSchemes(0.5), DrawSchemes(1));
+        // the ends rules: the plainest never brings a third bar, the wildest never one bar alone
+        await Assert.That(plain.GetValueOrDefault("ABAC") + plain.GetValueOrDefault("ABCD")).IsEqualTo(0);
+        await Assert.That(wild.GetValueOrDefault("AAAA")).IsEqualTo(0);
+        // the lean between them a calibration
+        await Assert.That(Adventurous(wild)).IsGreaterThan(Adventurous(middle) * 2);
     }
 
+    /// <summary>Only a repeated bar is varied: never at the plain end, every one at the wild, and about a quarter in the middle.</summary>
     [Test]
-    public async Task OnlyRepeats_AreVaried_AboutAQuarterOfThem()
+    [Arguments(0.0)]
+    [Arguments(0.5)]
+    [Arguments(1.0)]
+    public async Task OnlyRepeats_AreVaried_NoneAtThePlainEnd_AboutAQuarterInTheMiddle_AllAtTheWild(double unconventionality)
     {
         var context = new GenerationContext(1);
         int repeats = 0, varied = 0;
         for (var i = 0; i < DrawCount; i++)
         {
-            var scheme = Rmg.Core.Composition.PhraseSchemes.Pick(context, 0.5, Rmg.Core.Composition.Genre.None);
+            var scheme = Rmg.Core.Composition.PhraseSchemes.Pick(context, unconventionality, Rmg.Core.Composition.Genre.None);
             for (var bar = 0; bar < 4; bar++)
             {
                 var isRepeat = scheme.Letters[..bar].Contains(scheme.Letters[bar]);
@@ -71,7 +79,13 @@ public sealed class PhraseSchemesTest
             }
         }
 
-        await Assert.That(varied / (double)repeats).IsEqualTo(Rmg.Core.Composition.PhraseSchemes.VariedRepeatChance.At(0.5)).Within(0.02);
+        await Assert.That(repeats).IsGreaterThan(0);
+        if (unconventionality is 0)
+            await Assert.That(varied).IsEqualTo(0);
+        else if (unconventionality is 1)
+            await Assert.That(varied).IsEqualTo(repeats);
+        else
+            await Assert.That(varied / (double)repeats).IsEqualTo(Rmg.Core.Composition.PhraseSchemes.VariedRepeatChance.At(0.5)).Within(0.02);
     }
 
     [Test]

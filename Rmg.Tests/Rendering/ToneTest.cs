@@ -29,15 +29,21 @@ public sealed class ToneTest
     [Test]
     public async Task APartsBrightness_NeverFallsBelowTheFiltersReach_AndADrumsMovesOnlyWithTheMix()
     {
+        var bounded = 0;
         foreach (var song in TestCorpus.Stream(64))
         foreach (var track in song.Rendered.Tracks)
         {
             var values = track.Controllers.Where(c => c.Controller == ExpressionRender.BrightnessController).Select(c => c.Value).ToArray();
+            bounded += track.IsPercussionInstrument ? 0 : values.Length;
             // a drum's only where the whole mix is filtered
             if (track.IsPercussionInstrument && song.Trace.Single(x => x.Point == TracePoints.MixFilter).Value is MixFilterPlan { Opening: false, Dips.IsEmpty: true, Closing: false, Drops.IsEmpty: true })
                 await Assert.That(values).IsEmpty();
             await Assert.That(values.All(x => x is >= 40 and <= 64)).IsTrue().Because($"seed {song.Seed}");
         }
+
+        // the pitched parts' brightness controllers the rule bounds, so that it checks some
+        Console.WriteLine($"{bounded} pitched parts' brightness controllers in 64 songs");
+        await Assert.That(bounded).IsGreaterThan(1000);
     }
 
     /// <summary>A swelling note brightening as it grows: its part's brightness below its own at the swell's start and back by its end.</summary>

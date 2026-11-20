@@ -59,12 +59,43 @@ public sealed class StateTimelineGeneratorTest
         await Assert.That(result1.AsEnumerable()).IsEquivalentTo(result2.AsEnumerable(), CollectionOrdering.Matching);
     }
 
+    /// <summary>A duration not a whole number of steps: its last step starts where it falls and holds to the end, its value its own.</summary>
+    [Test]
+    public async Task APartStep_StartsWhereItFalls_AndHoldsToTheEnd()
+    {
+        // a pool of many values, so that the two steps practically never draw the same
+        var generator = StateTimelineGenerator.Create(StateKind, 4, ValueGenerator, 1000, "Bar");
+
+        var result = generator.Generate(new GenerationContext(1), 6);
+
+        await Assert.That(result.Duration).IsEqualTo(6);
+        await Assert.That(result.Select(x => x.Position)).IsEquivalentTo(new[] { 0.0, 4.0 }, CollectionOrdering.Matching);
+        await Assert.That(result.GetEffectiveValueAt(5.5)).IsEqualTo(result.GetEffectiveValueAt(4));
+    }
+
+    [Test]
+    public async Task ATimeline_IsOfTheLayerGiven()
+    {
+        var result = StateTimelineGenerator.Create(StateKind, 4, ValueGenerator, 4, "Bar").Generate(new GenerationContext(1), 16);
+
+        await Assert.That(result.Layer).IsEqualTo("Bar");
+    }
+
     [Test]
     [Arguments(0)]
     [Arguments(-1)]
     public async Task NonPositiveStep_ResultsIn_ThrownException(double stepDuration)
     {
         await Assert.That(() => StateTimelineGenerator.Create(StateKind, stepDuration, ValueGenerator, 4, "Bar"))
+            .Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
+    [Arguments(0)]
+    [Arguments(-1)]
+    public async Task NonPositivePoolSize_ResultsIn_ThrownException(int poolSize)
+    {
+        await Assert.That(() => StateTimelineGenerator.Create(StateKind, 4, ValueGenerator, poolSize, "Bar"))
             .Throws<ArgumentOutOfRangeException>();
     }
 }

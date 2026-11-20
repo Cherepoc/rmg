@@ -50,7 +50,8 @@ public sealed class SoloContourReportTest
             SoloLines.Segment SegmentAt(double position) => plan.Last(s => s.Start <= position + 1e-6);
             var duration = plan[^1].End - plan[0].Start;
             beats += duration;
-            bars += duration / song.Song.Meter.BarDuration;
+            // in the bars of the section it solos in, which may have a meter of its own
+            bars += duration / song.Map.Sections[index].Meter.BarDuration;
             spans += notes.Max(x => x.Pitch) - notes.Min(x => x.Pitch);
             foreach (var phrase in notes.GroupBy(x => SegmentAt(x.Position).Phrase))
                 (phraseSpans, phrases) = (phraseSpans + phrase.Max(x => x.Pitch) - phrase.Min(x => x.Pitch), phrases + 1);

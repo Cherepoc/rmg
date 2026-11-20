@@ -1,4 +1,6 @@
+using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
 using System.Collections.Immutable;
@@ -54,7 +56,10 @@ public sealed class ArpeggioTest
     public async Task ThePlainestSongs_BreakTheirChordsTheCommonWays_InOneOrTwo()
     {
         var context = new GenerationContext(3);
-        var plain = Enumerable.Range(0, 2000).Select(_ => Arpeggios.DrawVocabulary(context, context, context, 0, Genre.None, TrackRole.Chords, 0).Select(f => f.Pattern).ToArray()).ToArray();
+        var figures = Enumerable.Range(0, 2000).Select(_ => Arpeggios.DrawVocabulary(context, context, context, 0, Genre.None, TrackRole.Chords, 0)).ToArray();
+        var plain = figures.Select(x => x.Select(f => f.Pattern).ToArray()).ToArray();
+        // and their figures uncoloured, the added ninth a wilder song's
+        await Assert.That(figures.SelectMany(x => x).All(x => x.Colour == ChordColour.None)).IsTrue();
 
         await Assert.That(plain.SelectMany(x => x).ToHashSet().SetEquals([ArpeggioPattern.Up, ArpeggioPattern.UpDown, ArpeggioPattern.Alberti])).IsTrue();
         await Assert.That(plain.All(x => x.Length is 1 or 2 && x.Distinct().Count() == x.Length)).IsTrue();
@@ -62,6 +67,58 @@ public sealed class ArpeggioTest
         var wild = Enumerable.Range(0, 4000).Select(_ => Arpeggios.DrawVocabulary(context, context, context, 1, Genre.None, TrackRole.Chords, 0).Select(f => f.Pattern).ToArray()).ToArray();
         await Assert.That(wild.SelectMany(x => x).Distinct().Count()).IsEqualTo(Enum.GetValues<ArpeggioPattern>().Length - 2);
         await Assert.That(wild.Max(x => x.Length)).IsEqualTo(4);
+    }
+
+    /// <summary>
+    ///     A broken chord's added ninth, the chord scale's second where it is a whole tone over the root (<see cref="Arpeggios.Colours" />):
+    ///     a rule, that no coloured broken note adds its chord scale's second where that is a semitone over the root, a Phrygian
+    ///     chord's minor ninth; and a calibration, that the broken notes off their chord, a note of the next chord, a lead
+    ///     into its change, aside, are the root's whole tone almost always where every figure is coloured, and far more of
+    ///     them than where none is, the same 64 songs.
+    /// </summary>
+    [Test]
+    public async Task AnAddedNinth_IsTheChordScalesSecond_AWholeToneOverTheRoot_NeverAMinorNinth()
+    {
+        Genre Coloured(ChordColour colour) => TestCorpus.Always(GenreChoices.Colour, GenreChoices.Name(colour.ToString()));
+        async Task<(int Off, int Ninths, int Flat)> Measure(ChordColour colour)
+        {
+            var (off, ninths, flat) = (0, 0, 0);
+            foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Coloured(colour)))))
+            foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
+            foreach (var note in notes.Where(x => (ArpeggioPattern)x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value is not (ArpeggioPattern.None or ArpeggioPattern.Roll)
+                                                  && x.Value.State.GetStateValue(CompositionStateKinds.OpenChords) == 0))
+            {
+                // over a chord whose shape its state holds, a stored note of one pitch being another part's line the track plays
+                if (song.HeardAt(track, note.Position) is not { } state || state.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty)
+                    continue;
+                var (chord, _, classes) = Realizer.GetChordNotes(state);
+                var second = (chord.GetPitch(1) - chord.Root).Mod(12);
+                // but a note of the part's next chord, a lead into its change
+                var mark = state.GetStateValue(StateKinds.ChordChange);
+                IReadOnlySet<int> next = notes.Where(x => x.Position > note.Position + 1e-9).Select(x => song.HeardAt(track, x.Position))
+                    .FirstOrDefault(x => x is not null && x.GetStateValue(StateKinds.ChordChange) != mark) is { } there ? Realizer.GetChordNotes(there).Classes : new HashSet<int>();
+                foreach (var pitch in note.Value.Pitches.Where(x => !classes.Contains(x.Mod(12)) && !next.Contains(x.Mod(12))))
+                {
+                    off++;
+                    ninths += (pitch - chord.Root).Mod(12) == 2 ? 1 : 0;
+                    if (colour == ChordColour.AddedNinth && second == 1 && (pitch - chord.Root).Mod(12) == 1)
+                    {
+                        flat++;
+                        await Assert.That(false).IsTrue().Because($"seed {song.Seed}, track {track} at {note.Position}: {pitch}, a minor ninth over {chord.Root}");
+                    }
+                }
+            }
+
+            return (off, ninths, flat);
+        }
+
+        var (coloured, uncoloured) = (await Measure(ChordColour.AddedNinth), await Measure(ChordColour.None));
+        var (share, plain) = (coloured.Ninths / (double)Math.Max(1, coloured.Off), uncoloured.Ninths / (double)Math.Max(1, uncoloured.Off));
+        Console.WriteLine($"broken notes off their chord, the root's whole tone: coloured {coloured.Ninths} of {coloured.Off} ({share:P1}), uncoloured {uncoloured.Ninths} of {uncoloured.Off} ({plain:P1})");
+        // seen at offsets 0 and a million: 815 and 1,314 such notes coloured, 99.0% and 99.8% of those off the chord, against
+        // 0 and 1 uncoloured
+        await Assert.That(coloured.Ninths).IsGreaterThan(10 * Math.Max(10, uncoloured.Ninths));
+        await Assert.That(share).IsGreaterThan(0.9);
     }
 
     /// <summary>A section breaks its chords as often as the patterns that break it weigh against the whole chord's at its facet, in its part's vocabulary only.</summary>
@@ -118,6 +175,7 @@ public sealed class ArpeggioTest
 
         Console.WriteLine($"{rolled} sections' banjos rolling, {whole} sections' chords whole; of {cells} cells, {low / (double)Math.Max(1, cells):P0} their thumb the lowest");
         await Assert.That(rolled).IsGreaterThan(20);
+        // seen 94% of 13,620 to 14,774 cells at offsets 0 and a million
         await Assert.That(low / (double)cells).IsGreaterThan(0.6);
     }
 

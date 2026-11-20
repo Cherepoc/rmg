@@ -16,21 +16,44 @@ public sealed class FillFeetTest
     {
         var kick = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
         var (doubles, grooves) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("thrash")))))
+        var genre = GenrePresets.Genre("thrash");
+        // the kick's onsets before the fills and after them, for a song keeping the groove's kick under a fill
+        var grooveKicks = new System.Collections.Concurrent.ConcurrentDictionary<int, (double[] Before, HashSet<double> After)>();
+        (double[], HashSet<double>) KicksAroundTheFills(int seed)
+        {
+            var (before, after) = ((double[])[], new HashSet<double>());
+            double[] Kicks(SongDraft draft) => [..draft.Timeline.TrackTimelineMap.GetValueOrDefault(kick)?.EventTimeline.Select(x => Math.Round(x.Position, 6)) ?? []];
+            var previous = Array.Empty<double>();
+            SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), System.Collections.Immutable.ImmutableHashSet<string>.Empty, (stage, draft) =>
+            {
+                if (stage == "Fills")
+                    (before, after) = (previous, [..Kicks(draft)]);
+                else if (draft.Notes is null)
+                    previous = Kicks(draft);
+            }, CancellationToken.None);
+            return (before, after);
+        }
+
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         foreach (var (from, line, feet) in song.Trace.Where(x => x.Point == TracePoints.FillFeet).Select(x => ((double, double, FillFeet))x.Value!))
         {
             var kicks = song.Song.TrackEventStateTimelineMap.TrackTimelineMap[kick].EventTimeline.Where(x => x.Position >= from - 1e-9 && x.Position < line - 1e-9).Select(x => Math.Round(x.Position * 4)).ToHashSet();
             if (feet == FillFeet.DoubleKick)
             {
                 doubles++;
-                for (var at = Math.Ceiling(from * 4 - 1e-9); at < line * 4 - 1e-9; at++)
+                // from the song's start at the earliest, as a fill into its first section may reach before it
+                for (var at = Math.Max(0, Math.Ceiling(from * 4 - 1e-9)); at < line * 4 - 1e-9; at++)
                     await Assert.That(kicks.Contains(at)).IsTrue().Because($"seed {song.Seed}, a double kick's 16th at {at / 4}");
             }
             else
             {
-                // the groove's kick, which a fill keeps its feet over only where the groove strikes it, left as it was
+                // the groove's kick, which a fill keeps its feet over only where the groove strikes it, left as it was: every
+                // kick the groove struck there before the fills still struck after them
                 grooves++;
-                await Assert.That(kicks).IsNotEmpty().Because($"seed {song.Seed}, the groove's kick under the fill at {from}");
+                var (before, after) = grooveKicks.GetOrAdd(song.Seed, KicksAroundTheFills);
+                var kept = before.Where(x => x >= from - 1e-9 && x < line - 1e-9).ToArray();
+                await Assert.That(kept).IsNotEmpty().Because($"seed {song.Seed}, the groove's kick under the fill at {from}");
+                await Assert.That(kept.All(after.Contains)).IsTrue().Because($"seed {song.Seed}, the groove's kick under the fill at {from}: {string.Join(", ", kept.Where(x => !after.Contains(x)))} cleared");
             }
         }
 

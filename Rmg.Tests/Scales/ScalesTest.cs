@@ -74,6 +74,9 @@ public sealed class ScalesTest
                 await Assert.That(scale!.Name).IsEqualTo(traced[span.SectionId]);
             }
 
+            // the song's first section in the song's scale
+            var (_, songScale) = ((HarmonicUnconventionality, Scale))song.Trace.Single(x => x.Point == TracePoints.SongHarmony).Value!;
+            await Assert.That(traced[song.Map.Sections[0].SectionId]).IsEqualTo(songScale.Name).Because($"seed {seed}");
             scales.Add(traced[song.Map.Sections[0].SectionId]);
         }
 
@@ -137,11 +140,10 @@ public sealed class ScalesTest
         var approaches = common.GetStateTimeline(StateKinds.ChordApproach);
         // a bass note leads into a change of chord in the beat before it
         var changes = TestCorpus.Get(seed).ChordChanges;
-        // a section whose melody or riff takes a line scale of its own, whose notes any part may play as a solo or a doubling
-        var ownLineScales = TestCorpus.Get(seed).Trace
-            .Where(x => x.Point == TracePoints.LineScale && (LineScale)x.Value! > LineScale.Pentatonic)
-            .SelectMany(x => song.Map!.Sections.Where(s => s.SectionId == x.Section))
-            .ToArray();
+        // a section whose melody or riff takes a line scale of its own, whose notes any part may play as a solo or a doubling,
+        // wherever the song plays it, an intro quoting it and the ending among them
+        var lineScaled = TestCorpus.Get(seed).Trace.Where(x => x.Point == TracePoints.LineScale && (LineScale)x.Value! > LineScale.Pentatonic).Select(x => x.Section).ToHashSet();
+        var ownLineScales = song.Map!.Plays.Where(x => lineScaled.Contains(x.Span.SectionId)).Select(x => x.Span).ToArray();
 
         // a pedal's, the bass holding the new key's dominant under the old key's last bar on purpose, however swung
         var pedals = ((ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)TestCorpus.Get(seed).Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!)
@@ -149,7 +151,8 @@ public sealed class ScalesTest
 
         // the sections that push their changes
         var pushing = TestCorpus.Get(seed).Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
-        bool Pushes(double position) => song.Map!.SectionAt(position) is { } span && pushing.Contains(span.SectionId);
+        // wherever the song plays them, a hook intro's and the ending's among them, as the pushes walk the plays
+        bool Pushes(double position) => song.Map!.PlayingAt(position)?.Span.SectionId is { } section && pushing.Contains(section);
 
         var tracks = TestCorpus.Get(seed).Rendered.Tracks.Where(x => !x.IsPercussionInstrument).ToArray();
         // a pinch harmonic, which sounds its string's overtone, the note's octave and fifth, wherever the scale is, as played

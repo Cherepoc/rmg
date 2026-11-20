@@ -47,7 +47,10 @@ public sealed class KeyPreparationTest
         // scale, the subtonic; the dominant's a fifth in every mode, Locrian's raised
         foreach (var links in chains)
             await Assert.That(links.Distinct().Count()).IsEqualTo(1).Because(string.Join(" ", links));
-        await Assert.That(chains.Count(x => x[0] is 7 or 1 or 11 or 4) / (double)chains.Length).IsGreaterThan(0.8);
+        var recognised = chains.Count(x => x[0] is 7 or 1 or 11 or 4) / (double)chains.Length;
+        Console.WriteLine($"{phrases} phrases a pattern: {chains.Length} chains, {recognised:P1} on a recognised link");
+        // seen 100% of 139 to 390 chains at offsets 0 and a million
+        await Assert.That(recognised).IsGreaterThan(0.8);
     }
 
     [Test]
@@ -92,7 +95,9 @@ public sealed class KeyPreparationTest
             }
         }
 
+        Console.WriteLine($"{held} of {notes} bass notes under a pedal's bar on the new key's dominant ({held / (double)Math.Max(1, notes):P1})");
         await Assert.That(notes).IsGreaterThan(20);
+        // seen 95.9% and 97.9% of some 1,500 notes at offsets 0 and a million
         await Assert.That(held / (double)notes).IsGreaterThan(0.9);
     }
 

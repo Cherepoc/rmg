@@ -85,6 +85,7 @@ public sealed class ArpeggioRhythmTest
 
         Console.WriteLine($"{runs.Length} chords run, {past:P0} past their middle; {chords.Length - runs.Length} split or a note alone; {notes.Length} notes, {ringing:P0} sounding to their change or near it");
         await Assert.That(runs.Length).IsGreaterThan(30);
+        // seen 81% and 86% past their middle, 100% and 99% ringing, at offsets 0 and a million
         await Assert.That(past).IsGreaterThan(0.5);
         await Assert.That(ringing).IsGreaterThan(0.5);
     }

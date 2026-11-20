@@ -20,7 +20,9 @@ public sealed class KeyChangeTest
     public async Task ALastSectionPlayedTwice_IsLiftedAtItsRepeat_NowAndThen()
     {
         var (repeated, lifted) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 512), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 0.5), (Facet.Scale, 0.6))))))
+        // every song repeating its last section where it came back before, so that the lift is drawn in most of them
+        var overrides = new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 0.5), (Facet.Scale, 0.6)), Genre: TestCorpus.Always(GenreChoices.LastRepeat, "songs"));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, overrides)))
         {
             if (!(bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!)
                 continue;
@@ -35,9 +37,9 @@ public sealed class KeyChangeTest
         }
 
         Console.WriteLine($"{lifted} of {repeated} last sections played twice lifted at their repeat");
-        await Assert.That(repeated).IsGreaterThan(10);
-        // (over 1024 songs 18 of 157 at offset 0 and 14 of 182 at 5600000000, whose first 256 lifted none of 40)
-        await Assert.That(lifted).IsGreaterThan(0);
+        await Assert.That(repeated).IsGreaterThan(30);
+        // seen 9 of 81 and 10 of 76 at offsets 0 and a million
+        await Assert.That(lifted).IsGreaterThan(2);
     }
 
     [Test]

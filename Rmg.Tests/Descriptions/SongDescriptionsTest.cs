@@ -90,13 +90,15 @@ public sealed class SongDescriptionsTest
         var (checkedSongs, apart) = (0, 0);
         foreach (var song in TestCorpus.Stream(32))
         {
-            var energies = song.Trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
-            if (energies.Values.Distinct().Count() < 3)
+            // the appearances' energies as the song's decisions draw them, apart from the trace the description reads; of two
+            // the higher loud and the lower quiet
+            var energies = SongDecisions.Draw(song.SongSeed, Rmg.Core.Composition.SongOverrides.None, false, CancellationToken.None).Energies;
+            if (energies.Distinct().Count() < 2)
                 continue;
 
             checkedSongs++;
             var description = Describe(song);
-            var (loudest, quietest) = (energies.Values.Max(), energies.Values.Min());
+            var (loudest, quietest) = (energies.Max(), energies.Min());
             foreach (var (section, index) in description.Sections.Select((x, i) => (x, i)))
             {
                 if (energies[index] == loudest)
@@ -110,7 +112,7 @@ public sealed class SongDescriptionsTest
         }
 
         Console.WriteLine($"{apart} sections described at two levels or more by their appearances");
-        await Assert.That(checkedSongs).IsGreaterThan(8);
+        await Assert.That(checkedSongs).IsGreaterThan(24);
     }
 
     [Test]
@@ -145,8 +147,11 @@ public sealed class SongDescriptionsTest
         var checkedSongs = 0;
         foreach (var song in TestCorpus.Stream(32))
         {
-            var densities = song.Map.Sections.Select(span => song.Song.Notes!.Values.Sum(x => x.Count(n => n.Position >= span.Start && n.Position < span.End)) / span.Duration).ToArray();
-            if (densities.Distinct().Count() < 3)
+            // the notes a beat each section plays, counted bar by bar over its bars, a short last one's own length; of two
+            // the higher busy and the lower sparse
+            var onsets = song.Song.Notes!.Values.SelectMany(x => x.Select(n => n.Position)).ToArray();
+            var densities = song.Map.Sections.Select(span => Math.Round(span.Bars.Sum(bar => onsets.Count(x => x >= bar.Start && x < bar.End)) / span.Bars.Sum(bar => bar.End - bar.Start), 9)).ToArray();
+            if (densities.Distinct().Count() < 2)
                 continue;
 
             checkedSongs++;
@@ -155,7 +160,7 @@ public sealed class SongDescriptionsTest
             await Assert.That(description.Sections[Array.IndexOf(densities, densities.Min())].Density).IsEqualTo("sparse");
         }
 
-        await Assert.That(checkedSongs).IsGreaterThan(16);
+        await Assert.That(checkedSongs).IsGreaterThan(24);
     }
 
     [Test]

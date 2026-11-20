@@ -21,7 +21,7 @@ public sealed class SongPartsTest
     }
 
     [Test]
-    public async Task ASong_LeavesOutThePad_TheCounterMelody_AndTheDrums_NowAndThen_AndNeverTheRest()
+    public async Task ASong_LeavesOutThePad_TheCounterMelody_AndTheDrums_NowAndThen_AndNeverTheMelodyChordsOrBass()
     {
         var absent = TestCorpus.Measure(256, x => x.Absent);
         double Share(TrackRole part) => absent.Count(x => x.Contains(part)) / (double)absent.Length;

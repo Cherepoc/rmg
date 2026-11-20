@@ -84,9 +84,10 @@ public sealed class SongGeneratorChordProgressionTest
             var corpusSong = phrases == 1 ? TestCorpus.Get(seed) : TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(phrases)));
             var changes = corpusSong.ChordChanges;
             int Chord(double position) => Array.FindLastIndex(changes, x => x <= position + 1e-9);
-            // counted in the bars of the note's section, whose meter may be its own
-            double BarOf(double position) => corpusSong.Map.SectionAt(position) is { } span
-                ? span.Start * 1000 + Math.Floor((position - span.Start) / span.Meter.BarDuration)
+            // counted in the bars of the stretch the note plays in as a section, whose meter may be its own, an intro played as
+            // a section and the ending from their own starts; an intro of its own in the song's first meter from 0
+            double BarOf(double position) => corpusSong.Map.PlayingAt(position)?.Span is { } span
+                ? span.Start * 1000 + span.BarOf(position)
                 : Math.Floor(position / corpusSong.Map.Meter.BarDuration);
             foreach (var bar in GetPitchedNotes(corpusSong.Song).Where(x => x.Shape != "").GroupBy(x => (x.TrackNumber, Bar: BarOf(x.Position), Chord: Chord(x.Position))))
             {

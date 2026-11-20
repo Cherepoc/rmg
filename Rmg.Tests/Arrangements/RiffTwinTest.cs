@@ -31,7 +31,7 @@ public sealed class RiffTwinTest
             await Assert.That(Math.Abs(riffPan)).IsEqualTo(1);
             await Assert.That(twinPan).IsEqualTo(-riffPan);
             // a riff that plays no note has no twin to measure
-            var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.ToDictionary(x => Math.Round(x.Position, 6), x => x.Value.State) ?? [];
+            var riff = RiffAt(song);
             // every note where the riff plays one, but where the riff solos, which the twin keeps the riff under: its scale
             // step one of a twin's apart from the riff's, the same in a section
             foreach (var span in song.Map.Sections)
@@ -116,11 +116,17 @@ public sealed class RiffTwinTest
         await Assert.That(intervals.Count(x => x is not (2 or -5))).IsGreaterThan(intervals.Length / 3);
     }
 
+    /// <summary>
+    ///     The riff's notes' states by their places, none for a riff that plays no note, which has no twin to measure; its
+    ///     first note at a place, where it strikes two there.
+    /// </summary>
+    private static Dictionary<double, StateMap> RiffAt(CorpusSong song) =>
+        song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.First().Value.State) ?? [];
+
     /// <summary>The steps a twin plays apart from the riff in each section it plays, where the riff does not solo.</summary>
     private static IEnumerable<int> Intervals(CorpusSong song)
     {
-        // a riff that plays no note has no twin to measure; its first note at a place, where it strikes two there
-        var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.First().Value.State) ?? [];
+        var riff = RiffAt(song);
         var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
         return song.Map.Sections.SelectMany(span => twin
             .Where(x => x.Position >= span.Start && x.Position < span.End && riff.TryGetValue(Math.Round(x.Position, 6), out var r) && r.GetStateValue(CompositionStateKinds.LineSolo) == 0)

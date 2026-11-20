@@ -8,32 +8,39 @@ namespace Rmg.Tests.Drums;
 /// <summary>A groove that mutates (<see cref="Mutations" />): its edits kept, the groove straying as a section goes on.</summary>
 public sealed class MutationsTest
 {
-    /// <summary>Every drum hit of a section's bar, by its track and its place in the bar, in 32nds.</summary>
-    private static HashSet<(int, int)> Bar(Song song, SectionSpan span, int bar) =>
-    [
-        ..song.Notes!.Where(x => song.TrackDefinitions[x.Key].Role == TrackRole.Drum).SelectMany(x => x.Value
-            .Where(n => n.Position >= span.Start + bar * span.Meter.BarDuration - 1e-9 && n.Position < span.Start + (bar + 1) * span.Meter.BarDuration - 1e-9)
-            .Select(n => (x.Key, (int)Math.Round((n.Position - span.Start - bar * span.Meter.BarDuration) / 0.125))))
-    ];
-
-    [Test]
-    public async Task AMiddlingSection_NeverMutates()
+    /// <summary>Every drum hit of a section's bar, by its track and its place in the bar, in 32nds, a short last bar cut at the section's end.</summary>
+    private static HashSet<(int, int)> Bar(Song song, SectionSpan span, int bar)
     {
-        var checkedSections = 0;
-        // a groove supplied at the middle, which each section still strays from a little: a section at the middle or plainer
-        // never mutates, one a hair wilder may
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Groove, 0.5))))))
-        foreach (var (index, made) in song.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => ((int, int))x.Value!))
+        var (start, end) = span.Bar(bar);
+        return
+        [
+            ..song.Notes!.Where(x => song.TrackDefinitions[x.Key].Role == TrackRole.Drum).SelectMany(x => x.Value
+                .Where(n => n.Position >= start - 1e-9 && n.Position < end - 1e-9)
+                .Select(n => (x.Key, (int)Math.Round((n.Position - start) / 0.125))))
+        ];
+    }
+
+    /// <summary>
+    ///     A rule: the songs' own groove, in no genre, never mutates, even at the groove's wild end, mutation being a genre's
+    ///     choice alone (<see cref="Mutations.SongChance" />): the song never drawn to mutate, and no section edited.
+    /// </summary>
+    [Test]
+    public async Task TheSongsOwnGroove_NeverMutates_EvenAtTheWildEnd()
+    {
+        var (songs, sections) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Groove, 1))))).Where(x => x.PlaysDrums))
         {
-            var section = song.Map.Sections[index].SectionId;
-            var groove = ((Unconventionality)song.Trace.First(x => x.Point == TracePoints.SectionUnconventionality && x.Section == section).Value!).Facets[Facet.Groove];
-            if (groove > 0.5)
-                continue;
-            await Assert.That(made).IsEqualTo(0).Because($"seed {song.Seed}, section {index}");
-            checkedSections++;
+            songs++;
+            await Assert.That((bool)song.Trace.Single(x => x.Point == TracePoints.MutatingSong).Value!).IsFalse().Because($"seed {song.Seed}");
+            foreach (var (index, made) in song.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => ((int, int))x.Value!))
+            {
+                await Assert.That(made).IsEqualTo(0).Because($"seed {song.Seed}, section {index}");
+                sections++;
+            }
         }
 
-        await Assert.That(checkedSections).IsGreaterThan(10);
+        await Assert.That(songs).IsGreaterThan(10);
+        await Assert.That(sections).IsGreaterThan(10);
     }
 
     /// <summary>The plainest IDM song's groove, its facet supplied at 0, never mutating, its song's chance none there (<see cref="Mutations.SongChance" />).</summary>

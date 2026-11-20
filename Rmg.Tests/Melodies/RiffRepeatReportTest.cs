@@ -18,7 +18,7 @@ public sealed class RiffRepeatReportTest
             return [];
         return
         [
-            ..song.PlayedSpans.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).Where(x => x.Count() > 1).SelectMany(group =>
+            ..song.Map.Sections.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).Where(x => x.Count() > 1).SelectMany(group =>
             {
                 var first = group.First();
                 var bar = first.Meter.BarDuration;

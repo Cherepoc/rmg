@@ -52,16 +52,23 @@ public sealed class FrameArpeggioTest
     ///     cycled note, which would blur its cycle (heard 15 October 2026: cycles running together read as too fast).
     /// </summary>
     [Test]
-    public async Task AChipsChords_NeverOverlapThemselves_AndACycledNoteNeverEchoes()
+    public async Task AChipsCycledAndBrokenNotes_NeverOverlapThePartsNext_AndACycledNoteNeverEchoes()
     {
         var checkedNotes = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("chiptune")))))
         {
             if (!song.Song.Notes!.TryGetValue(song.Track(TrackRole.Chords), out var notes))
                 continue;
-            var single = notes.Where(x => x.Value.Pitches.Length == 1).ToArray();
-            foreach (var (note, next) in single.Zip(single.Skip(1)))
+            // each note of one pitch, a cycled chord's or a broken one's, against the part's next onset of any kind, a whole
+            // chord's too
+            var all = notes.ToArray();
+            for (var i = 0; i < all.Length; i++)
             {
+                var note = all[i];
+                var nextAt = Array.FindIndex(all, i + 1, x => x.Position > note.Position + 1e-9);
+                if (note.Value.Pitches.Length != 1 || nextAt < 0)
+                    continue;
+                var next = all[nextAt];
                 checkedNotes++;
                 await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(next.Position + 1e-6).Because($"seed {song.Seed} at {note.Position}");
             }

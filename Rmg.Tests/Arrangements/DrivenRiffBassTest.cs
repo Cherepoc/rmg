@@ -60,23 +60,28 @@ public sealed class DrivenRiffBassTest
             var (bars, without) = (0, new Dictionary<string, int>());
             foreach (var song in Songs(genre).Where(IsDriven))
             {
-                for (var (t, bar) = (0.0, song.Map.Meter.BarDuration); t < song.Origin - 1e-9; t += bar)
-                    if (Sounds(song, song.Track(TrackRole.Riff), t, t + bar))
+                // the intro's bars as the section it plays as has them, a hook's its chorus's; an intro of its own in
+                // the song's first meter, cut at the first section
+                var introBars = song.Map.Plays.Where(x => !x.IsEnding && !x.IsOwn).Select(x => x.Span).FirstOrDefault() is { } intro
+                    ? intro.Bars
+                    : new SectionSpan(-1, 0, song.Origin, song.Map.Meter, 0).Bars;
+                foreach (var (_, t, end) in introBars)
+                    if (Sounds(song, song.Track(TrackRole.Riff), t, end))
                     {
                         bars++;
-                        if (!Sounds(song, song.Track(TrackRole.Bass), t, t + bar))
+                        if (!Sounds(song, song.Track(TrackRole.Bass), t, end))
                             without["intro"] = without.GetValueOrDefault("intro") + 1;
                     }
 
                 foreach (var span in song.Map.Sections)
                 {
                     var whole = !Sounds(song, song.Track(TrackRole.Bass), span.Start, span.End);
-                    for (var t = span.Start; t < span.End - 1e-9; t += span.Meter.BarDuration)
+                    foreach (var (_, t, end) in span.Bars)
                     {
-                        if (!Sounds(song, song.Track(TrackRole.Riff), t, t + span.Meter.BarDuration))
+                        if (!Sounds(song, song.Track(TrackRole.Riff), t, end))
                             continue;
                         bars++;
-                        if (Sounds(song, song.Track(TrackRole.Bass), t, t + span.Meter.BarDuration))
+                        if (Sounds(song, song.Track(TrackRole.Bass), t, end))
                             continue;
                         var cause = whole ? "whole section" : span.Start < song.Origin + 1e-9 ? "opening" : "within a section";
                         without[cause] = without.GetValueOrDefault(cause) + 1;

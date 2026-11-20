@@ -443,6 +443,7 @@ public sealed class SoloTest
 
         var (jazz, celtic) = (Share("jazz", true), Share("celtic", false));
         Console.WriteLine($"  chromatic notes of the solos: Jazz's {jazz.Share:P1} of {jazz.Notes}, Celtic's {celtic.Share:P1} of {celtic.Notes}");
+        // seen 2.1% and 1.9% at offsets 0 and a million
         await Assert.That(jazz.Share).IsGreaterThan(0.005);
         // Celtic's own solos met, so that its none is of notes played
         await Assert.That(celtic.Notes).IsGreaterThan(0);
@@ -1156,7 +1157,7 @@ public sealed class SoloTest
     public async Task EveryPhraseOfASolo_EndsOnARelease_AChordsNoteHeldFromAStrongBeat()
     {
         var (releases, onChord) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, Facets(1, 0.5))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Facets(1, 0.5))))
         foreach (var (index, _, plan) in Plans(song))
         {
             var span = song.Map.Sections[index];
@@ -1181,7 +1182,8 @@ public sealed class SoloTest
             }
         }
 
-        // against the mechanism breaking (measured: 97% to 98% of 992 to 1028 releases, at offsets 0 and a million)
+        // against the mechanism breaking (measured over 32: 97% to 98% of 992 to 1028 releases, at offsets 0 and a million;
+        // over 64, 97.4% and 96.2% of 1,756 to 1,946)
         Console.WriteLine($"{onChord} of {releases} releases on a chord's note");
         await Assert.That(releases).IsGreaterThan(20);
         await Assert.That(onChord / (double)releases).IsGreaterThan(0.9);
@@ -1229,8 +1231,8 @@ public sealed class SoloTest
     public async Task APlainSolosPhrases_StartOnTheBar_AWildOnesNowAndThenOff_AndASoloBuildsToItsClimax()
     {
         static bool IsLate(SoloLines.Segment[] plan, int phrase) => plan.First(x => x.Phrase == phrase) is { Gesture: SoloGesture.Pause, IsRelease: false };
-        var plain = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Plans(TestCorpus.Get(seed, Facets(1, 0)))).SelectMany(x => x).ToArray();
-        var wild = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Plans(TestCorpus.Get(seed, Facets(1, 1)))).SelectMany(x => x).ToArray();
+        var plain = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Plans(TestCorpus.Get(seed, Facets(1, 0)))).SelectMany(x => x).ToArray();
+        var wild = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Plans(TestCorpus.Get(seed, Facets(1, 1)))).SelectMany(x => x).ToArray();
 
         await Assert.That(plain.All(x => x.Plan.Select(s => s.Phrase).Distinct().All(p => !IsLate(x.Plan, p)))).IsTrue();
         await Assert.That(wild.Count(x => x.Plan.Select(s => s.Phrase).Distinct().Any(p => IsLate(x.Plan, p)))).IsGreaterThan(0);
@@ -1628,5 +1630,46 @@ public sealed class SoloTest
 
         Console.WriteLine($"{ending} songs ending on a pitched solo");
         await Assert.That(ending).IsGreaterThan(3);
+    }
+
+    /// <summary>A rule: a genre's solo margin from none at <c>dynamics.solo</c>'s least to twice the songs' at its most, the songs' own in no genre (<see cref="Solos.MarginOf" />).</summary>
+    [Test]
+    public async Task AGenresSoloMargin_IsNoneAtItsLeast_TwiceTheSongsAtItsMost()
+    {
+        Genre Solo(double value) => Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, ByConvention>>
+            { [GenreChoices.Dynamics.Name] = new Dictionary<string, ByConvention> { ["solo"] = new(value, value, value) } }, out _)!;
+
+        await Assert.That(Solos.MarginOf(Genre.None)).IsEqualTo(Solos.Margin);
+        await Assert.That(Solos.MarginOf(Solo(0))).IsEqualTo(0).Within(1e-12);
+        await Assert.That(Solos.MarginOf(Solo(0.5))).IsEqualTo(Solos.Margin).Within(1e-12);
+        await Assert.That(Solos.MarginOf(Solo(1))).IsEqualTo(2 * Solos.Margin).Within(1e-12);
+    }
+
+    /// <summary>
+    ///     A calibration: a pitched soloist that settles pauses right after a run less often than one that does not, the same
+    ///     songs' solos, of their runs followed by another gesture in their phrase (<see cref="SoloLines.PauseAfterRunOdds" />).
+    /// </summary>
+    [Test]
+    public async Task ASettlingSoloist_PausesAfterItsRunsLessOften()
+    {
+        Genre Settles(double chance) => Genre.Read(new Dictionary<string, IReadOnlyDictionary<string, ByConvention>>
+            { [GenreChoices.SoloPatterns.Name] = new Dictionary<string, ByConvention> { ["settles"] = new(chance, chance, chance) } }, out _)!;
+        (int Paused, int Runs) Measure(Genre genre) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+            {
+                var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Form, 1))));
+                var (paused, runs) = (0, 0);
+                foreach (var (_, _, plan) in song.Trace.Where(x => x.Point == TracePoints.SoloGestures).Select(x => ((int Index, bool IsOwn, SoloLines.Segment[] Plan))x.Value!))
+                foreach (var (run, next) in plan.Zip(plan.Skip(1)).Where(x => x.First.Gesture == SoloGesture.Run && x.Second.Phrase == x.First.Phrase))
+                    (paused, runs) = (paused + (next.Gesture == SoloGesture.Pause ? 1 : 0), runs + 1);
+                return (paused, runs);
+            })
+            .Aggregate((0, 0), (sum, x) => (sum.Item1 + x.paused, sum.Item2 + x.runs));
+        var (settling, restless) = (Measure(Settles(1)), Measure(Settles(0)));
+        var (settled, unsettled) = (settling.Paused / (double)Math.Max(1, settling.Runs), restless.Paused / (double)Math.Max(1, restless.Runs));
+        Console.WriteLine($"runs followed by a pause in their phrase: settling {settling.Paused} of {settling.Runs} ({settled:P1}), not {restless.Paused} of {restless.Runs} ({unsettled:P1})");
+        await Assert.That(settling.Runs).IsGreaterThan(100);
+        await Assert.That(restless.Runs).IsGreaterThan(100);
+        // seen 3.6% against 9.8% and 3.7% against 10.5% at offsets 0 and a million
+        await Assert.That(settled).IsLessThan(unsettled * 0.6);
     }
 }

@@ -356,9 +356,12 @@ public sealed class GenreTest
         var tempos = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))
             .Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(Rmg.Core.Events.StateKinds.Tempo) * Meter.BaseTempo);
 
-        // within it, and its middle half, from 85 to 170, likelier than its outer halves together
+        // within it, and its middle half, from 85 to 170 on a log scale, which a tempo drawn evenly over the range lands in
+        // half the time, likelier than its outer halves together, well above chance (seen 45 and 48 of 64 at offsets 0 and a million)
+        var middle = tempos.Count(x => x is >= 85 and <= 170);
+        Console.WriteLine($"{middle} of {tempos.Length} tempos in the range's middle half");
         await Assert.That(tempos.All(x => x is >= 60 and <= 240)).IsTrue();
-        await Assert.That(tempos.Count(x => x is >= 85 and <= 170)).IsGreaterThan(tempos.Length / 2);
+        await Assert.That(middle).IsGreaterThan(tempos.Length * 6 / 10);
     }
 
     [Test]
@@ -389,6 +392,8 @@ public sealed class GenreTest
     {
         var quarter = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0.5, Genre: Of(Parts(new Dictionary<string, double> { ["bass"] = 0.25 }))))
             .Song.Draws!.Parts.Contains(TrackRole.Bass));
+        // a quarter's chance of 64, 16 expected (seen 17 and 16 at offsets 0 and a million)
+        Console.WriteLine($"{quarter.Count(x => x)} of 64 middling songs with the bass at a quarter's chance");
         await Assert.That(quarter.Count(x => x)).IsBetween(6, 30);
         foreach (var seed in Enumerable.Range(0, 8))
         {
@@ -429,6 +434,8 @@ public sealed class GenreTest
             await Assert.That(((System.Collections.IDictionary)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!).Count).IsEqualTo(0);
             await Assert.That(((ImmutableArray<double>)song.Trace.Single(x => x.Point == TracePoints.SectionTempo).Value!).All(x => x == 1)).IsTrue();
             await Assert.That(song.Map.Sections.All(x => x.Meter.HasSameBar(song.Map.Meter))).IsTrue();
+            // nor a section's last bar cut short
+            await Assert.That(song.Map.Sections.All(x => x.Cut == 0)).IsTrue().Because($"seed {seed}");
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.SoloAnswers).All(x => !(((int, bool Answers))x.Value!).Answers)).IsTrue();
             await Assert.That((bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!).IsFalse();
             await Assert.That(song.Trace.Any(x => x.Point == TracePoints.LineDoubling && (((int, TrackRole Source, TrackRole Target, int))x.Value!).Target != TrackRole.RiffTwin)).IsFalse();

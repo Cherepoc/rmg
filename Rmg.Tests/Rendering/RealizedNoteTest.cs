@@ -79,7 +79,10 @@ public sealed class RealizedNoteTest
         var added = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre(preset)))))
         {
-            added += song.Trace.Count(x => x.Point == point);
+            // the notes the stage adds: a riser's, which its program tells; a surf drop's slide, by its drops
+            added += preset == "trance"
+                ? song.Song.Notes!.Values.Sum(t => t.Count(x => Risers.IsRiser(x.Value.State)))
+                : song.Trace.Count(x => x.Point == point);
             foreach (var (track, note) in song.Song.Notes!.SelectMany(t => t.Value.Select(x => (t.Key, x))))
                 await Assert.That(note.Value.State.GetStateValue(StateKinds.Velocity)).IsEqualTo(note.Value.Velocity).Because($"seed {song.Seed}, track {track} at {note.Position}");
         }

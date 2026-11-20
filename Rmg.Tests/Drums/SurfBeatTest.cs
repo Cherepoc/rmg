@@ -28,10 +28,11 @@ public sealed class SurfBeatTest
                 var solos = song.Solos.Where(x => x.Value.IsDrumSolo).Select(x => x.Key).ToHashSet();
                 var notes = song.Song.Notes!.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position).ToArray();
                 foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)).Where(x => !solos.Contains(x.i) && x.x.Meter.Equals(Meter.FourFour)))
-                    for (var bar = span.Start; bar < span.End - 1e-9; bar += span.Meter.BarDuration)
+                    // its bars, a short last one cut at the section's end
+                    foreach (var (_, bar, end) in span.Bars)
                     {
                         bars++;
-                        foreach (var slot in notes.Where(x => x >= bar - 1e-9 && x < bar + span.Meter.BarDuration - 1e-9).Select(x => (int)Math.Round((x - bar) * 4)).Where(x => x is >= 0 and < 16).Distinct())
+                        foreach (var slot in notes.Where(x => x >= bar - 1e-9 && x < end - 1e-9).Select(x => (int)Math.Round((x - bar) * 4)).Where(x => x is >= 0 and < 16).Distinct())
                             struck[slot]++;
                     }
             }

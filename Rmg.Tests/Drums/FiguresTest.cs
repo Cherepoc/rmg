@@ -165,6 +165,7 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{player} {name}: {on} of {hits} hits on its 16ths, {(hits == 0 ? 0 : on / (double)hits):P0}");
         await Assert.That(hits).IsGreaterThan(0);
+        // seen 63% to 100% of the figures' hits, the bass's waltz the fewest, 63% and 67% at offsets 0 and a million
         await Assert.That(on / (double)hits).IsGreaterThan(0.5);
     }
 
@@ -199,6 +200,7 @@ public sealed class FiguresTest
 
         Console.WriteLine($"of {hits} hits of a kick with the riff, {on / (double)hits:P1} on the riff's notes");
         await Assert.That(hits).IsGreaterThan(50);
+        // seen 98.1% and 97.3% at offsets 0 and a million
         await Assert.That(on / (double)hits).IsGreaterThan(0.8);
     }
 
@@ -351,6 +353,7 @@ public sealed class FiguresTest
 
         Console.WriteLine($"of {notes} notes of a rolling bass, {off / (double)notes:P1} off the beat");
         await Assert.That(notes).IsGreaterThan(200);
+        // seen 91.5% and 91.8% at offsets 0 and a million
         await Assert.That(off / (double)notes).IsGreaterThan(0.8);
     }
 
@@ -510,6 +513,7 @@ public sealed class FiguresTest
 
         Console.WriteLine($"of {hits} hits of a kick with the bass's tumbao, {on / (double)Math.Max(1, hits):P1} on the bass's notes");
         await Assert.That(hits).IsGreaterThan(50);
+        // seen 99.1% and 98.6% at offsets 0 and a million
         await Assert.That(on / (double)hits).IsGreaterThan(0.8);
     }
 }

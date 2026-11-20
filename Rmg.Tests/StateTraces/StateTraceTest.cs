@@ -27,8 +27,14 @@ public sealed class StateTraceTest
         var tracks = trace.Entries.Where(x => x.Point == TracePoints.BarPattern).Select(x => x.Track).ToHashSet();
 
         await Assert.That(trace.Entries.Count).IsGreaterThan(0);
-        // a pad's chords come of the chord changes, not of bar patterns, a riff's twin plays the riff's and the solo part a solo's
-        await Assert.That(tracks.IsSupersetOf(song.TrackDefinitions.Keys.Where(x => !song.IsDrum(x) && song.TrackDefinitions[x].Role is not (Rmg.Core.Songs.TrackRole.Pad or Rmg.Core.Songs.TrackRole.RiffTwin or Rmg.Core.Songs.TrackRole.Solo)))).IsTrue();
+        // every part with notes of its own, a riff's twin playing the riff's and the solo part a solo's, but a pad, whose chords
+        // come of the chord changes, not of bar patterns; a drum's where a section's kit has it, as a crash only a fill or a
+        // landing strikes plays no pattern
+        var kits = trace.Entries.Where(x => x.Point == TracePoints.Kit).SelectMany(x => ((SectionKit)x.Value!).Drums).Select(DrumGroups.GetTrackNumber).ToHashSet();
+        var expected = song.TrackDefinitions.Where(x => x.Value.Role.HasNotesOfItsOwn() && x.Value.Role != Rmg.Core.Songs.TrackRole.Pad
+                                                        && (!song.IsDrum(x.Key) || kits.Contains(x.Key))).Select(x => x.Key).ToArray();
+        await Assert.That(expected.Any(song.IsDrum)).IsTrue();
+        await Assert.That(tracks.IsSupersetOf(expected)).IsTrue().Because($"untraced: {string.Join(", ", expected.Except(tracks))}");
         // a bar of its section's pattern, and a place in it, in its section's meter, the song's for an entry of no section
         var meters = song.Map!.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
         await Assert.That(trace.Entries.All(x => x.Bar >= 0 && x.Bar < meters.GetValueOrDefault(x.Section, song.Map.Meter).PatternBarCount)).IsTrue();

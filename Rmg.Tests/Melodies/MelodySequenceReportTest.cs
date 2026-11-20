@@ -18,7 +18,7 @@ public sealed class MelodySequenceReportTest
             .GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((PhraseScheme)x.First().Value!).Across(song.MeterOf(x.Key).Phrases));
         return
         [
-            ..song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()).Where(x => schemes.ContainsKey(x.SectionId)).SelectMany(span =>
+            ..song.Map.Sections.GroupBy(x => x.SectionId).Select(x => x.First()).Where(x => schemes.ContainsKey(x.SectionId)).SelectMany(span =>
             {
                 // a bar's onsets as the map has its bars, a short last one's within it
                 string Onsets(int bar) => BarNotes.Of(notes, span, bar) is { Length: >= 2 } onsets ? string.Join(",", onsets.Select(x => x.Offset)) : "";

@@ -41,7 +41,7 @@ public sealed class KickOutTest
     {
         var (kicks, others) = (DrumGroups.Kick.Tracks.ToHashSet(), DrumGroups.Timekeepers.Tracks.Concat(DrumGroups.Snare.Tracks).ToHashSet());
         var (spans, playing) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("techno", GenreChoices.KickOut, ("lines", 1))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("techno", GenreChoices.KickOut, ("lines", 1))))))
         foreach (var (from, to) in (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!)
         {
             spans++;
@@ -50,6 +50,7 @@ public sealed class KickOutTest
         }
 
         Console.WriteLine($"{spans} kick-outs, the groove playing on in {playing}");
+        // seen 293 of 293 and 295 of 295 over 64 at offsets 0 and a million
         await Assert.That(playing / (double)spans).IsGreaterThan(0.8);
     }
 

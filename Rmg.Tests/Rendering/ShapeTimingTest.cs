@@ -154,14 +154,15 @@ public sealed class ShapeTimingTest
     /// <summary>
     ///     A genre's late bends, the Blues', against the same songs with none: the share of its bends but slides, dives and
     ///     fall-offs that wait, of those on a note of two beats or more, long enough to (seen 0% without, 9% to 24% with, of 32
-    ///     Blues songs at two corpora, a spacious soloist's long notes many and seldom bent).
+    ///     Blues songs at two corpora, a spacious soloist's long notes many and seldom bent; of 64, 19% and 26% at offsets 0
+    ///     and a million).
     /// </summary>
     [Test]
     public async Task TheBlues_BendsLate_WhereItNamesIt()
     {
         double Share(Genre genre)
         {
-            var up = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Get(seed, new SongOverrides(Genre: genre))).ToArray())
+            var up = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => ShapedNotes(TestCorpus.Get(seed, new SongOverrides(Genre: genre))).ToArray())
                 .SelectMany(x => x).Where(x => x.Kind is not (BendKind.None or BendKind.Slide or BendKind.Dive or BendKind.FallOff) && x.Decided >= 4 * x.Eighth - 1e-3).ToArray();
             return up.Count(x => x.Kind == BendKind.LateBend) / (double)Math.Max(1, up.Length);
         }

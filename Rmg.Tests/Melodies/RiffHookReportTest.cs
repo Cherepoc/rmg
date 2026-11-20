@@ -19,7 +19,7 @@ public sealed class RiffHookReportTest
         var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
         return
         [
-            ..song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()).SelectMany(span =>
+            ..song.Map.Sections.GroupBy(x => x.SectionId).Select(x => x.First()).SelectMany(span =>
             {
                 // its bars as the map has them, a short last one's within it
                 var bars = span.Bars.Select(b =>
@@ -80,7 +80,7 @@ public sealed class RiffHookReportTest
             // a note the hook leaves: the first of its chord landing, or the last before a change
             bool Left(int i) => i > 0 && Change(notes[i - 1]) != Change(notes[i]) && (ChordArrival)notes[i].Value.State.GetStateValue(CompositionStateKinds.LineLanding) != ChordArrival.Free
                                 || i + 1 < notes.Length && Change(notes[i + 1]) != Change(notes[i]);
-            foreach (var span in song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()))
+            foreach (var span in song.Map.Sections.GroupBy(x => x.SectionId).Select(x => x.First()))
             {
                 var bars = span.Bars.Select(b => (Pattern: span.PatternOf(b.Start), b.Start,
                         Played: Enumerable.Range(0, notes.Length).Where(i => notes[i].Position >= b.Start - 1e-9 && notes[i].Position < b.End - 1e-9).ToArray(),

@@ -45,11 +45,11 @@ public sealed class DrumPresenceTest
         foreach (var song in TestCorpus.Stream(32).Where(x => x.PlaysDrums))
         {
             var schemes = song.Trace.Where(x => x.Point == TracePoints.PhraseScheme).ToDictionary(x => x.Section, x => ((PhraseScheme)x.Value!).Letters);
-            // a drum solo plays its own segments in place of the groove (DrumSolos)
-            var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => x.Section).ToHashSet();
-            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumPresence && !solos.Contains(x.Section)))
+            // a drum solo plays its own segments in place of the groove (DrumSolos), in its appearance alone
+            var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => ((DrumSolo)x.Value!).Index).ToHashSet();
+            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumPresence))
             foreach (var ((track, letter), stroke) in ((BarDrums)entry.Value!).Strokes)
-            foreach (var span in song.Map.Sections.Where(x => x.SectionId == entry.Section))
+            foreach (var span in song.Map.Sections.Where((x, i) => x.SectionId == entry.Section && !solos.Contains(i)))
             {
                 var code = DrumGroups.GetDrum(track).Sounds[stroke].Code;
                 // every phrase's bars of its letter, as every phrase plays its scheme
@@ -78,13 +78,13 @@ public sealed class DrumPresenceTest
         foreach (var song in TestCorpus.Stream(32).Where(x => x.PlaysDrums))
         {
             var schemes = song.Trace.Where(x => x.Point == TracePoints.PhraseScheme).ToDictionary(x => x.Section, x => ((PhraseScheme)x.Value!).Letters);
-            // a drum solo plays its own segments in place of the groove (DrumSolos)
-            var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => x.Section).ToHashSet();
+            // a drum solo plays its own segments in place of the groove (DrumSolos), in its appearance alone
+            var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => ((DrumSolo)x.Value!).Index).ToHashSet();
             // and a pushing section's crash, which strikes the next bar's change an eighth early (Pushes)
             var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
-            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumPresence && !solos.Contains(x.Section)))
+            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumPresence))
             foreach (var (track, letter) in ((BarDrums)entry.Value!).Resting)
-            foreach (var span in song.Map.Sections.Where(x => x.SectionId == entry.Section))
+            foreach (var span in song.Map.Sections.Where((x, i) => x.SectionId == entry.Section && !solos.Contains(i)))
             {
                 // a drum the song never plays has no notes to count
                 if (!song.Song.Notes!.TryGetValue(track, out var notes))

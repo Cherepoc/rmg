@@ -335,10 +335,12 @@ public sealed class ExpressionTest
         var (ringing, sung) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Sound, 1))))))
         foreach (var (track, notes) in song.Song.Notes!)
-        foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Vibrato) > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Pinch) == 0))
+        // every note with a vibrato, a narrow one or a wide, a pinch's squeal aside
+        foreach (var note in notes.Where(x => (x.Value.State.GetStateValue(CompositionStateKinds.Vibrato) > 0 || x.Value.State.GetStateValue(CompositionStateKinds.WideVibrato) != 0)
+                                              && x.Value.State.GetStateValue(CompositionStateKinds.Pinch) == 0))
         {
             var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[track]).InstrumentCode);
-            await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.WideVibrato)).IsEqualTo(0).Because($"seed {song.Seed}, track {track}");
+            await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.WideVibrato)).IsEqualTo(0).Because($"seed {song.Seed}, track {track} at {note.Position}");
             if (!Expression.Suits(broad, program))
             {
                 ringing++;

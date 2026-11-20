@@ -34,7 +34,9 @@ public sealed class LateEntryTest
                 heard++;
         }
 
+        Console.WriteLine($"{heard} of {held} parts held back heard where they enter ({heard / (double)Math.Max(1, held):P1})");
         await Assert.That(held).IsGreaterThan(20);
+        // seen 39 of 39 and 65 of 65 at offsets 0 and a million
         await Assert.That(heard / (double)held).IsGreaterThan(0.9);
     }
 

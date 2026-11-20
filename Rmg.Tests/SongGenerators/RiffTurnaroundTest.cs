@@ -40,6 +40,7 @@ public sealed class RiffTurnaroundTest
 
         Console.WriteLine($"  {walks} turnarounds of {restarts} restarts, {stepping / (double)walks:P0} ending a step from the cycle's first note");
         await Assert.That(walks).IsGreaterThan(10);
+        // seen 99% and 100% of 57 to 69 turnarounds at offsets 0 and a million
         await Assert.That(stepping / (double)walks).IsGreaterThan(0.7);
     }
 }

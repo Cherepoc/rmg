@@ -60,14 +60,29 @@ public sealed class SoloAnswerTest
         // a calibration, its bound wide, hooked choruses leaving fewer gaps
         Console.WriteLine($"{answers} answers; louder than the melody in {louder} of {sections} sections");
         await Assert.That(answers).IsGreaterThan(50);
+        // seen 0 of 23 and 0 of 30 at offsets 0 and a million
         await Assert.That(louder / (double)sections).IsLessThan(0.1);
     }
 
+    /// <summary>
+    ///     A rule: a song at the melody facet's plain end answers in no section, given the solo part and no counter-melody,
+    ///     so that its sections are ones an answer could play in.
+    /// </summary>
     [Test]
     public async Task ThePlainestSongs_DoNotAnswer()
     {
-        foreach (var seed in Enumerable.Range(0, 16))
-            await Assert.That(Notes(TestCorpus.Get(seed, Melody(0))).Answers).IsEmpty();
+        var overrides = Melody(0) with { Parts = ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Solo, true).Add(TrackRole.CounterMelody, false) };
+        var eligible = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, overrides)))
+        {
+            // the sections an answer could play in, each traced with whether it answers
+            var drawn = song.Trace.Where(x => x.Point == TracePoints.SoloAnswers).Select(x => (((int Index, bool Answering))x.Value!).Answering).ToArray();
+            eligible += drawn.Length;
+            await Assert.That(drawn.Any(x => x)).IsFalse().Because($"seed {song.Seed}");
+            await Assert.That(Notes(song).Answers).IsEmpty().Because($"seed {song.Seed}");
+        }
+
+        await Assert.That(eligible).IsGreaterThan(10);
     }
 
     /// <summary>How often the solo part plays, and answers, by fifth of the melody facet, and how its answers sit against the melody.</summary>

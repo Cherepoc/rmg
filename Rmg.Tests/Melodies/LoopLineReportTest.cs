@@ -23,7 +23,7 @@ public sealed class LoopLineReportTest
             return [];
         // where it loops, the section whose chords it plays, the song's first, as its trace has it
         var sources = song.Trace.Where(x => x.Point == TracePoints.LinesFrom).ToDictionary(x => x.Section, x => (int)x.Value!);
-        var firsts = song.PlayedSpans.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).Select(x => x.First()).ToArray();
+        var firsts = song.Map.Sections.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).Select(x => x.First()).ToArray();
         return
         [
             ..firsts.Where(x => sources.ContainsKey(x.SectionId) == looping && (looping || sources.Count > 0 && x.SectionId != sources.Values.First())).SelectMany(span =>
@@ -39,7 +39,8 @@ public sealed class LoopLineReportTest
     /// <summary>
     ///     A looping section's riff and bass are the first section's: in the same songs, their bars start their notes where
     ///     the first's do far more often than another section's (seen 62% against 16% of 64 songs each of Techno, the Blues
-    ///     and Dub), short of every bar, as a figure that answers the kick plays its own rhythm where the section's kick rests.
+    ///     and Dub; 76% against 20% and 80% against 17% at offsets 0 and a million since each section's first appearance is
+    ///     its own, not an intro's window), short of every bar, as a figure that answers the kick plays its own rhythm where the section's kick rests.
     /// </summary>
     [Test]
     public async Task ALoopsRiffAndBass_PlayTheFirstSections()

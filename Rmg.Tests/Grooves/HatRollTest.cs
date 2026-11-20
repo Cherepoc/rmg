@@ -151,8 +151,11 @@ public sealed class HatRollTest
     public async Task ARoll_EndsOnAPulseOfItsBar()
     {
         var (rolls, other) = (0, 0);
-        foreach (var genre in new[] { "trap", "idm" })
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
+        // the genres' own songs, and Trap's given 6/8 with a roll ending every bar, so that a meter of other pulses is always met
+        var sixEight = new SongOverrides(Meter: Meter.SixEight, Genre: GenrePresets.With("trap", GenreChoices.HatRolls, ("bars", 1)));
+        var songs = new[] { "trap", "idm" }.SelectMany(genre => TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
+            .Concat(TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, sixEight)));
+        foreach (var song in songs)
         // a song with no drum keeping time rolling none
         foreach (var (_, to, _) in song.Trace.SingleOrDefault(x => x.Point == TracePoints.HatRolls)?.Value as System.Collections.Immutable.ImmutableArray<(double, double, int)>? ?? [])
         {
@@ -164,5 +167,6 @@ public sealed class HatRollTest
 
         Console.WriteLine($"{rolls} rolls, {other} in a meter of other pulses");
         await Assert.That(rolls).IsGreaterThan(20);
+        await Assert.That(other).IsGreaterThan(10);
     }
 }

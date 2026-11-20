@@ -22,15 +22,13 @@ public sealed class SingleValuedListsTest
         {
             var scale = note.Value.State.GetStateValue(StateKinds.ScaleOffsets);
             var chord = note.Value.State.GetStateValue(StateKinds.ChordNotePitchOffsets);
-            // a pitched note has its scale
-            if (!song.IsDrum(track))
+            // a pitched note has its scale, and any note with a scale the whole of one
+            if (!song.IsDrum(track) || !scale.IsEmpty)
                 await Assert.That(scale.Length).IsEqualTo(Core.Composition.Scales.StepCount).Because($"seed {song.Seed}, track {track} at {note.Position}");
             if (scale.IsEmpty && chord.IsEmpty)
                 continue;
 
             checkedNotes++;
-            if (!scale.IsEmpty)
-                await Assert.That(scale.Length).IsEqualTo(Core.Composition.Scales.StepCount).Because($"seed {song.Seed} at {note.Position}");
             await Assert.That(chord.Length).IsLessThanOrEqualTo(maxChordSize).Because($"seed {song.Seed} at {note.Position}");
             // a voicing moves a shape's notes by octaves, and keeps them apart, where two shapes joined share their root
             await Assert.That(chord.Distinct().Count()).IsEqualTo(chord.Length).Because($"seed {song.Seed} at {note.Position}");

@@ -48,7 +48,9 @@ public sealed class LiftReportTest
         var steps = TestCorpus.Measure(256, song =>
         {
             var (louder, quieter) = (new List<double>(), new List<double>());
-            var energy = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).ToDictionary(x => x.Section, x => ((SectionEnergyTrace)x.Value!).Energy);
+            // the appearances' energies, each its section's stepped by its place, which the band's lift follows, as the trace
+            // records a section's own alone
+            var energy = SongDecisions.Draw(song.SongSeed, SongOverrides.None, false, CancellationToken.None).Energies;
             var notes = song.Rendered.Tracks.SelectMany(x => x.NoteTimeline).ToArray();
             double Loudness(double from, double to) => notes.Where(x => x.Position >= from && x.Position < to).Select(x => x.Value.Velocity * 127).DefaultIfEmpty(double.NaN).Average();
             var sections = song.Map.Sections;
@@ -60,7 +62,7 @@ public sealed class LiftReportTest
                 var step = Loudness(line - last, line) - Loudness(line - last - bar, line - last);
                 if (double.IsNaN(step))
                     continue;
-                (energy[sections[i].SectionId] > energy[sections[i - 1].SectionId] ? louder : quieter).Add(step);
+                (energy[i] > energy[i - 1] ? louder : quieter).Add(step);
             }
 
             return (Louder: louder, Quieter: quieter);

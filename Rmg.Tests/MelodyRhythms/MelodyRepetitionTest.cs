@@ -207,6 +207,7 @@ public sealed class MelodyRepetitionTest
 
         Console.WriteLine($"the bass on the root where the chords change: {roots / (double)changes:P0} of {changes}, in a middle phrase {middleRoots / (double)middleChanges:P0} of {middleChanges}");
         await Assert.That(middleChanges).IsGreaterThan(500);
+        // seen 63% against 65% and 58% against 58% at offsets 0 and a million
         await Assert.That(middleRoots / (double)middleChanges).IsGreaterThan(roots / (double)changes - 0.05);
     }
 
@@ -287,6 +288,7 @@ public sealed class MelodyRepetitionTest
         // an octave off where it would leap from it
         // calibrations bounded widely, against the mechanism breaking, their targets in RecurrenceReport
         Console.WriteLine($"recurring notes of the same class, not improvised: {m.FixedClass:P1}; an answer's first half: {m.AnswerFirstHalfClass:P1}");
+        // seen 91.8% and 94.0%, an answer's first half 91.8% and 92.6%, at offsets 0 and a million
         await Assert.That(m.FixedClass).IsGreaterThan(0.6);
         // the wildest melodies improvise over their whole range, so that songs that improvise keep less of it
         await Assert.That(m.Improvised).IsBetween(0.5, 0.95);

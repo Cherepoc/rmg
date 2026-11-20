@@ -15,7 +15,7 @@ public sealed class RiffTurnaroundReportTest
             return [];
         return
         [
-            ..song.PlayedSpans.GroupBy(x => x.SectionId).Select(x => x.First()).Where(x => x.Meter.PatternBarCount >= 4).Select(span =>
+            ..song.Map.Sections.GroupBy(x => x.SectionId).Select(x => x.First()).Where(x => x.Meter.PatternBarCount >= 4).Select(span =>
             {
                 string Opening(int bar)
                 {

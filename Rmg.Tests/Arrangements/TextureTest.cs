@@ -59,8 +59,16 @@ public sealed class TextureTest
             foreach (var (span, _) in song.Map.Sections.Select((x, i) => (x, i)).Where(x => song.Texture(x.x).Kind == TextureKind.Alone && !(song.Solos.TryGetValue(x.i, out var solo) && solo.IsDrumSolo)))
             {
                 alone++;
+                // the drums never the lone part, which an alone texture's first phrase leaves the rest out for, the band
+                // coming in after it where the section has more phrases, a section of one phrase resting them throughout
+                var texture = song.Texture(span);
+                var firstSilent = texture.PhraseSilent.IsDefaultOrEmpty ? [] : texture.PhraseSilent[0];
+                await Assert.That(firstSilent.Union(song.Resting(span)).Contains(TrackRole.Drum)).IsTrue().Because($"seed {song.Seed} at {span.Start}");
+                // a pitched part striking in that first phrase, after its downbeat, which a landing from the section before
+                // may take
+                var first = span.Phrases.First();
                 var pitched = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack)
-                    .Sum(x => x.Value.Count(n => n.Position >= span.Start - 1e-9 && n.Position < span.End - 1e-9));
+                    .Sum(x => x.Value.Count(n => n.Position > first.Start + 1e-6 && n.Position < first.End - 1e-9));
                 await Assert.That(pitched).IsGreaterThan(0).Because($"seed {song.Seed} at {span.Start}");
             }
         }

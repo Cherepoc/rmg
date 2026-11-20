@@ -16,7 +16,7 @@ public sealed class ImitationTest
     {
         var genre = GenrePresets.With("chamber", GenreChoices.Doubling, ("imitation", 1));
         var (sections, matched, notes) = (0, 0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Imitation))
         {
             sections++;
@@ -42,6 +42,7 @@ public sealed class ImitationTest
 
         Console.WriteLine($"{sections} sections imitating, {matched} of {notes} notes a bar after the melody's");
         await Assert.That(sections).IsGreaterThan(5);
+        // seen 100% of some 12,000 notes at offsets 0 and a million
         await Assert.That(matched / (double)notes).IsGreaterThan(0.8);
         await Assert.That(TestCorpus.Range(32).Any(x => x.Trace.Any(t => t.Point == TracePoints.Imitation))).IsFalse();
     }

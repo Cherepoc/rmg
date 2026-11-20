@@ -52,16 +52,22 @@ public sealed class DropTest
             foreach (var at in song.Trace.Where(x => x.Point == TracePoints.Drop).Select(x => (double)x.Value!))
             {
                 builds++;
-                var bar = song.Song.Map!.MeterAt(at - 1e-6).BarDuration;
-                int Hits(double from, double to) => song.Song.Notes[snare].Count(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9);
+                // the silent bar, the bar there is before the drop, a short last bar's, and the roll's bars before it, each
+                // the full bar of the section's meter
+                var gap = at - song.Map.BarBefore(at);
+                var bar = song.Map.SectionAt(at - 1e-6)!.Meter.BarDuration;
+                int Hits(double from, double to) => song.Song.Notes[snare].Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9).Select(x => Math.Round(x.Position, 6)).Distinct().Count();
+                // a bar of so many hits a beat, about, never as many as the next rate's
+                bool Rolls(int bars, int rate) => Hits(gap - bars * bar, gap - (bars - 1) * bar) is var hits && hits >= rate * bar - 1 && hits <= rate * bar * 1.25;
                 // its last bar before the silence in 32nds, the bar before in 16ths and the one before that in 8ths
-                if (Hits(at - 2 * bar, at - bar) >= 8 * bar - 1 && Hits(at - 3 * bar, at - 2 * bar) >= 4 * bar - 1 && Hits(at - 4 * bar, at - 3 * bar) >= 2 * bar - 1)
+                if (Rolls(1, 8) && Rolls(2, 4) && Rolls(3, 2))
                     rolled++;
             }
         }
 
         Console.WriteLine($"{rolled} of {builds} builds rolled");
         await Assert.That(builds).IsGreaterThan(8);
+        // seen 32 of 34 and 27 of 29 at offsets 0 and a million
         await Assert.That(rolled / (double)builds).IsGreaterThan(0.8);
     }
 

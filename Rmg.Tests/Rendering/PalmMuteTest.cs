@@ -11,7 +11,7 @@ public sealed class PalmMuteTest
     public async Task APalmMutedNote_KeepsItsLength_AndIsPlayedShort_OnAWeakBeat_ARepeatOrOnItsPedal()
     {
         int muted = 0, shorter = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("rock")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("rock")))))
         foreach (var track in new[] { song.Track(TrackRole.Riff), song.Track(TrackRole.Rhythm), song.Track(TrackRole.Bass) })
         {
             if (!song.Song.Notes!.TryGetValue(track, out var notes))
@@ -35,7 +35,9 @@ public sealed class PalmMuteTest
             }
         }
 
+        Console.WriteLine($"{shorter} of {muted} palm-muted notes played short ({shorter / (double)Math.Max(1, muted):P1})");
         await Assert.That(muted).IsGreaterThan(100);
+        // seen 3,838 of 3,839 and 4,148 of 4,150 at offsets 0 and a million
         await Assert.That(shorter / (double)muted).IsGreaterThan(0.9);
     }
 }

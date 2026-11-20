@@ -50,8 +50,8 @@ public sealed class StopsReportTest
     }
 
     /// <summary>
-    ///     A genre's songs play stop time far less often than with every one of them stopping, the same songs (seen 25%
-    ///     against 67% of 64 Metal songs).
+    ///     A genre's songs play stop time far less often than with every one of them stopping, the same songs, and most of
+    ///     them not at all (seen 25% against 67% of 64 Metal songs; since 23% and 27% against 55% and 59% at offsets 0 and a million).
     /// </summary>
     [Test]
     public async Task MostSongs_DoNotStop()
@@ -62,6 +62,7 @@ public sealed class StopsReportTest
         var (own, all) = (Stopping(metal), Stopping(metal with { Choices = metal.Choices.SetItem(GenreChoices.Stops.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("songs", new(1, 1, 1))) }));
         Console.WriteLine($"  Metal's songs in stop time: {own:P0}, {all:P0} with every song stopping");
         await Assert.That(all).IsGreaterThan(own + 0.15);
+        await Assert.That(own).IsLessThan(0.5);
     }
 
     /// <summary>Metal with every song stopping and every section in stop time, its later appearances' chance the one given.</summary>
@@ -96,12 +97,12 @@ public sealed class StopsReportTest
     /// <summary>
     ///     A stop-time section stops again in some of its later appearances, far fewer than with every one stopping, the same
     ///     songs, every section of every song in stop time (seen 5.3 stopped phrases a song of 32 Metal songs, against 9.9 with
-    ///     every appearance stopping and 3.5 with the first alone).
+    ///     every appearance stopping and 3.5 with the first alone; over 64, 4.7 and 4.5 against 8.4 and 8.2 and 3.2 at offsets 0 and a million).
     /// </summary>
     [Test]
     public async Task AStopTimeSection_StopsAgainNowAndThen()
     {
-        double Phrases(Genre genre) => TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
+        double Phrases(Genre genre) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
             .Average(x => x.Trace.Where(t => t.Point == TracePoints.StopTime).Sum(t => ((ImmutableArray<double>)t.Value!).Length));
         var (own, every, none) = (Phrases(Stopping(0.3)), Phrases(Stopping(1)), Phrases(Stopping(0)));
         Console.WriteLine($"  stopped phrases a song: {own:F1} at the songs' own chance, {every:F1} with every appearance stopping, {none:F1} with the first alone");

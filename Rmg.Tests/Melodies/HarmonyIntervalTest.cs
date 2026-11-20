@@ -76,6 +76,7 @@ public sealed class HarmonyIntervalTest
 
         Console.WriteLine($"{third} of {weak} harmonised weak notes over a sus4 its third ({third / (double)Math.Max(1, weak):P1})");
         await Assert.That(weak).IsGreaterThan(20);
+        // seen 1.4% and 0% of 217 and 135 at offsets 0 and a million
         await Assert.That(third / (double)weak).IsLessThan(0.12);
     }
 }

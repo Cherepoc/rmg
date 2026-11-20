@@ -140,14 +140,16 @@ public sealed class ListeningQuestionsTest
         return patch;
     }
 
-    /// <summary>A question's genre as its song of one side has it, its choices patched as the page patches them; none for no genre.</summary>
+    /// <summary>
+    ///     A question's genre as its song of one side has it, its choices patched as the page patches them, a question in no
+    ///     genre given its patch alone, as the page lays it over none; none for no genre and no patch.
+    /// </summary>
     private static Genre? GenreOf(Question question, bool without)
     {
-        if (question.Genre is null)
-            return null;
-        var preset = GenrePresets.All.Single(x => x.Id == question.Genre);
+        var preset = question.Genre is null ? null : GenrePresets.All.Single(x => x.Id == question.Genre);
         if (PatchOf(question, without) is not { } patch)
-            return GenrePresets.Genre(preset);
+            return preset is null ? null : GenrePresets.Genre(preset);
+        preset ??= new GenrePresets.Preset("", "", "", []);
         var choices = new Dictionary<string, Dictionary<string, JsonElement>>(preset.Choices);
         // every option the patch names its amount, the genre's others as they are, as the page lays it (listening.js)
         foreach (var (choice, options) in patch)
@@ -336,6 +338,10 @@ public sealed class ListeningQuestionsTest
                 await Assert.That(asked.At(song)).IsNotNull().Because(because);
                 var heard = Measure(asked, song, asked.At(song)!.Value).Heard;
                 await Assert.That(heard is { } place && Math.Abs(Math.Round(place.At, 1) - written.GetProperty("at").GetDouble()) < 1e-6).IsTrue().Because(because);
+                // and where the page starts it, and the parts it names to listen to, as they are written
+                await Assert.That(Math.Abs(Math.Round(heard!.Value.From, 1) - written.GetProperty("from").GetDouble()) < 1e-6).IsTrue().Because($"{because}: its start");
+                await Assert.That(written.GetProperty("listen").EnumerateArray().Select(x => x.GetString()!).SequenceEqual(heard.Value.Listen)).IsTrue()
+                    .Because($"{because}: its parts, {string.Join(", ", heard.Value.Listen)}");
             }
         }
     }
