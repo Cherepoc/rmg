@@ -25,6 +25,14 @@
     },
     "seeds": [
       {
+        "seed": "m",
+        "at": 23.7,
+        "from": 22.2,
+        "listen": [
+          "Riff (Lead 2 (sawtooth))"
+        ]
+      },
+      {
         "seed": "o",
         "at": 6.5,
         "from": 4.9,
@@ -36,14 +44,6 @@
         "seed": "q",
         "at": 14.1,
         "from": 12.4,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "t",
-        "at": 63.6,
-        "from": 62.1,
         "listen": [
           "Riff (Lead 2 (sawtooth))"
         ]
@@ -108,6 +108,14 @@
         ]
       },
       {
+        "seed": "1B",
+        "at": 34.7,
+        "from": 33.2,
+        "listen": [
+          "Solo (Lead 2 (sawtooth))"
+        ]
+      },
+      {
         "seed": "1O",
         "at": 138.7,
         "from": 137.1,
@@ -119,14 +127,6 @@
         "seed": "1n",
         "at": 64.4,
         "from": 63,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1o",
-        "at": 175.9,
-        "from": 174.3,
         "listen": [
           "Solo (Lead 2 (sawtooth))"
         ]
@@ -199,17 +199,17 @@
         ]
       },
       {
-        "seed": "D",
-        "at": 59.5,
-        "from": 57.4,
+        "seed": "E",
+        "at": 36.4,
+        "from": 34.9,
         "listen": [
           "Bass (Synth Bass 1)"
         ]
       },
       {
-        "seed": "E",
-        "at": 36.4,
-        "from": 34.9,
+        "seed": "F",
+        "at": 47.4,
+        "from": 45.8,
         "listen": [
           "Bass (Synth Bass 1)"
         ]
@@ -292,8 +292,8 @@
       },
       {
         "seed": "D",
-        "at": 41,
-        "from": 39,
+        "at": 8.2,
+        "from": 6.2,
         "listen": [
           "Melody (Lead 3 (calliope))"
         ]

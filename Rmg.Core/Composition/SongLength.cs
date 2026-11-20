@@ -5,7 +5,7 @@ namespace Rmg.Core.Composition;
 
 /// <summary>
 ///     A song's length given, in seconds, which the draws that make its form lean to, none deciding and each drawing as
-///     often as without it: the form, by how near its length comes (<see cref="Closeness" />), a free form's parts, and
+///     often as without it: the form, by how near its length comes (<see cref="Reach" />), a free form's parts, and
 ///     its sections' plays (<see cref="SectionLength" />), the one lean of them whose length comes nearest.
 /// </summary>
 /// <param name="Target">The length given, in seconds.</param>
@@ -38,10 +38,18 @@ internal sealed record SongLength(double Target, Func<SectionRole, double, doubl
     /// </summary>
     public double FormChance(double chance, IEnumerable<IEnumerable<SectionRole>> forms)
     {
-        var nearest = forms.Max(x => Closeness(Math.Clamp(Target, x.Sum(r => SecondsAt(r, Leans[0])), x.Sum(r => SecondsAt(r, Leans[^1])))));
+        var nearest = forms.Max(Reach);
         // the chance's odds times the closeness, exact at a chance of 0 or 1
         return new Tilt(Math.Log(nearest)).Chance(chance, 1);
     }
+
+    /// <summary>
+    ///     How near a form of the roles given comes to the length, as near as its sections' plays lean it (<see cref="Leans" />,
+    ///     <see cref="NearestLean" />): 1 where some lean plays it as long, less the farther the nearest falls; a cycle's as its
+    ///     passes play it, as a fixed form's as its sections' plays do, so that neither weighs more for the way it fits.
+    /// </summary>
+    public double Reach(IEnumerable<SectionRole> form) =>
+        Closeness(Math.Clamp(Target, form.Sum(r => SecondsAt(r, Leans[0])), form.Sum(r => SecondsAt(r, Leans[^1]))));
 
     /// <summary>How long an appearance of a section of a role plays on the average at the lean a form is planned at (<see cref="PlanningLean" />).</summary>
     public double AppearanceSeconds(SectionRole role) => SecondsAt(role, PlanningLean(Target));

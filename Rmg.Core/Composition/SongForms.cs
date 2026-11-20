@@ -159,7 +159,7 @@ internal static class SongForms
         ImmutableArray<Weighted<(ImmutableArray<SectionRole> Roles, int Pass)>> forms =
             [..written.Select(x => new Weighted<(ImmutableArray<SectionRole>, int)>(x.Weight, (x.Value.Played(length), x.Value.Repeats ? x.Value.Roles.Length : 0)))];
         var isConventional = context.TestProbability(length is null ? formChance : length.FormChance(formChance, forms.Where(x => x.Weight > 0).Select(x => (IEnumerable<SectionRole>)x.Value.Roles)));
-        var (form, pass) = context.Pick(length is null ? forms : [..forms.Select(x => x with { Weight = x.Weight * length.Closeness(x.Value.Roles.Sum(length.AppearanceSeconds)) })]);
+        var (form, pass) = context.Pick(length is null ? forms : [..forms.Select(x => x with { Weight = x.Weight * length.Reach(x.Value.Roles) })]);
         SongStructure structure;
         if (!isConventional)
         {
