@@ -10,7 +10,7 @@ namespace Rmg.Tests.Chords;
 public sealed class ArpeggioSlotsTest
 {
     private static int[] Play(ArpeggioPattern pattern, ImmutableArray<int> chord, int notes, int? slots, (int Low, int High)? room = null) =>
-        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord, place, place * 0.5, place % 2 == 0, place / 2, chord[0], 0, place * 0.5 % 4, slots, room))];
+        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord, place, place * 0.5, place % 2 == 0, place / 2, chord[0], 0, Meter.FourFour, place * 0.5 % 4, slots, room))];
 
     [Test]
     public async Task ATriadInFourSlots_PlaysOnUpItsOctave_ASeventhChordInThreeLeavesItsFifthOut()

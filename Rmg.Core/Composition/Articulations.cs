@@ -332,7 +332,7 @@ internal static partial class Articulations
                                                  && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0;
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track].Role.PlaysChords() && timeline.Any(x => Rolled(x.Value)))
-                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), position => song.Form.Map.PlaceOf(position).Beat, EighthFrom,
+                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), song.Form.Map.PlaceOf, EighthFrom,
                     position => holds.At(PicksOutOf, position, track));
 
         // and a part's whole chords cycled at the frame rate where it plays them so, as a sound chip plays a chord on one voice
@@ -519,10 +519,10 @@ internal static partial class Articulations
     ///     rather than its notes; a chord no 8th falls in left to the roll before it, but a break's, struck where it falls as
     ///     the tune's; another note as it is.
     /// </summary>
-    /// <param name="inBar">Where a position falls in its bar, in beats.</param>
+    /// <param name="placeOf">Where a position falls in the song's bars, its bar's meter among it.</param>
     /// <param name="eighthFrom">The first 8th of its bar at or after a position.</param>
     /// <param name="picksOut">Whether a position is in a stretch the roll keeps out of, stop time's: a chord struck there played whole once, as its hit, and a roll stopping where one begins.</param>
-    internal static EventTimeline<RealizedNote> ThreeFingerRoll(EventTimeline<RealizedNote> timeline, Func<double, double> inBar, Func<double, double> eighthFrom, Func<double, bool> picksOut) =>
+    internal static EventTimeline<RealizedNote> ThreeFingerRoll(EventTimeline<RealizedNote> timeline, Func<double, Place> placeOf, Func<double, double> eighthFrom, Func<double, bool> picksOut) =>
         EventTimeline.Create(timeline.Duration, timeline.SelectMany((struck, i) =>
         {
             // a chord struck in a stretch the roll keeps out of, stop time's hit, struck once, whole
@@ -549,7 +549,7 @@ internal static partial class Articulations
             }
             return strokes.Select((at, k) => (struck.Value with
             {
-                Pitches = [Arpeggios.Pick(ArpeggioPattern.Roll, voiced, k, at, false, 0, voiced[0], 0, inBar(at), null)],
+                Pitches = [Arpeggios.Pick(ArpeggioPattern.Roll, voiced, k, at, false, 0, voiced[0], 0, placeOf(at).Meter, placeOf(at).Beat, null)],
                 Duration = (k + 1 < strokes.Count ? strokes[k + 1] : end) - at,
                 State = struck.Value.State.With(CompositionStateKinds.Strum, 0.0)
             }).ToTimelineItem(at));

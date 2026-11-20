@@ -198,7 +198,7 @@ internal static class Arpeggios
 
     /// <summary>
     ///     A voiced chord with its colour laid on it, each tone the nearest above its lowest note (<see cref="TonesOf" />)
-    ///     where the chord has it not already.
+    ///     where the chord has it in no octave already, as <see cref="NotesOf" /> counts it.
     /// </summary>
     /// <param name="state">The note's state, its chord's scale and the section's among it.</param>
     public static ImmutableArray<int> Coloured(ImmutableArray<int> voiced, StateMap state, int root, ChordColour colour)
@@ -206,7 +206,7 @@ internal static class Arpeggios
         if (colour == ChordColour.None || voiced.IsEmpty)
             return voiced;
         var lowest = voiced.Min();
-        return [..voiced, ..TonesOf(state, root, colour).Select(x => lowest + (x - lowest).Mod(12)).Distinct().Where(x => !voiced.Contains(x))];
+        return [..voiced, ..TonesOf(state, root, colour).Select(x => lowest + (x - lowest).Mod(12)).Distinct().Where(x => !voiced.Any(v => (v - x).Mod(12) == 0))];
     }
 
     /// <summary>
@@ -433,10 +433,11 @@ internal static class Arpeggios
     /// <param name="onBeat">Whether the note falls on a beat of its bar, its meter's pulses counted from the bar's start, where a montuno plays the root.</param>
     /// <param name="root">The chord's root, any octave of it, which the root and fifth and the pedal play on, as the voicing may put another note lowest.</param>
     /// <param name="order">The seed a chord broken in no pattern's order draws its notes by (<see cref="CompositionStateKinds.ArpeggioOrder" />).</param>
+    /// <param name="meter">The meter of the note's bar, a short bar's own, whose groups a roll's cells keep to (<see cref="RollCells" />).</param>
     /// <param name="inBar">Where the note falls in its bar, in beats, which a roll counts its 8ths from.</param>
     /// <param name="slots">The slots its figure keeps to over every chord of the song (<see cref="ArpeggioSlots" />); none for the chord's own notes.</param>
     /// <param name="room">The lowest and the highest the instrument plays, which a figure's slots keep within (<see cref="Ladder" />); none where it has no slots.</param>
-    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, long order, double inBar, int? slots,
+    public static int Pick(ArpeggioPattern pattern, ImmutableArray<int> voiced, int place, double position, bool onBeat, int pulse, int root, long order, Meter meter, double inBar, int? slots,
         (int Low, int High)? room = null)
     {
         // a figure's slots filled from the chord's pitches, each once, a voicing's doubled pitch among them once
@@ -485,13 +486,63 @@ internal static class Arpeggios
             ArpeggioPattern.AlternatingThumb => onBeat
                 ? notes[pulse % 2 == 0 ? low : fifth]
                 : notes[Fingers(count, low, fifth) is var fingers ? fingers[place / 2 % fingers.Length] : 0],
-            // the bar's 8ths in cells of three, three and two, each the thumb on the lowest note and then the fingers on the
+            // the bar's 8ths in its cells (<see cref="RollCells" />), each the thumb on the lowest note and then the fingers on the
             // two highest in turn
-            ArpeggioPattern.Roll => (int)Math.Floor(inBar * 2 + 1e-6) % 8 is var eighth && (eighth < 6 ? eighth % 3 : eighth - 6) is var finger && finger == 0
+            ArpeggioPattern.Roll => FingerOf(RollCells(meter), (int)Math.Floor(inBar * 2 + 1e-6)) is var finger && finger == 0
                 ? notes[0]
                 : notes[Math.Max(count - 3 + finger, 1)],
             _ => throw new ArgumentOutOfRangeException(nameof(pattern), pattern, null)
         };
+    }
+
+    /// <summary>
+    ///     A roll's cells of a bar, each in 8ths, in order: a group of three 8ths, a compound meter's dotted beat, a cell of
+    ///     its own, and the 8ths of the groups between in threes, any remainder in twos, so that 4/4 rolls 3+3+2, 3/4 3+3,
+    ///     6/8, 9/8 and 12/8 in threes and 7/8's 2+2+3 as its groups go.
+    /// </summary>
+    public static ImmutableArray<int> RollCells(Meter meter)
+    {
+        var cells = ImmutableArray.CreateBuilder<int>();
+        var run = 0;
+        foreach (var group in meter.Groups)
+            if (group == 6)
+            {
+                Flush();
+                cells.Add(3);
+            }
+            else
+                run += group;
+        Flush();
+        return cells.ToImmutable();
+
+        // a run's 8ths, an odd 16th's half 8th counted whole, in threes and the remainder in twos, one 8th alone a cell of one
+        void Flush()
+        {
+            var eighths = (run + 1) / 2;
+            run = 0;
+            if (eighths == 1)
+                cells.Add(1);
+            else if (eighths > 1)
+            {
+                var twos = (3 - eighths % 3) % 3;
+                cells.AddRange(Enumerable.Repeat(3, (eighths - 2 * twos) / 3));
+                cells.AddRange(Enumerable.Repeat(2, twos));
+            }
+        }
+    }
+
+    /// <summary>The finger of a roll's cell that strikes an 8th of its bar, the thumb's 0, the bar's cells going round.</summary>
+    private static int FingerOf(ImmutableArray<int> cells, int eighth)
+    {
+        eighth %= cells.Sum();
+        foreach (var cell in cells)
+        {
+            if (eighth < cell)
+                return eighth;
+            eighth -= cell;
+        }
+
+        throw new InvalidOperationException("An 8th of the bar past its cells.");
     }
 
     /// <summary>The note of a chord of the notes given that a converging order plays at a place in its pass: the lowest, the highest, the next lowest and so on.</summary>

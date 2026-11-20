@@ -10,7 +10,7 @@ public sealed class ArpeggioTest
     private static readonly System.Collections.Immutable.ImmutableArray<int> Chord = [60, 64, 67, 72];
 
     private static int[] Play(ArpeggioPattern pattern, int notes, System.Collections.Immutable.ImmutableArray<int>? chord = null) =>
-        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord ?? Chord, place, place * 0.5, place % 2 == 0, place / 2, 60, 0, place * 0.5 % 4, null))];
+        [..Enumerable.Range(0, notes).Select(place => Arpeggios.Pick(pattern, chord ?? Chord, place, place * 0.5, place % 2 == 0, place / 2, 60, 0, Meter.FourFour, place * 0.5 % 4, null))];
 
     [Test]
     public async Task APattern_PlaysTheChordsNotes_InItsOrder()
@@ -31,6 +31,23 @@ public sealed class ArpeggioTest
         await Assert.That(Play(ArpeggioPattern.PedalAbove, 7)).IsEquivalentTo(new[] { 72, 67, 72, 64, 72, 60, 72 }, CollectionOrdering.Matching);
         // a roll, the lowest under the two highest in 8ths of three, three and two from the bar's start, a bar of 8ths and the next
         await Assert.That(Play(ArpeggioPattern.Roll, 10)).IsEquivalentTo(new[] { 60, 67, 72, 60, 67, 72, 60, 67, 60, 67 }, CollectionOrdering.Matching);
+    }
+
+    /// <summary>A roll's cells keep to its bar's groups (<see cref="Arpeggios.RollCells" />): a dotted beat's three 8ths a cell, the others' 8ths in threes and twos.</summary>
+    [Test]
+    public async Task ARoll_KeepsItsCellsToTheBarsGroups()
+    {
+        await Assert.That(Arpeggios.RollCells(Meter.FourFour)).IsEquivalentTo(new[] { 3, 3, 2 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(Meter.ThreeFour)).IsEquivalentTo(new[] { 3, 3 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(Meter.SixEight)).IsEquivalentTo(new[] { 3, 3 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(Meter.NineEight)).IsEquivalentTo(new[] { 3, 3, 3 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(Meter.TwelveEight)).IsEquivalentTo(new[] { 3, 3, 3, 3 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(new Meter([4, 4, 6]))).IsEquivalentTo(new[] { 2, 2, 3 }, CollectionOrdering.Matching);
+        await Assert.That(Arpeggios.RollCells(new Meter([8, 12]))).IsEquivalentTo(new[] { 3, 3, 2, 2 }, CollectionOrdering.Matching);
+        // a 9/8 bar's thumb on each dotted beat, never on its last 8th
+        int[] chord = [60, 64, 67, 72];
+        var bar = Enumerable.Range(0, 9).Select(x => Arpeggios.Pick(ArpeggioPattern.Roll, [..chord], x, x * 0.5, false, 0, 60, 0, Meter.NineEight, x * 0.5, null)).ToArray();
+        await Assert.That(bar).IsEquivalentTo(new[] { 60, 67, 72, 60, 67, 72, 60, 67, 72 }, CollectionOrdering.Matching);
     }
 
     [Test]
