@@ -28,6 +28,22 @@ public sealed class SongDrumSelectionTest
         }
     }
 
+    /// <summary>
+    ///     A rule: an always-on group whose rule draws none of the drums a pool keeps plays its heaviest there, as a genre's
+    ///     clap beat with no snare head plays the clap in every song, rather than the song failing.
+    /// </summary>
+    [Test]
+    public async Task AnAlwaysOnGroup_PlaysAPoolsDrumOfIt_ThoughItsRuleDrawsNone()
+    {
+        double Pool(PercussionInstrumentDefinition drum) => drum == DrumDefinitions.Kick || drum == DrumDefinitions.HiHat ? 1 : drum == DrumDefinitions.Clap ? 0.5 : 0;
+        foreach (var seed in Seeds.Take(200))
+        {
+            var drums = DrumSetups.SelectSongDrums(new GenerationContext((ulong)seed), DrumSetup.Kit, Pool);
+            await Assert.That(drums).Contains(DrumDefinitions.Clap).Because($"seed {seed}");
+            await Assert.That(drums.All(x => Pool(x) > 0)).IsTrue().Because($"seed {seed}");
+        }
+    }
+
     [Test]
     public async Task TheCalls_AreInAFewSongs_AndNeverLeadARole()
     {

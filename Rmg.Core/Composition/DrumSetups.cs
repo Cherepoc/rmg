@@ -78,13 +78,12 @@ internal static class DrumSetups
             return [..DrumGroups.AllDrums.Where(drums.Contains)];
         }
 
-        // an always-on group has drums in the song, unless the pool keeps none of them
+        // an always-on group has drums in the song, unless the pool keeps none of them: where its rule draws none of those
+        // the pool keeps, as a genre's of a clap and no snare head, its heaviest there, drawing nothing more
         var kit = DrumGroups.All.Where(x => x != DrumGroups.Percussion).SelectMany(group =>
             {
                 var drums = group.SongRule.Select(context, group.Drums, pool);
-                if (group.IsAlwaysOn && drums.IsEmpty && group.Drums.Any(x => Weight(x) > 0))
-                    throw new InvalidOperationException($"An always-on drum group '{group.Name}' has no drums in the song.");
-                return drums;
+                return group.IsAlwaysOn && drums.IsEmpty && group.Drums.Where(x => Weight(x) > 0).MaxBy(Weight) is { } heaviest ? [heaviest] : drums;
             }
         ).ToArray();
         if (setup == DrumSetup.Kit)
