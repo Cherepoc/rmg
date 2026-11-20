@@ -2153,7 +2153,7 @@
   {
     "id": "disco",
     "name": "Disco",
-    "description": "The kick four on the floor, the open hi-hat off the beat, a bass in octaves, strings and horns, a clean guitar scratching 16ths, electric piano sevenths and ninths, minor and Dorian, 110 to 130.",
+    "description": "The kick four on the floor, the open hi-hat off the beat, a bass in octaves, strings and horns, a clean guitar scratching 16ths, electric piano sevenths and ninths, major, minor and Dorian, 110 to 130.",
     "choices": {
       "polymeter": { "sections": 0 },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
