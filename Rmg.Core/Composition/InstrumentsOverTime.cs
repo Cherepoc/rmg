@@ -166,7 +166,8 @@ internal static class InstrumentsOverTime
         IReadOnlyList<double> sound,
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> families,
-        Genre genre
+        Genre genre,
+        IReadOnlySet<int> playing
     )
     {
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
@@ -182,7 +183,8 @@ internal static class InstrumentsOverTime
             if (plans.TryGetValue(track, out var planned))
                 return planned;
             var pitched = pitchedTracks[track];
-            int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r).Select(x => x.Key))];
+            // but the parts the song leaves out, whose plans no one hears
+            int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r && playing.Contains(x.Key)).Select(x => x.Key))];
             var apart = apartFrom.Select(PlanOf).ToArray();
             return plans[track] = [..map.Sections.Select((span, index) =>
             {

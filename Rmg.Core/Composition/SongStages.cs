@@ -509,7 +509,8 @@ internal static class SongStages
             // a twin as its riff, drawing from the riff's sequences
             (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
             (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),
-            song.Genre
+            song.Genre,
+            song.Playing.Keys.ToHashSet()
         );
         var tracks = draft.Timeline.TrackTimelineMap.ToBuilder();
         foreach (var (track, sections) in plan)

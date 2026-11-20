@@ -114,12 +114,12 @@ internal sealed class SongTracks
         var (rhythmContext, soloContext) = (partStreams(TrackRole.Rhythm), partStreams(TrackRole.Solo));
 
         // every part's instrument apart from those it keeps apart from (InstrumentRoles.Apart), picked before it, but its pool's
-        // favourite (InstrumentRole.Apart)
+        // favourite (InstrumentRole.Apart) and a part the song leaves out, whose instrument no one hears, drawn all the same
         var programs = new Dictionary<TrackRole, int>();
         RoleInstrument PickOf(InstrumentRole instruments, IGenerationContext context, TrackRole role)
         {
             var pool = Pool(role);
-            var picked = instruments.Pick(context, sound, pool, instruments.Apart(pool, genre.Gives(GenreChoices.Instruments[role]), InstrumentRoles.Apart.GetValueOrDefault(role, []).Select(x => programs[x])));
+            var picked = instruments.Pick(context, sound, pool, instruments.Apart(pool, genre.Gives(GenreChoices.Instruments[role]), InstrumentRoles.Apart.GetValueOrDefault(role, []).Where(x => !absent.Contains(x)).Select(x => programs[x])));
             programs[role] = picked.Program;
             return picked;
         }

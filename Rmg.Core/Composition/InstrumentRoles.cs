@@ -76,13 +76,16 @@ public sealed class InstrumentRole
     /// <summary>
     ///     Of the programs a part keeps apart from, those it does: all but its pool's favourite, which a genre gives the part
     ///     beside another playing it as its band's sound, a surf band's two clean guitars; every one where the genre gives no
-    ///     pool of the part (<see cref="Genre.Gives" />), the songs' own keeping their parts apart, in the order given.
+    ///     pool of the part (<see cref="Genre.Gives" />), the songs' own keeping their parts apart, or where its pool weighs two
+    ///     or more alike at the top, naming no favourite, in the order given.
     /// </summary>
     public int[] Apart(Func<RoleInstrument, double>? pool, bool given, IEnumerable<int> programs)
     {
         if (pool is null || !given)
             return [..programs];
         var favourite = Of(pool).Max(pool);
+        if (Of(pool).Count(x => pool(x) >= favourite - 1e-9) > 1)
+            return [..programs];
         return [..programs.Where(x => Of(pool).FirstOrDefault(i => i.Program == x) is not { } instrument || pool(instrument) < favourite)];
     }
 
