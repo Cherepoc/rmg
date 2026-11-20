@@ -148,7 +148,7 @@ internal static class Texture
             case TextureKind.Alone when playing.Count >= 2 && alone is not null:
                 return phrases >= 2
                     ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => x != alone)], ..none.Skip(1)])
-                    : (kind, [..playing.Where(x => x != alone)], none);
+                    : (kind, [..all.Where(x => x != alone)], none);
             default:
                 return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none);
         }

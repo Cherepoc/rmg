@@ -125,6 +125,29 @@ public sealed class TextureTest
     }
 
     /// <summary>
+    ///     A part alone over an appearance of one phrase rests every other part of the section, a line with no notes in its
+    ///     pattern among them, which a later appearance's improvised notes would play over it, as the first phrase of a longer
+    ///     one silences it.
+    /// </summary>
+    [Test]
+    public async Task APartAloneOverOnePhrase_RestsEveryOtherPartOfTheSection_ALineWithNoNotesToo()
+    {
+        var context = new GenerationContext(3);
+        TrackRole[] all = [..Band, TrackRole.CounterMelody];
+        var alone = 0;
+        foreach (var (_, resting, silent) in Enumerable.Range(0, 400).Select(_ => Texture.Draw(context, 1, 1, Band, all, Genre.None, default, false, SectionRole.Free))
+                     .Where(x => x.Kind == TextureKind.Alone))
+        {
+            alone++;
+            await Assert.That(resting.Count).IsEqualTo(all.Length - 1);
+            await Assert.That(resting).Contains(TrackRole.CounterMelody);
+            await Assert.That(silent.All(x => x.IsEmpty)).IsTrue();
+        }
+
+        await Assert.That(alone).IsGreaterThan(10);
+    }
+
+    /// <summary>
     ///     A pre-chorus, which builds into the chorus, never thins nor plays one part alone, but one played as a solo, which
     ///     plays through as its solo has it, a drum solo the drums alone.
     /// </summary>
