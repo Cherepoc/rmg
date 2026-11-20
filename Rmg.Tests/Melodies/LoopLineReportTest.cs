@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using Rmg.Core.Events;
+using Rmg.Core.Songs;
 using Rmg.Core.Composition;
 using Rmg.Tests.Genres;
 
@@ -52,6 +55,45 @@ public sealed class LoopLineReportTest
         var (looping, other) = (Same(true), Same(false));
         Console.WriteLine($"  looping sections' riff and bass on the first's rhythm in {looping:P0}, the others' in {other:P0}");
         await Assert.That(looping).IsGreaterThan(other + 0.25);
+    }
+
+    /// <summary>
+    ///     A rule: a looping section plays its source's chords as its copied riff and bass were made over them, its chords
+    ///     part's every chord in the shape the source's has there, and its feel the source's, in the same songs.
+    /// </summary>
+    [Test]
+    public async Task ALoop_ShapesItsChords_AndKeepsItsFeel_AsItsSourceDoes()
+    {
+        var (loops, chords) = (0, 0);
+        foreach (var song in new[] { "hipHop", "techno", "dub" }.SelectMany(genre => TestCorpus.Streamed(Enumerable.Range(0, 64),
+                     seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))))))
+        {
+            var sources = song.Trace.Where(x => x.Point == TracePoints.LinesFrom).ToDictionary(x => x.Section, x => (int)x.Value!);
+            var feels = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace).ToDictionary(x => x.Section, x => (int)x.Value!);
+            var firsts = song.Map.Sections.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First());
+            if (!song.Song.Notes!.TryGetValue(song.Track(TrackRole.Chords), out var notes))
+                continue;
+            foreach (var (id, from) in sources.Where(x => firsts.ContainsKey(x.Key) && firsts.ContainsKey(x.Value)))
+            {
+                loops++;
+                var (span, source) = (firsts[id], firsts[from]);
+                await Assert.That(feels.GetValueOrDefault(id, -1)).IsEqualTo(feels.GetValueOrDefault(from, -1)).Because($"seed {song.Seed}, section {id}");
+                // each change's first chord in the first appearances, a later one's reharmonised now and then, an inner line's aside
+                ImmutableArray<double>? ShapeAt(SectionSpan at, double offset) => notes
+                    .Where(x => x.Position >= at.Start + offset - 1e-9 && x.Position < at.Start + offset + at.Meter.BarDuration - 1e-9
+                                && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0)
+                    .Select(x => (ImmutableArray<double>?)x.Value.State.GetStateValue(StateKinds.ChordNotePitchOffsets)).FirstOrDefault();
+                foreach (var change in song.ChordChanges.Where(x => x >= source.Start - 1e-9 && x < source.Start + source.Meter.PatternDuration - 1e-9).Select(x => x - source.Start))
+                    if (ShapeAt(source, change) is { Length: > 0 } was && ShapeAt(span, change) is { } shape)
+                    {
+                        chords++;
+                        await Assert.That(shape.SequenceEqual(was)).IsTrue().Because($"seed {song.Seed}, section {id} at {span.Start + change}: {string.Join(",", shape)} against {string.Join(",", was)}");
+                    }
+            }
+        }
+
+        Console.WriteLine($"{loops} looping sections, {chords} chords");
+        await Assert.That(loops).IsGreaterThan(20);
     }
 
     [Test]

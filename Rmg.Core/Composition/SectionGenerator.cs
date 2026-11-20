@@ -165,8 +165,20 @@ internal sealed class SectionGenerator
     /// <param name="Devices">The devices its riff and bass play.</param>
     /// <param name="Lines">Its riff and bass, by track, their bars and their lines.</param>
     /// <param name="FeelChange">Its change of the song's feel, none for the song's, which its lines were made in.</param>
+    /// <param name="Chords">Its chords' shapes, its pool and the pick the section's state makes of it (<see cref="ChordKinds" />).</param>
+    /// <param name="ChordBars">Its bars' picks of the pool and their roles' chords, and the bass's ways into and onto them (<see cref="ChordBarKinds" />).</param>
     private sealed record LoopSource(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter, LineDevices Devices,
-        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange);
+        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars);
+
+    /// <summary>The kinds of a section's state that pick its chords' shapes, which a loop takes from its source.</summary>
+    private static readonly IStateKind[] ChordKinds = [CompositionStateKinds.ChordPool.Collection, CompositionStateKinds.ChordPool.Index];
+
+    /// <summary>The kinds of a section's bar states that pick its chords' shapes and lead the bass into them, which a loop takes from its source.</summary>
+    private static readonly IStateKind[] ChordBarKinds = [CompositionStateKinds.ChordPool.Index, CompositionStateKinds.RoleChord, StateKinds.ChordApproach, StateKinds.ChordArrival];
+
+    /// <summary>A section's bar states with its source's chords' kinds in place of its own (<see cref="ChordBarKinds" />).</summary>
+    private static StateTimelineMap WithChordBars(StateTimelineMap bars, StateTimelineMap source) =>
+        StateTimelineMap.Merge([bars.Except(ChordBarKinds), StateTimelineMap.Create(source.Duration, source.StateTimelines.Where(x => ChordBarKinds.Contains(x.StateKind)))]);
 
     /// <summary>The song's first section, as a loop takes it; an error before it is made.</summary>
     private LoopSource Source => _loopSource ?? throw new InvalidOperationException("A section loops before the song's first is made.");
@@ -241,6 +253,9 @@ internal sealed class SectionGenerator
                 .Add(CompositionStateKinds.LineLift, MelodyLayers.EnergyRegister * _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy))
                 .ToStateMap(Stream(sectionId, SectionStream.SectionPool))
         );
+        // a loop's chords shaped as the first's, which its riff and bass were made over, its own drawn all the same
+        if (looped)
+            sectionStateMap = sectionStateMap.Except(ChordKinds).MergeWith(Source.Chords);
         var (sectionRoles, kit, isPercussionOnly, doubles, feelLeads) = _drums.DrawDrumParts(sectionId, plan.Drums, rhythm);
         var activeDrumTrackNumbers = kit.Drums.Select(DrumGroups.GetTrackNumber).ToImmutableHashSet();
 
@@ -252,6 +267,8 @@ internal sealed class SectionGenerator
             1
         );
         var barStateTimelineMap = _generators(meter).Bars.Generate(Stream(sectionId, SectionStream.BarStates), scale, progression, harmonicRhythm, chordScales, shifts, planes, unconventionality, bassLeading, facets);
+        if (looped)
+            barStateTimelineMap = WithChordBars(barStateTimelineMap, Source.ChordBars);
         // a bar's aim each bar, as the phrase ends are read, where two bars aim alike as where they do not
         var contour = Enumerable.Range(0, meter.PatternBarCount).Select(bar => barStateTimelineMap.GetEffectiveStateMapAt(bar * meter.BarDuration).GetStateValue(CompositionStateKinds.LineRegister)).ToImmutableArray();
         StateTrace.RecordSection(TracePoints.MelodyContour, SectionTrace, sectionId, string.Join(", ", contour), contour);
@@ -365,7 +382,7 @@ internal sealed class SectionGenerator
             _loopSource = new LoopSource(sectionId, plan.Role, form.Leaves.Contains(TrackRole.Riff), harmony, meter,
                 new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
-                feelChange);
+                feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap);
         // every part, which each appearance leaves out of it what it rests
         return section;
     }
