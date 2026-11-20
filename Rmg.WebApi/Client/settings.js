@@ -121,6 +121,26 @@ export function readLinkedSeed(text, settingsText) {
     return readSeedIn(text, settingsText !== null && settingsText[0] !== FORMAT_CHARACTER ? OLD_DIGITS : DIGITS);
 }
 
+/**
+ *     What a song's link asks for, as the page and the admin area both read it, each parameter trimmed: the seed asked
+ *     for as written (null for none) and the seed it is (null for one that is no seed), the settings' text and the
+ *     settings read from it (both null for none, or for settings that cannot be read, which <c>isSettingsBad</c> tells),
+ *     and its genre's key (null for none).
+ */
+export function readSongLink(parameters) {
+    const asked = parameters.get("song")?.trim() ?? null;
+    const text = parameters.get("settings")?.trim() ?? null;
+    const settings = text === null ? null : parseSettings(text);
+    return {
+        asked,
+        seed: asked === null ? null : readLinkedSeed(asked, text),
+        settingsText: settings === null ? null : text,
+        settings,
+        isSettingsBad: text !== null && settings === null,
+        genreKey: parameters.get("genre")?.trim() || null,
+    };
+}
+
 function readSeedIn(text, digits) {
     if (typeof text !== "string" || text.length === 0 || text.length > SEED_LENGTH) return null;
     const number = decode(text, digits);

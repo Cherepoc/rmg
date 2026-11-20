@@ -44,8 +44,8 @@ import {
     MIDDLE_STEP,
     parseSettings,
     PARTS,
-    readLinkedSeed,
     readSeed,
+    readSongLink,
     toStep,
 } from "./settings.js";
 import { applyReport, defaultSettings, givenOnly, isEveryPartOff, noGenre, requestFor } from "./song-settings.js";
@@ -166,7 +166,8 @@ let startedListening = null;
 let songVersion = null;
 // the songs' version the server makes now, as it says it
 let serverVersion = null;
-// where the next song made starts playing, in seconds, a listening song's; none for its start
+// where the next song made starts playing, a listening song's, as { from } in seconds, its own however many start there;
+// none for its start
 let startAt = null;
 // the stages the song asked for next leaves out, as the listening mode hears one without a device; none otherwise
 let skipped = [];
@@ -567,7 +568,7 @@ async function deliverPending() {
             const swap = pendingSwap ? { share: player.duration > 0 ? player.currentTime / player.duration : 0, wasPlaying: !player.paused } : null;
             pendingSwap = false;
             // a listening song started where its question says to listen
-            const from = startAt;
+            const from = startAt?.from ?? null;
             startAt = null;
             const loaded = player.nextSong();
             player.loadSong(song);
@@ -848,19 +849,10 @@ elements.seedInput.addEventListener("keydown", (event) => {
 function linkedSong() {
     const parameters = new URL(location.href).searchParams;
     const wasRolled = history.state?.rolled === true;
-    const asked = parameters.get("song");
-    if (asked === null) return { seed: null, wasAsked: false, wasRolled, settings: null, isSettingsBad: false, genreKey: null };
+    const link = readSongLink(parameters);
+    if (link.asked === null) return { seed: null, wasAsked: false, wasRolled, settings: null, isSettingsBad: false, genreKey: null };
 
-    const linked = parameters.get("settings");
-    const parsed = linked === null ? null : parseSettings(linked.trim());
-    return {
-        seed: readLinkedSeed(asked.trim(), linked?.trim() ?? null),
-        wasAsked: true,
-        wasRolled,
-        settings: parsed,
-        isSettingsBad: linked !== null && parsed === null,
-        genreKey: parameters.get("genre")?.trim() || null,
-    };
+    return { seed: link.seed, wasAsked: true, wasRolled, settings: link.settings, isSettingsBad: link.isSettingsBad, genreKey: link.genreKey };
 }
 
 /**
@@ -895,16 +887,32 @@ function sendsAGenre(genre) {
     return Object.keys(genre.choices).length > 0;
 }
 
-/** The link to the song on the page, which is this address with its seed and its settings as they are now. */
+/** The link to the song on the page, which is this address with its seed and its settings, its mix as it is now. */
 function songLink() {
     const address = new URL(location.href);
     address.searchParams.delete("seed");
     address.searchParams.set("song", songSeed);
-    address.searchParams.set("settings", formatSettings(settings));
+    address.searchParams.set("settings", formatSettings(heardSettings()));
     if (songGenreKey === null) address.searchParams.delete("genre");
     else address.searchParams.set("genre", songGenreKey);
 
     return address.toString();
+}
+
+/**
+ *     The settings of the song on the page with the mix as the page has it now, which is heard at once: what a link, the
+ *     address, an export and the download name and make. A change of what the song is made of is theirs only once its
+ *     remake has come, as one still to come, or failed, is not the song being heard.
+ */
+function heardSettings() {
+    const heard = structuredClone(songSettings);
+    heard.volume = settings.volume;
+    heard.drumGroups = structuredClone(settings.drumGroups);
+    for (const part of PARTS) {
+        const { instrument, volume, pan } = settings.parts[part];
+        heard.parts[part] = { ...heard.parts[part], instrument: { ...instrument }, volume, pan: { ...pan } };
+    }
+    return heard;
 }
 
 /**
@@ -1118,6 +1126,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
                 settings = ask.restore;
                 keepCurrentSettings();
                 showSettings();
+                // and a remake or a download asked for a change made while it came, which the settings put back undo
+                cancelRegeneration();
+                cancelDownloadRefresh();
             }
             if (signal.aborted) setStatus("");
             arrival = null;
@@ -1604,7 +1615,7 @@ async function exportMp3() {
     showWork(elements.exportMp3, `Exporting ${name}`);
 
     try {
-        const response = await requestSong(withSkip(requestFor(songSeed, settings), songSkipped));
+        const response = await requestSong(withSkip(requestFor(songSeed, heardSettings()), songSkipped));
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         const song = await response.arrayBuffer();
@@ -2782,7 +2793,7 @@ async function refreshDownload() {
     const refresh = new AbortController();
     downloadRefresh = refresh;
     try {
-        const response = await requestSong(withSkip(requestFor(songSeed, settings), songSkipped), refresh.signal);
+        const response = await requestSong(withSkip(requestFor(songSeed, heardSettings()), songSkipped), refresh.signal);
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         offerDownload(await response.arrayBuffer());
@@ -2965,8 +2976,10 @@ function askQuestion(questions, asked) {
             skipped = isWithout ? question.without.skip : [];
             const choices = patchedChoices(genre.choices, (isWithout ? question.without : question.with).genre);
             // the song as the question picked it, of the settings as by default but its genre and those its side gives, the
-            // volume as heard; read as the song is asked for, before generate waits on anything
-            startAt = from;
+            // volume as heard; read as the song is asked for, before generate waits on anything, and its own, as A and B of a
+            // question start at the same place
+            const place = { from };
+            startAt = place;
             const given = givenSettings(isWithout ? question.without : question.with);
             const arrived = generate(seed, { isRolled: false, asked: { ...defaultSettings(), ...given, volume: settings.volume, genre: { name: genre.name, choices } } });
             skipped = [];
@@ -2974,7 +2987,7 @@ function askQuestion(questions, asked) {
             // never arrives leaves no place to start the next one from
             arrived.then((isThere) => {
                 if (isThere) playOrPause(true);
-                else if (startAt === from) startAt = null;
+                else if (startAt === place) startAt = null;
             });
         },
         // the version of the song heard, or, of one not heard yet, the server's, which makes it

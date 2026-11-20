@@ -364,7 +364,7 @@ public sealed class EventStoreTest : IDisposable
     [Test]
     public async Task ANetworksRatings_AreCountedApartFromItsTelemetry()
     {
-        var count = new AnalyticsEndpoints.NetworkCount();
+        var count = new AnalyticsEndpoints.NetworkCount(EventStore.DailyEvents);
         var address = System.Net.IPAddress.Parse("192.0.2.1");
         for (var i = 0; i < 3; i++)
             await Assert.That(count.Admit("day", address, false, 3)).IsTrue();
@@ -377,7 +377,7 @@ public sealed class EventStoreTest : IDisposable
     [Test]
     public async Task ANetwork_IsAnIPv6s48_AndAMappedIPv4ItsAddress()
     {
-        var count = new AnalyticsEndpoints.NetworkCount();
+        var count = new AnalyticsEndpoints.NetworkCount(EventStore.DailyEvents);
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:2::1"), false, 2)).IsTrue();
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:3:ffff::9"), false, 2)).IsTrue();
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("2001:db8:1:ffff:abcd::5"), false, 2)).IsFalse();
@@ -385,6 +385,18 @@ public sealed class EventStoreTest : IDisposable
 
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("192.0.2.7"), false, 1)).IsTrue();
         await Assert.That(count.Admit("day", System.Net.IPAddress.Parse("::ffff:192.0.2.7"), false, 1)).IsFalse();
+    }
+
+    /// <summary>The networks counted are bounded by the day's events of what they guard, a new one past them refused, those counted already admitted.</summary>
+    [Test]
+    public async Task TheNetworksCounted_AreBoundedByTheDaysEventsTheyGuard()
+    {
+        var count = new AnalyticsEndpoints.NetworkCount(1);
+        var (one, other) = (System.Net.IPAddress.Parse("192.0.2.1"), System.Net.IPAddress.Parse("198.51.100.1"));
+        await Assert.That(count.Admit("day", one, false, 10)).IsTrue();
+        await Assert.That(count.Admit("day", one, true, 10)).IsTrue();
+        await Assert.That(count.Admit("day", other, false, 10)).IsFalse();
+        await Assert.That(count.Admit("day", one, false, 10)).IsTrue();
     }
 
     /// <summary>How long an event takes to write, measured, which a queue's writer would save a request.</summary>

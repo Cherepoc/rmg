@@ -59,7 +59,8 @@ public static class SongBatch
         {
             var index = i + 1;
             var songSeed = songSeeds[i];
-            var path = Path.Combine(options.OutputDirectory, SongFile.GetName(songSeed));
+            // a preset's song named apart from the seed's own, so that runs with and without it never write over each other
+            var path = Path.Combine(options.OutputDirectory, options.Genre is { } preset ? SongFile.GetName(songSeed, preset) : SongFile.GetName(songSeed));
             try
             {
                 var renderedSong = Render.RenderSong(generateSong(songSeed));

@@ -31,7 +31,7 @@ public static class AnalyticsEndpoints
             routes.MapGet("/api/listening/verdicts", () => Results.Ok(store.LatestVerdicts()));
 
         // the events each network wrote today, counted here, as nothing about an address is written down
-        var networks = new NetworkCount();
+        var networks = new NetworkCount(store.DailyEventsOfAll);
         routes.MapPost("/api/tally", (HttpContext context, EventRequest? request) =>
         {
             // a verdict only where the server listens, as elsewhere its song without the device cannot be made, and only as the
@@ -40,7 +40,7 @@ public static class AnalyticsEndpoints
 
             var now = DateTimeOffset.UtcNow;
             var day = EventStore.Day(now);
-            if (!networks.Admit(day, context.Connection.RemoteIpAddress, EventNames.IsDeliberate(request.Name), store.DailyEventsPerVisitor * VisitorsPerNetwork))
+            if (!networks.Admit(day, context.Connection.RemoteIpAddress, EventNames.IsDeliberate(request.Name), (long)store.DailyEventsPerVisitor * VisitorsPerNetwork))
                 return Results.NoContent();
 
             // the address is hashed and dropped on the floor; nothing here writes it down
@@ -76,11 +76,12 @@ public static class AnalyticsEndpoints
     }
 
     /// <summary>
-    ///     The events every network wrote in the day, what it told on purpose and what its pages told apart, forgotten the
-    ///     next; no more networks than a day's events, past which a new one is refused as the store would refuse its
-    ///     events, so that one rotating its addresses grows it no further.
+    ///     The events every network wrote in the day, what it told on purpose and what its pages told apart, and the bytes
+    ///     of what it wrote where they are counted, forgotten the next; no more networks than the day's events of what it
+    ///     guards (<paramref name="networks" />), past which a new one is refused as that would refuse its events, so that
+    ///     one rotating its addresses grows it no further.
     /// </summary>
-    public sealed class NetworkCount
+    public sealed class NetworkCount(int networks)
     {
         /// <summary>
         ///     The IPv6 network a day's share is counted by, wider than the /64 a home is given (<see cref="Songs.SongQueue.ClientOf" />),
@@ -88,11 +89,18 @@ public static class AnalyticsEndpoints
         /// </summary>
         public const int IPv6Prefix = 48;
 
-        private readonly Dictionary<(string, bool), int> _counts = [];
+        private readonly Dictionary<(string, bool), (long Count, long Bytes)> _counts = [];
         private string _day = "";
 
         /// <summary>Whether a network may write one more event today, counting it if it may.</summary>
-        public bool Admit(string day, System.Net.IPAddress? address, bool deliberate, int most)
+        public bool Admit(string day, System.Net.IPAddress? address, bool deliberate, long most) =>
+            Admit(day, address, deliberate, most, 0, 0);
+
+        /// <summary>
+        ///     Whether a network may write one more thing today of <paramref name="bytes" /> bytes, within its
+        ///     <paramref name="most" /> things and <paramref name="mostBytes" /> bytes, counting both if it may.
+        /// </summary>
+        public bool Admit(string day, System.Net.IPAddress? address, bool deliberate, long most, long bytes, long mostBytes)
         {
             // a network an IPv4 address, or an IPv6 /48 whichever of its /64s it writes from
             var network = Songs.SongQueue.NetworkOf(address, IPv6Prefix);
@@ -103,10 +111,10 @@ public static class AnalyticsEndpoints
                     _day = day;
                     _counts.Clear();
                 }
-                var count = _counts.GetValueOrDefault((network, deliberate));
-                if (count >= most || count == 0 && _counts.Count >= 2 * EventStore.DailyEvents)
+                var (count, written) = _counts.GetValueOrDefault((network, deliberate));
+                if (count >= most || written + bytes > mostBytes || count == 0 && _counts.Count >= 2L * networks)
                     return false;
-                _counts[(network, deliberate)] = count + 1;
+                _counts[(network, deliberate)] = (count + 1, written + bytes);
                 return true;
             }
         }

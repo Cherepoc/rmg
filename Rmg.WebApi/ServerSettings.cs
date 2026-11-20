@@ -87,6 +87,12 @@ public sealed record ServerSettings(
             error = $"RetentionDays must be {MaxRetentionDays} or fewer, not {retention}.";
             return false;
         }
+        // a visitor allowed more than everyone together is no limit, and its network's share past it would not count
+        if (perVisitor > Analytics.EventStore.DailyEvents)
+        {
+            error = $"EventsPerVisitorPerDay must be {Analytics.EventStore.DailyEvents} or fewer, not {perVisitor}.";
+            return false;
+        }
         // a listening server is there for its verdicts, which only analytics keep
         if (isListening && !isCounting)
         {

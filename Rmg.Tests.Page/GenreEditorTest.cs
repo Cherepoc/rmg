@@ -221,6 +221,8 @@ public sealed class GenreEditorTest(Site site)
             await page.Page.Mouse.WheelAsync(0, 2000);
         await page.Page.Mouse.MoveAsync(5, 200);
         await page.Page.Mouse.WheelAsync(0, 2000);
+        // read once the frames the wheel's scrolling would start in are drawn, as the wheel does not wait for it
+        await page.Page.EvaluateAsync("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))");
         await Assert.That(await page.Page.EvaluateAsync<double>("() => scrollY")).IsEqualTo(before);
 
         // a part's instruments, whose names are long, said at each end on a line
@@ -232,6 +234,12 @@ public sealed class GenreEditorTest(Site site)
         var numbersWhole = await instruments.Locator(".genre-ends > span").EvaluateAllAsync<bool[]>("spans => spans.map(x => { const n = x.querySelector('.genre-end-number');"
             + " const r = n.getBoundingClientRect(), e = x.getBoundingClientRect(); return n.textContent.trim() !== '' && r.width > 0 && r.right <= e.right + 1 && n.scrollWidth <= n.clientWidth + 1; })");
         await Assert.That(numbersWhole.All(x => x)).IsTrue();
+
+        // and the editor closed, the same wheel scrolls the page, so that its holding still above was the editor's doing
+        await dialog.Locator("> header .genre-close").ClickAsync();
+        await page.Page.Mouse.MoveAsync(640, 200);
+        await page.Page.Mouse.WheelAsync(0, 2000);
+        await page.Until(async () => await page.Page.EvaluateAsync<double>("() => scrollY") != before, "the page scrolled by the wheel");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -560,6 +568,35 @@ public sealed class GenreEditorTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    /// <summary>Save as… a name of one's own, the replacement declined, leaves the draft as it was, its name too.</summary>
+    [Test]
+    public async Task SaveAs_OnesOwnName_Declined_LeavesTheDraftsName()
+    {
+        await using var page = await SongPage.Open(site, "?song=1");
+        var dialog = await OpenEditor(page);
+        var answer = "Mine";
+        var asked = new List<string>();
+        page.Page.Dialog += (_, prompt) =>
+        {
+            asked.Add(prompt.Message);
+            _ = prompt.Type == "prompt" ? prompt.AcceptAsync(answer) : prompt.DismissAsync();
+        };
+        var name = dialog.Locator("input[aria-label='Genre name']");
+        var yours = page.Page.Locator("select[aria-label='Genre'] optgroup[label='Yours'] option");
+        await name.FillAsync("Other");
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save as…" }).ClickAsync();
+        await page.Until(async () => await yours.CountAsync() == 2, "Other and Mine saved");
+        await Assert.That(await name.InputValueAsync()).IsEqualTo("Mine");
+
+        answer = "Other";
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Save as…" }).ClickAsync();
+        await page.Until(() => Task.FromResult(asked.LastOrDefault() == "Replace your genre Other?"), "the replacement asked");
+        await Assert.That(await name.InputValueAsync()).IsEqualTo("Mine");
+        await Assert.That(await yours.CountAsync()).IsEqualTo(2);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task ALinksGenre_IsKept_AndEveryGenreOfOnesOwn_IsExportedAndImportedAsOneFile()
     {
@@ -788,6 +825,12 @@ public sealed class GenreEditorTest(Site site)
         await Assert.That(await dialog.Locator("footer .warning").IsVisibleAsync()).IsFalse();
         await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "list.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""[{ "name": "Empty", "choices": { "meter": { "4/4": 0 } } }]""") });
         await page.Until(async () => await dialog.Locator("footer .warning").IsVisibleAsync(), "the refusal said");
+        await Assert.That(await dialog.Locator(".genre-told").IsVisibleAsync()).IsFalse();
+        // and one genre opened after a list kept, the list's word let go of, as nothing was kept this time
+        await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "list.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""[{ "name": "Fine C", "choices": {} }, { "name": "Fine D", "choices": {} }]""") });
+        await page.Until(async () => await dialog.Locator(".genre-told").IsVisibleAsync(), "the second list kept");
+        await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "single.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""{ "name": "Single", "choices": {} }""") });
+        await page.Until(async () => await dialog.Locator("input[aria-label='Genre name']").InputValueAsync() == "Single", "the genre opened");
         await Assert.That(await dialog.Locator(".genre-told").IsVisibleAsync()).IsFalse();
         await Assert.That(page.Errors).IsEmpty();
     }

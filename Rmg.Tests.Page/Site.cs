@@ -51,11 +51,20 @@ public sealed class Site : IAsyncInitializer, IAsyncDisposable
     private static Dictionary<string, string> BrowserEnvironment()
     {
         var config = Path.Combine(AppContext.BaseDirectory, "fonts.conf");
-        var check = Process.Start(new ProcessStartInfo("fc-list", ["Liberation Sans"]) { RedirectStandardOutput = true, Environment = { ["FONTCONFIG_FILE"] = config } })!;
-        var found = check.StandardOutput.ReadToEnd();
-        check.WaitForExit();
+        const string missing = "The page tests want Liberation Sans (fonts-liberation on Debian and Ubuntu), the browser's sans-serif font, found by fontconfig's fc-list (fontconfig).";
+        string found;
+        try
+        {
+            using var check = Process.Start(new ProcessStartInfo("fc-list", ["Liberation Sans"]) { RedirectStandardOutput = true, Environment = { ["FONTCONFIG_FILE"] = config } })!;
+            found = check.StandardOutput.ReadToEnd();
+            check.WaitForExit();
+        }
+        catch (System.ComponentModel.Win32Exception error)
+        {
+            throw new InvalidOperationException(missing, error);
+        }
         if (string.IsNullOrWhiteSpace(found))
-            throw new InvalidOperationException("The page tests want Liberation Sans (fonts-liberation on Debian and Ubuntu), the browser's sans-serif font.");
+            throw new InvalidOperationException(missing);
         var environment = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(x => (string)x.Key, x => (string)x.Value!);
         environment["FONTCONFIG_FILE"] = config;
         environment["VK_LOADER_LAYERS_DISABLE"] = "~implicit~";

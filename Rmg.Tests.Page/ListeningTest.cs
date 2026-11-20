@@ -31,10 +31,14 @@ public sealed class ListeningTest(Site site)
         await page.Until(() => page.Requests.Count > count, "A asked for");
         await page.Settled();
 
+        var visit = page.Requests.Count;
         await page.Page.GotoAsync("/");
         await page.FirstSong();
         await page.Settled();
         await Assert.That(await page.Given()).IsEqualTo(given);
+        // in no genre, as before the question, not the question's Black metal
+        var first = page.Since(visit)[0].Body;
+        await Assert.That(first.TryGetProperty("genreName", out _) || first.TryGetProperty("genre", out _)).IsFalse();
         await Assert.That((await page.History()).Skip(1)).IsEquivalentTo(heard, CollectionOrdering.Matching);
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -189,7 +193,35 @@ public sealed class ListeningTest(Site site)
         // its patch laid over the genre's choice, the choice's other options as the genre has them
         var forms = page.Requests[^1].Body.GetProperty("genre").GetProperty("louderForms");
         await Assert.That(forms.GetProperty("quieter").GetInt32()).IsEqualTo(0);
-        await Assert.That(forms.GetProperty("guitars").EnumerateArray().Select(x => x.GetInt32()).ToArray()).IsEquivalentTo([20, 50, 60], CollectionOrdering.Matching);
+        var rock = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "genres.json")))!
+            .AsArray().Single(x => x!["id"]!.GetValue<string>() == "rock")!;
+        var guitars = rock["choices"]!["louderForms"]!["guitars"];
+        await Assert.That(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(forms.GetProperty("guitars").GetRawText()), guitars)).IsTrue()
+            .Because($"the page sent {forms.GetProperty("guitars").GetRawText()}, Rock has {guitars?.ToJsonString()}");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>B pressed while A is on its way, which lets go of A, starts where to listen, as A would have.</summary>
+    [Test]
+    public async Task BPressedWhileAIsOnItsWay_StartsWhereToListen()
+    {
+        await using var page = await SongPage.Open(site, "?listen=rock-quieter");
+        var strip = page.Page.Locator("section.listening");
+        await page.Until(() => strip.IsVisibleAsync(), "the question asked");
+        var listenAt = (await strip.Locator(".listening-where").TextContentAsync())!.Split("listen at ")[1].Split(",")[0].Split(":").Select(int.Parse).ToArray();
+        var seconds = listenAt[0] * 60 + listenAt[1];
+
+        page.Slow = TimeSpan.FromMilliseconds(1500);
+        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
+        await page.OnItsWay();
+        page.Slow = TimeSpan.Zero;
+        await strip.GetByRole(AriaRole.Button, new() { Name = "Play B" }).ClickAsync();
+        await page.Settled();
+        await Assert.That(page.Requests.Select(x => x.Ended)).IsEquivalentTo(["aborted", "200"], CollectionOrdering.Matching);
+
+        // B started just before where to listen rather than at its start
+        await page.Until(async () => (await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var shown
+                                     && shown[0] * 60 + shown[1] >= Math.Max(0, seconds - 3), "B started where to listen");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -260,6 +292,8 @@ public sealed class ListeningTest(Site site)
             await page.Until(() => told.Count(x => x.GetProperty("name").GetString() == "song_generated") >= (skips ? 2 : 1), $"{letter}'s arrival told");
             var generated = told.Last(x => x.GetProperty("name").GetString() == "song_generated");
             await Assert.That(generated.TryGetProperty("seed", out var seed) && seed.ValueKind == System.Text.Json.JsonValueKind.String).IsEqualTo(!skips).Because(letter);
+            // nor written into the address, once it has come, which stays on the question
+            await Assert.That(page.Page.Url).EndsWith("?listen=ghosts-left-out").Because(letter);
         }
 
         await Assert.That(page.Requests.All(x => x.Ended == "200")).IsTrue();

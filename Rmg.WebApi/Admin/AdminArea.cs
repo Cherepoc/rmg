@@ -22,8 +22,16 @@ public static class AdminArea
     /// </summary>
     public static readonly TimeSpan WrongPasswordPause = TimeSpan.FromSeconds(1);
 
-    // each network's turn at offering a password, a network as the song queue tells a client, and how many of its
-    // requests hold or wait for it, forgotten when none does
+    /// <summary>
+    ///     How many of a network's requests offering a password may hold or wait for its turn, as many as a client may keep
+    ///     songs waiting; one more is refused at once, its password unchecked, so that guesses queued a pause apart cannot
+    ///     hold the server's connections for hours.
+    /// </summary>
+    public const int MostWaitingGuesses = 4;
+
+    // each network's turn at offering a password, a network as the analytics' daily caps count one, an IPv4 address or
+    // an IPv6 /48, not the song queue's /64, as anyone can be routed a /48 and would guess from each of its 65,536 /64s
+    // at once; and how many of its requests hold or wait for it, forgotten when none does
     private static readonly Dictionary<string, (SemaphoreSlim Turn, int Holders)> Guessing = [];
 
     /// <param name="password">The password, or null to serve nothing under <see cref="Path" />.</param>
@@ -52,11 +60,17 @@ public static class AdminArea
             var allowed = false;
             if (context.Request.Headers.Authorization.Count > 0)
             {
-                var network = Songs.SongQueue.ClientOf(context.Connection.RemoteIpAddress);
+                var network = Songs.SongQueue.NetworkOf(context.Connection.RemoteIpAddress, Analytics.AnalyticsEndpoints.NetworkCount.IPv6Prefix);
                 SemaphoreSlim turn;
                 lock (Guessing)
                 {
                     var (held, holders) = Guessing.GetValueOrDefault(network, (new SemaphoreSlim(1, 1), 0));
+                    if (holders >= MostWaitingGuesses)
+                    {
+                        context.Response.Headers.RetryAfter = $"{(int)Math.Ceiling(WrongPasswordPause.TotalSeconds * holders)}";
+                        context.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                        return;
+                    }
                     Guessing[network] = (held, holders + 1);
                     turn = held;
                 }

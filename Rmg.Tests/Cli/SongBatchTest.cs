@@ -101,6 +101,25 @@ public sealed class SongBatchTest
         }
     }
 
+    /// <summary>A run in a preset names its songs by the preset too, so that it never writes over the seed's own songs.</summary>
+    [Test]
+    public async Task Run_InAPreset_NamesItsSongsByThePreset()
+    {
+        var directory = CreateTempDirectory();
+        try
+        {
+            var exitCode = SongBatch.Run(new CliOptions(directory, 1, 99, "metal"), SongGenerator.GenerateSong, new StringWriter(), new StringWriter());
+
+            await Assert.That(exitCode).IsEqualTo(SongBatch.Success);
+            await Assert.That(Directory.GetFiles(directory).Select(Path.GetFileName))
+                .IsEquivalentTo([$"song-{Rmg.Core.Base62.FromSeed(SongBatch.GenerateSongSeeds(99, 1)[0])}-metal.mid"], CollectionOrdering.Any);
+        }
+        finally
+        {
+            DeleteQuietly(directory);
+        }
+    }
+
     [Test]
     public async Task Run_CreatesMissingOutputDirectory_IncludingParents()
     {

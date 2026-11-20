@@ -171,6 +171,7 @@ export function genreProblem(genre, choiceOf) {
 /** A pool as a problem names it: a part's by its part and what it chooses, such as "Melody's feel". */
 function poolName(choiceName, choiceOf) {
     const label = choiceOf(choiceName).label;
-    const of = { instrument: "instruments", feel: "feel", drumRole: "drums", figure: "figures" }[choiceName.split(".")[0]];
-    return choiceName.includes(".") ? `${label}'s ${of}` : label;
+    const of = { instrument: "instruments", feel: "feel", drumRole: "drums", figure: "figures", arpeggio: "arpeggios" }[choiceName.split(".")[0]];
+    // a family not named here by its label alone, rather than a word left undefined
+    return choiceName.includes(".") && of !== undefined ? `${label}'s ${of}` : label;
 }

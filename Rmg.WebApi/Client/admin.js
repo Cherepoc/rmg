@@ -4,7 +4,7 @@
  */
 
 import { showStatus } from "./text.js";
-import { parseSettings, readLinkedSeed } from "./settings.js";
+import { readSongLink } from "./settings.js";
 
 const elements = {
     link: document.getElementById("song-link"),
@@ -19,22 +19,21 @@ function setStatus(message, isError = false) {
 }
 
 /**
- *     The song a link asks for, its seed, its settings and its genre, or a seed given by itself, as the page reads them: an
- *     old link's seed in its old digits, and its settings, which the page no longer reads, left out.
+ *     The song a link asks for, its seed, its settings and its genre, or a seed given by itself, as the page reads them
+ *     (readSongLink): an old link's seed in its old digits, and settings that cannot be read left out, which is said.
  */
 function songOf(text) {
     const trimmed = text.trim();
     try {
-        const parameters = new URL(trimmed).searchParams;
-        const [song, settings] = [parameters.get("song"), parameters.get("settings")];
-        return { song: song === null ? null : readLinkedSeed(song, settings) ?? song, settings: parseSettings(settings) === null ? null : settings, genre: parameters.get("genre") };
+        const link = readSongLink(new URL(trimmed).searchParams);
+        return { song: link.asked === null ? null : link.seed ?? link.asked, settings: link.settingsText, isSettingsBad: link.isSettingsBad, genre: link.genreKey };
     } catch {
-        return { song: trimmed, settings: null, genre: null };
+        return { song: trimmed, settings: null, isSettingsBad: false, genre: null };
     }
 }
 
 async function describe() {
-    const { song, settings, genre } = songOf(elements.link.value);
+    const { song, settings, isSettingsBad, genre } = songOf(elements.link.value);
     if (!song) {
         setStatus("That link has no song in it.", true);
         return;
@@ -60,7 +59,9 @@ async function describe() {
         elements.description.value = described.text;
         elements.description.hidden = false;
         elements.copy.disabled = false;
-        setStatus(`Song ${described.seed}, as songs ${described.songsVersion} make it.`);
+        // as the page at the link says so: what is described is the seed's song with its settings drawn, not the one heard
+        const unread = isSettingsBad ? " The link's settings could not be read, so they are left out." : "";
+        setStatus(`Song ${described.seed}, as songs ${described.songsVersion} make it.${unread}`);
     } catch (error) {
         setStatus(`Could not reach the server: ${error.message}`, true);
     } finally {

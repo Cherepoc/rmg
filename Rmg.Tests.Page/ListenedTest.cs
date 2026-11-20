@@ -25,6 +25,17 @@ public sealed class ListenedTest(Site site)
         return (page, told);
     }
 
+    /// <summary>
+    ///     Plays the song and listens past the second a listen is told from: counted from the play told, which the page tells
+    ///     as it starts counting, however long the player took to start.
+    /// </summary>
+    private static async Task Played(SongPage page, ConcurrentQueue<JsonElement> told)
+    {
+        await page.Page.Locator("#play").ClickAsync();
+        await page.Until(() => Named(told, "play").Any(), "the play told");
+        await Task.Delay(1200);
+    }
+
     private static IEnumerable<JsonElement> Named(IEnumerable<JsonElement> told, string name) =>
         told.Where(x => x.GetProperty("name").GetString() == name);
 
@@ -38,8 +49,7 @@ public sealed class ListenedTest(Site site)
         var (page, told) = await Listening(site);
         await using var _ = page;
         var seed = await page.Seed();
-        await page.Page.Locator("#play").ClickAsync();
-        await Task.Delay(1500);
+        await Played(page, told);
 
         // the event a browser sends as the page is left, here on a page that stays, whose beacon a test can still read
         await page.Page.EvaluateAsync("() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }))");
@@ -49,6 +59,7 @@ public sealed class ListenedTest(Site site)
         await Assert.That(Text(listened, "seed")).IsEqualTo(seed);
         await Assert.That(Text(listened, "version")).IsNotNull();
         await Assert.That(Text(listened, "settings")).IsNotNull();
+        await Assert.That(page.Errors).IsEmpty();
     }
 
     /// <summary>A song made again into another while it plays is told, up to there, with the settings it was made with.</summary>
@@ -59,8 +70,7 @@ public sealed class ListenedTest(Site site)
         await using var _ = page;
         var heard = Text(Named(told, "song_generated").Last(), "settings");
         var count = page.Requests.Count;
-        await page.Page.Locator("#play").ClickAsync();
-        await Task.Delay(1500);
+        await Played(page, told);
 
         await page.SetSetting("feel", 10);
         await page.Until(() => page.Requests.Count > count && page.Requests[^1].Ended == "200", "the song made again");

@@ -97,6 +97,7 @@ public sealed class SettingsLinkTest(Site site)
         await page.Settled();
 
         count = page.Requests.Count;
+        var unswung = page.Page.Url;
         await page.SetSetting("swing", 40);
         await page.Until(() => page.Requests.Count > count, "the song asked for swung");
         await page.Until(() => page.Requests[^1].Body.TryGetProperty("swing", out _), "the swing given");
@@ -107,7 +108,8 @@ public sealed class SettingsLinkTest(Site site)
         await Assert.That(await page.PartsGiven()).IsEqualTo("All drawn");
 
         // and the link, opened where nothing is kept, asks for both
-        await page.Until(() => Task.FromResult(page.Page.Url.Contains("settings=")), "the link written");
+        // the link written again once the swung song has come, which the song before's named until then
+        await page.Until(() => Task.FromResult(page.Page.Url != unswung && page.Page.Url.Contains("settings=")), "the link written for the swung song");
         var link = page.Page.Url;
         await page.Page.EvaluateAsync("() => localStorage.clear()");
         count = page.Requests.Count;

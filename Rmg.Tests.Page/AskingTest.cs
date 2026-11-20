@@ -128,6 +128,75 @@ public sealed class AskingTest(Site site)
     }
 
     /// <summary>
+    ///     A setting moved while a song from the list is on its way, and the song stopped, the settings put back: no remake
+    ///     of the song on the page asked for the setting put back, only the download of a mix moved after it.
+    /// </summary>
+    [Test]
+    public async Task Stop_AfterASettingMovedWhileASongCame_AsksForNoRemake()
+    {
+        await using var page = await WithTwoSongs();
+        var current = await page.Seed();
+        var first = (await page.History()).First(x => x != current);
+        await page.Playable();
+
+        page.Slow = Held;
+        await page.HistoryItem(first).ClickAsync();
+        await page.OnItsWay();
+        page.Slow = TimeSpan.Zero;
+        await page.SetSetting("feel", 10);
+        // every song asked for from the Stop on
+        var asked = page.Requests.Count;
+        await page.Page.Locator("#stop").ClickAsync();
+        await page.Settled();
+
+        // a mix moved after it, the file asked for with it its download alone, not a remake, which would say so as it
+        // offered the file
+        var download = page.Page.Locator("#download");
+        var offered = await download.GetAttributeAsync("href");
+        await page.SetSongVolume(30);
+        await page.Until(async () => page.Since(asked).Any(x => x.Volume == 30 && x.Ended == "200") && await download.GetAttributeAsync("href") != offered, "the file with the mix offered");
+        await Assert.That(await page.Status()).DoesNotContain("made again");
+        await Assert.That(page.Since(asked).Count).IsEqualTo(1);
+        await Assert.That(page.Since(asked)[0].Facet("feel")).IsNull();
+        await Assert.That(await page.Seed()).IsEqualTo(current);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     A change of what the song is made of whose remake fails leaves the address and the download on the song heard,
+    ///     with the mix moved since, so that a link names the song heard and not one that never came.
+    /// </summary>
+    [Test]
+    public async Task ARemakeThatFails_LeavesTheLinkAndTheDownloadOnTheSongHeard()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        await page.Settled();
+
+        // turned away every time it is asked, its retries too
+        page.Busy = 4;
+        await page.SetSetting("feel", 10);
+        await page.Until(async () => (await page.Status()).Contains("Could not generate"), "the remake given up", 15);
+        page.Busy = 0;
+
+        // a mix moved since, which the address takes once it rests and the download asks for
+        var (before, asked) = (page.Page.Url, page.Requests.Count);
+        await page.SetSongVolume(30);
+        await page.Until(() => page.Page.Url != before && page.Since(asked).Any(x => x.Ended == "200"), "the address and the download on the mix");
+        await Assert.That(page.Since(asked).Single().Facet("feel")).IsNull();
+        await Assert.That(page.Since(asked).Single().Volume).IsEqualTo(30);
+
+        // and the link, opened where nothing is kept, asks for the song heard, the mix with it
+        var link = page.Page.Url;
+        await page.Page.EvaluateAsync("() => localStorage.clear()");
+        asked = page.Requests.Count;
+        await page.Page.GotoAsync(link);
+        await page.Until(() => page.Requests.Count > asked, "the linked song asked for");
+        await Assert.That(page.Since(asked)[0].Facet("feel")).IsNull();
+        await Assert.That(page.Since(asked)[0].Volume).IsEqualTo(30);
+    }
+
+    /// <summary>
     ///     While a new song is on its way the page's settings are already its, but the song on the page is the one before,
     ///     so Share and Export wait for it rather than pair the old seed with the new settings.
     /// </summary>

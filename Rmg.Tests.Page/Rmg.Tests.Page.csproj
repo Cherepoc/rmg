@@ -21,7 +21,7 @@
     -->
     <ItemGroup>
       <None Include="listening.json" CopyToOutputDirectory="PreserveNewest" />
-      <!-- the browser's fonts, the same on every machine (Site.Fonts) -->
+      <!-- the browser's fonts, the same on every machine (Site.BrowserEnvironment) -->
       <None Include="fonts.conf" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

@@ -64,7 +64,8 @@ dotnet run --project Rmg -- [options]
 ```
 
 Every song takes its own seed from `--seed`, so the same `--seed` and `--count` always give the same
-files, and a larger `--count` only adds songs to the end. Files are named `song-<song seed>.mid`.
+files, and a larger `--count` only adds songs to the end. Files are named `song-<song seed>.mid`, and
+`song-<song seed>-<preset>.mid` for songs made in a preset, which are other songs than the seed's own.
 
 Exit codes: `0` success, `1` at least one song failed (its seed is printed and the rest still run),
 `2` invalid arguments or output directory.

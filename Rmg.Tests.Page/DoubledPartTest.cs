@@ -115,21 +115,28 @@ public sealed class DoubledPartTest(Site site)
         await Assert.That(level).IsLessThan(1);
         await Assert.That(parts.GetProperty("bass").GetProperty("level").GetDouble()).IsEqualTo(1);
 
-        // the song's volume moved, so that every channel is told its volume again
-        await page.Page.EvaluateAsync("() => { const x = document.querySelector('#song-volume'); x.value = x.max; x.dispatchEvent(new Event('input')); }");
-        await page.Until(async () => (await Volumes()).Count > 0, "the volumes told");
-        var volumes = await Volumes();
         var chords = new[] { "channel", "double" }.Select(x => parts.GetProperty("chords").GetProperty(x).GetInt32() - 1).ToArray();
         var bass = parts.GetProperty("bass").GetProperty("channel").GetInt32() - 1;
+        int[] measured = [..chords, bass];
+        // the song's volume moved off its full fader and back, so that every channel is told its volume again by the fader,
+        // at full, the volumes told when the song came left behind
+        var before = 0;
+        foreach (var value in new[] { "x.max - 1", "x.max" })
+        {
+            before = await page.Page.EvaluateAsync<int>("() => window.posted.length");
+            await page.Page.EvaluateAsync($"() => {{ const x = document.querySelector('#song-volume'); x.value = {value}; x.dispatchEvent(new Event('input')); }}");
+            await page.Until(async () => measured.All((await Volumes(before)).ContainsKey), $"every channel told its volume at {value}");
+        }
+        var volumes = await Volumes(before);
         foreach (var channel in chords)
             await Assert.That(volumes[channel]).IsEqualTo((int)Math.Round(volumes[bass] * level)).Because($"channel {channel}");
         await Assert.That(page.Errors).IsEmpty();
 
-        // the last volume each channel was told, by its channel: a control change of the main volume, 7
-        async Task<Dictionary<int, int>> Volumes()
+        // the last volume each channel was told since the message given, by its channel: a control change of the main volume, 7
+        async Task<Dictionary<int, int>> Volumes(int since)
         {
             var told = new Dictionary<int, int>();
-            foreach (var message in await page.Page.EvaluateAsync<string[]>("() => window.posted"))
+            foreach (var message in await page.Page.EvaluateAsync<string[]>("since => window.posted.slice(since)", since))
                 if (JsonDocument.Parse(message).RootElement is var root && root.GetProperty("type").GetString() == "midiMessage"
                     && root.GetProperty("data").GetProperty("messageData") is var data && data.GetProperty("0").GetInt32() is >= 0xB0 and <= 0xBF
                     && data.GetProperty("1").GetInt32() == 7)

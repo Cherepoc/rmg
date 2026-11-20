@@ -94,6 +94,20 @@ public sealed class SongQueueTest
         await Assert.That((await next).Refusal).IsNull();
     }
 
+    /// <summary>A turn let go of while nobody waits gives its core back, so that the next song is made at once.</summary>
+    [Test]
+    public async Task ATurnLetGoOf_WithNobodyWaiting_GivesItsCoreBack()
+    {
+        var queue = new SongQueue(1, 1, 1);
+        var making = await queue.Enter("a", CancellationToken.None);
+        making.Dispose();
+
+        await Assert.That(queue.Load).IsEqualTo((0, 0));
+        var next = queue.Enter("b", CancellationToken.None);
+        await Assert.That(next.IsCompletedSuccessfully).IsTrue();
+        await Assert.That((await next).Refusal).IsNull();
+    }
+
     [Test]
     public async Task ATurnLetGoOfTwice_FreesOneSongOnly()
     {

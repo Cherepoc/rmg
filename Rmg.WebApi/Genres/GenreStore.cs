@@ -11,7 +11,8 @@ namespace Rmg.WebApi.Genres;
 ///     The genres songs were asked for in, kept so that a link can carry one by a short key: every genre by the key of its
 ///     canonical form (<see cref="Canonical" />), written once, never changed, and never let go of, as a link may name it
 ///     for as long as it is kept; as many new ones a day as honest use asks at most (<see cref="DailyNew" />), of as many
-///     bytes (<see cref="DailyBytes" />), and of one network as one honest visitor asks (<see cref="NetworkNew" />), so that
+///     bytes (<see cref="DailyBytes" />), and of one network as one honest visitor asks, in genres and in bytes
+///     (<see cref="NetworkNew" />, <see cref="NetworkBytes" />), so that
 ///     the file grows by a few tens of MB a day at the most and no client takes the day's new genres from the others. Beside the analytics, in a file of its own, and kept whether anything is counted or not,
 ///     as it is what makes a link play: it knows a genre, never who asked for it.
 /// </summary>
@@ -37,29 +38,37 @@ public sealed class GenreStore
     /// <summary>How many new genres one network has kept in one day, far above what one visitor's editing asks.</summary>
     public const int NetworkNew = 200;
 
+    /// <summary>
+    ///     How many bytes of new genres one network has kept in one day, the day's bytes shared as its genres are, among
+    ///     as many networks (<see cref="DailyNew" /> / <see cref="NetworkNew" />), so that a few cannot spend them all.
+    /// </summary>
+    public const long NetworkBytes = DailyBytes / (DailyNew / NetworkNew);
+
     private readonly string _connectionString;
     private readonly Lock _keeping = new();
 
     // how many new genres today's day has kept, and their bytes, counted once from the file and then as they are kept
     private (string Day, long Count, long Bytes)? _today;
 
-    // the networks' new genres today
-    private readonly Analytics.AnalyticsEndpoints.NetworkCount _networks = new();
+    // the networks' new genres today, and their bytes
+    private readonly Analytics.AnalyticsEndpoints.NetworkCount _networks;
 
     private readonly int _dailyNew;
     private readonly long _dailyBytes;
     private readonly int _networkNew;
+    private readonly long _networkBytes;
 
-    private GenreStore(string connectionString, int dailyNew, long dailyBytes, int networkNew)
+    private GenreStore(string connectionString, int dailyNew, long dailyBytes, int networkNew, long networkBytes)
     {
         _connectionString = connectionString;
-        (_dailyNew, _dailyBytes, _networkNew) = (dailyNew, dailyBytes, networkNew);
+        (_dailyNew, _dailyBytes, _networkNew, _networkBytes) = (dailyNew, dailyBytes, networkNew, networkBytes);
+        _networks = new(dailyNew);
     }
 
-    public static GenreStore Create(string directory, int dailyNew = DailyNew, long dailyBytes = DailyBytes, int networkNew = NetworkNew)
+    public static GenreStore Create(string directory, int dailyNew = DailyNew, long dailyBytes = DailyBytes, int networkNew = NetworkNew, long networkBytes = NetworkBytes)
     {
         Directory.CreateDirectory(directory);
-        var store = new GenreStore(new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory, FileName), Mode = SqliteOpenMode.ReadWriteCreate }.ToString(), dailyNew, dailyBytes, networkNew);
+        var store = new GenreStore(new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory, FileName), Mode = SqliteOpenMode.ReadWriteCreate }.ToString(), dailyNew, dailyBytes, networkNew, networkBytes);
         using var connection = store.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -128,7 +137,7 @@ public sealed class GenreStore
 
     /// <summary>
     ///     Keeps a genre's canonical form, once, and gives its key; none where another genre has the key already, or where
-    ///     this one is new and the day has kept as many new genres or bytes as it keeps, or its network as many genres.
+    ///     this one is new and the day has kept as many new genres or bytes as it keeps, or its network as many genres or bytes.
     /// </summary>
     /// <param name="address">The address of the client asking for it, whose network's new genres are counted.</param>
     public string? Keep(string canonical, System.Net.IPAddress? address)
@@ -153,7 +162,7 @@ public sealed class GenreStore
             }
 
             var bytes = Encoding.UTF8.GetByteCount(canonical);
-            if (_today.Value.Count >= _dailyNew || _today.Value.Bytes + bytes > _dailyBytes || !_networks.Admit(day, address, false, _networkNew))
+            if (_today.Value.Count >= _dailyNew || _today.Value.Bytes + bytes > _dailyBytes || !_networks.Admit(day, address, false, _networkNew, bytes, _networkBytes))
                 return null;
 
             using var insert = connection.CreateCommand();

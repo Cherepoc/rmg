@@ -235,7 +235,8 @@ async function withStore(mode, action) {
             const transaction = database.transaction(STORE, mode);
             const request = action(transaction.objectStore(STORE));
             transaction.oncomplete = () => resolve(request?.result ?? null);
-            transaction.onerror = () => reject(transaction.error);
+            // a request's own error, which reaches the transaction before the transaction has one of its own
+            transaction.onerror = (event) => reject(event.target.error ?? transaction.error ?? new Error("saving failed"));
             transaction.onabort = () => reject(transaction.error ?? new Error("saving was cancelled"));
         });
     } finally {

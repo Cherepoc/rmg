@@ -476,6 +476,7 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
         if (read?.genre) {
             // a genre of its own, which a save keeps beside the one the editor was opened on
             origin = null;
+            told.hidden = true;
             load(read.genre);
             return;
         }
@@ -512,11 +513,13 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
     const saveAs = button("Save as…", "Keep this genre among yours under another name, and play it", () => {
         const asked = prompt("Save as", draft.name.trim())?.trim();
         if (!asked) return;
+        // a replacement thought better of leaves the draft as it was, its name too
+        if (problemOf({ ...draft, name: asked }) === null && !isPresetName(asked) && isOwn(asked) && !confirm(`Replace your genre ${asked}?`)) return;
         draft.name = asked;
         name.value = asked;
         showProblem();
         // a name the draft cannot take, too long say, saves nothing
-        if (problemOf(draft) !== null || isPresetName(asked) || (isOwn(asked) && !confirm(`Replace your genre ${asked}?`))) return;
+        if (problemOf(draft) !== null || isPresetName(asked)) return;
         keep((genre) => onSave(genre, null));
         origin = asked;
         showProblem();

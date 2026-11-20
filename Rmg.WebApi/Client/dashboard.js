@@ -498,7 +498,8 @@ function drawSeeds() {
         summary.seeds.map((seed) => {
             const bar = document.createElement("div");
             bar.className = "bar";
-            bar.style.width = `${Math.max(2, (seed.seconds / longest) * 100)}%`;
+            // none drawn where the longest listened to is nothing, which no share of it measures
+            bar.style.width = longest > 0 ? `${Math.max(2, (seed.seconds / longest) * 100)}%` : "0";
 
             return [seed.seed, seed.identity === "" ? "drawn" : seed.identity, seed.version ?? "", seed.genre ?? "", seconds(seed.seconds), String(seed.plays), bar];
         })

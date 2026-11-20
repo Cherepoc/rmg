@@ -137,7 +137,7 @@ public sealed class SongSettingsTest
             await Assert.That(TempoScale.StepOf(TempoScale.Multiplier(step))).IsEqualTo(step);
     }
 
-    /// <summary>A song a genre draws below 60, Dark jazz's plainest at 40 to 50, reported at its own tempo's step, a step's ratio from it at most, so that giving it plays it as heard.</summary>
+    /// <summary>A song a genre draws below 60, Dark jazz's plainest at 40 to 50, reported at its own tempo's step, half a step's ratio from it at most, the nearest, so that giving it plays it as heard.</summary>
     [Test]
     public async Task ASlowSong_IsReportedAtItsOwnTempo()
     {
@@ -150,7 +150,7 @@ public sealed class SongSettingsTest
                 continue;
             slow++;
             var reported = TempoScale.Multiplier(SongReport.Of(song, Rmg.Core.Rendering.Render.RenderSong(song), SongOverrides.None).Tempo.Value);
-            await Assert.That(Math.Abs(Math.Log(reported / tempo))).IsLessThan(Math.Log(3) / StepScale.Middle).Because($"seed {seed}");
+            await Assert.That(Math.Abs(Math.Log(reported / tempo))).IsLessThan(Math.Log(3) / StepScale.Middle / 2 + 1e-9).Because($"seed {seed}");
         }
 
         await Assert.That(slow).IsGreaterThan(0);
@@ -197,7 +197,7 @@ public sealed class SongSettingsTest
             await Assert.That(asked.Volume).IsEqualTo(part.Volume);
         }
 
-        await Assert.That(request.DrumPieces!.Count).IsEqualTo(Mixed.DrumPieces.Pieces.Count(x => x));
+        await Assert.That(request.DrumPieces!).IsEquivalentTo(Rmg.Core.Composition.DrumPieces.All.Where((_, i) => Mixed.DrumPieces.Pieces[i]).Select(x => x.Name), CollectionOrdering.Matching);
         await Assert.That(request.Length).IsEqualTo(20);
         // the values passed by their places, each its own
         int? Given(Setting setting) => setting.IsGiven ? setting.Value : null;
@@ -206,6 +206,8 @@ public sealed class SongSettingsTest
         await Assert.That(request.Meter).IsEqualTo(Given(Mixed.Meter));
         await Assert.That(request.Mode).IsEqualTo(Given(Mixed.Mode));
         await Assert.That(request.Swing).IsEqualTo(Given(Mixed.Swing));
+        await Assert.That(request.Darkness).IsEqualTo(Given(Mixed.Darkness));
+        await Assert.That(request.Intensity).IsEqualTo(Given(Mixed.Intensity));
         await Assert.That(request.Volume).IsEqualTo(Mixed.Volume);
         foreach (var (name, group) in Rmg.Core.Rendering.SongMix.DrumGroupNames.Zip(Mixed.DrumGroups))
             await Assert.That(request.DrumGroups![name].Volume).IsEqualTo(group.Volume);

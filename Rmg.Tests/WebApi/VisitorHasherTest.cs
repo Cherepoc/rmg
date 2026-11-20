@@ -110,6 +110,5 @@ public sealed class VisitorHasherTest : IDisposable
         // hex digits alone, which a random salt may make any of, so no part of the address can show but by chance
         await Assert.That(hash.Length).IsEqualTo(16);
         await Assert.That(hash.All(Uri.IsHexDigit)).IsTrue();
-        await Assert.That(hash).DoesNotContain("203.0.113.7");
     }
 }

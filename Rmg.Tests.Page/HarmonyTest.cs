@@ -17,19 +17,46 @@ public sealed class HarmonyTest(Site site)
         await page.FirstSong();
         var harmony = page.Page.Locator("#harmony");
 
-        // the readout of every place the bar is dragged to, as the file marks them, changing
-        // along the song
-        var seen = new HashSet<string>();
-        foreach (var at in new[] { 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9 })
+        // what the file marks, every change and when, read from the song offered for download by the page's reader (harmony.js)
+        var marked = await page.Page.EvaluateAsync<System.Text.Json.JsonElement>("""
+            async (source) => {
+                const { readHarmony } = await import(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+                const harmony = readHarmony(await (await fetch(document.getElementById("download").href)).arrayBuffer());
+                return harmony.map((x) => ({ seconds: x.seconds, shown: `${x.key} · ${x.chord}` }));
+            }
+            """, File.ReadAllText(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "harmony.js")));
+        // its key and chord, which change at most a few times a second, as a tempo bent by rubato may every beat
+        var changes = marked.EnumerateArray().Select(x => new Change(x.GetProperty("seconds").GetDouble(), x.GetProperty("shown").GetString()!))
+            .Aggregate(new List<Change>(), (kept, x) =>
+            {
+                if (kept.Count == 0 || kept[^1].Shown != x.Shown) kept.Add(x);
+                return kept;
+            });
+
+        // the readout of every place the bar is dragged to, the file's key and chord there, changing along the song: the place
+        // the second the bar shows beside it, its key and chord known where neither changes within that second
+        var (seen, checkedPlaces) = (new HashSet<string>(), 0);
+        foreach (var at in Enumerable.Range(1, 19).Select(x => x * 0.05))
         {
             await page.Page.Locator("#seek").EvaluateAsync("(bar, at) => { bar.value = String(at); bar.dispatchEvent(new Event('input')); }", at);
             await page.Until(async () => System.Text.RegularExpressions.Regex.IsMatch(await harmony.TextContentAsync() ?? "", Shown), $"the key and chord at {at}");
-            seen.Add((await harmony.TextContentAsync())!);
+            var readout = await page.Page.EvaluateAsync<string[]>("() => [document.getElementById('elapsed').textContent, document.getElementById('harmony').textContent]");
+            var second = readout[0].Split(":").Select(int.Parse).ToArray() is var parts ? parts[0] * 60 + parts[1] : 0;
+            if (!changes.Any(x => x.Seconds > second + 1e-3 && x.Seconds <= second + 1 + 1e-3))
+            {
+                await Assert.That(string.Join(" · ", readout[1].Split(" · ").Take(2))).IsEqualTo(changes.Last(x => x.Seconds <= second + 1e-3).Shown).Because($"the place {at}, at {readout[0]}");
+                checkedPlaces++;
+            }
+            seen.Add(readout[1]);
         }
 
+        await Assert.That(checkedPlaces).IsGreaterThanOrEqualTo(3);
         await Assert.That(seen.Count).IsGreaterThan(1);
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>A change of the harmony the file marks, when it starts and the readout of it.</summary>
+    private sealed record Change(double Seconds, string Shown);
 
     /// <summary>The seek bar on a line of its own, the time played and the song's length either side of it, the three as wide as the panel.</summary>
     [Test]

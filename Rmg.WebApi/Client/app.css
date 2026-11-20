@@ -227,15 +227,6 @@ details.panel > summary .state.error {
     font-size: 13px;
 }
 
-.hint a {
-    color: inherit;
-    text-underline-offset: 2px;
-}
-
-.hint a:hover {
-    color: var(--text);
-}
-
 .row {
     display: flex;
     align-items: center;
@@ -1640,7 +1631,6 @@ canvas.pulse {
     .seek-row {
         flex-basis: 100%;
         order: 5;
-        margin-top: 16px;
     }
 
     .now-playing > span:first-child {
@@ -1768,8 +1758,10 @@ canvas.pulse {
         padding: 8px 0;
     }
 
+    /* the drum groups' cells named as the rule giving them their padding names them, which this one must outweigh */
     .mixer tr.part > *,
-    .mixer tr.drum-group > * {
+    .mixer tr.drum-group > td,
+    .mixer tr.drum-group > th[scope="row"] {
         padding: 0;
     }
 

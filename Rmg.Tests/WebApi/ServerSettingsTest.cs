@@ -96,6 +96,17 @@ public sealed class ServerSettingsTest
         await Assert.That(Read(("RetentionDays", $"{ServerSettings.MaxRetentionDays}")).RetentionDays).IsEqualTo(ServerSettings.MaxRetentionDays);
     }
 
+    /// <summary>A visitor's ceiling past the day's events of everyone, which is no limit and would overflow its network's share, says so.</summary>
+    [Test]
+    public async Task AVisitorCeilingPastTheDaysEvents_SaysSo()
+    {
+        var read = TryRead([("EventsPerVisitorPerDay", "300000000")], out _, out var error);
+
+        await Assert.That(read).IsFalse();
+        await Assert.That(error).Contains("EventsPerVisitorPerDay must be");
+        await Assert.That(Read(("EventsPerVisitorPerDay", $"{Rmg.WebApi.Analytics.EventStore.DailyEvents}")).EventsPerVisitorPerDay).IsEqualTo(Rmg.WebApi.Analytics.EventStore.DailyEvents);
+    }
+
     /// <summary>A listening server without analytics, which keep its verdicts, says so.</summary>
     [Test]
     public async Task ListeningWithoutAnalytics_SaysSo()

@@ -65,6 +65,14 @@ public sealed class GenreStoreTest
             await Assert.That(networks.Keep(Genre(5), System.Net.IPAddress.Parse("2001:db8:1:2::1"))).IsNotNull();
             await Assert.That(networks.Keep(Genre(6), System.Net.IPAddress.Parse("2001:db8:1:3::1"))).IsNull();
             Directory.Delete(directory.FullName + "-networks", true);
+
+            // nor more bytes than its share
+            var budgets = GenreStore.Create(directory.FullName + "-bytes", networkBytes: 2 * bytes + 1);
+            await Assert.That(budgets.Keep(Genre(1), one)).IsNotNull();
+            await Assert.That(budgets.Keep(Genre(2), one)).IsNotNull();
+            await Assert.That(budgets.Keep(Genre(3), one)).IsNull();
+            await Assert.That(budgets.Keep(Genre(3), other)).IsNotNull();
+            Directory.Delete(directory.FullName + "-bytes", true);
         }
         finally
         {
