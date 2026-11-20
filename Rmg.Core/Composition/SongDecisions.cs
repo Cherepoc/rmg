@@ -315,23 +315,24 @@ internal sealed record SongDecisions(
         var sectionMeters = SectionMeter.Generate(
             id => SongGenerator.CreateStream(seed, SongStream.SectionMeter, id),
             meter,
-            songUnconventionality[Facet.Feel],
+            id => sectionGenerator.Facets(id)[Facet.Feel],
             sectionIds,
             structure.Roles,
             genre,
             departs
         );
-        // a section's pattern several phrases where a genre has longer progressions, each section's from a stream of its own
+        // a section's pattern several phrases where a genre has longer progressions, each section's from a stream of its own,
+        // by its own facet, as every section's meter is
         if (genre.Pool<int>(GenreChoices.Phrases, GenreChoices.PhrasesName) is { } phrasePool)
             sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
             {
                 Phrases = SongGenerator.CreateStream(seed, SongStream.SectionPhrases, x.Key)
-                    .Pick(ByConvention.Weigh(GenreChoices.PhraseWeights, songUnconventionality[Facet.Form], phrasePool))
+                    .Pick(ByConvention.Weigh(GenreChoices.PhraseWeights, sectionGenerator.Facets(x.Key)[Facet.Form], phrasePool))
             });
         // a section's phrase of three bars or of four and two now and then, each from a stream of its own
         sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
         {
-            PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, x.Key), songUnconventionality[Facet.Form], genre, x.Value.Phrases)
+            PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, x.Key), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
         });
         StateTrace.RecordSong(TracePoints.SectionMeter, string.Join(", ", sectionMeters.Select(x => $"{x.Key} {x.Value}")), sectionMeters);
         // a hook intro where the song has a chorus to quote, and where it has none another of the genre's intros
