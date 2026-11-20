@@ -1,3 +1,4 @@
+using Rmg.Core;
 using System.Collections.Immutable;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
@@ -76,6 +77,23 @@ public sealed class ProgressionsTest
         Console.WriteLine($"the quick change in {quick:P0}");
         // measured 20%
         await Assert.That(quick).IsBetween(0.1, 0.3);
+    }
+
+    /// <summary>
+    ///     A blues phrase holds its start whatever step it starts on, V, ♭VI or ♭VII as IV: at a middling strictness, its second
+    ///     chord its first about as often wherever it starts.
+    /// </summary>
+    [Test]
+    public async Task ThreePhrases_HoldTheirStart_OnEveryStep()
+    {
+        var major = Rmg.Core.Composition.Scales.All.Single(x => x.Name == "Major");
+        var context = new GenerationContext(1);
+        var phrases = Enumerable.Range(0, PhraseCount).Select(_ => Rmg.Core.Composition.Progressions.Generate(context, major, 0, 0.85, 12, 3, _ => 0, _ => 0, _ => 0, default)).ToArray();
+        double Held(Func<int, bool> starts) => phrases.Where(x => starts(Mod7(x[4]))).ToArray() is var of ? of.Count(x => x[5] == x[4]) / (double)Math.Max(1, of.Length) : 0;
+        var (onFourth, onOthers) = (Held(x => x == 3), Held(x => x is 4 or 5 or 6));
+        Console.WriteLine($"the second phrase's start held from IV {onFourth:P0}, from V, bVI or bVII {onOthers:P0}");
+        await Assert.That(phrases.Count(x => Mod7(x[4]) is 4 or 5 or 6)).IsGreaterThan(100);
+        await Assert.That(onOthers).IsGreaterThan(onFourth - 0.15);
     }
 
     [Test]
@@ -230,6 +248,24 @@ public sealed class ProgressionsTest
         await Assert.That(homes.Keys.Order()).IsEquivalentTo(new[] { relative, 0, 3, -3 }.Order(), CollectionOrdering.Matching);
         await Assert.That(homes[0] / (double)PhraseCount).IsEqualTo(0.6).Within(0.02);
         await Assert.That(homes[relative] / (double)PhraseCount).IsEqualTo(0.2).Within(0.02);
+    }
+
+    /// <summary>A section's home is the tonic or a step whose triad in its scale is major or minor, never augmented or diminished, in every scale.</summary>
+    [Test]
+    public async Task Homes_AreNeverAnAugmentedOrADiminishedTriad()
+    {
+        var context = new GenerationContext(1);
+        var contrast = new Rmg.Core.Composition.Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty.Add(GenreChoices.SectionHome.Name,
+            Rmg.Core.Composition.Progressions.Homes.ToImmutableDictionary(x => x.Name, _ => new ByConvention(1, 1, 1))));
+        foreach (var scale in Rmg.Core.Composition.Scales.All)
+        foreach (var genre in new[] { Rmg.Core.Composition.Genre.None, contrast })
+        foreach (var progression in new[] { 0.5, 1 })
+        foreach (var home in Enumerable.Range(0, 500).Select(_ => Rmg.Core.Composition.Progressions.GenerateHome(context, scale, Rmg.Core.Composition.SectionRole.Bridge, genre, progression)).Distinct())
+        {
+            int At(int step) => scale.Offsets[Mod7(step)];
+            var (third, fifth) = ((At(home + 2) - At(home)).Mod(12), (At(home + 4) - At(home)).Mod(12));
+            await Assert.That(home == 0 || third is 3 or 4 && fifth == 7).IsTrue().Because($"{scale.Name}, home {home}");
+        }
     }
 
     [Test]

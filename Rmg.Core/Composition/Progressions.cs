@@ -187,7 +187,9 @@ internal static class Progressions
 
     /// <summary>
     ///     The step of a section's home above the song's tonic, from -3 to 3, one of <see cref="Homes" />, as likely as the
-    ///     genre weighs it where it names them, a black metal band's on its minor tonic and never its relative major.
+    ///     genre weighs it where it names them, a black metal band's on its minor tonic and never its relative major; never
+    ///     a step but the tonic whose triad in the section's scale is neither major nor minor, as harmonic minor's augmented
+    ///     third or Lydian's diminished fourth, which no key is built on, the tonic where it leaves no other.
     /// </summary>
     /// <param name="role">What the section does in the song's form: a bridge leans away from the tonic, to another key.</param>
     /// <param name="progression">The section's progression facet, which the homes' weights are taken at.</param>
@@ -202,8 +204,10 @@ internal static class Progressions
         ImmutableArray<Weighted<int>> homes =
         [
             ..ByConvention.Weigh(Homes.Select((x, i) => (Option: i, x.Weight)), progression, pool is null ? null : i => pool(Homes[i].Name))
-                .Select(x => new Weighted<int>(x.Weight, steps[x.Value]))
+                .Select(x => new Weighted<int>(x.Weight, steps[x.Value])).Where(x => x.Value == 0 || GetQuality(scale.Offsets, x.Value) != TriadQuality.Other)
         ];
+        if (!homes.Any(x => x.Weight > 0))
+            homes = [new Weighted<int>(1, 0)];
         var away = Tilt.Of(BridgeAwayOdds, role == SectionRole.Bridge ? 1 : 0);
         return context.Pick(away.Weigh(homes, home => home == 0 ? 0 : 1));
     }
@@ -289,7 +293,7 @@ internal static class Progressions
                     : chord % perPhrase == perPhrase - 1 && phrase < phrases - 1 ? phrases == 2 ? QuestionEnds : PhraseEnds
                     : turnaround && chord % perPhrase == 1 && !isPreparation && !isCadence ? TurnaroundSeconds
                     // the blues' first two phrases holding their start, then home
-                    : holds ? chord % perPhrase < perPhrase / 2 ? Held(roots[phrase * perPhrase], phrase == 0 && chord == 1) : PhraseEnds
+                    : holds ? chord % perPhrase < perPhrase / 2 ? Held(Mod(roots[phrase * perPhrase]), phrase == 0 && chord == 1) : PhraseEnds
                     : null;
                 // a phrase's place before the cadence's preparation, which a phrase of two chords starts on: the blues' V at
                 // bar 9 in chords of two bars
