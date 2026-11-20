@@ -106,10 +106,11 @@ public sealed class KeyPreparationTest
             var keys = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.KeyOffset);
             foreach (var (change, chords, _) in Preparations(song).Where(x => x.Device == KeyChange.Device.Sequence))
             {
-                // the way round the octave from the key before to the new one, and the phrase's key on it, strictly between
+                // the way round the octave from the key before to the new one, and the phrase's key on it, strictly between, as
+                // the keys lie, never folded an octave away from the one before
                 var (before, halfway, after) = (keys.GetEffectiveValueAt(chords[0] - 1e-6), keys.GetEffectiveValueAt(chords[0]), keys.GetEffectiveValueAt(change));
                 var way = (after - before + 6).Mod(12) - 6;
-                var first = (halfway - before + 6).Mod(12) - 6;
+                var first = halfway - before;
                 await Assert.That(Math.Sign(first) == Math.Sign(way) && Math.Abs(first) < Math.Abs(way)).IsTrue().Because($"seed {song.Seed} at {change}: {before} {halfway} {after}");
                 sequences++;
             }

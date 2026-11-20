@@ -280,7 +280,8 @@ public sealed record KeyChange(double Position, int Semitones)
             var pattern = change - patternStart;
             // the way to the new key round the octave, as a whole step up from 5 to -5 is
             var way = (target - before + 6).Mod(12) - 6;
-            var halfway = (before + (int)Math.Round(way / 2.0, MidpointRounding.AwayFromZero) + 5).Mod(12) - 5;
+            // and the key halfway along it, between the two, as the keys either side lie, unfolded
+            var halfway = before + (int)Math.Round(way / 2.0, MidpointRounding.AwayFromZero);
             if (device == Device.Sequence && Math.Abs(way) >= 2 && section is not null && section.Start <= patternStart - section.Meter.PatternDuration + 1e-9 && (i == 0 || changes[i - 1].Position < change - pattern - 1e-9))
             {
                 keys.Add(new KeyChange(change - pattern, halfway));
