@@ -77,7 +77,7 @@ public static class GenreChoiceDescriptions
         ["ghosts"] = "How often a section's snare plays ghost notes, soft 16ths off the beat between its backbeats, the likelier next to one, as a funk or soul drummer does; the same 16ths in every bar of the section.",
         ["rudiments"] = "How often a song's snare flams, a soft stroke just before a note, on its beats in a fill, as a rock or a marching drummer accents one; and drags, two, into its backbeat, as a jazz or a funk drummer does.",
         ["hatRolls"] = "How often a bar ends with the hi-hat rolling in 32nds or triplets, as trap does.",
-        ["pocket"] = "How the parts sit around the beat: above the middle laid back, the backbeat and the lead behind it, below tight on the grid.",
+        ["pocket"] = "How the parts sit around the beat: above the middle laid back, the backbeat and the lead behind it; below it tighter, on the grid at a quarter, and lower still rushing, the backbeat and the lead ahead of it, as a punk or a bluegrass band plays on top of the beat.",
         ["fills"] = "How much the drums fill into a new section: above the middle oftener and longer, below seldom and short.",
         ["kickOut"] = "How often a line's fill is the kick dropping out instead, the hats, the snare and the bass playing on without it into the downbeat, as a dance track drops its kick for a beat or a bar before the next section.",
         ["drop"] = "How often the band builds to a louder section and drops out for the bar before it, as dance music does, and how often the snare rolls faster and faster into it.",

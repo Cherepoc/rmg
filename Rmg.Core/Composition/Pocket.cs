@@ -28,15 +28,29 @@ internal static class Pocket
     public static ByConvention Amount { get; } = new(0, 1, 1.5);
 
     /// <summary>
-    ///     How far a genre's pocket moves the offsets at its most and its least, as a factor: four times, or a quarter; the
-    ///     late ones by it, laid back, the early ones, the bass's and the time's, only where it tightens them, as a laid-back
-    ///     band lays its backbeat back and never rushes its bass for it.
+    ///     How far a genre laying back moves the late offsets at its most, as a factor: four times, as a laid-back band's
+    ///     backbeat and lead sit far behind (<see cref="Factor" />).
     /// </summary>
     public const double GenreReach = 4;
 
     /// <summary>
+    ///     How far a genre rushing moves the late offsets at its least, as a factor below 0: as far ahead of the beat as the
+    ///     roles' own are behind it, a punk or a bluegrass band on top of the beat (<see cref="Factor" />).
+    /// </summary>
+    public const double RushReach = 1;
+
+    /// <summary>
+    ///     The factor a genre's pocket plays its late offsets by, from its shift, -1 to 1 (<see cref="GenreChoices.Pocket" />):
+    ///     above the middle laid back, <see cref="GenreReach" /> to the power of the shift, as a lean of a value is a ratio,
+    ///     each step as far again behind; below it rushing, linear from the roles' own at the middle through 0, tight on the
+    ///     grid, at a quarter of the way, to <see cref="RushReach" /> ahead at the bottom, as a factor crossing 0 has no ratio
+    ///     to lean by.
+    /// </summary>
+    public static double Factor(double shift) => shift >= 0 ? Math.Pow(GenreReach, shift) : 1 + (1 + RushReach) * shift;
+
+    /// <summary>
     ///     Every note played off the beat as its part's role has it (<see cref="OffsetOf" />), as much as the song's feel
-    ///     facet plays it and a genre's pocket moves it, laid back or tight; but stop time and its ensemble hits, the band
+    ///     facet plays it and a genre's pocket moves it, laid back, tight or rushing (<see cref="Factor" />); but stop time and its ensemble hits, the band
     ///     striking together, and a bass on the kick's figure in the kick's place.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
@@ -44,8 +58,10 @@ internal static class Pocket
         var amount = Amount.At(song.Facets[Facet.Feel]);
         if (amount == 0)
             return draft;
-        var reach = Math.Pow(GenreReach, song.Genre.Shift(GenreChoices.Pocket, "laidBack"));
-        double Played(double offset) => amount * offset * (offset > 0 ? reach : Math.Min(reach, 1));
+        var reach = Factor(song.Genre.Shift(GenreChoices.Pocket, "laidBack"));
+        // the late offsets by it, laid back or rushing ahead; the early ones, the bass's and the time's, as far as it tightens
+        // them, as a laid-back band lays its backbeat back and never rushes its bass for it, and a rushing band's stay ahead
+        double Played(double offset) => amount * offset * (offset > 0 ? reach : Math.Min(Math.Abs(reach), 1));
         var notes = SongStages.NotesOf(draft);
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         var result = notes.ToBuilder();

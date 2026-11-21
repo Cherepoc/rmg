@@ -618,5 +618,76 @@
         ]
       }
     ]
+  },
+  {
+    "id": "punk-rush",
+    "question": "A Punk song with its backbeat and its lead a few milliseconds ahead of the beat, the band rushing, against the same song tight on the grid: more urgent, or sloppier?",
+    "decides": "Whether Punk's pocket rushes (pocket.laidBack 10, the late roles played ahead as far as 0.6 of their own lateness: Pocket.Factor, RushReach 1), here against Punk tight as the metal family is (laidBack 33); heard worse, Punk back to tight.",
+    "genre": "punk",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "pocket": {
+          "laidBack": 33
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 42.8,
+        "from": 41.5,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 93.7,
+        "from": 92.4,
+        "listen": [
+          "Melody (Overdriven Guitar)",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 6.3,
+        "from": 4.7,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 109.1,
+        "from": 107.8,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 5.6,
+        "from": 4.5,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 154.3,
+        "from": 153,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      }
+    ]
   }
 ]
