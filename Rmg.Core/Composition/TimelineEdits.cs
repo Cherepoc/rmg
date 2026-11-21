@@ -94,7 +94,17 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
     /// <param name="kind">What plays the hit, which the trace records.</param>
     public void Hit(int track, double position, double velocity, int articulation, int sectionId, HitKind kind)
     {
-        var builder = new StateMapBuilder("Fill", perTrack: true).Add(StateKinds.Velocity, velocity);
+        Hit(track, position, new StateMapBuilder("Fill", perTrack: true).Add(StateKinds.Velocity, velocity), articulation, sectionId, kind);
+    }
+
+    /// <summary>A hit as <see cref="Hit(int, double, double, int, int, HitKind)" />, with its beat's accent as its state carries it (<see cref="BeatAccent.StateOf" />).</summary>
+    public void Hit(int track, double position, double velocity, StateMap accent, int articulation, int sectionId, HitKind kind)
+    {
+        Hit(track, position, new StateMapBuilder("Fill", perTrack: true).Add(StateKinds.Velocity, velocity).Add(accent), articulation, sectionId, kind);
+    }
+
+    private void Hit(int track, double position, StateMapBuilder builder, int articulation, int sectionId, HitKind kind)
+    {
         if (articulation > 0)
             builder.Add(StateKinds.ArticulationIndex, articulation);
         var stateMap = builder.ToStateMap(context);

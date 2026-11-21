@@ -1,3 +1,4 @@
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 
 namespace Rmg.Core.Composition;
@@ -33,6 +34,19 @@ internal static class BeatAccent
 
         var share = (1 - Math.Pow(StepRatio, rank)) / (1 - Math.Pow(StepRatio, maxRank));
         return StrongestAccent * Math.Pow(1 - share, 2);
+    }
+
+    /// <summary>
+    ///     A note's accent as its state carries it, the note's own layer's: its share of the accent and the weakest rank of
+    ///     the rhythm its rank is counted against (<see cref="CompositionStateKinds.AccentScale" />,
+    ///     <see cref="CompositionStateKinds.AccentTop" />).
+    /// </summary>
+    public static StateMap StateOf(double scale, int maxRank)
+    {
+        return StateMap.FromStates([
+            CompositionStateKinds.AccentScale.CreateState(new LayerValue<double>(StateDepths.Note, scale)),
+            CompositionStateKinds.AccentTop.CreateState(new LayerValue<int>(StateDepths.Note, maxRank))
+        ]);
     }
 
     /// <summary>How far a note's velocity moves when its beat takes another rank, its variation kept.</summary>

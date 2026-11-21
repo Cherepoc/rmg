@@ -536,9 +536,10 @@ internal sealed class FillGenerator
                            // a run's accents its own, as a drummer's hands make them, whatever the groove's dynamics, as evenly as
                            // the genre plays
                            + FillLayers.AccentWeight * BeatAccent.CreateVelocityGenerator(rank, maxRank, 1, VelocityLayers.SpreadOf(_genre))(_line);
+            var accent = BeatAccent.StateOf(FillLayers.AccentWeight, maxRank);
             foreach (var sound in FillSounds.GetNoteSounds(run, places[k], x => drums[x].Has(position, line)))
             {
-                edits.Hit(sound.Track, position, loudness, sound.Articulation, sectionId, HitKind.Fill);
+                edits.Hit(sound.Track, position, loudness, accent, sound.Articulation, sectionId, HitKind.Fill);
                 _filled.Add(sound.Track);
             }
         }

@@ -312,6 +312,7 @@ internal sealed class PatternGenerator
         var soundOdds = DrumSounds.OddsOf(_genre, GenreChoices.DrumSounds);
         var accentSounds = _trackDefinitions[trackNumber] is PercussionInstrumentTrack drum && drum.Sounds.Any(x => x.Accent > 0) ? drum.Sounds : [];
         var dynamics = stateMap.GetStateValue(CompositionStateKinds.NoteDynamics);
+        var accent = BeatAccent.StateOf(VelocityLayers.Note * dynamics, rhythmPattern.MaxRank);
         // a note's values, which a note of a repeated cycle takes from the note it repeats
         var noteValuesGenerator = (IGenerationContext innerContext, double position, KeptBeat beat) =>
         {
@@ -320,7 +321,8 @@ internal sealed class PatternGenerator
                 .Add(StateKinds.ArticulationOffset, articulationOffsetGenerator(innerContext, position))
                 .Add(StateKinds.Velocity, BeatAccent.CreateVelocityGenerator(rank, rhythmPattern.MaxRank, dynamics, VelocityLayers.SpreadOf(_genre)).Then(x => x * VelocityLayers.Note))
                 .AddNoteDurationLayer()
-                .Add(CompositionStateKinds.BeatRank, rank);
+                .Add(CompositionStateKinds.BeatRank, rank)
+                .Add(accent);
             line?.AddNoteState(builder, beat);
             if (!accentSounds.IsEmpty)
                 builder.Add(context => DrumAccents.Draw(context, accentSounds, rank, energy, soundOdds));

@@ -23,6 +23,13 @@ internal static class CompositionStateKinds
     // for placing its lines once it is put together, as the line state below is
     public static StateKind<int> BeatRank { get; } = StateKinds.CreateAdditive<int>(Prefix + "BeatRank", StateScope.Render);
 
+    // how much of a beat's accent a note plays, the note's own layer's: its share of the accent at its part's dynamics,
+    // such as a line's VelocityLayers.Note times its dynamics or a fill's run's weight, 0 where it sets its loudness
+    // outright; and the weakest rank of the rhythm its BeatRank is counted against, so that its accent
+    // (BeatAccent.GetAccent) is its beat's wherever it is struck
+    public static StateKind<LayerValue<double>> AccentScale { get; } = StateKinds.CreateLowestLayerWins<double>(Prefix + "AccentScale", StateScope.Render);
+    public static StateKind<LayerValue<int>> AccentTop { get; } = StateKinds.CreateLowestLayerWins<int>(Prefix + "AccentTop", StateScope.Render);
+
     // how far a line's note means to go: 1 a step, 2 a leap, 0 the same note
     public static StateKind<int> LineStep { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineStep", StateScope.Render);
 
