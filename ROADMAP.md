@@ -844,11 +844,6 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   `DrumStroke` and `ScaleAlterations` are, a deeper layer replacing and two of a depth failing; put off as a migration of
   its own, every read site of eight kinds and their layers' depths, each kind a commit, songs counted, rather than within
   a review's fixes.
-- **The parts' instruments planned before the doubling** (#125): the bass under a driven riff decided by the section
-  form's program or the riff's own, as the instruments are planned two stages later, so a riff switched along the song
-  onto or off a driven guitar gets the bass of the instrument it no longer plays. To be the stages' order, `Instrument
-  choices` before `Doubling`, reading the planned program; put off as the order moves every later stage's draws,
-  measured on its own.
 - **The ending's final chord from a solo's notes** (#115): `CreateEnding` and `CreateCadenza` take the final chord from the
   last section as generated, whose melody notes a pitched solo then replaces within its span alone, so a song ending in a
   solo builds its last chord from the melody's state. The solo's own ending (1933dfef) takes its soloist's note; left: the
@@ -909,19 +904,10 @@ Its proposals, reviewed as plans on 5 November 2026, each against how the idiom 
 
 The review's report (`rmg-reviews/2026-11-20/report.md`), its packages in `plan/plan.md`. Its third architecture
 proposal, a loop handed its source's frame (#74), built on 20 November 2026 (`SectionGenerator.LoopSource`, the loop's
-feel and chords its source's). Accepted as plans, not built:
+feel and chords its source's); its first, the doubling planned at its stage and copied after the lines' last edit (#47),
+built on 21 November (af058c9b to b3d3f30d), the bass's fill under a driven riff cut as dead with it. Accepted as plans,
+being built:
 
-- **A doubling planned at its stage and copied after the lines' last edit** (#47, its members #99, #11 and #100):
-  `LineDoubling.Apply` split into a plan, stage 13 'Doubling' making every draw it makes now from the same appearance
-  streams (`SongDraft.Doublings`), and the copy, a stage after 'Chugs' and before 'Pedal' (a pedal still wins over a
-  doubling), made from the source's notes as they are then. A unison copy takes the source's power chord and its
-  landing's voices (`LineDoubling.SourceKinds`), so that a rhythm guitar doubling a power-chord riff plays the power
-  chord rather than its root (#99, Metal, Djent, Doom); call and response reads the plan, an answerer that doubles in
-  the appearance no answerer, and rests the melody alone, the imitation's copy then made from the rested melody, a bar
-  late by construction (#11, #10 of 3 November). Steps: the split inside the stage (fingerprint kept), call and
-  response on the plan (counted), the copy moved (counted, `RhythmRiffReportTest` counting the whole pitch set), the
-  source's kinds on the copy (counted). Later, its own step: the instruments planned before the doubling, so that the
-  bass under a driven riff reads the program a switched section sounds (#100, #125 of 3 November).
 - **A note's beat accent added where its velocity is realized** (#56, its members #10 and #109, #36 and #130 of 3
   November): two render-scope kinds set where the accent is drawn now, `AccentScale` (the accent's share at the note's
   dynamics) and `AccentTop` (the rhythm's top rank), the note's velocity its level alone and the Realizer adding
