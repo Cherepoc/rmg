@@ -198,6 +198,14 @@ public sealed record Meter(ImmutableArray<int> Groups)
         }
     }
 
+    /// <summary>The rank of a place in its bar, in beats: the meter's level its node starts on, 0 the bar's start, <see cref="TopRank" /> its 16ths and a place between them.</summary>
+    public int RankAt(double inBar) =>
+        Levels.Select((level, rank) => (level, rank)).Where(x => x.level.Any(node => (node.Start / 4.0).IsEqualToByEpsilon(inBar))).Select(x => (int?)x.rank).FirstOrDefault()
+        ?? TopRank;
+
+    /// <summary>The weakest rank of a place in the bar (<see cref="RankAt" />), its 16ths'.</summary>
+    public int TopRank => Levels.Length - 1;
+
     /// <summary>
     ///     The start of the bar's or one of its groups' nearest a place, in beats, the later where two are as near.
     /// </summary>

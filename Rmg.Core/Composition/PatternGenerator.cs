@@ -312,14 +312,15 @@ internal sealed class PatternGenerator
         var soundOdds = DrumSounds.OddsOf(_genre, GenreChoices.DrumSounds);
         var accentSounds = _trackDefinitions[trackNumber] is PercussionInstrumentTrack drum && drum.Sounds.Any(x => x.Accent > 0) ? drum.Sounds : [];
         var dynamics = stateMap.GetStateValue(CompositionStateKinds.NoteDynamics);
-        var accent = BeatAccent.StateOf(VelocityLayers.Note * dynamics, rhythmPattern.MaxRank);
+        var resolved = ResolvedRhythm.Of(stateMap);
+        var accent = BeatAccent.StateOf(VelocityLayers.Note * dynamics, rhythmPattern.MaxRank, resolved.Period, resolved.Phase);
         // a note's values, which a note of a repeated cycle takes from the note it repeats
         var noteValuesGenerator = (IGenerationContext innerContext, double position, KeptBeat beat) =>
         {
             var rank = beat.Rank;
             var builder = new StateMapBuilder("Note", perTrack: true)
                 .Add(StateKinds.ArticulationOffset, articulationOffsetGenerator(innerContext, position))
-                .Add(StateKinds.Velocity, BeatAccent.CreateVelocityGenerator(rank, rhythmPattern.MaxRank, dynamics, VelocityLayers.SpreadOf(_genre)).Then(x => x * VelocityLayers.Note))
+                .Add(StateKinds.Velocity, BeatAccent.CreateVariationGenerator(dynamics, VelocityLayers.SpreadOf(_genre)).Then(x => x * VelocityLayers.Note))
                 .AddNoteDurationLayer()
                 .Add(CompositionStateKinds.BeatRank, rank)
                 .Add(accent);
@@ -380,14 +381,7 @@ internal sealed class PatternGenerator
                 continue;
 
             var chord = PickChord(stateMap, barStateTimelineMap.GetEffectiveStateMapAt(start + pickup));
-            var sounding = before[^1].Value;
-            var rank = sounding.GetStateValue(CompositionStateKinds.BeatRank);
-            var velocity = sounding.GetStateValue(StateKinds.Velocity)
-                + VelocityLayers.Note * BeatAccent.GetShift(rank, maxRank, maxRank, stateMap.GetStateValue(CompositionStateKinds.NoteDynamics));
-            var note = sounding
-                .OnShapeOf(chord)
-                .With(StateKinds.Velocity, velocity)
-                .With(CompositionStateKinds.BeatRank, maxRank)
+            var note = BeatAccent.Restrike(before[^1].Value.OnShapeOf(chord), maxRank, maxRank)
                 .With(CompositionStateKinds.LinePickup, 1);
             led.Add(note.ToTimelineItem(pickup));
             led.Sort((x, y) => x.Position.CompareTo(y.Position));

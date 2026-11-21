@@ -669,7 +669,7 @@ internal sealed class SongFormGenerator
                     ? []
                     : template.Take(1)
                         // on the home chord itself
-                        .Select(note => note.Value.OnShapeOf(homeShape)
+                        .Select(note => BeatAccent.RestrikeStrongest(note.Value.OnShapeOf(homeShape))
                             .With(CompositionStateKinds.Arpeggio, StruckWhole)
                             .With(StateKinds.HeldDuration, length)
                             .ToTimelineItem(0)
@@ -748,9 +748,8 @@ internal sealed class SongFormGenerator
                       + timeline.CommonStateTimelineMap.GetEffectiveStateMapAt(lastChord).GetStateValue(CompositionStateKinds.LineRegister);
                 IEnumerable<TimelineItem<StateMap>> notes = played.Length == 0 ? []
                     : roles[x.Key] == TrackRole.Melody
-                        ? Enumerable.Range(0, count).Select(i => (shape is null ? last.Value : last.Value.OnShapeOf(shape))
+                        ? Enumerable.Range(0, count).Select(i => BeatAccent.Restrike(shape is null ? last.Value : last.Value.OnShapeOf(shape), OnPulse(i) ? 0 : weak, weak)
                             .With(StateKinds.HeldDuration, 0)
-                            .With(CompositionStateKinds.BeatRank, OnPulse(i) ? 0 : weak)
                             .With(CompositionStateKinds.LineStep, 1)
                             // going on the way the line goes, a run sweeping until its range turns it
                             .With(CompositionStateKinds.LineTurn, 0.0)
@@ -762,7 +761,8 @@ internal sealed class SongFormGenerator
                             .ToTimelineItem(i * 0.5))
                         // every part's held note the held chord's shape, as the melody's run takes it, its last note perhaps
                         // struck over the chord before
-                        : [LandOnRoot((shape is null ? last.Value : last.Value.OnShapeOf(shape)).With(StateKinds.HeldDuration, length)
+                        // struck on the hold's downbeat, its strongest beat
+                        : [LandOnRoot(BeatAccent.RestrikeStrongest(shape is null ? last.Value : last.Value.OnShapeOf(shape)).With(StateKinds.HeldDuration, length)
                             .With(CompositionStateKinds.Arpeggio, StruckWhole).ToTimelineItem(0))];
                 // the part's own state as it plays at the last chord, held throughout
                 return new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key,

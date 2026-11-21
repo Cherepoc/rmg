@@ -148,15 +148,10 @@ internal static class LineFills
         // from that note's and its place in the walk, going on in that note's phrase
         TimelineItem<StateMap> Place(TimelineItem<StateMap> before, double position, int pitch, int index)
         {
-            // a weak beat of its line, as its profile has it, and the part's dynamics, as the song put together keeps neither a
-            // section's rhythm nor its dynamics, which its sections drew (Figures.Walked)
-            var rank = before.Value.GetStateValue(CompositionStateKinds.BeatRank);
+            // a weak beat of its line, as its profile has it, which the song put together keeps rather than a section's rhythm
+            // (Figures.Walked), its accent that beat's at the note's own scale
             var maxRank = Profile(definition.Role).StrongestWeakRank + 1;
-            var velocity = before.Value.GetStateValue(StateKinds.Velocity)
-                           + VelocityLayers.Note * BeatAccent.GetShift(Math.Min(rank, maxRank), maxRank, maxRank, definition.StateMap.GetStateValue(CompositionStateKinds.NoteDynamics));
-            var state = before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape])
-                .With(CompositionStateKinds.BeatRank, maxRank)
-                .With(StateKinds.Velocity, velocity)
+            var state = BeatAccent.Restrike(before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape]), maxRank, maxRank)
                 .With(CompositionStateKinds.NoteKey, Seeds.Key(before.Value.GetStateValue(CompositionStateKinds.NoteKey), index + 1))
                 .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None);
             var chord = Chord(state.ToTimelineItem(position));

@@ -519,7 +519,7 @@ internal static class DrumSolos
                 {
                     var dynamics = song.CommonStateTimelineMap.GetEffectiveStateMapAt(note.Position)
                         .MergeWith(song.TrackTimelineMap[track].StateTimelineMap.GetEffectiveStateMapAt(note.Position)).GetStateValue(CompositionStateKinds.NoteDynamics);
-                    edits.Replay(track, note, note.Value.GetStateValue(StateKinds.Velocity) - VelocityLayers.Note * dynamics * BeatAccent.StrongestAccent + Heard(TimeLoudness) - Under(track, note.Position));
+                    edits.Replay(track, note, BeatAccent.VelocityOf(note.Value) - VelocityLayers.Note * dynamics * BeatAccent.StrongestAccent + Heard(TimeLoudness) - Under(track, note.Position));
                 }
                 if (feetPattern != SoloFeet.Groove && feetTracks.Count > 0)
                 {
@@ -587,7 +587,7 @@ internal static class DrumSolos
                         var strokes = song.TrackTimelineMap.Where(x => tracks.Contains(x.Key) && !feetTracks.Contains(x.Key))
                             .SelectMany(x => x.Value.EventTimeline.Where(n => n.IsWithin(start, end))
                                 .Select(n => (Track: x.Key, Position: triplets ? Triplet(n.Position) : n.Position,
-                                    Velocity: n.Value.GetStateValue(StateKinds.Velocity))))
+                                    Velocity: BeatAccent.VelocityOf(n.Value))))
                             .Where(x => x.Position < end - 1e-9)
                             .GroupBy(x => Math.Round(x.Position, 6)).Select(x => x.OrderBy(y => snares.Contains(y.Track) ? 0 : kick is not null && y.Track == kick.Track ? 1 : 2).First())
                             .OrderBy(x => x.Position).ToArray();

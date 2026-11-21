@@ -54,11 +54,6 @@ internal static class BrokenPulse
         return lengths.First(x => (sum += x) >= half - 1e-9);
     }
 
-    /// <summary>The rank of a place in its bar, in beats: the meter's level its node starts on, 0 the bar's start, the last its 16ths and a place between them.</summary>
-    private static int RankOf(Meter meter, double inBar) =>
-        meter.Levels.Select((level, rank) => (level, rank)).Where(x => x.level.Any(node => (node.Start / 4.0).IsEqualToByEpsilon(inBar))).Select(x => (int?)x.rank).FirstOrDefault()
-        ?? meter.Levels.Length - 1;
-
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
@@ -129,7 +124,6 @@ internal static class BrokenPulse
 
             if (pulses.Count == 0)
                 continue;
-            var dynamics = song.Tracks.Definitions[track].StateMap.GetStateValue(CompositionStateKinds.NoteDynamics);
             edits[track] = timeline =>
             {
                 var played = timeline.ToList();
@@ -203,11 +197,7 @@ internal static class BrokenPulse
                 var source = under.LastOrDefault(x => x.Position <= at + 1e-9) is { Value: not null } before ? before : under[0];
                 if (Math.Abs(source.Position - at) < 1e-9)
                     return source;
-                var (rank, onset, maxRank) = (RankOf(meter, source.Position - bar), RankOf(meter, at - bar), meter.Levels.Length - 1);
-                return source.Value
-                    .With(StateKinds.Velocity, source.Value.GetStateValue(StateKinds.Velocity) + VelocityLayers.Note * BeatAccent.GetShift(rank, onset, maxRank, dynamics))
-                    .With(CompositionStateKinds.BeatRank, onset)
-                    .ToTimelineItem(at);
+                return BeatAccent.RestrikeAt(source.Value, meter, at - bar).ToTimelineItem(at);
             }
         }
 

@@ -312,7 +312,7 @@ internal static class Realizer
         {
             var stateMap = timelineItem.Value;
             var articulationOffset = stateMap.GetStateValue(StateKinds.ArticulationOffset);
-            var noteVelocity = stateMap.GetStateValue(StateKinds.Velocity);
+            var noteVelocity = BeatAccent.VelocityOf(stateMap);
 
             var fixedIndex = stateMap.GetStateValue(StateKinds.ArticulationIndex);
             // a note may name its sound, as a fill does; a drum that strikes plays its stroke; otherwise the walk of the
@@ -323,7 +323,7 @@ internal static class Realizer
                 : articulationOffset.ToIndex(track.Sounds.Length);
             // struck as hard as the note is, whatever its sound, which the sound set makes as loud as it is
             var sound = track.Sounds[articulationIndex];
-            return new RealizedNote([sound.Code], noteVelocity, PercussionNoteDuration, stateMap).ToTimelineItem(timelineItem.Position);
+            return new RealizedNote([sound.Code], noteVelocity, PercussionNoteDuration, BeatAccent.Realized(stateMap, noteVelocity)).ToTimelineItem(timelineItem.Position);
         }
     }
 
@@ -371,7 +371,7 @@ internal static class Realizer
         // the chord notes, in scale steps above the root
         var chordSteps = SnapChordToScale(scaleOffsets, chordRootNoteIndex, ChordTargets(stateMap));
 
-        var noteVelocity = stateMap.GetStateValue(StateKinds.Velocity);
+        var noteVelocity = BeatAccent.VelocityOf(stateMap);
         var quarterNoteDuration = stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower)
             .BounceInBounds(-2, 2)
             .Pow2();
@@ -474,7 +474,7 @@ internal static class Realizer
         else
             place = placeFor(1);
 
-        return new RealizedNote(notes, noteVelocity, duration, stateMap).ToTimelineItem(position);
+        return new RealizedNote(notes, noteVelocity, duration, BeatAccent.Realized(stateMap, noteVelocity)).ToTimelineItem(position);
     }
 
     /// <summary>

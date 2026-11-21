@@ -480,7 +480,7 @@ internal static class Solos
 
     /// <summary>The average velocity of notes as rendered, each moved by a lift; none where there are no notes.</summary>
     internal static double Loudness(IEnumerable<TimelineItem<StateMap>> notes, double lift) =>
-        notes.Select(x => Render.ToMidiVelocity(x.Value.GetStateValue(StateKinds.Velocity) + lift)).DefaultIfEmpty(double.NaN).Average();
+        notes.Select(x => Render.ToMidiVelocity(BeatAccent.VelocityOf(x.Value) + lift)).DefaultIfEmpty(double.NaN).Average();
 
     /// <summary>
     ///     How much the notes' velocities move so that their average as rendered is the loudness aimed at, or as near the

@@ -372,7 +372,8 @@ internal static class Figures
                                         .Where(x => x >= 0 && x < span.Meter.Sixteenths).Select(x => bar + x * 0.25)];
                             onsets = [..onsets.Where(x => !holds.At(Hold.Cut, x, track))];
                             var held = Drums.Contains(player) && holds.Meets(KeepsOutOf, bar, end, track);
-                            // in a bar both play, each struck as the player's own note at or before it was; one around the kick
+                            // in a bar both play, each struck as the player's own note at or before it was, at its own place's
+                            // rank in its own rhythm (BeatAccent.RestrikeAt), which its accent is (BeatAccent.Of); one around the kick
                             // where the kick plays, the player's own rhythm where it rests; and no drum's of fixed onsets in half
                             // or double time, whose figure is the drum's own rhythm stretched or pressed, as the time feel
                             // stretches the drums alone, but one that follows, whose notes are as what it follows plays them
@@ -395,8 +396,9 @@ internal static class Figures
                             played.AddRange(kept.Select(at => own.Where(x => x.Position <= at + 1e-9).DefaultIfEmpty(own[0]).Last() is var source && figure.Walks
                                 ? Walked(source, at, bar, span.Meter).ToTimelineItem(at)
                                 : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && span.Meter.Levels[1].Any(g => Math.Abs(bar + g.Start / 4.0 - at) < 1e-9)
-                                    ? source.Value.With(CompositionStateKinds.BeatRank, 0).ToTimelineItem(at)
-                                : source.Value.ToTimelineItem(at)));
+                                    ? BeatAccent.RestrikeStrongest(source.Value).ToTimelineItem(at)
+                                : Math.Abs(source.Position - at) < 1e-9 ? source
+                                : BeatAccent.RestrikeAt(source.Value, span.Meter, at - bar).ToTimelineItem(at)));
                         }
                     }
 
@@ -418,7 +420,8 @@ internal static class Figures
     internal static StateMap Walked(TimelineItem<StateMap> source, double at, double bar, Meter meter)
     {
         var isBackbeat = meter.Backbeats.Any(x => Math.Abs(bar + x - at) < 1e-6);
-        var note = source.Value.With(CompositionStateKinds.BeatRank, isBackbeat ? BassLeadingLayers.Line.StrongestWeakRank + 1 : 0)
+        var weak = BassLeadingLayers.Line.StrongestWeakRank + 1;
+        var note = BeatAccent.Restrike(source.Value, isBackbeat ? weak : 0, weak)
             .With(CompositionStateKinds.LineStep, Math.Max(1, source.Value.GetStateValue(CompositionStateKinds.LineStep)));
         var offset = (long)Math.Round((at - source.Position) * 4);
         return offset == 0 ? note : note.With(CompositionStateKinds.NoteKey, Seeds.Key(source.Value.GetStateValue(CompositionStateKinds.NoteKey), offset));

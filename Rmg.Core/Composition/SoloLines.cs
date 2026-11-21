@@ -379,7 +379,8 @@ internal static class SoloLines
                 .With(CompositionStateKinds.Octave, octave && soloist.Octaves ? 1 : 0)
                 .With(CompositionStateKinds.BeatRank, OnPulse(position) ? 0 : DyadicRankDistribution.MaxRank)
                 .With(CompositionStateKinds.NoteKey, KeyOf(position));
-            state = state.With(StateKinds.Velocity, loudness + IntensityVelocity * (intensity - 0.5) + (accented ? CellAccent : 0) + lift);
+            // as loud as the solo's arc and its intensity have it, its beat's accent none but its cell's
+            state = BeatAccent.Outright(state.With(StateKinds.Velocity, loudness + IntensityVelocity * (intensity - 0.5) + (accented ? CellAccent : 0) + lift));
             // a note off the scale the scale's step beside it, altered onto it, kept under the octaves the note is raised by,
             // which it is played up by
             var raised = RaiseAt(pitch);

@@ -7,7 +7,8 @@ namespace Rmg.Core.Composition;
 ///     How loud a note is by how strong its beat is: an accent fixed by the beat's rank in its rhythm pattern, from 0,
 ///     the strongest, to the pattern's max rank, the weakest, and a variation drawn around it; both as far as the
 ///     track's dynamics have them (<see cref="CompositionStateKinds.NoteDynamics" />), so that a bass hits its beats
-///     alike and a melody moves more.
+///     alike and a melody moves more. The variation is drawn into the note's velocity, the accent carried as its state and
+///     added as it is realized (<see cref="Of" />), so that a note struck at another beat sets its rank alone.
 /// </summary>
 internal static class BeatAccent
 {
@@ -37,30 +38,97 @@ internal static class BeatAccent
     }
 
     /// <summary>
-    ///     A note's accent as its state carries it, the note's own layer's: its share of the accent and the weakest rank of
-    ///     the rhythm its rank is counted against (<see cref="CompositionStateKinds.AccentScale" />,
-    ///     <see cref="CompositionStateKinds.AccentTop" />).
+    ///     A note's accent as its state carries it, the note's own layer's: its share of the accent, the weakest rank of the
+    ///     rhythm its rank is counted against and the rhythm's period and phase, in beats
+    ///     (<see cref="CompositionStateKinds.AccentScale" />, <see cref="CompositionStateKinds.AccentTop" />,
+    ///     <see cref="CompositionStateKinds.AccentPeriod" />, <see cref="CompositionStateKinds.AccentPhase" />).
     /// </summary>
-    public static StateMap StateOf(double scale, int maxRank)
+    public static StateMap StateOf(double scale, int maxRank, double period, double phase)
     {
         return StateMap.FromStates([
             CompositionStateKinds.AccentScale.CreateState(new LayerValue<double>(StateDepths.Note, scale)),
-            CompositionStateKinds.AccentTop.CreateState(new LayerValue<int>(StateDepths.Note, maxRank))
+            CompositionStateKinds.AccentTop.CreateState(new LayerValue<int>(StateDepths.Note, maxRank)),
+            CompositionStateKinds.AccentPeriod.CreateState(new LayerValue<double>(StateDepths.Note, period)),
+            CompositionStateKinds.AccentPhase.CreateState(new LayerValue<double>(StateDepths.Note, phase))
         ]);
     }
 
-    /// <summary>How far a note's velocity moves when its beat takes another rank, its variation kept.</summary>
-    public static double GetShift(int rank, int newRank, int maxRank, double dynamics)
+    /// <summary>
+    ///     A note's beat accent as its state carries it: its scale times the accent of its rank against its rhythm's top
+    ///     (<see cref="CompositionStateKinds.BeatRank" />), which the Realizer adds to its velocity, so that a note copied or
+    ///     struck again elsewhere plays the accent of the rank it is given there; none for a note whose scale is unset, as
+    ///     a hit's that is as loud as given.
+    /// </summary>
+    public static double Of(StateMap state)
     {
-        return dynamics * (GetAccent(newRank, maxRank) - GetAccent(rank, maxRank));
+        var scale = state.GetStateValue(CompositionStateKinds.AccentScale);
+        if (!scale.IsSet)
+            return 0;
+        var top = state.GetStateValue(CompositionStateKinds.AccentTop);
+        if (!top.IsSet)
+            throw new InvalidOperationException("A note's accent has a scale but no top rank to count its rank against.");
+        return scale.Value * GetAccent(state.GetStateValue(CompositionStateKinds.BeatRank), top.Value);
     }
 
-    /// <summary>A note's velocity by its beat: its accent and a variation drawn around it as far as the spread has it, times the dynamics.</summary>
+    /// <summary>A note's velocity with its beat accent, as the Realizer plays it, for a stage that reads how loud a note is before then.</summary>
+    public static double VelocityOf(StateMap state) => state.GetStateValue(StateKinds.Velocity) + Of(state);
+
+    /// <summary>A note struck at another beat: its rank there, counted against the top rank given, its accent's scale its own.</summary>
+    public static StateMap Restrike(StateMap note, int rank, int maxRank)
+    {
+        return note.With(CompositionStateKinds.BeatRank, rank)
+            .With(CompositionStateKinds.AccentTop, new LayerValue<int>(StateDepths.Note, maxRank));
+    }
+
+    /// <summary>
+    ///     A note struck again at a place in its bar, at the rank its own rhythm gives the place: the rank of the rhythm's
+    ///     slot there, its cycles of its period and phase in the meter as they were drawn from, and the weakest where none
+    ///     is, so that a strike and a note of the rhythm at the same place play alike, a rhythm of one rank's every one alike;
+    ///     one with no accent at its own rank.
+    /// </summary>
+    public static StateMap RestrikeAt(StateMap source, Meter meter, double inBar)
+    {
+        if (!source.GetStateValue(CompositionStateKinds.AccentScale).IsSet)
+            return source;
+        var (period, phase) = (source.GetStateValue(CompositionStateKinds.AccentPeriod), source.GetStateValue(CompositionStateKinds.AccentPhase));
+        if (!period.IsSet || !phase.IsSet)
+            throw new InvalidOperationException("A note's accent has a scale but no rhythm to rank a place by.");
+        var top = TopOf(source);
+        var slots = Slots.GetOrAdd((meter, period.Value, phase.Value, top), x =>
+            [..DyadicRankTimeline.GenerateSlots(x.Meter.BarDuration, x.Meter.GetCycles(x.Period, x.Phase), x.Top)]);
+        var slot = slots.FirstOrDefault(x => Math.Abs(x.Position - inBar) < 1e-6, new DyadicRankSlot(inBar, top, 0, 0));
+        return Restrike(source, slot.Rank, top);
+    }
+
+    // every rhythm's slots in its bar once, as a song's notes are struck again on few rhythms, from every thread making a song
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Meter Meter, double Period, double Phase, int Top), DyadicRankSlot[]> Slots = new();
+
+    /// <summary>A note struck again as its rhythm's strongest beat, rank 0, as a figure's strong beat or an ending's downbeat is; one with no accent ranked 0 too.</summary>
+    public static StateMap RestrikeStrongest(StateMap source) =>
+        source.GetStateValue(CompositionStateKinds.AccentScale).IsSet ? Restrike(source, 0, TopOf(source)) : source.With(CompositionStateKinds.BeatRank, 0);
+
+    private static int TopOf(StateMap note) =>
+        note.GetStateValue(CompositionStateKinds.AccentTop) is { IsSet: true } top
+            ? top.Value
+            : throw new InvalidOperationException("A note's accent has a scale but no top rank to count its rank against.");
+
+    /// <summary>A note as loud as its velocity says, its beat's accent none: its accent's state taken off (<see cref="Of" />).</summary>
+    public static StateMap Outright(StateMap note) => note.Except([CompositionStateKinds.AccentScale, CompositionStateKinds.AccentTop, CompositionStateKinds.AccentPeriod, CompositionStateKinds.AccentPhase]);
+
+    /// <summary>
+    ///     A note's state as it is realized: its velocity the whole sum, its accent added, and the accent's state taken off,
+    ///     so that its velocity is its state's (<see cref="Songs.RealizedNote" />) and nothing after counts the accent again.
+    /// </summary>
+    public static StateMap Realized(StateMap state, double velocity) => Outright(state.With(StateKinds.Velocity, velocity));
+
+    /// <summary>
+    ///     A note's variation around its beat's accent, as far as the spread has it, times the dynamics: its velocity at the
+    ///     note's layer, which the accent is added to as it is realized (<see cref="Of" />).
+    /// </summary>
     /// <param name="dynamics">How far the track's notes move from its level, 1 as tuned.</param>
     /// <param name="spread">How much of its variation a note plays, its genre's (<see cref="VelocityLayers.SpreadOf" />).</param>
-    public static Func<IGenerationContext, double> CreateVelocityGenerator(int rank, int maxRank, double dynamics, double spread)
+    public static Func<IGenerationContext, double> CreateVariationGenerator(double dynamics, double spread)
     {
-        var accent = GetAccent(rank, maxRank);
-        return context => dynamics * (accent + spread * Variation(context));
+        return context => dynamics * spread * Variation(context);
     }
 }

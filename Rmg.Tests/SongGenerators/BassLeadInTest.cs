@@ -38,7 +38,7 @@ public sealed class BassLeadInTest
     {
         return EventTimeline.Create(
             Meter.FourFour.BarDuration,
-            positions.Select(x => StateMap.FromStates([StateKinds.Velocity.CreateState(1.0), CompositionStateKinds.BeatRank.CreateState(0)]).ToTimelineItem(x))
+            positions.Select(x => StateMap.FromStates([StateKinds.Velocity.CreateState(1.0), CompositionStateKinds.BeatRank.CreateState(0)]).MergeWith(BeatAccent.StateOf(1, MaxRank, 1, 0)).ToTimelineItem(x))
         );
     }
 
@@ -53,7 +53,10 @@ public sealed class BassLeadInTest
         var pickup = notes[^1].Value;
         await Assert.That(pickup.GetStateValue(StateKinds.ChordNotePitchOffsets).SequenceEqual(Seventh.Heights)).IsTrue();
         await Assert.That(pickup.GetStateValue(CompositionStateKinds.BeatRank)).IsEqualTo(MaxRank);
-        await Assert.That(pickup.GetStateValue(StateKinds.Velocity)).IsEqualTo(1 - BeatAccent.GetAccent(0, MaxRank)).Within(1e-9);
+        // as lightly as the weakest beat, its drawn velocity its source's and its accent its own beat's, the source's taken out
+        await Assert.That(pickup.GetStateValue(StateKinds.Velocity)).IsEqualTo(1).Within(1e-9);
+        await Assert.That(BeatAccent.Of(notes[0].Value)).IsEqualTo(BeatAccent.GetAccent(0, MaxRank)).Within(1e-9);
+        await Assert.That(BeatAccent.Of(pickup)).IsEqualTo(0).Within(1e-9);
         await Assert.That(pickup.GetStateValue(CompositionStateKinds.LinePickup)).IsEqualTo(1);
     }
 

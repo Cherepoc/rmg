@@ -535,8 +535,9 @@ internal sealed class FillGenerator
             var loudness = startVelocity + (endVelocity - startVelocity) * (position - from) / span
                            // a run's accents its own, as a drummer's hands make them, whatever the groove's dynamics, as evenly as
                            // the genre plays
-                           + FillLayers.AccentWeight * BeatAccent.CreateVelocityGenerator(rank, maxRank, 1, VelocityLayers.SpreadOf(_genre))(_line);
-            var accent = BeatAccent.StateOf(FillLayers.AccentWeight, maxRank);
+                           + FillLayers.AccentWeight * BeatAccent.CreateVariationGenerator(1, VelocityLayers.SpreadOf(_genre))(_line);
+            // its rank its own, which no stage after reads of a drum's hit but its accent
+            var accent = BeatAccent.StateOf(FillLayers.AccentWeight, maxRank, rhythm.Period, rhythm.Phase).With(CompositionStateKinds.BeatRank, rank);
             foreach (var sound in FillSounds.GetNoteSounds(run, places[k], x => drums[x].Has(position, line)))
             {
                 edits.Hit(sound.Track, position, loudness, accent, sound.Articulation, sectionId, HitKind.Fill);
