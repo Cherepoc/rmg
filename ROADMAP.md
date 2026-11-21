@@ -827,17 +827,12 @@ The review's report (`rmg-reviews/2026-11-03/report.md`); its first four fixes a
   pattern's restatement. Put off: the guard, `SongMap.Sections` renamed so that a walk of the sections names itself (408
   uses, no behaviour), which only names the choice it would not stop; taken up should a review find the class a fourth
   time.
-- **A read of state the song no longer keeps** (#130): its known read fixed on 4 November 2026, a line's walk taking its
-  weak beat from its line's profile and the part's dynamics (233 of 256 songs). Left: the drum solo's keepers take out
-  an accent at the drums' dynamics, 1, where their section drew 0.7 to 1.4, which only the section's decisions know
-  (keeping `NoteDynamics` to the render scope, tried on 5 November 2026, redrew every song, 256 of 256, so that its
-  readers would have to be traced first); a figure's strike copying its source note's velocity, its beat accent the
-  source's rank rather than its own (#36 of 3 November): Pop's four-on-the-floor kick at 0.29 on 1 and 3 against 0.15
-  on 2 and 4 over 32 songs, Synthwave's 0.26 to 0.21, Reggae's and Dub's even, which needs a figure's onsets ranked as
-  its data and the source's accent taken out at the dynamics this read lacks, the same fix; and
-  the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's state is merged
-  from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only where both
-  merged maps carry it would miss the very reads it is for; scope would have to be tracked through every merge first.
+- **A read of state the song no longer keeps** (#130): its known reads fixed, a line's walk on 4 November 2026 and the
+  drum solo's keepers and a figure's strike (#36) on 21 November with the accent carried on the note (#56 of 20
+  November); left, the guard, a map filtered to the render scope failing a read of a composition kind, put off: a note's
+  state is merged from its event's, its track's and the song's maps, the song's never filtered, so that a flag kept only
+  where both merged maps carry it would miss the very reads it is for; scope would have to be tracked through every
+  merge first.
 - **Kinds that hold a choice declared additive** (#129, #13): `HeldDuration`, `ScaleStep`, `ArticulationIndex`,
   `ChordApproach`, `ChordArrival`, `ChordVoicingFixed`, `Program` and `SoundsAs` set a value outright but sum where two
   layers carry them, the class of `HeldDuration`'s fix of 2 November. To be lowest-layer-wins kinds (`LayerValue`), as
@@ -905,21 +900,12 @@ Its proposals, reviewed as plans on 5 November 2026, each against how the idiom 
 The review's report (`rmg-reviews/2026-11-20/report.md`), its packages in `plan/plan.md`. Its third architecture
 proposal, a loop handed its source's frame (#74), built on 20 November 2026 (`SectionGenerator.LoopSource`, the loop's
 feel and chords its source's); its first, the doubling planned at its stage and copied after the lines' last edit (#47),
-built on 21 November (af058c9b to b3d3f30d), the bass's fill under a driven riff cut as dead with it. Accepted as plans,
-being built:
-
-- **A note's beat accent added where its velocity is realized** (#56, its members #10 and #109, #36 and #130 of 3
-  November): two render-scope kinds set where the accent is drawn now, `AccentScale` (the accent's share at the note's
-  dynamics) and `AccentTop` (the rhythm's top rank), the note's velocity its level alone and the Realizer adding
-  `AccentScale x GetAccent(BeatRank, AccentTop)`, so that a copy or a restrike sets its rank and nothing else: the
-  three hand-written re-accents (`PatternGenerator`'s chord approach, `LineFills`' walk, `BrokenPulse` and its private
-  `RankOf`) replaced, and after the notes a stop-time hit's (#109) and a drum solo's keepers by
-  `RealizedNote.AtRank`. Steps: the kinds set and read by nothing (fingerprint kept; `AllocationReportTest` before and
-  after), the Realizer adding the accent and the copies setting their rank (counted, Pop's four-on-the-floor kick's
-  evenness measured as #36 measured it), the hits and keepers on `AtRank` (counted).
+built on 21 November (af058c9b to b3d3f30d), the bass's fill under a driven riff cut as dead with it; its second, the
+beat accent added where the velocity is realized (#56), built the same day (89409df7, 3f181a81, 1f018b95), Pop's
+four-on-the-floor kick now its own groove's accents (beat 1 0.37, 2 to 4 0.13-0.18).
 
 Its two foundations proposals and fifteen idiom gaps, reviewed as plans, each folded into one mechanism where it
-shares one, accepted, not built (P3, the order the review's listening and its owner choose):
+shares one, accepted, being built (21 November 2026, in this order):
 
 - **A section's sound by its energy** (#71, with #246, #272 and #289): every sound a part may take given a loudness
   from -1 to 1 in one table by program beside `InstrumentTraits` (an acoustic guitar -1, a clean one 0, a driven one 1;
