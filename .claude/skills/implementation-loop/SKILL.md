@@ -32,13 +32,14 @@ step's plan, with the reason, and report the steps as done.
    that looks wrong is first checked for the measure's own fault: a match too strict, a value before it is rendered,
    songs the device cannot apply to.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
-   code, tests reading the trace's typed values, a new device's rule test, its plain end among it, and a stage that adds
+   code, tests reading the trace's typed values, a new device's rule test, failing without the fix, its plain end among it, and a stage that adds
    notes in `HoldsTest`, what the measurements do and do not show. Fix, edit or undo, and
    measure again; then the suite (`./test.sh`), never beside the review, and the page tests when the page
    (`Rmg.WebApi/Client/`) changed.
-6. **Commit.** On master. Do not push or deploy. `./commit-measured.sh
-   "message" files...` commits a step, the songs it changed in its message, and writes its listening questions again into it,
-   so that one suite may cover several steps, each committed apart; a deployed round's questions changed are said.
+6. **Commit.** On master. Do not push or deploy. `./commit-measured.sh "message" files...` (or `--staged "message"`,
+   the index as staged, a hunk of a file two steps share) commits a step, the songs it changed in its message, and
+   writes its listening questions again into it, so that one suite may cover several steps, each committed apart; a
+   deployed round's questions changed are said.
 7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
    (`grep -c "^## " ROADMAP.md` before and after).
 
@@ -49,6 +50,8 @@ files to read (`CLAUDE.md` first), the files it may change, "do not commit", and
 - `model: "sonnet"` for the mundane: a mechanical edit over many files, a test or report written to a given plan, a
   preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
   critique, musicality and the implementation review.
+- A package of many small, independent fixes: one subagent (default model) implements and tests it, reporting per finding,
+  uncommitted; you read the diff, run the suite and commit it in groups.
 - One build or suite at a time, a subagent's or yours: the machine holds one suite (8 GB) and one build, and a build
   swaps the DLLs a running suite loads. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
   did not change.
@@ -70,7 +73,6 @@ every step with its commit, its measurements, and whatever was postponed or left
 - A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs; for a change that redraws
   many songs, or now and then.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
-  explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`. `./test.sh --build ...`
-  builds the tests in the cap first.
+  explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,
   `TestCorpus.Measure(n, song => ...)` and `TestCorpus.InParallel`, with song counts in powers of two.

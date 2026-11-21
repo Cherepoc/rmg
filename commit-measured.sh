@@ -7,12 +7,16 @@
 # nothing else building or testing.
 #
 #   ./commit-measured.sh "The bass's fix (review #12)" Rmg.Core/Composition/Bass.cs Rmg.Tests/Bass/BassTest.cs
+#   git add -p Rmg.Core/Composition/Bass.cs && ./commit-measured.sh --staged "The bass's first fix (review #12)"
 set -eu
 root="$(dirname "$(realpath "$0")")"
 cd "$root"
 export PATH=$HOME/.dotnet:$PATH
+# or, --staged first, what is staged as it is, a hunk of a file another commit takes the rest of (git add -p)
+staged=false
+if [ "$1" = --staged ]; then staged=true; shift; fi
 message=$1; shift
-git add -- "$@"
+$staged || git add -- "$@"
 git commit -q -m "$message"
 commit=$(git rev-parse HEAD)
 # its worktree on disk, not in /tmp, a small tmpfs other work fills, which ran out under one (6 November 2026)

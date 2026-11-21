@@ -51,7 +51,7 @@ A package is done only when `status.py $R check <package>` passes.
   review proposes the cut again.
 - An **architecture proposal**, a **foundations proposal** or an **idiom gap** is not a package's fix: review each as the implementation loop
   reviews a plan (overengineering and musicality named; for a gap, one mechanism over a case each) and give the user
-  the verdict. An accepted one goes to `ROADMAP.md` as a
+  the verdict. An accepted one is built where what is asked covers it (all of a review, its package), else goes to `ROADMAP.md` as a
   plan (`status.py set "roadmap: <its entry>"`), a rejected one to `decided.md` with its reason (`set "decided: ..."`).
 - As findings are rejected or kept on purpose while fixing, add each to `decided.md` with its reason, one line each.
 
