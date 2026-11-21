@@ -906,16 +906,11 @@ four-on-the-floor kick now its own groove's accents (beat 1 0.37, 2 to 4 0.13-0.
 
 Its two foundations proposals and fifteen idiom gaps, reviewed as plans, each folded into one mechanism where it
 shares one, accepted, being built (21 November 2026, in this order); the first, a section's sound by its energy (#71
-with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists kept (decided.md):
+with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists kept (decided.md); the second, a
+feel in groups of three (#33 with #259 and #387), built on 22 November (136c8c2f to 9d43f197): the swing and a jig's
+lilt one decision, the waltz's early second beat one of its own beside it, so that a 3/4 song swings its 8ths without
+it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass):
 
-- **A feel in groups of three** (#33, #259): a feel moving the slots of each group of a level of the meter with the
-  group's ends kept, the warp `Swing.Apply` makes of a pair: a pair's second slot late, the swing; a three's at
-  long-short-medium, a jig's lilt; a 3/4 bar's second beat early, the waltz's. The song draws a feel by its chance and
-  depth as now, its meter deciding the template; a genre leans an amount through `feelValues`, Celtic's lilt named at
-  its plain end; the pocket's genre reach both ways, a band rushing as well as laying back (#387 of 16 October). The
-  swing and the lilt built as one decision (136c8c2f, 96a2fa0d); the waltz a decision of its own laid over them, since
-  a 3/4 song swings its 8ths, the jazz waltz, without the early beat, and one chance by its meter would keep Jazz's 3/4
-  songs straight.
 - **The inner line's second kind, the suspension** (#245): the chord's third lifted to the fourth, or lowered to the
   second, and back within a chord held a bar or more, each step a chord change of the same root as the cliché's are
   (`InnerLines`, `harmonyDevices.innerLine` beside it): plain end the cadence's chord alone, sus4 then the third; wild
