@@ -252,11 +252,12 @@ internal static class LineDoubling
     }
 
     /// <summary>
-    ///     What the stages between the plan and the copy strike on a source's note, the riff's landing on a chord, its chugs'
-    ///     power chords and the melody's double stops (<see cref="LineChords" />, <see cref="Chugs" />), which a copy leaves
-    ///     to its source: it plays the source's line, not its chord.
+    ///     What a source's note strikes besides its line, its power chord, the riff's by its section or its chugs', and its
+    ///     voices, a landing's chord or the melody's double stop (<see cref="LineChords" />, <see cref="Chugs" />): a copy in
+    ///     unison, a guitar playing the riff with it, strikes it as its source does, and any other, the bass's, a twin's or a
+    ///     harmony's, plays the line alone.
     /// </summary>
-    private static ImmutableArray<IStateKind> SourceStrikes { get; } = [CompositionStateKinds.PowerChord, CompositionStateKinds.LineVoices];
+    internal static ImmutableArray<StateKind<int>> SourceKinds { get; } = [CompositionStateKinds.PowerChord, CompositionStateKinds.LineVoices];
 
     /// <summary>
     ///     The song with its lines doubled as planned (<see cref="Plan" />), each copy made from its source's notes as they
@@ -316,6 +317,9 @@ internal static class LineDoubling
             var phrases = span.Phrases.Select(p => (p.Start, p.End))
                 .Where(p => events[sourceTrack].EventTimeline.Any(x => x.IsWithin(p.Start, p.End)))
                 .ToArray();
+            // the source's note as it sounds, over its part's state, a section's power chords among it
+            StateMap StruckAt(TimelineItem<StateMap> note) =>
+                StateMap.Aggregate([note.Value, events[sourceTrack].GetEffectiveStateMapAt(note.Position), song.CommonStateTimelineMap.GetEffectiveStateMapAt(note.Position)]);
             // but from the doubling part's walk into the next section on, which it plays as its own, as LineFills placed it
             var walk = events[targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.Walk) > 0)
                 .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
@@ -329,7 +333,7 @@ internal static class LineDoubling
             // out, but a twin's, which keeps its step all the way
             var doubled = events[sourceTrack].EventTimeline
                 .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
-                .Select(x => x.Value.Except(SourceStrikes).ToTimelineItem(x.Position))
+                .Select(x => SourceKinds.Aggregate(x.Value.Except(SourceKinds), (note, kind) => unison.IsSet ? note.With(kind, StruckAt(x).GetStateValue(kind)) : note).ToTimelineItem(x.Position))
                 .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
                     .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
                     .With(CompositionStateKinds.Doubled, (int)source + 1)
@@ -371,7 +375,7 @@ internal static class LineDoubling
                     if (In(bassTrack, start, end).Length > 0 || In(riffTrack, start, end) is not { Length: > 0 } riff)
                         continue;
 
-                    filled.AddRange(riff.Where(x => !bassSilent(index, span.PhraseOf(x.Position))).Select(x => x.Value.Except(SourceStrikes).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
+                    filled.AddRange(riff.Where(x => !bassSilent(index, span.PhraseOf(x.Position))).Select(x => x.Value.Except(SourceKinds).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
                         // in its own register, never the twin's raise the riff took
                         .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
                 }
