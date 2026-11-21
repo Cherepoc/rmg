@@ -10,8 +10,7 @@ namespace Rmg.Core.Composition;
 ///     way: the counter-melody a third or a sixth above or below the melody, as a second voice harmonises a tune, and the
 ///     bass with the riff, in its own register, as a band plays a riff together. A doubled note keeps its step above its
 ///     chord's root, moved by the interval, so that it stays in the scale over the same chords; a part plays it from its own
-///     first note in the section to its last, and a section where either part rests is not doubled; but under a riff on a
-///     driven guitar the bass plays every phrase of a section it plays in, the riff's where it would rest. A twin, the riff's,
+///     first note in the section to its last, and a section where either part rests is not doubled. A twin, the riff's,
 ///     plays the whole line in every section it leads, a third above or a sixth below, having no notes of its
 ///     own; or by its own part an octave apart, the melody's, the counter-melody's or the riff's, the likelier the louder
 ///     the section and a little the wilder the song, a part playing one doubling at a time. The bass with the riff is a
@@ -261,21 +260,13 @@ internal static class LineDoubling
 
     /// <summary>
     ///     The song with its lines doubled as planned (<see cref="Plan" />), each copy made from its source's notes as they
-    ///     are after the stages that edit its line, a call and response's rests and a held note among them, and the bass
-    ///     under a driven riff.
+    ///     are after the stages that edit its line, a call and response's rests and a held note among them.
     /// </summary>
-    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections, whose phrases the bass plays wherever it would rest in them.</param>
-    /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, under which the bass plays its own.</param>
-    /// <param name="bassSilent">Whether an appearance's texture leaves the bass out of a phrase, by the appearance's place and the phrase's, as one part alone does, which no doubling fills.</param>
     /// <param name="twinRaise">How many octaves the riff and its twin play up where the twin plays, as many as the genre tunes its riff down.</param>
     public static TrackEventStateTimelineMap<StateMap> Copy(
         TrackEventStateTimelineMap<StateMap> song,
         ImmutableArray<DoubledLine> plan,
         IReadOnlyDictionary<int, TrackRole> roles,
-        SongMap map,
-        Func<int, bool> drivenRiff,
-        Func<int, bool> twinLeads,
-        Func<int, int, bool> bassSilent,
         int twinRaise,
         IReadOnlyDictionary<int, IInstrumentTrack> definitions
     )
@@ -356,36 +347,6 @@ internal static class LineDoubling
                     notes.Select(x => Doubles(x.Position) ? x.Value.With(CompositionStateKinds.LineRaise, twinRaise).ToTimelineItem(x.Position) : x));
             song = song.MapTrackEvents(edits);
         }
-
-        // and the bass under a driven riff, as a band's plays under its guitars: in a section it plays in, every phrase the
-        // riff plays without it it plays with it, in unison, as the pair does; but in the song's opening, which a riff may
-        // start alone, in a section it sits out whole, left to the guitars, a phrase its texture leaves it out of, as the
-        // riff opening a section alone, and a section the twin leads, a lead line the bass plays its own under
-        if (trackOf.TryGetValue(TrackRole.Riff, out var riffTrack) && trackOf.TryGetValue(TrackRole.Bass, out var bassTrack))
-            foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)).Where(x => x.Index > 0 && drivenRiff(x.Index) && !twinLeads(x.Index)))
-            {
-                var events = song.TrackTimelineMap;
-                TimelineItem<StateMap>[] In(int track, double start, double end) => [..events[track].EventTimeline.Where(x => x.IsWithin(start, end))];
-                if (In(bassTrack, span.Start, span.End).Length == 0)
-                    continue;
-
-                var filled = new List<TimelineItem<StateMap>>();
-                foreach (var (start, end) in span.Phrases.Select(x => (x.Start, x.End)))
-                {
-                    if (In(bassTrack, start, end).Length > 0 || In(riffTrack, start, end) is not { Length: > 0 } riff)
-                        continue;
-
-                    filled.AddRange(riff.Where(x => !bassSilent(index, span.PhraseOf(x.Position))).Select(x => x.Value.Except(SourceKinds).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
-                        // in its own register, never the twin's raise the riff took
-                        .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
-                }
-
-                if (filled.Count > 0)
-                    song = song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
-                    {
-                        [bassTrack] = notes => EventTimeline.Create(notes.Duration, notes.Concat(filled).OrderBy(x => x.Position))
-                    });
-            }
 
         return song;
     }
