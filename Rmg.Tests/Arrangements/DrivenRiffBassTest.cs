@@ -51,6 +51,63 @@ public sealed class DrivenRiffBassTest
         await Assert.That(phrases).IsGreaterThan(100);
     }
 
+    /// <summary>
+    ///     The bass plays under every phrase of a driven riff by the program the riff sounds in the section, its form's or the
+    ///     instrument it switches to there (<see cref="InstrumentsOverTime" />), not its own: in songs whose parts switch
+    ///     instrument often, a section whose riff sounds a driven guitar has the bass in every phrase the riff plays, but in
+    ///     the opening, a section it sits out, one the twin leads and a phrase its texture leaves it out of; and a section whose
+    ///     riff sounds a clean one has none of it but where the bass doubles the riff of its own.
+    /// </summary>
+    [Test]
+    public async Task UnderARiffSoundingADrivenGuitar_TheBass_PlaysEveryPhraseItPlays()
+    {
+        var (sections, switched, phrases, clean) = (0, 0, 0, 0);
+        var overrides = (string genre) => new SongOverrides(Genre: GenrePresets.Genre(genre), Facets: ImmutableDictionary<Facet, double>.Empty.Add(Facet.Sound, 0.9));
+        foreach (var (genre, song) in Genres.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, overrides(genre))).Select(song => (genre, song))))
+        {
+            var notes = song.Song.Notes!;
+            if (notes.GetValueOrDefault(song.Track(TrackRole.Riff)) is not { } riff || notes.GetValueOrDefault(song.Track(TrackRole.Bass)) is not { } bass)
+                continue;
+            var own = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Track(TrackRole.Riff)]).InstrumentCode;
+            var twinLed = song.Trace.Where(x => x.Point == TracePoints.TwinLead && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+            // the appearances whose bass plays the riff with it, a doubling of the pair's own, by their places
+            var withRiff = song.Trace.Where(t => t.Point == TracePoints.LineDoubling && t.Value is (int, TrackRole.Riff, TrackRole.Bass, int)).Select(t => (((int Index, TrackRole, TrackRole, int))t.Value!).Index).ToHashSet();
+            bool Plays(Rmg.Core.Events.EventTimeline<RealizedNote> line, double start, double end) => line.Any(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9);
+            foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)).Skip(1).Where(x => Plays(bass, x.x.Start, x.x.End) && !twinLed.Contains(x.x.SectionId)))
+            {
+                // the program most of the riff's own notes there sound, a solo's and a variant's bars aside
+                var programs = riff.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
+                    .Select(x => InstrumentsOverTime.ProgramOf(x.Value.State, own)).ToArray();
+                if (programs.Length == 0)
+                    continue;
+                var program = programs.GroupBy(x => x).MaxBy(x => x.Count())!.Key;
+                // a riff sounding a clean guitar there, its own driven or not, no bass under it but the pair's
+                if (!InstrumentTraits.Has(program, InstrumentTrait.Driven))
+                {
+                    if (withRiff.Contains(index))
+                        continue;
+                    clean += program != own ? 1 : 0;
+                    await Assert.That(bass.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Riff + 1)).IsEmpty()
+                        .Because($"{genre} seed {song.Seed}, section at {span.Start}, the riff on {program}, its own {own}");
+                    continue;
+                }
+                sections++;
+                switched += program != own ? 1 : 0;
+                var silent = song.Texture(span).PhraseSilent;
+                foreach (var ((_, start, end), phrase) in span.Phrases.Select((x, p) => (x, p)))
+                {
+                    if (!Plays(riff, start, end) || phrase < silent.Length && silent[phrase].Contains(TrackRole.Bass))
+                        continue;
+                    phrases++;
+                    await Assert.That(Plays(bass, start, end)).IsTrue().Because($"{genre} seed {song.Seed}, phrase at {start}, the riff on {program}, its own {own}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{sections} sections of a riff sounding a driven guitar, {switched} of them on another than its own, {phrases} phrases; {clean} switched to a clean one");
+        await Assert.That(switched).IsGreaterThan(10);
+    }
+
     [Test]
     [Explicit]
     public async Task Report()
