@@ -115,6 +115,16 @@ internal static class SectionEnergy
         );
     }
 
+    /// <summary>How little a section of the wildest facet follows its energy.</summary>
+    public const double MaxDecoupling = 0.8;
+
+    /// <summary>
+    ///     How much of what a section's energy leans it to a facet follows, its draws' coupling: all at 0, a fifth at 1, the
+    ///     rhythm's for its loudness and drums (<see cref="RhythmicUnconventionality.Coupling" />) and the sound's for its
+    ///     instruments (<see cref="InstrumentsOverTime" />), so that a wild section's sound follows its energy as often as not.
+    /// </summary>
+    public static double Coupling(double unconventionality) => 1 - MaxDecoupling * unconventionality;
+
     /// <summary>
     ///     How a section's energy leans its draws: its pull, the energy times how far the draws follow it, their
     ///     coupling, such as the section's rhythm's for its loudness and drums and its harmony's for its scale, as the

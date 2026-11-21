@@ -98,13 +98,17 @@ public sealed class InstrumentRole
     /// <param name="sound">The sound facet, which the role's own weights lean by.</param>
     /// <param name="pool">An instrument's weight in the pool, in place of its own, from 0, out of it, to 1; none for the role's own.</param>
     /// <param name="excludedPrograms">The programs the part keeps apart from, the one it must the most first.</param>
-    public RoleInstrument Pick(IGenerationContext context, double sound, Func<RoleInstrument, double>? pool, params IEnumerable<int> excludedPrograms)
+    public RoleInstrument Pick(IGenerationContext context, double sound, Func<RoleInstrument, double>? pool, params IEnumerable<int> excludedPrograms) =>
+        Pick(context, Of(pool), pool ?? Own(sound), pool is not null, excludedPrograms);
+
+    /// <summary>An instrument of those given by the weights given, other than the ones given, apart from as many as it can where a pool's (<see cref="Pick(IGenerationContext, double, Func{RoleInstrument, double}?, IEnumerable{int})" />).</summary>
+    /// <param name="pooled">Whether the weights are a pool's, which keeps nothing else apart from as many of the programs as it can.</param>
+    public RoleInstrument Pick(IGenerationContext context, IEnumerable<RoleInstrument> options, Func<RoleInstrument, double> weight, bool pooled, IEnumerable<int> excludedPrograms)
     {
         var excluded = excludedPrograms.ToArray();
-        var weight = pool ?? Own(sound);
-        var kept = Of(pool).Select(x => (Instrument: x, Weight: weight(x))).Where(x => x.Weight > 0).ToArray();
+        var kept = options.Select(x => (Instrument: x, Weight: weight(x))).Where(x => x.Weight > 0).ToArray();
         var candidates = kept.Where(x => !excluded.Contains(x.Instrument.Program)).ToArray();
-        for (var apart = excluded.Length - 1; candidates.Length == 0 && pool is not null && apart >= 0; apart--)
+        for (var apart = excluded.Length - 1; candidates.Length == 0 && pooled && apart >= 0; apart--)
             candidates = kept.Where(x => !excluded.Take(apart).Contains(x.Instrument.Program)).ToArray();
         if (candidates.Length == 0)
             throw new InvalidOperationException($"Every instrument of the {Name} role is excluded.");

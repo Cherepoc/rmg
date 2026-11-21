@@ -52,8 +52,18 @@ internal static class InstrumentsOverTime
     /// <summary>Whether a note sounds in the program its part switches to: neither kept (<see cref="Keeps" />) nor in another part's sound, which takes that part's.</summary>
     private static bool Takes(StateMap note) => !Keeps(note) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
 
-    /// <summary>The chance a section switches a part to another instrument of its role.</summary>
+    /// <summary>
+    ///     The chance a section switches a part to another instrument of its role, with no lean, the songs' in a louder section
+    ///     and in a quieter one alike; a genre's each way (<see cref="GenreChoices.InstrumentSwitches" />).
+    /// </summary>
     public static ByConvention SwitchChance { get; } = new(0, 0.015, 1);
+
+    /// <summary>
+    ///     How likely a switch is to an instrument going no way the energy goes, neither louder in a louder section nor softer in a
+    ///     quieter one (<see cref="InstrumentTraits.LoudnessOf" />), against one that does: never at the plain end, alike in the
+    ///     middle and at the wild, each leaned by the energy as far as the sound follows it.
+    /// </summary>
+    public static ByConvention OtherWay { get; } = new(0, 1, 1);
 
     /// <summary>
     ///     The chance a switch keeps to the instrument's family, the same player's other sound, rather than hand the part to
@@ -64,12 +74,12 @@ internal static class InstrumentsOverTime
 
     /// <summary>
     ///     The instruments one player moves between, by General MIDI's groups of eight, split where a group holds other
-    ///     players or sounds: the guitars acoustic, clean and driven, the basses acoustic, electric and synth, the organs
-    ///     and the reed organs; an instrument in none is a family of its own.
+    ///     players or sounds: the guitarist's acoustic, clean and driven guitars, the basses acoustic, electric and synth, the
+    ///     organs and the reed organs, the strings held and bowed; an instrument in none is a family of its own.
     /// </summary>
     public static ImmutableArray<ImmutableHashSet<int>> Families { get; } =
     [
-        [0, 1, 2, 3], [4, 5, 7], [8, 9, 10, 11, 12, 13, 14, 15], [16, 17, 18], [20, 21, 22, 23], [24, 25], [26, 27, 28], [29, 30, 31],
+        [0, 1, 2, 3], [4, 5, 7], [8, 9, 10, 11, 12, 13, 14, 15], [16, 17, 18], [20, 21, 22, 23], [24, 25, 26, 27, 28, 29, 30, 31],
         [32, 43], [33, 34, 35, 36, 37], [38, 39], [40, 41, 42, 44, 45, 48, 49, 50, 51], [52, 53, 54], [56, 57, 58, 59, 60, 61, 62, 63],
         [64, 65, 66, 67], [68, 69, 70, 71], [72, 73, 74, 75, 76, 77, 78, 79], [80, 81, 82, 83, 84, 85, 86, 87], [88, 89, 90, 91, 92, 93, 94, 95],
         [96, 97, 98, 99, 100, 101, 102, 103], [104, 105, 106, 107, 108], [109, 111]
@@ -154,6 +164,11 @@ internal static class InstrumentsOverTime
     ///     in the instrument it switched to.
     /// </summary>
     /// <param name="sound">Every section's sound facet, by its place among the song's sections.</param>
+    /// <param name="energy">
+    ///     Every section's energy against the song's, by its place, its section's in every appearance: a switch likelier the
+    ///     farther it is from the song's than the song's appearances are on the average, and unlikelier the nearer, to a louder
+    ///     instrument in a louder section and a softer one in a quieter.
+    /// </param>
     /// <param name="streams">A part's sequence in a section, by the section and the part's track, a riff's twin's its riff's.</param>
     /// <param name="families">A part's draw of whether a switch keeps to its family, by the section and the part's track.</param>
     /// <param name="genre">
@@ -164,6 +179,7 @@ internal static class InstrumentsOverTime
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
         IReadOnlyList<double> sound,
+        IReadOnlyList<double> energy,
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> families,
         Genre genre,
@@ -173,6 +189,9 @@ internal static class InstrumentsOverTime
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
         // whose own instrument one of them switches to switching itself, a twin's as its riff's
         var pitchedTracks = definitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Key, x => (PitchInstrumentTrack)x.Value);
+        // how far the song's appearances stray from its energy on the average, which a switch's chance leans from, so that a
+        // song switches where its energy strays the most, about as often as the chance has it
+        var meanDistance = energy.Count > 0 ? energy.Average(Math.Abs) : 0;
         var plans = new Dictionary<int, ImmutableArray<SectionInstrument>>();
         foreach (var track in pitchedTracks.Keys)
             PlanOf(track);
@@ -190,21 +209,34 @@ internal static class InstrumentsOverTime
             {
                 var role = RoleOf(pitched.Role);
                 var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
-                // but its pool's favourite (InstrumentRole.Apart)
-                int[] played = [..apart.Select(x => x[index].Program)];
+                // but its pool's favourite (InstrumentRole.Apart), and the variant one of them articulates in, a cello's bars in
+                // tremolo, which the part keeps apart from too
+                int[] played = [..apart.Select(x => x[index].Program), ..apart.Where(x => x[index].Mode != ArticulationMode.None && !x[index].Variants.IsEmpty).Select(x => x[index].Variant)];
                 var others = role?.Apart(pool, genre.Gives(GenreChoices.Instruments[pitched.Role.Source()]), played) ?? played;
                 var context = streams(span.SectionId, track);
-                // and a part whose own one of them plays there switching too
-                var switches = context.TestProbability(SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, "sections"))) | others.Contains(pitched.InstrumentCode);
+                // by the section's energy against the song's, the farther the likelier, as far as its sound follows it, and a part
+                // whose own one of them plays there switching too
+                var (own, coupling) = (pitched.InstrumentCode, SectionEnergy.Coupling(sound[index]));
+                var chance = SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, energy[index] >= 0 ? "louder" : "quieter"));
+                var forced = others.Contains(own);
+                var switches = context.TestProbability(SectionEnergy.Tilt(Math.Abs(energy[index]) - meanDistance, coupling).Chance(chance, 1)) | forced;
                 var weight = pool ?? role?.Own(sound[index]);
-                double Weight(RoleInstrument instrument) => weight!(instrument);
-                // within the family where it keeps to it and the role has another of it, or to any other of the role's
+                // each instrument leaned by the energy times its loudness over the part's own, and one going no way the energy goes
+                // never at the plain end, but where the part must leave its own
+                var tilt = SectionEnergy.Tilt(energy[index], coupling);
+                double Lean(RoleInstrument instrument) => InstrumentTraits.LoudnessOf(instrument.Program) - InstrumentTraits.LoudnessOf(own);
+                double Weight(RoleInstrument instrument) =>
+                    tilt.Weigh(forced || Lean(instrument) * energy[index] > 0 ? weight!(instrument) : weight!(instrument) * OtherWay.At(sound[index]), Lean(instrument));
+                // within the family where it keeps to it and the role has another of it, or to any other of the role's, its own
+                // where none is left
                 var keeps = families(span.SectionId, track).TestProbability(FamilyChance.At(sound[index]));
-                var family = FamilyOf(pitched.InstrumentCode);
-                var kin = role?.Of(pool).Where(x => x.Program != pitched.InstrumentCode && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
-                var switched = role is null ? pitched.InstrumentCode
+                var family = FamilyOf(own);
+                var kin = role?.Of(pool).Where(x => x.Program != own && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
+                var any = role?.Of(pool).Any(x => x.Program != own && Weight(x) > 0) ?? false;
+                var switched = role is null ? own
                     : keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
-                    : role.Pick(context, sound[index], pool, [pitched.InstrumentCode, ..others]).Program;
+                    : any ? role.Pick(context, role.Of(pool), Weight, pool is not null, [own, ..others]).Program
+                    : context.Pick([new Weighted<int>(1, own)]);
                 var program = switches ? switched : pitched.InstrumentCode;
                 var mode = context.Pick(ByConvention.Weigh(Modes, sound[index], genre.Pool<ArticulationMode>(GenreChoices.ArticulationModes)));
                 // a variant the genre's pool of the part leaves out, a slapped bass in a metal band's, never plays, drawn all the

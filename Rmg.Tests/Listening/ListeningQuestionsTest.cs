@@ -82,8 +82,27 @@ public sealed class ListeningQuestionsTest
         new("rock-ride-chorus", "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
             "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.", "rock", [],
             new() { ["drumRoleMoves"] = new() { ["louder"] = 0, ["quieter"] = 0 } },
-            x => FirstOf(x, Washed(x)), Places: x => [..x.Map.Sections.Where(s => Washed(x).Contains(s.SectionId)).Select(s => s.Start)])
+            x => FirstOf(x, Washed(x)), Places: x => [..x.Map.Sections.Where(s => Washed(x).Contains(s.SectionId)).Select(s => s.Start)]),
+        new("club-breakdown-lead", "A Trance song's quieter sections handing the tune to a softer sound than its own, the saw's to the piano's, against the tune kept on its own sound: which carries the breakdown better?",
+            "Whether the club presets' quieter sections switch their instruments by their energy (instrumentSwitches.quieter 15-10-100), here every quieter section switching against none; heard worse, their quieter switches taken back to the songs' own.", "trance", [],
+            new() { ["instrumentSwitches"] = new() { ["quieter"] = 0 } },
+            x => Softened(x) is { Length: > 0 } at ? at[0] : null, Places: Softened, WithPatch: new() { ["instrumentSwitches"] = new() { ["quieter"] = 100 } })
     ];
+
+    /// <summary>Where a song's quieter appearances play its melody on a softer sound than its own, in beats.</summary>
+    private static double[] Softened(CorpusSong song)
+    {
+        var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergyAgainstSong).ToDictionary(x => x.Section, x => (double)x.Value!);
+        var melody = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Melody).Select(x => ((PitchInstrumentTrack)x.Value).InstrumentCode).ToArray();
+        if (melody.Length == 0)
+            return [];
+        return
+        [
+            ..song.Trace.Where(x => x.Point == TracePoints.InstrumentOverTime).Select(x => ((int Index, TrackRole Role, int Program, ArticulationMode, int))x.Value!)
+                .Where(x => x.Role == TrackRole.Melody && InstrumentTraits.LoudnessOf(x.Program) < InstrumentTraits.LoudnessOf(melody[0]) && energies[song.Map.Sections[x.Index].SectionId] < 0)
+                .Select(x => song.Map.Sections[x.Index].Start).Order()
+        ];
+    }
 
     /// <summary>The sections that move a drum from its song's role and keep their time on the ride or a crash.</summary>
     private static HashSet<int> Washed(CorpusSong song)

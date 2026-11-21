@@ -535,6 +535,7 @@ internal static class SongStages
             song.Tracks.Definitions,
             song.Form.Map,
             [..song.Sections.Select(x => x.Facets[Facet.Sound])],
+            [..song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])],
             // a twin as its riff, drawing from the riff's sequences
             (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
             (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),

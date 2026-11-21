@@ -700,7 +700,8 @@ public static class GenreChoices
     ]);
 
     /// <summary>A part switching its instrument in a section (<see cref="InstrumentsOverTime" />).</summary>
-    public static GenreChoice InstrumentSwitches { get; } = Chances("instrumentSwitches", "Instrument switches", [("sections", "Sections switching an instrument", InstrumentsOverTime.SwitchChance)]);
+    public static GenreChoice InstrumentSwitches { get; } = Chances("instrumentSwitches", "Instrument switches",
+        [("louder", "A louder section switching an instrument", InstrumentsOverTime.SwitchChance), ("quieter", "A quieter section switching an instrument", InstrumentsOverTime.SwitchChance)]);
 
     /// <summary>
     ///     The strong effect a song plays on one part, or none: an echo, a tremolo, a sweep, a gate, a filter's wobble, squelch

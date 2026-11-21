@@ -378,5 +378,85 @@
         ]
       }
     ]
+  },
+  {
+    "id": "club-breakdown-lead",
+    "question": "A Trance song's quieter sections handing the tune to a softer sound than its own, the saw's to the piano's, against the tune kept on its own sound: which carries the breakdown better?",
+    "decides": "Whether the club presets' quieter sections switch their instruments by their energy (instrumentSwitches.quieter 15-10-100), here every quieter section switching against none; heard worse, their quieter switches taken back to the songs' own.",
+    "genre": "trance",
+    "with": {
+      "genre": {
+        "instrumentSwitches": {
+          "quieter": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "instrumentSwitches": {
+          "quieter": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 86.6,
+        "from": 84.8,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Melody (Acoustic Grand Piano)",
+          "Bass (Synth Bass 2)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Chords (Pad 2 (warm))"
+        ]
+      },
+      {
+        "seed": "1S",
+        "at": 84.7,
+        "from": 82.9,
+        "listen": [
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "1Z",
+        "at": 41.7,
+        "from": 40,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Chords (Pad 2 (warm))",
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "1c",
+        "at": 83.5,
+        "from": 81.7,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Melody (Lead 1 (square))",
+          "Chords (Pad 2 (warm))"
+        ]
+      }
+    ]
   }
 ]

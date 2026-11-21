@@ -65,6 +65,9 @@ internal sealed record SongDecisions(
     /// <summary>Whether the song is made without its stop time, as a listening test compares it, which every stage keeping to it then keeps to.</summary>
     public bool StopTimeSkipped { get; private init; }
 
+    /// <summary>Every section's energy against the song's, its own layers of it, by its id, below 0 the quieter.</summary>
+    public required ImmutableDictionary<int, double> SectionEnergies { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -254,6 +257,9 @@ internal sealed record SongDecisions(
         // and moved by its intensity where its energy follows it, from a sequence of its own
         songStateMap = songStateMap.MergeWith(SectionEnergy.GenerateMood(Stream(SongStream.MoodEnergy), genre, songUnconventionality[Facet.Form], mood.Intensity));
         var sectionEnergies = SectionEnergy.GenerateSections(dynamicsContext, sectionIds, SectionEnergy.ContrastOf(genre));
+        foreach (var (id, layers) in sectionEnergies.OrderBy(x => x.Key))
+            StateTrace.RecordSection(TracePoints.SectionEnergyAgainstSong, SectionGenerator.SectionTrace, id, $"{layers.GetStateValue(CompositionStateKinds.Energy):F2}",
+                layers.GetStateValue(CompositionStateKinds.Energy));
 
         // how the song swings, which its tempo sets the notes of
         var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, overrides.Swing, genre);
@@ -576,7 +582,10 @@ internal sealed record SongDecisions(
             // the song's effects, decided before its notes, the part playing its strong one among those it plays
             Expression.DrawSound(Stream(SongStream.Effects), songUnconventionality[Facet.Sound], genre, tracks.Definitions,
                 tracks.Definitions.Where(x => !absent.Contains(x.Value.Role)).Select(x => x.Key).ToHashSet(),
-                effect => SongGenerator.CreateStream(seed, SongStream.StrongEffects, (int)effect)), mood) { StopTimeSkipped = stopTimeSkipped };
+                effect => SongGenerator.CreateStream(seed, SongStream.StrongEffects, (int)effect)), mood)
+        {
+            StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy))
+        };
     }
 
     /// <summary>
