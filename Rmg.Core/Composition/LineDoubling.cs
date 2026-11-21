@@ -150,65 +150,45 @@ internal static class LineDoubling
     /// <summary>How far the section's energy leans the octaves, as a doubled line lifts a loud section.</summary>
     public const double OctaveCoupling = 0.4;
 
-    /// <summary>The song with its lines doubled where each section draws a doubling, from a sequence of the pair's own for each section.</summary>
+    /// <summary>
+    ///     The doublings each section draws, from a sequence of the pair's own for each section, read off the parts' notes as
+    ///     they are before any is copied: who doubles whom where, by how many steps, from where to where, and how it sounds
+    ///     (<see cref="Copy" /> makes them).
+    /// </summary>
     /// <param name="streams">A pair's sequence for a section, by the pair's place and the section's.</param>
     /// <param name="melody">The song's melody facet, which the steps lean by.</param>
-    /// <param name="sound">The song's sound facet, which the octaves lean by.</param>
-    /// <param name="energies">Every appearance's energy, by its place, which the octaves lean by too.</param>
     /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, the only kind that plays a twin.</param>
     /// <param name="twinRests">Whether an appearance, by its place, leaves the riff's twin out, which then plays none of the riff.</param>
     /// <param name="playsAFigure">Whether a part plays a figure in an appearance, by its place, which no doubling into it replaces (<see cref="Figures" />).</param>
-    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections, whose phrases the bass plays wherever it would rest in them.</param>
-    /// <param name="bassSilent">Whether an appearance's texture leaves the bass out of a phrase, by the appearance's place and the phrase's, as one part alone does, which no doubling fills.</param>
     /// <param name="blocks">A section's sequence of whether its harmonised melody plays in a block, by the section's place.</param>
-    /// <param name="twinRaise">How many octaves the riff and its twin play up where the twin plays, as many as the genre tunes its riff down.</param>
     /// <param name="genre">The genre whose chances of the doublings a section draws (<see cref="GenreChoices.Doubling" />).</param>
     /// <param name="holds">What the song holds: a final chord a solo runs over, a cadenza's, where the melody runs alone and nothing doubles it.</param>
-    public static TrackEventStateTimelineMap<StateMap> Apply(
+    public static ImmutableArray<DoubledLine> Plan(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
         SongMap map,
         double melody,
-        double sound,
-        IReadOnlyList<double> energies,
         Func<int, int, IGenerationContext> streams,
         Func<int, IGenerationContext> timbres,
         Func<int, IGenerationContext> blocks,
         Func<int, bool> twinLeads,
         Func<int, bool> twinRests,
         Func<int, TrackRole, bool> playsAFigure,
-        Func<int, bool> drivenRiff,
-        Func<int, int, bool> bassSilent,
-        int twinRaise,
         Genre genre,
         IReadOnlyDictionary<int, IInstrumentTrack> definitions,
         Holds holds
     )
     {
         var trackOf = roles.TrackOf();
-        // the steps of the chords part's shape at a position, from the chord's root, as its note there reads them; none where
-        // it strikes no chord since the change
-        var changes = song.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-        IReadOnlySet<int>? ShapeAt(double position) =>
-            trackOf.TryGetValue(TrackRole.Chords, out var chords) && song.TrackTimelineMap.TryGetValue(chords, out var timeline)
-            && Realizer.ChordStateAt(timeline, definitions[chords], song.CommonStateTimelineMap, changes, position) is { } state
-                ? Realizer.GetChordNotes(state).Steps.Select(x => x.Mod(Scales.StepCount)).ToHashSet()
-                : null;
-
-        // a harmony's note on its chord's third where the chord leaves it out, a sus chord's, moved to the chord's note
-        // beside it, the fourth or the second, as a second voice keeps to the chord the band plays
-        int Harmonised(int scaleStep, double position) =>
-            scaleStep.Mod(Scales.StepCount) == 2 && ShapeAt(position) is { } shape && !shape.Contains(2)
-                ? scaleStep + (shape.Contains(3) ? 1 : shape.Contains(1) ? -1 : 0)
-                : scaleStep;
         // the parts that double or are doubled in an appearance, by its place, which play no other doubling in any stretch of
         // it, the ending's among them
         var doubling = new HashSet<(int Track, int Index)>();
+        var plan = ImmutableArray.CreateBuilder<DoubledLine>();
         // every stretch the song plays as a section, an intro's window and the ending among them, drawn as the section it plays
         // as is; an appearance traced once, in the first stretch it doubles in
-        var plays = map.Plays.Select(x => (x.Span, x.Index)).ToArray();
         var traced = new HashSet<(string Point, int Track, int Index)>();
         bool Traces(string point, int track, int index) => traced.Add((point, track, index));
+        var events = song.TrackTimelineMap;
         foreach (var ((source, target, steps, chance, option, isTwin, bars), pair) in Pairs.Select((x, i) => (x, i)))
         {
             // the pair's own steps, or a genre's intervals in their place, each its amount shared among the pair's steps of it
@@ -221,14 +201,7 @@ internal static class LineDoubling
             if (!trackOf.TryGetValue(source, out var sourceTrack) || !trackOf.TryGetValue(target, out var targetTrack))
                 continue;
 
-            // a twin plays over the source's own state, its chords and its bars', having none of its own
-            if (isTwin)
-            {
-                var twin = EventStateTimelineMap.Create(song.Duration, EventTimeline.Create<StateMap>(song.Duration), song.TrackTimelineMap[sourceTrack].StateTimelineMap);
-                song = TrackEventStateTimelineMap.Create(song.Duration, song.TrackTimelineMap.SetItem(targetTrack, twin), song.CommonStateTimelineMap);
-            }
-
-            foreach (var (span, index) in plays)
+            foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)))
             {
                 var context = streams(pair, index);
                 var isDoubled = context.TestProbability(chance.At(melody, option is null ? null : genre.Chance(GenreChoices.Doubling, option)));
@@ -239,7 +212,6 @@ internal static class LineDoubling
                 // nor a final chord a solo runs over, a cadenza's, the melody running alone over the band's hold
                 if (holds.Meets(Hold.Cadenza, span.Start, span.End))
                     continue;
-                var events = song.TrackTimelineMap;
                 bool Plays(int track) => events[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));
                 // a twin in the sections it leads alone, but an appearance that leaves it out, a calm section's
                 // nor into a part playing a figure there, the bass's rolling or offbeat rhythm, which it keeps as a pedal is kept,
@@ -261,13 +233,10 @@ internal static class LineDoubling
                 // joins no earlier than it would, as into an intro that brings it in, and plays the line through the phrase it
                 // holds its last note over
                 var own = events[isTwin ? sourceTrack : targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End)).Select(x => x.Position).ToArray();
-                var (from, to) = (own.Min(), span.PhraseAt(own.Max()).End);
                 // a counter-melody harmonising the melody in the melody's own sound now and then, as twin leads play, and in
                 // a block now and then, its notes stacking their chord's
                 var inTimbre = source == TrackRole.Melody && !isTwin && bars == 0 && timbres(index).TestProbability(TwinTimbreChance);
                 var block = source == TrackRole.Melody && !isTwin && bars == 0 && blocks(index).TestProbability(BlockChance.At(melody, genre.Chance(GenreChoices.Doubling, "block")));
-                // an imitation's notes the bars later it plays them
-                var delay = bars * span.Meter.BarDuration;
                 // a guitar doubling another's line in unison in its register, on its own instrument, as the riff and the rhythm
                 // part play the riff together; the bass with the riff in its own, an octave or two under it
                 var unison = steps is [(0, _)] && target != TrackRole.Bass && definitions[sourceTrack] is PitchInstrumentTrack sourcePart && definitions[targetTrack] is PitchInstrumentTrack targetPart
@@ -275,45 +244,104 @@ internal static class LineDoubling
                     : LayerValue<PartInstrument>.Unset;
                 if (block && Traces(TracePoints.BlockHarmony, targetTrack, index))
                     StateTrace.RecordSection(TracePoints.BlockHarmony, targetTrack, span.SectionId, $"{step}", index);
-                // in every phrase the doubled part plays, its own kept where a texture rests the doubled part, phrase by phrase
-                var phrases = span.Phrases.Select(p => (p.Start, p.End))
-                    .Where(p => events[sourceTrack].EventTimeline.Any(x => x.IsWithin(p.Start, p.End)))
-                    .ToArray();
-                // but from the doubling part's walk into the next section on, which it plays as its own, as LineFills placed it
-                var walk = events[targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.Walk) > 0)
-                    .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
-                // nor its first note where its walk from the section before leads into it, the note the walk was aimed at
-                var walkedInto = events[targetTrack].EventTimeline.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0;
-                bool Doubles(double position) => Span.Within(position, from, to) && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
-                                                 && phrases.Any(p => Span.Within(position, p.Start, p.End));
-                // the source's notes in the section alone, so that an imitation's first bar rests, as a canon's answer enters a
-                // bar after its leader, rather than playing the section before's last bar; in unison the source's alteration as
-                // it is, a chromatic riff's passing note too; a harmony a step away on the scale, off a third its chord leaves
-                // out, but a twin's, which keeps its step all the way
-                var doubled = events[sourceTrack].EventTimeline
-                    .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
-                    .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
-                        .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
-                        .With(CompositionStateKinds.Doubled, (int)source + 1)
-                        .With(CompositionStateKinds.SoundsAs, inTimbre ? (int)TrackRole.Melody + 1 : 0)
-                        .With(CompositionStateKinds.LineRaise, isTwin ? twinRaise : unison.IsSet ? x.Value.GetStateValue(CompositionStateKinds.LineRaise) : 0)
-                        .With(CompositionStateKinds.Instrument, unison).ToTimelineItem(x.Position + delay))
-                    .Select(x => block ? x.Value.With(CompositionStateKinds.LineVoices, Math.Max(x.Value.GetStateValue(CompositionStateKinds.LineVoices), BlockVoices)).ToTimelineItem(x.Position) : x);
-                if (bars > 0)
-                    doubled = Answering(doubled, events[sourceTrack], events[targetTrack], song.CommonStateTimelineMap);
-                var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
-                {
-                    [targetTrack] = notes => EventTimeline.Create(
-                        notes.Duration,
-                        notes.Where(x => !Doubles(x.Position)).Concat(doubled).OrderBy(x => x.Position)
-                    )
-                };
-                // the riff up with its twin, as they play
-                if (isTwin && twinRaise > 0)
-                    edits[sourceTrack] = notes => EventTimeline.Create(notes.Duration,
-                        notes.Select(x => Doubles(x.Position) ? x.Value.With(CompositionStateKinds.LineRaise, twinRaise).ToTimelineItem(x.Position) : x));
-                song = song.MapTrackEvents(edits);
+                plan.Add(new DoubledLine(pair, index, span, step, own.Min(), span.PhraseAt(own.Max()).End, inTimbre, block, unison));
             }
+        }
+
+        return plan.ToImmutable();
+    }
+
+    /// <summary>
+    ///     The song with its lines doubled as planned (<see cref="Plan" />), each copy made from its source's notes as they
+    ///     are, and the bass under a driven riff.
+    /// </summary>
+    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections, whose phrases the bass plays wherever it would rest in them.</param>
+    /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, under which the bass plays its own.</param>
+    /// <param name="bassSilent">Whether an appearance's texture leaves the bass out of a phrase, by the appearance's place and the phrase's, as one part alone does, which no doubling fills.</param>
+    /// <param name="twinRaise">How many octaves the riff and its twin play up where the twin plays, as many as the genre tunes its riff down.</param>
+    public static TrackEventStateTimelineMap<StateMap> Copy(
+        TrackEventStateTimelineMap<StateMap> song,
+        ImmutableArray<DoubledLine> plan,
+        IReadOnlyDictionary<int, TrackRole> roles,
+        SongMap map,
+        Func<int, bool> drivenRiff,
+        Func<int, bool> twinLeads,
+        Func<int, int, bool> bassSilent,
+        int twinRaise,
+        IReadOnlyDictionary<int, IInstrumentTrack> definitions
+    )
+    {
+        var trackOf = roles.TrackOf();
+        // the steps of the chords part's shape at a position, from the chord's root, as its note there reads them; none where
+        // it strikes no chord since the change
+        var changes = song.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        IReadOnlySet<int>? ShapeAt(double position) =>
+            trackOf.TryGetValue(TrackRole.Chords, out var chords) && song.TrackTimelineMap.TryGetValue(chords, out var timeline)
+            && Realizer.ChordStateAt(timeline, definitions[chords], song.CommonStateTimelineMap, changes, position) is { } state
+                ? Realizer.GetChordNotes(state).Steps.Select(x => x.Mod(Scales.StepCount)).ToHashSet()
+                : null;
+
+        // a harmony's note on its chord's third where the chord leaves it out, a sus chord's, moved to the chord's note
+        // beside it, the fourth or the second, as a second voice keeps to the chord the band plays
+        int Harmonised(int scaleStep, double position) =>
+            scaleStep.Mod(Scales.StepCount) == 2 && ShapeAt(position) is { } shape && !shape.Contains(2)
+                ? scaleStep + (shape.Contains(3) ? 1 : shape.Contains(1) ? -1 : 0)
+                : scaleStep;
+
+        // a twin plays over the source's own state, its chords and its bars', having none of its own
+        foreach (var (source, target, _, _, _, _, _) in Pairs.Where(x => x.IsTwin))
+            if (trackOf.TryGetValue(source, out var sourceTrack) && trackOf.TryGetValue(target, out var targetTrack))
+            {
+                var twin = EventStateTimelineMap.Create(song.Duration, EventTimeline.Create<StateMap>(song.Duration), song.TrackTimelineMap[sourceTrack].StateTimelineMap);
+                song = TrackEventStateTimelineMap.Create(song.Duration, song.TrackTimelineMap.SetItem(targetTrack, twin), song.CommonStateTimelineMap);
+            }
+
+        foreach (var doubling in plan)
+        {
+            var (source, target, _, _, _, isTwin, bars) = Pairs[doubling.Pair];
+            var (sourceTrack, targetTrack) = (trackOf[source], trackOf[target]);
+            var (span, step, from, to, unison) = (doubling.Span, doubling.Step, doubling.From, doubling.To, doubling.Unison);
+            var events = song.TrackTimelineMap;
+            // an imitation's notes the bars later it plays them
+            var delay = bars * span.Meter.BarDuration;
+            // in every phrase the doubled part plays, its own kept where a texture rests the doubled part, phrase by phrase
+            var phrases = span.Phrases.Select(p => (p.Start, p.End))
+                .Where(p => events[sourceTrack].EventTimeline.Any(x => x.IsWithin(p.Start, p.End)))
+                .ToArray();
+            // but from the doubling part's walk into the next section on, which it plays as its own, as LineFills placed it
+            var walk = events[targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.Walk) > 0)
+                .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
+            // nor its first note where its walk from the section before leads into it, the note the walk was aimed at
+            var walkedInto = events[targetTrack].EventTimeline.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0;
+            bool Doubles(double position) => Span.Within(position, from, to) && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
+                                             && phrases.Any(p => Span.Within(position, p.Start, p.End));
+            // the source's notes in the section alone, so that an imitation's first bar rests, as a canon's answer enters a
+            // bar after its leader, rather than playing the section before's last bar; in unison the source's alteration as
+            // it is, a chromatic riff's passing note too; a harmony a step away on the scale, off a third its chord leaves
+            // out, but a twin's, which keeps its step all the way
+            var doubled = events[sourceTrack].EventTimeline
+                .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
+                .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
+                    .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
+                    .With(CompositionStateKinds.Doubled, (int)source + 1)
+                    .With(CompositionStateKinds.SoundsAs, doubling.InTimbre ? (int)TrackRole.Melody + 1 : 0)
+                    .With(CompositionStateKinds.LineRaise, isTwin ? twinRaise : unison.IsSet ? x.Value.GetStateValue(CompositionStateKinds.LineRaise) : 0)
+                    .With(CompositionStateKinds.Instrument, unison).ToTimelineItem(x.Position + delay))
+                .Select(x => doubling.Block ? x.Value.With(CompositionStateKinds.LineVoices, Math.Max(x.Value.GetStateValue(CompositionStateKinds.LineVoices), BlockVoices)).ToTimelineItem(x.Position) : x);
+            if (bars > 0)
+                doubled = Answering(doubled, events[sourceTrack], events[targetTrack], song.CommonStateTimelineMap);
+            var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
+            {
+                [targetTrack] = notes => EventTimeline.Create(
+                    notes.Duration,
+                    notes.Where(x => !Doubles(x.Position)).Concat(doubled).OrderBy(x => x.Position)
+                )
+            };
+            // the riff up with its twin, as they play
+            if (isTwin && twinRaise > 0)
+                edits[sourceTrack] = notes => EventTimeline.Create(notes.Duration,
+                    notes.Select(x => Doubles(x.Position) ? x.Value.With(CompositionStateKinds.LineRaise, twinRaise).ToTimelineItem(x.Position) : x));
+            song = song.MapTrackEvents(edits);
         }
 
         // and the bass under a driven riff, as a band's plays under its guitars: in a section it plays in, every phrase the
@@ -321,7 +349,7 @@ internal static class LineDoubling
         // start alone, in a section it sits out whole, left to the guitars, a phrase its texture leaves it out of, as the
         // riff opening a section alone, and a section the twin leads, a lead line the bass plays its own under
         if (trackOf.TryGetValue(TrackRole.Riff, out var riffTrack) && trackOf.TryGetValue(TrackRole.Bass, out var bassTrack))
-            foreach (var (span, index) in plays.Where(x => x.Index > 0 && drivenRiff(x.Index) && !twinLeads(x.Index)))
+            foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)).Where(x => x.Index > 0 && drivenRiff(x.Index) && !twinLeads(x.Index)))
             {
                 var events = song.TrackTimelineMap;
                 TimelineItem<StateMap>[] In(int track, double start, double end) => [..events[track].EventTimeline.Where(x => x.IsWithin(start, end))];
@@ -346,14 +374,37 @@ internal static class LineDoubling
                     });
             }
 
-        // and a line in octaves by its own part, each part and section from a sequence of its own, by the part, apart from
-        // the pairs'
+        return song;
+    }
+
+    /// <summary>
+    ///     The song with a line in octaves by its own part now and then, each part and section from a sequence of its own, by
+    ///     the part, apart from the pairs', but a part that doubles or is doubled in the appearance (<see cref="Plan" />).
+    /// </summary>
+    /// <param name="streams">A part's sequence for a section, by the part's place and the section's.</param>
+    /// <param name="sound">The song's sound facet, which the octaves lean by.</param>
+    /// <param name="energies">Every appearance's energy, by its place, which the octaves lean by too.</param>
+    /// <param name="genre">The genre whose chance of the octaves a section draws (<see cref="GenreChoices.Doubling" />).</param>
+    public static TrackEventStateTimelineMap<StateMap> Octaves(
+        TrackEventStateTimelineMap<StateMap> song,
+        ImmutableArray<DoubledLine> plan,
+        IReadOnlyDictionary<int, TrackRole> roles,
+        SongMap map,
+        double sound,
+        IReadOnlyList<double> energies,
+        Func<int, int, IGenerationContext> streams,
+        Genre genre
+    )
+    {
+        var trackOf = roles.TrackOf();
+        var doubling = plan.SelectMany(x => new[] { (Track: trackOf[x.Source], x.Index), (Track: trackOf[x.Target], x.Index) }).ToHashSet();
+        var traced = new HashSet<(int Track, int Index)>();
         foreach (var (role, place) in OctaveRoles.Select(x => (x, OctavePlaces + (int)x)))
         {
             if (!trackOf.TryGetValue(role, out var track))
                 continue;
 
-            foreach (var (span, index) in plays)
+            foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)))
             {
                 var context = streams(place, index);
                 var inOctaves = context.TestProbability(SectionEnergy.Tilt(energies[index], OctaveCoupling).Chance(OctaveChance.At(sound, genre.Chance(GenreChoices.Doubling, "octaves")), 1));
@@ -361,7 +412,7 @@ internal static class LineDoubling
                 if (doubling.Contains((track, index)) || !Plays())
                     continue;
 
-                if (Traces(TracePoints.Octave, track, index))
+                if (traced.Add((track, index)))
                     StateTrace.RecordSection(TracePoints.Octave, track, span.SectionId, $"{role} {inOctaves} {energies[index]:F2}", (index, role, energies[index], inOctaves));
                 if (!inOctaves)
                     continue;
@@ -411,4 +462,19 @@ internal static class LineDoubling
                 yield return note.Value.With(StateKinds.ScaleStep, note.Value.GetStateValue(StateKinds.ScaleStep) + moves[0]).ToTimelineItem(note.Position);
         }
     }
+}
+
+/// <summary>
+///     A doubling a section draws (<see cref="LineDoubling.Plan" />): a pair of <see cref="LineDoubling.Pairs" />, by its
+///     place, in a stretch the song plays as a section, by the appearance's place and its span, the scale steps the copy plays
+///     its source's notes apart, where the doubling part plays it, from its first note to the end of its last's phrase, whether
+///     it plays in the melody's sound and in a block, and the instrument a unison copy plays on, unset for any other.
+/// </summary>
+internal readonly record struct DoubledLine(int Pair, int Index, SectionSpan Span, int Step, double From, double To, bool InTimbre, bool Block, LayerValue<PartInstrument> Unison)
+{
+    /// <summary>The part whose line is doubled.</summary>
+    public TrackRole Source => LineDoubling.Pairs[Pair].Source;
+
+    /// <summary>The part that doubles it.</summary>
+    public TrackRole Target => LineDoubling.Pairs[Pair].Target;
 }
