@@ -95,7 +95,8 @@ internal static class Ghosts
                                 // on the drum's head, never a cross-stick's click
                                 Pitches = [DrumGroups.GetDrum(track).Sounds[0].Code],
                                 Duration = Math.Min(loudest.Value.Duration, Length),
-                                State = loudest.Value.State.With(CompositionStateKinds.BeatRank, weakest)
+                                // as soft as a ghost is, its accent none
+                                State = BeatAccent.Outright(loudest.Value.State.With(CompositionStateKinds.BeatRank, weakest))
                             }).WithVelocity(Render.ScaleLoudness(loudest.Value.Velocity, Loudness)).ToTimelineItem(at));
                     }
                 }

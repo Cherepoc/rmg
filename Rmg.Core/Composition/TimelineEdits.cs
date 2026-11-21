@@ -120,14 +120,17 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         hits.Add(stateMap.ToTimelineItem(position));
     }
 
-    /// <summary>A note of a track played again in place of itself, as loud as given, its beat's accent none, its sound and the rest as they are.</summary>
+    /// <summary>
+    ///     A note of a track played again in place of itself, at the velocity given under its beat's accent, which it keeps
+    ///     and the Realizer adds (<see cref="BeatAccent.Of" />), its sound and the rest as they are.
+    /// </summary>
     public void Replay(int track, TimelineItem<StateMap> note, double velocity)
     {
         Clear(track, note.Position, note.Position + Epsilon);
         if (!_hits.TryGetValue(track, out var hits))
             _hits[track] = hits = [];
         hits.RemoveAll(x => Math.Abs(x.Position - note.Position) < Epsilon);
-        hits.Add(BeatAccent.Outright(note.Value.With(StateKinds.Velocity, velocity)).ToTimelineItem(note.Position));
+        hits.Add(note.Value.With(StateKinds.Velocity, velocity).ToTimelineItem(note.Position));
     }
 
     public TrackEventStateTimelineMap<StateMap> ApplyTo(TrackEventStateTimelineMap<StateMap> song)

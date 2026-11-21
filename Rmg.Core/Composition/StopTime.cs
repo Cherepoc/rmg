@@ -269,7 +269,8 @@ internal static class StopTime
             // there, or its last before, struck, of the chord there, never one the chord changed since, and where it sounds none,
             // its first within a hit's length after, before the next hit, of the same chord and not one it plays on through
             // (Fills), so that a part whose note starts before the beat or just after it strikes it with the band, a late
-            // entry left out; as loud as the song is there
+            // entry left out; as loud as the song is there, at the accent its own rhythm gives the hit's place, as the drums'
+            // own notes there play theirs (BeatAccent.RestrikeAt)
             TimelineItem<RealizedNote>? NoteAt(double at, double next, double barStart)
             {
                 var change = chordChanges.LastOrDefault(c => c <= at + 1e-6);
@@ -291,8 +292,9 @@ internal static class StopTime
                 .Select(x => (x.At, x.Next, Note: NoteAt(x.At, x.Next, x.BarStart)))
                 .Where(x => x.Note is not null)
                 // let go of by the next hit, or the bar's end, as the band lets go together, never over the next bar's chord
-                .Select(x => (x.Note!.Value.Value with { Duration = Math.Min(Math.Min(x.Note.Value.Value.Duration, Hit), x.Next - x.At) })
-                    .WithVelocity(x.Note.Value.Value.Velocity + Loudness(x.At) - Loudness(x.Note.Value.Position)).ToTimelineItem(x.At)).ToArray();
+                .Select(x => (Note: BeatAccent.RestrikeAt(x.Note!.Value.Value, song.Form.Map.PlaceOf(x.At).Meter, song.Form.Map.PlaceOf(x.At).Beat), x.At, x.Next, From: x.Note.Value.Position))
+                .Select(x => (x.Note with { Duration = Math.Min(Math.Min(x.Note.Duration, Hit), x.Next - x.At) })
+                    .WithVelocity(x.Note.Velocity + Loudness(x.At) - Loudness(x.From)).ToTimelineItem(x.At)).ToArray();
             // a note held into a struck phrase, stop time's, a bar of hits or a drum solo's, ending at its first hit
             double? HeldInto(TimelineItem<RealizedNote> note) => role == TrackRole.Drum ? null : phrases
                 .Where(b => note.Position < b.Start - 1e-9 && note.Position + note.Value.Duration > b.Start + 1e-6 && Place(b.Start, track).In && !Fills(b.Start))

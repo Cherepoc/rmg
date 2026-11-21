@@ -73,31 +73,35 @@ internal static class BeatAccent
     /// <summary>A note's velocity with its beat accent, as the Realizer plays it, for a stage that reads how loud a note is before then.</summary>
     public static double VelocityOf(StateMap state) => state.GetStateValue(StateKinds.Velocity) + Of(state);
 
-    /// <summary>A note struck at another beat: its rank there, counted against the top rank given, its accent's scale its own.</summary>
-    public static StateMap Restrike(StateMap note, int rank, int maxRank)
-    {
-        return note.With(CompositionStateKinds.BeatRank, rank)
-            .With(CompositionStateKinds.AccentTop, new LayerValue<int>(StateDepths.Note, maxRank));
-    }
+    /// <summary>
+    ///     A note struck at another beat at a rank its line gives it, such as a walk's or a lead-in's weakest beat: its rank
+    ///     there, counted against the top rank given, its accent's scale its own, and its rhythm's period and phase taken off,
+    ///     as its rank is its line's, which it keeps wherever it is struck again (<see cref="RestrikeAt(StateMap, Meter, double)" />).
+    /// </summary>
+    public static StateMap Restrike(StateMap note, int rank, int maxRank) =>
+        Ranked(note, rank, maxRank).Except([CompositionStateKinds.AccentPeriod, CompositionStateKinds.AccentPhase]);
+
+    private static StateMap Ranked(StateMap note, int rank, int maxRank) =>
+        note.With(CompositionStateKinds.BeatRank, rank).With(CompositionStateKinds.AccentTop, new LayerValue<int>(StateDepths.Note, maxRank));
 
     /// <summary>
     ///     A note struck again at a place in its bar, at the rank its own rhythm gives the place: the rank of the rhythm's
     ///     slot there, its cycles of its period and phase in the meter as they were drawn from, and the weakest where none
     ///     is, so that a strike and a note of the rhythm at the same place play alike, a rhythm of one rank's every one alike;
-    ///     one with no accent at its own rank.
+    ///     one with no accent, or ranked by its line rather than a rhythm (<see cref="Restrike" />), at its own rank.
     /// </summary>
     public static StateMap RestrikeAt(StateMap source, Meter meter, double inBar)
     {
-        if (!source.GetStateValue(CompositionStateKinds.AccentScale).IsSet)
-            return source;
         var (period, phase) = (source.GetStateValue(CompositionStateKinds.AccentPeriod), source.GetStateValue(CompositionStateKinds.AccentPhase));
+        if (!source.GetStateValue(CompositionStateKinds.AccentScale).IsSet || !period.IsSet && !phase.IsSet)
+            return source;
         if (!period.IsSet || !phase.IsSet)
-            throw new InvalidOperationException("A note's accent has a scale but no rhythm to rank a place by.");
+            throw new InvalidOperationException("A note's rhythm has a period or a phase without the other.");
         var top = TopOf(source);
         var slots = Slots.GetOrAdd((meter, period.Value, phase.Value, top), x =>
             [..DyadicRankTimeline.GenerateSlots(x.Meter.BarDuration, x.Meter.GetCycles(x.Period, x.Phase), x.Top)]);
         var slot = slots.FirstOrDefault(x => Math.Abs(x.Position - inBar) < 1e-6, new DyadicRankSlot(inBar, top, 0, 0));
-        return Restrike(source, slot.Rank, top);
+        return Ranked(source, slot.Rank, top);
     }
 
     // every rhythm's slots in its bar once, as a song's notes are struck again on few rhythms, from every thread making a song
@@ -105,7 +109,7 @@ internal static class BeatAccent
 
     /// <summary>A note struck again as its rhythm's strongest beat, rank 0, as a figure's strong beat or an ending's downbeat is; one with no accent ranked 0 too.</summary>
     public static StateMap RestrikeStrongest(StateMap source) =>
-        source.GetStateValue(CompositionStateKinds.AccentScale).IsSet ? Restrike(source, 0, TopOf(source)) : source.With(CompositionStateKinds.BeatRank, 0);
+        source.GetStateValue(CompositionStateKinds.AccentScale).IsSet ? Ranked(source, 0, TopOf(source)) : source.With(CompositionStateKinds.BeatRank, 0);
 
     private static int TopOf(StateMap note) =>
         note.GetStateValue(CompositionStateKinds.AccentTop) is { IsSet: true } top
@@ -116,10 +120,26 @@ internal static class BeatAccent
     public static StateMap Outright(StateMap note) => note.Except([CompositionStateKinds.AccentScale, CompositionStateKinds.AccentTop, CompositionStateKinds.AccentPeriod, CompositionStateKinds.AccentPhase]);
 
     /// <summary>
-    ///     A note's state as it is realized: its velocity the whole sum, its accent added, and the accent's state taken off,
-    ///     so that its velocity is its state's (<see cref="Songs.RealizedNote" />) and nothing after counts the accent again.
+    ///     A note's state as it is realized: its velocity the whole sum, its accent added, so that its velocity is its
+    ///     state's (<see cref="Songs.RealizedNote" />); the accent's state kept, which a stage after the notes reads only to
+    ///     move the accent as it strikes the note elsewhere (<see cref="RestrikeAt(Songs.RealizedNote, Meter, double)" />),
+    ///     never to add it again (<see cref="VelocityOf" /> is for the state before the notes).
     /// </summary>
-    public static StateMap Realized(StateMap state, double velocity) => Outright(state.With(StateKinds.Velocity, velocity));
+    public static StateMap Realized(StateMap state, double velocity) => state.With(StateKinds.Velocity, velocity);
+
+    /// <summary>
+    ///     A realized note struck again at a place in its bar, as <see cref="RestrikeAt(StateMap, Meter, double)" /> ranks it:
+    ///     its velocity moved by its accent there less its accent where it was.
+    /// </summary>
+    public static Songs.RealizedNote RestrikeAt(Songs.RealizedNote note, Meter meter, double inBar)
+    {
+        var state = RestrikeAt(note.State, meter, inBar);
+        return (note with { State = state }).WithVelocity(note.Velocity + Of(state) - Of(note.State));
+    }
+
+    /// <summary>The accent a note's rhythm gives its strongest beat, at the note's scale; none for a note with no accent.</summary>
+    public static double StrongestOf(StateMap state) =>
+        state.GetStateValue(CompositionStateKinds.AccentScale) is { IsSet: true } scale ? scale.Value * GetAccent(0, TopOf(state)) : 0;
 
     /// <summary>
     ///     A note's variation around its beat's accent, as far as the spread has it, times the dynamics: its velocity at the

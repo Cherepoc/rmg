@@ -516,11 +516,7 @@ internal static class DrumSolos
                 // not the groove's
                 foreach (var track in (feetPattern == SoloFeet.Groove ? feetTracks : []).Concat(keepers.SelectMany(x => x.Tracks)))
                 foreach (var note in song.TrackTimelineMap[track].EventTimeline.Where(IsIn))
-                {
-                    var dynamics = song.CommonStateTimelineMap.GetEffectiveStateMapAt(note.Position)
-                        .MergeWith(song.TrackTimelineMap[track].StateTimelineMap.GetEffectiveStateMapAt(note.Position)).GetStateValue(CompositionStateKinds.NoteDynamics);
-                    edits.Replay(track, note, BeatAccent.VelocityOf(note.Value) - VelocityLayers.Note * dynamics * BeatAccent.StrongestAccent + Heard(TimeLoudness) - Under(track, note.Position));
-                }
+                    edits.Replay(track, note, note.Value.GetStateValue(StateKinds.Velocity) - BeatAccent.StrongestOf(note.Value) + Heard(TimeLoudness) - Under(track, note.Position));
                 if (feetPattern != SoloFeet.Groove && feetTracks.Count > 0)
                 {
                     var (footTrack, footSound) = feetPattern == SoloFeet.HatFoot

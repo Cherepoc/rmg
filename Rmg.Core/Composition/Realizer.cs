@@ -132,7 +132,8 @@ internal static class Realizer
     ///     an inner line's step, their chord held with its root voice fallen, in the shape their bar plays it in. Only where
     ///     the track plays on within a bar of the change, and for the chords where their next note is of the chord changed
     ///     to or the change a step of their line: a part that stops, for a rest or a section it sits out, only stops. Again
-    ///     until no note sounds across a change, as a struck note may sound across the next.
+    ///     until no note sounds across a change, as a struck note may sound across the next. A note struck again plays the
+    ///     accent its own rhythm gives the change's place (<see cref="BeatAccent.RestrikeAt(StateMap, Meter, double)" />).
     /// </summary>
     private static EventTimeline<RealizedNote> RealizeStruck(
         PitchInstrumentTrack track,
@@ -152,6 +153,9 @@ internal static class Realizer
 
             var events = raw.EventTimeline;
             var struck = new List<TimelineItem<StateMap>>();
+            // struck at the change at the accent its own rhythm gives the place (BeatAccent.RestrikeAt)
+            TimelineItem<StateMap> At(StateMap note, double change) =>
+                BeatAccent.RestrikeAt(note, placeOf(change).Meter, placeOf(change).Beat).ToTimelineItem(change);
             foreach (var (index, change) in crossings)
             {
                 // where the track plays on within a bar, as it played, not another part's line, a solo's or a riff it doubles,
@@ -169,10 +173,10 @@ internal static class Realizer
                     var moved = (RootAt(change) - RootAt(events[index].Position)).Mod(Scales.StepCount);
                     moved -= moved > Scales.StepCount / 2 ? Scales.StepCount : 0;
                     var octave = (int)Math.Round((note.GetStateValue(StateKinds.ScaleStep) - moved) / (double)Scales.StepCount);
-                    struck.Add(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0).ToTimelineItem(change));
+                    struck.Add(At(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0), change));
                 }
                 else if (next.Position < change + UntilChange(changes, change) - 1e-9)
-                    struck.Add(AsNext(note, next.Value).ToTimelineItem(change));
+                    struck.Add(At(AsNext(note, next.Value), change));
                 // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone, each
                 // step sounding, cut by the next and struck again there, in the shape its bar plays the held chord in: its next
                 // note's, where that comes in the bar before the line ends, or its own, where it is the bar's
@@ -182,9 +186,9 @@ internal static class Realizer
                     bool InBar(double position) => position > change - place.Beat - 1e-9 && position < change - place.Beat + place.Meter.BarDuration - 1e-9;
                     var ends = changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerLine) == 0, double.MaxValue);
                     if (InBar(next.Position) && next.Position < ends - 1e-9)
-                        struck.Add(AsNext(note, next.Value).ToTimelineItem(change));
+                        struck.Add(At(AsNext(note, next.Value), change));
                     else if (InBar(events[index].Position))
-                        struck.Add(note.ToTimelineItem(change));
+                        struck.Add(At(note, change));
                 }
             }
 

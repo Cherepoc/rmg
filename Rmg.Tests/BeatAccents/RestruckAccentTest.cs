@@ -109,6 +109,94 @@ public sealed class RestruckAccentTest
     }
 
     /// <summary>
+    ///     A mutating groove's hit moved or struck again elsewhere in its bar (<see cref="Mutations" />), a shift's, a double's,
+    ///     a ratchet's, a swap's or a trade's, takes the drawn velocity and the accent's scale of one of the bar's own notes
+    ///     and plays the accent the drum's own rhythm plays at its new place.
+    /// </summary>
+    [Test]
+    public async Task AMutatedHit_PlaysTheAccentItsOwnRhythmPlaysAtItsNewPlace()
+    {
+        var overrides = new SongOverrides(Genre: GenrePresets.Genre("idm"));
+        var results = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+        {
+            var song = TestCorpus.Get(seed, overrides);
+            var mutated = song.Trace.Where(x => x.Point == TracePoints.Mutations && ((ValueTuple<int, int>)x.Value!).Item2 > 0).Select(x => x.Section)
+                .Except(song.Trace.Where(t => t.Point == TracePoints.DrumSolo).Select(t => t.Section)).ToHashSet();
+            if (mutated.Count == 0)
+                return (0, 0, []);
+            var drums = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Drum && song.Song.TrackEventStateTimelineMap.TrackTimelineMap.ContainsKey(x.Key)).Select(x => x.Key);
+            return Restruck(song, TestCorpus.Skipping(seed, overrides, "Mutations"), drums.ToDictionary(x => x, _ => (IReadOnlySet<int>)mutated));
+        });
+
+        Console.WriteLine($"{results.Sum(x => x.Struck)} hits moved or struck again in {results.Count(x => x.Struck > 0)} of 64 songs, {results.Sum(x => x.Compared)} at a place the drum's own rhythm plays");
+        await Assert.That(results.Sum(x => x.Compared)).IsGreaterThan(50);
+        await Assert.That(results.SelectMany(x => x.Wrong).Take(5).ToArray()).IsEmpty();
+    }
+
+    /// <summary>
+    ///     A pitched part's hit in stop time or in a bar of ensemble hits (<see cref="StopTime" />), struck where the part's own
+    ///     notes do not start, as the note it sounds there or enters with just after, plays the accent its own rhythm plays at
+    ///     the hit's place, as the drums' own notes there play theirs: the accent's share of the rank the part's own notes of
+    ///     the same rhythm play at the same place of a bar in the section, as the song made without the stops decided them.
+    /// </summary>
+    [Test]
+    public async Task AHit_PlaysTheAccentItsOwnRhythmPlaysAtTheHit()
+    {
+        // Funk's songs, which strike most where their parts' own notes do not start, Blues', Rock's, Soul's and Jazz Funk's
+        // a few each in 64 songs
+        var overrides = new SongOverrides(Genre: GenrePresets.Genre("funk"));
+        var results = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+        {
+            var song = TestCorpus.Get(seed, overrides);
+            // the struck bars: stop time's phrase but its last bar, where the band leads back in, and a bar of ensemble hits
+            (double From, double To, SectionSpan Span)[] struckBars =
+            [
+                ..song.Map.Sections.SelectMany(span => song.Trace.Where(x => x.Point is TracePoints.StopTime or TracePoints.EnsembleHits && x.Section == span.SectionId)
+                    .SelectMany(x => ((ImmutableArray<double>)x.Value!).Select(at => x.Point == TracePoints.StopTime
+                        ? (From: at, To: Math.Min(span.End, at + span.Meter.PhraseDuration) - span.Meter.BarDuration, Span: span)
+                        : (From: at, To: at + span.Meter.BarDuration, Span: span))))
+            ];
+            var (hits, compared, wrong) = (0, 0, new List<string>());
+            if (struckBars.Length == 0)
+                return (hits, compared, wrong);
+            var own = TestCorpus.Skipping(seed, overrides, "Stop time");
+            foreach (var (track, notes) in song.Song.Notes!.Where(x => !song.IsDrum(x.Key) && !song.Song.TrackDefinitions[x.Key].Role.Sings()))
+            {
+                var owned = Events(own, track);
+                foreach (var (from, to, span) in struckBars)
+                foreach (var note in notes.Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9 && owned.All(o => Math.Abs(o.Position - x.Position) > 1e-9)))
+                {
+                    var state = note.Value.State;
+                    var scale = state.GetStateValue(CompositionStateKinds.AccentScale);
+                    if (!scale.IsSet)
+                        continue;
+                    hits++;
+                    var place = (note.Position - span.Start) % span.Meter.BarDuration;
+                    var (top, period, phase) = (state.GetStateValue(CompositionStateKinds.AccentTop), state.GetStateValue(CompositionStateKinds.AccentPeriod), state.GetStateValue(CompositionStateKinds.AccentPhase));
+                    var alike = owned.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && OfItsRhythm(x.Value)
+                                                 && Math.Abs((x.Position - span.Start) % span.Meter.BarDuration - place) < 1e-9
+                                                 && x.Value.GetStateValue(CompositionStateKinds.AccentTop) == top
+                                                 && x.Value.GetStateValue(CompositionStateKinds.AccentPeriod) == period
+                                                 && x.Value.GetStateValue(CompositionStateKinds.AccentPhase) == phase)
+                        .Select(x => BeatAccent.GetAccent(x.Value.GetStateValue(CompositionStateKinds.BeatRank), top.Value)).Distinct().ToArray();
+                    if (alike.Length == 0)
+                        continue;
+                    compared++;
+                    var share = BeatAccent.GetAccent(state.GetStateValue(CompositionStateKinds.BeatRank), top.Value);
+                    if (alike.All(x => Math.Abs(x - share) > 1e-12))
+                        wrong.Add($"seed {seed} track {track} at {note.Position}: accent's share {share}, its own rhythm's there {string.Join(", ", alike)}");
+                }
+            }
+
+            return (hits, compared, wrong);
+        });
+
+        Console.WriteLine($"{results.Sum(x => x.hits)} hits struck where the part's own notes do not start in {results.Count(x => x.hits > 0)} of 128 songs, {results.Sum(x => x.compared)} at a place its own rhythm plays");
+        await Assert.That(results.Sum(x => x.compared)).IsGreaterThan(50);
+        await Assert.That(results.SelectMany(x => x.wrong).Take(5).ToArray()).IsEmpty();
+    }
+
+    /// <summary>
     ///     The notes a stage struck again in the sections given, by their tracks, where the song made without it plays none:
     ///     each the drawn velocity and the accent's scale of one of its bar's own notes, and, where the part's own notes of the
     ///     same rhythm play at the same place of a bar in the section, the accent's share of the rank they play there; how
@@ -137,7 +225,7 @@ public sealed class RestruckAccentTest
                 // the part's own notes of the same rhythm at the same place of a bar in the section
                 var place = (note.Position - bar) % span.Meter.BarDuration;
                 var (top, period, phase) = (note.Value.GetStateValue(CompositionStateKinds.AccentTop), note.Value.GetStateValue(CompositionStateKinds.AccentPeriod), note.Value.GetStateValue(CompositionStateKinds.AccentPhase));
-                var alike = owned.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9
+                var alike = owned.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && OfItsRhythm(x.Value)
                                              && Math.Abs((x.Position - span.Start) % span.Meter.BarDuration - place) < 1e-9
                                              && x.Value.GetStateValue(CompositionStateKinds.AccentTop) == top && x.Value.GetStateValue(CompositionStateKinds.AccentPeriod) == period
                                              && x.Value.GetStateValue(CompositionStateKinds.AccentPhase) == phase)
@@ -172,6 +260,10 @@ public sealed class RestruckAccentTest
             ? null
             : $"velocity {velocity}, its sources' {string.Join(", ", sources.Select(x => x.GetStateValue(StateKinds.Velocity)))}";
     }
+
+    /// <summary>Whether a part's own note plays its rhythm's rank, not a lead-in's or a walk's, which play the weakest beat wherever they are.</summary>
+    private static bool OfItsRhythm(StateMap note) =>
+        note.GetStateValue(CompositionStateKinds.LinePickup) == 0 && note.GetStateValue(CompositionStateKinds.Walk) == 0;
 
     private static EventTimeline<StateMap> Events(CorpusSong song, int track) => song.Song.TrackEventStateTimelineMap.TrackTimelineMap[track].EventTimeline;
 

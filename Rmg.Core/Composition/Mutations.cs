@@ -227,6 +227,8 @@ internal static class Mutations
             || mutation.Kind == MutationKind.Trade && mutation.At + 1 > length + 1e-9)
             return;
         bool In(double position, double from, double width) => Span.Within(position, start + from, start + from + width);
+        // a hit struck at another place, at the accent its own rhythm gives the place (BeatAccent.RestrikeAt)
+        TimelineItem<StateMap> At(StateMap note, double position) => BeatAccent.RestrikeAt(note, meter, position - start).ToTimelineItem(position);
         var notes = played[mutation.Track];
         var at = notes.FindIndex(x => Math.Abs(x.Position - (start + mutation.At)) < 1e-9);
         switch (mutation.Kind)
@@ -238,14 +240,14 @@ internal static class Mutations
             {
                 var moved = start + mutation.At + mutation.By;
                 if (Span.Within(moved, start, start + length) && notes.All(x => Math.Abs(x.Position - moved) > 1e-9))
-                    notes[at] = notes[at].Value.ToTimelineItem(moved);
+                    notes[at] = At(notes[at].Value, moved);
                 break;
             }
             case MutationKind.Double when at >= 0:
             {
                 var again = start + mutation.At + mutation.By;
                 if (Span.Within(again, start, start + length) && notes.All(x => Math.Abs(x.Position - again) > 1e-9))
-                    notes.Add(notes[at].Value.ToTimelineItem(again));
+                    notes.Add(At(notes[at].Value, again));
                 break;
             }
             case MutationKind.Ratchet when at >= 0:
@@ -256,7 +258,7 @@ internal static class Mutations
                 {
                     var again = start + mutation.At + hit * Sixteenth / 2;
                     if (again < start + length - 1e-9 && notes.All(x => Math.Abs(x.Position - again) > 1e-9))
-                        notes.Add(notes[at].Value.With(CompositionStateKinds.EvenFrom, from).With(CompositionStateKinds.EvenTo, to).ToTimelineItem(again));
+                        notes.Add(At(notes[at].Value.With(CompositionStateKinds.EvenFrom, from).With(CompositionStateKinds.EvenTo, to), again));
                 }
 
                 break;
@@ -266,8 +268,8 @@ internal static class Mutations
                 {
                     var hits = played[drum];
                     var (a, b) = (mutation.At, mutation.By);
-                    played[drum] = hits.Select(x => In(x.Position, a, 2 * Sixteenth) ? x.Value.ToTimelineItem(x.Position - a + b)
-                        : In(x.Position, b, 2 * Sixteenth) ? x.Value.ToTimelineItem(x.Position - b + a) : x).ToList();
+                    played[drum] = hits.Select(x => In(x.Position, a, 2 * Sixteenth) ? At(x.Value, x.Position - a + b)
+                        : In(x.Position, b, 2 * Sixteenth) ? At(x.Value, x.Position - b + a) : x).ToList();
                 }
 
                 break;
@@ -283,8 +285,8 @@ internal static class Mutations
                 if (kickHits.Length == 0 || snareHits.Length == 0)
                     break;
                 var (kickNote, snareNote) = (kickHits[0].Value, snareHits[0].Value);
-                played[kick] = [..played[kick].Except(kickHits), ..snareHits.Select(x => kickNote.ToTimelineItem(x.Position))];
-                played[snare] = [..played[snare].Except(snareHits), ..kickHits.Select(x => snareNote.ToTimelineItem(x.Position))];
+                played[kick] = [..played[kick].Except(kickHits), ..snareHits.Select(x => At(kickNote, x.Position))];
+                played[snare] = [..played[snare].Except(snareHits), ..kickHits.Select(x => At(snareNote, x.Position))];
                 break;
             }
         }
