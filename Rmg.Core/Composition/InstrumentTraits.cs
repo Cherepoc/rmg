@@ -165,4 +165,60 @@ public static class InstrumentTraits
 
     /// <summary>Whether an instrument is a clean one that dies away, which a held note or a broken chord lets ring.</summary>
     public static bool Rings(int program) => Has(program, InstrumentTrait.Decays) && !Has(program, InstrumentTrait.Driven);
+
+    /// <summary>A family's loudness, by its first program (<see cref="LoudnessOf" />).</summary>
+    private static readonly (int First, double Loudness)[] FamilyLoudness =
+    [
+        // the pianos, the bells, the organs and the guitars in the middle; the basses, the solo strings and their ensembles,
+        // the reeds and the world's instruments too; the brass and the synth leads loud; the pipes, the pads and the synth
+        // effects soft
+        (0, 0), (8, -0.5), (16, 0), (24, 0), (32, 0), (40, 0), (48, 0), (56, 0.5),
+        (64, 0), (72, -0.5), (80, 1), (88, -0.5), (96, -0.5), (104, 0), (112, 0), (120, 0)
+    ];
+
+    /// <summary>An instrument's loudness where it is not its family's.</summary>
+    private static readonly Dictionary<int, double> OwnLoudness = new()
+    {
+        // the electric pianos, softer than the piano
+        [4] = -0.5,
+        [5] = -0.5,
+        // the rock organ, driven
+        [18] = 0.5,
+        // the acoustic guitars, the softest of the guitarist's, and the driven ones the loudest, the harmonics a soft chime
+        [24] = -1,
+        [25] = -1,
+        [29] = 1,
+        [30] = 1,
+        [31] = -0.5,
+        // the tremolo strings, the bowed climax, the plucked strings and the harp softer, the timpani loud
+        [44] = 1,
+        [45] = -0.5,
+        [46] = -0.5,
+        [47] = 0.5,
+        // the voices soft but the orchestra hit, a sample struck
+        [52] = -0.5,
+        [53] = -0.5,
+        [54] = -0.5,
+        [55] = 1,
+        // the muted trumpet soft and the brass section full
+        [59] = -0.5,
+        [61] = 1,
+        // the calliope, the chiff and the voice lead softer than a square's or a saw's
+        [82] = 0.5,
+        [83] = 0.5,
+        [85] = 0.5
+    };
+
+    private static readonly ImmutableArray<double> LoudnessTable =
+        [..Enumerable.Range(0, 128).Select(program => OwnLoudness.TryGetValue(program, out var own) ? own : FamilyLoudness.Last(x => x.First <= program).Loudness)];
+
+    /// <summary>
+    ///     How loud an instrument sounds against the others a part may take, from -1 to 1, as a drum's loudness is
+    ///     (<see cref="PercussionInstrumentDefinition.Loudness" />): an acoustic guitar -1, a clean one 0 and a driven one 1;
+    ///     the string ensembles 0 and the tremolo strings 1; an electric piano -0.5, a piano 0 and a saw lead 1. By its
+    ///     General MIDI program.
+    /// </summary>
+    public static double LoudnessOf(int program) => program is >= 0 and < 128
+        ? LoudnessTable[program]
+        : throw new ArgumentOutOfRangeException(nameof(program), program, "No General MIDI program.");
 }
