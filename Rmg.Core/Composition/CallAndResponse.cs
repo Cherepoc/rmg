@@ -31,7 +31,6 @@ internal static class CallAndResponse
         // in a stretch, as the doubling planned it, no answer of its own there
         int[] answerers = [..new[] { TrackRole.Riff, TrackRole.CounterMelody }.Where(song.Playing.Values.Contains).Select(x => song.Track(x).Key)];
         var doubles = draft.Doublings.Select(x => (Track: song.Track(x.Target).Key, x.Span)).ToHashSet();
-        static bool IsOwn(TimelineItem<StateMap> note) => note.Value.GetStateValue(CompositionStateKinds.Doubled) == 0;
         // its line, a walk into the next section none
         bool Plays(int track, double from, double to) =>
             draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
@@ -50,35 +49,22 @@ internal static class CallAndResponse
         if (halves.Length == 0)
             return draft;
 
-        // a part's notes left out where it rests, and its doubles' with them, the parts doubling it note for note
+        // a part's notes left out where it rests, a part doubling it resting with it as its copy is made after
+        // (SongStages.DoubledLines)
         var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
-        void Edit(int track, Func<EventTimeline<StateMap>, EventTimeline<StateMap>> edit) =>
-            edits[track] = edits.TryGetValue(track, out var before) ? notes => edit(before(notes)) : edit;
-        void Rest(TrackRole role, Func<double, bool> rests, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>? own = null)
-        {
-            Edit(song.Track(role).Key, own ?? (notes => EventTimeline.Create(notes.Duration, notes.Where(x => !IsOwn(x) || !rests(x.Position)))));
-            // a part doubling it resting with it, but its copy of a walk the part keeps, as the melody keeps its walk
-            foreach (var target in LineDoubling.Pairs.Where(x => x.Source == role && song.Playing.Values.Contains(x.Target)).Select(x => song.Track(x.Target).Key))
-                Edit(target, notes => EventTimeline.Create(notes.Duration, notes.Where(x => IsOwn(x) || !rests(x.Position)
-                                                                                           || own is not null && x.Value.GetStateValue(CompositionStateKinds.Walk) != 0)));
-        }
-
-        // the melody's first half, its last note held to the half, and its walk into the next section; a part doubling it
-        // holding its copy of that note as long
+        // the melody's first half, its last note held to the half, and its walk into the next section
         var melody = draft.Timeline.TrackTimelineMap[melodyTrack].EventTimeline;
-        var held = melody.Where(x => IsOwn(x) && halves.FirstOrDefault(h => x.IsWithin(h.Start, h.Half)) is { End: > 0 } phrase
+        var held = melody.Where(x => halves.FirstOrDefault(h => x.IsWithin(h.Start, h.Half)) is { End: > 0 } phrase
                                      && !melody.Any(n => n.Position > x.Position + 1e-9 && n.IsWithin(phrase.Start, phrase.Half)))
             .ToDictionary(x => Math.Round(x.Position, 6), x => halves.First(h => x.IsWithin(h.Start, h.Half)).Half - x.Position);
         TimelineItem<StateMap> Held(TimelineItem<StateMap> note) =>
             held.TryGetValue(Math.Round(note.Position, 6), out var length) ? note.Value.With(StateKinds.HeldDuration, length).ToTimelineItem(note.Position) : note;
-        Rest(TrackRole.Melody, at => halves.Any(h => Span.Within(at, h.Half, h.End)), notes => EventTimeline.Create(notes.Duration, notes
+        edits[melodyTrack] = notes => EventTimeline.Create(notes.Duration, notes
             .Where(x => x.Value.GetStateValue(CompositionStateKinds.Walk) != 0 || !halves.Any(h => x.IsWithin(h.Half, h.End)))
-            .Select(x => IsOwn(x) ? Held(x) : x)));
-        foreach (var target in LineDoubling.Pairs.Where(x => x.Source == TrackRole.Melody && song.Playing.Values.Contains(x.Target)).Select(x => song.Track(x.Target).Key))
-            Edit(target, notes => EventTimeline.Create(notes.Duration, notes.Select(x => IsOwn(x) ? x : Held(x))));
+            .Select(Held));
         // the answer, its second half, the answering part resting in the first
         foreach (var answering in halves.Select(x => x.Answerer!.Value).Distinct())
-            Rest(song.Tracks.Definitions[answering].Role, at => halves.Any(h => h.Answerer == answering && Span.Within(at, h.Start, h.Half)));
+            edits[answering] = notes => EventTimeline.Create(notes.Duration, notes.Where(x => !halves.Any(h => h.Answerer == answering && Span.Within(x.Position, h.Start, h.Half))));
         // the halves handed on, which the stages after keep out of: stop time out of the answer, the solo part's answers too
         ImmutableArray<HeldSpan> calls = [..halves.SelectMany(x => new[] { new HeldSpan(Hold.Call, x.Start, x.Half, melodyTrack), new HeldSpan(Hold.Answer, x.Half, x.End, x.Answerer) })];
         return draft with { Timeline = draft.Timeline.MapTrackEvents(edits), Held = [..draft.Held, ..calls] };

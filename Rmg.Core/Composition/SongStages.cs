@@ -37,8 +37,9 @@ internal sealed record SongDraft(
     public ImmutableDictionary<int, ImmutableArray<SectionInstrument>>? Instruments { get; init; }
 
     /// <summary>
-    ///     Every doubling the sections drew, who doubles whom where and how, planned at the doubling's stage before any is
-    ///     copied (<see cref="LineDoubling.Plan" />); none before it is planned.
+    ///     Every doubling the sections drew, who doubles whom where and how, planned at the doubling's stage
+    ///     (<see cref="LineDoubling.Plan" />), which call and response reads, and copied after the stages that edit the lines
+    ///     (<see cref="SongStages.DoubledLines" />); none before it is planned.
     /// </summary>
     public ImmutableArray<DoubledLine> Doublings { get; init; } = [];
 
@@ -179,6 +180,7 @@ internal static class SongStages
         new("Call and response", Composition.CallAndResponse.Apply, CanSkip: true),
         new("Line chords", LineChordsStage, CanSkip: true),
         new("Chugs", Chugs.Apply, CanSkip: true),
+        new("Doubled lines", DoubledLines, CanSkip: true),
         new("Pedal", SectionPedals.Apply, CanSkip: true),
         new("Solos", Solos, CanSkip: true),
         new("Solo answers", SoloAnswers, CanSkip: true),
@@ -388,32 +390,44 @@ internal static class SongStages
     }
 
     /// <summary>
-    ///     A line doubled in a section now and then, by another part or by its own an octave apart, each pair and section from a
-    ///     sequence of its own: the doublings planned (<see cref="SongDraft.Doublings" />), then copied, then the octaves.
+    ///     A line doubled in a section now and then by another part, each pair and section from a sequence of its own, planned
+    ///     before the stages that still edit the lines (<see cref="SongDraft.Doublings" />), which read it, and copied after
+    ///     them (<see cref="DoubledLines" />).
     /// </summary>
-    internal static SongDraft Doubling(SongDecisions song, SongDraft draft)
+    internal static SongDraft Doubling(SongDecisions song, SongDraft draft) =>
+        draft with
+        {
+            Doublings = LineDoubling.Plan(
+                draft.Timeline,
+                // the parts the song has, which a twin left out is not
+                song.Playing,
+                song.Form.Map,
+                song.Facets[Facet.Melody],
+                // each appearance's draws by its section and how often it played before, as every stage's per appearance
+                DoublingStream(song),
+                index => song.AppearanceStream(SongStream.TwinTimbres, index),
+                index => song.AppearanceStream(SongStream.BlockHarmony, index),
+                index => song.Sections[index].TwinLead,
+                index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
+                (index, role) => draft.Figures.GetValueOrDefault(song.Form.Map.Sections[index].SectionId)?.Keys.Any(x => Figures.RoleOf(x) == role) == true,
+                song.Genre,
+                song.Tracks.Definitions,
+                draft.Holds(song)
+            )
+        };
+
+    /// <summary>A pair's or a part's sequence of doubling draws for an appearance, by its place and the appearance's.</summary>
+    private static Func<int, int, IGenerationContext> DoublingStream(SongDecisions song) => (pair, index) => song.AppearanceStream(SongStream.LineDoubling, index, pair);
+
+    /// <summary>
+    ///     The doublings planned copied from their sources' lines as the stages before made them, the bass under a driven
+    ///     riff, and a line in octaves by its own part now and then.
+    /// </summary>
+    internal static SongDraft DoubledLines(SongDecisions song, SongDraft draft)
     {
-        // each appearance's draws by its section and how often it played before, as every stage's per appearance
-        IGenerationContext Streams(int pair, int index) => song.AppearanceStream(SongStream.LineDoubling, index, pair);
-        var plan = LineDoubling.Plan(
-            draft.Timeline,
-            // the parts the song has, which a twin left out is not
-            song.Playing,
-            song.Form.Map,
-            song.Facets[Facet.Melody],
-            Streams,
-            index => song.AppearanceStream(SongStream.TwinTimbres, index),
-            index => song.AppearanceStream(SongStream.BlockHarmony, index),
-            index => song.Sections[index].TwinLead,
-            index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
-            (index, role) => draft.Figures.GetValueOrDefault(song.Form.Map.Sections[index].SectionId)?.Keys.Any(x => Figures.RoleOf(x) == role) == true,
-            song.Genre,
-            song.Tracks.Definitions,
-            draft.Holds(song)
-        );
         var timeline = LineDoubling.Copy(
             draft.Timeline,
-            plan,
+            draft.Doublings,
             song.Playing,
             song.Form.Map,
             // as the section's form plays it, a heavy section's guitars driven and a calm one's clean
@@ -424,8 +438,8 @@ internal static class SongStages
             Math.Max(0, -Registers.OctavesOf(song.Genre, TrackRole.Riff)),
             song.Tracks.Definitions
         );
-        timeline = LineDoubling.Octaves(timeline, plan, song.Playing, song.Form.Map, song.Facets[Facet.Sound], song.Energies, Streams, song.Genre);
-        return draft with { Timeline = timeline, Doublings = plan };
+        timeline = LineDoubling.Octaves(timeline, draft.Doublings, song.Playing, song.Form.Map, song.Facets[Facet.Sound], song.Energies, DoublingStream(song), song.Genre);
+        return draft with { Timeline = timeline };
     }
 
     /// <summary>The riff landing on a chord where a section starts now and then, its twin as it is, and the melody leaning on double stops through a section now and then.</summary>

@@ -252,8 +252,16 @@ internal static class LineDoubling
     }
 
     /// <summary>
+    ///     What the stages between the plan and the copy strike on a source's note, the riff's landing on a chord, its chugs'
+    ///     power chords and the melody's double stops (<see cref="LineChords" />, <see cref="Chugs" />), which a copy leaves
+    ///     to its source: it plays the source's line, not its chord.
+    /// </summary>
+    private static ImmutableArray<IStateKind> SourceStrikes { get; } = [CompositionStateKinds.PowerChord, CompositionStateKinds.LineVoices];
+
+    /// <summary>
     ///     The song with its lines doubled as planned (<see cref="Plan" />), each copy made from its source's notes as they
-    ///     are, and the bass under a driven riff.
+    ///     are after the stages that edit its line, a call and response's rests and a held note among them, and the bass
+    ///     under a driven riff.
     /// </summary>
     /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections, whose phrases the bass plays wherever it would rest in them.</param>
     /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, under which the bass plays its own.</param>
@@ -321,6 +329,7 @@ internal static class LineDoubling
             // out, but a twin's, which keeps its step all the way
             var doubled = events[sourceTrack].EventTimeline
                 .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
+                .Select(x => x.Value.Except(SourceStrikes).ToTimelineItem(x.Position))
                 .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
                     .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
                     .With(CompositionStateKinds.Doubled, (int)source + 1)
@@ -362,7 +371,7 @@ internal static class LineDoubling
                     if (In(bassTrack, start, end).Length > 0 || In(riffTrack, start, end) is not { Length: > 0 } riff)
                         continue;
 
-                    filled.AddRange(riff.Where(x => !bassSilent(index, span.PhraseOf(x.Position))).Select(x => x.Value.With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
+                    filled.AddRange(riff.Where(x => !bassSilent(index, span.PhraseOf(x.Position))).Select(x => x.Value.Except(SourceStrikes).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
                         // in its own register, never the twin's raise the riff took
                         .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
                 }

@@ -1,3 +1,4 @@
+using Rmg.Core.Events;
 using Rmg.Core.Composition;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
@@ -78,5 +79,47 @@ public sealed class ImitationTest
         Console.WriteLine($"{rubbing} of {notes} imitated notes a second or a seventh from the melody's");
         await Assert.That(notes).IsGreaterThan(500);
         await Assert.That(rubbing / (double)notes).IsLessThan(0.08);
+    }
+
+    /// <summary>
+    ///     An imitated note rests where its source rests a delay before: a calling verse's melody resting in its phrases'
+    ///     second halves, the counter-melody imitating it plays nothing of them a bar later, its copy made from the melody
+    ///     as call and response left it.
+    /// </summary>
+    [Test]
+    public async Task AnImitation_RestsWhereItsSourceRestedABarBefore()
+    {
+        var genre = GenrePresets.With("blues", (GenreChoices.CallAndResponse, [("sections", 1)]), (GenreChoices.Doubling, [("imitation", 1)]));
+        var (rests, copies) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var calling = song.Trace.Where(t => t.Point == TracePoints.CallAndResponse && (bool)t.Value!).Select(t => t.Section).ToHashSet();
+            var imitated = song.Trace.Where(x => x.Point == TracePoints.Imitation).Select(x => (((int Index, TrackRole, int Bars))x.Value!)).ToArray();
+            if (imitated.Length == 0)
+                continue;
+            var notes = song.Song.Notes!;
+            static bool Sounds(TimelineItem<RealizedNote> note) => note.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0;
+            var melody = notes[song.Track(TrackRole.Melody)];
+            var counter = notes[song.Track(TrackRole.CounterMelody)].Where(x => Sounds(x) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).ToArray();
+            foreach (var (index, _, bars) in imitated)
+            foreach (var span in song.Map.Plays.Where(x => x.Index == index && !x.IsEnding && calling.Contains(x.Span.SectionId)).Select(x => x.Span))
+            {
+                var delay = bars * span.Meter.BarDuration;
+                // a phrase's second half the melody rests in, but for its walk
+                foreach (var (_, start, end) in span.Phrases)
+                {
+                    var half = start + span.Meter.PhraseBars / 2 * span.Meter.BarDuration;
+                    if (melody.Any(x => Sounds(x) && x.IsWithin(half, end)) || !melody.Any(x => x.IsWithin(start, half)))
+                        continue;
+                    rests++;
+                    var late = counter.Where(x => x.Position >= half + delay - 1e-9 && x.Position < end + delay - 1e-9).ToArray();
+                    copies += late.Length;
+                    await Assert.That(late).IsEmpty().Because($"seed {song.Seed}, section {index} at {half}: the melody rests, its imitation plays at {string.Join(" ", late.Select(x => x.Position))}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{rests} halves the melody rests in under an imitation, {copies} imitated notes in them a bar later");
+        await Assert.That(rests).IsGreaterThan(10);
     }
 }
