@@ -17,7 +17,7 @@ public sealed class GrooveTest
     [Test]
     public async Task ASwing_PlaysAPairsMiddleLate_AndLeavesItsEndsWhereTheyAre()
     {
-        var swing = new Swing(1.0 / 6, 1, 0);
+        var swing = new Swing(1.0 / 6, 1, 0, 0);
 
         await Assert.That(swing.Apply(0)).IsEqualTo(0);
         await Assert.That(swing.Apply(0.5)).IsEqualTo(2.0 / 3).Within(1e-9);
@@ -29,7 +29,7 @@ public sealed class GrooveTest
     public async Task ASwing_CountsItsPairsFromEachSpansStart_AndLeavesAGroupThatDoesNotPairStraight()
     {
         // a bar of 7/8 from 0, its two pairs of 8ths swung and its three straight, and 4/4 from 3.5
-        var plain = new Swing(1.0 / 6, 1, 0);
+        var plain = new Swing(1.0 / 6, 1, 0, 0);
         var swing = plain with { Spans = [(0, plain.WarpsIn(new Meter([4, 4, 6]))), (3.5, plain.WarpsIn(Meter.FourFour))] };
 
         await Assert.That(swing.Apply(0.5)).IsEqualTo(2.0 / 3).Within(1e-9);
@@ -46,7 +46,7 @@ public sealed class GrooveTest
     [Test]
     public async Task ASwing_KeepsTheOrderOfAnyTwoPositions()
     {
-        foreach (var swing in new[] { new Swing(1.0 / 6, 1, 0), new Swing(0.05, 0.5, 0), Swing.None })
+        foreach (var swing in new[] { new Swing(1.0 / 6, 1, 0, 0), new Swing(0.05, 0.5, 0, 0), Swing.None })
         {
             var positions = Enumerable.Range(0, 400).Select(x => x / 96.0).ToArray();
             var swung = positions.Select(swing.Apply).ToArray();

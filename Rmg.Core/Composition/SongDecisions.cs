@@ -341,7 +341,9 @@ internal sealed record SongDecisions(
         // how the song swings, which its tempo sets the notes of, every meter it plays in, from a stream of its own
         var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, overrides.Swing,
             genre);
-        StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}, lilt {swing.Lilt:F3}", swing);
+        // and whether a bar of three pulses waltzes, a decision of its own from a stream of its own
+        swing = Groove.Waltz(Stream(SongStream.Waltz), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, swing, genre);
+        StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}, lilt {swing.Lilt:F3}, waltz {swing.Waltz:F3}", swing);
         // a hook intro where the song has a chorus to quote, and where it has none another of the genre's intros
         var hook = SongFormGenerator.HookOf(sectionIds, structure.Roles, sectionMeters);
         if (plan.Intro == IntroKind.Hook && hook is null)

@@ -912,7 +912,10 @@ with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists
   group's ends kept, the warp `Swing.Apply` makes of a pair: a pair's second slot late, the swing; a three's at
   long-short-medium, a jig's lilt; a 3/4 bar's second beat early, the waltz's. The song draws a feel by its chance and
   depth as now, its meter deciding the template; a genre leans an amount through `feelValues`, Celtic's lilt named at
-  its plain end; the pocket's genre reach both ways, a band rushing as well as laying back (#387 of 16 October).
+  its plain end; the pocket's genre reach both ways, a band rushing as well as laying back (#387 of 16 October). The
+  swing and the lilt built as one decision (136c8c2f, 96a2fa0d); the waltz a decision of its own laid over them, since
+  a 3/4 song swings its 8ths, the jazz waltz, without the early beat, and one chance by its meter would keep Jazz's 3/4
+  songs straight.
 - **The inner line's second kind, the suspension** (#245): the chord's third lifted to the fourth, or lowered to the
   second, and back within a chord held a bar or more, each step a chord change of the same root as the cliché's are
   (`InnerLines`, `harmonyDevices.innerLine` beside it): plain end the cadence's chord alone, sus4 then the third; wild

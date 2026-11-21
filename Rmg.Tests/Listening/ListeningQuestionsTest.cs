@@ -90,8 +90,15 @@ public sealed class ListeningQuestionsTest
         new("celtic-jig-lilt", "A Celtic song in threes lilting them, long-short-medium, against the same song on the exact grid: a jig that dances, or one that limps?",
             "Whether Celtic's threes lilt (feelChances.lilt 60-70-60, the second of three a third of a note late at the heaviest, the third a quarter as late: Groove.HeaviestLilt, LiltThird), here every song lilting against none; heard worse, the lilt lighter or Celtic's taken back to the songs' own.", "celtic", [],
             new() { ["feelChances"] = new() { ["lilt"] = 0 } },
-            x => x.Swing.Lilt > 0 && Lilted(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["lilt"] = 100 } })
+            x => x.Swing.Lilt > 0 && Lilted(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["lilt"] = 100 } }),
+        new("orchestral-waltz", "An Orchestral song in 3/4 playing each bar's second beat early, a Viennese waltz's, against the same song on the beat: a waltz that sways, or one that stumbles?",
+            "Whether Orchestral's bars of three beats waltz (feelChances.waltz 20-30-30, feelValues.waltz 60, the second beat a fifth of a beat early at the heaviest: Groove.HeaviestWaltz), here every song waltzing against none; heard worse, the waltz lighter or Orchestral's taken back to the songs' own.", "orchestral", [],
+            new() { ["feelChances"] = new() { ["waltz"] = 0 } },
+            x => x.Swing.Waltz > 0 && Waltzed(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["waltz"] = 100 } })
     ];
+
+    /// <summary>Where a song's sections in a bar of three pulses start, in beats, which its waltz plays in (<see cref="Groove.WaltzPulse" />).</summary>
+    private static double[] Waltzed(CorpusSong song) => [..song.Map.Sections.Where(s => Groove.WaltzPulse(s.Meter) is not null).Select(s => s.Start)];
 
     /// <summary>Where a song's sections in a meter of threes start, in beats, which its lilt plays in (<see cref="Groove.LiltNote" />).</summary>
     private static double[] Lilted(CorpusSong song) =>

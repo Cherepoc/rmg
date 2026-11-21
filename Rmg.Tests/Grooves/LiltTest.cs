@@ -11,7 +11,7 @@ namespace Rmg.Tests.Grooves;
 /// </summary>
 public sealed class LiltTest
 {
-    private static double TempoOf(CorpusSong song) => song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(0);
+    internal static double TempoOf(CorpusSong song) => song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(0);
 
     /// <summary>Whether a meter groups the swung notes or 8ths in threes anywhere in its bar (<see cref="Groove.LiltNote" />).</summary>
     private static bool HasThrees(Meter meter, double period) => Groove.LiltNote(meter, period) is not null;
@@ -19,7 +19,7 @@ public sealed class LiltTest
     [Test]
     public async Task AMeter_SwingsItsPairs_AndLiltsItsThrees_EachGroupAsItsMeterHasIt()
     {
-        var swing = new Swing(1.0 / 6, 1, 0.3);
+        var swing = new Swing(1.0 / 6, 1, 0.3, 0);
         // 4/4 every pair of 8ths, 6/8 its threes, 7/8 its two pairs and its three, 15/16's group of three 16ths no 8ths
         await Assert.That(swing.WarpsIn(Meter.FourFour).Single().Groups.Single().Offsets.Length).IsEqualTo(1);
         await Assert.That(swing.WarpsIn(Meter.SixEight).Single().Groups.Select(x => (x.Start, x.Length, x.Offsets.Length)))
@@ -35,10 +35,10 @@ public sealed class LiltTest
         await Assert.That(second - 0).IsGreaterThan(1.5 - third);
         await Assert.That(1.5 - third).IsGreaterThan(third - second);
         // none where the song plays neither
-        await Assert.That(new Swing(1.0 / 6, 1, 0).WarpsIn(Meter.SixEight)).IsEmpty();
-        await Assert.That(new Swing(0, 1, 0.3).WarpsIn(Meter.FourFour)).IsEmpty();
+        await Assert.That(new Swing(1.0 / 6, 1, 0, 0).WarpsIn(Meter.SixEight)).IsEmpty();
+        await Assert.That(new Swing(0, 1, 0.3, 0).WarpsIn(Meter.FourFour)).IsEmpty();
         // a slow 6/8's 16ths swung in pairs and its 8ths lilted in threes over them
-        var slow = new Swing(0.05, 0.5, 0.3).WarpsIn(Meter.SixEight);
+        var slow = new Swing(0.05, 0.5, 0.3, 0).WarpsIn(Meter.SixEight);
         await Assert.That(slow.Select(x => (x.Cycle, x.Groups.Length))).IsEquivalentTo(new[] { (0.5, 1), (3.0, 2) }, CollectionOrdering.Matching);
     }
 
@@ -51,19 +51,19 @@ public sealed class LiltTest
     {
         var plain = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0)));
         foreach (var song in plain)
-            await Assert.That(song.Swing.Plays).IsFalse().Because($"seed {song.Seed}");
+            await Assert.That(song.Swing.Moves).IsFalse().Because($"seed {song.Seed}");
 
         var genre = GenrePresets.Genre("celtic");
         var celtic = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre)));
         var threes = celtic.Where(x => HasThrees(x.Map.Meter, Groove.SwungPeriod(TempoOf(x), genre))).ToArray();
         foreach (var song in celtic.Except(threes))
-            await Assert.That(song.Swing.Plays).IsFalse().Because($"seed {song.Seed}");
+            await Assert.That(song.Swing.Moves).IsFalse().Because($"seed {song.Seed}");
         Console.WriteLine($"Celtic at the plain end: {threes.Length} of 64 in threes, {threes.Count(x => x.Swing.Lilt > 0)} lilting");
         await Assert.That(threes.Count(x => x.Swing.Lilt > 0)).IsGreaterThan(0);
     }
 
     /// <summary>The spans a song's groups are counted from, its intro's bars counted back from its first section's start, each with its meter, start and end.</summary>
-    private static IEnumerable<(Meter Meter, double Start, double End)> SpansOf(CorpusSong song)
+    internal static IEnumerable<(Meter Meter, double Start, double End)> SpansOf(CorpusSong song)
     {
         var intro = song.Map.MeterAt(0);
         var origin = song.Map.Origin;
@@ -92,27 +92,40 @@ public sealed class LiltTest
             .SelectMany(x => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Meter: x.Item1, Tempo: x.Item2, Genre: always)))).ToArray();
         await Assert.That(celtic.Length).IsGreaterThan(8);
         await Assert.That(mixed.Count(x => x.Swing is { Delay: > 0, Lilt: > 0 } && x.Map.Origin > 1e-9)).IsGreaterThan(4);
-        foreach (var song in celtic.Concat(mixed))
-        {
-            var swing = song.Swing;
-            var places = Enumerable.Range(0, (int)(song.Map.Duration * 24)).Select(x => x / 24.0).ToArray();
-            var played = places.Select(swing.Apply).ToArray();
-            await Assert.That(played.Zip(played.Skip(1)).All(x => x.First < x.Second)).IsTrue().Because($"seed {song.Seed}");
-            var seconds = Rmg.Core.Composition.Meter.SecondsPerBeat(TempoOf(song));
-            foreach (var (meter, start, end) in SpansOf(song))
-            {
-                for (var bar = start; bar < end - 1e-9; bar += meter.BarDuration)
-                    if (bar > -1e-9)
-                        await Assert.That(swing.Apply(bar)).IsEqualTo(bar).Within(1e-9).Because($"seed {song.Seed} {meter} at {bar}");
-                foreach (var note in new[] { swing.Period / 2, Groove.LiltNote(meter, swing.Period) ?? swing.Period / 2 })
-                    for (var at = start; at + note < end + 1e-9; at += note)
-                        if (at > -1e-9)
-                            await Assert.That((swing.Apply(at + note) - swing.Apply(at)) * seconds).IsGreaterThanOrEqualTo(Math.Min(note * seconds, Groove.ShortestSecondNote) - 1e-9)
-                                .Because($"seed {song.Seed} {meter} at {at}");
-            }
+        foreach (var song in celtic)
+            await KeepsItsNotesOrderAndItsBarsStarts_AndItsShortNotes(song, GenrePresets.Genre("celtic"));
+        foreach (var song in mixed)
+            await KeepsItsNotesOrderAndItsBarsStarts_AndItsShortNotes(song, always);
+    }
 
-            await Assert.That(swing.Apply(song.Map.Ending.Start)).IsEqualTo(song.Map.Ending.Start).Within(1e-9);
+    /// <summary>
+    ///     A song's warp keeping every two places in order and every bar's start, its intro's, its sections' and the
+    ///     ending's, where it is, and leaving every note its tempo swings in its genre (<see cref="Groove.SwungPeriod" />),
+    ///     swung or not, and every lilted one no shorter than <see cref="Groove.ShortestSecondNote" /> at the song's tempo,
+    ///     or as long as it was where it was shorter.
+    /// </summary>
+    /// <param name="genre">The genre the song is made in, by which its tempo swings its 16ths or its 8ths.</param>
+    internal static async Task KeepsItsNotesOrderAndItsBarsStarts_AndItsShortNotes(CorpusSong song, Genre genre)
+    {
+        var swing = song.Swing;
+        var period = Groove.SwungPeriod(TempoOf(song), genre);
+        var places = Enumerable.Range(0, (int)(song.Map.Duration * 24)).Select(x => x / 24.0).ToArray();
+        var played = places.Select(swing.Apply).ToArray();
+        await Assert.That(played.Zip(played.Skip(1)).All(x => x.First < x.Second)).IsTrue().Because($"seed {song.Seed}");
+        var seconds = Rmg.Core.Composition.Meter.SecondsPerBeat(TempoOf(song));
+        foreach (var (meter, start, end) in SpansOf(song))
+        {
+            for (var bar = start; bar < end - 1e-9; bar += meter.BarDuration)
+                if (bar > -1e-9)
+                    await Assert.That(swing.Apply(bar)).IsEqualTo(bar).Within(1e-9).Because($"seed {song.Seed} {meter} at {bar}");
+            foreach (var note in new[] { period / 2, Groove.LiltNote(meter, period) ?? period / 2 })
+                for (var at = start; at + note < end + 1e-9; at += note)
+                    if (at > -1e-9)
+                        await Assert.That((swing.Apply(at + note) - swing.Apply(at)) * seconds).IsGreaterThanOrEqualTo(Math.Min(note * seconds, Groove.ShortestSecondNote) - 1e-9)
+                            .Because($"seed {song.Seed} {meter} at {at}");
         }
+
+        await Assert.That(swing.Apply(song.Map.Ending.Start)).IsEqualTo(song.Map.Ending.Start).Within(1e-9);
     }
 
     /// <summary>
@@ -147,7 +160,7 @@ public sealed class LiltTest
                 var songs = TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: genre)));
                 var threes = songs.Where(x => HasThrees(x.Map.Meter, Groove.SwungPeriod(TempoOf(x), genre))).ToArray();
                 var lilting = threes.Where(x => x.Swing.Lilt > 0).ToArray();
-                return $"{(@base is { } b ? $"{b:0}" : "drawn")}: {threes.Length} in threes, {threes.Count(x => !x.Swing.Plays)} on the grid"
+                return $"{(@base is { } b ? $"{b:0}" : "drawn")}: {threes.Length} in threes, {threes.Count(x => !x.Swing.Moves)} on the grid, {threes.Count(x => x.Swing.Waltz > 0)} waltzing"
                        + (lilting.Length > 0 ? $", lilt {lilting.Average(x => x.Swing.Lilt * Groove.LiltNote(x.Map.Meter, x.Swing.Period)!.Value * Rmg.Core.Composition.Meter.SecondsPerBeat(TempoOf(x)) * 1000):0} ms ({lilting.Average(x => x.Song.Draws!.SwingAmount):0.00})" : "");
             });
             Console.WriteLine($"{name,-10} {string.Join(" | ", cells)}");

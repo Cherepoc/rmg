@@ -770,15 +770,21 @@ public static class GenreChoices
     /// <summary>The chance a song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</summary>
     public static GenreChoice TimeChanges { get; } = Chances("timeChanges", "Time changes", [("songs", "Songs leaving their time", Groove.DepartChance)]);
 
-    /// <summary>The chances of the feel's: that the song swings its pairs, that it lilts its threes, and that a section's drums play in half or double time in a song that leaves its time.</summary>
+    /// <summary>
+    ///     The chances of the feel's: that the song swings its pairs, that it lilts its threes, that it waltzes a bar of three
+    ///     pulses, and that a section's drums play in half or double time in a song that leaves its time.
+    /// </summary>
     public static GenreChoice FeelChances { get; } = Chances("feelChances", "Swing and half time",
     [
-        ("swing", "Swings", Groove.SwingChance), ("lilt", "Lilts its threes", Groove.LiltChance), ("halfTime", "A section's drums in half time", Groove.HalfTimeChance),
+        ("swing", "Swings", Groove.SwingChance), ("lilt", "Lilts its threes", Groove.LiltChance), ("waltz", "Waltzes, a bar of three's second beat early", Groove.WaltzChance), ("halfTime", "A section's drums in half time", Groove.HalfTimeChance),
         ("doubleTime", "A section's drums in double time", Groove.DoubleTimeChance)
     ]);
 
-    /// <summary>The values of the feel's: how much a song that swings or lilts does, and how fast a tempo still swings its 16ths rather than its 8ths.</summary>
-    public static GenreChoice FeelValues { get; } = Values("feelValues", "Swing", [("swing", "How much it swings or lilts"), ("sixteenths", "16ths swung at faster tempos")], Facet.Feel);
+    /// <summary>
+    ///     The values of the feel's: how much a song that swings or lilts does, how early a waltzing song's second pulse plays,
+    ///     and how fast a tempo still swings its 16ths rather than its 8ths.
+    /// </summary>
+    public static GenreChoice FeelValues { get; } = Values("feelValues", "Swing", [("swing", "How much it swings or lilts"), ("waltz", "How early a waltz's second beat"), ("sixteenths", "16ths swung at faster tempos")], Facet.Feel);
 
     /// <summary>The scale the song starts in (<see cref="Scales" />).</summary>
     public static GenreChoice Scale { get; } = Described(Pool("scale", "Scale", Scales.All.Select(x => (Name(x.Name), x.Name, x.Weight))),

@@ -537,5 +537,86 @@
         ]
       }
     ]
+  },
+  {
+    "id": "orchestral-waltz",
+    "question": "An Orchestral song in 3/4 playing each bar's second beat early, a Viennese waltz's, against the same song on the beat: a waltz that sways, or one that stumbles?",
+    "decides": "Whether Orchestral's bars of three beats waltz (feelChances.waltz 20-30-30, feelValues.waltz 60, the second beat a fifth of a beat early at the heaviest: Groove.HeaviestWaltz), here every song waltzing against none; heard worse, the waltz lighter or Orchestral's taken back to the songs' own.",
+    "genre": "orchestral",
+    "with": {
+      "genre": {
+        "feelChances": {
+          "waltz": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "feelChances": {
+          "waltz": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 280.4,
+        "from": 276.3,
+        "listen": [
+          "Bass (Contrabass)",
+          "Melody (Violin)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 313.2,
+        "from": 310.9,
+        "listen": [
+          "Bass (Contrabass)",
+          "Chords (String Ensemble 1)",
+          "Melody (Violin)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 8.3,
+        "from": 6.2,
+        "listen": [
+          "Bass (Contrabass)",
+          "Chords (String Ensemble 2)",
+          "Melody (Violin)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 274.2,
+        "from": 271.2,
+        "listen": [
+          "Counter-melody (Oboe)"
+        ]
+      },
+      {
+        "seed": "Y",
+        "at": 26.7,
+        "from": 25,
+        "listen": [
+          "Chords (String Ensemble 2)",
+          "Melody (French Horn)",
+          "Bass (Tuba)"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 11.6,
+        "from": 8.4,
+        "listen": [
+          "Melody (Clarinet)",
+          "Counter-melody (French Horn)"
+        ]
+      }
+    ]
   }
 ]

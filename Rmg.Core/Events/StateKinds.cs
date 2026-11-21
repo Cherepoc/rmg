@@ -73,6 +73,9 @@ public static class StateKinds
     // (Groove.LiltThird, Groove.LiltNote)
     public static readonly StateKind<double> SwingLilt = CreateAdditive<double>("SwingLilt", StateScope.Render, isShared: true);
 
+    // how early a bar of three pulses plays its second, as a part of a pulse, 0 for none, a waltz's (Groove.WaltzPulse)
+    public static readonly StateKind<double> SwingWaltz = CreateAdditive<double>("SwingWaltz", StateScope.Render, isShared: true);
+
     public static StateKind<T> CreateAdditive<T>(
         string name,
         StateScope scope = StateScope.Composition,

@@ -47,7 +47,7 @@ public sealed class ConventionalityLevelsReportTest
             draws.Unconventionality.Base,
             song.Map.Meter == Meter.FourFour,
             trace.Where(x => x.Point == TracePoints.Feel).All(x => (int)x.Value! == 0),
-            !Value<Swing>(TracePoints.Swing).Plays,
+            !Value<Swing>(TracePoints.Swing).Moves,
             structure.Roles.Values.All(x => x != SectionRole.Free),
             (scale == Core.Composition.Scales.Major || scale == Core.Composition.Scales.NaturalMinor) && trace.Where(x => x.Point == TracePoints.SectionScale).All(x => (Scale)x.Value! == scale),
             scale == Core.Composition.Scales.Major || scale == Core.Composition.Scales.NaturalMinor,

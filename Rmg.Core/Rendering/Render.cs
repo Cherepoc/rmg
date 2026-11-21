@@ -338,7 +338,8 @@ public static class Render
         var swing = new Swing(
             common.GetStateTimeline(StateKinds.SwingDelay).GetEffectiveValueAt(0),
             common.GetStateTimeline(StateKinds.SwingPeriod).GetEffectiveValueAt(0),
-            common.GetStateTimeline(StateKinds.SwingLilt).GetEffectiveValueAt(0)
+            common.GetStateTimeline(StateKinds.SwingLilt).GetEffectiveValueAt(0),
+            common.GetStateTimeline(StateKinds.SwingWaltz).GetEffectiveValueAt(0)
         );
         if (map is null)
             return swing;

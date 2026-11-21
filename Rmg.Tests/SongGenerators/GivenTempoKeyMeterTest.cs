@@ -55,11 +55,12 @@ public sealed class GivenTempoKeyMeterTest
         await Assert.That(swung).IsGreaterThan(0);
     }
 
+    /// <summary>A swing given as 0 plays the song's pairs and threes straight; a waltz, a decision of its own, is drawn all the same.</summary>
     [Test]
-    public async Task ASwingOf0_IsStraight()
+    public async Task ASwingOf0_PlaysItsPairsAndThreesStraight()
     {
         foreach (var seed in Enumerable.Range(0, 8))
-            await Assert.That(TestCorpus.Get(seed, new SongOverrides(Swing: 0)).Song.Draws!.Swing).IsEqualTo(Swing.None);
+            await Assert.That(TestCorpus.Get(seed, new SongOverrides(Swing: 0)).Song.Draws!.Swing with { Waltz = 0 }).IsEqualTo(Swing.None);
     }
 
     [Test]

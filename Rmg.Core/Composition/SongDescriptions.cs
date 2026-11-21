@@ -271,7 +271,8 @@ public static class SongDescriptions
     {
         var notes = swing.Period switch { 1 => "8ths", 0.5 => "16ths", 2 => "quarters", var p => $"notes of {p / 2:0.##} beats" };
         string[] parts = [..swing.Delay > 0 ? [$"swung {notes}, {swing.Delay:0.##} of a beat late"] : Array.Empty<string>(),
-            ..swing.Lilt > 0 ? [$"lilted in threes, the second {swing.Lilt:0.##} of a note late"] : Array.Empty<string>()];
+            ..swing.Lilt > 0 ? [$"lilted in threes, the second {swing.Lilt:0.##} of a note late"] : Array.Empty<string>(),
+            ..swing.Waltz > 0 ? [$"waltzed, a bar's second pulse {swing.Waltz:0.##} of a pulse early"] : Array.Empty<string>()];
         return parts.Length == 0 ? "none" : string.Join(", ", parts);
     }
 

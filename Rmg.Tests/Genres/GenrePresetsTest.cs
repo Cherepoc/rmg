@@ -459,7 +459,7 @@ public sealed class GenrePresetsReportTest
                                         && (amount < range.From - 1e-3 || amount > range.To + 1e-3))
                     : 0;
                 return $"{@base:0.0}: parts {songs.Average(x => x.Song.Draws!.Parts.Count):0.0}, 4/4 {100.0 * songs.Count(x => Meter.NameOf(x.Map.Meter) == "4/4") / Count:0}%, "
-                       + $"swung {100.0 * songs.Count(x => x.Song.Draws!.Swing.Delay > 0) / Count:0}%, lilted {100.0 * songs.Count(x => x.Song.Draws!.Swing.Lilt > 0) / Count:0}%, {scale.Key} {100.0 * scale.Count() / Count:0}%, tempo out {100.0 * outOfRange / Count:0}%, "
+                       + $"swung {100.0 * songs.Count(x => x.Song.Draws!.Swing.Delay > 0) / Count:0}%, lilted {100.0 * songs.Count(x => x.Song.Draws!.Swing.Lilt > 0) / Count:0}%, waltzed {100.0 * songs.Count(x => x.Song.Draws!.Swing.Waltz > 0) / Count:0}%, {scale.Key} {100.0 * scale.Count() / Count:0}%, tempo out {100.0 * outOfRange / Count:0}%, "
                        + $"bpm {songs.Select(x => x.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(Rmg.Core.Events.StateKinds.Tempo) * Meter.BaseTempo).Order().ElementAt(Count / 2):0}";
             });
             Console.WriteLine($"{name,-12} " + string.Join(" | ", cells));

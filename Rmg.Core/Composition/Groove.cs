@@ -58,9 +58,14 @@ public sealed record FeelWarp(double Cycle, ImmutableArray<FeelGroup> Groups)
 ///     long-short-medium, a jig's lilt, its notes the swung notes or 8ths (<see cref="Groove.LiltNote" />); 0 for threes
 ///     played straight.
 /// </param>
-public readonly record struct Swing(double Delay, double Period, double Lilt)
+/// <param name="Waltz">
+///     How early a bar of three pulses plays its second, as a part of a pulse, a Viennese waltz's, its third on time
+///     (<see cref="Groove.WaltzPulse" />); 0 for a bar played straight. A decision of its own, beside the pairs' and the
+///     threes'.
+/// </param>
+public readonly record struct Swing(double Delay, double Period, double Lilt, double Waltz)
 {
-    public static Swing None { get; } = new(0, 1, 0);
+    public static Swing None { get; } = new(0, 1, 0, 0);
 
     /// <summary>
     ///     Where its groups are counted from, every section's start and the ending's, and the feel the span plays, as its
@@ -70,18 +75,22 @@ public readonly record struct Swing(double Delay, double Period, double Lilt)
     /// </summary>
     public ImmutableArray<(double Start, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
 
-    /// <summary>Whether the song plays its notes off the grid at all, its pairs or its threes.</summary>
+    /// <summary>Whether the song swings its pairs or lilts its threes.</summary>
     public bool Plays => Delay > 0 || Lilt > 0;
+
+    /// <summary>Whether the song plays its notes off the grid at all, its pairs, its threes or a waltz's beats.</summary>
+    public bool Moves => Plays || Waltz > 0;
 
     /// <summary>
     ///     The feel a span in a meter plays, its warps finest first: every group of the bar's that splits into two of the
     ///     swung notes swung, a meter of whole pairs repeating every pair, and every one that splits into three of the lilt's
-    ///     notes lilted (<see cref="Meter.SlotGroupsOf" />, <see cref="Groove.LiltNote" />); pairs from the song's start where
-    ///     no meter is given.
+    ///     notes lilted (<see cref="Meter.SlotGroupsOf" />, <see cref="Groove.LiltNote" />), and over them a bar of three
+    ///     pulses its second early where the song waltzes (<see cref="Groove.WaltzPulse" />); pairs from the song's start
+    ///     where no meter is given.
     /// </summary>
     public ImmutableArray<FeelWarp> WarpsIn(Meter? meter)
     {
-        if (!Plays)
+        if (!Moves)
             return [];
         var warps = ImmutableArray.CreateBuilder<FeelWarp>();
         var pair = new FeelGroup(0, Period, [Delay]);
@@ -98,6 +107,8 @@ public readonly record struct Swing(double Delay, double Period, double Lilt)
             ]));
         }
 
+        if (Waltz > 0 && meter is not null && Groove.WaltzPulse(meter) is { } pulse)
+            warps.Add(new FeelWarp(meter.BarDuration, [new FeelGroup(0, meter.BarDuration, [-Waltz * pulse, 0])]));
         return warps.ToImmutable();
     }
 
@@ -109,7 +120,7 @@ public readonly record struct Swing(double Delay, double Period, double Lilt)
     /// </summary>
     public double Apply(double position)
     {
-        if (!Plays)
+        if (!Moves)
             return position;
 
         var (from, warps) = (0.0, (ImmutableArray<FeelWarp>?)null);
@@ -220,7 +231,7 @@ internal static class Groove
             (swings, amount) = (amountGiven > 0, amountGiven);
 
         // a triplet's swing plays the pair's second note a sixth of the pair late of its middle, at two thirds
-        var swing = new Swing(swings && pairs ? amount * period / 6 : 0, period, swings && lilts.Length > 0 ? amount * HeaviestLilt : 0);
+        var swing = new Swing(swings && pairs ? amount * period / 6 : 0, period, swings && lilts.Length > 0 ? amount * HeaviestLilt : 0, 0);
         return swing.Plays ? swing : Swing.None;
     }
 
@@ -253,6 +264,62 @@ internal static class Groove
         }
 
         return Math.Max(0, heaviest);
+    }
+
+    /// <summary>
+    ///     The chance a song in a bar of three pulses plays its second early, a Viennese or a folk waltz's, by the feel facet:
+    ///     never the plainest but where a genre names it, as Orchestral's and Chamber's waltzes do, and as often the wildest
+    ///     as a middling one, a feel no stranger than straight.
+    /// </summary>
+    public static ByConvention WaltzChance { get; } = new(0, 0.1, 0.1);
+
+    /// <summary>How early a waltz's second pulse plays at the heaviest, as a part of a pulse: a fifth, its first short and its second long.</summary>
+    public const double HeaviestWaltz = 0.2;
+
+    /// <summary>
+    ///     How long a meter's pulse is where its bar is three of them alike, in beats, which a waltz moves: 3/4's quarters,
+    ///     9/8's dotted quarters; none for a bar of another number or of uneven pulses.
+    /// </summary>
+    public static double? WaltzPulse(Meter meter)
+    {
+        var pulses = meter.Pulses;
+        var pulse = meter.BarDuration / 3;
+        return pulses.Length == 3 && pulses.Select((x, i) => Math.Abs(x - i * pulse) < 1e-9).All(x => x) ? pulse : null;
+    }
+
+    /// <summary>
+    ///     The song's swing with its waltz: whether it plays a bar of three pulses' second early, by the chance its genre
+    ///     gives where one of its meters, its own or a section's, is such a bar, and how much, leaned by its genre and its feel
+    ///     facet as the swing's amount is; every such meter it plays then playing it, its intro's too. From a stream of its
+    ///     own, both drawn whatever the meters, so that the rest is as it was.
+    /// </summary>
+    /// <param name="swing">The song's swing of its pairs and threes, which the waltz's first pulse squeezes further.</param>
+    public static Swing Waltz(IGenerationContext context, double tempo, double unconventionality, Meter meter, IEnumerable<Meter> sectionMeters, Swing swing, Genre genre)
+    {
+        var waltzes = context.TestProbability(WaltzChance.At(unconventionality, genre.Chance(GenreChoices.FeelChances, "waltz")));
+        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "waltz") + FeelLean * (2 * unconventionality - 1))));
+        Meter[] meters = [..sectionMeters.Prepend(meter).Where(x => WaltzPulse(x) is not null).DistinctBy(x => string.Join("+", x.Groups))];
+        if (!waltzes || meters.Length == 0)
+            return swing;
+        var early = amount * HeaviestWaltz;
+        // no earlier than leaves every note of the first pulse, as the pairs and threes play it, its shortest, or as long as
+        // it was where it was shorter: the notes its tempo swings, whether or not it swings them
+        var (seconds, period) = (Meter.SecondsPerBeat(tempo), SwungPeriod(tempo, genre));
+        var shortest = ShortestSecondNote;
+        foreach (var each in meters)
+        {
+            var pulse = WaltzPulse(each)!.Value;
+            var warps = swing.WarpsIn(each);
+            double Played(double at) => warps.Aggregate(at, (x, warp) => warp.Apply(x, 0));
+            foreach (var note in new[] { period / 2, LiltNote(each, period) ?? period / 2 })
+                for (var at = 0.0; at + note < pulse + 1e-9; at += note)
+                {
+                    var played = (Played(at + note) - Played(at)) * seconds;
+                    early = Math.Min(early, Math.Max(0, 1 - Math.Min(note * seconds, shortest) / played));
+                }
+        }
+
+        return early > 0 ? swing with { Waltz = early } : swing;
     }
 
     /// <summary>
@@ -317,6 +384,7 @@ internal static class Groove
             .Add(StateKinds.SwingDelay, swing.Delay)
             .Add(StateKinds.SwingPeriod, swing.Period)
             .Add(StateKinds.SwingLilt, swing.Lilt)
+            .Add(StateKinds.SwingWaltz, swing.Waltz)
             .ToStateMap();
     }
 }
