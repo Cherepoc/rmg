@@ -27,23 +27,24 @@ internal static class CallAndResponse
             StateTrace.RecordSection(TracePoints.CallAndResponse, SectionGenerator.SectionTrace, id, $"{calls}", calls);
             return calls;
         });
-        // the parts that may answer, the riff before the counter-melody, by their tracks, each with its own notes, a part
-        // doubling another's line no answer of its own
+        // the parts that may answer, the riff before the counter-melody, by their tracks, but a part doubling another's line
+        // in a stretch, as the doubling planned it, no answer of its own there
         int[] answerers = [..new[] { TrackRole.Riff, TrackRole.CounterMelody }.Where(song.Playing.Values.Contains).Select(x => song.Track(x).Key)];
+        var doubles = draft.Doublings.Select(x => (Track: song.Track(x.Target).Key, x.Span)).ToHashSet();
         static bool IsOwn(TimelineItem<StateMap> note) => note.Value.GetStateValue(CompositionStateKinds.Doubled) == 0;
-        // its own line, a walk into the next section none
+        // its line, a walk into the next section none
         bool Plays(int track, double from, double to) =>
             draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
-            && timeline.EventTimeline.Any(x => IsOwn(x) && x.Value.GetStateValue(CompositionStateKinds.Walk) == 0 && x.IsWithin(from, to));
+            && timeline.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Walk) == 0 && x.IsWithin(from, to));
         var melodyTrack = song.Track(TrackRole.Melody).Key;
         // every calling appearance's phrases, each split at its half, but in a solo, and answered by the first part that
-        // plays its own line in its second half; a phrase none answers, or whose melody does not call, left whole, as the
-        // melody cut there would leave a gap
+        // plays its line in its second half, doubling none there; a phrase none answers, or whose melody does not call, left
+        // whole, as the melody cut there would leave a gap
         var holds = draft.Holds(song);
         // every stretch the song plays as a section, an intro's window as its section's first bars
         var halves = song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => calling[x.SectionId] && !holds.Meets(Hold.Solo, x.Start, x.End))
-            .SelectMany(span => span.Phrases.Select(p => (p.Start, Half: p.Start + span.Meter.PhraseBars / 2 * span.Meter.BarDuration, p.End)))
-            .Select(x => (x.Start, x.Half, x.End, Answerer: answerers.Where(track => Plays(track, x.Half, x.End)).Select(track => (int?)track).FirstOrDefault()))
+            .SelectMany(span => span.Phrases.Select(p => (Span: span, p.Start, Half: p.Start + span.Meter.PhraseBars / 2 * span.Meter.BarDuration, p.End)))
+            .Select(x => (x.Start, x.Half, x.End, Answerer: answerers.Where(track => !doubles.Contains((track, x.Span)) && Plays(track, x.Half, x.End)).Select(track => (int?)track).FirstOrDefault()))
             .Where(x => x.Answerer is not null && Plays(melodyTrack, x.Start, x.Half))
             .ToArray();
         if (halves.Length == 0)

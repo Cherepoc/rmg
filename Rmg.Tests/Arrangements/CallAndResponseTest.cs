@@ -48,4 +48,44 @@ public sealed class CallAndResponseTest
         Console.WriteLine($"{phrases} phrases of calling verses: {cut} cut and answered, {byCounter} by the counter-melody");
         await Assert.That(cut).IsGreaterThan(10);
     }
+
+    /// <summary>
+    ///     A counter-melody doubling the melody in a calling appearance answers none of it, as the doubling planned it: a part
+    ///     playing another's line has no answer of its own, so a phrase there is cut only where the riff answers it.
+    /// </summary>
+    [Test]
+    public async Task APartDoublingTheMelody_AnswersNoneOfIt()
+    {
+        var (appearances, phrases) = (0, 0);
+        var calls = GenrePresets.With("chamber", (GenreChoices.CallAndResponse, [("sections", 1)]), (GenreChoices.Doubling, [("harmony", 1)]));
+        var never = GenrePresets.With("chamber", (GenreChoices.CallAndResponse, [("sections", 0)]), (GenreChoices.Doubling, [("harmony", 1)]));
+        foreach (var (song, uncut) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (TestCorpus.Get(seed, new SongOverrides(Genre: calls)), TestCorpus.Get(seed, new SongOverrides(Genre: never)))))
+        {
+            var calling = song.Trace.Where(t => t.Point == TracePoints.CallAndResponse && (bool)t.Value!).Select(t => t.Section).ToHashSet();
+            var notes = song.Song.Notes!;
+            if (notes.GetValueOrDefault(song.Track(TrackRole.CounterMelody)) is not { } counter)
+                continue;
+            var riff = notes.GetValueOrDefault(song.Track(TrackRole.Riff));
+            foreach (var span in song.PlayedSpans.Where(x => calling.Contains(x.SectionId) && !song.IsSolo(x)))
+            {
+                // the counter-melody playing the melody's line there, its copy of it
+                if (!counter.Any(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1))
+                    continue;
+                appearances++;
+                foreach (var (_, start, end) in span.Phrases)
+                {
+                    var half = start + span.Meter.PhraseBars / 2 * span.Meter.BarDuration;
+                    bool Late(Rmg.Core.Events.EventTimeline<RealizedNote> line) =>
+                        line.Any(x => x.IsWithin(half, end) && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0);
+                    if (Late(notes[song.Track(TrackRole.Melody)]) || !Late(uncut.Song.Notes![uncut.Track(TrackRole.Melody)]))
+                        continue;
+                    phrases++;
+                    await Assert.That(riff?.Any(x => x.IsWithin(half, end)) == true).IsTrue().Because($"seed {song.Seed} at {start}: a phrase cut with no riff to answer it");
+                }
+            }
+        }
+
+        Console.WriteLine($"{appearances} calling appearances whose counter-melody doubles the melody, {phrases} phrases of them cut");
+        await Assert.That(appearances).IsGreaterThan(10);
+    }
 }
