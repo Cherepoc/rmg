@@ -48,12 +48,19 @@ public sealed record FeelWarp(double Cycle, ImmutableArray<FeelGroup> Groups)
 }
 
 /// <summary>
-///     A song's swing: how late the second of every pair of notes plays, and how long a pair is, both in beats; played as
-///     the feel of each span's meter (<see cref="WarpsIn" />).
+///     A song's feel: how late the second of every pair of its swung notes plays, and how long a pair is, and how late the
+///     second of every three of them, all in beats; played as each span's meter groups the notes (<see cref="WarpsIn" />).
 /// </summary>
-public readonly record struct Swing(double Delay, double Period)
+/// <param name="Delay">How late a pair's second note plays, in beats, 0 for pairs played straight.</param>
+/// <param name="Period">How long a pair is, in beats, two of the swung notes.</param>
+/// <param name="Lilt">
+///     How late a three's second note plays, as a part of a note, its third <see cref="Groove.LiltThird" /> as late,
+///     long-short-medium, a jig's lilt, its notes the swung notes or 8ths (<see cref="Groove.LiltNote" />); 0 for threes
+///     played straight.
+/// </param>
+public readonly record struct Swing(double Delay, double Period, double Lilt)
 {
-    public static Swing None { get; } = new(0, 1);
+    public static Swing None { get; } = new(0, 1, 0);
 
     /// <summary>
     ///     Where its groups are counted from, every section's start and the ending's, and the feel the span plays, as its
@@ -63,16 +70,35 @@ public readonly record struct Swing(double Delay, double Period)
     /// </summary>
     public ImmutableArray<(double Start, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
 
+    /// <summary>Whether the song plays its notes off the grid at all, its pairs or its threes.</summary>
+    public bool Plays => Delay > 0 || Lilt > 0;
+
     /// <summary>
-    ///     The feel a span in a meter plays, its warps finest first: the swing's pairs where every group of the bar holds
-    ///     whole pairs, none otherwise; and pairs from the song's start where no meter is given.
+    ///     The feel a span in a meter plays, its warps finest first: every group of the bar's that splits into two of the
+    ///     swung notes swung, a meter of whole pairs repeating every pair, and every one that splits into three of the lilt's
+    ///     notes lilted (<see cref="Meter.SlotGroupsOf" />, <see cref="Groove.LiltNote" />); pairs from the song's start where
+    ///     no meter is given.
     /// </summary>
     public ImmutableArray<FeelWarp> WarpsIn(Meter? meter)
     {
-        // ReSharper disable once CompareOfFloatsByEqualityOperator
-        if (Delay == 0 || meter is not null && !meter.Pairs(Period))
+        if (!Plays)
             return [];
-        return [new FeelWarp(Period, [new FeelGroup(0, Period, [Delay])])];
+        var warps = ImmutableArray.CreateBuilder<FeelWarp>();
+        var pair = new FeelGroup(0, Period, [Delay]);
+        if (Delay > 0 && (meter is null || meter.Pairs(Period)))
+            warps.Add(new FeelWarp(Period, [pair]));
+        else if (Delay > 0 && meter!.SlotGroupsOf((int)Math.Round(Period * 2)).Where(x => x.Slots == 2).ToArray() is { Length: > 0 } pairs)
+            warps.Add(new FeelWarp(meter.BarDuration, [..pairs.Select(x => pair with { Start = x.Start / 4.0 })]));
+        if (Lilt > 0 && meter is not null && Groove.LiltNote(meter, Period) is { } note)
+        {
+            var lilt = Lilt * note;
+            warps.Add(new FeelWarp(meter.BarDuration, [
+                ..meter.SlotGroupsOf((int)Math.Round(note * 4)).Where(x => x.Slots == 3)
+                    .Select(x => new FeelGroup(x.Start / 4.0, x.Length / 4.0, [lilt, Groove.LiltThird * lilt]))
+            ]));
+        }
+
+        return warps.ToImmutable();
     }
 
     /// <summary>
@@ -83,8 +109,7 @@ public readonly record struct Swing(double Delay, double Period)
     /// </summary>
     public double Apply(double position)
     {
-        // ReSharper disable once CompareOfFloatsByEqualityOperator
-        if (Delay == 0)
+        if (!Plays)
             return position;
 
         var (from, warps) = (0.0, (ImmutableArray<FeelWarp>?)null);
@@ -102,32 +127,51 @@ public readonly record struct Swing(double Delay, double Period)
 }
 
 /// <summary>
-///     How a song's notes sit off the grid: its swing, a song's own, which leans to swinging the less conventional the
-///     song's rhythm, as straight time is the convention of most of what it plays. It swings the finest notes long
-///     enough to be heard swung: 16ths at slow tempos, 8ths otherwise, and none where the meter's groups do not pair
-///     them. Generation decides it, <c>Render</c> plays it,
-///     every track alike.
+///     How a song's notes sit off the grid: its feel, a song's own, which leans to playing off it the less conventional the
+///     song's rhythm, as straight time is the convention of most of what it plays. It moves the finest notes long enough to
+///     be heard so: 16ths at slow tempos, 8ths otherwise; their pairs swung and their threes lilted as the meter groups
+///     them, and none where it groups them otherwise. Generation decides it, <c>Render</c> plays it, every track alike.
 /// </summary>
 internal static class Groove
 {
     /// <summary>
-    ///     The chance a song swings, by the feel facet of its unconventionality: never the plainest, and as often the
-    ///     wildest as a middling one, as a swing is a feel, no stranger than straight, which the wild end strays from by
+    ///     The chance a song swings its pairs, by the feel facet of its unconventionality: never the plainest, and as often
+    ///     the wildest as a middling one, as a swing is a feel, no stranger than straight, which the wild end strays from by
     ///     its meters and tuplets instead.
     /// </summary>
     public static ByConvention SwingChance { get; } = new(0, 0.2, 0.2);
 
+    /// <summary>
+    ///     The chance a song lilts its threes, as a jig's 8ths, by the feel facet: never the plainest but where a genre names
+    ///     it, as Celtic's jig does, and as often the wildest as a middling one, as the swing's.
+    /// </summary>
+    public static ByConvention LiltChance { get; } = new(0, 0.2, 0.2);
+
     /// <summary>The lightest swing, as a part of the triplet's; the heaviest is the triplet's, the second note of a pair at two thirds of the pair.</summary>
     public const double LightestSwing = 0.3;
 
+    /// <summary>How late a three's second note plays at the heaviest, as a part of a note: a third, the three's at 4/9 of it.</summary>
+    public const double HeaviestLilt = 1.0 / 3;
+
+    /// <summary>How late a three's third note plays, as a part of its second's lateness: a little, long-short-medium.</summary>
+    public const double LiltThird = 0.25;
+
     /// <summary>
-    ///     How far a genre leans a swing's amount: the draw from 0 to 1 to the power of e to this times its shift, at the
+    ///     The notes a meter lilts in threes, in beats: the swung notes where it groups them in threes, as 6/8's 8ths, or
+    ///     8ths where it groups those and swings 16ths, as a slow 12/8's triplets; none where it groups neither.
+    /// </summary>
+    public static double? LiltNote(Meter meter, double period) =>
+        new[] { period / 2, period }.Where(x => x <= 0.5 + 1e-9).Select(x => (double?)x)
+            .FirstOrDefault(x => meter.SlotGroupsOf((int)Math.Round(x!.Value * 4)).Any(g => g.Slots == 3));
+
+    /// <summary>
+    ///     How far a genre leans a feel's amount: the draw from 0 to 1 to the power of e to this times its shift, at the
     ///     most an amount's draw to the power of about 7, light, or of about 1/7, heavy.
     /// </summary>
     public const double AmountLean = 2;
 
     /// <summary>
-    ///     How far the feel facet leans a swing's amount as a genre's shift does, added to it: a wild song's swing as heavy as
+    ///     How far the feel facet leans a feel's amount as a genre's shift does, added to it: a wild song's swing as heavy as
     ///     a genre's at its most (hiphop-wild-swing, 5 to none), a plain one's as light, a middling one's as drawn.
     /// </summary>
     public const double FeelLean = 1;
@@ -136,9 +180,9 @@ internal static class Groove
     public const double ShortestSwungNote = 0.14;
 
     /// <summary>
-    ///     The shortest a swung pair's second note plays, in seconds, at the song's tempo: a drawn swing lighter where it
-    ///     would play it shorter, as a drummer's swing evens out the faster the tempo, nearly straight at the fastest; a
-    ///     section at a faster tempo of its own plays it a little shorter.
+    ///     The shortest a swung pair's second note, or a lilted three's, plays, in seconds, at the song's tempo: a drawn feel
+    ///     lighter where it would play it shorter, as a drummer's swing evens out the faster the tempo, nearly straight at
+    ///     the fastest; a section at a faster tempo of its own plays it a little shorter.
     /// </summary>
     public const double ShortestSecondNote = 0.1;
 
@@ -152,23 +196,63 @@ internal static class Groove
     public static double SwungPeriod(double tempo, Genre genre) =>
         Meter.SecondsPerBeat(tempo) / 4 >= ShortestSwungNote * Math.Pow(GenreSwungNoteReach, -genre.Shift(GenreChoices.FeelValues, "sixteenths")) ? 0.5 : 1;
 
-    /// <param name="meter">The meter the song's bars are in, whose groups a pair must divide to swing, as 6/8's 8ths do not.</param>
+    /// <param name="meter">The meter the song's bars are in, which groups its swung notes or 8ths in threes or not, and so whose chance it swings by.</param>
+    /// <param name="sectionMeters">The meters of its sections that have one of their own, whose groups it swings as theirs.</param>
     /// <param name="unconventionality">The feel facet of the song's unconventionality.</param>
-    /// <param name="given">How much the song swings where it is given, as a part of the triplet's, 0 for straight.</param>
+    /// <param name="given">How much the song swings where it is given, as a part of the heaviest, 0 for straight.</param>
     /// <param name="genre">The genre the chance and the amount keep to, the amount leaning heavier or lighter.</param>
-    public static Swing Generate(IGenerationContext context, double tempo, double unconventionality, Meter meter, double? given, Genre genre)
+    public static Swing Generate(IGenerationContext context, double tempo, double unconventionality, Meter meter, IEnumerable<Meter> sectionMeters, double? given, Genre genre)
     {
-        // drawn when it is given too, so that the rest is as it was
-        var swings = context.TestProbability(SwingChance.At(unconventionality, genre.Chance(GenreChoices.FeelChances, "swing")));
-        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "swing") + FeelLean * (2 * unconventionality - 1))));
         var period = SwungPeriod(tempo, genre);
-        // no heavier than leaves the pair's second note its shortest, its middle a sixth of the pair late at the triplet's
-        amount = Math.Clamp(6 * (period / 2 - ShortestSecondNote / Meter.SecondsPerBeat(tempo)) / period, 0, amount);
+        // one decision, by the chance of its threes where the song's meter groups its notes in threes, its pairs' otherwise,
+        // drawn when it is given too, so that the rest is as it was
+        var option = LiltNote(meter, period) is null ? "swing" : "lilt";
+        var swings = context.TestProbability((option == "swing" ? SwingChance : LiltChance).At(unconventionality, genre.Chance(GenreChoices.FeelChances, option)));
+        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "swing") + FeelLean * (2 * unconventionality - 1))));
+        // every group of every meter the song plays, pairs and threes, by the one amount
+        Meter[] meters = [meter, ..sectionMeters.Where(x => !x.HasSameBar(meter)).DistinctBy(x => string.Join("+", x.Groups))];
+        var note = period / 2;
+        var pairs = meters.Any(x => x.Pairs(period) || x.SlotGroupsOf((int)Math.Round(note * 4)).Any(g => g.Slots == 2));
+        var lilts = meters.Select(x => LiltNote(x, period)).Where(x => x is not null).Select(x => x!.Value).ToArray();
+        if (swings)
+            amount = Math.Min(amount, Heaviest(tempo, period, meters));
         if (given is { } amountGiven)
             (swings, amount) = (amountGiven > 0, amountGiven);
 
         // a triplet's swing plays the pair's second note a sixth of the pair late of its middle, at two thirds
-        return swings && meter.Pairs(period) ? new Swing(amount * period / 6, period) : Swing.None;
+        var swing = new Swing(swings && pairs ? amount * period / 6 : 0, period, swings && lilts.Length > 0 ? amount * HeaviestLilt : 0);
+        return swing.Plays ? swing : Swing.None;
+    }
+
+    /// <summary>
+    ///     The heaviest amount that leaves every note the song's meters move its shortest at its tempo
+    ///     (<see cref="ShortestSecondNote" />): a pair's second note, its middle a sixth of the pair late at the triplet's; a
+    ///     three's second, shortened by its lateness less its third's; and a pair's second inside a lilted three's, as a slow
+    ///     6/8 swings its 16ths and lilts its 8ths over them, shortened by both.
+    /// </summary>
+    private static double Heaviest(double tempo, double period, IEnumerable<Meter> meters)
+    {
+        var (note, shortest) = (period / 2, ShortestSecondNote / Meter.SecondsPerBeat(tempo));
+        var (pair, three) = (1.0 / 3, (1 - LiltThird) * HeaviestLilt);
+        var heaviest = double.PositiveInfinity;
+        foreach (var meter in meters)
+        {
+            var pairs = meter.Pairs(period) || meter.SlotGroupsOf((int)Math.Round(note * 4)).Any(x => x.Slots == 2);
+            if (pairs)
+                heaviest = Math.Min(heaviest, 6 * (note - shortest) / period);
+            if (LiltNote(meter, period) is not { } lilt)
+                continue;
+            heaviest = Math.Min(heaviest, (1 - shortest / lilt) / three);
+            // the pair's second at note (1 - a pair) inside the three's short note at (1 - a three), from
+            // pair three a² - (pair + three) a + 1 - r = 0
+            if (pairs && lilt > note + 1e-9)
+            {
+                var (b, c) = (pair + three, 1 - shortest / note);
+                heaviest = Math.Min(heaviest, (b - Math.Sqrt(b * b - 4 * pair * three * c)) / (2 * pair * three));
+            }
+        }
+
+        return Math.Max(0, heaviest);
     }
 
     /// <summary>
@@ -232,6 +316,7 @@ internal static class Groove
         return new StateMapBuilder(Layers.Song, perTrack: false)
             .Add(StateKinds.SwingDelay, swing.Delay)
             .Add(StateKinds.SwingPeriod, swing.Period)
+            .Add(StateKinds.SwingLilt, swing.Lilt)
             .ToStateMap();
     }
 }

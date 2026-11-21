@@ -43,7 +43,7 @@ public sealed class SwingTempoTest
     public async Task ASwingsAmount_IsHeavierAtTheFeelsWildEnd_ThanAtItsPlain()
     {
         var genre = TestCorpus.Always(GenreChoices.FeelChances, "swing");
-        double Delay(int seed, double feel) => Groove.Generate(new Rmg.Core.Probabilities.GenerationContext((ulong)seed), 1, feel, Meter.FourFour, null, genre).Delay;
+        double Delay(int seed, double feel) => Groove.Generate(new Rmg.Core.Probabilities.GenerationContext((ulong)seed), 1, feel, Meter.FourFour, [], null, genre).Delay;
         var pairs = Enumerable.Range(0, 1000).Select(seed => (Plain: Delay(seed, 0), Wild: Delay(seed, 1))).ToArray();
         foreach (var (pair, seed) in pairs.Select((x, i) => (x, i)))
         {

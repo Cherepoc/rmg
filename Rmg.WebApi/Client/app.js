@@ -1821,7 +1821,7 @@ const SETTING_NAMES = {
     key: ["Key", "The key the song starts in. Its key changes, as its scale allows, move on from it."],
     mode: ["Mode", "The scale the song starts in, on its key: major, minor, a mode or a stranger scale. Its sections may change it, as its scale allows."],
     meter: ["Meter", "The beats of the first section's bars. Its later sections may change the meter, as its feel allows."],
-    swing: ["Swing", "How late the second of every pair of notes plays: straight at the left, a triplet's swing at the right. A meter that does not pair its notes, such as 6/8, plays straight."],
+    swing: ["Swing", "How far its notes play off the grid: the second of every pair late, and in a meter of threes, such as 6/8, the second of every three late and the third a little, a jig's lilt; straight at the left, a triplet's swing at the right."],
     darkness: ["Darkness", "How dark the song's mood is: bright at the left, dark at the right. The darker, the likelier its genre's darker options, a minor or a Phrygian mode over a major or a Lydian one."],
     intensity: ["Intensity", "How intense the song's mood is: calm at the left, fierce at the right. The fiercer, the likelier its genre's fiercer options: a faster tempo, double time, driven guitars, chugs and the power kit."],
     length: ["Length", "How long the song plays, from half a minute to fifteen. Its form comes as near as it can, more and longer sections for a long song; a minute's song may run a little longer."],

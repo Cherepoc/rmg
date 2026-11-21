@@ -126,7 +126,8 @@ public sealed record Unconventionality(double Base, ImmutableDictionary<Facet, d
 /// </param>
 /// <param name="Scale">The scale the song starts in, on its key, which its sections may change as its scale facet allows.</param>
 /// <param name="Swing">
-///     How much the song swings, from 0, straight, to 1, a triplet's swing, where its meter pairs its notes; 0 is straight.
+///     How much the song swings its pairs and lilts its threes, where its meters group its notes so, from 0, straight, to 1,
+///     the heaviest, a triplet's swing of a pair; 0 is straight.
 /// </param>
 /// <param name="Genre">The genre the song's draws keep to (<see cref="Composition.Genre" />), what is given winning over it.</param>
 /// <param name="Length">How long the song is to play, in seconds, which its form leans to (<see cref="SongLength" />), and comes as near as it can.</param>

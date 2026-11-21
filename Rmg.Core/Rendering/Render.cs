@@ -329,7 +329,7 @@ public static class Render
         return changes.ToImmutable();
     }
 
-    /// <summary>How the song swings, which moves where its every note plays, its pairs counted from each section's start in the meter it has.</summary>
+    /// <summary>How the song swings, which moves where its every note plays, its groups counted from the intro's start and each section's in the meter it has.</summary>
     internal static Swing GetSwing(Song song) => GetSwing(song.TrackEventStateTimelineMap.CommonStateTimelineMap, song.Map);
 
     /// <summary>How a song of the common state and the map given swings, as <see cref="GetSwing(Song)" />, which a stage before the notes reads too.</summary>
@@ -337,11 +337,21 @@ public static class Render
     {
         var swing = new Swing(
             common.GetStateTimeline(StateKinds.SwingDelay).GetEffectiveValueAt(0),
-            common.GetStateTimeline(StateKinds.SwingPeriod).GetEffectiveValueAt(0)
+            common.GetStateTimeline(StateKinds.SwingPeriod).GetEffectiveValueAt(0),
+            common.GetStateTimeline(StateKinds.SwingLilt).GetEffectiveValueAt(0)
         );
-        return map is null ? swing : swing with
+        if (map is null)
+            return swing;
+        // the intro's bars counted back from the first section's start in the meter it plays in, a hook's its chorus's
+        var intro = map.MeterAt(0);
+        var introStart = map.Origin - Math.Ceiling(map.Origin / intro.BarDuration - 1e-9) * intro.BarDuration;
+        return swing with
         {
-            Spans = [..map.Sections.Select(x => (x.Start, swing.WarpsIn(x.Meter))), (map.Ending.Start, swing.WarpsIn(map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter))]
+            Spans =
+            [
+                (introStart, swing.WarpsIn(intro)), ..map.Sections.Select(x => (x.Start, swing.WarpsIn(x.Meter))),
+                (map.Ending.Start, swing.WarpsIn(map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter))
+            ]
         };
     }
 

@@ -458,5 +458,84 @@
         ]
       }
     ]
+  },
+  {
+    "id": "celtic-jig-lilt",
+    "question": "A Celtic song in threes lilting them, long-short-medium, against the same song on the exact grid: a jig that dances, or one that limps?",
+    "decides": "Whether Celtic's threes lilt (feelChances.lilt 60-70-60, the second of three a third of a note late at the heaviest, the third a quarter as late: Groove.HeaviestLilt, LiltThird), here every song lilting against none; heard worse, the lilt lighter or Celtic's taken back to the songs' own.",
+    "genre": "celtic",
+    "with": {
+      "genre": {
+        "feelChances": {
+          "lilt": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "feelChances": {
+          "lilt": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 88.9,
+        "from": 87.2,
+        "listen": [
+          "Melody (Whistle)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 91.4,
+        "from": 90,
+        "listen": [
+          "Melody (Flute)",
+          "Rhythm part (Banjo)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 235.6,
+        "from": 234.4,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Fiddle)",
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 1.7,
+        "from": 0,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Chords (Dulcimer)",
+          "Tom"
+        ]
+      }
+    ]
   }
 ]

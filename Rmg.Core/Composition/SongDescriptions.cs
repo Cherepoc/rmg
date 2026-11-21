@@ -267,8 +267,13 @@ public static class SongDescriptions
 
     private static string FeelName(int feel) => Feels.Label(feel);
 
-    private static string SwingName(Swing swing) =>
-        swing.Delay == 0 ? "none" : $"swung {(swing.Period switch { 1 => "8ths", 0.5 => "16ths", 2 => "quarters", var p => $"pairs of {p:0.##} beats" })}, {swing.Delay:0.##} of a beat late";
+    private static string SwingName(Swing swing)
+    {
+        var notes = swing.Period switch { 1 => "8ths", 0.5 => "16ths", 2 => "quarters", var p => $"notes of {p / 2:0.##} beats" };
+        string[] parts = [..swing.Delay > 0 ? [$"swung {notes}, {swing.Delay:0.##} of a beat late"] : Array.Empty<string>(),
+            ..swing.Lilt > 0 ? [$"lilted in threes, the second {swing.Lilt:0.##} of a note late"] : Array.Empty<string>()];
+        return parts.Length == 0 ? "none" : string.Join(", ", parts);
+    }
 
     private static string RoleName(SectionRole role) => role switch { SectionRole.PreChorus => "Pre-chorus", SectionRole.PostChorus => "Post-chorus", _ => role.ToString() };
 

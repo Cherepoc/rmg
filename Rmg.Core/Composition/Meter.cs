@@ -226,6 +226,25 @@ public sealed record Meter(ImmutableArray<int> Groups)
     }
 
     /// <summary>
+    ///     The bar's groups of a note, in 16ths: every node of the meter's hierarchy that splits into two or three of the
+    ///     note, in order, as 4/4's beats are pairs of 8ths, 6/8's dotted quarters threes of them and 7/8's 2+2+3 two pairs
+    ///     and a three; none where a node holds the note otherwise, as 15/16's group of three 16ths holds no 8ths.
+    /// </summary>
+    public ImmutableArray<(int Start, int Length, int Slots)> SlotGroupsOf(int note)
+    {
+        var groups = ImmutableArray.CreateBuilder<(int Start, int Length, int Slots)>();
+        for (var level = 0; level + 1 < Levels.Length; level++)
+            foreach (var node in Levels[level])
+            {
+                var slots = Levels[level + 1].Where(x => x.Start >= node.Start && x.Start < node.Start + node.Length).ToArray();
+                if (slots.Length is 2 or 3 && slots.All(x => x.Length == note))
+                    groups.Add((node.Start, node.Length, slots.Length));
+            }
+
+        return [..groups.OrderBy(x => x.Start)];
+    }
+
+    /// <summary>
     ///     The level of the meter's pulse, which a rhythm's period is counted in: the level whose nodes are most often
     ///     nearest a beat long, the coarser where two are as near, 4/4's and 3/4's quarters, 6/8's dotted quarters and
     ///     15/16's groups.

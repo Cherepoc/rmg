@@ -38,10 +38,13 @@ public sealed class GivenTempoKeyMeterTest
 
             var (_, songScale) = ((HarmonicUnconventionality, Scale))given.Trace.Single(x => x.Point == TracePoints.SongHarmony).Value!;
             await Assert.That(songScale).IsEqualTo(scale);
-            // swung half a triplet's swing exactly where the meter pairs the notes its tempo swings, straight elsewhere
+            // swung or lilted half the heaviest exactly where its meters, the song's and its sections', group the notes its
+            // tempo swings in pairs or threes, straight elsewhere
             var amount = given.Song.Draws!.SwingAmount;
-            var pairs = given.Map.Meter.Pairs(Groove.SwungPeriod(Start(given).GetStateValue(StateKinds.Tempo), Genre.None));
-            await Assert.That(pairs ? Math.Abs(amount - 0.5) < 1e-9 : amount is 0).IsTrue().Because($"seed {seed}");
+            var period = Groove.SwungPeriod(Start(given).GetStateValue(StateKinds.Tempo), Genre.None);
+            var meters = given.Map.Sections.Select(x => x.Meter).Append(given.Map.Meter);
+            var groups = meters.Any(meter => meter.Pairs(period) || meter.SlotGroupsOf((int)Math.Round(period * 2)).Any(x => x.Slots == 2) || Groove.LiltNote(meter, period) is not null);
+            await Assert.That(groups ? Math.Abs(amount - 0.5) < 1e-9 : amount is 0).IsTrue().Because($"seed {seed}");
             swung += amount > 0 ? 1 : 0;
             // and the rest drawn as it was: the same form, tempo and instruments
             await Assert.That(given.Map.Sections.Select(x => (x.SectionId, x.Duration))).IsEquivalentTo(drawn.Map.Sections.Select(x => (x.SectionId, x.Duration)), CollectionOrdering.Matching);
@@ -75,6 +78,32 @@ public sealed class GivenTempoKeyMeterTest
 
             await Assert.That(Write(given)).IsEquivalentTo(Write(drawn), CollectionOrdering.Matching);
         }
+    }
+
+    /// <summary>
+    ///     A swing given as the song drew it leaves the song as its seed made it in a meter of pairs and threes alike, 7/8's
+    ///     2+2+3 and a slow 12/8's 16ths in pairs under its 8ths in threes, as a song swings or not by one chance and warps
+    ///     every group by its one amount.
+    /// </summary>
+    [Test]
+    public async Task ASwingGivenAsDrawn_InAMeterOfPairsAndThrees_LeavesTheSongAsItsSeedMadeIt()
+    {
+        // the pairs' chance and the threes' apart, which a song of both draws as one
+        var genre = new Genre(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
+            .Add(GenreChoices.FeelChances.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty
+                .Add("swing", new(1, 1, 1)).Add("lilt", new(0.5, 0.5, 0.5))));
+        var (swung, both) = (0, 0);
+        foreach (var (meter, tempo) in new[] { (new Meter([4, 4, 6]), (double?)null), (Meter.TwelveEight, 0.45) })
+        foreach (var seed in Enumerable.Range(0, 8))
+        {
+            var drawn = TestCorpus.Get(seed, new SongOverrides(Meter: meter, Tempo: tempo, Genre: genre));
+            var given = TestCorpus.Get(seed, new SongOverrides(Meter: meter, Tempo: tempo, Genre: genre, Swing: drawn.Song.Draws!.SwingAmount));
+            (swung, both) = (swung + (drawn.Swing.Plays ? 1 : 0), both + (drawn.Swing is { Delay: > 0, Lilt: > 0 } ? 1 : 0));
+            await Assert.That(Write(given)).IsEquivalentTo(Write(drawn), CollectionOrdering.Matching).Because($"{meter} seed {seed}");
+        }
+
+        await Assert.That(both).IsGreaterThan(0);
+        Console.WriteLine($"{swung} of 16 swinging, {both} their pairs and threes");
     }
 
     /// <summary>A mood given as the song drew it leaves the song as its seed made it, and one given at its ends is the song's as given.</summary>

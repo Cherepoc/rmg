@@ -261,10 +261,6 @@ internal sealed record SongDecisions(
             StateTrace.RecordSection(TracePoints.SectionEnergyAgainstSong, SectionGenerator.SectionTrace, id, $"{layers.GetStateValue(CompositionStateKinds.Energy):F2}",
                 layers.GetStateValue(CompositionStateKinds.Energy));
 
-        // how the song swings, which its tempo sets the notes of
-        var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, overrides.Swing, genre);
-        StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}", swing);
-
         // what the drums do, decided before the sections, whose texture leaves no section to drums that only mark the form
         var drumJob = DrumMarks.Draw(Stream(SongStream.DrumJob), songUnconventionality[Facet.Groove], genre);
         StateTrace.RecordSong(TracePoints.DrumJob, drumJob.ToString(), drumJob);
@@ -342,6 +338,10 @@ internal sealed record SongDecisions(
             PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, x.Key), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
         });
         StateTrace.RecordSong(TracePoints.SectionMeter, string.Join(", ", sectionMeters.Select(x => $"{x.Key} {x.Value}")), sectionMeters);
+        // how the song swings, which its tempo sets the notes of, every meter it plays in, from a stream of its own
+        var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, overrides.Swing,
+            genre);
+        StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}, lilt {swing.Lilt:F3}", swing);
         // a hook intro where the song has a chorus to quote, and where it has none another of the genre's intros
         var hook = SongFormGenerator.HookOf(sectionIds, structure.Roles, sectionMeters);
         if (plan.Intro == IntroKind.Hook && hook is null)

@@ -86,8 +86,16 @@ public sealed class ListeningQuestionsTest
         new("club-breakdown-lead", "A Trance song's quieter sections handing the tune to a softer sound than its own, the saw's to the piano's, against the tune kept on its own sound: which carries the breakdown better?",
             "Whether the club presets' quieter sections switch their instruments by their energy (instrumentSwitches.quieter 15-10-100), here every quieter section switching against none; heard worse, their quieter switches taken back to the songs' own.", "trance", [],
             new() { ["instrumentSwitches"] = new() { ["quieter"] = 0 } },
-            x => Softened(x) is { Length: > 0 } at ? at[0] : null, Places: Softened, WithPatch: new() { ["instrumentSwitches"] = new() { ["quieter"] = 100 } })
+            x => Softened(x) is { Length: > 0 } at ? at[0] : null, Places: Softened, WithPatch: new() { ["instrumentSwitches"] = new() { ["quieter"] = 100 } }),
+        new("celtic-jig-lilt", "A Celtic song in threes lilting them, long-short-medium, against the same song on the exact grid: a jig that dances, or one that limps?",
+            "Whether Celtic's threes lilt (feelChances.lilt 60-70-60, the second of three a third of a note late at the heaviest, the third a quarter as late: Groove.HeaviestLilt, LiltThird), here every song lilting against none; heard worse, the lilt lighter or Celtic's taken back to the songs' own.", "celtic", [],
+            new() { ["feelChances"] = new() { ["lilt"] = 0 } },
+            x => x.Swing.Lilt > 0 && Lilted(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["lilt"] = 100 } })
     ];
+
+    /// <summary>Where a song's sections in a meter of threes start, in beats, which its lilt plays in (<see cref="Groove.LiltNote" />).</summary>
+    private static double[] Lilted(CorpusSong song) =>
+        [..song.Map.Sections.Where(s => Groove.LiltNote(s.Meter, song.Swing.Period) is not null).Select(s => s.Start)];
 
     /// <summary>Where a song's quieter appearances play its melody on a softer sound than its own, in beats.</summary>
     private static double[] Softened(CorpusSong song)

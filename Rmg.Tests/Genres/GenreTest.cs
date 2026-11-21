@@ -406,15 +406,17 @@ public sealed class GenreTest
     [Test]
     public async Task AGenresChances_AreNeverLeftOut_AndAlwaysAt1()
     {
-        var genre = Of(Parts(new Dictionary<string, double> { ["counterMelody"] = 1 }, "pad"), (GenreChoices.FeelChances, [("swing", 1)]));
+        var genre = Of(Parts(new Dictionary<string, double> { ["counterMelody"] = 1 }, "pad"), (GenreChoices.FeelChances, [("swing", 1), ("lilt", 1)]));
         foreach (var seed in Enumerable.Range(0, 16))
         {
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
             await Assert.That(song.Song.Draws!.Parts).DoesNotContain(TrackRole.Pad);
             await Assert.That(song.Song.Draws.Parts).Contains(TrackRole.CounterMelody);
-            // swung wherever the meter pairs the notes its tempo swings, 16ths at a slow one and 8ths otherwise
+            // swung wherever a meter of the song's groups the notes its tempo swings in pairs, 16ths at a slow one and 8ths otherwise
             var tempo = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(Rmg.Core.Events.StateKinds.Tempo);
-            await Assert.That(song.Song.Draws.Swing.Delay > 0).IsEqualTo(song.Map.Meter.Pairs(Groove.SwungPeriod(tempo, genre))).Because($"seed {seed}");
+            var period = Groove.SwungPeriod(tempo, genre);
+            var pairs = song.Map.Sections.Select(x => x.Meter).Append(song.Map.Meter).Any(m => m.Pairs(period) || m.SlotGroupsOf((int)Math.Round(period * 2)).Any(x => x.Slots == 2));
+            await Assert.That(song.Song.Draws.Swing.Delay > 0).IsEqualTo(pairs).Because($"seed {seed}");
         }
     }
 

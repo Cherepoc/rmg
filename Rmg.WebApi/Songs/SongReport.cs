@@ -20,7 +20,7 @@ namespace Rmg.WebApi.Songs;
 /// <param name="Key">Its key, as semitones above C.</param>
 /// <param name="Meter">Its meter, by its place among the meters (<c>/api/songs/options</c>).</param>
 /// <param name="Mode">The scale it starts in, by its place among the scales (<c>/api/songs/options</c>).</param>
-/// <param name="Swing">How much it swings, from 0, straight, to 61, a triplet's swing: 0 where its meter pairs no notes to swing.</param>
+/// <param name="Swing">How much it swings or lilts, from 0, straight, to 61, the heaviest: 0 where its meters group no notes in pairs or threes.</param>
 /// <param name="Length">How long it plays, by its step (<see cref="LengthScale" />), the nearest to its length, given or not.</param>
 /// <param name="Darkness">How dark its mood is, from 0, the brightest, to 61, the darkest.</param>
 /// <param name="Intensity">How intense its mood is, from 0, the calmest, to 61, the fiercest.</param>

@@ -69,6 +69,10 @@ public static class StateKinds
     public static readonly StateKind<double> SwingDelay = CreateAdditive<double>("SwingDelay", StateScope.Render, isShared: true);
     public static readonly StateKind<double> SwingPeriod = CreateMultiplicative<double>("SwingPeriod", StateScope.Render, isShared: true);
 
+    // how late the second of every three lilted notes plays, as a part of a note, 0 for none, its third a little late
+    // (Groove.LiltThird, Groove.LiltNote)
+    public static readonly StateKind<double> SwingLilt = CreateAdditive<double>("SwingLilt", StateScope.Render, isShared: true);
+
     public static StateKind<T> CreateAdditive<T>(
         string name,
         StateScope scope = StateScope.Composition,

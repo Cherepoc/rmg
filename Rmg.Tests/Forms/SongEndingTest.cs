@@ -92,8 +92,9 @@ public sealed class SongEndingTest
         {
             var bass = song.Notes(song.Track(TrackRole.Bass))[^1];
 
-            await Assert.That(bass.Position).IsEqualTo(Ending(song).Start);
-            await Assert.That(bass.Value.Duration).IsEqualTo(Ending(song).Held);
+            // as heard, its release where the song's feel plays the place it is held to, as a lilted three's third 8th
+            await Assert.That(bass.Position).IsEqualTo(song.Swing.Apply(Ending(song).Start));
+            await Assert.That(bass.Value.Duration).IsEqualTo(song.Swing.Apply(Ending(song).Start + Ending(song).Held) - song.Swing.Apply(Ending(song).Start)).Within(1e-9);
             await Assert.That(song.Song.Duration).IsEqualTo(Ending(song).Start + Ending(song).Duration);
         }
 
@@ -181,11 +182,12 @@ public sealed class SongEndingTest
         foreach (var song in TestCorpus.Stream(128).Where(x => Ending(x).Kind == EndingKind.Stop))
         {
             stops++;
-            var from = Ending(song).Start - Ending(song).Stop;
+            // as heard, the silence from where the song's feel plays its start, as a lilted three's third 8th
+            var (from, start) = (song.Swing.Apply(Ending(song).Start - Ending(song).Stop), song.Swing.Apply(Ending(song).Start));
             var sounding = song.Rendered.Tracks
                 .SelectMany(x => x.NoteTimeline.Select(n => (x.Role, Note: n)))
                 // struck in the silence, its first beat too, or a long note ringing into it
-                .Where(x => x.Note.Position >= from - 1e-9 && x.Note.Position < Ending(song).Start - 1e-9
+                .Where(x => x.Note.Position >= from - 1e-9 && x.Note.Position < start - 1e-9
                             || x.Note.Position < from - 1e-9 && x.Note.Value.Duration > 0.25 && x.Note.Position + x.Note.Value.Duration > from + 1e-9)
                 .Select(x => $"{x.Role} at {x.Note.Position:F3} for {x.Note.Value.Duration:F3}")
                 .ToArray();

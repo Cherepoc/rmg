@@ -20,5 +20,5 @@ public sealed record SongDraws(Unconventionality Unconventionality, ImmutableHas
     int? Room, Insertion? Insertion, ImmutableArray<(SectionRole Role, ImmutableArray<TrackRole> Soloists)> Appearances, Mood Mood, double Tempo)
 {
     /// <summary>How much it swings, as a part of a triplet's swing: 0 straight, 1 the second of a pair a third late.</summary>
-    public double SwingAmount => Swing.Delay * 6 / Swing.Period;
+    public double SwingAmount => Swing.Delay > 0 ? Swing.Delay * 6 / Swing.Period : Swing.Lilt / Groove.HeaviestLilt;
 }
