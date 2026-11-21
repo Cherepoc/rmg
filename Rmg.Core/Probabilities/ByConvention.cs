@@ -147,7 +147,7 @@ public readonly record struct ByConvention(double Plain, double Tuned, double Wi
     ///     The options with an end where none weighs taking the middle's, and the middle with none the nearer end's, so
     ///     that a pool of options only the wild end plays still plays one at every conventionality.
     /// </summary>
-    private static (T Option, ByConvention Weight)[] Filled<T>((T Option, ByConvention Weight)[] options)
+    internal static (T Option, ByConvention Weight)[] Filled<T>((T Option, ByConvention Weight)[] options)
     {
         double[] Of(Func<ByConvention, double> end) => [..options.Select(x => end(x.Weight))];
         double[] Either(params double[][] ends) => ends.FirstOrDefault(x => x.Sum() > 0) ?? ends[0];

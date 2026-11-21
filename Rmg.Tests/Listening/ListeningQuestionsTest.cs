@@ -78,8 +78,20 @@ public sealed class ListeningQuestionsTest
             "Whether Chiptune's melody keeps the calliope in its pool (instrument.melody's lead3Calliope 20), here the calliope alone against the pool without it; heard better, raised, worse, taken out.", "chiptune", [],
             new() { ["instrument.melody"] = new() { ["lead3Calliope"] = 0 } },
             x => Played(x, TrackRole.Melody, 82).Select(v => (double?)v).FirstOrDefault(), Places: x => Played(x, TrackRole.Melody, 82),
-            WithPatch: new() { ["instrument.melody"] = new() { ["lead3Calliope"] = 100, ["lead1Square"] = 0, ["lead2Sawtooth"] = 0 } })
+            WithPatch: new() { ["instrument.melody"] = new() { ["lead3Calliope"] = 100, ["lead1Square"] = 0, ["lead2Sawtooth"] = 0 } }),
+        new("rock-ride-chorus", "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
+            "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.", "rock", [],
+            new() { ["drumRoleMoves"] = new() { ["louder"] = 0, ["quieter"] = 0 } },
+            x => FirstOf(x, Washed(x)), Places: x => [..x.Map.Sections.Where(s => Washed(x).Contains(s.SectionId)).Select(s => s.Start)])
     ];
+
+    /// <summary>The sections that move a drum from its song's role and keep their time on the ride or a crash.</summary>
+    private static HashSet<int> Washed(CorpusSong song)
+    {
+        var moved = SectionsOf(song, TracePoints.DrumRoles, x => ((ImmutableDictionary<int, DrumRole>)x.Value!).Count > 0);
+        return SectionsOf(song, TracePoints.Kit, x => moved.Contains(x.Section) && ((SectionKit)x.Value!).Leads.TryGetValue(DrumRole.Time, out var time)
+                                                    && (time == DrumDefinitions.Ride || time == DrumDefinitions.Cymbal));
+    }
 
     /// <summary>Where a song's part of a role plays on one of those General MIDI programs, each appearance of such a section, a solo's for the soloist and none else's, in beats.</summary>
     private static double[] Played(CorpusSong song, TrackRole role, params int[] programs)

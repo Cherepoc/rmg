@@ -358,7 +358,7 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
         chords: ["figure.chords", "arpeggio.chords"],
         rhythm: ["arpeggio.rhythm"],
         solo: ["soloAnswers"],
-        drums: ["fills", "kickOut", "fillFeet", "hatRolls", "hatRollRate", "ghosts", "ghostNotes", "rudiments", "drumJob", "marks", "drumSounds", "drumStrokes", "figure.ground", "figure.backbeat", "figure.time", "figure.claves", "figure.comp"],
+        drums: ["fills", "kickOut", "fillFeet", "hatRolls", "hatRollRate", "ghosts", "ghostNotes", "rudiments", "drumJob", "marks", "drumSounds", "drumStrokes", "drumRoleMoves", "figure.ground", "figure.backbeat", "figure.time", "figure.claves", "figure.comp"],
     };
     /** A part's own choice's tile in its tab, bound as the draft changes whatever the part. */
     const own = (name) => ({ element: single(tile(), name), show: () => {} });

@@ -413,6 +413,15 @@ public static class GenreChoices
     public static GenreChoice DrumStrokes { get; } = Values("drumStrokes", "Drum strokes", Composition.DrumSounds.Leaned.Select(x => (x.Name, x.Label)), Facet.Sound);
 
     /// <summary>
+    ///     The chances a section moves a drum from its song's role, in a louder section and in a quieter one: the time on the
+    ///     ride or a crash in a loud chorus and on the hi-hat in a quiet verse, the plain end moving only the energy's way
+    ///     (<see cref="Composition.DrumRoles.DrawSection" />).
+    /// </summary>
+    public static GenreChoice DrumRoleMoves { get; } = Chances("drumRoleMoves", "Drum roles by the energy",
+        [("louder", "A louder section moving a drum to a louder role", Composition.DrumRoles.MoveChance),
+            ("quieter", "A quieter section moving a drum to a quieter role", Composition.DrumRoles.MoveChance)]);
+
+    /// <summary>
     ///     The chances a louder section turns heavy, its clean guitars driven, as a band kicks in the distortion for the
     ///     chorus, or its held strings bowed in tremolo, as an orchestra's climax, and a quieter one calm, its driven guitars
     ///     acoustic or clean, breaking the chords (<see cref="SectionForm" />).
@@ -904,7 +913,7 @@ public static class GenreChoices
     public static ImmutableArray<GenreChoice> All { get; } =
     [
         Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
-        SectionChanges, Polymeter, PolymeterCell, LineRun, SoloAnswers, CallAndResponse, LastRepeat, RiffSection, Doubling, InstrumentSwitches, Space, DrumJob, Marks, Register, Tuning, DrumSounds, DrumStrokes, LouderForms, HarmonyInterval, Vamp, RiffScale,
+        SectionChanges, Polymeter, PolymeterCell, LineRun, SoloAnswers, CallAndResponse, LastRepeat, RiffSection, Doubling, InstrumentSwitches, Space, DrumJob, Marks, Register, Tuning, DrumSounds, DrumStrokes, DrumRoleMoves, LouderForms, HarmonyInterval, Vamp, RiffScale,
         ..InstrumentPools.Select(x => Instruments[x.Role]),
         Kit,
         Parts, DrumSetup, DrumPieces,

@@ -88,7 +88,8 @@ internal sealed class SectionGenerator
         _songRegisterFreedomShift = Generators.SplineValue()(context.CreateContext(Seeds.Derive(seed, SongRegisterFreedomStream)));
         _generators = ((Func<Meter, (BarStateGenerator, PatternGenerator)>)(meter => (new BarStateGenerator(meter, genre), new PatternGenerator(context, tracks.Definitions, meter, genre))))
             .CacheGeneratedValues();
-        _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy), songPercussion, Stream, Stream, FirstRests, Facets, CreateSectionTrackLayer,
+        _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
+            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), songPercussion, Stream, Stream, FirstRests, Facets, CreateSectionTrackLayer,
             meter => _generators(meter).Patterns);
     }
 

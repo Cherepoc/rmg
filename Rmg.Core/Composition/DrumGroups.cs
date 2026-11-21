@@ -12,9 +12,9 @@ internal static class DrumGroups
 
     /// <summary>
     ///     How often a group grooves at least to lead a role a section draws one of its drums into, as the toms keep a tom
-    ///     groove's time; a group that all but never grooves, the cymbals' accents or the calls, never leads.
+    ///     groove's time and a crash a loud chorus's; a group that all but never grooves, the calls, never leads.
     /// </summary>
-    public const double LeadsFrom = TomsGrooveChance;
+    public const double LeadsFrom = AccentsGrooveChance;
 
     /// <summary>The chance that a section may groove on the cymbal, which marks mostly where a section lands.</summary>
     private const double AccentsGrooveChance = 0.12;

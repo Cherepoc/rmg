@@ -177,14 +177,59 @@ internal static class DrumRoles
     };
 
     /// <summary>
-    ///     A section's role of a drum, now and then drawn again by its affinities at the groove facet, never at the plain
-    ///     end and always at the wild, else the song's. Always two draws.
+    ///     The chance a section draws a drum's role again, by the groove facet: never at the plain end and always at the
+    ///     wild, the songs' in a louder section and in a quieter one alike; a genre's each way
+    ///     (<see cref="GenreChoices.DrumRoleMoves" />), its plain end moving a drum only the energy's way.
     /// </summary>
-    public static DrumRole DrawSection(IGenerationContext context, PercussionInstrumentDefinition drum, DrumRole songRole, double unconventionality, Genre genre)
+    public static ByConvention MoveChance { get; } = RhythmicUnconventionality.Ends(SectionChangeChance, 1);
+
+    /// <summary>
+    ///     A section's role of a drum, now and then drawn again, else the song's. As a stroke moves
+    ///     (<see cref="DrumStrokes" />): the chance of drawing again leans by how far the section's energy is from the
+    ///     song's, and each role by the energy times how much louder it makes the roles the drum leads
+    ///     (<see cref="LoudnessIn" />). At the plain end a drum of the kit alone moves, only the energy's way, into a lead
+    ///     role from colour or out of one to colour, the drummer's hi-hat, ride or crash taking or leaving the time; where none
+    ///     goes the energy's way it keeps the song's. Always two draws.
+    /// </summary>
+    /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
+    /// <param name="coupling">How far the section's draws follow its energy, its rhythm's (<see cref="RhythmicUnconventionality.Coupling" />).</param>
+    /// <param name="songLoudness">The song's loudness in each lead role (<see cref="SongLoudness" />).</param>
+    public static DrumRole DrawSection(IGenerationContext context, PercussionInstrumentDefinition drum, DrumRole songRole, double unconventionality, Genre genre, double energy,
+        double coupling, Func<DrumRole, double> songLoudness)
     {
-        var drawsAgain = context.TestProbability(RhythmicUnconventionality.Ends(SectionChangeChance, 1).At(unconventionality));
-        var role = Pick(context, drum, unconventionality, genre);
+        var chance = MoveChance.At(unconventionality, genre.Chance(GenreChoices.DrumRoleMoves, energy >= 0 ? "louder" : "quieter"));
+        var drawsAgain = context.TestProbability(SectionEnergy.Tilt(Math.Abs(energy), coupling).Chance(chance, 1));
+        var tilt = SectionEnergy.Tilt(energy, coupling);
+        double Lean(DrumRole role) => LoudnessIn(drum, role, songLoudness) - LoudnessIn(drum, songRole, songLoudness);
+        // the plain end's move: a drum of the kit into a lead role or out of one, the energy's way, as likely as it is
+        // in the middle where its plain end leaves it out
+        bool Plain(DrumRole role) => drum.Family.HasFlag(DrumFamily.Kit) && role != songRole && (role == DrumRole.Colour || songRole == DrumRole.Colour) && Lean(role) * energy > 0;
+        // where a genre names a role, an end it leaves with none of the drum's takes the middle's, as the song's draw has it
+        var drawn = Weights(drum, genre);
+        var weights = (GenreChoices.DrumRoles.Values.Any(genre.Names) ? ByConvention.Filled(drawn) : drawn)
+            .Select(x => (Role: x.Item1, Weight: x.Item2 with { Plain = Plain(x.Item1) ? x.Item2.Plain > 0 ? x.Item2.Plain : x.Item2.Tuned : 0 })).ToArray();
+        // the song's at the plain end where no role goes the energy's way
+        if (weights.All(x => x.Weight.Plain <= 0))
+            weights = weights.Any(x => x.Role == songRole)
+                ? [..weights.Select(x => x.Role == songRole ? x with { Weight = x.Weight with { Plain = 1 } } : x)]
+                : [..weights, (songRole, new ByConvention(1, 0, 0))];
+        var role = context.Pick(tilt.Weigh(ByConvention.Weigh(weights, unconventionality), Lean));
         return drawsAgain ? role : songRole;
+    }
+
+    /// <summary>
+    ///     How loud a drum makes a role it plays against the song's drums in it: a lead role's its loudness over the song's
+    ///     there, so that the ride or the crash keeping the time of a song on the hi-hat is louder and a shaker quieter, and
+    ///     the hi-hat leaving the time to the ride louder too; colour's none.
+    /// </summary>
+    public static double LoudnessIn(PercussionInstrumentDefinition drum, DrumRole role, Func<DrumRole, double> songLoudness) =>
+        role == DrumRole.Colour ? 0 : drum.Loudness - songLoudness(role);
+
+    /// <summary>The song's loudness in each lead role: its drums' in the role, the likelier drums counting more, 0 where none plays it.</summary>
+    public static Func<DrumRole, double> SongLoudness(IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> songRoles)
+    {
+        var loudness = songRoles.GroupBy(x => x.Value).ToImmutableDictionary(x => x.Key, x => x.Sum(d => d.Key.Weight * d.Key.Loudness) / x.Sum(d => d.Key.Weight));
+        return role => loudness.GetValueOrDefault(role);
     }
 
     /// <summary>
@@ -207,6 +252,15 @@ internal static class DrumRoles
     /// </summary>
     private static DrumRole Pick(IGenerationContext context, PercussionInstrumentDefinition drum, double unconventionality, Genre genre)
     {
+        // where a genre names a role, an end it leaves with none of the drum's takes the middle's
+        var named = GenreChoices.DrumRoles.Values.Any(genre.Names);
+        var weights = Weights(drum, genre);
+        return context.Pick(named ? ByConvention.WeighFilled(weights, unconventionality) : ByConvention.Weigh(weights, unconventionality));
+    }
+
+    /// <summary>A drum's roles' weights at their ends (<see cref="Pick" />), an end a genre leaves with none of the drum's the middle's where it names a role.</summary>
+    private static (DrumRole Role, ByConvention Weight)[] Weights(PercussionInstrumentDefinition drum, Genre genre)
+    {
         // a role a genre names weighs the drum at every end as the genre does, a jazz hi-hat's foot on the backbeat at the
         // plain end too; another by the drum's affinity, its main one alone at the plain end
         (DrumRole Role, ByConvention Weight) Weighed(DrumRole role) => genre.Pool<PercussionInstrumentDefinition>(GenreChoices.DrumRoles[role], DrumPieces.NameOf) is { } pool
@@ -216,8 +270,6 @@ internal static class DrumRoles
             .Distinct().Select(Weighed).Where(x => x.Weight.Plain > 0 || x.Weight.Tuned > 0 || x.Weight.Wild > 0).ToArray();
         if (weights.Length == 0)
             weights = [..drum.Roles.Where(x => x.Weight > 0).Select(x => (x.Value, RhythmicUnconventionality.WeightEnds(x.Weight, x.Value == drum.MainRole ? 0 : 1)))];
-        // where a genre names a role, an end it leaves with none of the drum's takes the middle's
-        var named = GenreChoices.DrumRoles.Values.Any(genre.Names);
-        return context.Pick(named ? ByConvention.WeighFilled(weights, unconventionality) : ByConvention.Weigh(weights, unconventionality));
+        return weights;
     }
 }

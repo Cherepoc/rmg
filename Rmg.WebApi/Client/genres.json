@@ -4,6 +4,7 @@
     "name": "Rock",
     "description": "Overdriven and distorted guitars on a riff, a picked bass, power chords, the kick and snare square on the beat, the hi-hat in 8ths, minor or Mixolydian, mid to fast.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "vibratoWidth": { "narrow": [40, 30, 20], "medium": [30, 30, 30], "broad": [20, 30, 30], "slowStep": [10, 25, 40], "twoSteps": [0, 0, 10] },
       "length": { "from": [180, 180, 150], "to": [300, 330, 480] },
       "alternatingBass": { "sections": 0, "boogie": [10, 15, 20] },
@@ -1249,6 +1250,7 @@
     "name": "Pop",
     "description": "A verse, a pre-chorus and a chorus on a hook, now and then opening on the hook or landing it after a bar of silence, the last chorus now and then lifted a key or played twice, piano, synths and clean guitars, the kick and snare on the beat, plain triads and add9 chords, mostly major, 90 to 138.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "grooveHold": { "held": 100 },
       "rests": { "melody": 100 },
       "dropKind": { "silent": 100, "filtered": 0 },
@@ -1314,6 +1316,7 @@
     "name": "Power ballad",
     "description": "Slow, 55 to 95, mostly in 4/4, now and then 12/8 or 3/4: a clean or acoustic guitar's broken chords let ring with sweet held tones, an overdriven lead singing the melody, a fingered bass and strings, sus2 and add9 chords, the band building section by section in a big room, a heavy chorus, a guitar solo, now and then the last chorus up a step, fading or ringing out.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "rubato": { "openings": [20, 30, 40], "returns": [20, 30, 40], "changes": 0 },
       "vibratoWidth": { "narrow": [40, 30, 20], "medium": [30, 30, 30], "broad": [20, 30, 30], "slowStep": [10, 25, 40], "twoSteps": [0, 0, 10] },
       "ornaments": { "graces": [0, 25, 100], "turns": [0, 8, 100], "trills": [0, 0, 15] },
@@ -1430,6 +1433,7 @@
     "name": "Heavy metal",
     "description": "Distorted twin guitars on a galloping riff in power chords, the snare on 2 and 4 or on 3 in its half-time sections, harmonised solos, natural and harmonic minor, the chords climbing ♭VI–♭VII–i, mid to fast.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "grooveHold": { "held": 100 },
       "fillFeet": { "none": [100, 60, 40], "doubleKick": [0, 40, 50], "groove": [0, 20, 20] },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [5, 13, 24] },
@@ -1528,6 +1532,7 @@
     "name": "Thrash metal",
     "description": "Fast and tight: palm-muted 16ths chugging on the low string, the kick and the bass locked with the riff, a double kick, long stretches on one chord, Phrygian and chromatic riffs, a half-time break, wild whammy solos.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "fillFeet": { "none": [100, 50, 40], "doubleKick": [0, 50, 60], "groove": [0, 20, 20] },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [19, 31, 42] },
       "harmonyDevices": { "reharmonised": 0, "innerLine": [0, 15, 30], "pedal": [0, 6, 15] },
@@ -1626,6 +1631,7 @@
     "name": "Symphonic metal",
     "description": "Distorted guitars and a double kick under a choir, strings and a church organ, a soaring melody on a violin or a voice-like lead, harmonic minor's raised cadence, keyboard and guitar solos, a lifted last chorus.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "darkness": { "from": 20, "to": 100 },
       "progression": { "drawn": 100, "aeolianClimb": [30, 25, 20] },
       "fillFeet": { "none": [100, 60, 40], "doubleKick": [0, 40, 50], "groove": [0, 20, 20] },
@@ -1722,6 +1728,7 @@
     "name": "Doom metal",
     "description": "Slow and crushing: low power chords held and left to ring over a heavy, sparse beat, long stretches on one chord creeping by half steps, the tritone and Phrygian, an organ, a mournful lead, few solos, long songs.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "fillFeet": { "none": [100, 80, 60], "doubleKick": [0, 5, 10], "groove": [0, 20, 30] },
       "drumRole": { "time": { "hiHat": 100, "ride": [50, 50, 50], "tom": [10, 30, 40] } },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [5, 10, 20] },
@@ -1956,6 +1963,7 @@
     "name": "Djent",
     "description": "Low distorted guitars chugging a cycle of 16ths across the bar, the kick with them, the snare on 3 and a china in quarters against it, one chord or none, Phrygian and Locrian, now and then a clean lead floating over.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "fillFeet": { "none": [100, 60, 40], "doubleKick": [0, 20, 30], "groove": [0, 30, 40] },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": [10, 20, 30], "soloGhosts": [0, 15, 30], "tremolo": 0 },
       "articulationModes": { "none": [100, 80, 50], "bars": [0, 4, 100], "accents": [0, 25, 60] },
@@ -2059,6 +2067,7 @@
     "name": "Nu metal",
     "description": "A low distorted riff of one note chugged in a syncopated hip-hop groove, the kick and the bass with it, a picked or clicking slap bass, quiet clean verses with room for a voice and loud distorted choruses, squealing bends, natural minor and Phrygian.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "fillFeet": { "none": [100, 80, 60], "doubleKick": [0, 5, 10], "groove": [0, 20, 30] },
       "drumRole": { "time": { "hiHat": 100, "ride": [30, 30, 30], "tom": [10, 40, 50] } },
       "rudiments": { "flams": [0, 5, 20], "drags": [0, 0, 10] },
@@ -2605,6 +2614,7 @@
     "name": "Punk",
     "description": "Fast and short, distorted power chords strummed in 8ths, a picked bass driving 8ths, the drums straight and loud, major, Mixolydian or minor, a count-in and a stop.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "cadenceRaise": { "sections": [0, 10, 10] },
       "soloists": { "solo": 100, "riff": [40, 50, 60], "rhythm": 0 },
       "intensity": { "from": 0, "to": 100 },
@@ -2683,6 +2693,7 @@
     "name": "Surf rock",
     "description": "Instrumental surf: clean, bright guitars drenched in reverb, a tremolo-picked melody, minor and exotic Phrygian lines, a driving picked bass and pounding toms, fast and straight.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "drumRole": { "time": { "hiHat": 100, "ride": [30, 30, 30], "tom": [30, 50, 60] } },
       "tremoloSpeed": { "measured": 0, "fast": 100 },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [31, 46, 60], "tremoloBuild": [10, 20, 30] },
@@ -2738,6 +2749,7 @@
     "name": "Post-rock",
     "description": "Instrumental and long, clean guitars ringing and arpeggiated over a bass and drums that build from near silence to a loud, distorted wall and fall away again, tremolo-picked at the peak, a delay and a big room, sus and add9 chords over pedal notes, mid tempo.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "length": { "from": [300, 360, 360], "to": [540, 720, 900] },
       "tempo": { "from": [70, 72, 60], "to": [130, 140, 160] },
       "meter": { "4/4": [100, 100, 70], "6/8": [15, 20, 30], "3/4": [10, 15, 25], "5/4": [0, 5, 20], "7/8": [0, 0, 15] },
@@ -3295,6 +3307,7 @@
     "name": "Black metal",
     "description": "Fast, cold and raw: tremolo-picked minor riffs over blast beats and a double kick, triads rather than power chords, a choir or synth strings behind, natural minor, Phrygian and harmonic minor, long repeating sections, a deep reverb, few solos.",
     "choices": {
+      "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "fillFeet": { "none": [100, 50, 40], "doubleKick": [0, 50, 60], "groove": [0, 10, 10] },
       "tremoloSpeed": { "measured": 0, "fast": 100 },
       "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [70, 80, 86], "tremoloThrough": 100, "tremoloBuild": [10, 20, 30] },

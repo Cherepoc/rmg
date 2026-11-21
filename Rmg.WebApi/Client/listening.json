@@ -50,8 +50,8 @@
       },
       {
         "seed": "x",
-        "at": 0.1,
-        "from": 0.1,
+        "at": 22.6,
+        "from": 20.7,
         "listen": [
           "Riff (Lead 2 (sawtooth))"
         ]
@@ -100,6 +100,14 @@
     },
     "seeds": [
       {
+        "seed": "g",
+        "at": 55.1,
+        "from": 53.1,
+        "listen": [
+          "Solo (Lead 2 (sawtooth))"
+        ]
+      },
+      {
         "seed": "1B",
         "at": 34.7,
         "from": 33.2,
@@ -119,14 +127,6 @@
         "seed": "1n",
         "at": 64.4,
         "from": 63,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1o",
-        "at": 175.9,
-        "from": 174.3,
         "listen": [
           "Solo (Lead 2 (sawtooth))"
         ]
@@ -296,6 +296,83 @@
         "from": 6.2,
         "listen": [
           "Melody (Lead 3 (calliope))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-ride-chorus",
+    "question": "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
+    "decides": "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.",
+    "genre": "rock",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "drumRoleMoves": {
+          "louder": 0,
+          "quieter": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "E",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Ride",
+          "Riff (Overdriven Guitar)",
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Ride",
+          "Hi-Hat",
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "V",
+        "at": 56.1,
+        "from": 54.7,
+        "listen": [
+          "Hi-Hat",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 98.9,
+        "from": 97.9,
+        "listen": [
+          "Hi-Hat",
+          "Ride",
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "i",
+        "at": 221,
+        "from": 219,
+        "listen": [
+          "Cymbal"
+        ]
+      },
+      {
+        "seed": "k",
+        "at": 1.8,
+        "from": 0,
+        "listen": [
+          "Chords (Overdriven Guitar)"
         ]
       }
     ]
