@@ -905,19 +905,9 @@ beat accent added where the velocity is realized (#56), built the same day (8940
 four-on-the-floor kick now its own groove's accents (beat 1 0.37, 2 to 4 0.13-0.18).
 
 Its two foundations proposals and fifteen idiom gaps, reviewed as plans, each folded into one mechanism where it
-shares one, accepted, being built (21 November 2026, in this order):
+shares one, accepted, being built (21 November 2026, in this order); the first, a section's sound by its energy (#71
+with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists kept (decided.md):
 
-- **A section's sound by its energy** (#71, with #246, #272 and #289): every sound a part may take given a loudness
-  from -1 to 1 in one table by program beside `InstrumentTraits` (an acoustic guitar -1, a clean one 0, a driven one 1;
-  the held strings 0 and the tremolo strings 1; an electric piano -0.5 and a saw lead 1), and a section moving from the
-  song's sound by its energy against the song's as `DrumStrokes` leans a stroke: its chance of moving by
-  `SectionEnergy.Tilt` at the sound facet's coupling, each candidate by its weight times the odds to the power of its
-  loudness over the current one's times the energy's sign, applied to the instrument switch (`InstrumentsOverTime.Plan`)
-  and the time role (`DrumRoles.DrawSection`), their draws and streams kept. Plain end: a move only where a genre names
-  one, within the player's own sounds (the guitarist's acoustic, clean and driven, the drummer's hat, ride and crash),
-  always the conventional way: the chorus on the ride (#246, #272, fifteen presets), a breakdown's lead on the pool's
-  softer sound (#289, the club presets); wild end: any of the role's instruments. The louder forms keep their
-  arrangements and give the programs to the rule; the roadmap's stroke by energy becomes the same lean.
 - **A feel in groups of three** (#33, #259): a feel moving the slots of each group of a level of the meter with the
   group's ends kept, the warp `Swing.Apply` makes of a pair: a pair's second slot late, the swing; a three's at
   long-short-medium, a jig's lilt; a 3/4 bar's second beat early, the waltz's. The song draws a feel by its chance and
