@@ -29,7 +29,8 @@ public sealed class GrooveTest
     public async Task ASwing_CountsItsPairsFromEachSpansStart_AndLeavesASpanThatDoesNotPairStraight()
     {
         // a bar of 7/8 from 0, which does not pair 8ths, and 4/4 from 3.5
-        var swing = new Swing(1.0 / 6, 1) { Spans = [(0, false), (3.5, true)] };
+        var plain = new Swing(1.0 / 6, 1);
+        var swing = plain with { Spans = [(0, plain.WarpsIn(new Meter([4, 4, 6]))), (3.5, plain.WarpsIn(Meter.FourFour))] };
 
         await Assert.That(swing.Apply(0.5)).IsEqualTo(0.5);
         await Assert.That(swing.Apply(3.5)).IsEqualTo(3.5).Within(1e-9);
@@ -48,6 +49,43 @@ public sealed class GrooveTest
             var positions = Enumerable.Range(0, 400).Select(x => x / 96.0).ToArray();
             var swung = positions.Select(swing.Apply).ToArray();
             await Assert.That(swung.Zip(swung.Skip(1)).All(x => x.First < x.Second)).IsTrue();
+        }
+    }
+
+    /// <summary>
+    ///     A feel's groups of any slots, a pair's, a three's long-short-medium and a bar's beats with the second early, alone
+    ///     and laid over each other, in every meter a song is in: every two places kept in order, and every group's ends and
+    ///     every bar's start where they are.
+    /// </summary>
+    [Test]
+    public async Task AFeel_KeepsTheOrderOfAnyTwoPlaces_AndEveryGroupsEndsAndBarsStart()
+    {
+        foreach (var meter in Meter.Options.Select(x => x.Meter).Append(Meter.NineEight))
+        {
+            var bar = meter.BarDuration;
+            // the meter's groups as pairs of 8ths or threes of 8ths where they hold them, from the bar's start
+            var groups = meter.Groups.Select((x, i) => (Start: meter.Groups.Take(i).Sum() / 4.0, Length: x / 4.0)).ToArray();
+            var fine = new FeelWarp(bar, [..groups.SelectMany(x => x.Length % 1.5 == 0
+                ? Enumerable.Range(0, (int)(x.Length / 1.5)).Select(k => new FeelGroup(x.Start + 1.5 * k, 1.5, [0.09 * 1.5, 0.02 * 1.5]))
+                : Enumerable.Range(0, (int)(x.Length / 1)).Select(k => new FeelGroup(x.Start + k, 1, [1.0 / 6])))]);
+            // the bar's pulses as one group, the second early
+            var beats = meter.Pulses;
+            var coarse = new FeelWarp(bar, [new FeelGroup(0, bar, [..Enumerable.Range(1, beats.Length - 1).Select(k => k == 1 ? -0.08 : 0.0)])]);
+            var even = beats.Select((x, k) => Math.Abs(x - k * bar / beats.Length) < 1e-9).All(x => x);
+            foreach (var warps in new FeelWarp[][] { [fine], [coarse], [fine, coarse] })
+            {
+                if (warps.Contains(coarse) && !even)
+                    continue;
+                // the beats the bar's group moves its own slots, its ends kept
+                var ends = warps.Contains(coarse) ? [0, bar] : groups.SelectMany(x => new[] { x.Start, x.Start + x.Length }).Distinct().ToArray();
+                double Played(double position) => warps.Aggregate(position, (at, warp) => warp.Apply(at, 1));
+                var positions = Enumerable.Range(0, 1200).Select(x => 1 + x / 96.0).ToArray();
+                var played = positions.Select(Played).ToArray();
+                await Assert.That(played.Zip(played.Skip(1)).All(x => x.First < x.Second)).IsTrue().Because($"{meter}");
+                foreach (var start in Enumerable.Range(0, 4).Select(x => 1 + x * bar))
+                foreach (var end in ends)
+                    await Assert.That(Played(start + end)).IsEqualTo(start + end).Within(1e-9).Because($"{meter} at {start + end}");
+            }
         }
     }
 

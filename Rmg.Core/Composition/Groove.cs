@@ -4,23 +4,82 @@ using Rmg.Core.Probabilities;
 
 namespace Rmg.Core.Composition;
 
-/// <summary>A song's swing: how late the second of every pair of notes plays, and how long a pair is, both in beats.</summary>
+/// <summary>
+///     A group of a feel: its slots, as many as its offsets and one, equally long from its start, each but the first played
+///     its offset in beats off its place, late above 0, and everything between moved in proportion, so that the group's
+///     ends stay where they are: a pair's second slot late, a swing.
+/// </summary>
+/// <param name="Start">Where the group starts in its warp's cycle, in beats.</param>
+/// <param name="Length">How long the group is, in beats.</param>
+/// <param name="Offsets">How far each slot after the first plays off its place, in beats, each less than a slot either way.</param>
+public sealed record FeelGroup(double Start, double Length, ImmutableArray<double> Offsets)
+{
+    /// <summary>Where a place in the group, in beats from its start, plays: on the slot it falls in, stretched or squeezed between the slot's ends as moved.</summary>
+    public double Apply(double within)
+    {
+        var slot = Length / (Offsets.Length + 1);
+        var i = 0;
+        while (i < Offsets.Length && within >= (i + 1) * slot)
+            i++;
+        var (from, to) = (i == 0 ? 0 : Offsets[i - 1], i == Offsets.Length ? 0 : Offsets[i]);
+        return i * slot + from + (within - i * slot) * (slot + to - from) / slot;
+    }
+}
+
+/// <summary>
+///     A feel on a level of the meter: its groups along a cycle repeating from a span's start, a pair's swing a cycle of one
+///     pair; a place no group holds plays where it is.
+/// </summary>
+/// <param name="Cycle">How long the groups repeat over, in beats.</param>
+/// <param name="Groups">The groups, in order, none overlapping another, within the cycle.</param>
+public sealed record FeelWarp(double Cycle, ImmutableArray<FeelGroup> Groups)
+{
+    /// <summary>Where a place plays, in beats, its cycles counted from the span's start given.</summary>
+    public double Apply(double position, double from)
+    {
+        var start = from + Math.Floor((position - from) / Cycle) * Cycle;
+        var within = position - start;
+        // a place a rounding off a group's end its group's, which plays there as the next group's start does
+        foreach (var group in Groups)
+            if (within >= group.Start - 1e-9 && within < group.Start + group.Length + 1e-9)
+                return start + group.Start + group.Apply(within - group.Start);
+        return position;
+    }
+}
+
+/// <summary>
+///     A song's swing: how late the second of every pair of notes plays, and how long a pair is, both in beats; played as
+///     the feel of each span's meter (<see cref="WarpsIn" />).
+/// </summary>
 public readonly record struct Swing(double Delay, double Period)
 {
     public static Swing None { get; } = new(0, 1);
 
     /// <summary>
-    ///     Where its pairs are counted from: every section's start and the ending's, and whether the span from it swings,
-    ///     as its meter's groups pair the swing's notes, so that a section in a meter of its own neither swings across its
-    ///     groups nor shifts the pairs of the sections after it; none for pairs counted from the song's start.
+    ///     Where its groups are counted from, every section's start and the ending's, and the feel the span plays, as its
+    ///     meter's groups hold the swing's notes (<see cref="WarpsIn" />), so that a section in a meter of its own neither
+    ///     swings across its groups nor shifts the groups of the sections after it; pairs counted from the song's start before the
+    ///     first, and where there are none.
     /// </summary>
-    public ImmutableArray<(double Start, bool Swings)> Spans { get; init; } = [];
+    public ImmutableArray<(double Start, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
 
     /// <summary>
-    ///     Where a position plays, swung: every pair's first half stretched and its second squeezed, so that its middle
-    ///     plays <see cref="Delay" /> late, and everything in it, whatever the grid, moves in proportion. It keeps the order
-    ///     of any two positions and leaves the pairs' ends where they are, so that no note crosses another and a bar
-    ///     starts on time.
+    ///     The feel a span in a meter plays, its warps finest first: the swing's pairs where every group of the bar holds
+    ///     whole pairs, none otherwise; and pairs from the song's start where no meter is given.
+    /// </summary>
+    public ImmutableArray<FeelWarp> WarpsIn(Meter? meter)
+    {
+        // ReSharper disable once CompareOfFloatsByEqualityOperator
+        if (Delay == 0 || meter is not null && !meter.Pairs(Period))
+            return [];
+        return [new FeelWarp(Period, [new FeelGroup(0, Period, [Delay])])];
+    }
+
+    /// <summary>
+    ///     Where a position plays, as its span's feel moves it: every group's slots moved and everything in them, whatever
+    ///     the grid, in proportion, a pair's first half stretched and its second squeezed so that its middle plays
+    ///     <see cref="Delay" /> late. It keeps the order of any two positions and leaves the groups' ends where they are,
+    ///     so that no note crosses another and a bar starts on time.
     /// </summary>
     public double Apply(double position)
     {
@@ -28,22 +87,17 @@ public readonly record struct Swing(double Delay, double Period)
         if (Delay == 0)
             return position;
 
-        var (from, swings) = (0.0, true);
+        var (from, warps) = (0.0, (ImmutableArray<FeelWarp>?)null);
         for (var i = Spans.IsDefault ? -1 : Spans.Length - 1; i >= 0; i--)
             if (Spans[i].Start <= position + 1e-9)
             {
-                (from, swings) = Spans[i];
+                (from, warps) = Spans[i];
                 break;
             }
 
-        if (!swings)
-            return position;
-        var start = from + Math.Floor((position - from) / Period) * Period;
-        var within = position - start;
-        var half = Period / 2;
-        return start + (within < half
-            ? within * (half + Delay) / half
-            : half + Delay + (within - half) * (half - Delay) / half);
+        foreach (var warp in warps ?? WarpsIn(null))
+            position = warp.Apply(position, from);
+        return position;
     }
 }
 
