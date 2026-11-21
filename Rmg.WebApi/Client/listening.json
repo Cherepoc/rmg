@@ -321,6 +321,16 @@
     },
     "seeds": [
       {
+        "seed": "0",
+        "at": 228.7,
+        "from": 226.9,
+        "listen": [
+          "Cymbal",
+          "Hi-Hat",
+          "Tom"
+        ]
+      },
+      {
         "seed": "E",
         "at": 0,
         "from": 0,
@@ -356,14 +366,6 @@
         "listen": [
           "Hi-Hat",
           "Ride",
-          "Cymbal"
-        ]
-      },
-      {
-        "seed": "i",
-        "at": 221,
-        "from": 219,
-        "listen": [
           "Cymbal"
         ]
       },

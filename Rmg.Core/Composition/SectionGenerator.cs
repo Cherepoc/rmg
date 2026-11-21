@@ -1331,5 +1331,6 @@ internal enum SectionStream
     MelodyRhythms = 70,
     VerseOverRiff = 71,
     NamedProgression = 72,
-    HookMoves = 73
+    HookMoves = 73,
+    KitCompanion = 74
 }

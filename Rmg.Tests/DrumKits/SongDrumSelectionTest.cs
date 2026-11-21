@@ -55,7 +55,7 @@ public sealed class SongDrumSelectionTest
         foreach (var seed in Seeds)
         {
             var context = new GenerationContext((ulong)seed);
-            var kit = DrumKitGenerator.SelectKit(context, SongDrums(seed), default, false, SongDrums(seed).ToDictionary(x => x, x => x.MainRole));
+            var kit = DrumKitGenerator.SelectKit(context, new GenerationContext((ulong)seed + 1), SongDrums(seed), default, false, SongDrums(seed).ToDictionary(x => x, x => x.MainRole));
 
             await Assert.That(kit.Leads.Values.Any(DrumGroups.Calls.Drums.Contains)).IsFalse();
         }

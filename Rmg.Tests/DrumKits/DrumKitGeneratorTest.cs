@@ -16,7 +16,7 @@ public sealed class DrumKitGeneratorTest
     {
         var context = new GenerationContext((ulong)seed);
         var songDrums = DrumSetups.SelectSongDrums(context, DrumSetup.KitAndPercussion, null);
-        var kit = DrumKitGenerator.SelectKit(context, songDrums, tilt, isPercussionOnly, songDrums.ToDictionary(x => x, x => x.MainRole));
+        var kit = DrumKitGenerator.SelectKit(context, new GenerationContext((ulong)seed + 1), songDrums, tilt, isPercussionOnly, songDrums.ToDictionary(x => x, x => x.MainRole));
         return (songDrums, kit.Drums, kit);
     }
 
@@ -46,7 +46,7 @@ public sealed class DrumKitGeneratorTest
         foreach (var seed in Enumerable.Range(0, 32))
         {
             // the hi-hat on the backbeat and the snare keeping time
-            var swapped = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
+            var swapped = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), new GenerationContext((ulong)seed + 1), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
             {
                 [DrumDefinitions.Kick] = DrumRole.Ground, [DrumDefinitions.AcousticSnare] = DrumRole.Time, [DrumDefinitions.HiHat] = DrumRole.Backbeat
             });
@@ -55,7 +55,7 @@ public sealed class DrumKitGeneratorTest
             await Assert.That(swapped.Roles[DrumDefinitions.HiHat]).IsEqualTo(DrumRole.Backbeat);
 
             // the snare keeping time beside the hi-hat, and no drum on the backbeat: the snare plays it after all
-            var doubled = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
+            var doubled = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), new GenerationContext((ulong)seed + 1), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
             {
                 [DrumDefinitions.Kick] = DrumRole.Ground, [DrumDefinitions.AcousticSnare] = DrumRole.Time, [DrumDefinitions.HiHat] = DrumRole.Time
             });

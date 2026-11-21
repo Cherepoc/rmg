@@ -27,8 +27,10 @@ internal static class DrumKitGenerator
     /// </summary>
     /// <param name="tilt">The section's pull of its energy.</param>
     /// <param name="roles">Every one of the song's drums' role in the section, as the song and the section draw it.</param>
+    /// <param name="companions">The sequence of whether a kit keeps a lead's companion of its role (<see cref="CompanionChance" />), apart from the kit's.</param>
     public static SectionKit SelectKit(
         IGenerationContext context,
+        IGenerationContext companions,
         ImmutableArray<PercussionInstrumentDefinition> songDrums,
         Tilt tilt,
         bool isPercussionOnly,
@@ -61,9 +63,14 @@ internal static class DrumKitGenerator
             if (!kit.Contains(picked))
                 kit.Add(picked);
             // and in a kit a drum whose main role it is, in the role it plays, as a jazz snare comps while the hi-hat plays the
-            // backbeat; a section of percussion only fills its room with more of its drums after its leads
+            // backbeat, the likelier the louder it is against the lead, so that a hi-hat under a loud crash keeping time drops
+            // out the louder the section; a section of percussion only fills its room with more of its drums after its leads
             if (!isPercussionOnly && !kit.Any(x => x.MainRole == lead) && own.Length > 0)
-                kit.Add(Pick(own));
+            {
+                var companion = Pick(own);
+                if (companions.TestProbability(tilt.Chance(CompanionChance, CompanionLean * (companion.Loudness - picked.Loudness))))
+                    kit.Add(companion);
+            }
         }
 
         // every drum's role in the section, a lead's the one it leads
@@ -120,6 +127,15 @@ internal static class DrumKitGenerator
 
         return new SectionKit([..kit, ..doubles.Keys], leads.ToImmutable(), sectionRoles, doubles.ToImmutable());
     }
+
+    /// <summary>
+    ///     The chance a kit keeps beside a lead of another main role a drum whose main role the lead's role is, with no lean:
+    ///     an equally loud pair's at every energy, a quieter companion's the less the louder the section.
+    /// </summary>
+    public const double CompanionChance = 0.97;
+
+    /// <summary>How far a companion's loudness against its lead's leans the chance of keeping it, times its difference.</summary>
+    public const double CompanionLean = 3;
 
     /// <summary>The chance a section has a drum double a lead that one may double, with no lean; the more energy, the likelier.</summary>
     public const double DoublingChance = 0.15;
