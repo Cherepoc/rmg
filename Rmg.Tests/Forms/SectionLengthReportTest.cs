@@ -8,20 +8,31 @@ namespace Rmg.Tests.Forms;
 /// </summary>
 public sealed class SectionLengthReportTest
 {
+    /// <summary>
+    ///     Every section plays its pattern as often as it draws, once, twice or four times, and once more where its cadence
+    ///     deceives (<see cref="DeceptiveCadence" />), as its span is long: the corpus's songs, and Chamber's, which deceive.
+    /// </summary>
     [Test]
     public async Task EverySection_PlaysItsPatternOnceTwiceOrFourTimes_AsItsSpanIsLong()
     {
-        foreach (var song in TestCorpus.Stream(16))
+        var chamber = Rmg.Tests.Genres.GenrePresets.Genre("chamber");
+        var deceived = 0;
+        foreach (var song in TestCorpus.Stream(16).Concat(TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))))
         {
             var plays = song.Trace.Where(x => x.Point == TracePoints.SectionLength).ToDictionary(x => x.Section, x => (int)x.Value!);
+            var deceptive = song.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence && x.Value is not null).Select(x => x.Section).ToHashSet();
+            deceived += deceptive.Count;
             foreach (var span in song.Map.Sections)
             {
-                await Assert.That(span.Duration + span.Cut).IsEqualTo(plays[span.SectionId] * span.Meter.PatternDuration).Within(1e-9);
+                var again = deceptive.Contains(span.SectionId) ? 1 : 0;
+                await Assert.That(span.Duration + span.Cut).IsEqualTo((plays[span.SectionId] + again) * span.Meter.PatternDuration).Within(1e-9);
                 // a pattern of a phrase played as often as one of the options says, a longer one as near as it can
                 if (span.Meter.Phrases == 1)
                     await Assert.That(SectionLength.Options.Select(x => x.Plays)).Contains(plays[span.SectionId]);
             }
         }
+
+        await Assert.That(deceived).IsGreaterThan(0);
     }
 
     /// <summary>

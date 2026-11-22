@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 
 namespace Rmg.Core.Composition;
@@ -357,6 +358,36 @@ internal static class Progressions
     ///     modal; a genre's where it names it, a modal band's never (<see cref="GenreChoices.CadenceRaise" />).
     /// </summary>
     public static ByConvention CadenceRaise { get; } = new(1, 1, 0);
+
+    /// <summary>
+    ///     The chance a section's cadence deceives (<see cref="DeceptiveRun" />), by the progression facet: a genre's alone,
+    ///     which the songs never play (<see cref="GenreChoices.DeceptiveCadence" />).
+    /// </summary>
+    public static ByConvention Deceptive { get; } = new(0, 0, 0);
+
+    /// <summary>
+    ///     The deceptive cadence: where a section's pattern cadences home, its last chord on the fifth and its first home,
+    ///     a pass of it after the first starting on the sixth instead, vi in major, ♭VI in minor, the chord the section's scale
+    ///     builds there, so that the V the pass before ended on moves to vi rather than I, and the pass then played again
+    ///     from home to its cadence. How many of the pattern's first chords it moves, those on home before the first that
+    ///     is not, a home held over two bars both; none where the pattern does not cadence home, its first chords are moved
+    ///     by semitones or in a scale of their own, the chord after them is the sixth already, as the fifties' I–vi, or the
+    ///     scale's chord on the sixth is neither major nor minor, Dorian's vi°.
+    /// </summary>
+    /// <param name="progression">The section's chords' roots, in steps above the home.</param>
+    /// <param name="chordScales">Every chord's own scale.</param>
+    /// <param name="shifts">Every chord's move by semitones.</param>
+    public static int? DeceptiveRun(Scale scale, int home, ImmutableArray<int> progression, ImmutableArray<ChordScale> chordScales, ImmutableArray<int> shifts)
+    {
+        if (progression.Length < 2 || Mod(progression[0]) != 0 || Mod(progression[^1]) != 4 || GetQuality(scale.Offsets, home + DeceptiveStep) == TriadQuality.Other)
+            return null;
+        var run = Enumerable.Range(0, progression.Length).TakeWhile(i => Mod(progression[i]) == 0).Count();
+        // and never into a sixth the pattern goes to next, the fifties' I–vi, which would only hold it
+        return Mod(progression[run]) != Mod(DeceptiveStep) && Enumerable.Range(0, run).All(i => shifts[i] == 0 && chordScales[i].Steps == StepAlterations.None) ? run : null;
+    }
+
+    /// <summary>The deceptive cadence's root's move from home, a third down to the sixth, in scale steps.</summary>
+    public const int DeceptiveStep = -2;
 
     /// <summary>
     ///     The chance a section turns its pattern around (<see cref="TurnAround" />), by the progression facet: never at the

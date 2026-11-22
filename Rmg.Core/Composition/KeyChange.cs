@@ -95,6 +95,7 @@ public sealed record KeyChange(double Position, int Semitones)
     /// <param name="roles">What each section does in the song's form, by its id.</param>
     /// <param name="liftAt">The appearance, by its place, a last section's lift may come at: the last section, its repeat, or the one before an outro.</param>
     /// <param name="genre">The genre whose lifts and sections' own keys the song takes, where it names them (<see cref="GenreChoices.KeyChanges" />).</param>
+    /// <param name="keepsKey">Whether a pattern's start keeps the key whatever it draws, a deceptive cadence's two passes', whose V–vi and V–I a change would undo (<see cref="DeceptiveCadence" />).</param>
     internal static ImmutableArray<KeyChange> Generate(
         IGenerationContext context,
         Func<int, int, IGenerationContext> places,
@@ -105,7 +106,8 @@ public sealed record KeyChange(double Position, int Semitones)
         IReadOnlyDictionary<int, SectionRole> roles,
         Func<int, int?> linesFrom,
         int liftAt,
-        Genre genre
+        Genre genre,
+        Func<double, bool> keepsKey
     )
     {
         var (lastSection, ownKey, elsewhere) = (genre.Chance(GenreChoices.KeyChanges, "lastSection"), genre.Chance(GenreChoices.KeyChanges, "sections"),
@@ -137,7 +139,8 @@ public sealed record KeyChange(double Position, int Semitones)
             var isLastSection = index == liftAt && pattern == 0;
             var drawing = isLastSection ? context : places(index, pattern);
             var chance = isLastSection && cameBack ? LastSectionChance.At(unconventionality, lastSection) : ElsewhereChance.At(unconventionality, elsewhere);
-            var isChanging = drawing.TestProbability(chance);
+            // drawn all the same where the pattern keeps the key
+            var isChanging = drawing.TestProbability(chance) && !keepsKey(start);
             var step = drawing.Pick(ByConvention.Weigh(Steps, unconventionality, genre.Pool<int>(GenreChoices.KeyLift, NameOf)));
             if (isChanging)
                 lift += step;
@@ -192,6 +195,7 @@ public sealed record KeyChange(double Position, int Semitones)
     /// <param name="common">The song's common state, its chords and scales, before any key change.</param>
     /// <param name="streams">A key change's draws, by where it is (<see cref="SongMap.PlaceKey" />).</param>
     /// <param name="home">A section's home where a position is, in scale steps, which a chord's root plays over the progression's.</param>
+    /// <param name="keepsKey">Whether a pattern's start keeps the key, a deceptive cadence's two passes', which a sequence's halfway key does not take (<see cref="Generate" />).</param>
     /// <returns>The key changes, the chains' among them; the roots' moves, a layer of the common state; and every chain, for the trace.</returns>
     internal static (ImmutableArray<KeyChange> Keys, StateTimelineMap Roots, ImmutableArray<(double Change, ImmutableArray<double> Chords, Device Device)> Chains) Prepare(
         ImmutableArray<KeyChange> changes,
@@ -199,7 +203,8 @@ public sealed record KeyChange(double Position, int Semitones)
         SongMap map,
         double unconventionality,
         Func<long, IGenerationContext> streams,
-        Func<double, int> home
+        Func<double, int> home,
+        Func<double, bool> keepsKey
     )
     {
         var chordStarts = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
@@ -284,7 +289,7 @@ public sealed record KeyChange(double Position, int Semitones)
             var way = (target - before + 6).Mod(12) - 6;
             // and the key halfway along it, between the two, as the keys either side lie, unfolded
             var halfway = before + (int)Math.Round(way / 2.0, MidpointRounding.AwayFromZero);
-            if (device == Device.Sequence && Math.Abs(way) >= 2 && section is not null && section.Start <= patternStart - section.Meter.PatternDuration + 1e-9 && (i == 0 || changes[i - 1].Position < change - pattern - 1e-9))
+            if (device == Device.Sequence && Math.Abs(way) >= 2 && !keepsKey(change - pattern) && section is not null && section.Start <= patternStart - section.Meter.PatternDuration + 1e-9 && (i == 0 || changes[i - 1].Position < change - pattern - 1e-9))
             {
                 keys.Add(new KeyChange(change - pattern, halfway));
                 chains.Add((change, [change - pattern], Device.Sequence));

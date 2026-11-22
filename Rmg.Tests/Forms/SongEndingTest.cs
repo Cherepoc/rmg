@@ -281,7 +281,8 @@ public sealed class SongEndingTest
             Feels.Straight,
             DrumJob.Groove,
             null,
-            Genre.None
+            Genre.None,
+            null
         );
 
         var ending = SongFormGenerator.CreateEnding(section, [earlier], 8, 8, roles);

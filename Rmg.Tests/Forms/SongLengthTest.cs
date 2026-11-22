@@ -17,6 +17,24 @@ public sealed class SongLengthTest
         await Assert.That(errors.Count(x => x <= 0.2)).IsGreaterThanOrEqualTo(40);
     }
 
+    /// <summary>
+    ///     A song given a length whose cadences deceive, each such section playing its last pass again, comes as near the
+    ///     length as one whose cadences never do: the length reckons the pass again, its error on the average within a few
+    ///     hundredths of the other's (seen 0.02 against 0.04 at three minutes over 64 songs, 22 November 2026; 0.12 against
+    ///     0.04 when the length did not reckon it).
+    /// </summary>
+    [Test]
+    public async Task ASongGivenALength_ReckonsItsDeceptiveCadencesPassesAgain()
+    {
+        const double target = 180;
+        double Error(SongOverrides overrides) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, overrides).Rendered.Seconds / target - 1).Average();
+        var deceiving = Error(new SongOverrides(Length: target, Genre: TestCorpus.Always(GenreChoices.DeceptiveCadence, "sections")));
+        var plain = Error(new SongOverrides(Length: target));
+        Console.WriteLine($"{target} s: off by {deceiving:F3} deceiving, {plain:F3} not");
+        // seen -0.02 apart, and 0.09 when the length did not reckon it
+        await Assert.That(deceiving - plain).IsBetween(-0.04, 0.04);
+    }
+
     [Test]
     public async Task ALongerLength_PlaysItsSectionsLonger_AmongThoseTheFormsReach()
     {

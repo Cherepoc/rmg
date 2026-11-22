@@ -279,7 +279,7 @@ internal static class TracePoints
     /// </summary>
     public const string InstrumentOverTime = "Instrument over time";
 
-    /// <summary>How many times a section plays its pattern (an <c>int</c>).</summary>
+    /// <summary>How many times a section plays its pattern as drawn, before a deceptive cadence plays its last pass again (an <c>int</c>; <see cref="DeceptiveCadence" />).</summary>
     public const string SectionLength = "Section length";
 
     /// <summary>A section's scale (<see cref="Scale" />).</summary>
@@ -308,6 +308,12 @@ internal static class TracePoints
     ///     <c>(int?, bool)</c>).
     /// </summary>
     public const string CadenceRaise = "Cadence raise";
+
+    /// <summary>
+    ///     A section's deceptive cadence, the pass that starts on the sixth and the beat of its pattern its sixth ends on,
+    ///     the pass after it its last, played again from home; none where it does not deceive (a <see cref="DeceptiveCadence" />).
+    /// </summary>
+    public const string DeceptiveCadence = "Deceptive cadence";
 
     /// <summary>
     ///     A stage of the song after it is put together, as it ends: its name and how many events or notes every track has

@@ -230,6 +230,9 @@ internal static class SongStages
     internal static SongDraft KeyChanges(SongDecisions song, SongDraft draft)
     {
         var (form, structure, ids) = (song.Form, song.Structure, song.SectionIds);
+        // a deceptive cadence's two passes start in the key the pass before plays, whose V the sixth and the home follow
+        bool KeepsKey(double start) => form.Map.Sections.Any(span => song.SectionOf(span.SectionId).Deceptive is { } deceptive
+                                                                     && deceptive.Passes(span).Any(x => Math.Abs(x - start) < 1e-6));
         var keyChanges = KeyChange.Generate(
             song.Stream(SongStream.KeyChange),
             (index, pattern) => song.AppearanceStream(SongStream.KeyChange, index, pattern),
@@ -240,7 +243,8 @@ internal static class SongStages
             structure.Roles,
             id => song.SectionOf(id).LinesFrom,
             LastFull(song),
-            song.Genre
+            song.Genre,
+            KeepsKey
         );
         var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), song.Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
         StateTrace.RecordSong(TracePoints.SectionTempo, string.Join(", ", sectionTempos.Select(x => $"{x:F2}")), sectionTempos);
@@ -253,7 +257,8 @@ internal static class SongStages
             song.Facets[Facet.Scale],
             place => song.Stream(SongStream.KeyPreparation, place),
             // the sections' homes, which every pitched part's state holds over the progression's roots
-            position => homes.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot)
+            position => homes.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot),
+            KeepsKey
         );
         StateTrace.RecordSong(TracePoints.KeyPreparation, string.Join(", ", chains.Select(x => $"{x.Chords.Length} into {x.Change}")), chains);
         var timeline = draft.Timeline.MergeStateTimelineMap(form.SongState)
@@ -268,13 +273,34 @@ internal static class SongStages
         return draft with { Timeline = timeline, Chains = chains };
     }
 
-    /// <summary>A later appearance's chords now and then substituted, from a stream of its own, planned here and decided under the melody as the lines place it (<see cref="Reharmonisation" />).</summary>
+    /// <summary>
+    ///     A later appearance's chords now and then substituted, from a stream of its own, planned here and decided under the
+    ///     melody as the lines place it (<see cref="Reharmonisation" />); but a deceptive cadence's, its V, the sixth it moves
+    ///     to and the V and the home of the pass played again after it, which a substitute would undo.
+    /// </summary>
     internal static SongDraft Reharmonise(SongDecisions song, SongDraft draft) =>
         draft with
         {
             Reharmonisation = Composition.Reharmonisation.Plan(song.Stream(SongStream.Reharmonisation), song.Stream(SongStream.ReharmonisationKinds), song.Facets[Facet.Progression], song.Genre, song.Form.Map,
-                draft.Timeline.CommonStateTimelineMap, draft.Chains.SelectMany(x => x.Chords.Append(x.Change)), LastFull(song))
+                draft.Timeline.CommonStateTimelineMap, [..draft.Chains.SelectMany(x => x.Chords.Append(x.Change)), ..Deceptions(song, draft.Timeline.CommonStateTimelineMap)], LastFull(song))
         };
+
+    /// <summary>Every deceptive cadence's chords, where they start: the V before the sixth, the sixth's, and the V and the home of the pass after it.</summary>
+    private static IEnumerable<double> Deceptions(SongDecisions song, StateTimelineMap common)
+    {
+        var changes = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        foreach (var span in song.Form.Map.Sections)
+        {
+            if (song.SectionOf(span.SectionId).Deceptive is not { } deceptive)
+                continue;
+            var (sixth, closing) = (deceptive.Passes(span)[0], deceptive.Passes(span)[1]);
+            // as the changes have them, so that the plan finds them: the V before each pass, the sixth's chords, a held home's
+            // both, and the home the pass after starts on
+            foreach (var change in changes.Where(x => x < sixth - 1e-6).TakeLast(1).Concat(changes.Where(x => x > sixth - 1e-6 && x < sixth + deceptive.End - 1e-6))
+                         .Concat(changes.Where(x => x < closing - 1e-6).TakeLast(1)).Concat(changes.Where(x => Math.Abs(x - closing) < 1e-6)))
+                yield return change;
+        }
+    }
 
     /// <summary>
     ///     The last section's place, which a key lifts at and a reharmonisation takes: its repeat where it plays twice, before

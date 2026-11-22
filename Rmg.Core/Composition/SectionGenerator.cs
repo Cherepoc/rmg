@@ -153,6 +153,21 @@ internal sealed class SectionGenerator
     // the song's first section, as a section of a loop plays it, once it is made
     private LoopSource? _loopSource;
 
+    // the song's first section as a loop's harmony takes it, once its harmony is drawn, before it is made
+    private LoopHead? _loopHead;
+
+    // every section's harmony, drawn once, whether its length is reckoned before it is made or it is made
+    private readonly Dictionary<int, (SectionHarmony Harmony, bool Looped)> _harmonies = [];
+
+    /// <summary>
+    ///     The song's first section as a loop's harmony takes it, before it is made: its role, whether its form leaves its riff
+    ///     out, its harmony and its meter (<see cref="LoopSource" />).
+    /// </summary>
+    private sealed record LoopHead(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter);
+
+    /// <summary>The song's first section as a loop's harmony takes it; an error before its harmony is drawn.</summary>
+    private LoopHead Head => _loopHead ?? throw new InvalidOperationException("A section loops before the song's first has its harmony.");
+
     /// <summary>A section's devices of its riff and bass, which a section of a loop plays as the song's first does.</summary>
     private sealed record LineDevices(bool PowerChords, bool Chugs, bool OctaveBass, bool AlternatingBass, bool Boogie, bool Drone, bool RiffHook);
 
@@ -220,14 +235,15 @@ internal sealed class SectionGenerator
         var unconventionality = new HarmonicUnconventionality(facets[Facet.Chords], _genre);
         StateTrace.RecordSection(TracePoints.SectionHarmony, SectionTrace, sectionId, $"{unconventionality.Chords:F2}", unconventionality);
         // the section's rhythm strays as its groove does
-        var rhythm = new RhythmicUnconventionality(facets[Facet.Groove]) { GrooveHold = RhythmicUnconventionality.HoldOf(_genre) };
+        var rhythm = RhythmOf(facets);
         var chords = LayerStates.CreateChordPool(unconventionality)(Stream(sectionId, SectionStream.ChordPool));
 
         var (songStateMap, energy) = GetEnergy(sectionId, rhythm);
         var tilt = SectionEnergy.Tilt(energy, rhythm.Coupling);
 
-        var (harmony, looped) = DrawHarmony(plan, facets, energy, tilt);
-        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _) = harmony;
+        var (harmony, looped) = HarmonyOf(plan);
+        RecordHarmony(sectionId, harmony, looped);
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _, _) = harmony;
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
         var feelChange = Feels.DrawChange(Stream(sectionId, SectionStream.Feel), Feels.Of(songStateMap), Feels.SectionChange, facets[Facet.Feel], _genre, GenreChoices.Feel);
@@ -283,17 +299,9 @@ internal sealed class SectionGenerator
 
         var (sectionStrokes, barDrums) = _drums.DrawDrumBars(sectionId, activeDrumTrackNumbers, kit, scheme, rhythm, tilt);
 
-        // a heavy band's breakdown now and then, a genre's, from a sequence of its own
-        // in a song that leaves its time, whose departure a breakdown in half time is; but a section looping another's lines,
-        // which plays its source's riff as it is
-        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst)
-                        && Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs
-                        && !looped;
+        // a heavy band's breakdown now and then, and its form, calm or heavy
+        var (breakdown, form) = DrawForm(plan, facets, looped);
         StateTrace.RecordSection(TracePoints.Breakdown, SectionTrace, sectionId, $"{breakdown}", breakdown);
-        // its form, calm or heavy, from a sequence of its own, by its energy against the song's
-        var form = SectionForm.Draw(Stream(sectionId, SectionStream.Form), _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy), facets[Facet.Sound], _genre,
-            _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !_absent.Contains(x.Value.Role)).ToDictionary(x => x.Key, x => (x.Value.Role, ((PitchInstrumentTrack)x.Value).InstrumentCode)),
-            breakdown);
         StateTrace.RecordSection(TracePoints.SectionForm, SectionTrace, sectionId, $"{form.Kind}", form.Kind);
         // the drums in half time now and then, in the quieter sections, or double time, in the louder, from a sequence of its
         // own, drawn in a breakdown too, which plays in half time
@@ -342,7 +350,17 @@ internal sealed class SectionGenerator
         // of its own, the less conventional the section the likelier it plays other than twice
         var plays = DrawPlays(sectionId, plan.Role, plan.PlaysLean, meter.Phrases);
         StateTrace.RecordSection(TracePoints.SectionLength, SectionTrace, sectionId, $"{plays}", plays);
+        // a deceiving cadence where it plays its pattern twice or more, so that a pass's V leads into another: its last pass
+        // starting on the sixth rather than home, and then played again, from home, to close as it did
+        var deceptive = harmony.Deceives && plays >= 2 && Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts) is { } run
+            ? new DeceptiveCadence(plays - 1, harmonicRhythm.Changes[run])
+            : null;
+        if (deceptive is not null)
+            plays++;
+        StateTrace.RecordSection(TracePoints.DeceptiveCadence, SectionTrace, sectionId, deceptive is { } deceives ? $"pass {deceives.Pass} to {deceives.End}" : "none", deceptive);
         var timeline = KeepRenderState([..drums.Select(x => x.Timeline), ..pitched.Select(x => x.Bars.Timeline)], barStateTimelineMap, meter).Repeat(plays);
+        if (deceptive is not null)
+            timeline = timeline.MergeStateTimelineMap(deceptive.Roots(meter, timeline.Duration));
         // the parts the section leaves out the first time it plays
         var arrangementSeed = StreamSeed(sectionId, SectionStream.Arrangement);
         var resting = FirstRests(sectionId, plan.Role, tilt);
@@ -376,7 +394,8 @@ internal sealed class SectionGenerator
             feelChange ?? Feels.Of(songStateMap),
             _drumJob,
             looped ? Source.Id : null,
-            _genre
+            _genre,
+            deceptive
         );
         // the song's first section, as a loop takes it
         if (plan.KeepsSongScale)
@@ -489,17 +508,67 @@ internal sealed class SectionGenerator
         // or a verse over the intro's riff where the song opens on one whose form plays it, the intro then playing its riff
         // (SongDecisions), a genre's, from a sequence of its own; none in a song without a riff
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
-                 && plan.Role == SectionRole.Verse && _loopSource is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
+                 && plan.Role == SectionRole.Verse && _loopHead is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
-        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps);
+        // the cadence deceiving, a pass's V moving to vi rather than home, by the progression facet and a genre's, from a
+        // sequence of its own, drawn whatever the section's chords, so that a song in none draws as it did; where they
+        // cadence home and the scale makes the sixth's chord, but a vamp and planing, whose chords do not cadence
+        var deceives = Stream(sectionId, SectionStream.DeceptiveCadence).TestProbability(Progressions.Deceptive.At(facets[Facet.Progression], _genre.Chance(GenreChoices.DeceptiveCadence, "sections")))
+                       && !vamps && !planes && Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts) is not null;
+        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps, deceives);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home
-        var looped = !plan.KeepsSongScale && loops && Source.Meter.Equals(meter) && (!plan.HasTonicHome || Source.Harmony.Home == 0);
+        var looped = !plan.KeepsSongScale && loops && Head.Meter.Equals(meter) && (!plan.HasTonicHome || Head.Harmony.Home == 0);
+        return (looped ? Head.Harmony : harmony, looped);
+    }
+
+    /// <summary>
+    ///     A section's harmony (<see cref="DrawHarmony" />), drawn once and kept, so that the song's length may reckon a
+    ///     section's before it is made, by its own draws, nothing traced; the song's first's kept as a loop takes it.
+    /// </summary>
+    private (SectionHarmony Harmony, bool Looped) HarmonyOf(SectionPlan plan)
+    {
+        if (_harmonies.TryGetValue(plan.Id, out var drawn))
+            return drawn;
+        using var pause = StateTrace.Pause();
+        var facets = Facets(plan.Id);
+        var rhythm = RhythmOf(facets);
+        var (_, energy) = GetEnergy(plan.Id, rhythm);
+        drawn = DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling));
+        if (plan.KeepsSongScale)
+            _loopHead = new LoopHead(plan.Id, plan.Role, DrawForm(plan, facets, drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, plan.Meter);
+        _harmonies[plan.Id] = drawn;
+        return drawn;
+    }
+
+    /// <summary>Whether a section's cadence deceives where it plays its pattern twice or more, which plays its last pass again, before it is made (<see cref="DeceptiveCadence" />).</summary>
+    public bool Deceives(SectionPlan plan) => HarmonyOf(plan).Harmony.Deceives;
+
+    /// <summary>A section's rhythm, straying as its groove does.</summary>
+    private RhythmicUnconventionality RhythmOf(Unconventionality facets) => new(facets[Facet.Groove]) { GrooveHold = RhythmicUnconventionality.HoldOf(_genre) };
+
+    /// <summary>
+    ///     A heavy band's breakdown now and then, a genre's, from a sequence of its own, in a song that leaves its time, whose
+    ///     departure a breakdown in half time is, but a section looping another's lines, which plays its source's riff as it
+    ///     is; and its form, calm or heavy, from a sequence of its own, by its energy against the song's.
+    /// </summary>
+    private (bool Breakdown, SectionForm Form) DrawForm(SectionPlan plan, Unconventionality facets, bool looped)
+    {
+        var sectionId = plan.Id;
+        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst)
+                        && Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs
+                        && !looped;
+        var form = SectionForm.Draw(Stream(sectionId, SectionStream.Form), _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy), facets[Facet.Sound], _genre,
+            _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !_absent.Contains(x.Value.Role)).ToDictionary(x => x.Key, x => (x.Value.Role, ((PitchInstrumentTrack)x.Value).InstrumentCode)),
+            breakdown);
+        return (breakdown, form);
+    }
+
+    /// <summary>A section's harmony traced as it plays, a loop's its source's.</summary>
+    private static void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped)
+    {
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _) = harmony;
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
-        if (looped)
-            harmony = Source.Harmony;
-        // traced as it plays, a loop's its source's
-        (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps) = harmony;
         StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
         StateTrace.RecordSection(TracePoints.Turnaround, SectionTrace, sectionId, $"{turns.Turns}", turns);
         StateTrace.RecordSection(TracePoints.Vamp, SectionTrace, sectionId, $"{vamps}", vamps);
@@ -510,7 +579,6 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.NamedProgression, SectionTrace, sectionId, harmony.Named ?? Progressions.Drawn, harmony.Named);
         StateTrace.RecordSection(TracePoints.CadenceRaise, SectionTrace, sectionId, $"{raisable} {raisedStep is not null}", (raisable, raisedStep is not null));
         StateTrace.RecordSection(TracePoints.ChordScales, SectionTrace, sectionId, string.Join(" ", chordScales.Select(x => x.Kind)), chordScales);
-        return (harmony, looped);
     }
 
     /// <summary>
@@ -990,7 +1058,8 @@ internal sealed class SectionGenerator
 /// <summary>
 ///     A section's harmony (<see cref="SectionGenerator" />): its scale, its home, how often its chords change, its progression,
 ///     every chord's scale and its move by semitones, the step its cadence may raise and raises, whether it planes,
-///     every chord the home's shape, and the progression a genre names that it plays, none for its own drawn.
+///     every chord the home's shape, the progression a genre names that it plays, none for its own drawn, and whether its
+///     cadence deceives where the section plays its pattern twice or more (<see cref="Progressions.DeceptiveRun" />).
 /// </summary>
 internal sealed record SectionHarmony(
     Scale Scale,
@@ -1004,8 +1073,32 @@ internal sealed record SectionHarmony(
     bool Planes,
     string? Named,
     (bool Turns, bool Changes) Turnaround,
-    bool Vamps
+    bool Vamps,
+    bool Deceives
 );
+
+/// <summary>
+///     A section's deceptive cadence (<see cref="Progressions.DeceptiveRun" />): the pass of its pattern that starts on the
+///     sixth rather than home, after a pass that ended on the fifth, and the pass after it, its last, the same played again
+///     from home to its cadence.
+/// </summary>
+/// <param name="Pass">The pass that starts on the sixth, by its place in the section from 0.</param>
+/// <param name="End">Where in its pattern the sixth ends, the first chord off home, in beats.</param>
+internal sealed record DeceptiveCadence(int Pass, double End)
+{
+    /// <summary>Where its two passes start as a section plays, the sixth's and the one played again after it.</summary>
+    public ImmutableArray<double> Passes(SectionSpan span) => [span.Start + Pass * span.Meter.PatternDuration, span.Start + (Pass + 1) * span.Meter.PatternDuration];
+
+    /// <summary>Where the sixth starts and ends in its section, in beats.</summary>
+    public (double Start, double End) Span(Meter meter) => (Pass * meter.PatternDuration, Pass * meter.PatternDuration + End);
+
+    /// <summary>The sixth as the section's state: its pass's first chords' roots moved down a third from home.</summary>
+    public StateTimelineMap Roots(Meter meter, double duration)
+    {
+        var (start, end) = Span(meter);
+        return StateTimelineMap.Create(duration, [StateTimeline.Create(duration, StateKinds.ChordRoot, [0.ToTimelineItem(0.0), Progressions.DeceptiveStep.ToTimelineItem(start), 0.ToTimelineItem(end)]).WithLayer(Layers.Progression)]);
+    }
+}
 
 /// <summary>A section's place in the song's form, which some of its draws keep to.</summary>
 /// <param name="HasTonicHome">Whether its home is the song's tonic, as the song's last section's is, where the song ends.</param>
@@ -1028,7 +1121,7 @@ internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool 
 /// <param name="IsPercussionOnly">Whether the section plays its percussion without the drum kit.</param>
 /// <param name="DrumRoles">The role every one of the song's drums plays in the section.</param>
 /// <param name="Lines">The section's lines, such as its melody, before they are placed, placed afresh every time it plays.</param>
-/// <param name="Plays">How many times the section plays its pattern: once, twice, four or eight times a pattern of one phrase, and as near in phrases a longer one, three times a pattern of three phrases among them (<see cref="DrawPlays" />).</param>
+/// <param name="Plays">How many times the section plays its pattern: once, twice, four or eight times a pattern of one phrase, and as near in phrases a longer one, three times a pattern of three phrases among them (<see cref="DrawPlays" />), and once more where its cadence deceives, its last pass played again (<see cref="Deceptive" />).</param>
 /// <param name="Bindings">The drums bound to a lead, by their tracks, and their leads' tracks (<see cref="Doubling" />).</param>
 /// <param name="Resting">The parts the section leaves out as it plays (<see cref="Arrangement" />).</param>
 /// <param name="Absent">The parts the song leaves out, which every section rests (<see cref="SongParts" />).</param>
@@ -1043,6 +1136,8 @@ internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool 
 /// <param name="Feel">The feel its rhythm plays in, its own change of the song's or the song's (<see cref="Feels" />), a track's bar changing it now and then.</param>
 /// <param name="DrumJob">What the song's drums do, which a part left alone must carry.</param>
 /// <param name="LinesFrom">The section whose riff and bass it plays, the song's first, where it loops; none for its own.</param>
+/// <param name="Genre">The genre it is made in.</param>
+/// <param name="Deceptive">Its deceptive cadence, its last pass the one before played again; none where its cadence does not deceive.</param>
 internal sealed record GeneratedSection(
     TrackEventStateTimelineMap<StateMap> Timeline,
     RhythmicUnconventionality Rhythm,
@@ -1071,7 +1166,8 @@ internal sealed record GeneratedSection(
     int Feel,
     DrumJob DrumJob,
     int? LinesFrom,
-    Genre Genre
+    Genre Genre,
+    DeceptiveCadence? Deceptive
 )
 {
     /// <summary>Whether the drums play in the section, rather than rest for a breakdown.</summary>
@@ -1198,12 +1294,23 @@ internal sealed record GeneratedSection(
         foreach (var line in Lines.Where(x => !silent.Contains(x.Track)))
         {
             // a question and its answer every two plays, each pair a further appearance of the line, an odd play the
-            // question of one more
-            var pairs = (Plays + 1) / 2;
-            var bars = Plays == 1
+            // question of one more; a deceiving section's last pass the one before it played again
+            var drawn = Deceptive is null ? Plays : Plays - 1;
+            var pairs = (drawn + 1) / 2;
+            var bars = drawn == 1
                 ? line.Appear(appearance, improvisation).Trim(Meter.PatternDuration)
-                : Enumerable.Range(0, pairs).Select(pair => line.Appear(pairs * appearance + pair, improvisation)).Unroll().Trim(Plays * Meter.PatternDuration);
-            var placed = bars.TrackTimelineMap[line.Track].EventTimeline.MapValues(x => x.OfScope(StateScope.Render));
+                : Enumerable.Range(0, pairs).Select(pair => line.Appear(pairs * appearance + pair, improvisation)).Unroll().Trim(drawn * Meter.PatternDuration);
+            var events = bars.TrackTimelineMap[line.Track].EventTimeline;
+            if (Deceptive is not null)
+            {
+                // the pass before the last, its pair's question or answer, moved on a pass
+                var (pair, half) = ((drawn - 1) / 2, (drawn - 1) % 2);
+                var again = line.Appear(pairs * appearance + pair, improvisation).TrackTimelineMap[line.Track].EventTimeline
+                    .Where(x => x.IsWithin(half * Meter.PatternDuration, (half + 1) * Meter.PatternDuration)).Select(x => x.Shift((drawn - half) * Meter.PatternDuration));
+                events = EventTimeline.Create(Plays * Meter.PatternDuration, [..events, ..again]);
+            }
+
+            var placed = events.MapValues(x => x.OfScope(StateScope.Render));
             timeline = timeline.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>> { [line.Track] = _ => placed });
         }
 
@@ -1335,5 +1442,6 @@ internal enum SectionStream
     VerseOverRiff = 71,
     NamedProgression = 72,
     HookMoves = 73,
-    KitCompanion = 74
+    KitCompanion = 74,
+    DeceptiveCadence = 75
 }
