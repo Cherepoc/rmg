@@ -912,11 +912,11 @@ lilt one decision, the waltz's early second beat one of its own beside it, so th
 it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass); the third, the inner line's suspension (#245),
 built the same day (e36ca944), a stage of its own after the chords' figures, the seven genres naming it; the fourth,
 the rootless voicing (#248), built the same day (6ffe7d40), the root left out where the bass's own line sounds, its
-listening question jazz-rootless held for the next round, the round full (~/.cache/rmg-worktrees/jazz-rootless-question.patch):
+listening question jazz-rootless held for the next round, the round full (~/.cache/rmg-worktrees/jazz-rootless-question.patch);
+the fifth, a figure by the form's solos (#249), built the same day (2dc3315f), the bass walking under a solo by a lean
+of its own, Country's and Bluegrass's pools naming the walk, its question country-solo-walk held likewise
+(country-solo-walk-question.patch, its places to narrow to the bass):
 
-- **A figure by the form's solos** (#249): the bass's figure drawn apart for the sections a solo plays, so that a head
-  in two opens into a walk under the soloist (`Figures`, a player's figure leaned by `Solos.Draw`'s plan): Jazz, Western
-  swing's Country, Bluegrass.
 - **The band left to its riddim** (#253): `Texture`'s Alone given a set of parts rather than one, the drums and the
   bass alone together a phrase or an appearance, the band coming back: Dub's long stretches, Reggae's, Disco's and
   Funk's breaks, Hip-hop's.
