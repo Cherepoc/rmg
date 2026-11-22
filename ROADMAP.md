@@ -909,12 +909,9 @@ shares one, accepted, being built (21 November 2026, in this order); the first, 
 with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists kept (decided.md); the second, a
 feel in groups of three (#33 with #259 and #387), built on 22 November (136c8c2f to 9d43f197): the swing and a jig's
 lilt one decision, the waltz's early second beat one of its own beside it, so that a 3/4 song swings its 8ths without
-it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass):
+it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass); the third, the inner line's suspension (#245),
+built the same day (e36ca944), a stage of its own after the chords' figures, the seven genres naming it:
 
-- **The inner line's second kind, the suspension** (#245): the chord's third lifted to the fourth, or lowered to the
-  second, and back within a chord held a bar or more, each step a chord change of the same root as the cliché's are
-  (`InnerLines`, `harmonyDevices.innerLine` beside it): plain end the cadence's chord alone, sus4 then the third; wild
-  end any held chord, sus2 then sus4 then the third. Rock, Pop, Power ballad, Folk, Country, Celtic, Soul.
 - **The rootless voicing** (#248): a voicing of four notes or more with the root left out of the chords part's voicing
   where the song has a bass, not out of the chord's notes, and the voicings a genre's pool (`voicing` beside
   `chordShape`): Jazz's comping rootless 60-70-70 beside close and drop 2; Jazz, Dark jazz, Jazz-funk, Fusion, Soul,
