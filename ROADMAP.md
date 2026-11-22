@@ -917,11 +917,11 @@ the fifth, a figure by the form's solos (#249), built the same day (2dc3315f), t
 of its own, Country's and Bluegrass's pools naming the walk, its question country-solo-walk held likewise
 (country-solo-walk-question.patch, its places to narrow to the bass); the sixth, the band left to its riddim (#253),
 built the same day (b34182d4), the drums and the bass one option of the parts alone, every stretch 4 bars, whether
-Dub's want longer for listening to say, its question dub-riddim held likewise:
+Dub's want longer for listening to say, its question dub-riddim held likewise; the seventh, three figures more (#254,
+#304), built the same day (2353d0ca), the cáscara laid on the drums it names and the d-beat beside the blast, its
+question latin-cascara held likewise; the cáscara reaches a timbale in few Latin songs, since a percussion kit's ground
+lead falls back to a drum whose main role is Ground, the timbale, and moving that is a change of its own:
 
-- **Three figures more** (#254, #304): the cáscara, a time figure on the timbales' shell in the quieter sections, the
-  bell in the louder (Latin, Disco), and the d-beat, a ground and backbeat figure beside the blast (Punk, Black metal,
-  the planned skank beat #370): rows of `Figures`' data.
 - **The modal shuttle** (#275): I-bVII and i-bVII a template of `Progressions.Templates` beside i-bVI and I-IV, named
   by Celtic, Medieval, Dungeon synth, Rock and the metal family.
 - **The build's stutter over the build** (#287): the tremolo build (`articulation.tremoloBuild`) laid over a drop's
