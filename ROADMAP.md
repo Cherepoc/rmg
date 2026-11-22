@@ -925,11 +925,11 @@ the modal shuttle (#275), built the same day (dc2c0b41), a named progression's r
 its question celtic-modal-shuttle held likewise; the ninth, the build's stutter over the build (#287), built the same
 day (b56dec3e), on the snare roll's grid as it is, 8ths to 32nds over its three bars, its question trance-build-stutter
 held likewise; the tenth, the channel echo (#305), built the same day (067e3023), on the counter-melody's track and
-so as rare as it, a copy sounding as another part placed as that part, its question fmgame-channel-echo held likewise:
+so as rare as it, a copy sounding as another part placed as that part, its question fmgame-channel-echo held likewise;
+the last, the deceptive cadence (#302), built the same day (f06da862), a section playing its pattern once more, the
+song's length reckoning it, its question chamber-deceptive-cadence held likewise. Every one built; their eleven
+listening questions held as patches under ~/.cache/rmg-worktrees/ for the next round, the round full:
 
-- **The deceptive cadence** (#302): a phrase's V moving to vi (bVI in minor) where the progression cadences home, the
-  phrase then extended or played again to its cadence, a chance of the cadence's beside `cadenceRaise`: Chamber,
-  Orchestral, Cinematic piano, Symphonic, Power ballad, Pop, Soul.
 - **Parked, the phase loop** (#265): a part looping its own phrase of a length that does not divide the section's
   pattern (Ambient, IDM) needs a line placed by its own loop rather than its section's patterns, which every line's
   placement, its leading and its fills assume; parked until a genre's listening asks for it.
