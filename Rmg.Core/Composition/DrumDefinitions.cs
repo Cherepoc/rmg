@@ -114,11 +114,14 @@ internal static class DrumDefinitions
         family: DrumFamily.Percussion
     );
 
+    // the heads, and the shell, the quietest, and the bell mounted beside them, the loudest, which the cáscara strikes alone
+    // (Figure.Sounds), a section's by its energy, never in a run nor as the drum's stroke; keeping time now and then, as a
+    // timbalero does
     public static PercussionInstrumentDefinition Timbale { get; } = new(
         "Timbale",
-        [new DrumSound(65), OtherTone(66)],
+        [new DrumSound(65), OtherTone(66), new DrumSound(DrumSounds.TimbaleShell, 0, -1, 0), new DrumSound(DrumSounds.TimbaleBell, 0, 1, 0)],
         0.1,
-        roles: Plays(DrumRole.Ground, (DrumRole.Backbeat, 0.3), (DrumRole.Colour, 0.4)),
+        roles: Plays(DrumRole.Ground, (DrumRole.Time, 0.5), (DrumRole.Backbeat, 0.3), (DrumRole.Colour, 0.4)),
         doubling: 0.4,
         bindings: Binds(0.1, 0.3, 0.6),
         family: DrumFamily.Percussion

@@ -16,7 +16,7 @@ public sealed class FigureChancesReportTest
     [
         (FigurePlayer.Bass, "tumbao", "latin"), (FigurePlayer.Bass, "bossaBass", "bossa"), (FigurePlayer.Bass, "tresillo", "jazzFunk"), (FigurePlayer.Bass, "halves", "country"),
         (FigurePlayer.Chords, "backbeat", "bluegrass"), (FigurePlayer.Chords, "charleston", "jazz"), (FigurePlayer.Ground, "surdo", "bossa"), (FigurePlayer.Ground, "twoStep", "dnb"),
-        (FigurePlayer.Ground, "breakbeat", "dnb"), (FigurePlayer.Backbeat, "breakbeat", "dnb")
+        (FigurePlayer.Ground, "breakbeat", "dnb"), (FigurePlayer.Backbeat, "breakbeat", "dnb"), (FigurePlayer.Ground, "dBeat", "punk"), (FigurePlayer.Backbeat, "dBeat", "punk")
     ];
 
     /// <summary>The player's tracks.</summary>

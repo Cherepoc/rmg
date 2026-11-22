@@ -6,7 +6,7 @@ namespace Rmg.Core.Songs;
 ///     the closed one, and how likely the groove is to play it steadily, its stroke, such as the snare's head over its
 ///     cross-stick.
 /// </summary>
-/// <param name="Weight">How likely the sound is among its drum's, in runs and landings.</param>
+/// <param name="Weight">How likely the sound is among its drum's, in runs and landings; 0 for never, a figure's own sound (<see cref="Composition.Figure.Sounds" />).</param>
 /// <param name="Loudness">How much louder or quieter it sounds than its drum, from -1 to 1, which leans its stroke and its accents by energy; it is struck as hard as the drum.</param>
 /// <param name="Stroke">How likely the sound is as the stroke of a drum that strikes rather than walks its sounds; 0 for never.</param>
 /// <param name="Accent">

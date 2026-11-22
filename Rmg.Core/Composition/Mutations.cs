@@ -87,7 +87,6 @@ internal static class Mutations
             return draft;
         var kicks = DrumGroups.Kick.Tracks.ToHashSet();
         var snares = DrumGroups.Snare.Tracks.ToHashSet();
-        var timekeepers = DrumGroups.Timekeepers.Tracks.ToHashSet();
         var played = drums.ToDictionary(x => x, x => timelines[x].EventTimeline.ToList());
         var any = false;
         var claves = DrumGroups.GetTrackNumber(DrumDefinitions.Claves);
@@ -116,7 +115,7 @@ internal static class Mutations
             int[] own = holds.Meets(Hold.Polymeter, span.Start, span.End) ? [] :
             [
                 ..drums.Where(x => !section.Bindings.ContainsKey(x) && !section.Bindings.ContainsValue(x) && !(Fixed(FigurePlayer.Ground) && kicks.Contains(x))
-                                   && !(Fixed(FigurePlayer.Backbeat) && snares.Contains(x)) && !(Fixed(FigurePlayer.Time) && timekeepers.Contains(x))
+                                   && !(Fixed(FigurePlayer.Backbeat) && snares.Contains(x)) && !(Fixed(FigurePlayer.Time) && (figures.GetValueOrDefault(FigurePlayer.Time) is { } time ? Figures.LaysOn(Figures.Of(FigurePlayer.Time, time)!, x, section) : Figures.TracksOf(FigurePlayer.Time).Contains(x)))
                                    && !(Fixed(FigurePlayer.Claves) && x == claves))
             ];
             var groove = section.Facets[Facet.Groove];

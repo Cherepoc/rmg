@@ -74,20 +74,20 @@ public sealed class FiguresTest
     {
         var loose = Figures.All.Where(x => x.Loose).Select(x => $"{x.Player} {x.Name}").Order().ToArray();
         await Assert.That(loose).IsEquivalentTo(
-            ["Backbeat breakbeat", "Backbeat surf", "Bass bossaBass", "Bass halves", "Bass tresillo", "Bass tumbao", "Chords backbeat", "Chords charleston", "Chords sixEight", "Comp jazzComp", "Ground breakbeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
+            ["Backbeat breakbeat", "Backbeat dBeat", "Backbeat surf", "Bass bossaBass", "Bass halves", "Bass tresillo", "Bass tumbao", "Chords backbeat", "Chords charleston", "Chords sixEight", "Comp jazzComp", "Ground breakbeat", "Ground dBeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
             CollectionOrdering.Matching);
     }
 
     /// <summary>
     ///     A name two players' figures share is a figure they play together (<see cref="Figures" />: an earlier player's
     ///     figure is a later one's where it has one of the name), so a name is shared only where meant: the blast, the
-    ///     breakbeat and the waltz.
+    ///     breakbeat, the d-beat and the waltz.
     /// </summary>
     [Test]
     public async Task AFiguresName_IsSharedByPlayers_OnlyWhereTheyPlayItTogether()
     {
         var shared = Figures.All.GroupBy(x => x.Name).Where(x => x.Select(f => f.Player).Distinct().Count() > 1).Select(x => x.Key).Order().ToArray();
-        await Assert.That(shared).IsEquivalentTo(["blast", "breakbeat", "waltz"], CollectionOrdering.Matching);
+        await Assert.That(shared).IsEquivalentTo(["blast", "breakbeat", "dBeat", "waltz"], CollectionOrdering.Matching);
     }
 
     /// <summary>The sections, by their ids, whose player plays the figure named, but a drum solo's, whose drums the solo plays.</summary>
@@ -150,7 +150,7 @@ public sealed class FiguresTest
             {
                 FigurePlayer.Ground => DrumGroups.Kick.Tracks.ToHashSet(),
                 FigurePlayer.Backbeat => DrumGroups.Snare.Tracks.ToHashSet(),
-                FigurePlayer.Time => DrumGroups.Timekeepers.Tracks.ToHashSet(),
+                FigurePlayer.Time => figure.Drums.IsDefault ? DrumGroups.Timekeepers.Tracks.ToHashSet() : figure.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet(),
                 FigurePlayer.Comp => DrumGroups.Snare.Tracks.ToHashSet(),
                 FigurePlayer.Riff => [song.Song.Track(TrackRole.Riff)],
                 FigurePlayer.Chords => [song.Song.Track(TrackRole.Chords)],
@@ -263,6 +263,141 @@ public sealed class FiguresTest
         Console.WriteLine($"of {hits} hits of a cymbal riding a blast, {on / (double)hits:P1} on the 8ths");
         await Assert.That(hits).IsGreaterThan(50);
         await Assert.That(on).IsEqualTo(hits);
+    }
+
+    /// <summary>
+    ///     The cáscara (<see cref="Figure.Over" />) on the drums keeping time struck with a stick (<see cref="Figure.Drums" />),
+    ///     the hi-hat, the ride and a timbale in the role, only on its 16ths, and on the side of the section's clave where the
+    ///     claves play one; never on another drum, a shaker or a hand drum keeping time; and the timbale's shell and bell
+    ///     (<see cref="Figure.Sounds" />) only in it, its other playing on its heads.
+    /// </summary>
+    [Test]
+    public async Task ACascara_IsPlayedByTheSticksKeepingTime_OnItsSixteenths_OnTheClavesSide()
+    {
+        var genre = GenrePresets.With("latin", GenreChoices.Figures[FigurePlayer.Time], ("cascara32", 1), ("cascara23", 1));
+        var timbale = DrumGroups.GetTrackNumber(DrumDefinitions.Timbale);
+        int[] sticks = [DrumGroups.GetTrackNumber(DrumDefinitions.HiHat), DrumGroups.GetTrackNumber(DrumDefinitions.Ride)];
+        var (hits, onTimbale, sides, others) = (0, 0, 0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var kits = song.Trace.Where(x => x.Point == TracePoints.Kit).ToDictionary(x => x.Section, x => (SectionKit)x.Value!);
+            var keeping = new HashSet<int>();
+            foreach (var entry in song.Trace.Where(t => t.Point == TracePoints.Figures))
+            {
+                var figures = (ImmutableDictionary<FigurePlayer, string>)entry.Value!;
+                if (figures.GetValueOrDefault(FigurePlayer.Time) is not { } name)
+                    continue;
+                var figure = Figures.Of(FigurePlayer.Time, name)!;
+                if (figures.GetValueOrDefault(FigurePlayer.Claves) is { } clave && Figures.Of(FigurePlayer.Claves, clave)!.Fits(Meter.FourFour))
+                {
+                    await Assert.That(figure.Over).IsEqualTo(clave).Because($"seed {song.Seed}, section {entry.Section}");
+                    sides++;
+                }
+
+                var keepsTime = kits[entry.Section].Roles.GetValueOrDefault(DrumDefinitions.Timbale, DrumRole.Colour) == DrumRole.Time;
+                if (keepsTime)
+                    keeping.Add(entry.Section);
+                var tracks = sticks.Concat(keepsTime ? new[] { timbale } : []).ToHashSet();
+                var section = Playing(song, FigurePlayer.Time, name).Intersect([entry.Section]);
+                foreach (var (_, bar, position) in Hits(song, tracks, section))
+                {
+                    hits++;
+                    onTimbale += song.Song.Notes!.ContainsKey(timbale) && tracks.Contains(timbale) && song.Song.Notes[timbale].Any(x => Math.Abs(x.Position - position) < 1e-6) ? 1 : 0;
+                    await Assert.That(figure.Onsets.Any(x => Math.Abs(x - (position - bar) / 0.25) < 0.1)).IsTrue().Because($"seed {song.Seed} at {position}, {name}");
+                }
+
+                // every other drum's bar its own, none of them the cáscara's
+                var onsets = figure.Onsets.ToHashSet();
+                foreach (var track in song.Song.Notes!.Keys.Where(x => song.IsDrum(x) && !tracks.Contains(x)))
+                foreach (var bar in Hits(song, new HashSet<int> { track }, section).GroupBy(x => x.Bar))
+                {
+                    others++;
+                    await Assert.That(bar.Select(x => (int)Math.Round((x.Position - bar.Key) * 4)).ToHashSet().SetEquals(onsets)).IsFalse()
+                        .Because($"seed {song.Seed}, {DrumGroups.GetDrum(track).Name} at {bar.Key}");
+                }
+            }
+
+            // the shell and the bell only where the timbale keeps time on the cáscara
+            if (song.Song.Notes!.TryGetValue(timbale, out var notes))
+                foreach (var note in notes.Where(x => x.Value.Pitches[0] is DrumSounds.TimbaleShell or DrumSounds.TimbaleBell))
+                    await Assert.That(song.SpanAt(note.Position) is { } span && keeping.Contains(span.SectionId)).IsTrue().Because($"seed {song.Seed}, the timbale's {note.Value.Pitches[0]} at {note.Position}");
+        }
+
+        Console.WriteLine($"a cáscara's hits {hits}, the timbale's {onTimbale}; sections over a clave {sides}; other drums' bars {others}");
+        // seen 14364 and 17716 hits, 2175 and 1552 on the timbale, 17 and 13 sections over a clave, 4192 and 5851 other drums'
+        // bars, at offsets 0 and a million
+        await Assert.That(hits).IsGreaterThan(100);
+        await Assert.That(onTimbale).IsGreaterThan(0);
+        await Assert.That(sides).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A calibration: the cáscara on a timbale on its bell, louder than its drum, more in the louder sections than in the
+    ///     quieter, where its shell, quieter, keeps it (<see cref="Figure.Sounds" />); Latin's songs given the cáscara, the
+    ///     sections the timbale keeps time on it by their energy against the median.
+    /// </summary>
+    [Test]
+    public async Task ACascaraOnATimbale_IsOnItsBell_MoreInTheLouderSections()
+    {
+        var genre = GenrePresets.With("latin", GenreChoices.Figures[FigurePlayer.Time], ("cascara32", 1), ("cascara23", 1));
+        var timbale = DrumGroups.GetTrackNumber(DrumDefinitions.Timbale);
+        var sections = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+            if (!song.Song.Notes!.TryGetValue(timbale, out var notes))
+                return [];
+            var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).ToDictionary(x => x.Section, x => ((SectionEnergyTrace)x.Value!).Energy);
+            return song.Map.Sections.Select(span => (Energy: energies[span.SectionId], Codes: notes
+                    .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.Pitches[0] is DrumSounds.TimbaleShell or DrumSounds.TimbaleBell)
+                    .Select(x => x.Value.Pitches[0]).ToArray()))
+                .Where(x => x.Codes.Length > 0).ToArray();
+        }).SelectMany(x => x).ToArray();
+        var median = sections.Select(x => x.Energy).Order().ElementAt(sections.Length / 2);
+        double Bell(bool louder) => sections.Where(x => x.Energy >= median == louder).Average(x => x.Codes.Count(c => c == DrumSounds.TimbaleBell) / (double)x.Codes.Length);
+        var (quieter, louder) = (Bell(false), Bell(true));
+        Console.WriteLine($"the cáscara on a timbale in {sections.Length} sections: on the bell {quieter:P0} in the quieter half, {louder:P0} in the louder, on the shell the rest");
+        // against the mechanism breaking (seen over 55 and 41 sections at offsets 0 and a million: the bell 50% and 50% in the
+        // quieter half, 90% and 100% in the louder)
+        await Assert.That(sections.Length).IsGreaterThan(20);
+        await Assert.That(louder).IsGreaterThan(quieter);
+    }
+
+    /// <summary>
+    ///     The d-beat at the plain end, played exactly: the kick on 1, the 2-and and 3, the snare with it on 2 and 4 on its
+    ///     head, as under a heavy figure (<see cref="Figure.Heavy" />); but in a pushing section, whose kick anticipates a
+    ///     bar's change.
+    /// </summary>
+    [Test]
+    public async Task ADBeat_AtThePlainEnd_StrikesTheKickOn1The2AndAnd3_AndTheSnaresHeadOn2And4()
+    {
+        var genre = GenrePresets.With("punk", GenreChoices.Figures[FigurePlayer.Ground], ("dBeat", 1));
+        var kicks = DrumGroups.Kick.Tracks.ToHashSet();
+        var snares = DrumGroups.Snare.Tracks.ToHashSet();
+        var (kickHits, snareHits) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Feel, 0))))))
+        {
+            // but a pushing section's, whose kick pushes a bar's change an 8th early (Pushes)
+            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            var sections = Playing(song, FigurePlayer.Ground, "dBeat").Intersect(Playing(song, FigurePlayer.Backbeat, "dBeat")).Except(pushing);
+            foreach (var (_, bar, position) in Hits(song, kicks, sections))
+            {
+                kickHits++;
+                await Assert.That(new[] { 0, 6, 8 }.Any(x => Math.Abs(x - (position - bar) / 0.25) < 0.1)).IsTrue().Because($"seed {song.Seed}, the kick at {position}");
+            }
+
+            var strokes = snares.Where(song.Song.Notes!.ContainsKey).SelectMany(x => song.Song.Notes![x]).ToLookup(x => Math.Round(x.Position, 6), x => x.Value.Pitches[0]);
+            foreach (var (_, bar, position) in Hits(song, snares, sections))
+            {
+                snareHits++;
+                await Assert.That(new[] { 4, 12 }.Any(x => Math.Abs(x - (position - bar) / 0.25) < 0.1)).IsTrue().Because($"seed {song.Seed}, the snare at {position}");
+                await Assert.That(strokes[Math.Round(position, 6)]).DoesNotContain(DrumSounds.CrossStick).Because($"seed {song.Seed}, the snare at {position}");
+            }
+        }
+
+        Console.WriteLine($"a d-beat's kicks {kickHits}, its snares {snareHits}");
+        // seen 7159 and 7344 kicks, 5394 and 5478 snares, at offsets 0 and a million
+        await Assert.That(kickHits).IsGreaterThan(100);
+        await Assert.That(snareHits).IsGreaterThan(50);
     }
 
     /// <summary>

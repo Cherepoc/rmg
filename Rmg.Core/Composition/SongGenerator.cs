@@ -313,7 +313,8 @@ internal enum SongStream
     MutatingSections = 156,
     Waltz = 157,
     Suspensions = 158,
-    FiguresUnderSolos = 159
+    FiguresUnderSolos = 159,
+    FigureSounds = 160
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

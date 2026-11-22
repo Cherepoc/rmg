@@ -16,6 +16,16 @@ internal static class DrumSounds
     public const int China = 52;
     public const int Splash = 55;
 
+    /// <summary>
+    ///     The timbale's shell, its paila, on which a timbalero keeps time, the cáscara: General MIDI has no sound of it, so the
+    ///     high wood block stands in, a dry click apart from the snare's cross-stick, the wood block's own note, which a song
+    ///     with both plays alike.
+    /// </summary>
+    public const int TimbaleShell = 76;
+
+    /// <summary>The bell mounted beside the timbales, the cowbell's sound and note, which a song with both plays alike.</summary>
+    public const int TimbaleBell = 56;
+
     /// <summary>The sounds a genre leans (<see cref="GenreChoices.DrumSounds" />), by its names for them.</summary>
     public static ImmutableArray<(string Name, string Label, int Code)> Leaned { get; } =
     [

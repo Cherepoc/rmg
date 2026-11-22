@@ -46,8 +46,27 @@ public enum FigurePlayer
 ///     How a solo over the band leans it, the likelier above 0 under the soloist than in the section's other appearances,
 ///     the walk opening up under a solo from a head played in two (<see cref="Figures.SoloWalkOdds" />).
 /// </param>
-public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0)
+/// <param name="Over">The claves' figure it is played over, as the cáscara is over its clave's side, which it keeps as the song's clave does (<see cref="Side" />); none for one of no side.</param>
+/// <param name="Drums">
+///     The drums a drum's figure is laid on (<see cref="Figures.LaysOn" />): its player's own where none are given, the
+///     kick's, the snares', the timekeepers' or the claves'; those given where they are its player's, and one of another
+///     group where the section plays it in the player's role, as the cáscara on the hi-hat, the ride and a timbale keeping
+///     time.
+/// </param>
+/// <param name="Sounds">
+///     The sounds it strikes on a drum that has them, by their General MIDI notes, each section's drawn by its energy and
+///     the sounds' loudness, as the cáscara's on the timbale's shell or its bell, the drum's own stroke elsewhere; none for
+///     the drums' own strokes.
+/// </param>
+public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0, string? Over = null,
+    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default)
 {
+    /// <summary>
+    ///     The clave whose side it plays, by the claves' figure's name: a clave's its own, one played over a clave's that
+    ///     clave's; none for one of no side. A song keeps its side, the claves' first (<see cref="Figures" />).
+    /// </summary>
+    public string? Side => Player == FigurePlayer.Claves ? Name : Over;
+
     /// <summary>
     ///     Whether it is played as a player varies it, its onsets and the player's own notes each by a chance, by how
     ///     strictly the section plays it (<see cref="Figures.Strictness" />): every figure but one kept exact, one that
@@ -99,8 +118,9 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
 /// <summary>
 ///     The figures a genre gives its players in its sections: a groove or thrash band's kick with the riff, or in 16ths, a
 ///     double kick; a black metal band's blast beat and its cymbal riding it; a breakbeat's kick and snare; a heavy
-///     band's galloping riff and its reverse gallop, and a breakdown's kick with the riff always (<see cref="Breakdowns" />); a jazz drummer's ride,
-///     on the beats and the skip after 2 and 4, and a jazz drummer's comping on the snare; a clave's three and two, and the 6/8 bell over two bars, and the chords comping
+///     band's galloping riff and its reverse gallop, and a breakdown's kick with the riff always (<see cref="Breakdowns" />); a punk band's
+///     d-beat; a jazz drummer's ride, on the beats and the skip after 2 and 4, and a jazz drummer's comping on the snare; the
+///     cáscara on the drums keeping time, over the song's side of the clave; a clave's three and two, and the 6/8 bell over two bars, and the chords comping
 ///     in clave,
 ///     and the bossa nova's on the snare's stroke, its cross-stick; a trance's chords in 16ths, its arpeggio's steady run, and its bass
 ///     rolling in the 16ths after the kick or on the offbeats, a salsa's tumbao, the bossa nova's bass and the tresillo; four on the floor,
@@ -154,6 +174,9 @@ internal static class Figures
     /// <summary>A player's own rhythm, as its pool names it.</summary>
     public const string Own = "own";
 
+    /// <summary>The drums keeping time struck with a stick, which play the cáscara: the hi-hat, the ride and the timbale.</summary>
+    private static readonly ImmutableArray<PercussionInstrumentDefinition> Sticks = [DrumDefinitions.HiHat, DrumDefinitions.Ride, DrumDefinitions.Timbale];
+
     /// <summary>Every figure, by its player.</summary>
     public static ImmutableArray<Figure> All { get; } =
     [
@@ -162,6 +185,17 @@ internal static class Figures
         new("blast", "A blast beat, with the snare on every 8th", FigurePlayer.Ground, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false, Heavy: true),
         new("blast", "A blast beat, with the kick on every 8th", FigurePlayer.Backbeat, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false),
         new("blast", "A blast beat, a cymbal riding it on every 8th", FigurePlayer.Time, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false),
+        // the d-beat, a punk band's and a black metal band's driving beat between its blasts, the kick on 1, the 2-and and 3
+        // under the snare on 2 and 4, drawn by the kick and played by both, leaning less to a loud section than the blast
+        new("dBeat", "The d-beat, the kick on 1, the 2-and and 3", FigurePlayer.Ground, [0, 6, 8], 16, null, 0.5, false, Heavy: true),
+        new("dBeat", "The d-beat, with the snare on 2 and 4", FigurePlayer.Backbeat, [4, 12], 16, null, 0.5, false),
+        // the cáscara, the time a timbalero plays on the shell over the clave's side, x.xx.x.x on its 3 and x.x.xx.x on its
+        // 2, counted in half notes as the clave is, and in a louder section on the timbale's bell; a drummer's on the
+        // hi-hat or the ride, struck with a stick, never on a shaker or a hand drum
+        new("cascara32", "The cáscara over the clave's 3-2", FigurePlayer.Time, [0, 2, 3, 5, 7, 8, 10, 12, 13, 15], 16, null, 0, false, Exact: true, Over: "clave32", Drums: Sticks,
+            Sounds: [DrumSounds.TimbaleShell, DrumSounds.TimbaleBell]),
+        new("cascara23", "The cáscara over the clave's 2-3", FigurePlayer.Time, [0, 2, 4, 5, 7, 8, 10, 11, 13, 15], 16, null, 0, false, Exact: true, Over: "clave23", Drums: Sticks,
+            Sounds: [DrumSounds.TimbaleShell, DrumSounds.TimbaleBell]),
         // the swing ride, the skip played late by the song's swing
         new("swingRide", "The swing ride, on the beats and the skip after 2 and 4", FigurePlayer.Time, [0, 4, 6, 8, 12, 14], 16, null, 0, false, Exact: true),
         // the kick on every beat, a dance track's, a reggae's steppers, a pop chorus's, the likelier the louder the section
@@ -236,13 +270,16 @@ internal static class Figures
         FigurePlayer.Riff => "Riff's figure",
         FigurePlayer.Chords => "Chords' figure",
         FigurePlayer.Bass => "Bass's figure",
-        FigurePlayer.Time => "Hi-hat's figure",
+        FigurePlayer.Time => "Time keeper's figure",
         FigurePlayer.Comp => "Snare's comping",
         _ => "Claves' figure"
     };
 
     /// <summary>A player's figure of the name, none for its own rhythm or one it does not play.</summary>
     internal static Figure? Of(FigurePlayer player, string name) => All.FirstOrDefault(x => x.Player == player && x.Name == name);
+
+    /// <summary>A player's figure on a side of the clave (<see cref="Figure.Side" />), none where it has none there.</summary>
+    private static Figure? OnSide(FigurePlayer player, string side) => All.FirstOrDefault(x => x.Player == player && x.Side == side);
 
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
@@ -300,14 +337,16 @@ internal static class Figures
             return figures;
         });
         // the claves keeping the song's clave, the first section's that plays one in a bar of the section's meter, as a
-        // clave's direction runs through a song, a section in a meter no earlier clave fits keeping its own, every
-        // section drawn all the same
-        var claves = new List<Figure>();
-        foreach (var (id, figures) in drawn.Where(x => x.Value[FigurePlayer.Claves] is not null))
-            if (claves.FirstOrDefault(x => x.Fits(song.SectionMeters[id])) is { } clave)
-                figures[FigurePlayer.Claves] = clave;
-            else
-                claves.Add(figures[FigurePlayer.Claves]!);
+        // clave's direction runs through a song, a section in a meter no earlier clave fits keeping its own; and a figure
+        // played over a clave, the cáscara, on the song's side of it, the claves' where they play one in the meter and the
+        // first such figure's where they do not, every section drawn all the same
+        var sides = new List<string>();
+        foreach (var player in players.OrderBy(x => x != FigurePlayer.Claves))
+            foreach (var (id, figures) in drawn.Where(x => x.Value[player]?.Side is not null))
+                if (sides.Select(side => OnSide(player, side)).FirstOrDefault(x => x is not null && x.Fits(song.SectionMeters[id])) is { } kept)
+                    figures[player] = kept;
+                else
+                    sides.Add(figures[player]!.Side!);
         // and a loop's bass and riff the figures of the section whose lines it plays, drawn all the same
         foreach (var id in drawn.Keys.Where(x => song.SectionOf(x).LinesFrom is not null))
             foreach (var player in new[] { FigurePlayer.Bass, FigurePlayer.Riff })
@@ -357,7 +396,7 @@ internal static class Figures
             [FigurePlayer.Ground] = [..DrumGroups.Kick.Tracks.Where(all.ContainsKey)],
             [FigurePlayer.Backbeat] = [..DrumGroups.Snare.Tracks.Where(all.ContainsKey)],
             [FigurePlayer.Comp] = [..DrumGroups.Snare.Tracks.Where(all.ContainsKey)],
-            [FigurePlayer.Time] = [..DrumGroups.Timekeepers.Tracks.Where(all.ContainsKey)],
+            [FigurePlayer.Time] = [..TracksOf(FigurePlayer.Time).Union(All.Where(x => x.Player == FigurePlayer.Time && !x.Drums.IsDefault).SelectMany(x => x.Drums).Select(DrumGroups.GetTrackNumber)).Where(all.ContainsKey).Order()],
             [FigurePlayer.Riff] = TrackOf(TrackRole.Riff) is { } own ? [own] : [],
             [FigurePlayer.Claves] = [..new[] { DrumGroups.GetTrackNumber(DrumDefinitions.Claves) }.Where(all.ContainsKey)],
             [FigurePlayer.Chords] = TrackOf(TrackRole.Chords) is { } chords ? [chords] : [],
@@ -403,6 +442,9 @@ internal static class Figures
                         // the snare comping only where it colours the groove, never where it leads the backbeat
                         if (player == FigurePlayer.Comp && song.SectionOf(span.SectionId).DrumRoles.GetValueOrDefault(track) != DrumRole.Colour)
                             continue;
+                        // a drum's on the drums it is laid on there
+                        if (Drums.Contains(player) && !LaysOn(figure, track, song.SectionOf(span.SectionId)))
+                            continue;
                         // one that follows where the song plays what it follows, the riff's where it has a riff or a bass
                         if (figure.Follows is { } followed && Followed(followed, play).Length == 0)
                             continue;
@@ -446,12 +488,16 @@ internal static class Figures
                                 ? Loosen([..own.Select(x => x.Position)], [..onsets.Where(In)], Strictness.At(song.SectionOf(span.SectionId).Facets[Facet.Feel]),
                                     song.Stream(SongStream.LooseFigures, song.Form.Map.PlaceKey(bar), track))
                                 : [..onsets.Where(In)];
+                            // on a drum that has the figure's own sounds, the section's of them in place of its strokes and its accents,
+                            // the cáscara's shell or bell
+                            var stroke = SoundOf(song, figure, track, span.SectionId);
                             played.AddRange(kept.Select(at => own.Where(x => x.Position <= at + 1e-9).DefaultIfEmpty(own[0]).Last() is var source && figure.Walks
-                                ? Walked(source, at, bar, span.Meter).ToTimelineItem(at)
-                                : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && span.Meter.Levels[1].Any(g => Math.Abs(bar + g.Start / 4.0 - at) < 1e-9)
-                                    ? BeatAccent.RestrikeStrongest(source.Value).ToTimelineItem(at)
-                                : Math.Abs(source.Position - at) < 1e-9 ? source
-                                : BeatAccent.RestrikeAt(source.Value, span.Meter, at - bar).ToTimelineItem(at)));
+                                    ? Walked(source, at, bar, span.Meter).ToTimelineItem(at)
+                                    : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && span.Meter.Levels[1].Any(g => Math.Abs(bar + g.Start / 4.0 - at) < 1e-9)
+                                        ? BeatAccent.RestrikeStrongest(source.Value).ToTimelineItem(at)
+                                    : Math.Abs(source.Position - at) < 1e-9 ? source
+                                    : BeatAccent.RestrikeAt(source.Value, span.Meter, at - bar).ToTimelineItem(at))
+                                .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x));
                         }
                     }
 
@@ -493,6 +539,53 @@ internal static class Figures
         var onAt = onsets.Select(x => Math.Round(x, 6)).ToHashSet();
         return [..ownAt.Union(onAt).Order().Where(at => context.GenerateDouble() < (ownAt.Contains(at) && onAt.Contains(at) ? 1 : onAt.Contains(at) ? strict : 1 - strict))];
     }
+
+    /// <summary>
+    ///     The stroke a figure of its own sounds (<see cref="Figure.Sounds" />) strikes a drum with in a section, those of
+    ///     them the drum has drawn by the section's energy, a louder sound the likelier the louder the section, as the
+    ///     cáscara moves from the timbale's shell to its bell, from a sequence of the section's and the track's; none on a
+    ///     drum with none of them, which keeps its stroke.
+    /// </summary>
+    private static StateMap? SoundOf(SongDecisions song, Figure figure, int track, int section)
+    {
+        if (figure.Sounds.IsDefaultOrEmpty)
+            return null;
+        var drum = DrumGroups.GetDrum(track);
+        ImmutableArray<Weighted<int>> sounds = [..drum.Sounds.Select((x, i) => (Sound: x, Index: i)).Where(x => figure.Sounds.Contains(x.Sound.Code))
+            .Select(x => new Weighted<int>(song.SectionOf(section).EnergyTilt.Weigh(1, x.Sound.Loudness), x.Index))];
+        return sounds.Length == 0 ? null : DrumStrokes.At(StateDepths.Note, song.Stream(SongStream.FigureSounds, section, track).Pick(sounds));
+    }
+
+    /// <summary>A drum player's own drums' tracks, the kick's, the snares', the timekeepers' or the claves'.</summary>
+    internal static ImmutableArray<int> TracksOf(FigurePlayer player) => player switch
+    {
+        FigurePlayer.Ground => DrumGroups.Kick.Tracks,
+        FigurePlayer.Backbeat or FigurePlayer.Comp => DrumGroups.Snare.Tracks,
+        FigurePlayer.Time => DrumGroups.Timekeepers.Tracks,
+        FigurePlayer.Claves => [DrumGroups.GetTrackNumber(DrumDefinitions.Claves)],
+        _ => throw new ArgumentOutOfRangeException(nameof(player), player, null)
+    };
+
+    /// <summary>The role in the groove a drum player's figure is played in, which a drum of another group is drawn into to play it.</summary>
+    private static DrumRole RoleIn(FigurePlayer player) => player switch
+    {
+        FigurePlayer.Ground => DrumRole.Ground,
+        FigurePlayer.Backbeat or FigurePlayer.Claves => DrumRole.Backbeat,
+        FigurePlayer.Time => DrumRole.Time,
+        FigurePlayer.Comp => DrumRole.Colour,
+        _ => throw new ArgumentOutOfRangeException(nameof(player), player, null)
+    };
+
+    /// <summary>
+    ///     Whether a drum's figure is laid on a drum in a section (<see cref="Figure.Drums" />): one of its player's own where
+    ///     it names none, the time keeper's on the timekeepers; one it names where its player's, or where the section plays
+    ///     it in the player's role, a timbale keeping time.
+    /// </summary>
+    internal static bool LaysOn(Figure figure, int track, GeneratedSection section) =>
+        figure.Drums.IsDefault
+            ? TracksOf(figure.Player).Contains(track)
+            : figure.Drums.Any(x => DrumGroups.GetTrackNumber(x) == track)
+              && (TracksOf(figure.Player).Contains(track) || section.DrumRoles.TryGetValue(track, out var role) && role == RoleIn(figure.Player));
 
     /// <summary>The drums' players, whose rhythm a half or double time stretches or presses.</summary>
     private static readonly ImmutableHashSet<FigurePlayer> Drums = [FigurePlayer.Ground, FigurePlayer.Backbeat, FigurePlayer.Time, FigurePlayer.Claves, FigurePlayer.Comp];

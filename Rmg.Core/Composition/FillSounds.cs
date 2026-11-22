@@ -45,14 +45,16 @@ internal sealed class FillSounds
             var role = GroupRoles.Single(x => x.Key.Drums.Contains(drum)).Value;
             if (!sounds.TryGetValue(role, out var list))
                 sounds[role] = list = [];
-            var drumSounds = drum.Sounds
+            // a sound of no weight, a figure's own, never in a run or a landing
+            var played = drum.Sounds.Where(x => x.Weight > 0).ToArray();
+            var drumSounds = played
                 .Select(x => new RunSound(role, DrumGroups.GetTrackNumber(drum), drum.GetArticulationIndex(x.Code), x.Code, drum.Name))
                 .ToArray();
             list.AddRange(drumSounds);
             if (!weightedSounds.TryGetValue(role, out var weighted))
                 weightedSounds[role] = weighted = [];
             var soundWeight = drum.Sounds.Sum(x => x.Weight);
-            weighted.AddRange(drumSounds.Zip(drum.Sounds, (x, sound) =>
+            weighted.AddRange(drumSounds.Zip(played, (x, sound) =>
             {
                 var soundOdds = odds(sound.Code);
                 var weight = drum.Weight * sound.Weight / soundWeight * soundOdds;
