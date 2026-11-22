@@ -416,6 +416,8 @@ internal static class SongStages
                 song.Playing,
                 song.Form.Map,
                 song.Facets[Facet.Melody],
+                // how much later each pair plays, the song's, from a stream of the pair's own
+                [..LineDoubling.Pairs.Select((_, pair) => LineDoubling.DelayOf(pair, song.Stream(SongStream.DoublingDelay, pair), song.Facets[Facet.Melody]))],
                 // each appearance's draws by its section and how often it played before, as every stage's per appearance
                 DoublingStream(song),
                 index => song.AppearanceStream(SongStream.TwinTimbres, index),
@@ -560,6 +562,20 @@ internal static class SongStages
             if (tracks.TryGetValue(track, out var map) && sections.Any(x => x.Program != ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
                 tracks[track] = map.MergeStateTimelineMap(StateTimelineMap.Create(draft.Timeline.Duration,
                     [InstrumentsOverTime.StateOf(sections, (PitchInstrumentTrack)song.Tracks.Definitions[track], song.Form.Map, draft.Timeline.Duration, song.Genre)]));
+        // an echo on the instrument its source switches to where it plays the note echoed, as the source plays it there
+        var trackOf = song.Playing.TrackOf();
+        foreach (var echo in draft.Doublings.Where(x => LineDoubling.Echoes(x.Pair, x.Delay)))
+        {
+            var (source, target, delay) = (tracks[trackOf[echo.Source]], trackOf[echo.Target], echo.Delay.In(echo.Span.Meter));
+            var notes = source.EventTimeline.ToArray();
+            StateMap? EchoedAt(double position) =>
+                Array.FindIndex(notes, x => Math.Abs(x.Position - position) < 1e-6) is var at and >= 0 ? StateMap.Aggregate([notes[at].Value, source.GetEffectiveStateMapAt(position)]) : null;
+            tracks[target] = tracks[target].WithEvents(tracks[target].EventTimeline.MapValues((position, note) =>
+                Span.Within(position, echo.Span.Start, echo.Span.End) && note.GetStateValue(CompositionStateKinds.Doubled) == (int)echo.Source + 1
+                && EchoedAt(position - delay) is { } echoed && Realizer.PlaysSwitch(echoed)
+                    ? note.With(CompositionStateKinds.Instrument, new LayerValue<PartInstrument>(StateDepths.Note, echoed.GetStateValue(CompositionStateKinds.Instrument).Value))
+                    : note));
+        }
         return draft with { Instruments = plan, Timeline = TrackEventStateTimelineMap.Create(draft.Timeline.Duration, tracks.ToImmutable(), draft.Timeline.CommonStateTimelineMap) };
     }
 

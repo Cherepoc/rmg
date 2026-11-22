@@ -319,6 +319,7 @@ public sealed class GenreDevicesReportTest
                 : double.NaN,
             ["sections the twin leads"] = Sections(TracePoints.TwinLead, x => (bool)x!),
             ["sections the counter-melody imitates"] = sections.Length == 0 ? double.NaN : song.Trace.Count(x => x.Point == TracePoints.Imitation) / (double)sections.Length,
+            ["sections the counter-melody echoes"] = sections.Length == 0 ? double.NaN : song.Trace.Count(x => x.Point == TracePoints.LineEcho) / (double)sections.Length,
             ["changes of section run into"] = song.Song.Map!.Sections.Length > 1
                 ? song.Trace.Count(x => x.Point == TracePoints.LineFill && x.Track == song.Track(TrackRole.CounterMelody) && ((ValueTuple<double, double[]>)x.Value!).Item2.Length == LineFills.RunNotes)
                   / (double)(song.Song.Map!.Sections.Length - 1)
@@ -424,7 +425,7 @@ public sealed class GenreDevicesReportTest
         ["songs in a genre's room"] = "room", ["songs with an insertion effect"] = "insertion", ["songs with a drum solo"] = "soloists",
         ["solos trading with the drums"] = "soloists", ["solos played together, twinned or shared"] = "solos", ["drum solos whose feet keep time"] = "drumSoloFeet", ["phrase lines filled"] = "fills",
         ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut",
-        ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling",
+        ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling",
         ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
         ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
         ["appearances a part tremolo-picks"] = "articulation", ["tremolos faster than 16ths"] = "tremoloSpeed", ["appearances a part picks faster into"] = "articulation",

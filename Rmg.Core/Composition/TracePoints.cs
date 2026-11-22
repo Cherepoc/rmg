@@ -69,6 +69,9 @@ internal static class TracePoints
     /// <summary>An appearance whose counter-melody imitates a line: its place, the line's part and how many bars later (an <c>(int, TrackRole, int)</c>, <see cref="Composition.LineDoubling.ImitationChance" />).</summary>
     public const string Imitation = "Imitation";
 
+    /// <summary>An appearance whose counter-melody echoes a line on its own channel: its place, the line's part and how many beats later (an <c>(int, TrackRole, double)</c>, <see cref="Composition.LineDoubling.EchoChance" />).</summary>
+    public const string LineEcho = "Line echo";
+
     /// <summary>The part the song opens on alone, none where it opens otherwise (a <see cref="Songs.TrackRole" />?).</summary>
     public const string OpeningAlone = "Opening alone";
 

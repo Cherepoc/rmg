@@ -3528,7 +3528,7 @@
       "drumStrokes": { "china": 0 },
       "drumSounds": { "china": 0 },
       "instrument": { "melody": { "synthBrass1": [60, 70, 70], "lead2Sawtooth": 100, "lead1Square": 40, "electricPiano2": 40, "lead8BassAndLead": [20, 30, 40], "vibraphone": 15, "distortionGuitar": [0, 10, 25] }, "chords": { "electricPiano2": 100, "synthBrass1": 50, "synthStrings1": 40, "pad3Polysynth": 30, "orchestraHit": [5, 10, 20] }, "bass": { "synthBass2": 100, "slapBass2": 80, "slapBass1": 60, "synthBass1": [40, 50, 60] }, "counterMelody": { "lead1Square": 100, "synthBrass2": 50, "glockenspiel": 30 }, "riff": { "synthBrass1": 100, "lead1Square": 60, "orchestraHit": [10, 20, 30], "distortionGuitar": [0, 10, 30] }, "solo": { "lead2Sawtooth": 100, "distortionGuitar": [10, 30, 50], "synthBrass1": 40 }, "pad": { "synthStrings1": 100, "pad3Polysynth": 60, "pad2Warm": 30 } },
-      "doubling": { "octaves": [10, 15, 20], "harmony": 25, "riff": [100, 50, 0], "block": 0, "twin": 0 }
+      "doubling": { "octaves": [10, 15, 20], "harmony": 25, "riff": [100, 50, 0], "block": 0, "twin": 0, "channelEcho": [50, 60, 70] }
     }
   },
   {
@@ -3564,6 +3564,7 @@
       "strongEffect": { "none": 100, "echo": [10, 20, 30] },
       "hook": { "choruses": [80, 80, 60], "sections": [50, 50, 50], "moves": [20, 50, 100] },
       "phraseScheme": { "aaab": 100, "abab": 60, "aaaa": 40 },
+      "doubling": { "octaves": [7, 11, 15], "harmony": 25, "riff": [100, 50, 0], "block": 0, "twin": 50, "imitation": 0, "rhythm": 0, "channelEcho": [30, 40, 50] },
       "ending": { "button": 100, "ringOut": 40, "fade": [30, 40, 40] },
       "kit": { "electronic": 100, "tr808": 40 },
       "drumSetup": { "kit": 100 },

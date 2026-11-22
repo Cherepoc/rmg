@@ -698,7 +698,8 @@ public static class GenreChoices
         ("rhythm", "The rhythm part with the riff, in unison", LineDoubling.RhythmChance),
         ("block", "The melody harmonised in three voices", LineDoubling.BlockChance),
         ("twin", "Sections the riff's twin leads", LineDoubling.TwinLeadChance),
-        ("imitation", "The melody imitated a bar later", LineDoubling.ImitationChance)
+        ("imitation", "The melody imitated a bar later", LineDoubling.ImitationChance),
+        ("channelEcho", "The melody echoed on a second channel", LineDoubling.EchoChance)
     ]);
 
     /// <summary>A part switching its instrument in a section (<see cref="InstrumentsOverTime" />).</summary>

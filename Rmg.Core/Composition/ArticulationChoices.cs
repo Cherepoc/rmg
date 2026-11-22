@@ -195,14 +195,20 @@ internal static partial class Articulations
         }
 
         // and a note doubling another part's line as its source plays it there, a note's own choice over its part's: a twin as
-        // its riff, a harmony as the melody, the bass with the riff, each as its instrument can (Apply); but its source's build
-        // only where its own instrument plays one, the source's choice without it elsewhere
+        // its riff, a harmony as the melody, the bass with the riff, each as its instrument can (Apply), and a later copy, an
+        // imitation's or an echo's, as its source played the note it copies; but its source's build only where its own
+        // instrument plays one, the source's choice without it elsewhere
+        var trackOf = song.Playing.TrackOf();
+        double DelayAt(int track, double position) => draft.Doublings
+            .Where(x => x.Delay.IsLater && trackOf.TryGetValue(x.Target, out var target) && target == track && Span.Within(position, x.Span.Start, x.Span.End))
+            .Select(x => x.Delay.In(x.Span.Meter)).FirstOrDefault();
         foreach (var (track, map) in tracks.ToArray())
             if (map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0))
                 tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
                     note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && choices.TryGetValue((TrackRole)(source - 1), out var of)
+                        && position - DelayAt(track, position) is var played
                         ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note,
-                            of.At(position) is { BuildFrom: > 0 } && song.Form.Map.PlayingAt(position) is { Index: var index } && !PlaysBuild(track, index, position) ? of.Plain(position) : of.At(position)))
+                            of.At(played) is { BuildFrom: > 0 } && song.Form.Map.PlayingAt(position) is { Index: var index } && !PlaysBuild(track, index, position) ? of.Plain(played) : of.At(played)))
                         : note));
 
         return draft with

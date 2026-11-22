@@ -42,6 +42,8 @@ internal static class Realizer
         // where the chords change, which a note that plays the chord ends by
         var changes = commonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToImmutableArray();
         var tracks = ImmutableSortedDictionary.CreateBuilder<int, EventTimeline<RealizedNote>>();
+        // the parts a note may sound as (CompositionStateKinds.SoundsAs), by their roles
+        var parts = trackDefinitions.Values.OfType<PitchInstrumentTrack>().GroupBy(x => x.Role).ToDictionary(x => x.Key, x => x.First());
         foreach (var (trackNumber, track) in trackDefinitions)
         {
             var trackEventStateTimelineMap = song.TrackTimelineMap.GetValueOrDefault(trackNumber);
@@ -50,7 +52,7 @@ internal static class Realizer
 
             tracks[trackNumber] = track switch
             {
-                PitchInstrumentTrack pitchInstrumentTrack => RealizeStruck(pitchInstrumentTrack, trackEventStateTimelineMap, commonStateTimelineMap, changes, placeOf),
+                PitchInstrumentTrack pitchInstrumentTrack => RealizeStruck(pitchInstrumentTrack, parts, trackEventStateTimelineMap, commonStateTimelineMap, changes, placeOf),
                 PercussionInstrumentTrack percussionInstrumentTrack => RealizePercussionTrack(percussionInstrumentTrack, GetNoteStates(trackEventStateTimelineMap, track, commonStateTimelineMap)),
                 _ => throw new ArgumentException($"Track {trackNumber} is of no kind that plays.", nameof(trackDefinitions))
             };
@@ -100,6 +102,15 @@ internal static class Realizer
         // range keeps below its top note
         return (Math.Min(from, top - OctaveNoteCount + 1), top);
     }
+
+    /// <summary>
+    ///     Whether a note plays on an instrument its part switches to there (<see cref="CompositionStateKinds.Instrument" />):
+    ///     its own, as a copy in another's register is, or its section's, but where the note keeps a program of its own, as a
+    ///     section's form gives it, or plays a solo, on the part's.
+    /// </summary>
+    internal static bool PlaysSwitch(StateMap state) =>
+        state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true } playing
+        && (playing.Depth == StateDepths.Note || state.GetStateValue(CompositionStateKinds.Program) == 0) && state.GetStateValue(CompositionStateKinds.LineSolo) == 0;
 
     /// <summary>
     ///     The chord a note plays over, and its notes, in scale steps above its root, and as pitch classes; a note
@@ -157,8 +168,10 @@ internal static class Realizer
     ///     until no note sounds across a change, as a struck note may sound across the next. A note struck again plays the
     ///     accent its own rhythm gives the change's place (<see cref="BeatAccent.RestrikeAt(StateMap, Meter, double)" />).
     /// </summary>
+    /// <param name="parts">The song's pitched parts, by their roles, which a note sounding as one is placed as.</param>
     private static EventTimeline<RealizedNote> RealizeStruck(
         PitchInstrumentTrack track,
+        IReadOnlyDictionary<TrackRole, PitchInstrumentTrack> parts,
         EventStateTimelineMap<StateMap> raw,
         StateTimelineMap commonStateTimelineMap,
         ImmutableArray<double> changes,
@@ -169,7 +182,7 @@ internal static class Realizer
         var merged = Merged(raw, track, commonStateTimelineMap);
         while (true)
         {
-            var realized = RealizePitchTrack(track, NoteStates(merged.WithEvents(raw.EventTimeline)), changes, placeOf, out var crossings);
+            var realized = RealizePitchTrack(track, parts, NoteStates(merged.WithEvents(raw.EventTimeline)), changes, placeOf, out var crossings);
             if (crossings.Count == 0 || !(track.Role.PlaysChords() || track.Role == TrackRole.Bass))
                 return realized;
 
@@ -234,6 +247,7 @@ internal static class Realizer
     /// </param>
     private static EventTimeline<RealizedNote> RealizePitchTrack(
         PitchInstrumentTrack track,
+        IReadOnlyDictionary<TrackRole, PitchInstrumentTrack> parts,
         EventTimeline<StateMap> eventStateTimelineMap,
         ImmutableArray<double> changes,
         Func<double, Place> placeOf,
@@ -249,12 +263,16 @@ internal static class Realizer
         {
             var playing = state.GetStateValue(CompositionStateKinds.Instrument);
             // a note's own, a guitar doubling another's line in its register, whatever instrument its section's form gives it
-            var switched = playing.IsSet && (playing.Depth == StateDepths.Note || state.GetStateValue(CompositionStateKinds.Program) == 0) && state.GetStateValue(CompositionStateKinds.LineSolo) == 0;
+            var switched = PlaysSwitch(state);
+            // a copy in another part's sound on that part's instrument, an echo, placed as that part places its note there:
+            // in its range, moved by its octaves on the instrument, tuned as it tunes it
+            var part = switched && playing.Depth == StateDepths.Note && state.GetStateValue(CompositionStateKinds.SoundsAs) is var soundsAs and > 0 && parts.TryGetValue((TrackRole)(soundsAs - 1), out var other) ? other : null;
+            var own = part ?? track;
             var (min, max, program) = switched
                 ? (playing.Value.MinOctave, playing.Value.MaxOctave, playing.Value.Program)
                 : (track.MinOctaveOffset, track.MaxOctaveOffset, track.InstrumentCode);
             // the part's own instrument's family tuned as it tunes it, another as it is
-            var tuning = Registers.TuningOn(track, program);
+            var tuning = Registers.TuningOn(own, program);
             // a chord voiced in its octaves above the instrument's lowest note as tuned, an octave's width at least, led on
             // through a change of instrument in them, a line placed in its range within the instrument's
             var (absoluteMinOctave, octaveCount) = (min + ZeroOctaveOffset, max - min + 1);
@@ -268,8 +286,8 @@ internal static class Realizer
             var line = RangeOf(min, max, program, tuning);
             // and a raised line's no higher than its instrument's top and as far past it as a solo reaches
             var ceiling = InstrumentRanges.Of(program).High + tuning + Soloist.TopExtension;
-            return switched && playing.Depth != StateDepths.Note
-                ? (line, leader, home, OctaveNoteCount * (min - track.MinOctaveOffset), ceiling)
+            return part is not null || switched && playing.Depth != StateDepths.Note
+                ? (line, leader, part is null ? home : GetRange(part), OctaveNoteCount * (min - own.MinOctaveOffset), ceiling)
                 : (line, leader, line, 0, ceiling);
         }
         var items = eventStateTimelineMap.WithDurations().ToArray();
