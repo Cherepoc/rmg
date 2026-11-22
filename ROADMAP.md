@@ -41,7 +41,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026) is its first ten. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -248,7 +248,8 @@ ear for their fast arpeggios on it rather than the saw itself. The twenty-fourth
 other parts, each an instrument alone against its pool without it: the saw on the riff (`chiptune-saw-riff`, 0.21) and
 on the solo (`chiptune-saw-solo`, 0.30), each against the square, Synth Bass 1 on the bass (`chiptune-synth-bass`,
 0.27) and the calliope on the melody (`chiptune-calliope`, 0.37); the saw on the counter-melody measured too faint to
-ask (0.14).
+ask (0.14). Answered by 22 November 2026, each kept as it is: the saw on the riff 5 to none (one the same), on the
+solo 6 to none, Synth Bass 1 6 to none and the calliope 6 to none.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
