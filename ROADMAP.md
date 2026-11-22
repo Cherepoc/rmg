@@ -922,11 +922,10 @@ Dub's want longer for listening to say, its question dub-riddim held likewise; t
 question latin-cascara held likewise; the cáscara reaches a timbale in few Latin songs, since a percussion kit's ground
 lead falls back to a drum whose main role is Ground, the timbale, and moving that is a change of its own; the eighth,
 the modal shuttle (#275), built the same day (dc2c0b41), a named progression's roots kept from a borrowed mode with it,
-its question celtic-modal-shuttle held likewise:
+its question celtic-modal-shuttle held likewise; the ninth, the build's stutter over the build (#287), built the same
+day (b56dec3e), on the snare roll's grid as it is, 8ths to 32nds over its three bars, its question trance-build-stutter
+held likewise:
 
-- **The build's stutter over the build** (#287): the tremolo build (`articulation.tremoloBuild`) laid over a drop's
-  build bars on the snare roll's halving grid, quarters to 32nds, where the build's band plays, rather than the last
-  bar alone, which a silent drop rests: Trance, Psytrance, House, Techno, Drum and bass.
 - **The deceptive cadence** (#302): a phrase's V moving to vi (bVI in minor) where the progression cadences home, the
   phrase then extended or played again to its cadence, a chance of the cadence's beside `cadenceRaise`: Chamber,
   Orchestral, Cinematic piano, Symphonic, Power ballad, Pop, Soul.
