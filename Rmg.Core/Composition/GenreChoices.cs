@@ -657,8 +657,9 @@ public static class GenreChoices
     public static GenreChoice SoloShare { get; } = Pool("soloShare", "A shared solo",
         Composition.Solos.Modes.Select(x => (Name(x.Mode.ToString()), x.Mode == SoloMode.Trading ? "Trading phrases" : "Together", x.Weight)));
 
-    /// <summary>A section's drums and bass in a cycle across the bar (<see cref="Composition.Polymeter" />).</summary>
-    public static GenreChoice Polymeter { get; } = Chances("polymeter", "Polymeter", [("sections", "Sections in a polymeter", Composition.Polymeter.Chance)]);
+    /// <summary>A section's drums and bass in a cycle across the bar, drifting against it or closing on it (<see cref="Composition.Polymeter" />).</summary>
+    public static GenreChoice Polymeter { get; } = Chances("polymeter", "Polymeter",
+        [("sections", "Sections in a polymeter", Composition.Polymeter.Chance), ("closes", "Cycles closing on the bar", Composition.Polymeter.CloseChance)]);
 
     /// <summary>The chance a line runs into a section, an octave of the scale in 16ths, the counter-melody's (<see cref="LineFills.RunChance" />).</summary>
     public static GenreChoice LineRun { get; } = Chances("lineRun", "Runs into a section", [("counterMelody", "The counter-melody's", LineFills.RunChance)]);

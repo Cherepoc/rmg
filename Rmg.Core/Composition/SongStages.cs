@@ -318,6 +318,7 @@ internal static class SongStages
         var stopped = song.Form.Map.Sections.Where(s => song.StopTime.Any(p => p.Start < s.End - 1e-9 && p.End > s.Start + 1e-9)).Select(s => s.SectionId).ToHashSet();
         var drawn = Composition.Polymeter.Generate(
             id => song.Stream(SongStream.Polymeter, id),
+            id => song.Stream(SongStream.Polymeter, id, Composition.Polymeter.ClosingPlace),
             id => song.SectionOf(id).Facets[Facet.Feel],
             song.SectionMeters,
             [..song.SectionIds],

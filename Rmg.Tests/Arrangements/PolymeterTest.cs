@@ -38,56 +38,108 @@ public sealed class PolymeterTest
     {
         var (checkedSections, composite, frames) = (0, 0, 0);
         foreach (var song in TestCorpus.Stream(256).Where(x => !x.PolymeterPlans.IsEmpty))
-        {
-            var plans = song.PolymeterPlans;
-            foreach (var span in song.Map.Sections)
+            foreach (var (span, plan) in RiffCycles(song))
             {
-                if (!plans.TryGetValue(span.SectionId, out var plan) || !plan.Parts.Contains(TrackRole.Riff) || song.IsSolo(span))
-                    continue;
-
                 // a cycle that drifts against the bar, neither dividing it nor a whole number of them
                 var bar = span.Meter.Groups.Sum();
                 await Assert.That(bar % plan.Sixteenths != 0 && plan.Sixteenths % bar != 0).IsTrue().Because($"seed {song.Seed}, {string.Join("+", plan.Cells)} in {bar}");
-                var frame = (plan.Patterns == Polymeter.Plan.Section ? span.Duration : span.Meter.PatternDuration * plan.Patterns);
-                for (var start = span.Start; start < span.End - 1e-9; start += frame)
-                {
-                    var length = Math.Min(frame, span.End - start);
-                    // a riff resting through the song has none
-                    var onsets = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff), EventTimeline.Create<RealizedNote>(0)).Select(x => Math.Round(x.Position - start, 6)).Where(x => x >= -1e-6 && x < length - 1e-6).ToArray();
-                    // the cells in turn from the frame's start, and the motif as the longest plays it whole where it first does
-                    var cells = new List<(double At, double Length)>();
-                    for (var (cell, at) = (0, 0.0); at < length - 1e-9; at += cells[^1].Length)
-                        cells.Add((at, plan.CellAt(cell++) * 0.25));
-                    var longest = cells.FirstOrDefault(x => x.Length.Equals(plan.Longest * 0.25) && x.At + x.Length <= length + 1e-9);
-                    // where the longest fits in no whole cell, the first's motif cut to the frame, as the generator takes it,
-                    // where the first is the longest; no motif to check otherwise
-                    if (longest == default)
-                    {
-                        if (cells[0].Length < plan.Longest * 0.25)
-                            continue;
-                        longest = (0, Math.Min(cells[0].Length, length));
-                    }
-
-                    var motif = onsets.Where(x => x >= longest.At - 1e-6 && x < longest.At + longest.Length - 1e-6).Select(x => Math.Round(x - longest.At, 6)).ToHashSet();
-                    // a part silent there, coming in later in the frame, its first note on every cell's start
-                    if (motif.Count == 0)
-                        motif = [0];
-                    // every cell's notes the motif's, cut to its length
-                    foreach (var (at, cellLength) in cells)
-                        await Assert.That(onsets.Where(x => x >= at - 1e-6 && x < at + cellLength - 1e-6).All(x => motif.Contains(Math.Round(x - at, 6))))
-                            .IsTrue().Because($"seed {song.Seed} at {start + at}");
-                    frames++;
-                }
-
+                frames += await AssertPlaysItsCycle(song, span, plan);
                 checkedSections++;
                 if (plan.Cells.Length > 1)
                     composite++;
+            }
+
+        await Assert.That(checkedSections).IsGreaterThan(3);
+        await Assert.That(frames).IsGreaterThan(3);
+        await Assert.That(composite).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A genre's cycle closing on the bar fills the fewest bars dividing its pattern's that hold its cell twice, the cell
+    ///     played as often as they hold and the rest a closing cell of a dotted 8th or more, its snare keeping its own beats,
+    ///     and its riff plays it cell by cell as a drifting one's does.
+    /// </summary>
+    [Test]
+    public async Task AGenresCycleClosingOnTheBar_FillsWholeBars_ItsCellAgainAndTheRestClosing_PlayedCellByCell()
+    {
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Polymeter, "sections", "closes"))));
+        var (checkedSections, frames) = (0, 0);
+        Console.WriteLine(string.Join(", ", songs.SelectMany(song => song.Map.Sections.Where(x => song.PolymeterPlans.ContainsKey(x.SectionId)).DistinctBy(x => x.SectionId)
+                .Select(x => $"{string.Join("+", song.PolymeterPlans[x.SectionId].Cells)} in {x.Meter.Groups.Sum()}"))
+            .GroupBy(x => x).OrderByDescending(x => x.Count()).Take(16).Select(x => $"{x.Key} {x.Count()}")));
+        foreach (var song in songs)
+        {
+            foreach (var span in song.Map.Sections.Where(x => song.PolymeterPlans.ContainsKey(x.SectionId)))
+            {
+                var plan = song.PolymeterPlans[span.SectionId];
+                var bar = span.Meter.Groups.Sum();
+                var because = $"seed {song.Seed}, {string.Join("+", plan.Cells)} in {bar}";
+                // a cell its pattern's bars hold nowhere twice, 23 in four bars of 3/4, drifting as drawn
+                if (Polymeter.Closing(plan.Cells[0], bar, span.Meter.PatternBarCount) is null)
+                {
+                    await Assert.That(plan.Sixteenths % bar).IsNotEqualTo(0).Because(because);
+                    continue;
+                }
+
+                await Assert.That(plan.Sixteenths % bar).IsEqualTo(0).Because(because);
+                await Assert.That(plan.Cells.Length).IsGreaterThan(2).Because(because);
+                await Assert.That(plan.Cells[..^1].All(x => x == plan.Cells[0]) && plan.Cells[^1] >= 3 && plan.Cells[^1] < plan.Cells[0] + 3 && !plan.Grows && !plan.Snare).IsTrue().Because(because);
+                // every frame holding it whole, its pattern's bars a whole number of the cycle's
+                await Assert.That(span.Meter.PatternBarCount % (plan.Sixteenths / bar)).IsEqualTo(0).Because(because);
+            }
+
+            foreach (var (span, plan) in RiffCycles(song))
+            {
+                frames += await AssertPlaysItsCycle(song, span, plan);
+                checkedSections++;
             }
         }
 
         await Assert.That(checkedSections).IsGreaterThan(3);
         await Assert.That(frames).IsGreaterThan(3);
-        await Assert.That(composite).IsGreaterThan(0);
+    }
+
+    /// <summary>The sections whose riff plays a cycle, with it, but a solo's.</summary>
+    private static IEnumerable<(SectionSpan Span, Polymeter.Plan Plan)> RiffCycles(CorpusSong song) =>
+        song.Map.Sections.Where(x => song.PolymeterPlans.TryGetValue(x.SectionId, out var plan) && plan.Parts.Contains(TrackRole.Riff) && !song.IsSolo(x))
+            .Select(x => (x, song.PolymeterPlans[x.SectionId]));
+
+    /// <summary>Asserts the riff plays its section's cycle cell by cell from every frame's start, each cell its first's motif cut; the frames checked.</summary>
+    private static async Task<int> AssertPlaysItsCycle(CorpusSong song, SectionSpan span, Polymeter.Plan plan)
+    {
+        var frames = 0;
+        var frame = (plan.Patterns == Polymeter.Plan.Section ? span.Duration : span.Meter.PatternDuration * plan.Patterns);
+        for (var start = span.Start; start < span.End - 1e-9; start += frame)
+        {
+            var length = Math.Min(frame, span.End - start);
+            // a riff resting through the song has none
+            var onsets = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff), EventTimeline.Create<RealizedNote>(0)).Select(x => Math.Round(x.Position - start, 6)).Where(x => x >= -1e-6 && x < length - 1e-6).ToArray();
+            // the cells in turn from the frame's start, and the motif as the longest plays it whole where it first does
+            var cells = new List<(double At, double Length)>();
+            for (var (cell, at) = (0, 0.0); at < length - 1e-9; at += cells[^1].Length)
+                cells.Add((at, plan.CellAt(cell++) * 0.25));
+            var longest = cells.FirstOrDefault(x => x.Length.Equals(plan.Longest * 0.25) && x.At + x.Length <= length + 1e-9);
+            // where the longest fits in no whole cell, the first's motif cut to the frame, as the generator takes it,
+            // where the first is the longest; no motif to check otherwise
+            if (longest == default)
+            {
+                if (cells[0].Length < plan.Longest * 0.25)
+                    continue;
+                longest = (0, Math.Min(cells[0].Length, length));
+            }
+
+            var motif = onsets.Where(x => x >= longest.At - 1e-6 && x < longest.At + longest.Length - 1e-6).Select(x => Math.Round(x - longest.At, 6)).ToHashSet();
+            // a part silent there, coming in later in the frame, its first note on every cell's start
+            if (motif.Count == 0)
+                motif = [0];
+            // every cell's notes the motif's, cut to its length
+            foreach (var (at, cellLength) in cells)
+                await Assert.That(onsets.Where(x => x >= at - 1e-6 && x < at + cellLength - 1e-6).All(x => motif.Contains(Math.Round(x - at, 6))))
+                    .IsTrue().Because($"seed {song.Seed} at {start + at}");
+            frames++;
+        }
+
+        return frames;
     }
 
     [Test]
@@ -220,7 +272,8 @@ public sealed class PolymeterTest
         {
             var plans = song.PolymeterPlans;
             return song.Trace.Where(x => x.Point == TracePoints.SectionUnconventionality).DistinctBy(x => x.Section)
-                .Select(x => (Band: Math.Clamp((int)(((Unconventionality)x.Value!)[Facet.Feel] * 5), 0, 4), Plan: plans.GetValueOrDefault(x.Section)))
+                .Select(x => (Band: Math.Clamp((int)(((Unconventionality)x.Value!)[Facet.Feel] * 5), 0, 4), Plan: plans.GetValueOrDefault(x.Section),
+                    Bar: song.Map.Sections.First(s => s.SectionId == x.Section).Meter.Groups.Sum()))
                 .ToArray();
         }).SelectMany(x => x).ToArray();
 
@@ -231,7 +284,7 @@ public sealed class PolymeterTest
                           $"parts {string.Join(", ", plans.GroupBy(x => string.Join("+", x.Parts) + (x.Kick ? "+kick" : "")).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}");
         Console.WriteLine($"  the chords with them {plans.Count(x => x.Parts.Contains(TrackRole.Chords)) / (double)plans.Length:P0}, of cells of 6 or more {plans.Count(x => x.Cells.Average() >= 6 && x.Parts.Contains(TrackRole.Chords)) / (double)Math.Max(1, plans.Count(x => x.Cells.Average() >= 6)):P0}, shorter {plans.Count(x => x.Cells.Average() < 6 && x.Parts.Contains(TrackRole.Chords)) / (double)Math.Max(1, plans.Count(x => x.Cells.Average() < 6)):P0}");
         Console.WriteLine($"  {plans.Length} polymeters: the bass with the riff {plans.Count(x => x.Parts.Contains(TrackRole.Riff) && x.Parts.Contains(TrackRole.Bass)) / (double)Math.Max(1, plans.Count(x => x.Parts.Contains(TrackRole.Riff))):P0}, the snare {plans.Count(x => x.Snare) / (double)plans.Length:P0}, the kick with them {plans.Count(x => x.Kick) / (double)plans.Length:P0}, frames {string.Join(", ", plans.Where(x => x.Patterns != Polymeter.Plan.Section).GroupBy(x => x.Patterns).OrderBy(x => x.Key).Select(x => $"{x.Key} patterns {x.Count() / (double)plans.Length:P0}"))}, " +
-                          $"running on {plans.Count(x => x.Patterns == Polymeter.Plan.Section) / (double)plans.Length:P0}, growing {plans.Count(x => x.Grows) / (double)plans.Length:P0}, composite {plans.Count(x => x.Cells.Length > 1) / (double)plans.Length:P0}: {string.Join(", ", plans.Where(x => x.Cells.Length > 1).Select(x => string.Join("+", x.Cells)).GroupBy(x => x).OrderByDescending(x => x.Count()).Take(12).Select(x => $"{x.Key} {x.Count()}"))}");
+                          $"running on {plans.Count(x => x.Patterns == Polymeter.Plan.Section) / (double)plans.Length:P0}, growing {plans.Count(x => x.Grows) / (double)plans.Length:P0}, composite {plans.Count(x => x.Cells.Length > 1) / (double)plans.Length:P0}, closing on the bar {sections.Count(x => x.Plan is { } p && p.Sixteenths % x.Bar == 0) / (double)plans.Length:P0}: {string.Join(", ", plans.Where(x => x.Cells.Length > 1).Select(x => string.Join("+", x.Cells)).GroupBy(x => x).OrderByDescending(x => x.Count()).Take(12).Select(x => $"{x.Key} {x.Count()}"))}");
         await Task.CompletedTask;
     }
 

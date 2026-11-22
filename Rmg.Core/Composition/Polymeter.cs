@@ -6,10 +6,11 @@ using Rmg.Core.Songs;
 namespace Rmg.Core.Composition;
 
 /// <summary>
-///     A section's polymeter: a cycle of a length of its own, in 16ths, that divides no bar, played again and again across
+///     A section's polymeter: a cycle of a length of its own, in 16ths, of cells that divide no bar, played again and again across
 ///     the bar lines, as a guitar and a kick run against the hi-hat and the snare, and meeting the bar
 ///     again where a frame of one to eight patterns, or the whole section where it runs on, starts it afresh. A cycle is a cell, or a cell
-///     played again and then a closing one of another length, as 7, 7 and 9 make 23; each cell plays the same motif, cut
+///     played again and then a closing one of another length, as 7, 7 and 9 make 23, or, a genre's, one closing on the
+///     bar, 5, 5 and 6 a bar of 4/4 (<see cref="CloseChance" />); each cell plays the same motif, cut
 ///     to its length. The riff plays it, or the bass where the song has no riff, the bass with the riff now and then, and
 ///     the kick with them, the oftener the wilder, and the snare on its cells' starts against the hi-hat's pulse; each
 ///     part repeats its own first notes of the cycle's start, or its first note after it on every cell's start where it
@@ -94,6 +95,20 @@ internal static class Polymeter
     /// <summary>How many times a cycle with a closing cell plays its first before it.</summary>
     public static ImmutableArray<int> Repeats { get; } = [1, 2, 3];
 
+    /// <summary>
+    ///     The chance a cycle closes on the bar rather than drifting: its cell played as often as the fewest whole bars hold
+    ///     and a closing cell the rest of them, 3+3+3+3+4, 5+5+6 or 7+7+7+7+4, the riff's odd groups over a backbeat
+    ///     that keeps its bars, its snare on them, as a piano trio's folk ostinato plays; a genre's alone, the songs' cycles
+    ///     drifting. Drawn from a stream of its own (<see cref="ClosingPlace" />).
+    /// </summary>
+    public static ByConvention CloseChance { get; } = new(0, 0, 0);
+
+    /// <summary>The shortest a closing cell is, in 16ths, a dotted 8th's, a remainder shorter than it closing with the cell before.</summary>
+    private const int ShortestClosing = 3;
+
+    /// <summary>Where a section's sequence of whether its cycle closes is keyed within the polymeter's stream.</summary>
+    public const long ClosingPlace = 1;
+
     private const double Sixteenth = 0.25;
 
     /// <summary>
@@ -120,12 +135,14 @@ internal static class Polymeter
     /// <summary>Every section's polymeter, by its id, each drawing from a sequence of its own; none for one it does not play.</summary>
     /// <param name="sections">A section's draws, by its id.</param>
     /// <param name="feel">A section's feel facet, by its id.</param>
-    /// <param name="meters">A section's meter, by its id, whose bar the cycle's length must not divide.</param>
+    /// <param name="closings">A section's sequence of whether its cycle closes on the bar, by its id (<see cref="CloseChance" />).</param>
+    /// <param name="meters">A section's meter, by its id, whose bar a drifting cycle's length must not divide and a closing one's fills.</param>
     /// <param name="absent">The parts the song leaves out.</param>
     /// <param name="genre">The genre whose chance of a polymeter a section draws (<see cref="GenreChoices.Polymeter" />).</param>
     /// <param name="pinned">The parts the song pins to their figures, which play them every bar and join no cycle.</param>
     public static ImmutableDictionary<int, Plan> Generate(
         Func<int, IGenerationContext> sections,
+        Func<int, IGenerationContext> closings,
         Func<int, double> feel,
         IReadOnlyDictionary<int, Meter> meters,
         IEnumerable<int> sectionIds,
@@ -165,7 +182,15 @@ internal static class Polymeter
             var closing = weighed.Where(x => x.Sixteenths != length && Drifts(length * repeats + x.Sixteenths, bar) && x.Weight.At(unconventionality) > 0).ToArray();
             var tail = closing.Length > 0 ? context.Pick(ByConvention.Weigh(closing, unconventionality)) : 0;
             ImmutableArray<int> cells = tails && tail > 0 ? [..Enumerable.Repeat(length, repeats), tail] : [length];
-            var snare = context.TestProbability(SnareChance.At(unconventionality)) && kick;
+            // a cycle closing on the bar in place of the one drawn, where its pattern's bars hold it whole, the rest drawn all the same
+            var closed = closings(id).TestProbability(CloseChance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "closes")))
+                ? Closing(length, bar, meters[id].PatternBarCount)
+                : null;
+            if (closed is { } close)
+                cells = close;
+            var closes = closed is not null;
+            // the snare, but where the cycle closes, under which the backbeat keeps its bars
+            var snare = context.TestProbability(SnareChance.At(unconventionality)) && kick && !closes;
             var chords = context.TestProbability(Tilt.Of(ChordCellOdds, (cells.Average() - 6) / 6).Chance(ChordsChance.At(unconventionality), 1)) && !absent.Contains(TrackRole.Chords);
             if (chords)
                 parts = [..parts, TrackRole.Chords];
@@ -181,6 +206,21 @@ internal static class Polymeter
         }
 
         return plans.ToImmutable();
+    }
+
+    /// <summary>
+    ///     A cycle of a cell closing on the bar: the fewest bars dividing its pattern's that hold the cell twice and a closing
+    ///     cell, so that every frame plays it whole, the cell as often as they hold leaving the closing one no shorter than
+    ///     <see cref="ShortestClosing" />, and that one the rest; none where the pattern holds it nowhere.
+    /// </summary>
+    internal static ImmutableArray<int>? Closing(int cell, int bar, int patternBars)
+    {
+        var bars = Enumerable.Range(1, patternBars).FirstOrDefault(x => patternBars % x == 0 && x * bar >= 2 * cell + ShortestClosing);
+        if (bars == 0)
+            return null;
+        var span = bars * bar;
+        var repeats = (span - ShortestClosing) / cell;
+        return [..Enumerable.Repeat(cell, repeats), span - repeats * cell];
     }
 
     /// <summary>Whether a cycle drifts against the bar: neither a whole number of bars nor dividing one.</summary>

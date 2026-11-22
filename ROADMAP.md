@@ -31,9 +31,11 @@ is removed once it is built, its leftovers kept under *Open work*.
    preset, asked for by the owner, its devices the existing ones and its gaps measured (*A tremolo through the song*, the
    accelerating tremolo into a lift first among them); then the guitars' plan (*Guitars as players play them*), the
    rest of Jazz's cycle (*From the review of 22 October*). The review's record was closed on 27 October.
-5. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
+5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): the melody doubled in unison, 13/8 and a
+   line scale of both sevenths, then the preset, in that order; the cycle closing on the bar built.
+6. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
    with its reason; no new presets but those the owner asks for.
-6. **Parked** (P4): kept for their reasons, not planned.
+7. **Parked** (P4): kept for their reasons, not planned.
 
 ## Listening
 
@@ -460,6 +462,41 @@ plain or wild the songs are.
 ## Open work
 
 Each item with its plan, and what it waits for.
+
+### Jazz metal (the owner's ask of 22 November 2026)
+
+A preset after Tigran Hamasyan's trio, named for the style and no country (`jazzMetal`): a piano's left hand in octaves
+and the bass in unison on a riff of odd groups over a plain 4/4 or 2/4 backbeat, until they meet again or the backbeat
+cuts them short to keep its four or eight bars; static minor modes over a pedal or a drone, clusters and quartal
+chords, almost no ii–V; ornamented folk-like melodies off the downbeat, doubled by a wordless voice; a quiet piano
+alone, rubato, building to a crushing riff, through-composed, ending abruptly; fast 5/8 and 7/8 on a backbeat, 13/8, a
+waltz now and then. Sources: Schumann, "Asymmetrical Meter, Ostinati, and Cycles in the Music of Tigran Hamasyan",
+*Music Theory Online* 27.2 (2021), and the trio's own notes on *Mockroot* (Nonesuch); harmony, ornaments and drums
+thinly sourced, their weights judgment to be asked. Already there: the cycle drifting and cut where its frame starts
+afresh (`Polymeter.Frames`, a 6 played twice and a closing 7, "A Crane Came From Van"'s 19), the bass and the kick on
+it, the piano on several parts (Cinematic piano), vamps, pedals and drones, clusters and quartal shapes, the dark
+scales, 5/8 to 12/8, rubato openings, a part opening alone, the texture building, a form of its own. In order, each
+leaving the corpus as it is with its effect off and measured on the same songs with it on and off. Built on 23 November
+2026: a cycle closing on the bar (`polymeter.closes`, `Polymeter.CloseChance`, a genre's alone, drawn from a stream of
+its own), its cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell of a dotted 8th
+or more the rest, 3+3+3+3+4, 6+6+4, 5+5+6 and 7+7+7+7+4 the commonest in 4/4, its snare on its own beats, a cell no
+pattern holds twice drifting as drawn; to be asked against the drifting one once the preset plays it. Left:
+
+1. **The melody doubled in unison** by another part, a voice on the piano's line (*Plain doubling*, under *Instruments
+   and expression*): a doubling's option at the unison, the songs' never, the doubled notes playing as their source.
+2. **13/8**, its groups 2+2+3+3+3 eighths, a genre's alone as 9/8 is (`Meter.Options`).
+3. **A line scale of both sevenths,** natural minor with the major seventh, a mode holding both as Hamasyan describes
+   it, a genre's alone as the pentatonic union is (`LineScales`).
+4. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
+   the counter-melody, a choir's pad, now and then a dulcimer or a koto for a prepared piano's kanun and santur; 4/4
+   heavy for the cycles to run against, the odd meters beside it; a polymeter in half the sections and more, cells of
+   5, 7, 3 and 11, closing on the bar more often than drifting; minor modes; contrast high; the guitars' choices off (chugs, tuning, louder
+   forms' guitars, bends). Measured in `GenreIdiomsReportTest`, its listening questions written with it.
+
+Later, should listening ask (P3): a cycle shrinking in a later appearance, 5 to 4 and 3 to 2, the climax's, as
+`Polymeter.GrowChance` grows one; a section's last bar lengthened, seven bars of 5/8 and one of 7/8, as
+`sectionChanges.shortBar` cuts one. Not built: modes of conjunct tetrachords not repeating at the octave, against the
+scales' seven notes; quarter tones and a prepared piano, beyond General MIDI; konnakol, unsourced.
 
 ### Solo lines as patterns (the owner's ask of 5 November 2026)
 
@@ -1484,7 +1521,8 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
   pool, the swell low, a pad's strings swelling still (`PadSwellChance`), each pool's other effects named whole.
 - **The playing following the articulation** (P3; palm-muted chugs done): octaves popped in slap, short notes muted,
   without which an articulation is only another sound.
-- **Plain doubling,** a part doubling another in unison, now that the parts play by their pocket (`Pocket`).
+- **Plain doubling,** a part doubling another in unison, now that the parts play by their pocket (`Pocket`); Jazz
+  metal's second step (*Jazz metal*).
 - **A chord's notes within its instrument's range** (P3): a line's range is cut to its instrument's (`Realizer.RangeOf`,
   27 October 2026), a chord's still voiced in whole octaves (`FitChordIntoRange`), 1% of the chords' notes outside
   their instrument's range (`RegisterReportTest`), a guitar's below its low E; the voicing's octaves cut the same way.

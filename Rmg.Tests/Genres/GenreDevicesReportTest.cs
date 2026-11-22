@@ -348,6 +348,9 @@ public sealed class GenreDevicesReportTest
             ["sections keeping time on a tom"] = kits.Length > 0 ? kits.Average(x => x.Leads.GetValueOrDefault(DrumRole.Time) == DrumDefinitions.Tom ? 1.0 : 0) : double.NaN,
             ["snare notes flammed or dragged"] = snareNotes.Length > 0 ? snareNotes.Average(x => x.Value.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty ? 0 : 1.0) : double.NaN,
             ["hat rolls' strokes a beat"] = hatRolls.Length > 0 ? hatRolls.Average(x => x.Rate) : double.NaN,
+            ["polymeters closing on the bar"] = polymeters.Count > 0
+                ? song.Song.Map!.Sections.Where(x => polymeters.Contains(x.SectionId)).DistinctBy(x => x.SectionId).Average(x => ((Polymeter.Plan)polymeters[x.SectionId]!).Sixteenths % x.Meter.Groups.Sum() == 0 ? 1.0 : 0)
+                : double.NaN,
             ["polymeters' cells in 16ths"] = polymeters.Count > 0 ? polymeters.Values.Cast<Polymeter.Plan>().SelectMany(x => x.Cells).Average() : double.NaN,
             ["sections in a tuplet or a grouping"] = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace)
                 .Select(x => (int)x.Value! != Feels.Straight ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
@@ -433,7 +436,7 @@ public sealed class GenreDevicesReportTest
         ["songs ending on a cadenza"] = "ending", ["intros of entries over bars of their own"] = "introWindow", ["appearances whose bass walks"] = "figure",
         ["sections on a named progression"] = "progression", ["songs breathing"] = "rubato", ["songs whose energy follows the mood"] = "moodEnergy",
         ["fills keeping their feet"] = "fillFeet", ["sections keeping time on a tom"] = "kit", ["snare notes flammed or dragged"] = "rudiments",
-        ["hat rolls' strokes a beat"] = "hatRollRate", ["polymeters' cells in 16ths"] = "polymeterCell", ["sections in a tuplet or a grouping"] = "feel",
+        ["hat rolls' strokes a beat"] = "hatRollRate", ["polymeters' cells in 16ths"] = "polymeterCell", ["polymeters closing on the bar"] = "polymeter", ["sections in a tuplet or a grouping"] = "feel",
         ["songs leaving their time"] = "timeChanges", ["songs without a kit"] = "drumSetup", ["soloists' chance of a pickup"] = "soloStyle",
         ["soloists' chance of a chromatic approach"] = "soloStyle", ["solos of several played together"] = "soloShare", ["drum solos over the band's hits"] = "solos",
         ["sections the riff lands on a chord at"] = "lineChords", ["melody sections borrowing a letter's rhythm"] = "sequence",
