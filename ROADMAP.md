@@ -910,12 +910,10 @@ with #246, #272 and #289), built (6fc57224 to 42f204eb), the louder forms' lists
 feel in groups of three (#33 with #259 and #387), built on 22 November (136c8c2f to 9d43f197): the swing and a jig's
 lilt one decision, the waltz's early second beat one of its own beside it, so that a 3/4 song swings its 8ths without
 it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass); the third, the inner line's suspension (#245),
-built the same day (e36ca944), a stage of its own after the chords' figures, the seven genres naming it:
+built the same day (e36ca944), a stage of its own after the chords' figures, the seven genres naming it; the fourth,
+the rootless voicing (#248), built the same day (6ffe7d40), the root left out where the bass's own line sounds, its
+listening question jazz-rootless held for the next round, the round full (~/.cache/rmg-worktrees/jazz-rootless-question.patch):
 
-- **The rootless voicing** (#248): a voicing of four notes or more with the root left out of the chords part's voicing
-  where the song has a bass, not out of the chord's notes, and the voicings a genre's pool (`voicing` beside
-  `chordShape`): Jazz's comping rootless 60-70-70 beside close and drop 2; Jazz, Dark jazz, Jazz-funk, Fusion, Soul,
-  Bossa nova.
 - **A figure by the form's solos** (#249): the bass's figure drawn apart for the sections a solo plays, so that a head
   in two opens into a walk under the soloist (`Figures`, a player's figure leaned by `Solos.Draw`'s plan): Jazz, Western
   swing's Country, Bluegrass.
