@@ -48,7 +48,9 @@ public sealed record Meter(ImmutableArray<int> Groups)
         (new Meter([4, 4, 4, 3]), new ByConvention(0, 0.002, 1)),
         (TwelveEight, new ByConvention(0, 0.02, 0.15)),
         // a genre's alone, as a slip jig's
-        (NineEight, new ByConvention(0, 0, 0))
+        (NineEight, new ByConvention(0, 0, 0)),
+        // a genre's alone, 13/8 in two and three 8ths, a folk dance's as a jazz-metal trio plays it
+        (new Meter([4, 4, 6, 6, 6]), new ByConvention(0, 0, 0))
     ];
 
     /// <summary>

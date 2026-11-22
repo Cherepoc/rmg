@@ -61,6 +61,28 @@ public sealed class GenreTest
         }
     }
 
+    /// <summary>
+    ///     A genre's own 13/8, two 8ths twice and three thrice in an order drawn, which a genre naming it alone plays at every
+    ///     end, its plainest song too, and the songs' own never.
+    /// </summary>
+    [Test]
+    public async Task AGenresThirteenEight_PlaysTwosAndThreesOf8ths_AtEveryEnd_TheSongsNever()
+    {
+        var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
+            .Add(GenreChoices.Meter.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("13/8", new(1, 1, 1))));
+        var orders = new HashSet<string>();
+        foreach (var (seed, conventionality) in Enumerable.Range(0, 24).Select(x => (x, x % 3 / 2.0)))
+        {
+            var meter = (Meter)TestCorpus.Get(seed, new SongOverrides(Base: conventionality, Genre: genre)).Trace.Single(x => x.Point == TracePoints.Meter).Value!;
+            await Assert.That(Meter.NameOf(meter)).IsEqualTo("13/8").Because($"seed {seed}");
+            await Assert.That(meter.Groups.Order().ToArray()).IsEquivalentTo(new[] { 4, 4, 6, 6, 6 }, CollectionOrdering.Matching).Because($"seed {seed}");
+            orders.Add(string.Join("+", meter.Groups));
+        }
+
+        await Assert.That(orders.Count).IsGreaterThan(1);
+        await Assert.That(TestCorpus.Range(64).Any(x => x.Song.Map!.Sections.Any(s => Meter.NameOf(s.Meter) == "13/8"))).IsFalse();
+    }
+
     [Test]
     public async Task APoolsWeights_AreItsOwnAtEveryEnd_InPlaceOfTheSongs()
     {
