@@ -28,7 +28,7 @@ public sealed class TextureEnergyReportTest
             var roles = song.Song.TrackDefinitions.Values.Select(x => x.Role).Where(x => x != TrackRole.Drum).ToHashSet();
             foreach (var span in song.PlayedSpans)
             {
-                var (_, kind, silent) = song.Texture(span);
+                var (_, kind, silent, _) = song.Texture(span);
                 var playing = roles.Except(song.Resting(span)).ToArray();
                 var first = playing.Length == 0 ? 1 : playing.Count(x => silent.Length == 0 || !silent[0].Contains(x)) / (double)playing.Length;
                 appearances.Add((energies[span.SectionId], kind, first));

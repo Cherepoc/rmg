@@ -124,7 +124,7 @@ public static class GenreChoiceDescriptions
         ["phrases"] = "How long a section's chord pattern is before it repeats: 4 bars for most songs, 8 for a longer phrase, 12 for the blues, 16 for a tune.",
         ["phraseBars"] = "How many bars a section's phrase has: four for most songs; three, a folk tune's, its second bar left out; or four and two, its last two bars played again before the cadence arrives. For a section whose pattern is one phrase.",
         ["sectionChanges"] = "How often a section changes the song's tempo, by a jump or by a metric ratio, plays in a meter of its own, or cuts its last bar short, and how often a change of tempo is eased into over the bar before rather than taken at once.",
-        ["alone"] = "Which part plays a section alone, where its texture leaves one: a clean guitar's arpeggio in a metal intro, a pad in an ambient piece, a piano in a ballad.",
+        ["alone"] = "Which parts play a section alone, where its texture leaves them: a clean guitar's arpeggio in a metal intro, a pad in an ambient piece, a piano in a ballad, or the riddim, the drums and the bass together, as a dub strips its riddim or a funk band breaks down.",
         ["polymeter"] = "How often a section's riff, bass and kick run in a cycle of a different length across the bar, as djent and math rock do.",
         ["soloLanding"] = "How often a soloist's run lands on a chord change, its note over the new chord leaping onto that chord's nearest note and the run going on from there, as an improviser makes the changes.",
         ["sequence"] = "How often a later bar of a melody plays its first bar's rhythm with notes of its own over another chord, a sequence, so that its lines answer each other.",

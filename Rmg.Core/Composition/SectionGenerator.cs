@@ -1095,6 +1095,9 @@ internal sealed record GeneratedSection(
     /// <summary>How the appearance brings its parts in over its phrases.</summary>
     public TextureKind TextureKind { get; init; } = TextureKind.Steady;
 
+    /// <summary>The parts its texture plays alone, a phrase or the appearance, none where it plays none alone.</summary>
+    public ImmutableHashSet<TrackRole> AloneParts { get; init; } = [];
+
     /// <summary>The appearance's solo, none where it plays as it is.</summary>
     public SoloPlan? Solo { get; init; }
 
@@ -1162,11 +1165,11 @@ internal sealed record GeneratedSection(
         ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
         // a breakdown played steady, its riff through
         if (keepsTexture || Breakdown)
-            texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady);
+            texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady, ImmutableHashSet<TrackRole>.Empty);
         // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
         // improvised through
         if (solo is { IsDrumSolo: true, HitEvery: 0 })
-            return (this with { Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, Solo = solo }).Appear(appearance, improvisation);
+            return (this with { Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(appearance, improvisation);
         // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
         // its lines resting
         if (solo is { IsDrumSolo: true })
@@ -1175,7 +1178,7 @@ internal sealed record GeneratedSection(
         // whose line it would harmonise as it was
         if (solo is not null)
             return (this with { Resting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, 1);
-        return (this with { Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind }).Appear(appearance, improvisation);
+        return (this with { Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(appearance, improvisation);
     }
 
     /// <summary>

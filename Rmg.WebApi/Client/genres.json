@@ -562,6 +562,8 @@
       "hook": { "choruses": [80, 80, 60], "sections": [80, 80, 60], "moves": [0, 0, 30] },
       "intro": { "entries": 100, "cold": [30, 30, 40] },
       "ending": { "fade": 100, "stop": [40, 40, 50] },
+      "alone": { "riddim": 100, "drum": 60, "bass": 30, "chords": 30 },
+      "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 100] },
       "rhythm": {
         "melody": { "busyness": 25 },
         "bass": { "repetition": 100, "fullness": 38 },
@@ -646,6 +648,8 @@
       "sectionChanges": {},
       "intro": { "entries": 100, "cold": [30, 30, 40] },
       "ending": { "fade": 100, "button": [40, 40, 40], "ringOut": [20, 20, 30] },
+      "alone": { "riddim": 100, "drum": 30, "bass": 30, "chords": 20 },
+      "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 100] },
       "space": { "drum": 60, "melody": 65, "chords": 55 }
     }
   },
@@ -705,6 +709,8 @@
       "sectionChanges": {},
       "intro": { "entries": 100 },
       "ending": { "strip": [60, 70, 70], "fade": 100 },
+      "alone": { "riddim": 100, "drum": 40, "bass": 40 },
+      "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [20, 30, 100] },
       "space": { "melody": 80, "chords": 80, "rhythm": 80, "drum": 70, "pad": 80, "counterMelody": 80 }
     }
   },
@@ -782,7 +788,7 @@
     "choices": {
       "articulationModes": { "none": [100, 80, 50], "bars": [0, 4, 100], "accents": [0, 25, 60] },
       "length": { "from": [150, 170, 180], "to": [300, 330, 480] },
-      "alone": { "drum": 100, "bass": 50, "rhythm": 30 },
+      "alone": { "drum": 100, "riddim": 60, "bass": 50, "rhythm": 30 },
       "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 15] },
       "openingAlone": { "songs": [10, 20, 30] },
       "openingPart": { "bass": 40, "drum": 40, "riff": 20 },
@@ -865,7 +871,7 @@
       "articulationModes": { "none": [100, 80, 50], "bars": [0, 4, 100], "accents": [0, 25, 60] },
       "keyChanges": { "lastSection": [0, 5, 20], "sections": [0, 5, 30], "patterns": 0 },
       "length": { "from": [180, 200, 210], "to": [300, 330, 400] },
-      "alone": { "drum": 100, "bass": 50, "rhythm": 30 },
+      "alone": { "drum": 100, "riddim": 60, "bass": 50, "rhythm": 30 },
       "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 15] },
       "passingKind": { "chromaticBelow": 100, "chromatic": 70, "dominant": 30 },
       "rootDegree": { "fourth": 70 },
@@ -930,7 +936,7 @@
     "name": "Jazz-funk",
     "description": "Funk's groove played softer and jazzier: sevenths, ninths and elevenths, mediants and ii–V passing chords, an electric piano and warm pads, a finger bass leading, a flute or a soft lead, a laid-back pocket, 75 to 118, 4/4, short sung forms, few solos.",
     "choices": {
-      "alone": { "drum": 100, "bass": 50, "rhythm": 30 },
+      "alone": { "drum": 100, "riddim": 60, "bass": 50, "rhythm": 30 },
       "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 15] },
       "passingKind": { "dominant": 100, "chromatic": 50, "chromaticBelow": 30 },
       "rootDegree": { "fourth": 70 },
@@ -2181,7 +2187,7 @@
       "intensity": { "from": -20, "to": 80 },
       "darkness": { "from": -80, "to": 20 },
       "length": { "to": [300, 360, 480], "from": [200, 200, 180] },
-      "alone": { "drum": 100, "bass": 40 },
+      "alone": { "drum": 100, "riddim": 60, "bass": 40 },
       "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [10, 15, 25], "alone": [5, 10, 15] },
       "lineRun": { "counterMelody": [30, 40, 50] },
       "kickOut": { "lines": [10, 20, 30] },
@@ -2941,6 +2947,8 @@
       "form": { "vcvcbc": 100, "vpcvpcbc": 80, "v+": [20, 25, 20] },
       "formChances": { "forms": [100, 90, 60] },
       "ending": { "ringOut": 60, "fade": 100, "button": 40, "big": 30 },
+      "alone": { "riddim": 100, "drum": 40, "bass": 30, "riff": 20 },
+      "texture": { "steady": [100, 82, 100], "build": [0, 10, 100], "thin": [0, 4, 100], "alone": [5, 10, 100] },
       "solos": { "sections": [10, 15, 25], "trades": 0, "hits": 0, "own": [0, 85, 100] },
       "soloists": { "solo": 100, "chords": [10, 13, 20], "riff": [10, 10, 20] },
       "soloStyle": { "pickups": [30, 40, 50], "space": [20, 30, 30], "rhythm": [20, 30, 30], "chromatic": [0, 10, 20] },

@@ -105,7 +105,7 @@ public sealed class TextureTest
     {
         var context = new GenerationContext(2);
         var draws = Enumerable.Range(0, 400).Select(_ => Texture.Draw(context, 1, 4, Band, Band, Genre.None, default, false, SectionRole.Free)).ToArray();
-        foreach (var (kind, resting, silent) in draws.Where(x => x.Kind is TextureKind.Build or TextureKind.Thin))
+        foreach (var (kind, resting, silent, _) in draws.Where(x => x.Kind is TextureKind.Build or TextureKind.Thin))
         {
             var counts = silent.Select(x => x.Count).ToArray();
             var order = kind == TextureKind.Build ? counts : [..counts.Reverse()];
@@ -124,7 +124,7 @@ public sealed class TextureTest
         await Assert.That(draws.Any(x => x.Kind == TextureKind.Build && x.PhraseSilent.Any(p => p.Contains(TrackRole.Drum)))).IsTrue();
 
         // a part alone for the first phrase, the band in after it
-        foreach (var (_, resting, silent) in draws.Where(x => x.Kind == TextureKind.Alone))
+        foreach (var (_, resting, silent, _) in draws.Where(x => x.Kind == TextureKind.Alone))
         {
             await Assert.That(resting).IsEmpty();
             await Assert.That(silent[0].Count).IsEqualTo(Band.Length - 1);
@@ -143,7 +143,7 @@ public sealed class TextureTest
         var context = new GenerationContext(3);
         TrackRole[] all = [..Band, TrackRole.CounterMelody];
         var alone = 0;
-        foreach (var (_, resting, silent) in Enumerable.Range(0, 400).Select(_ => Texture.Draw(context, 1, 1, Band, all, Genre.None, default, false, SectionRole.Free))
+        foreach (var (_, resting, silent, _) in Enumerable.Range(0, 400).Select(_ => Texture.Draw(context, 1, 1, Band, all, Genre.None, default, false, SectionRole.Free))
                      .Where(x => x.Kind == TextureKind.Alone))
         {
             alone++;

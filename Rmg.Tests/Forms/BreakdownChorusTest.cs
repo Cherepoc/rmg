@@ -30,7 +30,7 @@ public sealed class BreakdownChorusTest
             breakdowns++;
             var index = song.Map.Sections.Length - 2;
             await Assert.That(song.Solos.ContainsKey(index)).IsFalse().Because($"seed {song.Seed}");
-            var (_, kind, silent) = song.Trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> Silent))x.Value!).Single(x => x.Index == index);
+            var (_, kind, silent, _) = song.Trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> Silent, ImmutableHashSet<TrackRole> Alone))x.Value!).Single(x => x.Index == index);
             if (kind != TextureKind.Build)
                 continue;
             built++;

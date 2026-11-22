@@ -158,9 +158,9 @@ internal static class TracePoints
     public const string LateEntries = "Late entries";
 
     /// <summary>
-    ///     An appearance's texture: its place among the song's sections, its kind and the parts each phrase leaves out (a
-    ///     tuple of an <c>int</c>, a <see cref="Composition.TextureKind" /> and an <c>ImmutableArray</c> of
-    ///     <c>ImmutableHashSet</c>s of <see cref="Songs.TrackRole" />s).
+    ///     An appearance's texture: its place among the song's sections, its kind, the parts each phrase leaves out and the
+    ///     parts it plays alone, none where it plays none alone (a tuple of an <c>int</c>, a <see cref="Composition.TextureKind" />,
+    ///     an <c>ImmutableArray</c> of <c>ImmutableHashSet</c>s of <see cref="Songs.TrackRole" />s and an <c>ImmutableHashSet</c> of them).
     /// </summary>
     public const string Texture = "Texture";
 

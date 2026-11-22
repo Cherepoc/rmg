@@ -265,11 +265,11 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
 
     private ImmutableHashSet<TrackRole>[] Arrangements => field ??= [..Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!)];
 
-    private (int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent)[] Textures => field ??=
-        [..Trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int, TextureKind, ImmutableArray<ImmutableHashSet<TrackRole>>))x.Value!)];
+    private (int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent, ImmutableHashSet<TrackRole> Alone)[] Textures => field ??=
+        [..Trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int, TextureKind, ImmutableArray<ImmutableHashSet<TrackRole>>, ImmutableHashSet<TrackRole>))x.Value!)];
 
     /// <summary>How a section brings its parts in where the song plays it (<see cref="Rmg.Core.Composition.Texture" />).</summary>
-    public (int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent) Texture(SectionSpan span) => Textures[IndexOf(span)];
+    public (int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent, ImmutableHashSet<TrackRole> Alone) Texture(SectionSpan span) => Textures[IndexOf(span)];
 
     /// <summary>The sections the song plays as solos, by their places among its sections.</summary>
     public ImmutableDictionary<int, SoloPlan> Solos => field ??=

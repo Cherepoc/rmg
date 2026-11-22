@@ -86,7 +86,7 @@ public sealed class LonePartTest
                 melody.AddRange(song.Notes(song.Track(TrackRole.Melody)).Select(x => x.Value.Velocity));
             foreach (var span in song.PlayedSpans)
             {
-                var (_, _, silent) = song.Texture(span);
+                var (_, _, silent, _) = song.Texture(span);
                 var phrases = span.Phrases.ToArray();
                 for (var phrase = 0; phrase < phrases.Length; phrase++)
                     if (roles.Except(song.Resting(span)).Except(phrase < silent.Length ? silent[phrase] : []).ToArray() is [var alone] && alone != TrackRole.Drum)

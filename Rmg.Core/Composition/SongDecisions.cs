@@ -517,7 +517,7 @@ internal sealed record SongDecisions(
             }
             restedBefore[id] = section.Resting;
             StateTrace.RecordSection(TracePoints.Arrangement, SectionGenerator.SectionTrace, id, string.Join(", ", section.Resting.Order()), section.Resting);
-            StateTrace.RecordSection(TracePoints.Texture, SectionGenerator.SectionTrace, id, $"{section.TextureKind}", (index, section.TextureKind, section.PhraseSilent));
+            StateTrace.RecordSection(TracePoints.Texture, SectionGenerator.SectionTrace, id, $"{section.TextureKind}", (index, section.TextureKind, section.PhraseSilent, section.AloneParts));
             sections.Add(section);
         }
         ImmutableArray<int> heavy = [..sections.Select((x, i) => (x, i)).Where(x => x.x.Form.Kind == SectionFormKind.Heavy).Select(x => x.i)];

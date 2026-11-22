@@ -16,13 +16,16 @@ public enum TextureKind
     /// <summary>The pitched parts drop out phrase by phrase, the fewer every phrase, a share of them left in the last.</summary>
     Thin,
 
-    /// <summary>One part plays the appearance's first phrase alone, the drums or a pitched part, the band coming in after it, or the whole appearance where it plays one.</summary>
+    /// <summary>
+    ///     One part plays the appearance's first phrase alone, the drums or a pitched part, or a genre's riddim, the drums and
+    ///     the bass together, the band coming in after it, or the whole appearance where it plays one.
+    /// </summary>
     Alone
 }
 
 /// <summary>
 ///     The texture of an appearance of a section: which of the parts that play play in each play of its pattern,
-///     a phrase or several, so that a section can build up as an intro does, thin out, or play one instrument alone; by the form
+///     a phrase or several, so that a section can build up as an intro does, thin out, or play one instrument alone, or a genre's riddim; by the form
 ///     facet: the plainest songs play every part through each section, their textures changing only where a section
 ///     does, the wildest take every texture as likely; those of fewer parts leaned to the quieter sections, as a band
 ///     thins out in a verse rather than in a chorus. The drums play through a phrase or rest the whole appearance, but
@@ -44,6 +47,18 @@ internal static class Texture
         (TextureKind.Alone, new ByConvention(0, 0.04, 1), -1)
     ];
 
+    /// <summary>
+    ///     The parts that may play a section alone (<see cref="GenreChoices.Alone" />): each part on its own, as likely each in
+    ///     the songs, and the riddim, the drums and the bass together, as a dub mix strips its riddim or a disco or funk band
+    ///     breaks down to them, a genre's alone, which the songs never play.
+    /// </summary>
+    public static ImmutableArray<PartsAlone> Alones { get; } =
+    [
+        ..new[] { TrackRole.Melody, TrackRole.Chords, TrackRole.Bass, TrackRole.Pad, TrackRole.CounterMelody, TrackRole.Drum, TrackRole.Riff, TrackRole.Rhythm }.Order()
+            .Select(x => new PartsAlone(GenreChoices.Name(x.ToString()), TrackRoles.LabelOf(x), [x], new ByConvention(1, 1, 1))),
+        new PartsAlone("riddim", "The drums and the bass", [TrackRole.Drum, TrackRole.Bass], new ByConvention(0, 0, 0))
+    ];
+
     /// <summary>A texture as a genre's page shows it.</summary>
     public static string LabelOf(TextureKind kind) => kind switch
     {
@@ -54,8 +69,9 @@ internal static class Texture
     };
 
     /// <summary>
-    ///     An appearance's texture: the parts it leaves out throughout, over those it rests already, and those it leaves
-    ///     out in each phrase; a texture that needs more phrases or parts than the appearance has plays steady.
+    ///     An appearance's texture: the parts it leaves out throughout, over those it rests already, those it leaves out in
+    ///     each phrase, and where it plays parts alone, those; a texture that needs more phrases or parts than the appearance
+    ///     has plays steady.
     /// </summary>
     /// <param name="form">The form facet of the section's unconventionality.</param>
     /// <param name="phrases">How many phrases the appearance plays, its pattern's every play's.</param>
@@ -73,7 +89,7 @@ internal static class Texture
     ///     Whether the appearance is a breakdown chorus, built up from the melody alone, the drums coming in next, in place of
     ///     its drawn texture, every draw made all the same.
     /// </param>
-    public static (TextureKind Kind, ImmutableHashSet<TrackRole> Resting, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent) Draw(
+    public static (TextureKind Kind, ImmutableHashSet<TrackRole> Resting, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent, ImmutableHashSet<TrackRole> Alone) Draw(
         IGenerationContext context,
         double form,
         int phrases,
@@ -102,18 +118,19 @@ internal static class Texture
         var order = pitched.OrderBy(x => new GenerationContext(Seeds.Derive(orderSeed, (long)x)).GenerateDouble()).ToArray();
         // drawn whether any part plays or not, so that the draws stay as they are; among the parts that carry a section
         // alone, the drums only where they keep time, as likely each, or as a genre weighs them (GenreChoices.Alone), a
-        // metal's clean arpeggio, an ambient piece's pad
+        // metal's clean arpeggio, an ambient piece's pad, a dub's riddim
         TrackRole[] carrying = [..playing.Where(x => x != TrackRole.Drum || !drumsMark).Order()];
-        var pool = genre.Pool<TrackRole>(GenreChoices.Alone);
-        // the parts the genre names that play, at its weights by the form facet, an end it leaves empty playing the nearer's
-        TrackRole[] named = pool is null ? [] : [..carrying.Where(x => pool(x) is { } weight && (weight.Plain > 0 || weight.Tuned > 0 || weight.Wild > 0))];
-        var weighed = named.Length > 0 ? ByConvention.Weigh(named.Select(x => (x, new ByConvention(1, 1, 1))), form, pool) : [];
-        TrackRole? alone = weighed.IsEmpty ? null : context.Pick(weighed);
-        // and none of a genre's that names none that plays, the section steady
+        var pool = genre.Pool<PartsAlone>(GenreChoices.Alone, x => x.Name);
+        // the parts alone the genre names whose every part plays, with another part to leave out, at its weights by the
+        // form facet, an end it leaves empty playing the nearer's
+        PartsAlone[] named = pool is null ? [] : [..Alones.Where(x => x.Parts.All(carrying.Contains) && playing.Count > x.Parts.Count && pool(x) is not null)];
+        var weighed = named.Length > 0 ? ByConvention.Weigh(named.Select(x => (x, x.Weight)), form, pool) : [];
+        var alone = weighed.IsEmpty ? null : context.Pick(weighed).Parts;
+        // and none of a genre's that names none that plays, the section steady; the songs' own each part alike
         if (weighed.IsEmpty)
         {
             var aloneIndex = context.GenerateInt(0, Math.Max(1, carrying.Length));
-            alone = carrying.Length == 0 || pool is not null ? null : carrying[aloneIndex % carrying.Length];
+            alone = carrying.Length == 0 || pool is not null ? null : [carrying[aloneIndex % carrying.Length]];
         }
 
         // and where the drums come in a build, among the pitched parts, drawn after the rest so that they stay as they were;
@@ -141,16 +158,23 @@ internal static class Texture
                 var silent = Enumerable.Range(0, phrases).Select(phrase => parts.Skip(Playing(phrase)).Union(all.Except(playing)).ToImmutableHashSet()).ToArray();
                 if (kind == TextureKind.Thin)
                     Array.Reverse(silent);
-                return (kind, ImmutableHashSet<TrackRole>.Empty, [..silent]);
+                return (kind, ImmutableHashSet<TrackRole>.Empty, [..silent], ImmutableHashSet<TrackRole>.Empty);
             }
-            // a part alone for the first phrase, the band coming in after it, as a lone guitar opens a section, or for the
-            // whole of an appearance of one phrase
-            case TextureKind.Alone when playing.Count >= 2 && alone is not null:
+            // parts alone for the first phrase, the band coming in after them, as a lone guitar opens a section or a dub's
+            // riddim plays stripped, or for the whole of an appearance of one phrase
+            case TextureKind.Alone when alone is not null && playing.Count > alone.Count:
                 return phrases >= 2
-                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => x != alone)], ..none.Skip(1)])
-                    : (kind, [..all.Where(x => x != alone)], none);
+                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => !alone.Contains(x))], ..none.Skip(1)], alone)
+                    : (kind, [..all.Where(x => !alone.Contains(x))], none, alone);
             default:
-                return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none);
+                return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none, ImmutableHashSet<TrackRole>.Empty);
         }
     }
 }
+
+/// <summary>Parts that may play a section alone (<see cref="Texture.Alones" />): a part on its own, or the drums and the bass together.</summary>
+/// <param name="Name">Its name in a genre's pool.</param>
+/// <param name="Label">Its name on a genre's page.</param>
+/// <param name="Parts">The parts it plays.</param>
+/// <param name="Weight">How likely it is in the songs, at the plain end, the middle and the wild end, where the genre names no pool.</param>
+public sealed record PartsAlone(string Name, string Label, ImmutableHashSet<TrackRole> Parts, ByConvention Weight);

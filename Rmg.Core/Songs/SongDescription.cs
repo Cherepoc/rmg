@@ -77,7 +77,7 @@ public sealed record DrumsDescription(string Setup, string Kit, ImmutableArray<s
 /// <param name="Bpm">Its tempo, where it differs from the song's.</param>
 /// <param name="Feel">Its feel, where it differs from the song's.</param>
 /// <param name="Drums">How its drums play where it differs from a groove of the kit: half time, double time, percussion only, a drum solo, or resting.</param>
-/// <param name="Texture">How its parts come in: steady, building, thinning out, or one part alone.</param>
+/// <param name="Texture">How its parts come in: steady, building, thinning out, one part alone, or the drums and the bass alone.</param>
 /// <param name="Parts">The parts that play in it.</param>
 /// <param name="Soloists">The parts that solo in it, none where none does.</param>
 /// <param name="Chords">Its chords, in Roman numerals and by name (<see cref="ChordDescription" />), none where it has none.</param>

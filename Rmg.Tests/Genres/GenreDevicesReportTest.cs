@@ -179,7 +179,7 @@ public sealed class GenreDevicesReportTest
             ["sections of 16 bars or more"] = song.Song.Map!.Sections.Average(x => x.Duration >= 16 * x.Meter.BarDuration - 1e-9 ? 1.0 : 0),
             ["sections of 32 bars"] = song.Song.Map!.Sections.Average(x => x.Duration >= 32 * x.Meter.BarDuration - 1e-9 ? 1.0 : 0),
             ["appearances building or thinning"] = song.Trace.Where(x => x.Point == TracePoints.Texture)
-                .Select(x => ((int, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>))x.Value!).Average(x => x.Kind is TextureKind.Build or TextureKind.Thin ? 1.0 : 0),
+                .Select(x => ((int, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>, ImmutableHashSet<TrackRole>))x.Value!).Average(x => x.Kind is TextureKind.Build or TextureKind.Thin ? 1.0 : 0),
             ["verses without a melody"] = song.Trace.Where(x => x.Point == TracePoints.SongForm).Select(x => (SongStructure)x.Value!).Single() is var structure
                 && song.Song.Map!.Sections.Select((span, i) => (span, i)).Where(x => structure.Roles.GetValueOrDefault(x.span.SectionId) == SectionRole.Verse).ToArray() is { Length: > 0 } verses
                 ? verses.Average(x => song.Resting(x.span).Contains(TrackRole.Melody) ? 1.0 : 0)
@@ -294,7 +294,7 @@ public sealed class GenreDevicesReportTest
                 ? song.Trace.Count(x => x.Point == TracePoints.FilteredDrop) / (double)drops
                 : double.NaN,
             ["appearances of one part alone"] = song.Trace.Where(x => x.Point == TracePoints.Texture)
-                .Select(x => ((int, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>))x.Value!).Average(x => x.Kind == TextureKind.Alone ? 1.0 : 0),
+                .Select(x => ((int, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>, ImmutableHashSet<TrackRole>))x.Value!).Average(x => x.Kind == TextureKind.Alone ? 1.0 : 0),
             ["songs whose mix is filtered"] = (MixFilterPlan)song.Trace.Single(x => x.Point == TracePoints.MixFilter).Value! is var plan
                 && (plan.Opening || plan.Closing || !plan.Dips.IsEmpty || !plan.Drops.IsEmpty) ? 1 : 0,
             ["songs in a genre's room"] = song.Song.Draws!.Room is null ? 0 : 1,

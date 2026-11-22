@@ -346,10 +346,11 @@ public static class GenreChoices
     /// <summary>How an appearance brings its parts in over its phrases: steady, building, thinning or one part alone (<see cref="Composition.Texture" />).</summary>
     public static GenreChoice Texture { get; } = Pool("texture", "Texture", Composition.Texture.Kinds.Select(x => (Name(x.Kind.ToString()), Composition.Texture.LabelOf(x.Kind), x.Weight)));
 
-    /// <summary>Which part plays a section alone, where its texture leaves one, each as likely in the songs (<see cref="Composition.Texture" />).</summary>
-    public static GenreChoice Alone { get; } = Pool("alone", "The part alone",
-        PartsOf(TrackRole.Melody, TrackRole.Chords, TrackRole.Bass, TrackRole.Pad, TrackRole.CounterMelody, TrackRole.Drum, TrackRole.Riff, TrackRole.Rhythm)
-            .Select(x => (x.Name, x.Label, Even(1))));
+    /// <summary>
+    ///     Which parts play a section alone, where its texture leaves them: a part, each as likely in the songs, or a genre's
+    ///     riddim, the drums and the bass together (<see cref="Composition.Texture.Alones" />).
+    /// </summary>
+    public static GenreChoice Alone { get; } = Pool("alone", "The parts alone", Composition.Texture.Alones.Select(x => (x.Name, x.Label, x.Weight)));
 
     /// <summary>How the chords and the rhythm part break their chords, or play them whole (<see cref="Arpeggios" />): an arpeggiator's up and down a synth genre's.</summary>
     public static GenreChoice Arpeggio { get; } = Pool("arpeggio", "Arpeggios", Arpeggios.Patterns.Select(x => (Name(x.Pattern.ToString()), Arpeggios.LabelOf(x.Pattern), x.Weight)));

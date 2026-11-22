@@ -48,7 +48,8 @@ public static class SongDescriptions
         var structure = Value<SongStructure>(TracePoints.SongForm);
         var letters = structure.SectionIds.Distinct().Select((id, i) => (id, i)).ToDictionary(x => x.id, x => (char)('A' + x.i));
         var rests = trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
-        var textures = trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>))x.Value!).ToDictionary(x => x.Index, x => x.Kind);
+        var textures = trace.Where(x => x.Point == TracePoints.Texture).Select(x => ((int Index, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>, ImmutableHashSet<TrackRole> Alone))x.Value!)
+            .ToDictionary(x => x.Index, x => (x.Kind, x.Alone));
         var solos = trace.Where(x => x.Point == TracePoints.Solo).Select(x => ((int Index, SoloPlan Plan))x.Value!).ToDictionary(x => x.Index, x => x.Plan);
         var percussionOnly = trace.Where(x => x.Point == TracePoints.PercussionOnly).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (bool)x.First().Value!);
         var timeFeels = trace.Where(x => x.Point == TracePoints.TimeFeel).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (int)x.First().Value!);
@@ -145,7 +146,7 @@ public static class SongDescriptions
                 Math.Abs(bpm - songBpm) < 0.5 ? null : bpm,
                 feels.TryGetValue(id, out var feel) && feel != songFeel ? FeelName(feel) : null,
                 drums,
-                TextureName(textures.GetValueOrDefault(index, TextureKind.Steady)),
+                textures.TryGetValue(index, out var texture) ? TextureName(texture.Kind, texture.Alone) : TextureName(TextureKind.Steady, []),
                 playing,
                 solos.TryGetValue(index, out var solo) ? [..solo.Soloists.Select(PartName)] : [],
                 ChordsOf(id),
@@ -295,10 +296,11 @@ public static class SongDescriptions
         _ => "percussion"
     };
 
-    private static string TextureName(TextureKind kind) => kind switch
+    private static string TextureName(TextureKind kind, ImmutableHashSet<TrackRole> alone) => kind switch
     {
         TextureKind.Build => "building up part by part",
         TextureKind.Thin => "thinning out",
+        TextureKind.Alone when alone.Count > 1 => $"{Texture.Alones.First(x => x.Parts.SetEquals(alone)).Label.ToLowerInvariant()} alone",
         TextureKind.Alone => "one part alone",
         _ => "steady"
     };
