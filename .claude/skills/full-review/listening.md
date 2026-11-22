@@ -30,8 +30,10 @@ it, another device of the part covering what is asked (a swell on a bass hid the
 listener unsure, round 9), the song given another seed or the device fixed rather than asked through it. A question
 answered "can't tell" twice is not asked again, nor its device changed, until its songs are looked at: what the device
 plays there against what the question says it does (two such questions failed for causes found only by looking at the
-songs, neither the device's amount). Ask the first-ranked first, a round of ten at most, the answers collected from the
-test instance's dashboard (`/admin/api/summary`, its `verdicts`) before the next; a question needing code has it built
+songs, neither the device's amount). The questions wait in one queue (`ListeningQuestionsTest.Queue`), a new one put on
+its end rather than held as a patch, the first-ranked first; a round is its first ten at most (`Round`), which `Write`
+writes to `Client/listening.json`, the rest waiting unwritten, and a round answered is taken off its head. The
+answers are collected from the test instance's dashboard (`/admin/api/summary`, its `verdicts`) before the next; a question needing code has it built
 only when its round comes. A question not asked by the record stays open in it, not queued in the roadmap unasked. A
 question the owner answers in words rather than on the page, for its device or of a fault heard in it, is answered by
 those words, recorded as its verdict; a fault heard is traced to its cause before it is fixed, and looked for beyond the

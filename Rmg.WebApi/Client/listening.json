@@ -1,306 +1,5 @@
 [
   {
-    "id": "chiptune-saw-riff",
-    "question": "A Chiptune song's riff on a saw wave, against the same riff on a square wave: a brighter buzz, or a harsher one?",
-    "decides": "Whether Chiptune's riff keeps the saw in its pool beside the square (instrument.riff's lead2Sawtooth 60), here the saw alone against the square alone; heard worse, the saw taken out of the riff.",
-    "genre": "chiptune",
-    "with": {
-      "genre": {
-        "instrument.riff": {
-          "lead2Sawtooth": 100,
-          "lead1Square": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "instrument.riff": {
-          "lead2Sawtooth": 0,
-          "lead1Square": 100
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "m",
-        "at": 23.7,
-        "from": 22.2,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "o",
-        "at": 6.5,
-        "from": 4.9,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "q",
-        "at": 14.1,
-        "from": 12.4,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "x",
-        "at": 22.6,
-        "from": 20.7,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1L",
-        "at": 43.3,
-        "from": 41.5,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1X",
-        "at": 24.5,
-        "from": 22.9,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "chiptune-saw-solo",
-    "question": "A Chiptune solo on a saw wave, against the same solo on a square wave: a lead that cuts through, or a harsher one?",
-    "decides": "Whether Chiptune's solo keeps the saw in its pool beside the square (instrument.solo's lead2Sawtooth 70), here the saw alone against the square alone; heard worse, the saw taken out of the solo.",
-    "genre": "chiptune",
-    "with": {
-      "genre": {
-        "instrument.solo": {
-          "lead2Sawtooth": 100,
-          "lead1Square": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "instrument.solo": {
-          "lead2Sawtooth": 0,
-          "lead1Square": 100
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "g",
-        "at": 55.1,
-        "from": 53.1,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1B",
-        "at": 34.7,
-        "from": 33.2,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1O",
-        "at": 138.7,
-        "from": 137.1,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1n",
-        "at": 64.4,
-        "from": 63,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1w",
-        "at": 20.1,
-        "from": 18.5,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "21",
-        "at": 11.5,
-        "from": 10.1,
-        "listen": [
-          "Solo (Lead 2 (sawtooth))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "chiptune-synth-bass",
-    "question": "A Chiptune song's bass on an analogue synth bass, against the same bass on its chip waves: a rounder low end, or one out of place?",
-    "decides": "Whether Chiptune's bass keeps Synth Bass 1 in its pool beside the chip waves (instrument.bass's synthBass1 30), here the synth bass alone against the pool without it; heard worse, the synth bass taken out.",
-    "genre": "chiptune",
-    "with": {
-      "genre": {
-        "instrument.bass": {
-          "synthBass1": 100,
-          "lead8BassAndLead": 0,
-          "lead1Square": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "instrument.bass": {
-          "synthBass1": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 15.5,
-        "from": 13.6,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 17.7,
-        "from": 16.4,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 5.8,
-        "from": 4.4,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "E",
-        "at": 36.4,
-        "from": 34.9,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 47.4,
-        "from": 45.8,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 93.3,
-        "from": 91.8,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "chiptune-calliope",
-    "question": "A Chiptune song's melody on the calliope, against the same tune on the square or the saw: a softer, piped tune, or one out of place?",
-    "decides": "Whether Chiptune's melody keeps the calliope in its pool (instrument.melody's lead3Calliope 20), here the calliope alone against the pool without it; heard better, raised, worse, taken out.",
-    "genre": "chiptune",
-    "with": {
-      "genre": {
-        "instrument.melody": {
-          "lead3Calliope": 100,
-          "lead1Square": 0,
-          "lead2Sawtooth": 0
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "instrument.melody": {
-          "lead3Calliope": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 24,
-        "from": 22.5,
-        "listen": [
-          "Melody (Lead 3 (calliope))"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Melody (Lead 3 (calliope))"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 20.7,
-        "from": 19.4,
-        "listen": [
-          "Melody (Lead 3 (calliope))"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 86.7,
-        "from": 85,
-        "listen": [
-          "Melody (Lead 3 (calliope))",
-          "Counter-melody (Lead 3 (calliope))"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 34.7,
-        "from": 33.2,
-        "listen": [
-          "Melody (Lead 3 (calliope))"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 8.2,
-        "from": 6.2,
-        "listen": [
-          "Melody (Lead 3 (calliope))"
-        ]
-      }
-    ]
-  },
-  {
     "id": "rock-ride-chorus",
     "question": "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
     "decides": "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.",
@@ -620,77 +319,6 @@
     ]
   },
   {
-    "id": "punk-rush",
-    "question": "A Punk song with its backbeat and its lead a few milliseconds ahead of the beat, the band rushing, against the same song tight on the grid: more urgent, or sloppier?",
-    "decides": "Whether Punk's pocket rushes (pocket.laidBack 10, the late roles played ahead as far as 0.6 of their own lateness: Pocket.Factor, RushReach 1), here against Punk tight as the metal family is (laidBack 33); heard worse, Punk back to tight.",
-    "genre": "punk",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "pocket": {
-          "laidBack": 33
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "0",
-        "at": 42.8,
-        "from": 41.5,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "2",
-        "at": 93.7,
-        "from": 92.4,
-        "listen": [
-          "Melody (Overdriven Guitar)",
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 6.3,
-        "from": 4.7,
-        "listen": [
-          "Melody (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 109.1,
-        "from": 107.8,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 5.6,
-        "from": 4.5,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 154.3,
-        "from": 153,
-        "listen": [
-          "Melody (Overdriven Guitar)"
-        ]
-      }
-    ]
-  },
-  {
     "id": "ballad-suspension",
     "question": "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
     "decides": "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.",
@@ -767,6 +395,376 @@
         "listen": [
           "Bass (Electric Bass (finger))",
           "Chords (Acoustic Grand Piano)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazz-rootless",
+    "question": "A Jazz song's piano comping its sevenths and ninths rootless, the root left to the walking bass, against the same chords voiced with their root: a lighter, clearer comp over the bass, or chords that float without a floor?",
+    "decides": "Whether the six genres naming it voice their chords of four notes or more rootless over a bass (voicing.rootless, Jazz 60-70-70 beside close and drop 2: ChordVoicing, RootlessVoicings), here every such chord rootless against none; heard worse, the genres' weights lowered or taken out.",
+    "genre": "jazz",
+    "with": {
+      "genre": {
+        "voicing": {
+          "rootless": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "voicing": {
+          "rootless": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 141.5,
+        "from": 138.5,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 9.9,
+        "from": 8.7,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 51,
+        "from": 49,
+        "listen": [
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 111.3,
+        "from": 107.8,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 49,
+        "from": 47.3,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "country-solo-walk",
+    "question": "A Country bass walking in quarters under a solo where the verses around it play their bass in two or on its own line, against the same solo with no walk: the band opening up under the soloist, or a bass that wanders off?",
+    "decides": "Whether the bass's figure leans to the walk under a solo (Figure.SoloLean, Figures.SoloWalkOdds 16) where a genre names the walk, Country's 20-30-30 and Bluegrass's 25-40-40 (figure.bass's walk), here against Country with no walk; heard worse, the walk taken out of Country and Bluegrass.",
+    "genre": "country",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.bass": {
+          "walk": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 18,
+        "from": 17,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 95.6,
+        "from": 94,
+        "listen": [
+          "Solo (Violin)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "Y",
+        "at": 107.5,
+        "from": 105.7,
+        "listen": [
+          "Solo (Violin)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "b",
+        "at": 129.8,
+        "from": 128,
+        "listen": [
+          "Solo (Violin)",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "e",
+        "at": 170.7,
+        "from": 169.5,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (steel))",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "m",
+        "at": 56.1,
+        "from": 54.1,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dub-riddim",
+    "question": "A Dub section opening on its riddim, the drums and the bass alone for a phrase before the band comes back, against the same section opening on one of them alone or played whole: the riddim stripped bare, or a mix that has lost its band?",
+    "decides": "Whether a genre's texture plays the riddim among the parts alone (Texture.Alones' riddim, alone.riddim: Dub 100 beside the drums' and the bass's 40, its texture's alone 20-30-40; Reggae, Hip-hop and Soul 100, Disco, Funk, Funk rock and Jazz-funk 60), here against Dub with no riddim; heard worse, the riddim taken out of the eight genres' pools.",
+    "genre": "dub",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "alone": {
+          "riddim": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "9",
+        "at": 153.1,
+        "from": 151.2,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 16.5,
+        "from": 14.5,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 13.4,
+        "from": 11.6,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 76.1,
+        "from": 74.4,
+        "listen": [
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "X",
+        "at": 52.1,
+        "from": 50.5,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "f",
+        "at": 139.2,
+        "from": 137.4,
+        "listen": [
+          "Bass (Electric Bass (finger))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "latin-cascara",
+    "question": "A Latin section's time kept on the cáscara, the timbale shell's pattern over the clave's side, on the hi-hat, the ride or a timbale keeping time, on its shell or in a louder section its bell, against the same section keeping its own time: the salsa's pulse, or a clatter?",
+    "decides": "Whether the drums keeping time play the cáscara (figure.time's cascara32 and cascara23, Latin 40-60-60 and 20-30-30, Disco 0-5-10 each: Figures' cáscara over the song's clave, on the hi-hat, the ride and a timbale keeping time (Figure.Drums), the timbale on its shell or its bell by the section's energy (Figure.Sounds)), here against Latin without it; heard worse, the cáscara taken out of the two genres' pools.",
+    "genre": "latin",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.time": {
+          "cascara32": 0,
+          "cascara23": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "T",
+        "at": 0.3,
+        "from": 0.3,
+        "listen": [
+          "Hi-Hat",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 208.1,
+        "from": 206,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 92.3,
+        "from": 90,
+        "listen": [
+          "Timbale"
+        ]
+      },
+      {
+        "seed": "1B",
+        "at": 117.7,
+        "from": 115.5,
+        "listen": [
+          "Timbale"
+        ]
+      },
+      {
+        "seed": "1Q",
+        "at": 34.2,
+        "from": 32.1,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "1X",
+        "at": 18.6,
+        "from": 16.3,
+        "listen": [
+          "Hi-Hat"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "celtic-modal-shuttle",
+    "question": "A Celtic section in Mixolydian or Dorian rocking between home and the chord a whole step below, I–♭VII or i–♭VII over and over, against the same section's chords drawn by their motions: the tune's double tonic, or a loop that goes nowhere?",
+    "decides": "Whether the modal shuttle plays as a genre's named loop (progression's modalShuttle, Celtic and Medieval 40-35-25, Dungeon synth 30-25-20, Doom and Black metal 25-20-15, Rock and Heavy metal 20-15-10, Nu metal 15-10-10, Symphonic metal 10-10-5: Progressions.Templates, where the section's scale makes the ♭VII, its roots kept from a borrowed mode), here every modal section shuttling against none; heard worse, the genres' weights lowered or the shuttle taken out.",
+    "genre": "celtic",
+    "with": {
+      "genre": {
+        "progression": {
+          "drawn": 0,
+          "modalShuttle": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "progression": {
+          "modalShuttle": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 62.2,
+        "from": 60,
+        "listen": [
+          "Melody (Fiddle)",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 147.5,
+        "from": 145.2,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))",
+          "Rhythm part (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 10.1,
+        "from": 9.4,
+        "listen": [
+          "Rhythm part (Banjo)",
+          "Chords (Acoustic Guitar (steel))",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 4.5,
+        "from": 3.3,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))",
+          "Melody (Flute)",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 2,
+        "from": 0,
+        "listen": [
+          "Melody (Flute)",
+          "Chords (Dulcimer)",
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 0.9,
+        "from": 0.9,
+        "listen": [
+          "Melody (Fiddle)",
+          "Chords (Dulcimer)",
+          "Counter-melody (Flute)"
         ]
       }
     ]

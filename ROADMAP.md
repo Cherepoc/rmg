@@ -38,8 +38,11 @@ is removed once it is built, its leftovers kept under *Open work*.
 ## Listening
 
 What listening is to settle: each a question, its measure, what it decides, and where the page's listening mode asks
-it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, ten at most, the dashboard tables the
-verdicts, by song too). A question's songs are those of the corpus's first 24 that play its device where it is heard
+it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
+song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
+put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
+twenty-fourth round, taken off it. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+(0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
 every question is answered or let go of. The seventh round (18 October 2026) asked nine of the review of 16 October's
@@ -912,23 +915,23 @@ lilt one decision, the waltz's early second beat one of its own beside it, so th
 it, and the pocket rushing below a quarter (Punk, Thrash, Bluegrass); the third, the inner line's suspension (#245),
 built the same day (e36ca944), a stage of its own after the chords' figures, the seven genres naming it; the fourth,
 the rootless voicing (#248), built the same day (6ffe7d40), the root left out where the bass's own line sounds, its
-listening question jazz-rootless held for the next round, the round full (~/.cache/rmg-worktrees/jazz-rootless-question.patch);
+listening question jazz-rootless queued;
 the fifth, a figure by the form's solos (#249), built the same day (2dc3315f), the bass walking under a solo by a lean
-of its own, Country's and Bluegrass's pools naming the walk, its question country-solo-walk held likewise
-(country-solo-walk-question.patch, its places to narrow to the bass); the sixth, the band left to its riddim (#253),
+of its own, Country's and Bluegrass's pools naming the walk, its question country-solo-walk queued, at the
+solos whose walk is drawn apart from their section's bass, its songs those naming the bass to listen to; the sixth, the band left to its riddim (#253),
 built the same day (b34182d4), the drums and the bass one option of the parts alone, every stretch 4 bars, whether
-Dub's want longer for listening to say, its question dub-riddim held likewise; the seventh, three figures more (#254,
+Dub's want longer for listening to say, its question dub-riddim queued; the seventh, three figures more (#254,
 #304), built the same day (2353d0ca), the cáscara laid on the drums it names and the d-beat beside the blast, its
-question latin-cascara held likewise; the cáscara reaches a timbale in few Latin songs, since a percussion kit's ground
+question latin-cascara queued; the cáscara reaches a timbale in few Latin songs, since a percussion kit's ground
 lead falls back to a drum whose main role is Ground, the timbale, and moving that is a change of its own; the eighth,
 the modal shuttle (#275), built the same day (dc2c0b41), a named progression's roots kept from a borrowed mode with it,
-its question celtic-modal-shuttle held likewise; the ninth, the build's stutter over the build (#287), built the same
+its question celtic-modal-shuttle queued; the ninth, the build's stutter over the build (#287), built the same
 day (b56dec3e), on the snare roll's grid as it is, 8ths to 32nds over its three bars, its question trance-build-stutter
-held likewise; the tenth, the channel echo (#305), built the same day (067e3023), on the counter-melody's track and
-so as rare as it, a copy sounding as another part placed as that part, its question fmgame-channel-echo held likewise;
+queued; the tenth, the channel echo (#305), built the same day (067e3023), on the counter-melody's track and
+so as rare as it, a copy sounding as another part placed as that part, its question fmgame-channel-echo queued;
 the last, the deceptive cadence (#302), built the same day (f06da862), a section playing its pattern once more, the
-song's length reckoning it, its question chamber-deceptive-cadence held likewise. Every one built; eight of their
-listening questions held as patches under ~/.cache/rmg-worktrees/ for the next round, the round full:
+song's length reckoning it, its question chamber-deceptive-cadence queued. Every one built; eight of their
+listening questions queued:
 
 - **Parked, the phase loop** (#265): a part looping its own phrase of a length that does not divide the section's
   pattern (Ambient, IDM) needs a line placed by its own loop rather than its section's patterns, which every line's
