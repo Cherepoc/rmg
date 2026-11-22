@@ -31,8 +31,8 @@ is removed once it is built, its leftovers kept under *Open work*.
    preset, asked for by the owner, its devices the existing ones and its gaps measured (*A tremolo through the song*, the
    accelerating tremolo into a lift first among them); then the guitars' plan (*Guitars as players play them*), the
    rest of Jazz's cycle (*From the review of 22 October*). The review's record was closed on 27 October.
-5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): the melody doubled in unison, 13/8 and a
-   line scale of both sevenths, then the preset, in that order; the cycle closing on the bar built.
+5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): 13/8 and a line scale of both sevenths,
+   then the preset, in that order; the cycle closing on the bar and the melody sung in unison built.
 6. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
    with its reason; no new presets but those the owner asks for.
 7. **Parked** (P4): kept for their reasons, not planned.
@@ -480,14 +480,16 @@ leaving the corpus as it is with its effect off and measured on the same songs w
 2026: a cycle closing on the bar (`polymeter.closes`, `Polymeter.CloseChance`, a genre's alone, drawn from a stream of
 its own), its cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell of a dotted 8th
 or more the rest, 3+3+3+3+4, 6+6+4, 5+5+6 and 7+7+7+7+4 the commonest in 4/4, its snare on its own beats, a cell no
-pattern holds twice drifting as drawn; to be asked against the drifting one once the preset plays it. Left:
+pattern holds twice drifting as drawn; to be asked against the drifting one once the preset plays it. And the melody
+sung in unison by the counter-melody (`doubling.unison`, `LineDoubling.UnisonChance`, a genre's alone), in the melody's
+register on its own instrument, a voice singing the line's note alone where the melody stacks a chord, 97% of its notes
+in the melody's octave and the rest an octave off where its range places them; a part doubled by one pair a section, a
+pair's every stretch of it alike, as a hook intro its source. Left:
 
-1. **The melody doubled in unison** by another part, a voice on the piano's line (*Plain doubling*, under *Instruments
-   and expression*): a doubling's option at the unison, the songs' never, the doubled notes playing as their source.
-2. **13/8**, its groups 2+2+3+3+3 eighths, a genre's alone as 9/8 is (`Meter.Options`).
-3. **A line scale of both sevenths,** natural minor with the major seventh, a mode holding both as Hamasyan describes
+1. **13/8**, its groups 2+2+3+3+3 eighths, a genre's alone as 9/8 is (`Meter.Options`).
+2. **A line scale of both sevenths,** natural minor with the major seventh, a mode holding both as Hamasyan describes
    it, a genre's alone as the pentatonic union is (`LineScales`).
-4. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
+3. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
    the counter-melody, a choir's pad, now and then a dulcimer or a koto for a prepared piano's kanun and santur; 4/4
    heavy for the cycles to run against, the odd meters beside it; a polymeter in half the sections and more, cells of
    5, 7, 3 and 11, closing on the bar more often than drifting; minor modes; contrast high; the guitars' choices off (chugs, tuning, louder
@@ -1521,8 +1523,9 @@ Their code, as planned and reviewed on 19 October 2026 (each item's numbers to i
   pool, the swell low, a pad's strings swelling still (`PadSwellChance`), each pool's other effects named whole.
 - **The playing following the articulation** (P3; palm-muted chugs done): octaves popped in slap, short notes muted,
   without which an articulation is only another sound.
-- **Plain doubling,** a part doubling another in unison, now that the parts play by their pocket (`Pocket`); Jazz
-  metal's second step (*Jazz metal*).
+- **Plain doubling,** a part doubling another in unison, now that the parts play by their pocket (`Pocket`): the
+  melody by the counter-melody built (`doubling.unison`, *Jazz metal*), the riff by the rhythm part before it; others as
+  a genre asks.
 - **A chord's notes within its instrument's range** (P3): a line's range is cut to its instrument's (`Realizer.RangeOf`,
   27 October 2026), a chord's still voiced in whole octaves (`FitChordIntoRange`), 1% of the chords' notes outside
   their instrument's range (`RegisterReportTest`), a guitar's below its low E; the voicing's octaves cut the same way.

@@ -7,8 +7,9 @@ namespace Rmg.Core.Composition;
 
 /// <summary>
 ///     A line doubled in a section now and then: by another part, note for note, the other part's own notes there giving
-///     way: the counter-melody a third or a sixth above or below the melody, as a second voice harmonises a tune, and the
-///     bass with the riff, in its own register, as a band plays a riff together. A doubled note keeps its step above its
+///     way: the counter-melody a third or a sixth above or below the melody, as a second voice harmonises a tune, or, a
+///     genre's, in unison with it, and the bass with the riff, in its own register, as a band plays a riff together; a part
+///     doubles one line in a section at a time. A doubled note keeps its step above its
 ///     chord's root, moved by the interval, so that it stays in the scale over the same chords; a part plays it from its own
 ///     first note in the section to its last, and a section where either part rests is not doubled. A twin, the riff's,
 ///     plays the whole line in every section it leads, a third above or a sixth below, having no notes of its
@@ -79,6 +80,12 @@ internal static class LineDoubling
     /// </summary>
     public static ByConvention EchoChance { get; } = new(0, 0, 0);
 
+    /// <summary>
+    ///     The chance the counter-melody sings the melody with it in a section, in unison, in the melody's register on its
+    ///     own instrument, as a wordless voice doubles a pianist's line: a genre's alone.
+    /// </summary>
+    public static ByConvention UnisonChance { get; } = new(0, 0, 0);
+
     /// <summary>How much later an echo plays: an 8th, the plainest, a dotted 8th, and a quarter, the wildest.</summary>
     private static ImmutableArray<(DoublingDelay Delay, ByConvention Weight)> EchoDelays { get; } =
     [
@@ -103,7 +110,8 @@ internal static class LineDoubling
         (TrackRole.Riff, TrackRole.RiffTwin, TwinSteps, Any, null, true, Together),
         (TrackRole.Melody, TrackRole.CounterMelody, [(-7, Any)], ImitationChance, "imitation", false, [(new DoublingDelay(1, 0), Any)]),
         (TrackRole.Riff, TrackRole.Rhythm, [(0, Any)], RhythmChance, "rhythm", false, Together),
-        (TrackRole.Melody, TrackRole.CounterMelody, [(0, Any)], EchoChance, "channelEcho", false, EchoDelays)
+        (TrackRole.Melody, TrackRole.CounterMelody, [(0, Any)], EchoChance, "channelEcho", false, EchoDelays),
+        (TrackRole.Melody, TrackRole.CounterMelody, [(0, Any)], UnisonChance, "unison", false, Together)
     ];
 
     /// <summary>Whether a pair played as late as given echoes its source: a copy in unison, later, which repeats its source's pitch rather than moving with the harmony as an imitation does.</summary>
@@ -210,9 +218,9 @@ internal static class LineDoubling
     )
     {
         var trackOf = roles.TrackOf();
-        // the parts that double or are doubled in an appearance, by its place, which play no other doubling in any stretch of
-        // it, the ending's among them
-        var doubling = new HashSet<(int Track, int Index)>();
+        // the parts that double or are doubled in an appearance, by its place, and the pair that doubles them, which play no
+        // other pair's doubling in any stretch of it, the ending's among them
+        var doubling = new Dictionary<(int Track, int Index), int>();
         var plan = ImmutableArray.CreateBuilder<DoubledLine>();
         // every stretch the song plays as a section, an intro's window and the ending among them, drawn as the section it plays
         // as is; an appearance traced once, in the first stretch it doubles in
@@ -252,8 +260,9 @@ internal static class LineDoubling
                     || target == TrackRole.Bass && twinLeads(index))
                     continue;
 
-                // a section a pair doubles already, the counter-melody harmonising it, not imitated nor echoed too
-                if (delay.IsLater && doubling.Contains((targetTrack, index)))
+                // a section another pair doubles into already, the counter-melody harmonising it, not imitated, echoed nor sung
+                // in unison too; the pair's own stretches of it, an intro's window and a hook intro as their sources, all alike
+                if (doubling.TryGetValue((targetTrack, index), out var holder) && holder != pair)
                     continue;
                 var echoes = Echoes(pair, delay);
                 if (echoes && Traces(TracePoints.LineEcho, targetTrack, index))
@@ -262,8 +271,8 @@ internal static class LineDoubling
                     StateTrace.RecordSection(TracePoints.Imitation, targetTrack, span.SectionId, $"{source} {delay.Bars} bar later", (index, source, delay.Bars));
                 else if (!delay.IsLater && Traces(TracePoints.LineDoubling, targetTrack, index))
                     StateTrace.RecordSection(TracePoints.LineDoubling, targetTrack, span.SectionId, $"{source} {step}", (index, source, target, step));
-                doubling.Add((sourceTrack, index));
-                doubling.Add((targetTrack, index));
+                doubling.TryAdd((sourceTrack, index), pair);
+                doubling.TryAdd((targetTrack, index), pair);
                 // where the doubling part plays in the section, from its first note to the end of its last's phrase, so that it
                 // joins no earlier than it would, as into an intro that brings it in, and plays the line through the phrase it
                 // holds its last note over
@@ -271,12 +280,14 @@ internal static class LineDoubling
                 // a counter-melody harmonising the melody in the melody's own sound now and then, as twin leads play, and in
                 // a block now and then, its notes stacking their chord's
                 // an echo always in its source's own sound
-                var inTimbre = echoes || source == TrackRole.Melody && !isTwin && !delay.IsLater && timbres(index).TestProbability(TwinTimbreChance);
-                var block = source == TrackRole.Melody && !isTwin && !delay.IsLater && blocks(index).TestProbability(BlockChance.At(melody, genre.Chance(GenreChoices.Doubling, "block")));
+                // but a unison's, which in its source's sound would add nothing
+                var inUnison = steps is [(0, _)];
+                var inTimbre = echoes || source == TrackRole.Melody && !isTwin && !delay.IsLater && !inUnison && timbres(index).TestProbability(TwinTimbreChance);
+                var block = source == TrackRole.Melody && !isTwin && !delay.IsLater && !inUnison && blocks(index).TestProbability(BlockChance.At(melody, genre.Chance(GenreChoices.Doubling, "block")));
                 // a guitar doubling another's line in unison in its register, on its own instrument, as the riff and the rhythm
                 // part play the riff together, and an echo on its source's; the bass with the riff in its own, an octave or two
                 // under it
-                var unison = steps is [(0, _)] && target != TrackRole.Bass && definitions[sourceTrack] is PitchInstrumentTrack sourcePart && definitions[targetTrack] is PitchInstrumentTrack targetPart
+                var unison = inUnison && target != TrackRole.Bass && definitions[sourceTrack] is PitchInstrumentTrack sourcePart && definitions[targetTrack] is PitchInstrumentTrack targetPart
                     ? new LayerValue<PartInstrument>(StateDepths.Note, new PartInstrument((echoes ? sourcePart : targetPart).InstrumentCode, sourcePart.MinOctaveOffset, sourcePart.MaxOctaveOffset))
                     : LayerValue<PartInstrument>.Unset;
                 if (block && Traces(TracePoints.BlockHarmony, targetTrack, index))
@@ -291,8 +302,8 @@ internal static class LineDoubling
     /// <summary>
     ///     What a source's note strikes besides its line, its power chord, the riff's by its section or its chugs', and its
     ///     voices, a landing's chord or the melody's double stop (<see cref="LineChords" />, <see cref="Chugs" />): a copy in
-    ///     unison, a guitar playing the riff with it, strikes it as its source does, and any other, the bass's, a twin's or a
-    ///     harmony's, plays the line alone.
+    ///     unison on an instrument that plays chords, a guitar playing the riff with it, strikes it as its source does, and
+    ///     any other, a voice singing the melody's, the bass's, a twin's or a harmony's, plays the line alone.
     /// </summary>
     internal static ImmutableArray<StateKind<int>> SourceKinds { get; } = [CompositionStateKinds.PowerChord, CompositionStateKinds.LineVoices];
 
@@ -357,13 +368,15 @@ internal static class LineDoubling
             bool Doubles(double position) => Span.Within(position, from, to) && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
                                              && phrases.Any(p => Span.Within(position, p.Start, p.End));
             var echoes = Echoes(doubling.Pair, doubling.Delay);
+            // a copy in unison striking its source's chords on an instrument that plays them, a voice singing its top note alone
+            var strikes = unison.IsSet && InstrumentRoles.PlaysChords(unison.Value.Program);
             // the source's notes in the section alone, so that an imitation's first bar rests, as a canon's answer enters a
             // bar after its leader, rather than playing the section before's last bar; in unison the source's alteration as
             // it is, a chromatic riff's passing note too; a harmony a step away on the scale, off a third its chord leaves
             // out, but a twin's, which keeps its step all the way
             var doubled = events[sourceTrack].EventTimeline
                 .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
-                .Select(x => SourceKinds.Aggregate(x.Value.Except(SourceKinds), (note, kind) => unison.IsSet ? note.With(kind, StruckAt(x).GetStateValue(kind)) : note).ToTimelineItem(x.Position))
+                .Select(x => SourceKinds.Aggregate(x.Value.Except(SourceKinds), (note, kind) => strikes ? note.With(kind, StruckAt(x).GetStateValue(kind)) : note).ToTimelineItem(x.Position))
                 .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
                     .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
                     .With(CompositionStateKinds.Doubled, (int)source + 1)

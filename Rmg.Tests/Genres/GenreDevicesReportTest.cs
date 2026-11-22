@@ -250,7 +250,9 @@ public sealed class GenreDevicesReportTest
             ["sections the solo part answers"] = Sections(TracePoints.SoloAnswers, x => (((int, bool Answers))x!).Answers),
             ["lines in octaves"] = Sections(TracePoints.Octave, x => (((int, TrackRole, double, bool InOctaves))x!).InOctaves),
             ["sections harmonising the melody"] = sections.Length == 0 ? double.NaN
-                : song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Count(x => (((int, TrackRole Source, TrackRole, int))x.Value!).Source == TrackRole.Melody) / (double)sections.Length,
+                : song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Count(x => (((int, TrackRole Source, TrackRole, int Step))x.Value!) is { Source: TrackRole.Melody, Step: not 0 }) / (double)sections.Length,
+            ["sections singing the melody in unison"] = sections.Length == 0 ? double.NaN
+                : song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Count(x => (((int, TrackRole Source, TrackRole, int Step))x.Value!) is { Source: TrackRole.Melody, Step: 0 }) / (double)sections.Length,
             ["songs repeating the last section"] = (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value! ? 1 : 0,
             // of every pitched part's sections, those it plays in an instrument switched to (the trace's, a pinch's harmonics and a form's guitar apart)
             ["parts' sections switched"] = song.Song.TrackDefinitions.Values.Count(x => x is PitchInstrumentTrack) * sections.Length is var parts and > 0
@@ -429,7 +431,7 @@ public sealed class GenreDevicesReportTest
         ["songs in a genre's room"] = "room", ["songs with an insertion effect"] = "insertion", ["songs with a drum solo"] = "soloists",
         ["solos trading with the drums"] = "soloists", ["solos played together, twinned or shared"] = "solos", ["drum solos whose feet keep time"] = "drumSoloFeet", ["phrase lines filled"] = "fills",
         ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut",
-        ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling",
+        ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling", ["sections singing the melody in unison"] = "doubling",
         ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
         ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
         ["appearances a part tremolo-picks"] = "articulation", ["tremolos faster than 16ths"] = "tremoloSpeed", ["appearances a part picks faster into"] = "articulation",
