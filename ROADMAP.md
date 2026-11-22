@@ -920,10 +920,10 @@ built the same day (b34182d4), the drums and the bass one option of the parts al
 Dub's want longer for listening to say, its question dub-riddim held likewise; the seventh, three figures more (#254,
 #304), built the same day (2353d0ca), the cáscara laid on the drums it names and the d-beat beside the blast, its
 question latin-cascara held likewise; the cáscara reaches a timbale in few Latin songs, since a percussion kit's ground
-lead falls back to a drum whose main role is Ground, the timbale, and moving that is a change of its own:
+lead falls back to a drum whose main role is Ground, the timbale, and moving that is a change of its own; the eighth,
+the modal shuttle (#275), built the same day (dc2c0b41), a named progression's roots kept from a borrowed mode with it,
+its question celtic-modal-shuttle held likewise:
 
-- **The modal shuttle** (#275): I-bVII and i-bVII a template of `Progressions.Templates` beside i-bVI and I-IV, named
-  by Celtic, Medieval, Dungeon synth, Rock and the metal family.
 - **The build's stutter over the build** (#287): the tremolo build (`articulation.tremoloBuild`) laid over a drop's
   build bars on the snare roll's halving grid, quarters to 32nds, where the build's band plays, rather than the last
   bar alone, which a silent drop rests: Trance, Psytrance, House, Techno, Drum and bass.
