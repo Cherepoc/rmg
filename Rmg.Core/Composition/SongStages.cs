@@ -190,6 +190,7 @@ internal static class SongStages
         new("Expression choices", ExpressionChoices, CanSkip: false),
         new("Filtered drops", Composition.MixFilter.Drops, CanSkip: false),
         new("Mix filter", Composition.MixFilter.Apply, CanSkip: true),
+        new("Rootless voicings", RootlessVoicings.Apply, CanSkip: true),
         new("Notes", RealizeNotes, CanSkip: false),
         new("Drum marks", DrumMarks.Apply, CanSkip: true),
         new("Stop time", Composition.StopTime.Apply, CanSkip: true),
@@ -559,16 +560,26 @@ internal static class SongStages
     internal static SongDraft KickOutBass(SongDecisions song, SongDraft draft)
     {
         var notes = draft.Notes!;
-        var soloing = song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Bass)).Select(x => song.Form.Map.Sections[x.Key]).ToArray();
+        var kickedOut = BassKickOuts(song, draft);
         foreach (var track in song.Roles.Where(x => x.Value == TrackRole.Bass).Select(x => x.Key).Where(notes.ContainsKey))
         {
             var timeline = notes[track];
-            foreach (var (_, from, to, _) in draft.Holds(song).Of(Hold.KickOut).Where(x => !soloing.Any(s => s.Start < x.End - 1e-9 && s.End > x.Start + 1e-9)))
+            foreach (var (from, to) in kickedOut)
                 timeline = timeline.Cleared(from, to);
             notes = notes.SetItem(track, timeline);
         }
 
         return draft with { Notes = notes };
+    }
+
+    /// <summary>
+    ///     Where the bass goes out with the kick, as the drums take it out (<see cref="Hold.KickOut" />), but in a solo the
+    ///     bass plays, which goes on; the spans in the song's order.
+    /// </summary>
+    internal static ImmutableArray<(double From, double To)> BassKickOuts(SongDecisions song, SongDraft draft)
+    {
+        var soloing = song.Solos.Where(x => x.Value.Soloists.Contains(TrackRole.Bass)).Select(x => song.Form.Map.Sections[x.Key]).ToArray();
+        return [..draft.Holds(song).Of(Hold.KickOut).Where(x => !soloing.Any(s => s.Start < x.End - 1e-9 && s.End > x.Start + 1e-9)).Select(x => (x.Start, x.End))];
     }
 
     /// <summary>The parts' instruments over the song on their notes, as planned, their articulations' variants played.</summary>

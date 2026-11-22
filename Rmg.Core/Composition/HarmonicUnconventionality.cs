@@ -19,6 +19,9 @@ public sealed record HarmonicUnconventionality(double Chords, Genre Genre)
 
     private static string ShapeName(ChordShape shape) => GenreChoices.Name(shape.Name);
 
+    // the genre's pool of the voicings, none where it names none
+    private Func<ChordVoicing.Voicing, ByConvention?>? Voicings => Genre.Pool<ChordVoicing.Voicing>(GenreChoices.Voicing, x => GenreChoices.Name(x.Name));
+
     /// <summary>
     ///     A chord: a shape of a level drawn by the chords facet, laid out by a voicing, as the heights of its notes above
     ///     the root in fractions of an octave, which <see cref="Realizer.GetChordNotes" /> snaps to the scale.
@@ -45,6 +48,7 @@ public sealed record HarmonicUnconventionality(double Chords, Genre Genre)
 
     private Chord Voice(IGenerationContext context, ChordShape shape)
     {
-        return new Chord([..ChordVoicing.Apply(context, shape, Chords).Select(x => x / 12)], shape.IsVoicingFixed, shape);
+        var (heights, isRootless) = ChordVoicing.Apply(context, shape, Chords, Voicings);
+        return new Chord([..heights.Select(x => x / 12)], shape.IsVoicingFixed, isRootless, shape);
     }
 }

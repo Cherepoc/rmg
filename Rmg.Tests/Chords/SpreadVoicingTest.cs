@@ -34,7 +34,7 @@ public sealed class SpreadVoicingTest
         double Spread(double chords)
         {
             var context = new Rmg.Core.Probabilities.GenerationContext(1);
-            return Enumerable.Range(0, 2_000).Average(_ => ChordVoicing.Apply(context, triad, chords) is var x && x.Max() - x.Min() >= 24 ? 1.0 : 0);
+            return Enumerable.Range(0, 2_000).Average(_ => ChordVoicing.Apply(context, triad, chords, null).Heights is var x && x.Max() - x.Min() >= 24 ? 1.0 : 0);
         }
 
         // its weight 0.5 of 4.5 at 1, about 11%, and none at 0

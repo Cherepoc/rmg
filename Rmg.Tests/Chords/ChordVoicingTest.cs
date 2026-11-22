@@ -14,7 +14,7 @@ public sealed class ChordVoicingTest
         var context = new GenerationContext(0);
 
         for (var i = 0; i < 100; i++)
-            await Assert.That(ChordVoicing.Apply(context, shape, 0.5)).IsEquivalentTo(shape.Targets, CollectionOrdering.Matching);
+            await Assert.That(ChordVoicing.Apply(context, shape, 0.5, null).Heights).IsEquivalentTo(shape.Targets, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -26,7 +26,7 @@ public sealed class ChordVoicingTest
             var pitchClasses = shape.Targets.Select(x => Math.Round(x.Mod(12), 6)).Order().ToArray();
             for (var i = 0; i < 50; i++)
             {
-                var voiced = ChordVoicing.Apply(context, shape, 0.5);
+                var voiced = ChordVoicing.Apply(context, shape, 0.5, null).Heights;
                 await Assert.That(voiced.Select(x => Math.Round(x.Mod(12), 6)).Order().ToArray())
                     .IsEquivalentTo(pitchClasses, CollectionOrdering.Matching)
                     .Because(shape.Name);
@@ -41,7 +41,7 @@ public sealed class ChordVoicingTest
         var context = new GenerationContext(0);
 
         var layouts = Enumerable.Range(0, 1000)
-            .Select(_ => string.Join(",", ChordVoicing.Apply(context, triad, 0.5)))
+            .Select(_ => string.Join(",", ChordVoicing.Apply(context, triad, 0.5, null).Heights))
             .Distinct()
             .Count();
 
@@ -56,8 +56,8 @@ public sealed class ChordVoicingTest
         var spread = 0;
         for (var i = 0; i < 500; i++)
         {
-            await Assert.That(ChordVoicing.Apply(context, triad, 0)).IsEquivalentTo(triad.Targets.Order(), CollectionOrdering.Matching);
-            spread += ChordVoicing.Apply(context, triad, 1).SequenceEqual(triad.Targets.Order()) ? 0 : 1;
+            await Assert.That(ChordVoicing.Apply(context, triad, 0, null).Heights).IsEquivalentTo(triad.Targets.Order(), CollectionOrdering.Matching);
+            spread += ChordVoicing.Apply(context, triad, 1, null).Heights.SequenceEqual(triad.Targets.Order()) ? 0 : 1;
         }
 
         // the wild end's close a weight of 2 against drop 2's, open's and spread's 2.5 (ChordVoicing)

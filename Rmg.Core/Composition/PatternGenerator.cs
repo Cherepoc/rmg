@@ -431,7 +431,8 @@ internal sealed class PatternGenerator
         return StateMap.FromStates(
             [
                 StateKinds.ChordNotePitchOffsets.CreateState(chord.Heights),
-                StateKinds.ChordVoicingFixed.CreateState(chord.IsVoicingFixed ? 1 : 0)
+                StateKinds.ChordVoicingFixed.CreateState(chord.IsVoicingFixed ? 1 : 0),
+                StateKinds.ChordRootless.CreateState(chord.IsRootless ? 1 : 0)
             ]
         );
     }

@@ -356,6 +356,80 @@ internal static class Realizer
         }
     }
 
+    /// <summary>
+    ///     Whether a note leaves its chord's root out, to the bass: the chords part's struck or rolled chord, not open nor a
+    ///     line, voiced rootless where a bass sounds (<see cref="ChordVoicing" />, <see cref="RootlessVoicings" />).
+    /// </summary>
+    internal static bool LeavesRoot(TrackRole role, StateMap state) =>
+        role == TrackRole.Chords && !role.PlaysLine() && !PlaysAnothersLine(state) && state.GetStateValue(CompositionStateKinds.OpenChords) == 0
+        && Arpeggios.PatternOf(state) is ArpeggioPattern.None or ArpeggioPattern.Roll
+        && state.GetStateValue(StateKinds.ChordRootless) > 0 && state.GetStateValue(CompositionStateKinds.BassSounds) > 0;
+
+    /// <summary>
+    ///     How long a note sounds by its own state, before a change of chord or the next note cuts it: towards the next note of
+    ///     its track by its length's factor, a gap longer than a bar silence it is not held through, and no longer than a bar,
+    ///     as a note of the track's own length may be in a short one, such as a whole note in 3/4.
+    /// </summary>
+    /// <param name="gap">How far its track's next note is, in beats.</param>
+    private static double Length(StateMap stateMap, double gap, double bar)
+    {
+        var quarterNoteDuration = stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower).BounceInBounds(-2, 2).Pow2();
+        var nextNoteDurationFactor = stateMap.GetStateValue(StateKinds.NextNoteDurationFactor).BounceInBounds(0, 1);
+        return Math.Min(Math.Min(gap, bar).WeightedAverage(nextNoteDurationFactor, quarterNoteDuration), bar);
+    }
+
+    /// <summary>
+    ///     Where a bass's own notes sound, from each note's start to its end, as <see cref="RealizeStruck" /> plays them: a held
+    ///     note for its hold, a pedal's to its next note, any other ending by its next note and where the chord changes, but
+    ///     struck again there where the bass plays on within a bar, and on from there; a note of another part's line it plays,
+    ///     a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), left out, as it sounds no roots.
+    /// </summary>
+    /// <param name="track">The bass's notes and state, as the realizer reads them over its definition's and the song's.</param>
+    /// <param name="changes">Where the song's chords change, in order, an inner line's steps among them.</param>
+    /// <param name="barAt">How long the bar at a position is, in beats.</param>
+    internal static IEnumerable<(double From, double To)> BassSounding(EventStateTimelineMap<StateMap> track, IInstrumentTrack definition, StateTimelineMap common,
+        ImmutableArray<double> changes, Func<double, double> barAt)
+    {
+        var merged = Merged(track, definition, common);
+        var items = track.EventTimeline;
+        // a note's state at a place, its own over the track's there, as a note struck again there reads it
+        StateMap At(StateMap note, double position) => StateMap.Aggregate([note, merged.GetEffectiveStateMapAt(position)]);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var (position, own) = (items[i].Position, items[i].Value);
+            var state = At(own, position);
+            if (PlaysAnothersLine(state))
+                continue;
+            var next = i + 1 < items.Count ? items[i + 1].Position : track.EventTimeline.Duration;
+            var held = state.GetStateValue(StateKinds.HeldDuration);
+            if (held > 0)
+            {
+                yield return (position, position + held);
+                continue;
+            }
+
+            var pedals = state.GetStateValue(CompositionStateKinds.BassPedal) > 0;
+            for (var from = position;;)
+            {
+                var length = Length(state, next - from, barAt(from));
+                var end = from + Math.Min(length, Math.Min(next - from, barAt(from)));
+                var change = from + UntilChange(changes, from);
+                if (pedals || change >= end - 1e-9 && from + length <= change + 1e-9)
+                {
+                    yield return (from, end);
+                    break;
+                }
+
+                // cut at the change, and struck again there where it would sound on past it and the bass plays on within a bar
+                yield return (from, Math.Min(end, change));
+                if (!(from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9))
+                    break;
+                from = change;
+                state = At(own, change);
+            }
+        }
+    }
+
     /// <summary>How long from a position until the chords next change, or for ever where they do not.</summary>
     private static double UntilChange(ImmutableArray<double> changes, double position)
     {
@@ -401,13 +475,7 @@ internal static class Realizer
         var chordSteps = SnapChordToScale(scaleOffsets, chordRootNoteIndex, ChordTargets(stateMap));
 
         var noteVelocity = BeatAccent.VelocityOf(stateMap);
-        var quarterNoteDuration = stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower)
-            .BounceInBounds(-2, 2)
-            .Pow2();
-        var nextNoteDurationFactor = stateMap.GetStateValue(StateKinds.NextNoteDurationFactor)
-            .BounceInBounds(0, 1);
-        // no longer than a bar, as a note of the track's own length may be in a short one, such as a whole note in 3/4
-        var duration = Math.Min(nextNoteDuration.WeightedAverage(nextNoteDurationFactor, quarterNoteDuration), bar);
+        var duration = Length(stateMap, timelineItemWithDuration.Value.Duration, bar);
         // a melody sings one note at a time, so a note ends by the next, unless it is held, as a phrase's last note is
         var heldDuration = stateMap.GetStateValue(StateKinds.HeldDuration);
         // a bass's pedal, which holds its note through the chords' changes, to its next note
@@ -442,6 +510,12 @@ internal static class Realizer
         // the one it was placed over
         int InRange(int note) => IntoRange(note, range.Low, range.High);
 
+        // a rootless chord's root left to the bass where one sounds under the chords part, its struck or rolled chord the
+        // rest of its notes, a broken chord's pattern playing its root as it would (ChordVoicing, RootlessVoicings); a root
+        // voice an inner line moves no longer the root, and kept
+        var arpeggio = Arpeggios.PatternOf(stateMap);
+        var voiced = LeavesRoot(role, stateMap) ? [..chordSteps.Where(x => x.Mod(Scales.StepCount) != 0)] : chordSteps;
+
         // how a track plays its chord is its role's: a line, the melody's or the bass's, the note placed for it before,
         // as its scale step above the chord's root and its alteration; the chords the whole chord, led from the one before
         ImmutableArray<int> notes = role switch
@@ -449,7 +523,7 @@ internal static class Realizer
             _ when isLine => [InRange(IntoRange(ToNote(stateMap.GetStateValue(StateKinds.ScaleStep)) + stateMap.GetStateValue(StateKinds.Alteration) + raise, home.Low + raise, home.High + raise) + shift)],
             // a part playing its chords open their root and its perfect fifth, as a power chord is never diminished
             TrackRole.Chords or TrackRole.Rhythm or TrackRole.Pad => voiceLeader.Place(
-                open ? [ToNote(0), ToNote(0) + PerfectFifth] : [..chordSteps.Select(ToNote)],
+                open ? [ToNote(0), ToNote(0) + PerfectFifth] : [..voiced.Select(ToNote)],
                 ToNote(0),
                 open || stateMap.GetStateValue(StateKinds.ChordVoicingFixed) > 0,
                 stateMap.GetStateValue(StateKinds.VoiceLeading),
@@ -482,7 +556,6 @@ internal static class Realizer
         // a broken chord plays one of its notes, by its pattern and its place in it, for as many notes as it breaks into, the
         // colour its part lays on it among them; a rolled one whole, its colour too, which the articulations roll in 8ths
         // (Articulations.ThreeFingerRoll); another note its place as a note of one
-        var arpeggio = Arpeggios.PatternOf(stateMap);
         var colour = open ? ChordColour.None : (ChordColour)stateMap.GetStateValue(CompositionStateKinds.Colour).Value;
         if (role.PlaysChords() && !isLine && arpeggio == ArpeggioPattern.Roll)
         {

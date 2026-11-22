@@ -6,7 +6,8 @@ namespace Rmg.Core.Composition;
 /// <summary>
 ///     A song never silent at its start: where its first note comes a bar or more in, its parts resting through their first
 ///     phrase's start, the earliest of its pitched parts that the intro brings in first comes in on its first beat, its first note held from there into
-///     where it was, a held chord rather than a line where one is near as early, as an ambient piece's pad opens it. A
+///     where it was, a held chord rather than a line where one is near as early, as an ambient piece's pad opens it, a chord
+///     leaving its root to the bass no held chord. A
 ///     stage of the song after it is put together (<see cref="SongStages" />).
 /// </summary>
 internal static class SilentStart
@@ -32,8 +33,10 @@ internal static class SilentStart
         if (pitched.Length == 0)
             return draft;
         var earliest = pitched.Min(x => x.Value[0].Position);
+        // a chord that leaves its root to the bass (RootlessVoicings) no whole chord to hold over the silence before the bass,
+        // held as a line is
         var (track, timeline) = pitched.Where(x => x.Value[0].Position < earliest + bar - 1e-9)
-            .OrderBy(x => Array.IndexOf(Holders, song.Tracks.Definitions[x.Key].Role) is var i and >= 0 ? i : Holders.Length).ThenBy(x => x.Value[0].Position).First();
+            .OrderBy(x => Array.IndexOf(Holders, song.Tracks.Definitions[x.Key].Role) is var i and >= 0 && !Realizer.LeavesRoot(song.Tracks.Definitions[x.Key].Role, x.Value[0].Value.State) ? i : Holders.Length).ThenBy(x => x.Value[0].Position).First();
         var opening = timeline[0];
         StateTrace.RecordSong(TracePoints.SilentStart, $"{song.Tracks.Definitions[track].Role}", song.Tracks.Definitions[track].Role);
         // held into where it was; a holder coming in after the earliest part held only until that part comes in, so that

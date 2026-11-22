@@ -805,6 +805,20 @@ public static class GenreChoices
         ChordShapes.All.Select(x => $"{x.Description} {NotesOnC(x.Targets)}"));
 
     /// <summary>
+    ///     How the chords' shapes are laid out (<see cref="ChordVoicing.Voicings" />), as likely as the songs have them, and
+    ///     rootless, which the songs never play: a shape of four notes or more close, its root left to the bass where one
+    ///     sounds under the chords part (<see cref="RootlessVoicings" />).
+    /// </summary>
+    public static GenreChoice Voicing { get; } = Described(Pool("voicing", "Voicings", ChordVoicing.Voicings.Select(x => (Name(x.Name), x.Name, x.Weight))),
+    [
+        "As the chord stacks, inverted as it moves.",
+        "The second highest note an octave down: a wider, smoother spread.",
+        "The second lowest note an octave up: open and airy.",
+        "Stretched over two octaves and more: a pianist's spread.",
+        "Four notes or more without the root, which the bass plays: a jazz pianist's comping."
+    ]);
+
+    /// <summary>
     ///     How often each part rests in a section, from 0, never more than the songs' least, through 50, as the songs have it,
     ///     to 100, the most (<see cref="Arrangement.GenreRestOdds" />): a dub's drums and bass dropping out, a beat's pad
     ///     left out.
@@ -920,7 +934,7 @@ public static class GenreChoices
     /// <summary>Every choice, in the order a link writes them.</summary>
     public static ImmutableArray<GenreChoice> All { get; } =
     [
-        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
+        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Voicing, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
         SectionChanges, Polymeter, PolymeterCell, LineRun, SoloAnswers, CallAndResponse, LastRepeat, RiffSection, Doubling, InstrumentSwitches, Space, DrumJob, Marks, Register, Tuning, DrumSounds, DrumStrokes, DrumRoleMoves, LouderForms, HarmonyInterval, Vamp, RiffScale,
         ..InstrumentPools.Select(x => Instruments[x.Role]),
         Kit,

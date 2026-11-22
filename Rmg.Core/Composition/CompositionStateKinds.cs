@@ -137,6 +137,10 @@ internal static class CompositionStateKinds
     // the chords strike again; 0 for none, a chord's own change among them (InnerLines.Apply)
     public static StateKind<int> InnerStep { get; } = StateKinds.CreateAdditive<int>(Prefix + "InnerStep", StateScope.Render);
 
+    // 1 over a chord a bass sounds under, a note of it struck in the chord and not taken out with the kick, where
+    // the chords part leaves a rootless chord's root to it (RootlessVoicings); 0 for none
+    public static StateKind<int> BassSounds { get; } = StateKinds.CreateAdditive<int>(Prefix + "BassSounds", StateScope.Render);
+
     // 1 for a drum a song pins to its figure, which plays its song's rhythm settings in every bar (DrumRoles.Pins)
     public static StateKind<int> Pinned { get; } = StateKinds.CreateAdditive<int>(Prefix + "Pinned");
 
