@@ -34,14 +34,15 @@ step's plan, with the reason, and report the steps as done.
 5. **Implementation review.** Review the diff critically: correctness, principles, overengineering, musicality, dead
    code, tests reading the trace's typed values, a new device's rule test, failing without the fix, its plain end among it, and a stage that adds
    notes in `HoldsTest`, what the measurements do and do not show. Fix, edit or undo, and
-   measure again; then the suite (`./test.sh`), never beside the review, and the page tests when the page
-   (`Rmg.WebApi/Client/`) changed.
-6. **Commit.** On master. Do not push or deploy. `./commit-measured.sh "message" files...` (or `--staged "message"`,
-   the index as staged, a hunk of a file two steps share) commits a step, the songs it changed in its message, and
-   writes its listening questions again into it, so that one suite may cover several steps, each committed apart; a
-   deployed round's questions changed are said.
-7. **Roadmap.** Remove what the step implemented from `ROADMAP.md`, add what it deferred, and keep its sections intact
-   (`grep -c "^## " ROADMAP.md` before and after).
+   measure again.
+6. **Suite.** Once the review's fixes are in, never beside the review, which finds something in most steps:
+   `./test.sh`, and the page tests when the page (`Rmg.WebApi/Client/`) changed.
+7. **Commit.** On master. Do not push or deploy. In `ROADMAP.md`, remove what the step implemented,
+   add what it deferred, and keep its sections intact (`grep -c "^## " ROADMAP.md` before and after).
+   `./commit-measured.sh "message" files...` (or `--staged "message"`, the index as staged, a hunk of a file two steps
+   share), `ROADMAP.md` among the files, commits a step, the songs it changed in its message, and writes its listening
+   questions again into it, so that one suite may cover several steps, each committed apart; a deployed round's
+   questions changed are said.
 
 ## Subagents
 
