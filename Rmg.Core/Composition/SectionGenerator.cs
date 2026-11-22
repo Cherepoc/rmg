@@ -444,7 +444,7 @@ internal sealed class SectionGenerator
         var dominants = Stream(sectionId, SectionStream.DominantChords)
             .TestProbability(ChordScales.Dominant.At(facets[Facet.Progression], _genre.Chance(GenreChoices.ChordScales, "dominant")));
         var chordScales = ChordScales.Draw(Stream(sectionId, SectionStream.ChordScales), Stream(sectionId, SectionStream.ChordOwnScales), Stream(sectionId, SectionStream.Mediants),
-            Stream(sectionId, SectionStream.MinorMediants), scale, home, progression, raisedStep, majorFifths,
+            Stream(sectionId, SectionStream.MinorMediants), scale, home, progression, raisedStep, majorFifths, named is not null,
             dominants, facets[Facet.Progression], _genre);
         // the home held over the first two bars now and then, the first two chords where each lasts a bar or less, a slower
         // start, the rest changing as they were, from a sequence of its own; drawn all the same where chords last longer,

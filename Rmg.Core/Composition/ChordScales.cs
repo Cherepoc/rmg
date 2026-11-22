@@ -130,11 +130,17 @@ public static class ChordScales
     /// <param name="progression">The chords' roots, in steps above the home.</param>
     /// <param name="cadenceRaised">The step the cadence raises, none for a cadence that keeps the scale.</param>
     /// <param name="raisesFifths">Whether every chord on the fifth takes the cadence's raise, a named progression's major V (<see cref="ProgressionTemplate.MajorFifth" />), not the last alone.</param>
+    /// <param name="keepsRoots">
+    ///     Whether every chord keeps its root where its scale is drawn here, a named progression's, whose roots lie the
+    ///     semitones above home it names (<see cref="ProgressionTemplate.Semitones" />): a borrowed mode moving a root, as a
+    ///     major key's lending a minor one's ♭VII its leading tone, lends that chord nothing. A later reharmonisation may
+    ///     still put another chord in its place.
+    /// </param>
     /// <param name="ownContext">The sequence a chord's own scale is drawn from, apart from the rest, so that a song that plays none draws as it did.</param>
     /// <param name="mediantContext">The sequence a chromatic mediant is drawn from, apart from the rest.</param>
     internal static ImmutableArray<ChordScale> Draw(IGenerationContext context, IGenerationContext ownContext, IGenerationContext mediantContext,
         IGenerationContext minorMediantContext, Scale scale, int home,
-        ImmutableArray<int> progression, int? cadenceRaised, bool raisesFifths, bool dominants, double unconventionality, Genre genre)
+        ImmutableArray<int> progression, int? cadenceRaised, bool raisesFifths, bool keepsRoots, bool dominants, double unconventionality, Genre genre)
     {
         var mediant = Mediant.At(unconventionality, genre.Chance(GenreChoices.ChordScales, "mediant"));
         var minorMediant = MinorMediant.At(unconventionality, genre.Chance(GenreChoices.ChordScales, "minorMediant"));
@@ -204,7 +210,8 @@ public static class ChordScales
                     return minor;
                 if (borrowed is not null && borrows
                     && Heard(Toward(scale.Offsets, home, borrowed.Offsets, ChordScaleKind.Borrowed), home + root) is { } lent
-                    && !(resolving && (lent.Steps.Moves(Mod(home + root)) || IsDiminished(scale, home, root, lent))))
+                    && !((resolving || keepsRoots) && lent.Steps.Moves(Mod(home + root)))
+                    && !(resolving && IsDiminished(scale, home, root, lent)))
                     return lent;
                 return ownsScale && ownScale is not null ? ownScale : ChordScale.Section;
             })

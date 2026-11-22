@@ -85,11 +85,13 @@ internal static class Progressions
         new("minorAxis", "i–♭VI–♭III–♭VII, the axis in minor", [0, 5, 2, 6], [0, 8, 3, 10], false, -0.5),
         new("andalusian", "i–♭VII–♭VI–V, the Andalusian cadence", [0, 6, 5, 4], [0, 10, 8, 7], true, -0.5),
         new("aeolianClimb", "i–♭VI–♭VII–i, the climb", [0, 5, 6, 0], [0, 8, 10, 0], false, 0),
-        // a loop of two chords, a section's pattern playing it over and over: the minor's i–♭VI, Phrygian's i–♭II and the
-        // fourth's, I–IV in major and i–iv in minor as the scale makes its third
+        // a loop of two chords, a section's pattern playing it over and over: the minor's i–♭VI, Phrygian's i–♭II, the
+        // fourth's, I–IV in major and i–iv in minor as the scale makes its third, and the modal shuttle a whole step down,
+        // Mixolydian's I–♭VII, Dorian's and Aeolian's i–♭VII and Phrygian's i–♭vii, never a major scale's leading tone
         new("minorTwo", "i–♭VI, two chords", [0, 5], [0, 8], false, 0),
         new("phrygianTwo", "i–♭II, Phrygian's two chords", [0, 1], [0, 1], false, 0),
         new("plagalTwo", "I–IV or i–iv, two chords", [0, 3], [0, 5], false, 0),
+        new("modalShuttle", "I–♭VII or i–♭VII, the modal shuttle", [0, 6], [0, 10], false, 0),
         // the circle round to the fifth, a standard's A and a doo-wop ballad's, and its sibling through IV, their V major
         new("circle", "I–vi–ii–V, the circle", [0, 5, 1, 4], [0, 9, 2, 7], true, 0),
         new("fifties", "I–vi–IV–V, the fifties' progression", [0, 5, 3, 4], [0, 9, 5, 7], true, -0.5)
