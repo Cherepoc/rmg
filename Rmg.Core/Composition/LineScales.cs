@@ -34,7 +34,13 @@ public enum LineScale
     ///     The pentatonic union on the key's tonic, both thirds over the major pentatonic with the fourth and the flat seventh,
     ///     as a rock melody bends between its major and minor third: a genre's alone.
     /// </summary>
-    Union
+    Union,
+
+    /// <summary>
+    ///     The section's scale with both sevenths, the minor and the major, on the key's tonic, as an Armenian folk mode
+    ///     holds both, the line moving through either: a genre's alone.
+    /// </summary>
+    BothSevenths
 }
 
 /// <summary>
@@ -54,7 +60,8 @@ internal static class LineScales
         (LineScale.WholeTone, new ByConvention(0, 0.005, 1)),
         (LineScale.Octatonic, new ByConvention(0, 0.005, 1)),
         (LineScale.Chromatic, new ByConvention(0, 0.005, 1)),
-        (LineScale.Union, new ByConvention(0, 0, 0))
+        (LineScale.Union, new ByConvention(0, 0, 0)),
+        (LineScale.BothSevenths, new ByConvention(0, 0, 0))
     ];
 
     /// <summary>A line's scale as a genre's page shows it.</summary>
@@ -68,6 +75,7 @@ internal static class LineScales
         LineScale.Octatonic => "Octatonic",
         LineScale.Chromatic => "Chromatic",
         LineScale.Union => "Pentatonic union",
+        LineScale.BothSevenths => "Both sevenths",
         _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, null)
     };
 
@@ -75,6 +83,9 @@ internal static class LineScales
 
     /// <summary>The major and the minor pentatonic, in semitones above their tonic.</summary>
     private static readonly ImmutableArray<int> MajorPentatonic = [0, 2, 4, 7, 9], MinorPentatonic = [0, 3, 5, 7, 10];
+
+    /// <summary>The minor and the major seventh, in semitones above the key's tonic.</summary>
+    private static readonly ImmutableArray<int> Sevenths = [10, 11];
 
     /// <summary>The pentatonic union, in semitones above the key's tonic.</summary>
     private static readonly ImmutableArray<int> UnionOffsets = [0, 2, 3, 4, 5, 7, 9, 10];
@@ -99,8 +110,8 @@ internal static class LineScales
     /// <summary>
     ///     The pitch classes the line takes over the chord, or none for all of the section's scale: a pentatonic line's the
     ///     key's own pentatonic, major where the mode's third is and minor where it is not, kept to the scale's notes, all of
-    ///     the scale where it has more than one tritone, as harmonic minor; the pentatonic union on the key's tonic; and any
-    ///     other's notes on the chord's root.
+    ///     the scale where it has more than one tritone, as harmonic minor; the pentatonic union on the key's tonic; the section's
+    ///     scale with both sevenths on it; and any other's notes on the chord's root.
     /// </summary>
     public static IReadOnlySet<int>? Classes(LineScale scale, ChordContext chord)
     {
@@ -120,6 +131,9 @@ internal static class LineScales
             }
             case LineScale.Union:
                 return UnionOffsets.Select(x => (chord.Tonic + x).Mod(OctaveNoteCount)).ToHashSet();
+            case LineScale.BothSevenths:
+                return Enumerable.Range(0, Scales.StepCount).Select(x => chord.GetPitch(x).Mod(OctaveNoteCount))
+                    .Concat(Sevenths.Select(x => (chord.Tonic + x).Mod(OctaveNoteCount))).ToHashSet();
             default:
                 return OffsetsFromRoot[scale].Select(x => (chord.Root + x).Mod(OctaveNoteCount)).ToHashSet();
         }

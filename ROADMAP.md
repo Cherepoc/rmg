@@ -31,8 +31,8 @@ is removed once it is built, its leftovers kept under *Open work*.
    preset, asked for by the owner, its devices the existing ones and its gaps measured (*A tremolo through the song*, the
    accelerating tremolo into a lift first among them); then the guitars' plan (*Guitars as players play them*), the
    rest of Jazz's cycle (*From the review of 22 October*). The review's record was closed on 27 October.
-5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): a line scale of both sevenths, then the
-   preset; the cycle closing on the bar, the melody sung in unison and 13/8 built.
+5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): the preset, its devices built (the cycle
+   closing on the bar, the melody sung in unison, 13/8 and both sevenths).
 6. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
    with its reason; no new presets but those the owner asks for.
 7. **Parked** (P4): kept for their reasons, not planned.
@@ -485,11 +485,13 @@ sung in unison by the counter-melody (`doubling.unison`, `LineDoubling.UnisonCha
 register on its own instrument, a voice singing the line's note alone where the melody stacks a chord, 97% of its notes
 in the melody's octave and the rest an octave off where its range places them; a part doubled by one pair a section, a
 pair's every stretch of it alike, as a hook intro its source. And 13/8, two 8ths twice and three thrice in an order
-drawn, a genre's alone as 9/8 is (`Meter.Options`). Left:
+drawn, a genre's alone as 9/8 is (`Meter.Options`). And a line scale of both sevenths (`LineScale.BothSevenths`, a
+genre's alone as the pentatonic union is), the section's scale with the minor and the major seventh on the key's tonic,
+a mode holding both as Hamasyan describes it: faint, as a line's scale reaches its passing notes alone, 0.6% of the
+melody's notes on the seventh its scale lacks against 0.1% (`LineScaleTest`); to be heard in the preset, and taken to
+the line's own notes should listening not find it. Left:
 
-1. **A line scale of both sevenths,** natural minor with the major seventh, a mode holding both as Hamasyan describes
-   it, a genre's alone as the pentatonic union is (`LineScales`).
-2. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
+1. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
    the counter-melody, a choir's pad, now and then a dulcimer or a koto for a prepared piano's kanun and santur; 4/4
    heavy for the cycles to run against, the odd meters beside it; a polymeter in half the sections and more, cells of
    5, 7, 3 and 11, closing on the bar more often than drifting; minor modes; contrast high; the guitars' choices off (chugs, tuning, louder

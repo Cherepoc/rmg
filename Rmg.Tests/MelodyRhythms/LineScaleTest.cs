@@ -26,6 +26,9 @@ public sealed class LineScaleTest
         await Assert.That(LineScales.Classes(LineScale.Chromatic, g)!.Count).IsEqualTo(12);
         // the pentatonic union on the key's tonic, C's, both thirds, whatever chord it is over
         await Assert.That(LineScales.Classes(LineScale.Union, g)!.Order()).IsEquivalentTo(new[] { 0, 2, 3, 4, 5, 7, 9, 10 }, CollectionOrdering.Matching);
+        // the section's scale with both sevenths on the key's tonic, C major's B and B flat, a minor's G and G sharp
+        await Assert.That(LineScales.Classes(LineScale.BothSevenths, g)!.Order()).IsEquivalentTo(new[] { 0, 2, 4, 5, 7, 9, 10, 11 }, CollectionOrdering.Matching);
+        await Assert.That(LineScales.Classes(LineScale.BothSevenths, On(3, [9, 11, 12, 14, 16, 17, 19]))!.Order()).IsEquivalentTo(new[] { 0, 2, 4, 5, 7, 8, 9, 11 }, CollectionOrdering.Matching);
         // harmonic minor has two tritones, and its pentatonic line keeps all of it
         await Assert.That(LineScales.Classes(LineScale.Pentatonic, On(0, [0, 2, 3, 5, 7, 8, 11]))).IsNull();
     }
@@ -90,5 +93,40 @@ public sealed class LineScaleTest
         await Assert.That(scales.Where(x => x.Role == TrackRole.Melody).All(x => x.Scale == LineScale.Section)).IsTrue();
         await Assert.That(scales.Count(x => x.Role == TrackRole.Riff)).IsGreaterThan(0);
         await Assert.That(scales.Count(x => x.Role == TrackRole.Melody)).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A genre's lines in both sevenths sing the seventh the section's scale lacks, the songs' own and the section's
+    ///     scale never but a chromatic approach's: the share of the melody's notes on it, over the same songs with the lines
+    ///     in the section's scale, faint as a line's scale reaches its passing notes alone (measured over 64: 0.6% against 0.1%).
+    /// </summary>
+    [Test]
+    public async Task ALinesBothSevenths_SingTheSeventhItsScaleLacks()
+    {
+        static Genre Lines(string scale) => new(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, ByConvention>>.Empty
+            .Add("lineScale", System.Collections.Immutable.ImmutableDictionary<string, ByConvention>.Empty.Add(scale, new(1, 1, 1))));
+        static (int Notes, int Other) Count(CorpusSong song)
+        {
+            var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+            var notes = song.Notes(song.Track(TrackRole.Melody)).ToArray();
+            // the seventh above the key's tonic the section's scale leaves out, the minor where it has the major and the other way
+            return (notes.Length, notes.Count(n =>
+            {
+                var key = common.GetStateTimeline(StateKinds.KeyOffset).GetEffectiveValueAt(n.Position);
+                var altered = common.GetStateTimeline(StateKinds.ScaleAlterations).GetEffectiveValueAt(n.Position);
+                var scale = common.GetStateTimeline(StateKinds.ScaleOffsets).GetEffectiveValueAt(n.Position);
+                var by = altered.IsSet ? altered.Value : StepAlterations.None;
+                var classes = scale.Select((o, i) => (o + key + by.By(i)).Mod(12)).ToHashSet();
+                var tonic = (scale[0] + key + by.By(0)).Mod(12);
+                var other = new[] { 10, 11 }.Select(x => (tonic + x).Mod(12)).Where(x => !classes.Contains(x)).ToArray();
+                return other.Contains(n.Value.Offset.Mod(12));
+            }));
+        }
+
+        var pairs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => (On: Count(TestCorpus.Get(seed, new SongOverrides(Genre: Lines("bothSevenths")))),
+            Off: Count(TestCorpus.Get(seed, new SongOverrides(Genre: Lines("section"))))));
+        var (on, off) = (pairs.Sum(x => x.On.Other) / (double)pairs.Sum(x => x.On.Notes), pairs.Sum(x => x.Off.Other) / (double)pairs.Sum(x => x.Off.Notes));
+        Console.WriteLine($"the melody's notes on the seventh its scale lacks: {on:P1} in both sevenths, {off:P1} in the section's scale");
+        await Assert.That(on).IsGreaterThan(off + 0.002);
     }
 }
