@@ -24,6 +24,17 @@ internal sealed record SongDraft(
 )
 {
     /// <summary>
+    ///     The figures of each appearance under a solo whose players play a figure apart from its section's, the walk under
+    ///     the soloist, by its place among the song's sections and the player, its section's others with it
+    ///     (<see cref="Composition.Figures" />); the section's figures elsewhere (<see cref="FiguresAt" />).
+    /// </summary>
+    public ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> AppearanceFigures { get; init; } = ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>>.Empty;
+
+    /// <summary>The figures a stretch the song plays as a section plays, by its appearance's place: an appearance's own under a solo, its section's elsewhere.</summary>
+    public ImmutableDictionary<FigurePlayer, string> FiguresAt(SongMap map, int index) =>
+        AppearanceFigures.GetValueOrDefault(index) ?? Figures.GetValueOrDefault(map.Sections[index].SectionId, ImmutableDictionary<FigurePlayer, string>.Empty);
+
+    /// <summary>
     ///     Where the song plays in stop time as stop time played it, its phrases and bars of ensemble hits that a part
     ///     carries, none before it or where it is left out: the stages after it keep to these, the stages before it to the
     ///     phrases drawn (<see cref="SongDecisions.StopTime" />).
@@ -411,7 +422,7 @@ internal static class SongStages
                 index => song.AppearanceStream(SongStream.BlockHarmony, index),
                 index => song.Sections[index].TwinLead,
                 index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
-                (index, role) => draft.Figures.GetValueOrDefault(song.Form.Map.Sections[index].SectionId)?.Keys.Any(x => Figures.RoleOf(x) == role) == true,
+                (index, role) => draft.FiguresAt(song.Form.Map, index).Keys.Any(x => Figures.RoleOf(x) == role),
                 song.Genre,
                 song.Tracks.Definitions,
                 draft.Holds(song)

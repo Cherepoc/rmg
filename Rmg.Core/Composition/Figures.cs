@@ -42,7 +42,11 @@ public enum FigurePlayer
 ///     loose figure keeps as they were, so that a bass's cycle of its chord's steps takes them by turns there
 ///     (<see cref="SectionGenerator.RootAndFifth" />).
 /// </param>
-public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false)
+/// <param name="SoloLean">
+///     How a solo over the band leans it, the likelier above 0 under the soloist than in the section's other appearances,
+///     the walk opening up under a solo from a head played in two (<see cref="Figures.SoloWalkOdds" />).
+/// </param>
+public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0)
 {
     /// <summary>
     ///     Whether it is played as a player varies it, its onsets and the player's own notes each by a chance, by how
@@ -141,6 +145,12 @@ internal static class Figures
     /// <summary>How much likelier an alternating bass plays a figure of strong beats (<see cref="Figure.Strong" />) where its genre has one, the odds against the others.</summary>
     public const double AlternatingOnHalvesOdds = 16;
 
+    /// <summary>
+    ///     How much likelier a figure leaning to a solo (<see cref="Figure.SoloLean" />) is under a solo over the band than in
+    ///     the section's other appearances, the odds against the others: a walk under the soloist where the head is in two.
+    /// </summary>
+    public const double SoloWalkOdds = 16;
+
     /// <summary>A player's own rhythm, as its pool names it.</summary>
     public const string Own = "own";
 
@@ -190,7 +200,7 @@ internal static class Figures
         new("halves", "The boom, on 1 and 3", FigurePlayer.Bass, [0, 8], 16, null, 0, false, Strong: true),
         // a walking bass, a quarter on every beat of any meter, its line moving on at each, passing on 2 and 4 between
         // the chord's notes on 1 and 3
-        new("walk", "Walking, a quarter on every beat", FigurePlayer.Bass, [0, 4, 8, 12], 16, null, 0, false, Walks: true),
+        new("walk", "Walking, a quarter on every beat", FigurePlayer.Bass, [0, 4, 8, 12], 16, null, 0, false, Walks: true, SoloLean: 1),
         new("waltz", "The waltz, the oom on 1", FigurePlayer.Bass, [0], 12, null, 0, false, Meter.ThreeFour, Exact: true),
         new("eighths", "A pulse in even 8ths", FigurePlayer.Bass, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 0, false),
         new("sixteenths", "A pulse in even 16ths", FigurePlayer.Bass, [..Enumerable.Range(0, 16)], 16, null, 0, false),
@@ -237,15 +247,33 @@ internal static class Figures
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var players = Enum.GetValues<FigurePlayer>();
+        // every section's figure of each player under a solo over the band, drawn apart where a figure of its pool leans to a
+        // solo, which its appearances that are solos play, none where it plays the section's own
+        var underSolos = new Dictionary<int, Dictionary<FigurePlayer, Figure?>>();
         // every section's figure of each player, none for its own rhythm, each player drawn in turn
         var drawn = song.SectionIds.Distinct().ToDictionary(id => id, id =>
         {
             var section = song.SectionOf(id);
             var context = song.Stream(SongStream.Figures, id);
+            // the figures under a solo from a sequence of their own, a draw for every player whatever its pool
+            var apart = song.Stream(SongStream.FiguresUnderSolos, id);
             // a figure of its own shape in a bar of its meter alone, a steady one in any
             var meter = song.SectionMeters[id];
             var energy = section.EnergyTilt;
             var figures = new Dictionary<FigurePlayer, Figure?>();
+            var underSolo = underSolos[id] = [];
+            // a figure drawn as the section plays it: one an earlier player drew that this one plays too, a blast's snare
+            // with its kick, a breakdown's kick with its riff, and none in a calm section, neither a riff's gallop nor the
+            // drums' blast
+            Figure? Settled(FigurePlayer player, string name, Dictionary<FigurePlayer, Figure?> earlier)
+            {
+                var shared = earlier.Values.FirstOrDefault(x => x is not null && Of(player, x.Name) is not null);
+                var figure = shared is not null && shared.Fits(meter) ? Of(player, shared.Name) : Of(player, name);
+                if (player == FigurePlayer.Ground && section.Breakdown)
+                    figure = Of(player, "withRiff");
+                return section.Form.Kind == SectionFormKind.Calm ? null : figure;
+            }
+
             foreach (var player in players)
             {
                 // the player's own rhythm where a genre's pool keeps no figure a bar not in four plays
@@ -259,17 +287,15 @@ internal static class Figures
                 // where it has none
                 if (player == FigurePlayer.Bass && section.BassCycle.SequenceEqual(SectionGenerator.RootAndFifth) && meter.Groups is [var first, var second] && first == second)
                     options = [..Tilt.Of(AlternatingOnHalvesOdds, 1).Weigh(options, x => Of(player, x) is { Strong: true } ? 1 : 0)];
-                var name = context.Pick(energy.Weigh(options, x => Of(player, x)?.EnergyLean ?? 0));
-                // a figure an earlier player drew that this one plays too, a blast's snare with its kick, drawn all the same
-                // so that the draws are as many
-                var shared = figures.Values.FirstOrDefault(x => x is not null && Of(player, x.Name) is not null);
-                figures[player] = shared is not null && shared.Fits(meter) ? Of(player, shared.Name) : Of(player, name);
-                // a breakdown's kick with its riff, drawn all the same
-                if (player == FigurePlayer.Ground && section.Breakdown)
-                    figures[player] = Of(player, "withRiff");
-                // and none in a calm section, neither a riff's gallop nor the drums' blast, drawn all the same
-                if (section.Form.Kind == SectionFormKind.Calm)
-                    figures[player] = null;
+                var weighed = energy.Weigh(options, x => Of(player, x)?.EnergyLean ?? 0);
+                var name = context.Pick(weighed);
+                // under a solo the options leaning to it the likelier, a walk under the soloist, drawn apart where the pool
+                // weighs one, every draw made all the same; shared, a breakdown's and a calm section's as the section's
+                double SoloLean(string x) => Of(player, x)?.SoloLean ?? 0;
+                var soloName = apart.Pick(Tilt.Of(SoloWalkOdds, 1).Weigh(weighed, SoloLean));
+                figures[player] = Settled(player, name, figures);
+                if (weighed.Any(x => x.Weight > 0 && SoloLean(x.Value) != 0))
+                    underSolo[player] = Settled(player, soloName, figures.Where(x => x.Key != player).ToDictionary(x => x.Key, x => underSolo.TryGetValue(x.Key, out var f) ? f : x.Value));
             }
             return figures;
         });
@@ -285,18 +311,39 @@ internal static class Figures
         // and a loop's bass and riff the figures of the section whose lines it plays, drawn all the same
         foreach (var id in drawn.Keys.Where(x => song.SectionOf(x).LinesFrom is not null))
             foreach (var player in new[] { FigurePlayer.Bass, FigurePlayer.Riff })
+            {
                 drawn[id][player] = drawn[song.SectionOf(id).LinesFrom!.Value][player];
+                // its figure under a solo its source's too
+                if (underSolos[song.SectionOf(id).LinesFrom!.Value].TryGetValue(player, out var under))
+                    underSolos[id][player] = under;
+                else
+                    underSolos[id].Remove(player);
+            }
         // but a section running a figure across its bar lines, its cycle kept, as a mutating groove keeps it, its figures
         // drawn all the same: one of fixed onsets, as one that follows, the kick with the riff, follows it as the cycle runs it
         foreach (var id in drawn.Keys.Where(draft.Polymeters.Contains))
             foreach (var player in players)
+            {
                 drawn[id][player] = drawn[id][player] is { Follows: not null } follows ? follows : null;
+                // and under a solo one that follows, or where its figure there cannot play, the section's it keeps
+                if (underSolos[id].TryGetValue(player, out var under) && under is not { Follows: not null })
+                    underSolos[id].Remove(player);
+            }
 
-        // the figures laid, by their sections and players, which the stages after read: one drawn and never played, its
-        // player resting or its time halved, leaves the player its own rhythm
+        // the appearances played as a solo over the band, a drum solo's band resting or striking its hits, each playing its
+        // section's figures under a solo but a soloist's, whose part solos
+        bool Apart(Play play, FigurePlayer player) => song.Solos.TryGetValue(play.Index, out var solo) && !solo.IsDrumSolo && !solo.Soloists.Contains(RoleOf(player))
+                                                     && underSolos[play.Span.SectionId].ContainsKey(player);
+        // a player's figure in a stretch the song plays as a section, an intro's window and a hook intro as their sources
+        Figure? FigureAt(Play play, FigurePlayer player) => Apart(play, player) ? underSolos[play.Span.SectionId][player] : drawn[play.Span.SectionId][player];
+
+        // the figures laid, by their sections and players, and by the appearances playing one apart under a solo, which the
+        // stages after read: one drawn and never played, its player resting or its time halved, leaves the player its own rhythm
         var laid = new HashSet<(int Section, FigurePlayer Player)>();
-        if (drawn.Values.All(x => x.Values.All(f => f is null)))
-            return Laid(song, draft, drawn, laid);
+        var laidApart = new HashSet<(int Index, FigurePlayer Player)>();
+        var plays = song.Form.Map.Plays.Where(x => !x.IsEnding).ToArray();
+        if (plays.All(play => players.All(x => FigureAt(play, x) is null)))
+            return Laid(song, draft, drawn, laid, underSolos, laidApart);
 
         // a two-bar figure's side counted from the song's first bar, so that a clave runs on across the sections
         var barsBefore = new Dictionary<SectionSpan, int>();
@@ -319,19 +366,19 @@ internal static class Figures
 
         // what a figure that follows a player strikes with in a section: its tracks, the riff's the bass's where the song has no
         // riff, the claves' the snare's where the claves play no figure there and the snare plays the bossa nova's clave
-        int[] Followed(FigurePlayer player, SectionSpan span) => player switch
+        int[] Followed(FigurePlayer player, Play play) => player switch
         {
             FigurePlayer.Riff when tracks[player].Length == 0 && TrackOf(TrackRole.Bass) is { } bass => [bass],
-            FigurePlayer.Claves when (tracks[player].Length == 0 || drawn[span.SectionId][player] is null) && drawn[span.SectionId][FigurePlayer.Backbeat]?.Name == "bossaClave"
+            FigurePlayer.Claves when (tracks[player].Length == 0 || FigureAt(play, player) is null) && FigureAt(play, FigurePlayer.Backbeat)?.Name == "bossaClave"
                 => tracks[FigurePlayer.Backbeat],
-            FigurePlayer.Claves when drawn[span.SectionId][player] is null => [],
+            FigurePlayer.Claves when FigureAt(play, player) is null => [],
             _ => tracks[player]
         };
 
         // a figure that follows the riff where the bass stands in for it and plays a figure of its own there, not one around
         // the kick, which it then follows as that figure plays it, in the last turn
-        bool AfterBass(Figure figure, SectionSpan span) => figure.Follows == FigurePlayer.Riff && tracks[FigurePlayer.Riff].Length == 0
-                                                          && drawn[span.SectionId][FigurePlayer.Bass] is { Follows: null, AnswersKick: false };
+        bool AfterBass(Figure figure, Play play) => figure.Follows == FigurePlayer.Riff && tracks[FigurePlayer.Riff].Length == 0
+                                                   && FigureAt(play, FigurePlayer.Bass) is { Follows: null, AnswersKick: false };
 
         // the parts the form stops, a stop ending's silence, which no figure strikes into
         var holds = draft.Holds(song);
@@ -348,15 +395,16 @@ internal static class Figures
                 {
                     var played = notes.ToList();
                     // the sections as the song plays them, an intro's window and a hook intro as their sources
-                    foreach (var span in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span))
+                    foreach (var play in plays)
                     {
-                        if (drawn[span.SectionId][player] is not { } figure || AfterBass(figure, span) != late)
+                        var span = play.Span;
+                        if (FigureAt(play, player) is not { } figure || AfterBass(figure, play) != late)
                             continue;
                         // the snare comping only where it colours the groove, never where it leads the backbeat
                         if (player == FigurePlayer.Comp && song.SectionOf(span.SectionId).DrumRoles.GetValueOrDefault(track) != DrumRole.Colour)
                             continue;
                         // one that follows where the song plays what it follows, the riff's where it has a riff or a bass
-                        if (figure.Follows is { } followed && Followed(followed, span).Length == 0)
+                        if (figure.Follows is { } followed && Followed(followed, play).Length == 0)
                             continue;
                         // every bar, a short last one's figure cut at the section's end
                         for (var index = 0; index < span.BarCount; index++)
@@ -365,7 +413,7 @@ internal static class Figures
                             bool In(double position) => Span.Within(position, bar, end);
                             var own = played.Where(x => In(x.Position)).ToArray();
                             double[] onsets = figure.Follows is { } follows
-                                ? [..Followed(follows, span).SelectMany(t => timelines[t].EventTimeline).Where(x => In(x.Position)).Select(x => x.Position).Distinct().Order()]
+                                ? [..Followed(follows, play).SelectMany(t => timelines[t].EventTimeline).Where(x => In(x.Position)).Select(x => x.Position).Distinct().Order()]
                                 : figure.Step > 0
                                     ? [..figure.StepsIn(span.Meter).Select(x => bar + x)]
                                     : [..figure.Onsets.Select(x => x - (barsBefore[span] + index) % (figure.Sixteenths / span.Meter.Sixteenths) * span.Meter.Sixteenths)
@@ -385,7 +433,12 @@ internal static class Figures
                                 && !(player == FigurePlayer.Ground && figure.Step > 0)
                                 || figure.AnswersKick && !tracks[FigurePlayer.Ground].Any(t => timelines[t].EventTimeline.Any(x => In(x.Position))))
                                 continue;
-                            laid.Add((span.SectionId, player));
+                            // an appearance's figure apart as the appearance lays it, a hook intro's playing it as its source
+                            // does without telling of the source's own
+                            if (!Apart(play, player))
+                                laid.Add((span.SectionId, player));
+                            else if (play.Span == play.Source)
+                                laidApart.Add((play.Index, player));
                             played.RemoveAll(x => In(x.Position));
                             // a loose figure's onsets and the player's own notes each kept by a chance, from a sequence of the
                             // bar's, by its place in its section, and the track's own
@@ -407,7 +460,7 @@ internal static class Figures
             draft = draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
         }
 
-        return Laid(song, draft, drawn, laid);
+        return Laid(song, draft, drawn, laid, underSolos, laidApart);
     }
 
     /// <summary>
@@ -421,8 +474,10 @@ internal static class Figures
     {
         var isBackbeat = meter.Backbeats.Any(x => Math.Abs(bar + x - at) < 1e-6);
         var weak = BassLeadingLayers.Line.StrongestWeakRank + 1;
+        // never a pickup, whose note the line leaves out but where it leads into a change, though its own note was one
         var note = BeatAccent.Restrike(source.Value, isBackbeat ? weak : 0, weak)
-            .With(CompositionStateKinds.LineStep, Math.Max(1, source.Value.GetStateValue(CompositionStateKinds.LineStep)));
+            .With(CompositionStateKinds.LineStep, Math.Max(1, source.Value.GetStateValue(CompositionStateKinds.LineStep)))
+            .With(CompositionStateKinds.LinePickup, 0);
         var offset = (long)Math.Round((at - source.Position) * 4);
         return offset == 0 ? note : note.With(CompositionStateKinds.NoteKey, Seeds.Key(source.Value.GetStateValue(CompositionStateKinds.NoteKey), offset));
     }
@@ -442,13 +497,30 @@ internal static class Figures
     /// <summary>The drums' players, whose rhythm a half or double time stretches or presses.</summary>
     private static readonly ImmutableHashSet<FigurePlayer> Drums = [FigurePlayer.Ground, FigurePlayer.Backbeat, FigurePlayer.Time, FigurePlayer.Claves, FigurePlayer.Comp];
 
-    /// <summary>The song with the figures laid traced and handed on, and a heavy figure's backbeat under them.</summary>
-    private static SongDraft Laid(SongDecisions song, SongDraft draft, Dictionary<int, Dictionary<FigurePlayer, Figure?>> drawn, HashSet<(int Section, FigurePlayer Player)> laid)
+    /// <summary>
+    ///     The song with the figures laid traced and handed on, a section's and, where an appearance under a solo plays one
+    ///     apart, the appearance's, its section's others with it, and a heavy figure's backbeat under them.
+    /// </summary>
+    private static SongDraft Laid(SongDecisions song, SongDraft draft, Dictionary<int, Dictionary<FigurePlayer, Figure?>> drawn, HashSet<(int Section, FigurePlayer Player)> laid,
+        Dictionary<int, Dictionary<FigurePlayer, Figure?>> underSolos, HashSet<(int Index, FigurePlayer Player)> laidApart)
     {
         var figures = drawn.ToImmutableDictionary(x => x.Key, x => x.Value.Where(f => f.Value is not null && laid.Contains((x.Key, f.Key))).ToImmutableDictionary(f => f.Key, f => f.Value!.Name));
         foreach (var (id, played) in figures)
             StateTrace.RecordSection(TracePoints.Figures, SectionGenerator.SectionTrace, id, string.Join(", ", played.Select(x => $"{x.Key} {x.Value}")), played);
-        return HeavyBackbeat(song, draft with { Figures = figures });
+        // each appearance under a solo whose player plays a figure apart, or its own rhythm apart, its section's others with it
+        var apart = new Dictionary<int, ImmutableDictionary<FigurePlayer, string>>();
+        foreach (var (index, solo) in song.Solos.Where(x => !x.Value.IsDrumSolo).OrderBy(x => x.Key))
+        {
+            var id = song.Form.Map.Sections[index].SectionId;
+            var players = underSolos[id].Keys.Where(x => !solo.Soloists.Contains(RoleOf(x))).ToArray();
+            if (players.Length == 0)
+                continue;
+            var played = figures[id].RemoveRange(players).AddRange(players.Where(x => laidApart.Contains((index, x))).Select(x => KeyValuePair.Create(x, underSolos[id][x]!.Name)));
+            apart[index] = played;
+            StateTrace.RecordSection(TracePoints.FiguresUnderSolo, SectionGenerator.SectionTrace, id, $"{index}: {string.Join(", ", played.Select(x => $"{x.Key} {x.Value}"))}", (index, played));
+        }
+
+        return HeavyBackbeat(song, draft with { Figures = figures, AppearanceFigures = apart.ToImmutableDictionary() });
     }
 
     /// <summary>
@@ -461,7 +533,7 @@ internal static class Figures
     private static SongDraft HeavyBackbeat(SongDecisions song, SongDraft draft)
     {
         var map = song.Form.Map;
-        var spans = map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => draft.Figures.GetValueOrDefault(x.SectionId)?.GetValueOrDefault(FigurePlayer.Ground) is { } ground && Of(FigurePlayer.Ground, ground)?.Heavy == true).ToArray();
+        var spans = map.Plays.Where(x => !x.IsEnding).Where(x => draft.FiguresAt(map, x.Index).GetValueOrDefault(FigurePlayer.Ground) is { } ground && Of(FigurePlayer.Ground, ground)?.Heavy == true).Select(x => x.Span).ToArray();
         var snares = DrumGroups.Snare.Tracks.Where(draft.Timeline.TrackTimelineMap.ContainsKey).ToArray();
         if (spans.Length == 0 || snares.Length == 0)
             return draft;

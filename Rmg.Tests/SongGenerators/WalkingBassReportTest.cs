@@ -30,21 +30,20 @@ public sealed class WalkingBassReportTest
         public static Counts Empty() => new(new int[5], new int[5], new int[5], new int[5], new int[5], new int[5]);
     }
 
-    /// <summary>The counts over the songs' walking sections, or over every section, where the bass plays its own rhythm.</summary>
+    /// <summary>The counts over the songs' walking appearances, or over every appearance, where the bass plays its own rhythm.</summary>
     internal static Counts Measure(IEnumerable<CorpusSong> songs, bool walkingOnly)
     {
         var c = Counts.Empty();
         foreach (var song in songs)
         {
             var bass = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Bass))?.ToArray() ?? [];
-            // the sections whose bass walks
-            var walking = song.Trace.Where(x => x.Point == TracePoints.Figures && ((System.Collections.Immutable.ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(FigurePlayer.Bass) == "walk")
-                .Select(x => x.Section).ToHashSet();
+            // the appearances whose bass walks, a walk under a solo among them, by their places
+            var walking = Bass.SoloWalkTest.FiguresOf(song).Select((x, i) => (x, i)).Where(x => x.x.GetValueOrDefault(FigurePlayer.Bass) == "walk").Select(x => x.i).ToHashSet();
             for (var i = 0; i < bass.Length; i++)
             {
                 var note = bass[i];
                 // the section it plays as, a hook intro's its chorus and the ending's the last section
-                if (song.Map.MeterAt(note.Position).BarDuration is not 4 || song.Map.PlayingAt(note.Position) is not { } play || walkingOnly && !walking.Contains(play.Span.SectionId))
+                if (song.Map.MeterAt(note.Position).BarDuration is not 4 || song.Map.PlayingAt(note.Position) is not { } play || walkingOnly && !walking.Contains(play.Index))
                     continue;
                 var beat = song.Map.BeatInBar(note.Position);
                 // beats 1 to 4, and between the beats

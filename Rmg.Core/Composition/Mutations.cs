@@ -110,7 +110,7 @@ internal static class Mutations
         {
             var section = song.SectionOf(span.SectionId);
             // the drums playing their own rhythm alone: not a figure's or one a figure follows, a cycle's run across the bar lines, one bound to a lead or a lead
-            var figures = draft.Figures.GetValueOrDefault(span.SectionId, ImmutableDictionary<FigurePlayer, string>.Empty);
+            var figures = draft.FiguresAt(song.Form.Map, index);
             // a player playing a figure, or one a figure follows, as a bass with the kick
             bool Fixed(FigurePlayer player) => figures.ContainsKey(player) || figures.Any(x => Figures.Of(x.Key, x.Value)?.Follows == player);
             int[] own = holds.Meets(Hold.Polymeter, span.Start, span.End) ? [] :

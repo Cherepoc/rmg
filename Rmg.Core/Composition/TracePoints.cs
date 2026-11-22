@@ -75,6 +75,13 @@ internal static class TracePoints
     /// <summary>The figures a section's players play in place of their own rhythms, by their players (an <c>ImmutableDictionary</c> of <see cref="FigurePlayer" /> and the figure's name, <see cref="Composition.Figures" />).</summary>
     public const string Figures = "Figures";
 
+    /// <summary>
+    ///     An appearance under a solo whose players play a figure apart from its section's: its place and the figures it plays,
+    ///     its section's others with them (an <c>(int, ImmutableDictionary)</c> of the place and <see cref="FigurePlayer" />
+    ///     with the figure's name, <see cref="Composition.Figures.SoloWalkOdds" />).
+    /// </summary>
+    public const string FiguresUnderSolo = "Figures under a solo";
+
     /// <summary>Whether a section pushes its chord changes (a <c>bool</c>).</summary>
     public const string Push = "Push";
 

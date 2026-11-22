@@ -337,7 +337,8 @@ public sealed class GenreDevicesReportTest
             ["appearances a part picks faster into"] = appearances > 0 ? song.Trace.Where(x => x.Point == TracePoints.TremoloBuild).Select(x => (int)x.Value!).Distinct().Count() / (double)appearances : double.NaN,
             ["songs ending on a cadenza"] = song.Song.Map!.Ending.Kind == EndingKind.Cadenza ? 1 : 0,
             ["intros of entries over bars of their own"] = song.Song.Map!.Intro.Kind == IntroKind.Entries ? song.Song.Map!.Intro.Window.IsBefore ? 1 : 0 : double.NaN,
-            ["sections whose bass walks"] = Sections(TracePoints.Figures, x => ((ImmutableDictionary<FigurePlayer, string>)x!).GetValueOrDefault(FigurePlayer.Bass) == "walk"),
+            // by its appearances, a walk under a solo among them (Figures.SoloWalkOdds)
+            ["appearances whose bass walks"] = Bass.SoloWalkTest.FiguresOf(song).Select(x => x.GetValueOrDefault(FigurePlayer.Bass) == "walk" ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
             ["sections on a named progression"] = Harmony(TracePoints.NamedProgression, x => x is not null),
             ["songs breathing"] = (bool)song.Trace.Single(x => x.Point == TracePoints.Rubato).Value! ? 1 : 0,
             ["songs whose energy follows the mood"] = (double)song.Trace.Single(x => x.Point == TracePoints.MoodEnergy).Value! != 0 ? 1 : 0,
@@ -427,7 +428,7 @@ public sealed class GenreDevicesReportTest
         ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
         ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
         ["appearances a part tremolo-picks"] = "articulation", ["tremolos faster than 16ths"] = "tremoloSpeed", ["appearances a part picks faster into"] = "articulation",
-        ["songs ending on a cadenza"] = "ending", ["intros of entries over bars of their own"] = "introWindow", ["sections whose bass walks"] = "figure",
+        ["songs ending on a cadenza"] = "ending", ["intros of entries over bars of their own"] = "introWindow", ["appearances whose bass walks"] = "figure",
         ["sections on a named progression"] = "progression", ["songs breathing"] = "rubato", ["songs whose energy follows the mood"] = "moodEnergy",
         ["fills keeping their feet"] = "fillFeet", ["sections keeping time on a tom"] = "kit", ["snare notes flammed or dragged"] = "rudiments",
         ["hat rolls' strokes a beat"] = "hatRollRate", ["polymeters' cells in 16ths"] = "polymeterCell", ["sections in a tuplet or a grouping"] = "feel",
