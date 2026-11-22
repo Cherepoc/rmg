@@ -31,11 +31,9 @@ is removed once it is built, its leftovers kept under *Open work*.
    preset, asked for by the owner, its devices the existing ones and its gaps measured (*A tremolo through the song*, the
    accelerating tremolo into a lift first among them); then the guitars' plan (*Guitars as players play them*), the
    rest of Jazz's cycle (*From the review of 22 October*). The review's record was closed on 27 October.
-5. **Jazz metal** (P2, the owner's ask of 22 November 2026, *Open work*): the preset, its devices built (the cycle
-   closing on the bar, the melody sung in unison, 13/8 and both sevenths).
-6. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
+5. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
    with its reason; no new presets but those the owner asks for.
-7. **Parked** (P4): kept for their reasons, not planned.
+6. **Parked** (P4): kept for their reasons, not planned.
 
 ## Listening
 
@@ -489,13 +487,14 @@ drawn, a genre's alone as 9/8 is (`Meter.Options`). And a line scale of both sev
 genre's alone as the pentatonic union is), the section's scale with the minor and the major seventh on the key's tonic,
 a mode holding both as Hamasyan describes it: faint, as a line's scale reaches its passing notes alone, 0.6% of the
 melody's notes on the seventh its scale lacks against 0.1% (`LineScaleTest`); to be heard in the preset, and taken to
-the line's own notes should listening not find it. Left:
-
-1. **The preset:** the piano on the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on
-   the counter-melody, a choir's pad, now and then a dulcimer or a koto for a prepared piano's kanun and santur; 4/4
-   heavy for the cycles to run against, the odd meters beside it; a polymeter in half the sections and more, cells of
-   5, 7, 3 and 11, closing on the bar more often than drifting; minor modes; contrast high; the guitars' choices off (chugs, tuning, louder
-   forms' guitars, bends). Measured in `GenreIdiomsReportTest`, its listening questions written with it.
+the line's own notes should listening not find it. And the preset (`jazzMetal`), on 23 November 2026: the piano on
+the melody, the chords, the riff and the solo, a finger or a synth bass, a voice on the counter-melody, a choir's pad,
+a dulcimer or a koto now and then on the riff for a prepared piano's kanun and santur; 4/4 heavy, the odd meters beside
+it; the guitars' choices off. Over 32 songs (`GenreIdiomsReportTest`): 51% of sections polymetric, 62% of their cycles
+closing on the bar, 52% on one chord, 30% over a pedal, 15% sung in unison, the snare on 2 and 4 in 42% of bars as a
+third of the sections play in half time, the tempo 135 on the average; the riff chugging in 12% of sections, though the
+preset names none, as a fierce mood leans it. Asked as `jazzmetal-closing-cycle` (heard 0.59 apart in the songs it
+would ask) and `jazzmetal-voice-unison` (0.19), queued.
 
 Later, should listening ask (P3): a cycle shrinking in a later appearance, 5 to 4 and 3 to 2, the climax's, as
 `Polymeter.GrowChance` grows one; a section's last bar lengthened, seven bars of 5/8 and one of 7/8, as

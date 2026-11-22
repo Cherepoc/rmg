@@ -195,6 +195,9 @@ public sealed class GenreIdiomsReportTest
         ["folk"] = [("melody mean move", 0, 2.5), ("fills a minute", 0, 4)],
         ["pop"] = [("snare on 2 and 4", 0.75, 1), ("chords in 4 bars", 2, 5), ("songs changing key", 0.2, 0.6), ("tempo", 95, 125)],
         ["metal"] = [("kick hits a bar", 4, 16), ("sections with the riff in power chords", 0.7, 1), ("guitars' notes palm-muted", 0.15, 1), ("tempo", 120, 180)],
+        ["jazzMetal"] = [("sections polymetric", 0.4, 0.8), ("polymeters closing on the bar", 0.4, 0.8), ("sections singing the melody in unison", 0.1, 0.6), ("sections on one chord", 0.3, 0.7),
+            // the backbeat a half-time drummer's in a third of its sections
+            ("snare on 2 and 4", 0.3, 1), ("riff notes off the scale", 0, 0.15), ("tempo", 95, 180)],
         ["funk"] = [("sections sharing a progression", 0.4, 1), ("melody bars repeated", 0.1, 1), ("chords stabbed (a 16th or shorter)", 0.15, 1), ("lifts dropped", 0, 0)]
     };
 

@@ -124,7 +124,16 @@ public sealed class ListeningQuestionsTest
         new("chamber-deceptive-cadence", "A Chamber piece's phrase cadencing on V and moving to vi where home was expected, then played again to close home, against the phrase closing home the first time: a period drawn out, or one that loses its way?",
             "Whether the concert and ballad genres' cadences deceive (deceptiveCadence.sections, Chamber 20-25-25, Orchestral 20-25-25, Cinematic piano 15-25-30, Symphonic 10-15-20, Power ballad 10-15-15, Pop and Soul 5-10-10: Progressions.DeceptiveRun, the section's last pass from vi, ♭VI in minor, and that pass played again from home), here every section that cadences home deceiving against none; heard worse, the genres' chances lowered or taken out.", "chamber", [],
             new() { ["deceptiveCadence"] = new() { ["sections"] = 0 } },
-            x => Deceived(x) is { Length: > 0 } at ? at[0] : null, Places: Deceived, WithPatch: new() { ["deceptiveCadence"] = new() { ["sections"] = 100 } })
+            x => Deceived(x) is { Length: > 0 } at ? at[0] : null, Places: Deceived, WithPatch: new() { ["deceptiveCadence"] = new() { ["sections"] = 100 } }),
+        new("jazzmetal-closing-cycle", "A Jazz metal riff of odd groups, the piano and the bass in unison, closing on the bar, 3+3+3+3+4 or 5+5+6 in a bar of 4/4 over a backbeat that keeps it, against the same riff's cycle drifting across the bar lines until its pattern starts it afresh: a folk dance's lilt over the groove, or a riff that only stumbles?",
+            "Whether a genre's polymeter closes on the bar (polymeter.closes, Jazz metal 70-60-40: Polymeter.Closing, the cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell the rest), here every polymetric section closing against drifting; heard worse, Jazz metal's cycles drifting as the songs' do.", "jazzMetal", [],
+            new() { ["polymeter"] = new() { ["closes"] = 0 } },
+            x => Closed(x) is { Length: > 0 } at ? at[0] : null, In: (x, span) => Closed(x).Contains(span.Start), Places: Closed, WithPatch: new() { ["polymeter"] = new() { ["closes"] = 100 } }),
+        new("jazzmetal-voice-unison", "A Jazz metal melody on the piano sung with it in unison by a wordless voice, note for note in the piano's register, against the voice singing a counter-melody of its own: a tune carried by the voice, or a doubling that blurs the piano?",
+            "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.", "jazzMetal", [],
+            new() { ["doubling"] = new() { ["unison"] = 0, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } },
+            x => Sung(x) is { Length: > 0 } at ? at[0] : null, Places: Sung, Part: "Counter-melody",
+            WithPatch: new() { ["doubling"] = new() { ["unison"] = 100, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } })
     ];
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
@@ -189,6 +198,29 @@ public sealed class ListeningQuestionsTest
         return
         [
             ..song.Map.Plays.Where(x => echoed.Contains(x.Index) && !x.IsEnding).Select(x => x.Span)
+                .Select(span => counter.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(x => (double?)x.Position).FirstOrDefault())
+                .OfType<double>().Order()
+        ];
+    }
+
+    /// <summary>Where a song's sections' cycles closing on the bar start, in beats, in every appearance (<see cref="Polymeter.CloseChance" />).</summary>
+    private static double[] Closed(CorpusSong song) =>
+    [
+        ..song.Map.Plays.Where(x => !x.IsEnding && song.PolymeterPlans.TryGetValue(x.Span.SectionId, out var plan) && plan.Sixteenths % x.Span.Meter.Groups.Sum() == 0)
+            .Select(x => x.Span.Start).Order()
+    ];
+
+    /// <summary>Where the counter-melody first sings the melody in unison in every appearance it does, in beats (<see cref="LineDoubling.UnisonChance" />).</summary>
+    private static double[] Sung(CorpusSong song)
+    {
+        var sung = song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int Index, TrackRole Source, TrackRole Target, int Step))x.Value!)
+            .Where(x => x is { Source: TrackRole.Melody, Target: TrackRole.CounterMelody, Step: 0 }).Select(x => x.Index).ToHashSet();
+        if (sung.Count == 0)
+            return [];
+        var counter = song.Song.Notes![song.Track(TrackRole.CounterMelody)];
+        return
+        [
+            ..song.Map.Plays.Where(x => sung.Contains(x.Index) && !x.IsEnding).Select(x => x.Span)
                 .Select(span => counter.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(x => (double?)x.Position).FirstOrDefault())
                 .OfType<double>().Order()
         ];
