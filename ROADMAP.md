@@ -915,11 +915,10 @@ the rootless voicing (#248), built the same day (6ffe7d40), the root left out wh
 listening question jazz-rootless held for the next round, the round full (~/.cache/rmg-worktrees/jazz-rootless-question.patch);
 the fifth, a figure by the form's solos (#249), built the same day (2dc3315f), the bass walking under a solo by a lean
 of its own, Country's and Bluegrass's pools naming the walk, its question country-solo-walk held likewise
-(country-solo-walk-question.patch, its places to narrow to the bass):
+(country-solo-walk-question.patch, its places to narrow to the bass); the sixth, the band left to its riddim (#253),
+built the same day (b34182d4), the drums and the bass one option of the parts alone, every stretch 4 bars, whether
+Dub's want longer for listening to say, its question dub-riddim held likewise:
 
-- **The band left to its riddim** (#253): `Texture`'s Alone given a set of parts rather than one, the drums and the
-  bass alone together a phrase or an appearance, the band coming back: Dub's long stretches, Reggae's, Disco's and
-  Funk's breaks, Hip-hop's.
 - **Three figures more** (#254, #304): the cáscara, a time figure on the timbales' shell in the quieter sections, the
   bell in the louder (Latin, Disco), and the d-beat, a ground and backbeat figure beside the blast (Punk, Black metal,
   the planned skank beat #370): rows of `Figures`' data.
