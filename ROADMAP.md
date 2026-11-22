@@ -927,7 +927,7 @@ day (b56dec3e), on the snare roll's grid as it is, 8ths to 32nds over its three 
 held likewise; the tenth, the channel echo (#305), built the same day (067e3023), on the counter-melody's track and
 so as rare as it, a copy sounding as another part placed as that part, its question fmgame-channel-echo held likewise;
 the last, the deceptive cadence (#302), built the same day (f06da862), a section playing its pattern once more, the
-song's length reckoning it, its question chamber-deceptive-cadence held likewise. Every one built; their eleven
+song's length reckoning it, its question chamber-deceptive-cadence held likewise. Every one built; eight of their
 listening questions held as patches under ~/.cache/rmg-worktrees/ for the next round, the round full:
 
 - **Parked, the phase loop** (#265): a part looping its own phrase of a length that does not divide the section's
