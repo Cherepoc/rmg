@@ -445,15 +445,15 @@ internal sealed class SongFormGenerator
             // the build: the song's snare rolling over the bars before the silent one, where it rolls, its notes twice as
             // fast each bar and louder as it goes, within the section
             var bar = line.Ending.Meter.BarDuration;
-            var rollFrom = Math.Max(gap - FormLayers.BuildRollBars * bar, map.Sections.Where(x => x.Start < gap - 1e-9).Select(x => x.Start).DefaultIfEmpty(0).Max());
+            var (rollFrom, _) = FormLayers.BuildOf(map, line.Position, bar);
             // each bar of the roll at its own rate, every hit counted
             // the snare rolling into the drop whether the drums played the bars before it or not, as a dance track's build
             // brings the drums back over a breakdown
             if (rolls)
                 builds.Add((rollFrom, gap));
             if (rolls)
-                for (var (barStart, step) = (gap - FormLayers.BuildRollBars * bar, FormLayers.BuildRollStart); barStart < gap - 1e-9; barStart += bar, step /= 2)
-                for (var hit = 0; hit < (int)Math.Round(bar / step); hit++)
+                for (var barStart = gap - FormLayers.BuildRollBars * bar; barStart < gap - 1e-9; barStart += bar)
+                for (var (hit, step) = (0, FormLayers.BuildRollStep(barStart, gap, bar)); hit < (int)Math.Round(bar / step); hit++)
                 {
                     var position = barStart + hit * step;
                     if (position < rollFrom - 1e-9)

@@ -9,9 +9,11 @@ namespace Rmg.Core.Composition;
 ///     How a part plays its notes where it is (<see cref="CompositionStateKinds.Articulation" />): its articulations, and the
 ///     finest step it tremolo-picks its notes at, in beats, the tempo's hand coarsening it, 0 where it picks none; and where it
 ///     builds into a louder appearance, picking faster each quarter of its bar, the step it starts at, the one it picked at
-///     before or an 8th, 0 where it builds none (<see cref="Articulations.Tremolo" />).
+///     before or an 8th, 0 where it builds none; and where it builds into a drop, the bar before the drop, its build struck on
+///     the snare roll's grid up to it rather than faster each quarter, 0 elsewhere (<see cref="Articulations.Tremolo" />,
+///     <see cref="FormLayers.BuildRollStep" />).
 /// </summary>
-public readonly record struct ArticulationChoice(PartArticulation Articulates, double TremoloStep, double BuildFrom);
+public readonly record struct ArticulationChoice(PartArticulation Articulates, double TremoloStep, double BuildFrom, double BuildTo);
 
 /// <summary>The articulations a part plays its notes with where it is (<see cref="ArticulationChoice" />).</summary>
 [Flags]
@@ -68,8 +70,44 @@ internal static partial class Articulations
         ImmutableArray<double> steps = fast ? [..TremoloSteps.Skip(MeasuredSteps - 1)] : [..TremoloSteps.Take(MeasuredSteps)];
         // and whether a picked line is carried through its rests, from a sequence of its own
         var through = song.Stream(SongStream.TremoloThrough).TestProbability(TremoloThroughChance.At(song.Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, "tremoloThrough")));
-        // and whether a part builds into a louder appearance, its last bar before it picked faster and faster, from a sequence of
-        // its own and the part's, by the section's sound facet, a genre's; never out of a calm section or into the ending
+        // the bars a build into a drop is played over, the snare roll's (FormLayers.BuildOf), where the appearance after it drops
+        (double From, double To)? DropBuild(int index) =>
+            index + 1 < song.Form.Map.Sections.Length && song.Form.Drops.Any(x => Math.Abs(x - song.Form.Map.Sections[index + 1].Start) < 1e-9)
+                ? FormLayers.BuildOf(song.Form.Map, song.Form.Map.Sections[index + 1].Start, song.Form.Map.Sections[index].Meter.BarDuration)
+                : null;
+        double BeatsPerSecond(double position) => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
+        // the instrument a part plays at a position in an appearance, a section form's own or the one planned there, and the
+        // variant it articulates in there, if any (InstrumentsOverTime.Apply)
+        var plan = draft.Instruments ?? throw new InvalidOperationException("The articulations are chosen before the instruments are planned.");
+        (int Program, int? Variant) Playing(int track, int index, double position)
+        {
+            var planned = plan[track][index];
+            var state = draft.Timeline.TrackTimelineMap.TryGetValue(track, out var map) ? map.GetEffectiveStateMapAt(position) : StateMap.Default;
+            var program = InstrumentsOverTime.ProgramOf(state, planned.Program);
+            return (program, program == planned.Program && planned.Mode != ArticulationMode.None && !planned.Variants.IsEmpty ? planned.Variant : null);
+        }
+        // whether a part's build is played where it builds, on an instrument a build strikes again, the variant it articulates
+        // in too
+        bool PlaysBuild(int track, int index, double position) =>
+            Playing(track, index, position) is var (program, variant) && Articulations.Stutters(program) && (variant is not { } other || Articulations.Stutters(other));
+        double BuildStart(int index) => DropBuild(index) is var (from, _) ? from : song.Form.Map.Sections[index].LastBar;
+        // a build only where the part's instrument plays it (PlaysBuild) and can pick two steps faster than it starts at, from
+        // the step it picks, or an 8th, to the finest of the song's steps at the tempo of its last bar, or into a drop on the
+        // roll's grid over the bars it holds, each no quicker than the hand where a hand plays it (ByHand)
+        bool CanBuild(int index, double picks, int track)
+        {
+            if (!PlaysBuild(track, index, BuildStart(index)))
+                return false;
+            var byHand = ByHand(Playing(track, index, BuildStart(index)).Program);
+            var bar = song.Form.Map.Sections[index].Meter.BarDuration;
+            if (DropBuild(index) is var (from, to))
+                return Enumerable.Range(0, (int)Math.Round((to - from) / bar)).Select(k => from + k * bar)
+                    .Select(at => BuildStep(FormLayers.BuildRollStep(at, to, bar), BeatsPerSecond(at), byHand)).Distinct().Count() >= BuildSteps + 1;
+            return StepsUp(picks > 0 ? picks : TremoloSteps[0], steps[^1], BeatsPerSecond(song.Form.Map.Sections[index].LastBar), byHand) >= BuildSteps;
+        }
+        // and whether a part builds into a louder appearance, its last bar before it picked faster and faster, or into a drop its
+        // build's bars on the roll's grid, from a sequence of its own and the part's, by the section's sound facet, a genre's;
+        // never out of a calm section or into the ending
         bool Builds(int index, int track)
         {
             var span = song.Form.Map.Sections[index];
@@ -92,7 +130,7 @@ internal static partial class Articulations
 
         var tracks = draft.Timeline.TrackTimelineMap.ToBuilder();
         // every part's choice in each stretch it plays as a section, which a doubled note of its line plays too
-        var choices = new Dictionary<TrackRole, Func<double, ArticulationChoice>>();
+        var choices = new Dictionary<TrackRole, (Func<double, ArticulationChoice> At, Func<double, ArticulationChoice> Plain)>();
         foreach (var (track, definition) in song.Tracks.Definitions)
         {
             if (definition is not PitchInstrumentTrack { Role: var role })
@@ -115,10 +153,10 @@ internal static partial class Articulations
             var picking = role is TrackRole.Riff or TrackRole.Rhythm or TrackRole.Melody
                 ? Enumerable.Range(0, song.Form.Map.Sections.Length).ToDictionary(index => index, index => Step(index, track))
                 : [];
-            // a build only where the part can pick two steps faster than it picks, or than an 8th, at the tempo of its last bar
-            var building = role is TrackRole.Riff or TrackRole.Rhythm or TrackRole.Melody
+            // a build where the part can (CanBuild), a line's or a part's chords
+            var building = role is TrackRole.Riff or TrackRole.Rhythm or TrackRole.Melody or TrackRole.Chords or TrackRole.Pad
                 ? Enumerable.Range(0, song.Form.Map.Sections.Length).ToDictionary(index => index, index => Builds(index, track)
-                    && StepsUp(picking[index] > 0 ? picking[index] : TremoloSteps[0], steps[^1], Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(song.Form.Map.Sections[index].LastBar))) >= BuildSteps)
+                    && CanBuild(index, picking.GetValueOrDefault(index), track))
                 : [];
             if (tracks.ContainsKey(track))
                 foreach (var (index, step) in picking.Where(x => x.Value > 0))
@@ -132,21 +170,23 @@ internal static partial class Articulations
             {
                 var step = play is { Index: var index, IsEnding: var ending } && !(ending && FormLayers.HasFinalChord(song.Form.Map.Ending.Kind)) ? picking.GetValueOrDefault(index) : 0;
                 var own = rings || play is { Span: var played } && role.PlaysChords() && Calm(played) ? ringing : articulates;
-                return new ArticulationChoice(through && step > 0 ? own | PartArticulation.Holds : own, step, 0);
+                return new ArticulationChoice(through && step > 0 ? own | PartArticulation.Holds : own, step, 0, 0);
             }
             // a section's own stretch's last bar where the part builds out of it, held through and picked from the step it
-            // picked at, or an 8th, to the finest of the song's steps
-            (double From, ArticulationChoice Choice)? Built(Play play) =>
+            // picked at, or an 8th, to the finest of the song's steps; or into a drop, its build's bars
+            (double From, double To, ArticulationChoice Choice)? Built(Play play) =>
                 play.IsOwn && building.GetValueOrDefault(play.Index) && In(play) is var own
-                    ? (play.Span.LastBar, new ArticulationChoice(own.Articulates | PartArticulation.Holds, steps[^1], own.TremoloStep > 0 ? own.TremoloStep : TremoloSteps[0]))
+                    ? DropBuild(play.Index) is var (from, to)
+                        ? (from, to, new ArticulationChoice(own.Articulates | PartArticulation.Holds, steps[^1], FormLayers.BuildRollStart, to))
+                        : (play.Span.LastBar, play.Span.End, new ArticulationChoice(own.Articulates | PartArticulation.Holds, steps[^1], own.TremoloStep > 0 ? own.TremoloStep : TremoloSteps[0], 0))
                     : null;
             ArticulationChoice At(double position) => song.Form.Map.PlayingAt(position) is { } play
-                ? Built(play) is var (from, built) && position >= from - 1e-9 ? built : In(play)
+                ? Built(play) is var (from, to, built) && position >= from - 1e-9 && position < to - 1e-9 ? built : In(play)
                 : In(null);
             if (tracks.ContainsKey(track))
                 foreach (var (index, _) in building.Where(x => x.Value))
                     StateTrace.RecordSection(TracePoints.TremoloBuild, track, song.Form.Map.Sections[index].SectionId, $"{index}", index);
-            choices.TryAdd(role, At);
+            choices.TryAdd(role, (At, position => In(song.Form.Map.PlayingAt(position))));
             var state = StateTimelineMap.Create(duration, [Along(duration, plays, In, Built)]);
             // on the part's track, which every stage before the notes has made where the part plays, a soloist's from the
             // melody's state among them (Solos), so that its notes take the part's own; a part with no notes plays none
@@ -155,12 +195,14 @@ internal static partial class Articulations
         }
 
         // and a note doubling another part's line as its source plays it there, a note's own choice over its part's: a twin as
-        // its riff, a harmony as the melody, the bass with the riff, each as its instrument can (Apply)
+        // its riff, a harmony as the melody, the bass with the riff, each as its instrument can (Apply); but its source's build
+        // only where its own instrument plays one, the source's choice without it elsewhere
         foreach (var (track, map) in tracks.ToArray())
             if (map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0))
                 tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
                     note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && choices.TryGetValue((TrackRole)(source - 1), out var of)
-                        ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note, of(position)))
+                        ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note,
+                            of.At(position) is { BuildFrom: > 0 } && song.Form.Map.PlayingAt(position) is { Index: var index } && !PlaysBuild(track, index, position) ? of.Plain(position) : of.At(position)))
                         : note));
 
         return draft with
@@ -175,9 +217,9 @@ internal static partial class Articulations
     ///     the section's, and elsewhere, in an intro of its own, the part's own; a change only where it changes.
     /// </summary>
     /// <param name="choice">The part's choice in a stretch it plays as a section, by the stretch, or none, elsewhere.</param>
-    /// <param name="last">Where a stretch's last stretch plays a choice of its own, and the choice, a build's; none where it plays its own.</param>
+    /// <param name="last">Where a stretch plays a choice of its own toward its end, from and to, and the choice, a build's; none where it plays its own.</param>
     private static StateTimeline<LayerValue<ArticulationChoice>> Along(double duration, IReadOnlyList<Play> plays, Func<Play?, ArticulationChoice> choice,
-        Func<Play, (double From, ArticulationChoice Choice)?> last)
+        Func<Play, (double From, double To, ArticulationChoice Choice)?> last)
     {
         // the part's own from the start, and again after a stretch no other follows, past the ending
         var at = new SortedDictionary<double, ArticulationChoice> { [0] = choice(null) };
@@ -186,8 +228,13 @@ internal static partial class Articulations
         foreach (var play in plays)
             at[play.Span.Start] = choice(play);
         foreach (var play in plays)
-            if (last(play) is var (from, built))
+            if (last(play) is var (from, to, built))
+            {
                 at[from] = built;
+                // the stretch's own again after it, before a drop the bar the band rests or plays filtered
+                if (to < play.Span.End - 1e-9)
+                    at[to] = choice(play);
+            }
         var items = new List<TimelineItem<LayerValue<ArticulationChoice>>>();
         foreach (var (position, state) in at.Where(x => x.Key < duration - 1e-9))
             if (items.Count == 0 || items[^1].Value.Value != state)

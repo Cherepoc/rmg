@@ -22,7 +22,7 @@ internal static class GatedChords
     ///     the next chord, the section's end or the band's next stop, whichever comes first; a note pushed ahead of a chord,
     ///     as it reaches the chord's beat, the chord's, and a chord the same as the one before it part of it. Stop time's
     ///     notes as they are, its hits, an arpeggio's, a broken chord being a rhythm of its own, which the gate chops as it
-    ///     plays, as trance gates a pluck, and a solo's, a line of its own. A chord on an instrument that dies away as it rings, a guitar's or a piano's, is
+    ///     plays, as trance gates a pluck, a build's strokes, which strike it faster and faster (<see cref="Articulations.Tremolo" />), and a solo's, a line of its own. A chord on an instrument that dies away as it rings, a guitar's or a piano's, is
     ///     struck again, softer, on every bar line it holds across, so that the gate has a sound to chop.
     /// </summary>
     /// <param name="changes">Where the chords change, in order.</param>
@@ -46,8 +46,10 @@ internal static class GatedChords
         double NextStop(double position) => stops.FirstOrDefault(x => x > position + Epsilon, double.PositiveInfinity);
 
         // every stretch the song plays as a section's, an intro's window as its section's first bars; an intro of its own's
-        // and the ending's notes, which play no gate, as they are, and a broken chord's and a solo's, which hold no chord
-        bool HoldsNoChord(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 || note.State.GetStateValue(CompositionStateKinds.LineSolo) != 0;
+        // and the ending's notes, which play no gate, as they are, and a broken chord's, a build's strokes and a solo's, which
+        // hold no chord
+        bool HoldsNoChord(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 || note.State.GetStateValue(CompositionStateKinds.LineSolo) != 0
+                                                || note.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildFrom > 0 && note.State.GetStateValue(CompositionStateKinds.Picked) > 0;
         var played = map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).ToArray();
         var held = timeline.Where(x => InStopTime(x.Position) || HoldsNoChord(x.Value) || x.Position < played[0].Start - Epsilon || x.Position >= map.Sections[^1].End - Epsilon).ToList();
         foreach (var section in played)

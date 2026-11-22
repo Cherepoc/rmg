@@ -146,6 +146,27 @@ internal static class FormLayers
 
     public const double BuildRollTo = FillLayers.RunEndVelocity;
 
+    /// <summary>
+    ///     The bars a build into a drop is played over, the snare's roll and the band's stutter (<see cref="Articulations.Tremolo" />):
+    ///     the <see cref="BuildRollBars" /> bars of its section's meter before the bar before the drop, within the section, the
+    ///     bar the band rests or plays filtered.
+    /// </summary>
+    /// <param name="drop">Where the drop lands.</param>
+    /// <param name="bar">The bar of the section it builds in.</param>
+    internal static (double From, double To) BuildOf(SongMap map, double drop, double bar)
+    {
+        var gap = drop - map.BarBefore(drop);
+        return (Math.Max(gap - BuildRollBars * bar, map.Sections.Where(x => x.Start < gap - 1e-9).Select(x => x.Start).DefaultIfEmpty(0).Max()), gap);
+    }
+
+    /// <summary>
+    ///     The step a build strikes at in its bar, in beats: an 8th in its first bar, <see cref="BuildRollBars" /> before the bar
+    ///     before its drop, and twice as fast each bar after, its 32nds in its last (<see cref="BuildOf" />).
+    /// </summary>
+    /// <param name="to">Where the build ends, the bar before the drop.</param>
+    internal static double BuildRollStep(double position, double to, double bar) =>
+        BuildRollStart / Math.Pow(2, Math.Clamp(Math.Floor((position - (to - BuildRollBars * bar)) / bar + 1e-9), 0, BuildRollBars - 1));
+
     /// <summary>The drums a build's roll is played on, the first the song has.</summary>
     public static ImmutableArray<PercussionInstrumentDefinition> BuildRollDrums { get; } = [DrumDefinitions.ElectricSnare, DrumDefinitions.AcousticSnare, DrumDefinitions.Clap];
 

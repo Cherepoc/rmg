@@ -51,8 +51,9 @@ internal static partial class Articulations
     public static ByConvention TremoloThroughChance { get; } = new(0, 0, 0);
 
     /// <summary>
-    ///     The chance a part builds into a louder appearance, its last bar before it picked faster and faster, a genre's that the
-    ///     songs never play (<see cref="ArticulationChoice.BuildFrom" />).
+    ///     The chance a part builds into a louder appearance, its last bar before it picked faster and faster, or into a drop its
+    ///     build's bars struck on the snare roll's grid, 8ths, 16ths and 32nds, a genre's that the songs never play
+    ///     (<see cref="ArticulationChoice.BuildFrom" />, <see cref="FormLayers.BuildOf" />).
     /// </summary>
     public static ByConvention TremoloBuildChance { get; } = new(0, 0, 0);
 
@@ -79,11 +80,32 @@ internal static partial class Articulations
     ///     at the tempo, the step it starts at too.
     /// </summary>
     /// <param name="beatsPerSecond">The beats a second at the build, by the tempo there.</param>
-    internal static int StepsUp(double from, double finest, double beatsPerSecond)
+    /// <param name="byHand">Whether a hand plays it, no quicker than <see cref="FastStrokes" />, or a synth, at any step (<see cref="ByHand" />).</param>
+    internal static int StepsUp(double from, double finest, double beatsPerSecond, bool byHand)
     {
-        double[] played = [..TremoloSteps.Where(x => beatsPerSecond / x <= FastStrokes + 1e-9)];
+        double[] played = [..TremoloSteps.Where(x => !byHand || beatsPerSecond / x <= FastStrokes + 1e-9)];
         var start = played.Where(x => x >= from - 1e-9).DefaultIfEmpty(TremoloSteps[0]).Min();
         return played.Count(x => x < start - 1e-9 && x >= finest - 1e-9);
+    }
+
+    /// <summary>
+    ///     Whether a hand plays an instrument's build, no quicker than <see cref="FastStrokes" />: but a synth's, whose filter
+    ///     opens and closes, which is struck again as fast as a build strikes it.
+    /// </summary>
+    internal static bool ByHand(int program) => !InstrumentTraits.Has(program, InstrumentTrait.Filters);
+
+    /// <summary>Whether an instrument's build is struck again, a plucked instrument's or a synth's; on another a build plays nothing, and is never given.</summary>
+    internal static bool Stutters(int program) => InstrumentTraits.Has(program, InstrumentTrait.Strums) || InstrumentTraits.Has(program, InstrumentTrait.Filters);
+
+    /// <summary>
+    ///     The step a build into a drop strikes at, the roll's of its bar (<see cref="FormLayers.BuildRollStep" />), or where a hand
+    ///     plays it and that is too quick for it, twice as slow until it is not, up to an 8th, on the roll's grid still.
+    /// </summary>
+    internal static double BuildStep(double step, double beatsPerSecond, bool byHand)
+    {
+        while (byHand && beatsPerSecond / step > FastStrokes + 1e-9 && step < TremoloSteps[0] - 1e-9)
+            step *= 2;
+        return step;
     }
 
     /// <summary>The chance a part plays its whole chords cycled at a sound chip's frame rate, a genre's that the songs never play.</summary>
@@ -323,7 +345,8 @@ internal static partial class Articulations
             if (song.Tracks.Definitions[track] is PitchInstrumentTrack line && timeline.Any(x => ChoiceOf(x.Value).TremoloStep > 0))
                 result[track] = Tremolo(timeline, line.InstrumentCode, position => holds.At(PicksOutOf, position, track) ? null : song.Form.Map.PlayingAt(position)?.Span.End,
                     position => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position)), stroke,
-                    position => song.Form.Map.PlaceOf(position) is var place ? (int)Math.Floor(place.Beat / (place.Meter.BarDuration / 4) + 1e-9) : 0);
+                    position => song.Form.Map.PlaceOf(position) is var place ? (int)Math.Floor(place.Beat / (place.Meter.BarDuration / 4) + 1e-9) : 0,
+                    position => song.Form.Map.PlayingAt(position)?.Span.Meter.BarDuration ?? song.Form.Map.MeterAt(position).BarDuration);
 
         // and a part's rolled chords rolled in 8ths, as a banjo's fingers roll through a held chord, each held to the next through
         // the part's rests, so that the roll runs on, the next chord taking it over at its first 8th
@@ -465,17 +488,21 @@ internal static partial class Articulations
     /// </summary>
     /// <param name="until">Where the appearance a note starts in ends; none in an intro of its own, or where it keeps out.</param>
     /// <param name="quarterOf">Which quarter of its bar a position falls in, from 0, by which a build picks the faster.</param>
+    /// <param name="barAt">How long the bar of the section a position falls in is, by which a build into a drop picks on the roll's grid.</param>
     internal static EventTimeline<RealizedNote> Tremolo(EventTimeline<RealizedNote> timeline, int own, Func<double, double?> until, Func<double, double> beatsPerSecond, double stroke,
-        Func<double, int> quarterOf) =>
+        Func<double, int> quarterOf, Func<double, double> barAt) =>
         EventTimeline.Create(timeline.Duration, timeline.SelectMany((struck, i) =>
         {
             // picked until the part's next note at the latest, which the hand moves to
             var note = UntilNext(timeline, i);
             var state = note.Value.State;
             var ornament = state.GetStateValue(CompositionStateKinds.Ornament);
-            // a lead line the part solos played as it is
+            // a plucked instrument's, or a synth's in a build, struck again as the build strikes it; a lead line the part solos
+            // played as it is
             var finest = ChoiceOf(note.Value).TremoloStep;
-            if (finest <= 0 || until(note.Position) is not { } end || !InstrumentTraits.Has(InstrumentsOverTime.ProgramOf(state, own), InstrumentTrait.Strums)
+            var program = InstrumentsOverTime.ProgramOf(state, own);
+            if (finest <= 0 || until(note.Position) is not { } end
+                || !(InstrumentTraits.Has(program, InstrumentTrait.Strums) || ChoiceOf(note.Value).BuildFrom > 0 && Stutters(program))
                 || state.GetStateValue(CompositionStateKinds.PalmMute) > 0 || !ornament.IsDefaultOrEmpty
                 || state.GetStateValue(CompositionStateKinds.LineSolo) != 0)
                 return [struck];
@@ -483,22 +510,42 @@ internal static partial class Articulations
             var perSecond = Math.Max(beatsPerSecond(note.Position), beatsPerSecond(note.Position + note.Value.Duration - 1e-6));
             var step = TremoloSteps.Where(x => x >= finest - 1e-9).LastOrDefault(x => perSecond / x <= FastStrokes + 1e-9, TremoloSteps[0]);
             // a build's strokes the faster each quarter of its bar, a step at a time from the step it starts at to its finest,
-            // never slower than the part picked before it, each no quicker than the hand
-            if (ChoiceOf(note.Value).BuildFrom is var from and > 0)
+            // never slower than the part picked before it, or into a drop on the snare roll's grid, twice as fast each bar to the
+            // bar before the drop, each no quicker than the hand where a hand plays it, a synth's struck as fast as the build is,
+            // and only a hand's strokes across the strings
+            if (ChoiceOf(note.Value) is { BuildFrom: var from and > 0, BuildTo: var to })
             {
+                var byHand = ByHand(program);
                 var first = TremoloSteps.IndexOf(TremoloSteps.First(x => x <= from + 1e-9));
-                double StepAt(double at) => TremoloSteps.Where(x => x >= Math.Max(finest, TremoloSteps[Math.Min(first + quarterOf(at), TremoloSteps.Length - 1)]) - 1e-9)
-                    .LastOrDefault(x => beatsPerSecond(at) / x <= FastStrokes + 1e-9, TremoloSteps[0]);
-                var stop = Math.Min(note.Position + note.Value.Duration, end);
+                double StepAt(double at) => to > 0
+                    ? BuildStep(FormLayers.BuildRollStep(at, to, barAt(at)), beatsPerSecond(at), byHand)
+                    : TremoloSteps.Where(x => x >= Math.Max(finest, TremoloSteps[Math.Min(first + quarterOf(at), TremoloSteps.Length - 1)]) - 1e-9)
+                        .LastOrDefault(x => !byHand || beatsPerSecond(at) / x <= FastStrokes + 1e-9, TremoloSteps[0]);
+                var stop = Math.Min(Math.Min(note.Position + note.Value.Duration, end), to > 0 ? to : double.MaxValue);
                 var strokes = new List<double>();
-                for (var at = note.Position; at < stop - 1e-9; at += StepAt(at))
+                // into a drop each stroke after the note's own on the grid, from the build's first bar line, the first point of
+                // it after the stroke before, or a hand's the first it reaches no quicker than it plays, and never past the next
+                // bar line, where the grid halves, a bar of a step its bar does not divide into among them
+                double Next(double at)
+                {
+                    if (to <= 0)
+                        return at + StepAt(at);
+                    var after = Math.Max(at + 1e-6, byHand ? at + beatsPerSecond(at) / FastStrokes - 1e-9 : at);
+                    var (step, bar) = (StepAt(after), barAt(after));
+                    var origin = to - FormLayers.BuildRollBars * bar;
+                    var line = origin + (Math.Floor((after - origin) / bar + 1e-9) + 1) * bar;
+                    return Math.Min(origin + Math.Ceiling((after - origin) / step - 1e-9) * step, line);
+                }
+                for (var at = note.Position; at < stop - 1e-9; at = Next(at))
                     strokes.Add(at);
                 if (strokes.Count < TremoloStrokes)
                     return [struck];
                 return strokes.Select((at, k) => (note.Value with
                 {
-                    State = state.With(CompositionStateKinds.Strum, (k % 2 == 0 ? 1 : -1) * stroke * beatsPerSecond(at)).With(CompositionStateKinds.Picked, k + 1),
-                    Duration = (k + 1 < strokes.Count ? strokes[k + 1] : note.Position + note.Value.Duration) - at
+                    State = state.With(CompositionStateKinds.Strum, byHand ? (k % 2 == 0 ? 1 : -1) * stroke * beatsPerSecond(at) : 0).With(CompositionStateKinds.Picked, k + 1),
+                    // the last held to the note's end, but into a drop no further than the build, the bar before the drop the
+                    // part's own
+                    Duration = (k + 1 < strokes.Count ? strokes[k + 1] : to > 0 ? Math.Min(note.Position + note.Value.Duration, to) : note.Position + note.Value.Duration) - at
                 }).ToTimelineItem(at));
             }
             if (note.Value.Duration < TremoloStrokes * step - 1e-9)

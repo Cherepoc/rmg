@@ -106,7 +106,7 @@ public sealed class TremoloTest
     [Test]
     public async Task AHeldLine_RunsOnToItsNextNote_StrikingItAtAChangeItWaitsAfter()
     {
-        var held = Rmg.Core.Events.StateMap.FromStates([CompositionStateKinds.Articulation.CreateState(new Rmg.Core.Events.LayerValue<ArticulationChoice>(Rmg.Core.Events.StateDepths.Note, new(PartArticulation.Holds, 0.25, 0)))]);
+        var held = Rmg.Core.Events.StateMap.FromStates([CompositionStateKinds.Articulation.CreateState(new Rmg.Core.Events.LayerValue<ArticulationChoice>(Rmg.Core.Events.StateDepths.Note, new(PartArticulation.Holds, 0.25, 0, 0)))]);
         Rmg.Core.Events.TimelineItem<RealizedNote> Note(double at) => new(at, new RealizedNote([40], 0.8, 0.5, held));
         // phrases of four beats, a change of chord at 3, the part held silent from 13, a note there not held, as a stop's hit
         var played = Articulations.Held(Rmg.Core.Events.EventTimeline.Create(16, [Note(0), Note(1), Note(2), Note(3.5), Note(5), Note(8), Note(12.5), Note(14)]), x => x.State.GetStateValue(CompositionStateKinds.Articulation).Value.Articulates.HasFlag(PartArticulation.Holds), [3],
@@ -124,7 +124,7 @@ public sealed class TremoloTest
     [Arguments(0.25, 0.125, 2.5, 1)]
     [Arguments(0.5, 0.25, 1.0, 1)]
     public async Task ABuildsSteps_AreThoseFasterThanItsStart_ThatTheHandPlays(double from, double finest, double beatsPerSecond, int steps) =>
-        await Assert.That(Articulations.StepsUp(from, finest, beatsPerSecond)).IsEqualTo(steps);
+        await Assert.That(Articulations.StepsUp(from, finest, beatsPerSecond, true)).IsEqualTo(steps);
 
     /// <summary>
     ///     A build's held note picked faster each quarter of its bar, from an 8th an 8th, a 16th, a sextuplet and a 32nd at a beat
@@ -138,9 +138,9 @@ public sealed class TremoloTest
     public async Task ABuild_PicksFasterEachQuarterOfItsBar_FromItsStep_NoQuickerThanTheHand(double beatsPerSecond, double from, double[] steps)
     {
         var state = Rmg.Core.Events.StateMap.FromStates([CompositionStateKinds.Articulation.CreateState(new Rmg.Core.Events.LayerValue<ArticulationChoice>(Rmg.Core.Events.StateDepths.Note,
-            new(PartArticulation.Holds, Articulations.TremoloSteps[^1], from)))]);
+            new(PartArticulation.Holds, Articulations.TremoloSteps[^1], from, 0)))]);
         var picked = Articulations.Tremolo(Rmg.Core.Events.EventTimeline.Create(4, [new Rmg.Core.Events.TimelineItem<RealizedNote>(0, new RealizedNote([40], 0.8, 4, state))]), 29,
-            _ => 4, _ => beatsPerSecond, 0.01, position => (int)Math.Floor(position + 1e-9)).ToArray();
+            _ => 4, _ => beatsPerSecond, 0.01, position => (int)Math.Floor(position + 1e-9), _ => 4).ToArray();
         foreach (var (a, b) in picked.Zip(picked.Skip(1)))
             await Assert.That(b.Position - a.Position).IsEqualTo(steps[(int)Math.Floor(a.Position + 1e-9)]).Within(1e-9).Because($"at {a.Position}");
     }
@@ -190,6 +190,157 @@ public sealed class TremoloTest
         }
 
         await Assert.That(built).IsGreaterThan(0).Because(preset);
+    }
+
+    /// <summary>
+    ///     A build into a drop, every time a part may and at every lift a drop: a stuttered part's strokes only over the drop's
+    ///     build bars, the snare roll's, each after a note's first on its bar's grid, 8ths in the first, 16ths and then 32nds
+    ///     toward the drop, in a bar the grid does not divide too, never across a bar line but a hand's where it comes sooner
+    ///     than the hand plays, a synth's a step of it apart, a hand's no quicker than the hand, and none sounding past the build into the bar before the drop, which a silent drop
+    ///     rests and a filtered one plays as the part plays; some in silent drops, and in a genre filtering its drops in filtered.
+    /// </summary>
+    [Test]
+    [Arguments("trance", "4/4", true)]
+    [Arguments("trance", "13/16", true)]
+    [Arguments("trance", "15/16", true)]
+    [Arguments("djent", "4/4", false)]
+    public async Task ABuildIntoADrop_StrikesOnTheRollsGrid_OverItsBars_NotIntoTheBarBeforeTheDrop(string preset, string meter, bool filters)
+    {
+        var genre = WithArticulation(preset, "tremoloBuild");
+        genre = genre with
+        {
+            Choices = genre.Choices.SetItem(GenreChoices.Drop.Name, genre.Choices[GenreChoices.Drop.Name].SetItem("lifts", new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))
+                .SetItem(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(meter, new(1, 1, 1)))
+        };
+        var (strokes, hand, bySilent, byFiltered, steps) = (0, 0, 0, 0, new SortedSet<double>());
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var drops = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).ToArray();
+            // the builds' bars, each drop's
+            var spans = drops.Select(x => (double)x.Value!).Select(drop => FormLayers.BuildOf(song.Map, drop, song.Map.Sections.First(s => Math.Abs(s.End - drop) < 1e-6).Meter.BarDuration)).ToArray();
+            // no stroke of a build into a drop outside the bars of one
+            foreach (var (track, timeline) in song.Song.Notes!)
+            foreach (var stroke in timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0))
+                await Assert.That(spans.Any(x => stroke.Position >= x.From - 1e-9 && stroke.Position < x.To - 1e-9)).IsTrue().Because($"seed {song.Seed}, track {track} at {stroke.Position}");
+            foreach (var entry in drops)
+            {
+                var drop = (double)entry.Value!;
+                var section = song.Map.Sections.First(x => Math.Abs(x.End - drop) < 1e-6);
+                var bar = section.Meter.BarDuration;
+                var gap = drop - song.Map.BarBefore(drop);
+                var first = gap - FormLayers.BuildRollBars * bar;
+                double BarLineAfter(double at) => first + (Math.Floor((at - first) / bar + 1e-9) + 1) * bar;
+                var stuttered = false;
+                foreach (var (track, timeline) in song.Song.Notes!)
+                {
+                    if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack definition)
+                        continue;
+                    var picked = timeline.Where(x => x.Position >= first - 1e-9 && x.Position < gap - 1e-9 && x.Position >= section.Start - 1e-9
+                                                     && x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0).ToArray();
+                    foreach (var stroke in picked)
+                    {
+                        var because = $"seed {song.Seed}, track {track} at {stroke.Position}, the drop at {drop}, {stroke.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value} picked {stroke.Value.State.GetStateValue(CompositionStateKinds.Picked)} for {stroke.Value.Duration}";
+                        strokes++;
+                        stuttered = true;
+                        var k = (int)Math.Floor((stroke.Position - first) / bar + 1e-9);
+                        var step = FormLayers.BuildRollStart / Math.Pow(2, k);
+                        steps.Add(step);
+                        // (but a note's first, struck where the line strikes it)
+                        var on = (stroke.Position - (first + k * bar)) / step;
+                        if (stroke.Value.State.GetStateValue(CompositionStateKinds.Picked) > 1)
+                            await Assert.That(Math.Abs(on - Math.Round(on))).IsLessThan(1e-6).Because(because);
+                        await Assert.That(stroke.Position + stroke.Value.Duration).IsLessThanOrEqualTo(gap + 1e-6).Because(because);
+                    }
+
+                    // a note's strokes never across a bar line, a synth's a step of its bar's grid apart, a hand's no quicker
+                    // than the hand
+                    foreach (var (a, b) in picked.GroupBy(x => string.Join(",", x.Value.Pitches)).SelectMany(x => x.Zip(x.Skip(1)))
+                                 .Where(x => x.First.Value.State.GetStateValue(CompositionStateKinds.Picked) is var stroke and > 0 && x.Second.Value.State.GetStateValue(CompositionStateKinds.Picked) == stroke + 1))
+                    {
+                        var because = $"seed {song.Seed}, track {track} at {a.Position}";
+                        var byHand = Articulations.ByHand(InstrumentsOverTime.ProgramOf(a.Value.State, definition.InstrumentCode));
+                        // (but a hand's where the bar line comes sooner than it plays)
+                        if (!byHand || song.Rendered.SecondsAt(BarLineAfter(a.Position)) - song.Rendered.SecondsAt(a.Position) >= 1 / Articulations.FastStrokes)
+                            await Assert.That(b.Position).IsLessThanOrEqualTo(BarLineAfter(a.Position) + 1e-6).Because(because);
+                        if (byHand)
+                        {
+                            hand++;
+                            await Assert.That(1 / (song.Rendered.SecondsAt(b.Position) - song.Rendered.SecondsAt(a.Position))).IsLessThanOrEqualTo(Articulations.FastStrokes + 0.01).Because(because);
+                        }
+                        else if (a.Value.State.GetStateValue(CompositionStateKinds.Picked) > 1 && b.Position < BarLineAfter(a.Position) - 1e-6)
+                            await Assert.That(b.Position - a.Position).IsEqualTo(FormLayers.BuildRollStart / Math.Pow(2, Math.Floor((a.Position - first) / bar + 1e-9))).Within(1e-6).Because(because);
+                    }
+                }
+
+                if (stuttered && entry.Point == TracePoints.Drop) bySilent++;
+                if (stuttered && entry.Point == TracePoints.FilteredDrop) byFiltered++;
+            }
+        }
+
+        Console.WriteLine($"{preset} in {meter}: {strokes} strokes into {bySilent} silent drops and {byFiltered} filtered, {hand} of a hand's, at steps {string.Join(", ", steps)}");
+        await Assert.That(bySilent).IsGreaterThan(0);
+        if (filters)
+            await Assert.That(byFiltered).IsGreaterThan(0);
+        else
+            await Assert.That(hand).IsGreaterThan(0);
+        await Assert.That(steps.Count).IsEqualTo(FormLayers.BuildRollBars);
+    }
+
+    /// <summary>
+    ///     A part given a build plays it: every note a build's, the last bar's or a drop's, on an instrument that strikes a
+    ///     build again, a plucked one or a synth, as a part on another would hold its notes through the build's rests and
+    ///     strike nothing again; over the genres that build and Trance's, a build every time a part may.
+    /// </summary>
+    [Test]
+    [Arguments("postRock")]
+    [Arguments("surf")]
+    [Arguments("blackMetal")]
+    [Arguments("trance")]
+    public async Task APartGivenABuild_PlaysItOnAnInstrumentThatStrikesItAgain(string preset)
+    {
+        var genre = WithArticulation(preset, "tremoloBuild");
+        var built = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var (track, timeline) in song.Song.Notes!)
+        {
+            if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack definition)
+                continue;
+            foreach (var note in timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildFrom > 0))
+            {
+                built++;
+                var program = InstrumentsOverTime.ProgramOf(note.Value.State, definition.InstrumentCode);
+                await Assert.That(InstrumentTraits.Has(program, InstrumentTrait.Strums) || InstrumentTraits.Has(program, InstrumentTrait.Filters))
+                    .IsTrue().Because($"seed {song.Seed}, track {track} ({definition.Role}, program {program}) at {note.Position}");
+            }
+        }
+
+        await Assert.That(built).IsGreaterThan(0).Because(preset);
+    }
+
+    /// <summary>
+    ///     Trance's drops a part stutters into, its own songs with its tremolo build and the same songs without it, none; a
+    ///     calibration, its target in <see cref="TremoloBuildReportTest.DropBuilds" />.
+    /// </summary>
+    [Test]
+    public async Task SomeOfTrancesDrops_AreStutteredInto_NoneWithoutItsBuild()
+    {
+        double Share(Genre genre)
+        {
+            var drops = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+            {
+                var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+                return song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).Select(x => (double)x.Value!)
+                    .Select(drop => song.Song.Notes!.Values.Any(t => t.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo is var to and > 0
+                                                                                 && Math.Abs(to + song.Map.BarBefore(drop) - drop) < 1e-6 && n.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0))).ToArray();
+            }).SelectMany(x => x).ToArray();
+            return drops.Count(x => x) / (double)Math.Max(1, drops.Length);
+        }
+
+        var (on, off) = (Share(GenrePresets.Genre("trance")), Share(TremoloBuildReportTest.Without("trance")));
+        Console.WriteLine($"trance: {on:P0} of its drops stuttered into, {off:P0} without its build");
+        // measured over 64 songs at five offsets of the corpus, 0 to 4,000,000: 35% to 50% (41% at 0), and none without (22 November 2026)
+        await Assert.That(on).IsGreaterThan(0.15);
+        await Assert.That(off).IsEqualTo(0);
     }
 
     /// <summary>
