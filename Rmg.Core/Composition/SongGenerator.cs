@@ -311,7 +311,8 @@ internal enum SongStream
     ArpeggioColour = 154,
     MutatingSongs = 155,
     MutatingSections = 156,
-    Waltz = 157
+    Waltz = 157,
+    Suspensions = 158
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

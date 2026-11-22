@@ -114,14 +114,36 @@ internal static class Realizer
 
     /// <summary>
     ///     A chord's notes as targets, in semitones above its root: its shape's, its root's in every octave fallen where a
-    ///     chromatic line moves it inside the chord (<see cref="CompositionStateKinds.InnerLine" />); a note without a chord
-    ///     its root alone, unmoved.
+    ///     chromatic line moves it inside the chord (<see cref="CompositionStateKinds.InnerLine" />), and its third's in every
+    ///     octave moved to the fourth or the second where the chord is suspended and its shape suits it (<see cref="CompositionStateKinds.Suspension" />, <see cref="Suits" />);
+    ///     a note without a chord its root alone, unmoved.
     /// </summary>
     internal static IEnumerable<double> ChordTargets(StateMap stateMap)
     {
         var heights = stateMap.GetStateValue(StateKinds.ChordNotePitchOffsets);
         var falls = stateMap.GetStateValue(CompositionStateKinds.InnerLine);
-        return heights.IsEmpty ? [0] : heights.Select(x => x * OctaveNoteCount - (Math.Abs(x - Math.Round(x)) < 1e-9 ? falls : 0));
+        // a suspension moving only a shape it suits, one with a third and without the note moved to
+        var suspended = stateMap.GetStateValue(CompositionStateKinds.Suspension) is var to and not 0 && Suits(heights, to) ? to : 0;
+        return heights.IsEmpty ? [0] : heights.Select(x => x * OctaveNoteCount is var semitones && Math.Abs(x - Math.Round(x)) < 1e-9 ? semitones - falls
+            : suspended != 0 && IsThird(semitones) ? semitones - semitones.Mod(OctaveNoteCount) + suspended : semitones);
+    }
+
+    /// <summary>Whether a chord's target, in semitones above its root, is its third in any octave, between its second and its fourth, which the scale snaps to a minor or a major third.</summary>
+    internal static bool IsThird(double semitones) => semitones.Mod(OctaveNoteCount) is > 2.5 and < 4.5;
+
+    /// <summary>
+    ///     Whether a chord's shape, its heights in octaves above its root, may be suspended to notes some semitones above its
+    ///     root: it has a third and none of them, in any octave.
+    /// </summary>
+    internal static bool Suits(ImmutableArray<double> heights, params ReadOnlySpan<int> targets)
+    {
+        if (!heights.Any(x => IsThird(x * OctaveNoteCount)))
+            return false;
+        foreach (var height in heights)
+        foreach (var target in targets)
+            if (Math.Abs((height * OctaveNoteCount).Mod(OctaveNoteCount) - target) < 0.5)
+                return false;
+        return true;
     }
 
     /// <summary>
@@ -129,7 +151,7 @@ internal static class Realizer
     ///     there and is struck again on the change, over the new chord, as a player strikes a new chord where it comes: the
     ///     bass's on the new root, as the bass lands most often, and the chords' in the shape of their next note, which
     ///     their pool picked for the new chord, and over its figure's slots, voiced from the chord before; and the chords' at
-    ///     an inner line's step, their chord held with its root voice fallen, in the shape their bar plays it in. Only where
+    ///     an inner line's step, their chord held with its root voice fallen or its third suspended, in the shape their bar plays it in. Only where
     ///     the track plays on within a bar of the change, and for the chords where their next note is of the chord changed
     ///     to or the change a step of their line: a part that stops, for a rest or a section it sits out, only stops. Again
     ///     until no note sounds across a change, as a struck note may sound across the next. A note struck again plays the
@@ -153,6 +175,9 @@ internal static class Realizer
 
             var events = raw.EventTimeline;
             var struck = new List<TimelineItem<StateMap>>();
+            // where the chord changed to is held to, its inner line's steps, which hold its root, part of it
+            double HeldUntil(double change) =>
+                changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0, double.PositiveInfinity);
             // struck at the change at the accent its own rhythm gives the place (BeatAccent.RestrikeAt)
             TimelineItem<StateMap> At(StateMap note, double change) =>
                 BeatAccent.RestrikeAt(note, placeOf(change).Meter, placeOf(change).Beat).ToTimelineItem(change);
@@ -175,16 +200,16 @@ internal static class Realizer
                     var octave = (int)Math.Round((note.GetStateValue(StateKinds.ScaleStep) - moved) / (double)Scales.StepCount);
                     struck.Add(At(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0), change));
                 }
-                else if (next.Position < change + UntilChange(changes, change) - 1e-9)
+                else if (next.Position < HeldUntil(change) - 1e-9)
                     struck.Add(At(AsNext(note, next.Value), change));
-                // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone, each
-                // step sounding, cut by the next and struck again there, in the shape its bar plays the held chord in: its next
-                // note's, where that comes in the bar before the line ends, or its own, where it is the bar's
-                else if (merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.InnerLine) > 0)
+                // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone or its
+                // third suspended, each step sounding, cut by the next and struck again there, in the shape its bar plays the
+                // held chord in: its next note's, where that comes in the bar before the line ends, or its own, where it is the bar's
+                else if (merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.InnerStep) > 0)
                 {
                     var place = placeOf(change);
                     bool InBar(double position) => position > change - place.Beat - 1e-9 && position < change - place.Beat + place.Meter.BarDuration - 1e-9;
-                    var ends = changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerLine) == 0, double.MaxValue);
+                    var ends = changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0, double.MaxValue);
                     if (InBar(next.Position) && next.Position < ends - 1e-9)
                         struck.Add(At(AsNext(note, next.Value), change));
                     else if (InBar(events[index].Position))

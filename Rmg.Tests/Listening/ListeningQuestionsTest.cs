@@ -98,8 +98,15 @@ public sealed class ListeningQuestionsTest
         new("punk-rush", "A Punk song with its backbeat and its lead a few milliseconds ahead of the beat, the band rushing, against the same song tight on the grid: more urgent, or sloppier?",
             "Whether Punk's pocket rushes (pocket.laidBack 10, the late roles played ahead as far as 0.6 of their own lateness: Pocket.Factor, RushReach 1), here against Punk tight as the metal family is (laidBack 33); heard worse, Punk back to tight.", "punk", [],
             new() { ["pocket"] = new() { ["laidBack"] = 33 } },
-            x => x.Song.Draws!.Unconventionality.Facets[Facet.Feel] > 0 && !x.Map.Sections.IsEmpty ? x.Map.Sections[0].Start : null)
+            x => x.Song.Draws!.Unconventionality.Facets[Facet.Feel] > 0 && !x.Map.Sections.IsEmpty ? x.Map.Sections[0].Start : null),
+        new("ballad-suspension", "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
+            "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
+            new() { ["harmonyDevices"] = new() { ["suspension"] = 0 } },
+            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } })
     ];
+
+    /// <summary>Where a song's suspended chords start, in beats (<see cref="InnerLines.Apply" />).</summary>
+    private static double[] Suspended(CorpusSong song) => [..Chords.SuspensionTest.Figures(song.Song).Select(x => x.Steps[0].At)];
 
     /// <summary>Where a song's sections in a bar of three pulses start, in beats, which its waltz plays in (<see cref="Groove.WaltzPulse" />).</summary>
     private static double[] Waltzed(CorpusSong song) => [..song.Map.Sections.Where(s => Groove.WaltzPulse(s.Meter) is not null).Select(s => s.Start)];

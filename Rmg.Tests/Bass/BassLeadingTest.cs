@@ -85,7 +85,7 @@ public sealed class BassLeadingTest
                                                                                       && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0
                                                                                       && x.Value.State.GetStateValue(StateKinds.ChordApproach) == 0
                                                                                       // nor an inner line's step, a voice above the root the bass holds moving
-                                                                                      && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
+                                                                                      && x.Value.State.GetStateValue(CompositionStateKinds.InnerStep) == 0))
         {
             var (chord, _, classes) = Realizer.GetChordNotes(note.Value.State);
             landings++;

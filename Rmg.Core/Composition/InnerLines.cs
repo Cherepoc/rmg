@@ -5,7 +5,10 @@ using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
-/// <summary>A chromatic line inside a held chord, a stage of the song after it is put together (<see cref="SongStages" />).</summary>
+/// <summary>
+///     A line inside a held chord, a stage of the song after it is put together (<see cref="SongStages" />): a chromatic
+///     line, the line cliché, or a suspension, the chord's third lifted to its fourth or lowered to its second and back.
+/// </summary>
 internal static class InnerLines
 {
     /// <summary>The chance a section moves a chromatic line inside its held chords, by its chords facet: never in the plainest songs.</summary>
@@ -15,13 +18,37 @@ internal static class InnerLines
     public const int Bars = 2;
 
     /// <summary>
-    ///     A chromatic line inside a held chord, the line cliché: in a section that takes it, over a chord two bars long or
-    ///     longer, the chord's root voice falling a semitone each quarter of the chord, on the meter's group nearest it, the root, its major seventh, its
-    ///     seventh and its sixth, as the chords Cmaj7, C7 and C6 over C, each quarter a change of chord, the rest of the chord
-    ///     held; decided as the song's state before the lines are placed, so that the melody placed over it fits it as it fits
-    ///     any chord, the chord's scale altered to hold the fallen note where it has it not (a C7's B♭ in C major). A
-    ///     section's decision, from a sequence of its own; a chord a key change moves or leads with, or moved by semitones,
-    ///     kept, as is one of a sixth or a seventh of its own, and a line stopped where the scale cannot take its next note.
+    ///     The chance a section suspends its held chords, by its chords facet: never but in a genre that names it, which
+    ///     plays it at its plain end too, a cadence's sus4 as conventional as it is.
+    /// </summary>
+    public static ByConvention SuspensionChance { get; } = new(0, 0, 0);
+
+    /// <summary>How long a chord is held, in bars, before it is suspended.</summary>
+    public const int SuspensionBars = 1;
+
+    /// <summary>
+    ///     The chance a suspending section suspends a held chord other than its cadence's, which it always suspends, by its
+    ///     chords facet: the cadence's chord alone at the plain end, and every held chord at the wild end.
+    /// </summary>
+    public static ByConvention Elsewhere { get; } = new(0, 0.3, 1);
+
+    /// <summary>
+    ///     How a chord is suspended, by its chords facet, its steps the semitones above its root its third is moved to, the
+    ///     third itself after them: sus4 then the third at the plain end, sus2 then sus4 then the third at the wild end, and
+    ///     sus2 then the third between.
+    /// </summary>
+    public static ImmutableArray<(ImmutableArray<int> Steps, ByConvention Weight)> Suspensions { get; } =
+    [
+        ([5], new ByConvention(1, 0.5, 0)),
+        ([2], new ByConvention(0, 0.2, 0)),
+        ([2, 5], new ByConvention(0, 0.3, 1))
+    ];
+
+    /// <summary>
+    ///     A chromatic line inside a held chord, in a section that takes it, decided as the song's state before the lines are
+    ///     placed, so that the melody placed over it fits it as it fits any chord, each step of it a change of chord of the
+    ///     same root, the rest of the chord held (<see cref="Cliche" />). A chord a key change moves or leads with, or moved
+    ///     by semitones, kept, and a solo's.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
@@ -30,64 +57,177 @@ internal static class InnerLines
             var lines = song.Stream(SongStream.InnerLines, id).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "innerLine")));
             return lines;
         });
-        var common = draft.Timeline.CommonStateTimelineMap;
-        var changes = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-        var kept = draft.Chains.SelectMany(x => x.Chords.Append(x.Change)).ToHashSet();
+        var held = new HeldChords(song, draft);
+        var cliche = Cliche(held.Held(lining, Bars), held.NotesIn, held.At);
+        return cliche is null ? draft : held.With(cliche, CompositionStateKinds.InnerLine, "Inner line");
+    }
+
+    /// <summary>
+    ///     A suspension inside a held chord, in a section that takes it, a stage of its own after the chords' figures are
+    ///     placed and before the lines, so that it reads the notes the chords strike and the melody placed over it fits it
+    ///     (<see cref="Suspend" />): each step of it a change of chord of the same root, as the cliché's are, a chord the
+    ///     cliché moves inside kept.
+    /// </summary>
+    internal static SongDraft ApplySuspensions(SongDecisions song, SongDraft draft)
+    {
+        var suspending = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.Suspensions, id)
+            .TestProbability(SuspensionChance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "suspension"))));
+        var held = new HeldChords(song, draft);
+        var suspended = Suspend(song, held.Held(suspending, SuspensionBars).Where(x => !held.Lined(x.Start, x.End)), held.ShapedIn, held.TrackAt, held.Sounding);
+        return suspended is null ? draft : held.With(suspended, CompositionStateKinds.Suspension, "Suspension");
+    }
+
+    /// <summary>The song's held chords as a stage finds them, and the chords' notes and state in them.</summary>
+    private sealed class HeldChords
+    {
+        private readonly SongDecisions _song;
+        private readonly SongDraft _draft;
+        private readonly StateTimelineMap _common;
+        private readonly double[] _changes;
+        private readonly HashSet<double> _kept;
+        private readonly KeyValuePair<int, IInstrumentTrack> _chordsTrack;
+        private readonly EventStateTimelineMap<StateMap>? _chordsMap;
+        private readonly EventTimeline<StateMap>? _chords;
+        private readonly EventTimeline<StateMap>[] _pitched;
+
+        public HeldChords(SongDecisions song, SongDraft draft)
+        {
+            (_song, _draft) = (song, draft);
+            _common = draft.Timeline.CommonStateTimelineMap;
+            // the chords' changes, an inner line's steps, which hold their chord's root, aside
+            _changes = [.._common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => _common.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0)];
+            _kept = draft.Chains.SelectMany(x => x.Chords.Append(x.Change)).ToHashSet();
+            _chordsTrack = song.Track(TrackRole.Chords);
+            _chordsMap = draft.Timeline.TrackTimelineMap.GetValueOrDefault(_chordsTrack.Key);
+            _chords = _chordsMap?.EventTimeline;
+            _pitched = [..draft.Timeline.TrackTimelineMap.Where(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).Select(x => x.Value.EventTimeline)];
+        }
+
+        /// <summary>
+        ///     Every chord held long enough in a section that takes the line, and in an intro that plays as one, a hook's or an
+        ///     intro of entries' window, as its source takes it, but in a solo, its source's: where it starts and ends, its bars
+        ///     counted from its own start; a chord a key change moves or leads with, or moved by semitones, kept.
+        /// </summary>
+        public IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> Held(IReadOnlyDictionary<int, bool> taking, int bars)
+        {
+            var holds = _draft.Holds(_song);
+            return _song.Form.Map.Plays
+                .Where(x => !x.IsEnding && taking[x.Span.SectionId] && !holds.Meets(Hold.Solo, x.Source.Start, x.Source.End)).Select(x => x.Span)
+                .SelectMany(span => _changes.Where(x => Span.Within(x, span.Start, span.End))
+                    .Select(x => (Start: x, End: Math.Min(_changes.FirstOrDefault(c => c > x + 1e-9, span.End), span.End), span.Meter, Origin: span.Start, Span: span))
+                    .Where(x => x.End - x.Start >= bars * x.Meter.BarDuration - 1e-9))
+                .Where(x => !_kept.Contains(x.Start) && _common.GetEffectiveStateMapAt(x.Start).GetStateValue(StateKinds.ChordShift) == 0);
+        }
+
+        /// <summary>Whether an inner line moves inside a chord already.</summary>
+        public bool Lined(double start, double end) =>
+            _common.GetStateTimeline(CompositionStateKinds.InnerStep).Any(x => x.Value != 0 && x.Position > start + 1e-9 && x.Position < end - 1e-9);
+
+        /// <summary>The chords' notes in a chord.</summary>
+        public StateMap[] NotesIn(double start, double end) => _chords?.Where(x => x.IsWithin(start, end)).Select(x => x.Value).ToArray() ?? [];
+
+        /// <summary>Every pitched part's shaped notes in a chord.</summary>
+        public StateMap[] ShapedIn(double start, double end) =>
+        [
+            .._pitched.SelectMany(x => x.Where(n => n.IsWithin(start, end)).Select(n => n.Value))
+                .Where(x => !x.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty)
+        ];
+
+        /// <summary>The chords' state at a place, the section's home among it, with no note's.</summary>
+        public StateMap TrackAt(double at) => _chordsMap is null ? _common.GetEffectiveStateMapAt(at) : Realizer.StateAt(StateMap.Default, at, _chordsMap, _chordsTrack.Value, _common);
+
+        /// <summary>
+        ///     The chord as the chords' note at a place sounds it, in its own scale where it has one, the section's otherwise, or
+        ///     as the chords' state has it there where they sound none.
+        /// </summary>
+        public (StateMap? Played, StateMap State) At(double at)
+        {
+            var played = _chords?.LastOrDefault(x => x.Position <= at + 1e-9).Value;
+            return (played, played is null ? TrackAt(at) : Realizer.StateAt(played, at, _chordsMap!, _chordsTrack.Value, _common));
+        }
+
+        /// <summary>
+        ///     The notes the chords strike from a place to another, and the one struck before it that rings into it, within a bar
+        ///     of it, where they strike another in the chord within a bar of it, which strikes it again there (Realizer), each in
+        ///     its state there.
+        /// </summary>
+        public StateMap[] Sounding(double from, double to, double end, double bar) => _chords is not { } chords ? [] :
+        [
+            ..chords.Where(x => x.Position < to - 1e-9
+                                && (x.Position >= from - 1e-9
+                                    || x.Position > from - bar + 1e-9 && chords.LastOrDefault(n => n.Position <= from + 1e-9) is { } last && last.Position == x.Position
+                                    && chords.Any(n => n.Position > from + 1e-9 && n.Position < Math.Min(end, from + bar) - 1e-9)))
+                .Select(x => Realizer.StateAt(x.Value, Math.Max(x.Position, from), _chordsMap!, _chordsTrack.Value, _common))
+        ];
+
+        /// <summary>The draft with an inner line's steps as its state, what each moves the chord by as the kind given, in a layer of its own.</summary>
+        public SongDraft With(Steps steps, StateKind<int> moves, string layer)
+        {
+            static IEnumerable<TimelineItem<T>> Once<T>(IEnumerable<TimelineItem<T>> items) => items.GroupBy(x => x.Position).Select(x => x.Last()).OrderBy(x => x.Position);
+            var duration = _common.Duration;
+            return _draft with
+            {
+                Timeline = _draft.Timeline.MergeStateTimelineMap(StateTimelineMap.Create(duration,
+                [
+                    StateTimeline.Create(duration, moves, Once(steps.Falls)).WithLayer(layer),
+                    StateTimeline.Create(duration, CompositionStateKinds.InnerStep, Once(steps.Numbers)).WithLayer(layer),
+                    StateTimeline.Create(duration, StateKinds.ChordChange, Once(steps.Marks)).WithLayer(layer),
+                    StateTimeline.Create(duration, StateKinds.ScaleAlterations, Once(steps.Scales)).WithLayer(layer)
+                ]))
+            };
+        }
+    }
+
+    /// <summary>
+    ///     An inner line's steps as the song's state: what each moves the chord by, its number among them, from 1, the mark
+    ///     that makes it a change of chord, and the scale altered to hold it, each undone at the chord's end.
+    /// </summary>
+    private sealed record Steps(List<TimelineItem<int>> Falls, List<TimelineItem<int>> Numbers, List<TimelineItem<int>> Marks, List<TimelineItem<LayerValue<StepAlterations>>> Scales)
+    {
+        public Steps() : this([], [], [], [])
+        {
+        }
+    }
+
+    /// <summary>
+    ///     A chromatic line inside a held chord, the line cliché: over a chord two bars long or longer that the chords play as
+    ///     a triad or a power chord, the chord's root voice falling a semitone each quarter of the chord, on the meter's group
+    ///     nearest it, the root, its major seventh, its seventh and its sixth, as the chords Cmaj7, C7 and C6 over C, the
+    ///     chord's scale altered to hold the fallen note where it has it not (a C7's B♭ in C major); one of a sixth or a
+    ///     seventh of its own kept, and a line stopped where the scale cannot take its next note. None where no chord's line
+    ///     moves.
+    /// </summary>
+    private static Steps? Cliche(IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
+        Func<double, double, StateMap[]> notesIn, Func<double, (StateMap? Played, StateMap State)> at)
+    {
         // a chord the chords play as a triad or a power chord, its root among its notes and none from its sixth up but the
         // root again, which the line passes through: the shape every note of the chords in it has, as every part has it then
-        var chordsTrack = song.Track(TrackRole.Chords);
-        var chordsMap = draft.Timeline.TrackTimelineMap.GetValueOrDefault(chordsTrack.Key);
-        var chords = chordsMap?.EventTimeline;
         bool Lines((double Start, double End) chord) =>
-            chords?.Where(x => x.IsWithin(chord.Start, chord.End)).Select(x => x.Value).ToArray() is { Length: > 0 } notes
+            notesIn(chord.Start, chord.End) is { Length: > 0 } notes
             && notes.All(note => note.GetStateValue(StateKinds.ChordNotePitchOffsets) is { IsEmpty: false } heights
                                  && heights.Any(IsRoot) && heights.All(x => IsRoot(x) || x * Realizer.OctaveNoteCount < Highest));
         static bool IsRoot(double height) => Math.Abs(height - Math.Round(height)) < 1e-9;
-        // every chord held long enough in a section that takes the line, and in an intro that plays as one, a hook's or an
-        // intro of entries' window, as its source takes it, but in a solo, its source's: where it starts and ends, its bars
-        // counted from its own start
-        var map = song.Form.Map;
-        var holds = draft.Holds(song);
-        List<(double Start, double End, Meter Meter)> spans =
-        [
-            ..map.Plays.Where(x => !x.IsEnding && lining[x.Span.SectionId] && !holds.Meets(Hold.Solo, x.Source.Start, x.Source.End))
-                .Select(x => (x.Span.Start, x.Span.End, x.Span.Meter))
-        ];
-        var held = spans
-            .SelectMany(span => changes.Where(x => Span.Within(x, span.Start, span.End))
-                .Select(x => (Start: x, End: Math.Min(changes.FirstOrDefault(c => c > x + 1e-9, span.End), span.End), span.Meter, Origin: span.Start))
-                .Where(x => x.End - x.Start >= Bars * x.Meter.BarDuration - 1e-9))
-            .Where(x => !kept.Contains(x.Start) && common.GetEffectiveStateMapAt(x.Start).GetStateValue(StateKinds.ChordShift) == 0 && Lines((x.Start, x.End)))
-            .ToArray();
-        var (falls, marks, scales) = (new List<TimelineItem<int>>(), new List<TimelineItem<int>>(), new List<TimelineItem<LayerValue<StepAlterations>>>());
-        foreach (var (start, end, meter, origin) in held)
+        var held = candidates.Where(x => Lines((x.Start, x.End))).ToArray();
+        var steps = new Steps();
+        var lined = new HashSet<double>();
+        foreach (var (start, end, meter, origin, _) in held)
         {
             var before = start;
             for (var quarter = 1; quarter < 4; quarter++)
             {
                 // on the meter's nearest group, never on the step before it
-                var at = origin + meter.NearestGroupStart(start + quarter * (end - start) / 4 - origin);
-                if (at <= before + 1e-9 || at >= end - 1e-9)
+                var position = origin + meter.NearestGroupStart(start + quarter * (end - start) / 4 - origin);
+                if (position <= before + 1e-9 || position >= end - 1e-9)
                     break;
-                before = at;
-                // the chord as the chords' note there sounds it, in its own scale where it has one, the section's otherwise
-                var played = chords?.LastOrDefault(x => x.Position <= at + 1e-9).Value;
-                var state = played is null ? common.GetEffectiveStateMapAt(at) : Realizer.StateAt(played, at, chordsMap!, chordsTrack.Value, common);
+                before = position;
+                var (played, state) = at(position);
                 var (offsets, root, chord) = Realizer.GetChord(state);
                 // the fallen note a step or two under the root, the seventh's step for the first two quarters and the sixth's
                 // for the third, each within a semitone of it in every mode, raised or lowered onto it where the scale has it
                 // not, the chord's own alterations kept: a minor chord's flat sixth raised, never its seventh lowered beside it
                 var target = chord.Root - quarter;
                 var step = quarter < 3 ? -1 : -2;
-                var alterations = state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own ? own.Value : StepAlterations.None;
-                var index = (root + step).Mod(offsets.Length);
-                var by = target - chord.GetPitch(step);
-                var moved = by == 0 ? alterations
-                    : Math.Abs(by) == 1 && alterations.By(index) == 0
-                        ? new StepAlterations(alterations.Raised | (by > 0 ? 1 << index : 0), alterations.Lowered | (by < 0 ? 1 << index : 0))
-                        : (StepAlterations?)null;
-                var unaltered = state.GetStateValue(StateKinds.ScaleOffsets) is { IsEmpty: false } scale ? scale : offsets;
-                if (moved is not { } line || Realizer.TryAlterScaleSteps(unaltered, line) is null)
+                if (Altered(state, offsets, root, chord, step, target) is not { } line)
                     break;
                 // and where the chords' note there sounds it, the fallen note in place of the root
                 if (played is not null
@@ -95,28 +235,120 @@ internal static class InnerLines
                         .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, line))) is var (sounding, _, classes)
                     && (!classes.Contains((sounding.Root - quarter).Mod(Realizer.OctaveNoteCount)) || classes.Contains(sounding.Root.Mod(Realizer.OctaveNoteCount))))
                     break;
-                falls.Add(quarter.ToTimelineItem(at));
-                marks.Add((Change * quarter).ToTimelineItem(at));
-                scales.Add(new LayerValue<StepAlterations>(StateDepths.Note, line).ToTimelineItem(at));
+                lined.Add(start);
+                steps.Falls.Add(quarter.ToTimelineItem(position));
+                steps.Numbers.Add(quarter.ToTimelineItem(position));
+                steps.Marks.Add((Change * quarter).ToTimelineItem(position));
+                steps.Scales.Add(new LayerValue<StepAlterations>(StateDepths.Note, line).ToTimelineItem(position));
             }
 
-            falls.Add(0.ToTimelineItem(end));
-            marks.Add(0.ToTimelineItem(end));
-            scales.Add(LayerValue<StepAlterations>.Unset.ToTimelineItem(end));
+            steps.Falls.Add(0.ToTimelineItem(end));
+            steps.Numbers.Add(0.ToTimelineItem(end));
+            steps.Marks.Add(0.ToTimelineItem(end));
+            steps.Scales.Add(LayerValue<StepAlterations>.Unset.ToTimelineItem(end));
         }
 
-        if (falls.All(x => x.Value == 0))
-            return draft;
-        static IEnumerable<TimelineItem<T>> Once<T>(IEnumerable<TimelineItem<T>> items) => items.GroupBy(x => x.Position).Select(x => x.Last()).OrderBy(x => x.Position);
-        return draft with
+        return lined.Count == 0 ? null : steps;
+    }
+
+    /// <summary>
+    ///     A suspension inside a held chord: over a chord a bar long or longer whose shape every pitched part plays it in has a
+    ///     third and none of the notes it moves to, the third lifted to the chord's fourth or lowered to its second and back to the
+    ///     third, as Dsus4–D or Asus2–Asus4–A, its steps at even parts of the chord on the meter's group nearest each, the
+    ///     first on the chord's change; in a suspending section the chord held over a phrase's last bar, its cadence's,
+    ///     and the others now and then (<see cref="Elsewhere" />), each drawn by its place in the pattern, so that every pass
+    ///     suspends the same chords alike (<see cref="Suspensions" />). The chord's scale altered by a semitone to hold the
+    ///     fourth or the second where it has it not (Fsus4's B♭ in C major), the chord's own alterations kept, and a chord
+    ///     kept as it is where a step cannot be made: in a scale of other than seven notes, without a third on its third
+    ///     step, or where the chords sound no note in a step or one that would not sound it. None where no chord is suspended.
+    /// </summary>
+    private static Steps? Suspend(SongDecisions song, IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
+        Func<double, double, StateMap[]> shapedIn, Func<double, StateMap> trackAt, Func<double, double, double, double, StateMap[]> sounding)
+    {
+        var steps = new Steps();
+        foreach (var (start, end, meter, origin, span) in candidates)
         {
-            Timeline = draft.Timeline.MergeStateTimelineMap(StateTimelineMap.Create(common.Duration,
-            [
-                StateTimeline.Create(common.Duration, CompositionStateKinds.InnerLine, Once(falls)).WithLayer("Inner line"),
-                StateTimeline.Create(common.Duration, StateKinds.ChordChange, Once(marks)).WithLayer("Inner line"),
-                StateTimeline.Create(common.Duration, StateKinds.ScaleAlterations, Once(scales)).WithLayer("Inner line")
-            ]))
-        };
+            // drawn by the chord's place in its pattern, whether it suspends or not, so that its draws are as many
+            var facet = song.SectionOf(span.SectionId).Facets[Facet.Chords];
+            var place = (long)Math.Round(song.Form.Map.PlaceOf(start).PatternBeat * 1000);
+            var context = song.Stream(SongStream.Suspensions, span.SectionId, place);
+            var elsewhere = context.TestProbability(Elsewhere.At(facet));
+            var targets = context.Pick(ByConvention.Weigh(Suspensions.Select(x => (x.Steps, x.Weight)), facet));
+            var bar = span.BarOf(end - 1e-6);
+            var cadence = span.EndsPhrase(bar) && Math.Abs(span.Bar(bar).End - end) < 1e-9;
+            if (!(cadence || elsewhere) || !Suspends(shapedIn(start, end), targets))
+                continue;
+            // the steps at even parts of the chord, the first at its start, the third's last, each on the meter's nearest
+            // group and after the one before
+            var positions = new double[targets.Length + 1];
+            positions[0] = start;
+            for (var k = 1; k < positions.Length; k++)
+                positions[k] = origin + meter.NearestGroupStart(start + k * (end - start) / positions.Length - origin);
+            if (Enumerable.Range(1, targets.Length).Any(k => positions[k] <= positions[k - 1] + 1e-9) || positions[^1] >= end - 1e-9)
+                continue;
+            var lines = new List<StepAlterations>();
+            for (var k = 0; k < targets.Length; k++)
+            {
+                var state = trackAt(positions[k]);
+                var (offsets, root, chord) = Realizer.GetChord(state);
+                // a scale of seven notes, its third step the chord's third, and the note moved to, the fourth's step or the
+                // second's, on it or a semitone from it
+                var third = chord.GetPitch(2) - chord.Root;
+                if (offsets.Length != Scales.StepCount || third is not (3 or 4)
+                    || Altered(state, offsets, root, chord, targets[k] == 5 ? 3 : 1, chord.Root + targets[k]) is not { } line)
+                    break;
+                // and the chords sounding the step, every note of theirs in it the note moved to in place of the third
+                var target = targets[k];
+                var heard = sounding(positions[k], positions[k + 1], end, meter.BarDuration);
+                if (heard.Length == 0 || heard.Any(x => Realizer.GetChordNotes(x.With(CompositionStateKinds.Suspension, target)
+                        .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, line))) is var (sounded, _, classes)
+                    && (!classes.Contains((sounded.Root + target).Mod(Realizer.OctaveNoteCount)) || classes.Contains((sounded.Root + third).Mod(Realizer.OctaveNoteCount)))))
+                    break;
+                lines.Add(line);
+            }
+
+            if (lines.Count < targets.Length)
+                continue;
+            for (var k = 0; k < positions.Length; k++)
+            {
+                steps.Falls.Add((k < targets.Length ? targets[k] : 0).ToTimelineItem(positions[k]));
+                steps.Scales.Add((k < targets.Length ? new LayerValue<StepAlterations>(StateDepths.Note, lines[k]) : LayerValue<StepAlterations>.Unset).ToTimelineItem(positions[k]));
+                if (k == 0)
+                    continue;
+                steps.Numbers.Add(k.ToTimelineItem(positions[k]));
+                steps.Marks.Add((Change * (SuspensionMark + k)).ToTimelineItem(positions[k]));
+            }
+
+            steps.Numbers.Add(0.ToTimelineItem(end));
+            steps.Marks.Add(0.ToTimelineItem(end));
+        }
+
+        return steps.Falls.Count == 0 ? null : steps;
+    }
+
+    /// <summary>
+    ///     Whether the parts' shaped notes in a chord each have a third and none of the notes a suspension moves it to, in any
+    ///     octave: a triad, a seventh or a sixth, never a power chord or a chord suspended already.
+    /// </summary>
+    private static bool Suspends(StateMap[] notes, ImmutableArray<int> targets) =>
+        notes.Length > 0 && notes.All(note => Realizer.Suits(note.GetStateValue(StateKinds.ChordNotePitchOffsets), targets.AsSpan()));
+
+    /// <summary>
+    ///     The chord's scale alterations with a step of it, counted from the chord's root, raised or lowered a semitone onto a
+    ///     pitch where it has it not, the chord's own kept; none where it is further, the chord's own move it already, or the
+    ///     scale would fall out of order.
+    /// </summary>
+    private static StepAlterations? Altered(StateMap state, ImmutableArray<int> offsets, int root, ChordContext chord, int step, int target)
+    {
+        var alterations = state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own ? own.Value : StepAlterations.None;
+        var index = (root + step).Mod(offsets.Length);
+        var by = target - chord.GetPitch(step);
+        var moved = by == 0 ? alterations
+            : Math.Abs(by) == 1 && alterations.By(index) == 0
+                ? new StepAlterations(alterations.Raised | (by > 0 ? 1 << index : 0), alterations.Lowered | (by < 0 ? 1 << index : 0))
+                : (StepAlterations?)null;
+        var unaltered = state.GetStateValue(StateKinds.ScaleOffsets) is { IsEmpty: false } scale ? scale : offsets;
+        return moved is { } line && Realizer.TryAlterScaleSteps(unaltered, line) is not null ? line : null;
     }
 
     /// <summary>How high above its root a chord's notes may reach, in semitones, for a line to fall through it: under its sixth.</summary>
@@ -124,4 +356,7 @@ internal static class InnerLines
 
     /// <summary>How far a quarter of an inner line moves the chord changes' count, so that each is a change of its own, unlike the chords' around it.</summary>
     private const int Change = 1000;
+
+    /// <summary>How far a suspension's steps' marks are from the cliché's, so that the two are never told alike.</summary>
+    private const int SuspensionMark = 10;
 }

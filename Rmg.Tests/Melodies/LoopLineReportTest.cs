@@ -82,7 +82,7 @@ public sealed class LoopLineReportTest
                 // each change's first chord in the first appearances, a later one's reharmonised now and then, an inner line's aside
                 ImmutableArray<double>? ShapeAt(SectionSpan at, double offset) => notes
                     .Where(x => x.Position >= at.Start + offset - 1e-9 && x.Position < at.Start + offset + at.Meter.BarDuration - 1e-9
-                                && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0)
+                                && x.Value.State.GetStateValue(CompositionStateKinds.InnerStep) == 0)
                     .Select(x => (ImmutableArray<double>?)x.Value.State.GetStateValue(StateKinds.ChordNotePitchOffsets)).FirstOrDefault();
                 foreach (var change in song.ChordChanges.Where(x => x >= source.Start - 1e-9 && x < source.Start + source.Meter.PatternDuration - 1e-9).Select(x => x - source.Start))
                     if (ShapeAt(source, change) is { Length: > 0 } was && ShapeAt(span, change) is { } shape)

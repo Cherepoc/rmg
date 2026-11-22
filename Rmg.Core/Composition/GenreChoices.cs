@@ -281,12 +281,13 @@ public static class GenreChoices
 
     /// <summary>
     ///     The chances of harmony's devices that no choice above reaches: a later appearance reharmonised, a chromatic line
-    ///     inside a held chord and a pedal under a section; reharmonisations, which the songs never play at the plain end and a genre may.
+    ///     inside a held chord, a held chord suspended and a pedal under a section; reharmonisations, which the songs never play at the plain end and a genre may.
     /// </summary>
     public static GenreChoice HarmonyDevices { get; } = Chances("harmonyDevices", "Harmony's devices",
     [
         ("reharmonised", "A later appearance reharmonised", Reharmonisation.Chance),
         ("innerLine", "A chromatic inner line", InnerLines.Chance),
+        ("suspension", "A held chord suspended", InnerLines.SuspensionChance),
         ("pedal", "A pedal under a section", SectionPedals.Chance)
     ]);
 

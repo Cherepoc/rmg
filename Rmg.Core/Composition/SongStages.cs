@@ -172,6 +172,7 @@ internal static class SongStages
         new("Arpeggio slots", Composition.ArpeggioSlots.Apply, CanSkip: true),
         new("Broken pulse", Composition.BrokenPulse.Apply, CanSkip: true),
         new("Mutations", Composition.Mutations.Apply, CanSkip: true),
+        new("Suspensions", Composition.InnerLines.ApplySuspensions, CanSkip: true),
         new("Fills", Fills, CanSkip: false),
         new("Lift cues", LiftCues, CanSkip: true),
         new("Drum solos", Composition.DrumSolos.Apply, CanSkip: true),

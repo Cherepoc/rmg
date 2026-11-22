@@ -129,6 +129,14 @@ internal static class CompositionStateKinds
     // altered to hold it where it has it not; 0 for none (InnerLines.Apply)
     public static StateKind<int> InnerLine { get; } = StateKinds.CreateAdditive<int>(Prefix + "InnerLine", StateScope.Render);
 
+    // the semitones above its root a chord's third is moved to inside it, a suspension's, 5 for its fourth and 2 for its
+    // second, its scale altered to hold it where it has it not; 0 for none, the third (InnerLines.Apply)
+    public static StateKind<int> Suspension { get; } = StateKinds.CreateAdditive<int>(Prefix + "Suspension", StateScope.Render);
+
+    // an inner line's step inside a held chord after its first, a cliché's or a suspension's, by its number from 1, which
+    // the chords strike again; 0 for none, a chord's own change among them (InnerLines.Apply)
+    public static StateKind<int> InnerStep { get; } = StateKinds.CreateAdditive<int>(Prefix + "InnerStep", StateScope.Render);
+
     // 1 for a drum a song pins to its figure, which plays its song's rhythm settings in every bar (DrumRoles.Pins)
     public static StateKind<int> Pinned { get; } = StateKinds.CreateAdditive<int>(Prefix + "Pinned");
 

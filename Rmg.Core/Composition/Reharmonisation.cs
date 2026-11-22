@@ -184,7 +184,7 @@ internal static class Reharmonisation
             // the melody's notes over every substitute at once, each substitute judged by its own chord's
             var substituted = song.MergeStateTimelineMap(RootsOf(plan.Substitutes, common.Duration)).CommonStateTimelineMap;
             var under = LinePlacement.GetNotes(track, melody.Value, substituted);
-            var lines = common.GetStateTimeline(CompositionStateKinds.InnerLine).Where(x => x.Value != 0).Select(x => x.Position).ToArray();
+            var lines = common.GetStateTimeline(CompositionStateKinds.InnerStep).Where(x => x.Value != 0).Select(x => x.Position).ToArray();
             bool IsStrong(LineNote note) => (note.State.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : note.State.GetStateValue(CompositionStateKinds.BeatRank)) <= profile.StrongestWeakRank;
             bool Fits(IReadOnlySet<int> classes, int pitch) => classes.Count == 0 || classes.Contains(pitch.Mod(12)) || !classes.Any(x => (x - pitch).Mod(12) is 1 or 11);
             // a note struck before a substitute and sounding on into it, held or until the next, heard over the substitute's

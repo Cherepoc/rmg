@@ -689,5 +689,86 @@
         ]
       }
     ]
+  },
+  {
+    "id": "ballad-suspension",
+    "question": "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
+    "decides": "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "ballad",
+    "with": {
+      "genre": {
+        "harmonyDevices": {
+          "suspension": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "harmonyDevices": {
+          "suspension": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 140.9,
+        "from": 137.7,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Chords (Acoustic Grand Piano)",
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 59.1,
+        "from": 53.4,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Chords (Acoustic Guitar (steel))",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 43.6,
+        "from": 40,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Bass (Electric Bass (finger))",
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 4.2,
+        "from": 2.1,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 69.8,
+        "from": 65.4,
+        "listen": [
+          "Melody (Overdriven Guitar)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 27.8,
+        "from": 24.3,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      }
+    ]
   }
 ]
