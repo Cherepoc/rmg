@@ -197,6 +197,7 @@ internal static class SongStages
         new("Solos", Solos, CanSkip: true),
         new("Solo answers", SoloAnswers, CanSkip: true),
         new("Instrument choices", InstrumentChoices, CanSkip: false),
+        new("Bass under a driven riff", BassUnderDrivenRiff, CanSkip: true),
         new("Articulation choices", Articulations.Choose, CanSkip: true),
         new("Expression choices", ExpressionChoices, CanSkip: false),
         new("Filtered drops", Composition.MixFilter.Drops, CanSkip: false),
@@ -559,6 +560,26 @@ internal static class SongStages
                 track => Rendering.Render.GetSwing(draft.Timeline.CommonStateTimelineMap, song.Form.Map) is var swing && draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
                     ? [..timeline.EventTimeline.Select(x => swing.Apply(x.Position)).Distinct().Order()]
                     : []
+            )
+        };
+
+    /// <summary>
+    ///     The bass in every phrase of a section it plays in whose riff sounds a driven guitar (<see cref="LineDoubling.UnderDrivenRiff" />),
+    ///     as the appearance sounds it: its form's program, a heavy section's guitars driven and a calm one's clean, which its
+    ///     notes keep, or else the instrument the riff plays there as planned.
+    /// </summary>
+    internal static SongDraft BassUnderDrivenRiff(SongDecisions song, SongDraft draft) =>
+        draft with
+        {
+            Timeline = LineDoubling.UnderDrivenRiff(
+                draft.Timeline,
+                song.Playing,
+                song.Form.Map,
+                index => song.Tracks.Definitions.Any(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Riff }
+                                                          && InstrumentTraits.Has(song.Sections[index].Form.Programs.TryGetValue(x.Key, out var program) ? program : InstrumentsOf(draft)[x.Key][index].Program,
+                                                              InstrumentTrait.Driven)),
+                index => song.Sections[index].TwinLead,
+                (index, phrase) => song.Sections[index].PhraseSilent is var silent && phrase < silent.Length && silent[phrase].Contains(TrackRole.Bass)
             )
         };
 

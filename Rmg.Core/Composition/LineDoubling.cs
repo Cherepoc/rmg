@@ -406,6 +406,53 @@ internal static class LineDoubling
     }
 
     /// <summary>
+    ///     The bass under a riff on a driven guitar, as a band's plays under its guitars: in a section it plays in, every
+    ///     phrase the riff plays without it it plays with it, in unison in its own register, as the pair does; but in the
+    ///     song's opening, which a riff may start alone, in a section it sits out whole, left to the guitars, a phrase its
+    ///     texture leaves it out of, as the riff opening a section alone, a section the twin leads, a lead line the bass plays
+    ///     its own under, and a solo's notes, the soloist's line and not the riff's. After the instruments are planned, as it
+    ///     reads the program the riff sounds in a section; it draws nothing.
+    /// </summary>
+    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections.</param>
+    /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, under which the bass plays its own.</param>
+    /// <param name="bassSilent">Whether an appearance's texture leaves the bass out of a phrase, by the appearance's place and the phrase's, as one part alone does.</param>
+    public static TrackEventStateTimelineMap<StateMap> UnderDrivenRiff(
+        TrackEventStateTimelineMap<StateMap> song,
+        IReadOnlyDictionary<int, TrackRole> roles,
+        SongMap map,
+        Func<int, bool> drivenRiff,
+        Func<int, bool> twinLeads,
+        Func<int, int, bool> bassSilent
+    )
+    {
+        var trackOf = roles.TrackOf();
+        if (!trackOf.TryGetValue(TrackRole.Riff, out var riffTrack) || !trackOf.TryGetValue(TrackRole.Bass, out var bassTrack)
+            || !song.TrackTimelineMap.ContainsKey(riffTrack) || !song.TrackTimelineMap.ContainsKey(bassTrack))
+            return song;
+        var filled = new List<TimelineItem<StateMap>>();
+        foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)).Where(x => x.Index > 0 && drivenRiff(x.Index) && !twinLeads(x.Index)))
+        {
+            var events = song.TrackTimelineMap;
+            TimelineItem<StateMap>[] In(int track, double start, double end) => [..events[track].EventTimeline.Where(x => x.IsWithin(start, end))];
+            if (In(bassTrack, span.Start, span.End).Length == 0)
+                continue;
+            foreach (var (start, end) in span.Phrases.Select(x => (x.Start, x.End)))
+                if (In(bassTrack, start, end).Length == 0)
+                    filled.AddRange(In(riffTrack, start, end).Where(x => x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 0 && !bassSilent(index, span.PhraseOf(x.Position)))
+                        .Select(x => x.Value.Except(SourceKinds).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
+                            // in its own register, never the twin's raise the riff took
+                            .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
+        }
+
+        return filled.Count == 0
+            ? song
+            : song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
+            {
+                [bassTrack] = notes => EventTimeline.Create(notes.Duration, notes.Concat(filled).OrderBy(x => x.Position))
+            });
+    }
+
+    /// <summary>
     ///     The song with a line in octaves by its own part now and then, each part and section from a sequence of its own, by
     ///     the part, apart from the pairs', but a part that doubles or is doubled in the appearance (<see cref="Plan" />).
     /// </summary>
