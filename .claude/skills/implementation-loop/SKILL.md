@@ -39,10 +39,9 @@ step's plan, with the reason, and report the steps as done.
    `./test.sh`, and the page tests when the page (`Rmg.WebApi/Client/`) changed.
 7. **Commit.** On master. Do not push or deploy. In `ROADMAP.md`, remove what the step implemented,
    add what it deferred, and keep its sections intact (`grep -c "^## " ROADMAP.md` before and after).
-   `./commit-measured.sh "message" files...` (or `--staged "message"`, the index as staged, a hunk of a file two steps
-   share), `ROADMAP.md` among the files, commits a step, the songs it changed in its message, and writes its listening
-   questions again into it, so that one suite may cover several steps, each committed apart; a deployed round's
-   questions changed are said.
+   `./commit-measured.sh "message" files...` (`--staged "message"` for a hunk of a file two steps share), `ROADMAP.md`
+   among the files: it writes the songs the step changed into the message and the listening questions again, so one
+   suite may cover several steps, each committed apart. Say when a deployed round's questions changed.
 
 ## Subagents
 
