@@ -117,7 +117,7 @@ public sealed class RestruckAccentTest
     public async Task AMutatedHit_PlaysTheAccentItsOwnRhythmPlaysAtItsNewPlace()
     {
         var overrides = new SongOverrides(Genre: GenrePresets.Genre("idm"));
-        var results = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+        var results = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
         {
             var song = TestCorpus.Get(seed, overrides);
             var mutated = song.Trace.Where(x => x.Point == TracePoints.Mutations && ((ValueTuple<int, int>)x.Value!).Item2 > 0).Select(x => x.Section)
@@ -128,7 +128,9 @@ public sealed class RestruckAccentTest
             return Restruck(song, TestCorpus.Skipping(seed, overrides, "Mutations"), drums.ToDictionary(x => x, _ => (IReadOnlySet<int>)mutated));
         });
 
-        Console.WriteLine($"{results.Sum(x => x.Struck)} hits moved or struck again in {results.Count(x => x.Struck > 0)} of 64 songs, {results.Sum(x => x.Compared)} at a place the drum's own rhythm plays");
+        Console.WriteLine($"{results.Sum(x => x.Struck)} hits moved or struck again in {results.Count(x => x.Struck > 0)} of 128 songs, {results.Sum(x => x.Compared)} at a place the drum's own rhythm plays");
+        // a floor against the mechanism breaking, over 128 songs as 64 gave 28 at 7800000000 (measured: 85 to 136 at offsets 0,
+        // a million and 7800000000)
         await Assert.That(results.Sum(x => x.Compared)).IsGreaterThan(50);
         await Assert.That(results.SelectMany(x => x.Wrong).Take(5).ToArray()).IsEmpty();
     }
