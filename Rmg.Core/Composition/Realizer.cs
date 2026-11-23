@@ -399,8 +399,9 @@ internal static class Realizer
     /// <summary>
     ///     Where a bass's own notes sound, from each note's start to its end, as <see cref="RealizeStruck" /> plays them: a held
     ///     note for its hold, a pedal's to its next note, any other ending by its next note and where the chord changes, but
-    ///     struck again there where the bass plays on within a bar, and on from there; a note of another part's line it plays,
-    ///     a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), left out, as it sounds no roots.
+    ///     struck again there where the bass plays on within a bar, its own line and not into another's, and on from there; a
+    ///     note of another part's line it plays, a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), left out, as
+    ///     it sounds no roots.
     /// </summary>
     /// <param name="track">The bass's notes and state, as the realizer reads them over its definition's and the song's.</param>
     /// <param name="changes">Where the song's chords change, in order, an inner line's steps among them.</param>
@@ -419,6 +420,8 @@ internal static class Realizer
             if (PlaysAnothersLine(state))
                 continue;
             var next = i + 1 < items.Count ? items[i + 1].Position : track.EventTimeline.Duration;
+            // never struck again into another part's line, a solo's or a riff's, which the bass goes on to
+            var intoAnothers = i + 1 < items.Count && PlaysAnothersLine(items[i + 1].Value);
             var held = state.GetStateValue(StateKinds.HeldDuration);
             if (held > 0)
             {
@@ -440,7 +443,7 @@ internal static class Realizer
 
                 // cut at the change, and struck again there where it would sound on past it and the bass plays on within a bar
                 yield return (from, Math.Min(end, change));
-                if (!(from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9))
+                if (intoAnothers || !(from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9))
                     break;
                 from = change;
                 state = At(own, change);
