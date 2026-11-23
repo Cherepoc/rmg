@@ -22,8 +22,8 @@ public sealed class DeceptiveCadenceTest
     /// <summary>
     ///     Every deceptive cadence as the song plays it, in every appearance of its section played in full: the chord before
     ///     the sixth on V of the home the pass after it starts on, the sixth a third below that home, a major or minor triad
-    ///     of the section's scale, every note the chords strike over it in the scale, and the pass after it, the section's
-    ///     last, ending on V and starting home, a V–I; and some played.
+    ///     of the section's scale, every note the chords strike over it in the scale but a push of the next chord and an inner
+    ///     line's step, and the pass after it, the section's last, ending on V and starting home, a V–I; and some played.
     /// </summary>
     [Test]
     public async Task EveryDeceptiveCadence_IsFollowedByItsCadenceHome()
@@ -66,7 +66,10 @@ public sealed class DeceptiveCadenceTest
                     await Assert.That((Above(2), Above(4))).IsIn((4, 7), (3, 7)).Because($"{because}: {string.Join(" ", offsets)} from step {root}");
                     var scale = state.GetStateValue(StateKinds.ScaleOffsets).Select(x => (x + state.GetStateValue(StateKinds.KeyOffset)).Mod(12)).ToHashSet();
                     await Assert.That(state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own && own.Value != StepAlterations.None).IsFalse().Because(because);
-                    foreach (var note in chordsTrack.SelectMany(x => song.Song.Notes![x]).Where(x => x.IsWithin(sixth, sixth + deceptive.End)))
+                    // up to an 8th before its end, where a push strikes the next chord early (Pushes.Early), and but an inner line's
+                    // step, a chromatic voice through the chord
+                    foreach (var note in chordsTrack.SelectMany(x => song.Song.Notes![x])
+                                 .Where(x => x.IsWithin(sixth, sixth + deceptive.End - Pushes.Early) && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
                         await Assert.That(note.Value.Pitches.All(x => scale.Contains(x.Mod(12)))).IsTrue().Because($"{because}, the chords' {string.Join(" ", note.Value.Pitches)} at {note.Position}");
                 }
             }
