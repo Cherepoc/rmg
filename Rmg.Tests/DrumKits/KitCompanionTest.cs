@@ -18,7 +18,7 @@ public sealed class KitCompanionTest
     private static int[] Keeping(PercussionInstrumentDefinition drum, Dictionary<PercussionInstrumentDefinition, DrumRole> roles, double pull) =>
     [
         ..Enumerable.Range(0, Count).Where(seed => DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), new GenerationContext((ulong)seed + Count), [..SongDrums],
-            SectionEnergy.Tilt(pull, 1), false, roles).Drums.Contains(drum))
+            SectionEnergy.Tilt(pull, 1), false, roles, false).Drums.Contains(drum))
     ];
 
     /// <summary>A loud crash keeping time, the hi-hat left in colour: the hi-hat under it the less the louder the section.</summary>

@@ -355,14 +355,16 @@ internal sealed record SongDecisions(
 
         // every section's drums, drawn before the sections are made, every drum of the song's groove in one of them at
         // least, from a stream of its own, where the song plays drums
-        var sectionDrums = sectionIds.Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(id, structure.Roles[id]));
+        // a section's place in the form, its drums drawn by it
+        SectionPlan PlanOf(int id) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], id == sectionIds[0], structure.Roles[id], sectionMeters[id]);
+        var sectionDrums = sectionIds.Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
         if (!absent.Contains(TrackRole.Drum))
             sectionDrums = DrumCoverage.Cover(
                 Stream(SongStream.DrumCoverage),
                 tracks.SongDrums,
                 sectionDrums,
                 sectionIds.CountBy(x => x).ToDictionary(),
-                id => sectionGenerator.DrawDrums(id, structure.Roles[id], isPercussionOnly: false)
+                id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false)
             );
         // how many times more a song that fades or strips plays its last section, by how often the section plays its pattern
         static int Fading(EndingKind ending, int plays) => ending is not (EndingKind.Fade or EndingKind.Strip) ? 0 : plays == 1 ? 2 : 1;
@@ -371,13 +373,12 @@ internal sealed record SongDecisions(
         // a last section that came back before played once more now and then, drawn here, which the length takes in
         var lastRepeatDrawn = Stream(SongStream.LastRepeat).TestProbability(SongForms.LastRepeatChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.LastRepeat, "songs")));
         // a length given leans every section's plays alike, the lean whose song comes nearest it, the ending's plays too
-        SectionPlan PlanOf(int id, double lean) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], id == sectionIds[0], structure.Roles[id], sectionMeters[id], sectionDrums[id], lean);
         var playsLean = length?.NearestLean(lean =>
         {
             // a deceiving section's last pass played again, its harmony drawn by its own draws whatever the lean, every
             // section's in the song's order, the first's first, which a loop's takes
             var plays = sectionIds.Distinct().ToDictionary(id => id, id => sectionGenerator.DrawPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
-                                                                            && sectionGenerator.Deceives(PlanOf(id, lean)) && drawn >= 2 ? drawn + 1 : drawn);
+                                                                            && sectionGenerator.Deceives(PlanOf(id)) && drawn >= 2 ? drawn + 1 : drawn);
             var fades = Fading(plan.Ending, plays[sectionIds[^1]]);
             var appearances = sectionIds.Length + (Repeats(lastRepeatDrawn, fades) ? 1 : 0);
             // and the intro's bars before the first section
@@ -386,7 +387,7 @@ internal sealed record SongDecisions(
                              + SongFormGenerator.IntroDuration(plan, sectionMeters[sectionIds[0]], hook is { } quoted ? sectionMeters[quoted] : null));
         }) ?? 0;
         // every section is generated once, where it first plays
-        var generateSection = ((Func<int, GeneratedSection>)(id => sectionGenerator.Generate(PlanOf(id, playsLean))))
+        var generateSection = ((Func<int, GeneratedSection>)(id => sectionGenerator.Generate(PlanOf(id), sectionDrums[id], playsLean)))
             .CacheGeneratedValues();
         // the first made first, whose harmony a section of a loop plays (SectionGenerator.Loop); every section draws from
         // sequences of its own, so the order they are made in changes none of them

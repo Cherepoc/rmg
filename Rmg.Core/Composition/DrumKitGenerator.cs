@@ -28,13 +28,15 @@ internal static class DrumKitGenerator
     /// <param name="tilt">The section's pull of its energy.</param>
     /// <param name="roles">Every one of the song's drums' role in the section, as the song and the section draw it.</param>
     /// <param name="companions">The sequence of whether a kit keeps a lead's companion of its role (<see cref="CompanionChance" />), apart from the kit's.</param>
+    /// <param name="ownGround">Whether a drum whose main role is the ground leads it where the song has one, the kick, as a breakdown's plays with the riff.</param>
     public static SectionKit SelectKit(
         IGenerationContext context,
         IGenerationContext companions,
         ImmutableArray<PercussionInstrumentDefinition> songDrums,
         Tilt tilt,
         bool isPercussionOnly,
-        IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> roles
+        IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> roles,
+        bool ownGround
     )
     {
         var family = songDrums.Where(x => x.Family.HasFlag(isPercussionOnly ? DrumFamily.Percussion : DrumFamily.Kit)).ToArray();
@@ -53,7 +55,8 @@ internal static class DrumKitGenerator
             // keeping a tom groove's time beside the hi-hat
             var playing = grooving.Where(x => roles[x] == lead).ToArray();
             var own = grooving.Where(x => x.MainRole == lead).ToArray();
-            var candidates = playing.Intersect(own).ToArray() is { Length: > 0 } both ? [..both, ..playing.Where(x => !LeadRoles.Contains(x.MainRole))]
+            var candidates = ownGround && lead == DrumRole.Ground && own.Length > 0 ? own
+                : playing.Intersect(own).ToArray() is { Length: > 0 } both ? [..both, ..playing.Where(x => !LeadRoles.Contains(x.MainRole))]
                 : playing.Length > 0 ? playing : own;
             if (candidates.Length == 0)
                 continue;

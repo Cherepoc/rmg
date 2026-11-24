@@ -223,7 +223,9 @@ internal sealed class SectionGenerator
 
     /// <summary>The section: its pattern played as many times as it plays it, with what the fills need to know of its rhythm.</summary>
     /// <param name="plan">The section's place in the song's form, which some of its draws keep to.</param>
-    public GeneratedSection Generate(SectionPlan plan)
+    /// <param name="planned">Its drums, as the song drew them before its sections (<see cref="DrawDrums" />).</param>
+    /// <param name="playsLean">How far the song's length leans how many times the section plays its pattern (<see cref="SectionLength.Draw" />).</param>
+    public GeneratedSection Generate(SectionPlan plan, SectionDrums planned, double playsLean)
     {
         // every section draws from its own sequences, each decision from one of its own, so a change to one leaves the
         // others as they are
@@ -273,7 +275,7 @@ internal sealed class SectionGenerator
         // a loop's chords shaped as the first's, which its riff and bass were made over, its own drawn all the same
         if (looped)
             sectionStateMap = sectionStateMap.Except(ChordKinds).MergeWith(Source.Chords);
-        var (sectionRoles, kit, isPercussionOnly, doubles, feelLeads) = _drums.DrawDrumParts(sectionId, plan.Drums, rhythm);
+        var (sectionRoles, kit, isPercussionOnly, doubles, feelLeads) = _drums.DrawDrumParts(sectionId, planned, rhythm);
         var activeDrumTrackNumbers = kit.Drums.Select(DrumGroups.GetTrackNumber).ToImmutableHashSet();
 
         // the section state reaches the notes through the track state maps, so the bar state holds only the state
@@ -348,7 +350,7 @@ internal sealed class SectionGenerator
         var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, powerChords, chugs, drone, riffHook, twinLead, form, looped).ToArray();
         // the section's pattern played once, twice or four times, its melody as a question and its answer, from a sequence
         // of its own, the less conventional the section the likelier it plays other than twice
-        var plays = DrawPlays(sectionId, plan.Role, plan.PlaysLean, meter.Phrases);
+        var plays = DrawPlays(sectionId, plan.Role, playsLean, meter.Phrases);
         StateTrace.RecordSection(TracePoints.SectionLength, SectionTrace, sectionId, $"{plays}", plays);
         // a deceiving cadence where it plays its pattern twice or more, so that a pass's V leads into another: its last pass
         // starting on the sixth rather than home, and then played again, from home, to close as it did
@@ -555,14 +557,22 @@ internal sealed class SectionGenerator
     private (bool Breakdown, SectionForm Form) DrawForm(SectionPlan plan, Unconventionality facets, bool looped)
     {
         var sectionId = plan.Id;
-        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst)
-                        && Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs
-                        && !looped;
+        var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst) && BreaksDown(plan.Id, facets, looped);
         var form = SectionForm.Draw(Stream(sectionId, SectionStream.Form), _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy), facets[Facet.Sound], _genre,
             _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !_absent.Contains(x.Value.Role)).ToDictionary(x => x.Key, x => (x.Value.Role, ((PitchInstrumentTrack)x.Value).InstrumentCode)),
             breakdown);
         return (breakdown, form);
     }
+
+    /// <summary>
+    ///     Whether a section is a heavy band's breakdown (<see cref="DrawForm" />), before it is made, as its kit is drawn by
+    ///     it; its harmony drawn first, as a loop's reads the song's first's, a loop's never one.
+    /// </summary>
+    public bool BreaksDown(SectionPlan plan) => HarmonyOf(plan).Looped is var looped && Breakdowns.MayBreakDown(plan.Role, plan.IsFirst) && BreaksDown(plan.Id, Facets(plan.Id), looped);
+
+    /// <summary>A breakdown's draw, a genre's, from a sequence of its own, in a song that leaves its time, but a section looping another's lines.</summary>
+    private bool BreaksDown(int sectionId, Unconventionality facets, bool looped) =>
+        Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs && !looped;
 
     /// <summary>A section's harmony traced as it plays, a loop's its source's.</summary>
     private static void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped)
@@ -610,9 +620,10 @@ internal sealed class SectionGenerator
 
     /// <summary>
     ///     A section's drums, drawn before the sections are made, so that the song sees them all (<see cref="DrumCoverage" />):
-    ///     whether it plays percussion only and its kit (<see cref="SectionDrumGenerator.DrawDrums" />).
+    ///     whether it plays percussion only and its kit (<see cref="SectionDrumGenerator.DrawDrums" />), a breakdown's
+    ///     ground led by its kick, which plays with the riff.
     /// </summary>
-    public SectionDrums DrawDrums(int sectionId, SectionRole role, bool? isPercussionOnly = null) => _drums.DrawDrums(sectionId, role, isPercussionOnly);
+    public SectionDrums DrawDrums(SectionPlan plan, bool? isPercussionOnly = null) => _drums.DrawDrums(plan.Id, plan.Role, BreaksDown(plan), isPercussionOnly);
 
     /// <summary>
     ///     How many times a section plays its pattern, from a sequence of its own, by the form facet of the section's
@@ -1106,9 +1117,7 @@ internal sealed record DeceptiveCadence(int Pass, double End)
 /// <param name="KeepsSongScale">Whether it plays in the song's scale, as the song's first does, which sets the key.</param>
 /// <param name="Role">What it does in the song's form, which leans its length and its home.</param>
 /// <param name="Meter">The meter its bars are in.</param>
-/// <param name="Drums">Its drums, as the song drew them before its sections (<see cref="SectionGenerator.DrawDrums" />).</param>
-/// <param name="PlaysLean">How far the song's length leans how many times the section plays its pattern (<see cref="SectionLength.Draw" />).</param>
-internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, bool KeepsSongScale, SectionRole Role, Meter Meter, SectionDrums Drums, double PlaysLean);
+internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, bool KeepsSongScale, SectionRole Role, Meter Meter);
 
 /// <summary>A section's drums: whether it plays its percussion without the drum kit, and the kit it plays.</summary>
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>

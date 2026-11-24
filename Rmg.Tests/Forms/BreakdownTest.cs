@@ -16,8 +16,9 @@ public sealed class BreakdownTest
         [..song.Map.Sections.Select(x => song.Trace.Any(t => t.Point == TracePoints.Breakdown && t.Section == x.SectionId && (bool)t.Value!))];
 
     /// <summary>
-    ///     A breakdown is a bridge or a free form's section, never the first; its drums in half time, its kick with the riff
-    ///     where the song has one, and no melody, counter-melody nor pad where it plays but in a solo.
+    ///     A breakdown is a bridge or a free form's section, never the first; its drums in half time, its ground led by its
+    ///     kick, its kick with the riff where the song has one, and no melody, counter-melody nor pad where it plays but in a
+    ///     solo.
     /// </summary>
     [Test]
     public async Task ABreakdown_IsABridgeInHalfTime_TheKickWithTheRiff_TheLinesAndThePadOut()
@@ -34,6 +35,12 @@ public sealed class BreakdownTest
                 await Assert.That(structure.Roles[span.SectionId] is SectionRole.Bridge or SectionRole.Free).IsTrue().Because(because);
                 await Assert.That(span.SectionId).IsNotEqualTo(song.Map.Sections[0].SectionId).Because(because);
                 await Assert.That(song.Trace.Single(t => t.Point == TracePoints.TimeFeel && t.Section == span.SectionId).Value).IsEqualTo(1).Because(because);
+                // its ground led by the kick where its kit has one, not a tom keeping a tom groove's time, as the kick plays with the riff
+                var kit = (SectionKit)song.Trace.Last(t => t.Point == TracePoints.Kit && t.Section == span.SectionId).Value!;
+                var hasKick = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Drum).Select(x => DrumGroups.GetDrum(x.Key))
+                    .Any(x => x.MainRole == DrumRole.Ground && x.Family.HasFlag(DrumFamily.Kit));
+                if (hasKick && !(bool)song.Trace.Last(t => t.Point == TracePoints.PercussionOnly && t.Section == span.SectionId).Value!)
+                    await Assert.That(kit.Leads[DrumRole.Ground].MainRole).IsEqualTo(DrumRole.Ground).Because(because);
                 if (song.Solos.ContainsKey(index))
                     continue;
                 // its kick with the riff, as laid where its drums keep time and its riff (or its bass, where it has none) plays

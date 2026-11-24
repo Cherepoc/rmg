@@ -138,7 +138,8 @@ internal sealed class SectionDrumGenerator
     ///     kit and percussion, unless the song says, the roles it draws again for the song's drums, and its kit by them,
     ///     each from a sequence of its own.
     /// </summary>
-    public SectionDrums DrawDrums(int sectionId, SectionRole role, bool? isPercussionOnly = null)
+    /// <param name="breakdown">Whether the section is a heavy band's breakdown, whose ground its kick leads, as it plays with the riff.</param>
+    public SectionDrums DrawDrums(int sectionId, SectionRole role, bool breakdown, bool? isPercussionOnly = null)
     {
         var rhythm = new RhythmicUnconventionality(_facets(sectionId)[Facet.Groove]);
         var tilt = SectionEnergy.Tilt(_energy(sectionId), rhythm.Coupling);
@@ -154,7 +155,7 @@ internal sealed class SectionDrumGenerator
         var roles = _tracks.SongDrums.OrderBy(DrumGroups.GetTrackNumber)
             .ToImmutableDictionary(x => x, x => DrumRoles.DrawSection(_trackStream(sectionId, SectionStream.DrumRoles, DrumGroups.GetTrackNumber(x)), x, SongRole(DrumGroups.GetTrackNumber(x)), rhythm.Value, _genre,
                 _sectionEnergy(sectionId), rhythm.Coupling, songLoudness));
-        return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles), playsDrums);
+        return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles, breakdown), playsDrums);
     }
 
     /// <summary>The role a drum plays in the section: its own, where it draws the drum's again, or the song's.</summary>
