@@ -14,7 +14,8 @@ is removed once it is built, its leftovers kept under *Open work*.
    chords held into the drums' turns, a build leaving out a line that improvises notes later, an ornamented note marked
    strummed, three tests reading what their rule is not about (a solo over no melody, a riff's dive, an intro of
    entries) and three samples widened or given their rare case, at 5600000000 twelve (7 November, *Older rule
-   failures*); the suite at another offset now and then.
+   failures*), at 6700000000 eleven (17 November), at 7800000000 six (24 November); the suite at another offset now and
+   then.
 2. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
    built by the rules of the full review's skill (a song without that changes the device alone, a difference measured
    before it is asked). The review of 16 October's queue (`rmg-reviews/2026-10-16/plan`, the package `listening`):
@@ -1200,6 +1201,14 @@ reharmonised appearance) and three calibrations given their range. Left:
   strikes a dominant of its own scale at 304, its root a major seventh's of the first appearance's at 80 moved by the
   appearance's key, and the six-note chord at 308 the first played at 84, read as diminished; what made the 304 chord a
   dominant, the applied chord scale drawn for the later appearance and not the first, to trace.
+
+Run at 7800000000 on 24 November 2026 (7 failing of 2028, six causes, every one newer than b46667f4, which passed them
+all, each traced and fixed, no song of the corpus changed): the bass under a driven riff back as a stage of its own
+after the instruments are planned, cut as dead in b3d3f30d though Nu metal's seed 118 rests its own line through a phrase
+of the riff's (d359a5c5); a breakdown drawn before its section's kit, its ground led by the kick, a tom keeping the song's
+ground having led it with the kick left out by the companion's chance of #71 (c7340489); a bass under a rootless chord
+never struck again into its solo (bc08b74e); two tests reading what their rule is not about, a deceptive cadence's push
+of the next chord and its inner line's chromatic step (a22536a8), and a calibration over 128 songs (d3aafcc3).
 
 ### Put off, with their reasons
 
