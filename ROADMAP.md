@@ -1194,13 +1194,9 @@ drum solo's hits struck by every part sounding there (a polymeter's chords silen
 chord's slots within its part's range and up two octaves only where they fit (an electric piano's at 85 over its 71); no
 verse over the intro's riff in a song without one; three tests reading what their rule is not about (ensemble hits under
 a gate, a bass's own line fill under a doubling, a broken chord's colour over an inner line, a melody's solo over a
-reharmonised appearance) and three calibrations given their range. Left:
-
-- **A dominant into a diminished chord** (`ADominant_AsPlayed_NeverLeadsIntoADiminishedChord`, seed 42 at 308, every
-  appearance applied and reharmonised): the reharmonised appearance (292-356, its substitute traced at 352 alone)
-  strikes a dominant of its own scale at 304, its root a major seventh's of the first appearance's at 80 moved by the
-  appearance's key, and the six-note chord at 308 the first played at 84, read as diminished; what made the 304 chord a
-  dominant, the applied chord scale drawn for the later appearance and not the first, to trace.
+reharmonised appearance) and three calibrations given their range; and a test reading the chord a voicing strikes
+rather than its scale (27 November, seed 42 at 308: a key change's V into its new key's tonic, a quartal shape of
+Hungarian minor's i without its fifth, read as diminished).
 
 Run at 7800000000 on 24 November 2026 (7 failing of 2028, six causes, every one newer than b46667f4, which passed them
 all, each traced and fixed, no song of the corpus changed): the bass under a driven riff back as a stage of its own

@@ -119,7 +119,9 @@ public sealed class HarmonyRulesTest
     ///     A dominant of a scale of its own, an applied one, a passing one or its tritone substitute, as the band plays it
     ///     in a reharmonised appearance after the stages that change chords, leads into a diminished chord of the appearance
     ///     only where its section first played it so, a borrowed chord's resolution in an exotic scale of its own harmony;
-    ///     the section before's last chord is its own section's, which the reharmonisation never changed.
+    ///     the section before's last chord is its own section's, which the reharmonisation never changed. A chord read by its
+    ///     scale, its third's and its fifth's steps over its root, not by the notes a shape strikes, a quartal tonic leaving out
+    ///     its fifth.
     /// </summary>
     [Test]
     public async Task ADominant_AsPlayed_NeverLeadsIntoADiminishedChord()
@@ -140,25 +142,26 @@ public sealed class HarmonyRulesTest
             var notes = song.Song.TrackDefinitions.Where(x => (x.Value.Role.PlaysChords() || x.Value.Role == TrackRole.Bass) && timeline.TrackTimelineMap.ContainsKey(x.Key))
                 .SelectMany(x => Realizer.GetNoteStates(timeline.TrackTimelineMap[x.Key], x.Value, common)).OrderBy(x => x.Position).ToArray();
             var changes = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-            // a change's chord, by the first note struck in it, its notes above its root as pitch classes, and whether it is
-            // in a scale of its own or moved by semitones; none where no part strikes it
-            (HashSet<int> Classes, bool Own)? ChordAt(double at)
+            // a change's chord, by the first note struck in it, its third and its fifth over its root in its scale, in
+            // semitones, and whether it is in a scale of its own or moved by semitones; none where no part strikes it
+            (int Third, int Fifth, bool Own)? ChordAt(double at)
             {
                 var index = Array.FindLastIndex(changes, x => x <= at + 1e-9);
                 var end = index + 1 < changes.Length ? changes[index + 1] : double.MaxValue;
                 if (index < 0 || notes.FirstOrDefault(x => x.Position >= changes[index] - 1e-9 && x.Position < end - 1e-9) is not { Value: { } state })
                     return null;
-                var (chord, _, classes) = Realizer.GetChordNotes(state);
+                var (_, _, chord) = Realizer.GetChord(state);
                 var own = state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } alterations && alterations.Value != StepAlterations.None
                           || state.GetStateValue(StateKinds.ChordShift) != 0;
-                return (classes.Select(x => (x - chord.Root).Mod(12)).ToHashSet(), own);
+                return ((chord.GetPitch(2) - chord.Root).Mod(12), (chord.GetPitch(4) - chord.Root).Mod(12), own);
             }
 
-            bool Diminished((HashSet<int> Classes, bool Own)? chord) => chord is { } c && c.Classes.IsSupersetOf([3, 6]) && !c.Classes.Contains(7);
+            bool Dominant((int Third, int Fifth, bool Own)? chord) => chord is { Own: true, Third: 4, Fifth: 7 };
+            bool Diminished((int Third, int Fifth, bool Own)? chord) => chord is { Third: 3, Fifth: 6 };
             var sections = song.Map.Sections;
             for (var i = 0; i + 1 < changes.Length; i++)
             {
-                if (ChordAt(changes[i]) is not { Own: true } dominant || !dominant.Classes.IsSupersetOf([4, 7]) || ChordAt(changes[i + 1]) is not { } next
+                if (!Dominant(ChordAt(changes[i])) || ChordAt(changes[i + 1]) is not { } next
                     || !sections[later].IsWithin(changes[i]) || !sections[later].IsWithin(changes[i + 1]))
                     continue;
                 var span = sections[later];
@@ -166,11 +169,12 @@ public sealed class HarmonyRulesTest
                 // the same place in the section's first appearance, as drawn
                 var first = sections.First(x => x.SectionId == span.SectionId);
                 var (was, then) = (first.Start + (changes[i] - span.Start), first.Start + (changes[i + 1] - span.Start));
-                await Assert.That(Diminished(next) && !(ChordAt(was) is { Own: true } d && d.Classes.IsSupersetOf([4, 7]) && Diminished(ChordAt(then))))
+                await Assert.That(Diminished(next) && !(Dominant(ChordAt(was)) && Diminished(ChordAt(then))))
                     .IsFalse().Because($"seed {song.Seed}, at {changes[i + 1]}");
             }
         }
 
+        Console.WriteLine($"{dominants} dominants in {reharmonised} reharmonised songs");
         await Assert.That(dominants).IsGreaterThan(20);
         await Assert.That(reharmonised).IsGreaterThan(4);
     }
