@@ -7,8 +7,8 @@ namespace Rmg.Core.Composition;
 
 /// <summary>
 ///     Stop time and ensemble hits, a stage of the song after it is put together (<see cref="SongStages" />): the band
-///     striking together and resting between, under the lines, on a stopped bar's first beat, or on the kick's notes in a
-///     section's last bar before a louder one.
+///     striking together and resting between, under the lines, on a stopped bar's first beat, or on the ground's notes, a
+///     kit's kick or a percussion band's conga, in a section's last bar before a louder one.
 /// </summary>
 internal static class StopTime
 {
@@ -139,9 +139,10 @@ internal static class StopTime
     ///     goes on through it: the lines, where they sound through half its rest at least; else the drums keeping time,
     ///     which play on through it; a phrase with a bar neither carries is not stopped, the band playing it as it was. The
     ///     drums play the phrase's last half bar as they have it, a fill there as heavy as a section's leading the band back.
-    ///     Ensemble hits alike, a bar of them its band striking the kick's notes there together, the drums whatever falls on
-    ///     one; a bar of more than half its 8ths' hits, which leave no rests, not struck. At every hit, stop time's, a bar of
-    ///     hits' or a drum solo's, each pitched part but the lines strikes its note sounding there, or one just after it.
+    ///     Ensemble hits alike, a bar of them its band striking the ground's notes there together, the drums
+    ///     whatever falls on one; a bar of more than half its 8ths' hits, which leave no rests, not struck. At every hit, stop
+    ///     time's, a bar of hits' or a drum solo's, each pitched part but the lines strikes its note sounding there, or one
+    ///     just after it, every part letting go of it together.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
@@ -175,12 +176,13 @@ internal static class StopTime
         }
 
         var notes = SongStages.NotesOf(draft);
-        // every bar's hits, its first beat's in stop time, the kick's notes in a bar of ensemble hits
-        var kicks = DrumGroups.Kick.Tracks.Where(notes.ContainsKey).ToArray();
+        // every bar's hits, its first beat's in stop time, the ground's notes in a bar of ensemble hits, a kit's kick or a
+        // percussion band's conga
+        var grounds = song.Tracks.DrumsOf(DrumRole.Ground).Where(notes.ContainsKey).ToArray();
         var hitStarts = hitBars.Select(x => Math.Round(x.Start, 6)).ToHashSet();
         // the bar's hits up to its end, a short bar's (ShortBars) before the next section's first beat
         double[] HitsOf(double at, double end) => hitStarts.Contains(Math.Round(at, 6))
-            ? [..kicks.SelectMany(k => notes[k]).Where(x => x.IsWithin(at, end)).Select(x => x.Position).Distinct().Order()]
+            ? [..grounds.SelectMany(k => notes[k]).Where(x => x.IsWithin(at, end)).Select(x => x.Position).Distinct().Order()]
             : [at];
         var lines = notes.Where(x => song.Tracks.Definitions[x.Key].Role.Sings()).SelectMany(x => x.Value).ToArray();
         var times = song.Tracks.DrumsOf(DrumRole.Time).Where(notes.ContainsKey).ToHashSet();
@@ -291,9 +293,10 @@ internal static class StopTime
                 .Where(x => Place(x.At, track).In && !Fills(x.At))
                 .Select(x => (x.At, x.Next, Note: NoteAt(x.At, x.Next, x.BarStart)))
                 .Where(x => x.Note is not null)
-                // let go of by the next hit, or the bar's end, as the band lets go together, never over the next bar's chord
+                // let go of together, every part's note a hit's length, or to the next hit or the bar's end, never over the next
+                // bar's chord
                 .Select(x => (Note: BeatAccent.RestrikeAt(x.Note!.Value.Value, song.Form.Map.PlaceOf(x.At).Meter, song.Form.Map.PlaceOf(x.At).Beat), x.At, x.Next, From: x.Note.Value.Position))
-                .Select(x => (x.Note with { Duration = Math.Min(Math.Min(x.Note.Duration, Hit), x.Next - x.At) })
+                .Select(x => (x.Note with { Duration = Math.Min(Hit, x.Next - x.At) })
                     .WithVelocity(x.Note.Velocity + Loudness(x.At) - Loudness(x.From)).ToTimelineItem(x.At)).ToArray();
             // a note held into a struck phrase, stop time's, a bar of hits or a drum solo's, ending at its first hit
             double? HeldInto(TimelineItem<RealizedNote> note) => role == TrackRole.Drum ? null : phrases

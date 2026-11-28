@@ -166,8 +166,8 @@ public sealed class StopTimeTest
     ///     At every hit of a struck bar each pitched part but the lines strikes the note it sounds there, or one of the same
     ///     chord just after, so that a part held into the bar or entering just after its beat strikes with the band rather
     ///     than playing through the stop (a calibration, of the parts sounding in the bar before stop time, every hit struck
-    ///     within a 32nd); and a rule: each struck note let go of by the next hit or the bar's end, a hit's length at most, as
-    ///     the band lets go together, in Funk's, Rock's and Metal's songs, every one stopping.
+    ///     within a 32nd); and a rule: each struck note let go of at the next hit or the bar's end, or a hit's length after
+    ///     it, the band letting go together, in Funk's, Rock's and Metal's songs, every one stopping.
     /// </summary>
     [Test]
     public async Task AStruckBarsHits_AreStruckByEveryPitchedPartButTheLines_EachLetGoOfByTheNext()
@@ -199,7 +199,7 @@ public sealed class StopTimeTest
                     var at = hits.Where(h => Math.Abs(h - note.Position) < 1e-6).Select(h => (double?)h).FirstOrDefault();
                     await Assert.That(at).IsNotNull().Because($"{because}: on a hit");
                     var next = hits.Where(h => h > note.Position + 1e-6).DefaultIfEmpty(end).Min();
-                    await Assert.That(note.Position + note.Value.Duration).IsLessThanOrEqualTo(Math.Min(next, note.Position + StopTime.Hit) + 1e-6).Because(because);
+                    await Assert.That(note.Position + note.Value.Duration).IsEqualTo(Math.Min(next, note.Position + StopTime.Hit)).Within(1e-6).Because(because);
                 }
             }
         }

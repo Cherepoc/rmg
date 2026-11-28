@@ -979,6 +979,17 @@ listening questions queued:
   pattern (Ambient, IDM) needs a line placed by its own loop rather than its section's patterns, which every line's
   placement, its leading and its fills assume; parked until a genre's listening asks for it.
 
+### From the review of 27 November 2026
+
+The review's report (`rmg-reviews/2026-11-27/report.md`), no high finding; its first four items of "fix first" being
+worked (29 November 2026): the tests failing at its two offsets, the ensemble hits, the rootless chord over a pedal and
+a solo's tune across a key change.
+
+- **A fill into a bar of ensemble hits** (#99): the hits are the ground's notes after the fills, so a fill on the feet
+  or a stop decides where the band strikes. Reading them outside the fill's span struck a third to a half fewer bars in
+  the kit genres (Funk 6.7% of sections to 4.5%, Ska 4.4% to 2.7%), the fill covering the bar; the fix is Fills keeping
+  the groove's feet under a fill into a drawn bar of hits, as it weighs a stop-time phrase's end.
+
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19
