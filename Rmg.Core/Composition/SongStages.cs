@@ -405,13 +405,14 @@ internal static class SongStages
                 track.Key, map, hookChorus);
         var (melody, bass, counter, riff) = (song.Track(TrackRole.Melody), song.Track(TrackRole.Bass), song.Track(TrackRole.CounterMelody), song.Track(TrackRole.Riff));
 
-        // a reharmonised appearance's substitutes decided under the melody as it is placed, before the other lines are
-        // placed over them, as an arranger keeps the tune and changes the chords around it
+        // a reharmonised appearance's substitutes decided under the melody as it is placed, its fills with the drums among
+        // it, which sound into a substitute as its other notes do, before the other lines are placed over them, as an
+        // arranger keeps the tune and changes the chords around it
         var timeline = Place(draft.Timeline, melody, MelodyLayers.LineOf(song.Genre));
+        (timeline, var melodyWalks) = LineFills.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, draft.Runs, place => song.Stream(SongStream.MelodyFills, place), map, LineFills.Melody, ImmutableHashSet<double>.Empty);
         timeline = Reharmonisation.Apply(timeline, draft.Reharmonisation, map, melody, MelodyLayers.LineOf(song.Genre));
         timeline = Place(timeline, bass, BassLeadingLayers.Line);
         (timeline, _) = LineFills.Apply(timeline, bass.Key, (PitchInstrumentTrack)bass.Value, draft.Runs, place => song.Stream(SongStream.BassFills, place), map, LineFills.Bass, ImmutableHashSet<double>.Empty);
-        (timeline, var melodyWalks) = LineFills.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, draft.Runs, place => song.Stream(SongStream.MelodyFills, place), map, LineFills.Melody, ImmutableHashSet<double>.Empty);
         timeline = Place(timeline, counter, CounterLayers.Line);
         (timeline, var counterWalks) = LineFills.Apply(timeline, counter.Key, (PitchInstrumentTrack)counter.Value, draft.Runs, place => song.Stream(SongStream.CounterFills, place), map, LineFills.CounterMelody, melodyWalks);
         // and running into a change of section now and then, a genre's, the likelier the louder the section it runs into,
