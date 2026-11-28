@@ -177,6 +177,9 @@ internal static class Figures
     /// <summary>The drums keeping time struck with a stick, which play the cáscara: the hi-hat, the ride and the timbale.</summary>
     private static readonly ImmutableArray<PercussionInstrumentDefinition> Sticks = [DrumDefinitions.HiHat, DrumDefinitions.Ride, DrumDefinitions.Timbale];
 
+    /// <summary>The drums riding a blast: the timekeepers, and the crash where the section keeps time on it, as a blast is ridden on a crash.</summary>
+    private static readonly ImmutableArray<PercussionInstrumentDefinition> Riding = [..DrumGroups.Timekeepers.Drums, DrumDefinitions.Cymbal];
+
     /// <summary>Every figure, by its player.</summary>
     public static ImmutableArray<Figure> All { get; } =
     [
@@ -184,7 +187,7 @@ internal static class Figures
         new("doubleKick", "A double kick, every 16th", FigurePlayer.Ground, [..Enumerable.Range(0, 16)], 16, null, 1, false, Heavy: true),
         new("blast", "A blast beat, with the snare on every 8th", FigurePlayer.Ground, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false, Heavy: true),
         new("blast", "A blast beat, with the kick on every 8th", FigurePlayer.Backbeat, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false),
-        new("blast", "A blast beat, a cymbal riding it on every 8th", FigurePlayer.Time, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false),
+        new("blast", "A blast beat, a cymbal riding it on every 8th", FigurePlayer.Time, [0, 2, 4, 6, 8, 10, 12, 14], 16, null, 1, false, Drums: Riding),
         // the d-beat, a punk band's and a black metal band's driving beat between its blasts, the kick on 1, the 2-and and 3
         // under the snare on 2 and 4, drawn by the kick and played by both, leaning less to a loud section than the blast
         new("dBeat", "The d-beat, the kick on 1, the 2-and and 3", FigurePlayer.Ground, [0, 6, 8], 16, null, 0.5, false, Heavy: true),
