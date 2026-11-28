@@ -25,7 +25,8 @@ internal static class Pushes
     /// <summary>
     ///     Pushes: in a pushing section, every chord change on a bar's first beat but the section's first played an eighth
     ///     early by the band's harmony, as an anticipation: a part's notes there moved ahead and held to where they ended, a
-    ///     bar at most, what they sound over in the eighth before taken out, where the part played the bar before; the kick
+    ///     bar at most, what they sound over in the eighth before taken out, where the part played the bar before, a copy of
+    ///     another part's line where its source did; the kick
     ///     and the crash pushing with it, the other drums keeping time under it and the lines going on; never in a solo, in stop time or in the
     ///     ending's final chord. A section's decision, from a
     ///     sequence of its own.
@@ -86,15 +87,23 @@ internal static class Pushes
             }
         }
 
+        // a part pushes a change where it played in the bar before, not where it comes in, and strikes the change, not where
+        // it ties over it or anticipates it already
+        bool PushesIn(EventTimeline<RealizedNote> timeline, (double At, double BarDuration, int SectionId) push) =>
+            timeline.Any(n => n.IsWithin(push.At - push.BarDuration, push.At)) && timeline.Any(n => Math.Abs(n.Position - push.At) < 1e-6);
         foreach (var (track, timeline) in notes)
         {
             // the other drums keep time under the push, and the lines go on
             if (song.Tracks.Definitions[track].Role is var role && (role.Sings() || role == TrackRole.Drum))
                 continue;
-            // a part pushes a change where it played in the bar before, not where it comes in, and strikes the change, not
-            // where it ties over it or anticipates it already
-            var pushed = pushes.Where(x => timeline.Any(n => n.IsWithin(x.At - x.BarDuration, x.At))
-                                           && timeline.Any(n => Math.Abs(n.Position - x.At) < 1e-6)).ToArray();
+            // and a copy of another part's line, a doubling's note on the change, where its source pushes it, as it plays its
+            // source's line (LineDoubling), a line's never
+            bool Pushed((double At, double BarDuration, int SectionId) push) =>
+                timeline.FirstOrDefault(n => Math.Abs(n.Position - push.At) < 1e-6) is { Value: { } struck }
+                && struck.State.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0
+                    ? !((TrackRole)(source - 1)).Sings() && PushesIn(notes[song.Track((TrackRole)(source - 1)).Key], push)
+                    : PushesIn(timeline, push);
+            var pushed = pushes.Where(Pushed).ToArray();
             var own = pushed.Select(x => x.At).ToArray();
             // the bar of the push a note strikes, which it is held for at most
             double? BarOf(double position) => pushed.Where(x => Math.Abs(x.At - position) < 1e-6).Select(x => (double?)x.BarDuration).FirstOrDefault();
