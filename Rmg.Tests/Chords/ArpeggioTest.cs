@@ -85,8 +85,10 @@ public sealed class ArpeggioTest
             var (off, ninths, flat) = (0, 0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Coloured(colour)))))
             foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
+            // a broken chord's notes, not another part's line the part plays over its arpeggio's state, a solo's stacked note
+            // among them, which the realizer places as a line and never breaks nor colours
             foreach (var note in notes.Where(x => (ArpeggioPattern)x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value is not (ArpeggioPattern.None or ArpeggioPattern.Roll)
-                                                  && x.Value.State.GetStateValue(CompositionStateKinds.OpenChords) == 0))
+                                                  && x.Value.State.GetStateValue(CompositionStateKinds.OpenChords) == 0 && !Realizer.PlaysAnothersLine(x.Value.State)))
             {
                 // over a chord whose shape its state holds, a stored note of one pitch being another part's line the track plays
                 if (song.HeardAt(track, note.Position) is not { } state || state.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty)
