@@ -22,13 +22,11 @@ delta reads enough.
 **One agent at a time.** Launch an agent, wait for its notification, check that its file exists and parses, then launch
 the next. Run several at once only where the user asked for it, and as many as they said.
 
-A full run is about 53 slices (24 of them the tests), 10 angles, the architecture and the foundations reviewers, 6 device families
+A full run is about 57 slices on 27 November 2026 (27 of them the tests), growing with the code, 10 angles, the architecture and the foundations reviewers, 6 device families
 and 8 genre clusters, about 20 verifier batches, and three runs of the suite; a delta run has as many slices as changed
 files fill, and neither design reviewer. Confirm with the user before starting where they did not ask for the review by
-name, and ask: delta or full, whether to include the tests, which model the agents use (the current one by default: the
-user chose it over a faster one, and Sonnet, tried on two slices and a verifier batch on 4 November 2026, missed two of
-their three mediums and rated the third low, missed a slice's walk of the sections, the review's main theme, and
-rejected a finding the fixing confirmed), and whether to run agents one at a time (the default) or several.
+name, and ask: delta or full, whether to include the tests, which model the agents use (the current one by default: Sonnet,
+tried on 4 November 2026, missed or underrated its slices' mediums), and whether to run agents one at a time (the default) or several.
 
 ## The files
 
@@ -73,8 +71,7 @@ $S/scripts/runs.sh <repo> $R
 ```
 
 It builds and runs the reports' smoke test first, stopping where it fails: the review measures with the reports, and
-one that has rotted is fixed before any reviewer reads its numbers (a review once spent its first package mending
-them). Then the suite at the review's offsets and the four preset reports (the fourth, `sounding.txt`, how the parts sound together), one at a time under the memory cap (`test.sh`'s: 8 GB on all the cores but four, the suite four tests at a time), every
+one that has rotted is fixed before any reviewer reads its numbers. Then the suite at the review's offsets and the four preset reports (the fourth, `sounding.txt`, how the parts sound together), one at a time under the memory cap (`test.sh`'s: 8 GB on all the cores but four, the suite four tests at a time), every
 failure run again alone at its offset, and every failure a finding (`findings/run-<offset>.json`) with its seed and
 offset: category `run` for the verifiers to trace, or `flaky` where it passed alone, a test racing under the suite's
 load rather than a song breaking it; and every song a report could not make, which it prints rather than fails on
@@ -83,7 +80,7 @@ load rather than a song breaking it; and every song a report could not make, whi
 ```
 python3 $S/scripts/ledger.py <repo> $R               # ledger.md: each device's presets, plays, code, past findings, questions
 ```
- Runs on other songs find what reading does not: a second corpus found thirteen bugs, most of them
+The slice reviewers read no runs and may start beside `runs.sh`; the others wait for `$R/run/`. Runs on other songs find what reading does not: a second corpus found thirteen bugs, most of them
 two devices meeting, which no reviewer of one file sees. The offsets are drawn afresh each review, as corpora fixed
 across reviews are ones the fixes have been tuned to.
 
@@ -158,8 +155,7 @@ python3 $S/scripts/verify_batches.py $R              # every finding but taste; 
 ```
 
 Every finding, the low ones too, as the fixing plans every one and a low finding unchecked costs more there than a
-verifier here; and every `elsewhere` entry, which a reviewer noted outside its slice and which is otherwise in no table
-(the half and double time named the wrong way round was raised by five reviewers this way and reached no table).
+verifier here; and every `elsewhere` entry, which a reviewer noted outside its slice and which is otherwise in no table.
 Findings of taste (cuts among them) are not sent, as reading cannot verify how a thing sounds; nor are architecture
 proposals and idiom gaps. Batches
 of at most 30 by area, one verifier each:

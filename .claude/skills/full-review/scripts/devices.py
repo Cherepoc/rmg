@@ -22,22 +22,22 @@ FAMILIES = {
         'choices': 'tempo length meter formChances form phrases phraseBars sectionLength phraseScheme texture alone loop drop dropKind breakdown stopTime '
                    'push rubato intro introWindow openingAlone openingPart ensembleHits ending lastRepeat sectionChanges parts roleLength dynamics voice space rests '
                    'tempoBand intensity moodEnergy stops surfDrop riffSection',
-        'stages': 'Stop time|Pushes|Silent start|Lift cues|Risers|Surf drops|Key changes|Hook intro',
+        'stages': 'Filtered drops|Stop time|Pushes|Silent start|Lift cues|Risers|Surf drops|Key changes|Hook intro',
     },
     'harmony': {
         'choices': 'rootMotion progression rootDegree cadenceDegree cadenceRaise sectionHome chordScales ownMode passingChords passingKind planing harmonyDevices '
                    'turnaround vamp reharmonisation keyChanges keyLift sectionKey sectionPedal harmonicRhythm scale chordShape colour arpeggio gateParts '
-                   'harmonyInterval strictness darkness',
-        'stages': 'Reharmonisation|Inner lines|Pedal|Line chords|Arpeggio slots|Broken pulse',
+                   'harmonyInterval strictness darkness deceptiveCadence voicing',
+        'stages': 'Reharmonisation|Inner lines|Suspensions|Rootless voicings|Pedal|Line chords|Arpeggio slots|Broken pulse',
     },
     'lines': {
         'choices': 'bass octaveBass alternatingBass bassLanding glide melodyRange lineScale riffScale riff register tuning doubling ornaments tension '
                    'hook appoggiatura callAndResponse sung glideRate lineRun sequence lineChords',
-        'stages': 'Lines|Doubling|Chugs|Ornaments|Notes|Call and response|Kick-out bass',
+        'stages': 'Lines|Doubling|Doubled lines|Bass under a driven riff|Chugs|Ornaments|Notes|Call and response|Kick-out bass',
     },
     'drums': {
         'choices': 'fills fillFeet pocket grooveHold pins mutation ghosts rudiments hatRolls drumSounds drumStrokes drumJob marks kit drumSetup drumPieces '
-                   'polymeter polymeterCell feel feelChances feelValues ghostNotes hatRollRate kickOut timeChanges',
+                   'polymeter polymeterCell feel feelChances feelValues ghostNotes hatRollRate kickOut timeChanges drumRoleMoves',
         'stages': 'Polymeter|Figures|Mutations|Fills|Drum marks|Hat rolls|Ghosts|Drum ornaments|Timing',
     },
     'solos': {
@@ -69,7 +69,7 @@ stale += [f'stage {x}' for d in FAMILIES.values() for x in d['stages'].split('|'
 # the genre presets by cluster of styles, a genre-fit reviewer each: the neighbours a preset is told apart from
 CLUSTERS = {
     'rock-pop': 'rock pop ballad punk surf postRock',
-    'heavy': 'metal nuMetal djent blackMetal thrash doom symphonic',
+    'heavy': 'metal nuMetal djent jazzMetal blackMetal thrash doom symphonic',
     'blues-jazz': 'blues jazz fusion soul darkJazz jazzFunk',
     'groove': 'funk funkRock disco latin bossa reggae dub ska',
     'club': 'electronic techno trance psytrance dnb idm',

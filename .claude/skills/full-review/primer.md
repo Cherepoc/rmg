@@ -38,24 +38,25 @@ A section's texture leaves parts out by its phrases (`GeneratedSection.PhraseSil
 stage asking where a part plays in a section asks it phrase by phrase (`SectionSpan.Phrases`), as one asking by
 pattern doubled silence into a phrase its source sat out.
 
-### Since the review of 3 November 2026
+### Since the review of 20 November 2026
 New devices a reviewer reads against the mechanisms above, as each review's newest devices were found copying their
-neighbours: arpeggios as a song's vocabulary (`Arpeggios`: each chords part's few patterns drawn once a song, a ladder
-of the chord's notes, steady, run and split rhythms, converging, diverging and a pedal above at the wild end, the phase
-carried across a short chord, `Arpeggios.Cycle`, `NotesOf`), a section's and a figure's slots (`ArpeggioSlots`, every
-chord broken into as many notes), a broken chord's steady pulse (`BrokenPulse`), the colour an added ninth, broken
-notes let ring, a soloist's patterns (`soloPatterns`: its own figures `SoloFigure`, a run's figure played again
-`SoloLines.RepeatsAt`, a pause after a run), a solo's range and window climbing to its climax, a hook's repeats held
-and bent over another chord and moved along the scale (`hook`), an echo's delay leaned into its part's gaps
-(`Expression.InGaps`), the alternating bass on a figure of strong beats, a groove's mutation as the song's and its
-sections' choice (`mutation.songs`, `mutation.sections`), the song's final chord as a hold (`Hold.Final`), a play's
-source (`Play.Source`, `Play.IsOwn`), a part's instrument kept apart in a section as in the song
-(`InstrumentRoles.Apart`, `Genre.AsSongs`, `Genre.Gives`), a soloist's margin over the band (`dynamics.solo`,
-`Solos.MarginOf`), a swing's amount leaned by the feel facet (`Groove.FeelLean`), a calm section's lead turned clean
-(`louderForms.leads`), named progressions leaned by the mood (`ProgressionTemplate.Darkness`) and five more of them,
-an option named at none at every end left out of a pool (`Genre.Pool`), the doubling's draws keyed by appearance
-(`SongDecisions.AppearanceStream`), a place's beat in its pattern (`Place.PatternBeat`), every pitched part striking a
-struck bar's hits, and the server compiled ahead of time (Native AOT).
+neighbours: the doubling planned as the song's (`SongDraft.Doublings`, `LineDoubling.DoubledLine`) and copied at a stage
+of its own after the lines' last edit (`Doubled lines`), a unison copy striking its source's power chord
+(`LineDoubling.SourceKinds`), the melody sung in unison (`doubling.unison`) and echoed on its own channel an 8th later
+(`LineDoubling.EchoChance`); the bass under a driven riff a stage again (`Bass under a driven riff`,
+`LineDoubling.UnderDrivenRiff`); a note's beat accent added by the `Realizer` from the state it carries
+(`BeatAccent`, `CompositionStateKinds.AccentScale`, `AccentTop`), every copy and restrike its own place's; a program's
+loudness (`InstrumentTraits.LoudnessOf`), a section's drum roles moved by its energy (`DrumRoles.DrawSection`,
+`drumRoleMoves`), a kit's companion of a lead kept by a chance (`DrumKitGenerator.CompanionChance`) and a section's
+instrument switch leaned by its energy (`InstrumentsOverTime.Plan`); a feel in groups of three (`FeelGroup`,
+`FeelWarp`, `Swing.WarpsIn`), a jig's lilt (`Groove.LiltNote`, `Meter.SlotGroupsOf`), the waltz's early second beat
+(`Groove.WaltzPulse`) and the pocket rushing (`Pocket`); the inner line's suspension (`Suspensions`, in
+`InnerLines`), the rootless voicing (`RootlessVoicings`), the deceptive cadence (`Progressions.DeceptiveRun`), the
+modal shuttle (`Progressions`' `modalShuttle`); the bass's figure under a solo (`Figure.SoloLean`), the cáscara and the
+d-beat (`Figures`), the riddim (`Texture`), a build's stutter (`FormLayers`, the riff's tremolo); a looping section's
+frame as its source's (`SectionGenerator.LoopSource`), a breakdown drawn before its kit (`SectionGenerator.BreaksDown`);
+Jazz metal's cycle closing on the bar (`Polymeter.CloseChance`), 13/8 (`Meter`) and a line scale of both sevenths
+(`LineScale.BothSevenths`); and the listening questions a queue (`ListeningQuestionsTest.Queue`, `Round`).
 
 ### What the song holds
 `SongDraft.Holds(song)` lists the stretches the song holds (`HeldSpan`, by kind `Hold`: the song's final chord (`Hold.Final`), every fill, a kick-out, a drop's build, stop time as played and its ensemble hits, a solo, a drum solo's turns, a polymeter's sections, a part cut by the form, a call and its answer), and a stage keeps out of the kinds it names (`Holds.Meets`, `At`, `NextAfter`, `Of`). A stage that makes such a stretch writes it to `SongDraft.Held` (the fills, the kick-outs, the polymeter, the drum solos do); the form's own (a build, a cut) come from the assembly. A stage keeping out of a stretch by a list of its own, or one making a stretch others should keep out of without writing it, is a finding; `HoldsTest` reads each stage's own kinds (figures, mutations, ghosts, hat rolls, drum ornaments, surf drops) against the song's whole holds, so a stage that adds notes is added to it.
