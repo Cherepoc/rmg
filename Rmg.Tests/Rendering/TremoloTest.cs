@@ -194,7 +194,7 @@ public sealed class TremoloTest
 
     /// <summary>
     ///     A build into a drop, every time a part may and at every lift a drop: a stuttered part's strokes only over the drop's
-    ///     build bars, the snare roll's, each after a note's first on its bar's grid, 8ths in the first, 16ths and then 32nds
+    ///     build bars, the snare roll's, but a note's first pushed an 8th before them where its section pushes, each after a note's first on its bar's grid, 8ths in the first, 16ths and then 32nds
     ///     toward the drop, in a bar the grid does not divide too, never across a bar line but a hand's where it comes sooner
     ///     than the hand plays, a synth's a step of it apart, a hand's no quicker than the hand, and none sounding past the build into the bar before the drop, which a silent drop
     ///     rests and a filtered one plays as the part plays; some in silent drops, and in a genre filtering its drops in filtered.
@@ -218,10 +218,16 @@ public sealed class TremoloTest
             var drops = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).ToArray();
             // the builds' bars, each drop's
             var spans = drops.Select(x => (double)x.Value!).Select(drop => FormLayers.BuildOf(song.Map, drop, song.Map.Sections.First(s => Math.Abs(s.End - drop) < 1e-6).Meter.BarDuration)).ToArray();
-            // no stroke of a build into a drop outside the bars of one
+            // no stroke of a build into a drop outside the bars of one, but a note's first an 8th early where its section pushes
+            // its changes, the build's first chord with them (Pushes)
+            bool Pushing(double position) => song.Map.PlayingAt(position) is { } play
+                                            && song.Trace.Any(x => x.Point == TracePoints.Push && x.Section == song.Map.Sections[play.Index].SectionId && x.Value is true);
             foreach (var (track, timeline) in song.Song.Notes!)
             foreach (var stroke in timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0))
-                await Assert.That(spans.Any(x => stroke.Position >= x.From - 1e-9 && stroke.Position < x.To - 1e-9)).IsTrue().Because($"seed {song.Seed}, track {track} at {stroke.Position}");
+            {
+                var early = stroke.Value.State.GetStateValue(CompositionStateKinds.Picked) == 1 && Pushing(stroke.Position) ? Pushes.Early : 0;
+                await Assert.That(spans.Any(x => stroke.Position >= x.From - early - 1e-9 && stroke.Position < x.To - 1e-9)).IsTrue().Because($"seed {song.Seed}, track {track} at {stroke.Position}");
+            }
             foreach (var entry in drops)
             {
                 var drop = (double)entry.Value!;
