@@ -989,6 +989,12 @@ a solo's tune across a key change.
   or a stop decides where the band strikes. Reading them outside the fill's span struck a third to a half fewer bars in
   the kit genres (Funk 6.7% of sections to 4.5%, Ska 4.4% to 2.7%), the fill covering the bar; the fix is Fills keeping
   the groove's feet under a fill into a drawn bar of hits, as it weighs a stop-time phrase's end.
+- **A gated part's held chord voiced rootless before the bass enters** (#154, Soul seed 52 at 153000000): the rootless
+  voicing is judged at each note (`RootlessVoicings`), and the gate then holds the voicing sounded longest over the
+  chord from the chord's first beat (`GatedChords.Hold`), here the rootless chord struck at 2.5 held from 1, the bass
+  entering at 2. A stage after the decision changing what it judged, the class of the restrike-as-state proposal (#66),
+  to be decided with it: the gate's held span read where the voicing is decided, or the gate keeping a rooted voicing
+  where the bass enters later.
 
 ### Genre conventions (the listening review of 19 October 2026)
 
