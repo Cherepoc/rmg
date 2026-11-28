@@ -66,14 +66,16 @@ internal static class InnerLines
     ///     A suspension inside a held chord, in a section that takes it, a stage of its own after the chords' figures are
     ///     placed and before the lines, so that it reads the notes the chords strike and the melody placed over it fits it
     ///     (<see cref="Suspend" />): each step of it a change of chord of the same root, as the cliché's are, a chord the
-    ///     cliché moves inside kept.
+    ///     cliché moves inside kept, and a chord in stop time's phrases as drawn, whose chords strike the bar's first beat and
+    ///     rest, sounding no step after it (<see cref="StopTime" />).
     /// </summary>
     internal static SongDraft ApplySuspensions(SongDecisions song, SongDraft draft)
     {
         var suspending = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.Suspensions, id)
             .TestProbability(SuspensionChance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "suspension"))));
         var held = new HeldChords(song, draft);
-        var suspended = Suspend(song, held.Held(suspending, SuspensionBars).Where(x => !held.Lined(x.Start, x.End)), held.ShapedIn, held.TrackAt, held.Sounding);
+        var suspended = Suspend(song, held.Held(suspending, SuspensionBars).Where(x => !held.Lined(x.Start, x.End) && !song.StopTime.Any(p => p.Start < x.End - 1e-9 && p.End > x.Start + 1e-9)),
+            held.ShapedIn, held.TrackAt, held.Sounding);
         return suspended is null ? draft : held.With(suspended, CompositionStateKinds.Suspension, "Suspension");
     }
 
@@ -148,15 +150,16 @@ internal static class InnerLines
 
         /// <summary>
         ///     The notes the chords strike from a place to another, and the one struck before it that rings into it, within a bar
-        ///     of it, where they strike another in the chord within a bar of it, which strikes it again there (Realizer), each in
-        ///     its state there.
+        ///     of it, where they strike another in the chord within a bar of it and its own length carries it past the place,
+        ///     which strikes it again there (Realizer), each in its state there.
         /// </summary>
         public StateMap[] Sounding(double from, double to, double end, double bar) => _chords is not { } chords ? [] :
         [
             ..chords.Where(x => x.Position < to - 1e-9
                                 && (x.Position >= from - 1e-9
                                     || x.Position > from - bar + 1e-9 && chords.LastOrDefault(n => n.Position <= from + 1e-9) is { } last && last.Position == x.Position
-                                    && chords.Any(n => n.Position > from + 1e-9 && n.Position < Math.Min(end, from + bar) - 1e-9)))
+                                    && chords.FirstOrDefault(n => n.Position > from + 1e-9) is { Value: not null } next && next.Position < Math.Min(end, from + bar) - 1e-9
+                                    && x.Position + Realizer.Unclipped(Realizer.StateAt(x.Value, x.Position, _chordsMap!, _chordsTrack.Value, _common), next.Position - x.Position, bar) > from + 1e-9))
                 .Select(x => Realizer.StateAt(x.Value, Math.Max(x.Position, from), _chordsMap!, _chordsTrack.Value, _common))
         ];
 

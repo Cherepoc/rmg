@@ -397,6 +397,14 @@ internal static class Realizer
     }
 
     /// <summary>
+    ///     How long a note of the chords sounds before a change of chord cuts it and strikes it again there, as a pass of
+    ///     <see cref="RealizeStruck" /> finds a note sounding across a change: its own length, none for a held note, which
+    ///     holds across the change and is not struck again.
+    /// </summary>
+    /// <param name="gap">How far its track's next note is, in beats.</param>
+    internal static double Unclipped(StateMap stateMap, double gap, double bar) => stateMap.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : Length(stateMap, gap, bar);
+
+    /// <summary>
     ///     Where a bass's own notes sound the chords' roots, from each note's start to its end, as <see cref="RealizeStruck" />
     ///     plays them: a held note for its hold, any other ending by its next note and where the chord changes, but struck
     ///     again there where the bass plays on within a bar, its own line and not into another's, and on from there, but its
