@@ -58,7 +58,7 @@ public sealed class DrumMarksTest
             .Add(GenreChoices.Intro.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("entries", new ByConvention(1, 1, 1)))
             .Add(GenreChoices.IntroWindow.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("fourBars", new ByConvention(1, 1, 1))));
         var (windows, marked) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             if (song.Map.Window is not { } window)
                 continue;
@@ -68,7 +68,8 @@ public sealed class DrumMarksTest
 
         Console.WriteLine($"{marked} of {windows} windows of entries marked");
         await Assert.That(windows).IsGreaterThan(8);
-        // measured 16 of 32, against 6, the rolls and swells into the first section alone, where the window was not walked
+        // measured 39, 37 and 27 of 64 at offsets 0, 153000000 and 621000000; 16 of 32 at offset 0 against 6, the rolls and
+        // swells into the first section alone, where the window was not walked
         await Assert.That(marked).IsGreaterThan(windows / 3);
     }
 

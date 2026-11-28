@@ -51,18 +51,19 @@ public sealed class DrumRoleMovesTest
         TestCorpus.InParallel(Enumerable.Range(0, count), seed => TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: genre)));
 
     /// <summary>
-    ///     Rock's sections moving their drums by the energy, against Rock as it is, over the same songs: the louder sections
-    ///     on the ride or the crash the more against the quieter.
+    ///     Rock's sections moving their drums by the energy, against Rock's moving none, over the same songs: the louder
+    ///     sections on the ride or the crash the more against the quieter.
     /// </summary>
     [Test]
     public async Task ALouderSection_KeepsTimeOnTheRideOrTheCrash_TheMoreWhereAGenreMovesItsDrums()
     {
         var rock = Genres.GenrePresets.Genre("rock");
         var (onLouder, onQuieter, _) = Shares(Songs(Moving(rock, new ByConvention(0.15, 0.2, 1)), 64));
-        var (offLouder, offQuieter, _) = Shares(Songs(rock with { Choices = rock.Choices.Remove(GenreChoices.DrumRoleMoves.Name) }, 64));
-        Console.WriteLine($"Rock's time on the ride or crash: moving {onLouder:P0} louder, {onQuieter:P0} quieter; as it is {offLouder:P0}, {offQuieter:P0}");
-        // against the mechanism breaking
-        await Assert.That(onLouder - onQuieter).IsGreaterThan(offLouder - offQuieter);
+        var (offLouder, offQuieter, _) = Shares(Songs(Moving(rock, new ByConvention(0, 0, 0)), 64));
+        Console.WriteLine($"Rock's time on the ride or crash: moving {onLouder:P0} louder, {onQuieter:P0} quieter; moving none {offLouder:P0}, {offQuieter:P0}; louder over quieter {onLouder - onQuieter:F3} against {offLouder - offQuieter:F3}");
+        // against the mechanism breaking (seen: louder over quieter 7 to 9 points more where they move, 0.273 against 0.192,
+        // 0.253 against 0.164 and 0.233 against 0.164 at offsets 0, 153000000 and 621000000)
+        await Assert.That(onLouder - onQuieter).IsGreaterThan(offLouder - offQuieter + 0.03);
     }
 
     [Test]
@@ -73,7 +74,7 @@ public sealed class DrumRoleMovesTest
         foreach (var name in presets)
         {
             var preset = Genres.GenrePresets.Genre(name);
-            var off = preset with { Choices = preset.Choices.Remove(GenreChoices.DrumRoleMoves.Name) };
+            var off = Moving(preset, new ByConvention(0, 0, 0));
             var on = Moving(preset, new ByConvention(0.15, 0.2, 1));
             var (offLouder, offQuieter, _) = Shares(Songs(off, 128));
             var (onLouder, onQuieter, sections) = Shares(Songs(on, 128));

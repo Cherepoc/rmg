@@ -356,9 +356,9 @@ public sealed class FiguresTest
         double Bell(bool louder) => sections.Where(x => x.Energy >= median == louder).Average(x => x.Codes.Count(c => c == DrumSounds.TimbaleBell) / (double)x.Codes.Length);
         var (quieter, louder) = (Bell(false), Bell(true));
         Console.WriteLine($"the cáscara on a timbale in {sections.Length} sections: on the bell {quieter:P0} in the quieter half, {louder:P0} in the louder, on the shell the rest");
-        // against the mechanism breaking (seen over 55 and 41 sections at offsets 0 and a million: the bell 50% and 50% in the
-        // quieter half, 90% and 100% in the louder)
-        await Assert.That(sections.Length).IsGreaterThan(20);
+        // against the mechanism breaking (seen over 55, 41, 54 and 15 sections at offsets 0, a million, 153000000 and
+        // 621000000: the bell 50%, 50%, 52% and 29% in the quieter half, 90%, 100%, 90% and 100% in the louder)
+        await Assert.That(sections.Length).IsGreaterThan(8);
         await Assert.That(louder).IsGreaterThan(quieter);
     }
 

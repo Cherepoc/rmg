@@ -995,6 +995,12 @@ a solo's tune across a key change.
   entering at 2. A stage after the decision changing what it judged, the class of the restrike-as-state proposal (#66),
   to be decided with it: the gate's held span read where the voicing is decided, or the gate keeping a rooted voicing
   where the bass enters later.
+- **A hit's accent against its part's own rhythm** (#138, `RestruckAccentTest.AHit_PlaysTheAccentItsOwnRhythmPlaysAtTheHit`),
+  failing at 153000000 (Funk seeds 77, 104) and 621000000 (seeds 32, 72, 123) once each hit is paired with its own
+  appearance: the hit ranked by its bar's slots (`BeatAccent.RestrikeAt`) where the part's own notes play a cycle
+  across the bar lines, seed 72's intro (section 9) in cells of three 16ths, its notes' ranks the polymeter's, though
+  the Polymeter stage leaves the section out for its stop time; sections 4, 5 and 8 loop 9's lines and run its plan,
+  but keeping them off it did not clear seed 72, so the cause is not yet found.
 
 ### Genre conventions (the listening review of 19 October 2026)
 

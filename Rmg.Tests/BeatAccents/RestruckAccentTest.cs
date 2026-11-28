@@ -150,11 +150,12 @@ public sealed class RestruckAccentTest
         var results = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
         {
             var song = TestCorpus.Get(seed, overrides);
-            // the struck bars: stop time's phrase but its last bar, where the band leads back in, and a bar of ensemble hits
+            // the struck bars: stop time's phrase but its last bar, where the band leads back in, and a bar of ensemble hits,
+            // each with the appearance of its section that holds it, as the trace's are the section's across all of them
             (double From, double To, SectionSpan Span)[] struckBars =
             [
                 ..song.Map.Sections.SelectMany(span => song.Trace.Where(x => x.Point is TracePoints.StopTime or TracePoints.EnsembleHits && x.Section == span.SectionId)
-                    .SelectMany(x => ((ImmutableArray<double>)x.Value!).Select(at => x.Point == TracePoints.StopTime
+                    .SelectMany(x => ((ImmutableArray<double>)x.Value!).Where(span.IsWithin).Select(at => x.Point == TracePoints.StopTime
                         ? (From: at, To: Math.Min(span.End, at + span.Meter.PhraseDuration) - span.Meter.BarDuration, Span: span)
                         : (From: at, To: at + span.Meter.BarDuration, Span: span))))
             ];
