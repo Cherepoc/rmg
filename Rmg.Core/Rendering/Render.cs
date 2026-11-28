@@ -34,6 +34,12 @@ public static class Render
 
     /// <summary>How many strings an up stroke's chord has at least for its lowest to be missed.</summary>
     internal const int UpStrokeFullest = 4;
+
+    /// <summary>
+    ///     The share of a strummed chord's length its strings are struck within at the most, so that a short chord's last
+    ///     string sounds still, as its chord does, and is never struck past the chord's end, where the next may strike on another instrument.
+    /// </summary>
+    internal const double StrumShare = 0.5;
     internal const double VelocityScale = 1.03;
     private const double LoudVelocityScale = 1.4;
     private const double MiddleVelocity = 0.6;
@@ -169,10 +175,12 @@ public static class Render
                                 .Append(new RenderedNote(pitch, velocity, position + duration - start, shift).ToTimelineItem(start)));
                     }
 
+                    // its strings within a share of the chord's length (StrumShare)
+                    var sweep = Math.Min(Math.Abs(strum), duration * StrumShare);
                     return order.Select(pitch =>
                     {
                         var rank = strum > 0 ? Array.IndexOf(order, pitch) : order.Length - 1 - Array.IndexOf(order, pitch);
-                        var spread = order.Length > 1 ? Math.Abs(strum) * rank / (order.Length - 1) : 0;
+                        var spread = order.Length > 1 ? sweep * rank / (order.Length - 1) : 0;
                         return new RenderedNote(pitch, strum < 0 ? velocity * UpStrokeVelocity : velocity, duration, shift + spread).ToTimelineItem(position);
                     });
                 }
