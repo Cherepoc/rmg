@@ -296,6 +296,19 @@ internal static class Polymeter
             EventTimeline<StateMap> Within(EventTimeline<StateMap> notes, IEnumerable<TimelineItem<StateMap>> played) =>
                 EventTimeline.Create(notes.Duration, notes.RemoveSpan(span.Start, span.End).Concat(played).OrderBy(x => x.Position));
 
+            // a part's notes of a frame's first cell, which every cell plays: a part with no note of its own in it, a bass
+            // under a busy riff or one coming in late, its first note in the frame on the cell's start, so that it plays the
+            // cycle rather than nothing, as where its first note falls past every cell's end
+            TimelineItem<StateMap>[] FirstOf(EventTimeline<StateMap> notes, double start, double end, double fallback)
+            {
+                var first = notes.Where(x => x.IsWithin(start, start + longest)).ToArray();
+                return first.Any(x => x.Position - start < shortest - 1e-9)
+                    ? first
+                    : [..notes.Where(x => x.IsWithin(start, end)).Take(1).Select(x => x.Value.ToTimelineItem(fallback))];
+            }
+
+            var leads = bindings(span.SectionId);
+            var unplayed = song;
             song = song.MapTrackEvents(tracks.ToDictionary(x => x, track => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes =>
             {
                 // in the bars the part plays, none where it sits out
@@ -304,13 +317,13 @@ internal static class Polymeter
                 foreach (var frameCells in Cells().GroupBy(c => (c.Start, c.End)))
                 {
                     var (start, end) = frameCells.Key;
-                    // a part with no note of its own in the first cell, a bass under a busy riff or one coming in late, starts
-                    // every cell with its first note in the frame, so that it plays the cycle rather than nothing, as where its
-                    // first note falls past every cell's end; a drum accenting the kick too, on the cell's start, where the
-                    // kick's cycle strikes
-                    var first = notes.Where(x => x.IsWithin(start, start + longest)).ToArray();
-                    if (!first.Any(x => x.Position - start < shortest - 1e-9))
-                        first = [..notes.Where(x => x.IsWithin(start, end)).Take(1).Select(x => x.Value.ToTimelineItem(start))];
+                    // a drum doubling or accenting the kick, with no note of its own in the first cell, on the kick's first
+                    // stroke of the cell, where the kick's cycle strikes, rather than on a cell's start the kick may not play
+                    var fallback = bound.Contains(track) && unplayed.TrackTimelineMap.TryGetValue(leads[track], out var lead)
+                                   && FirstOf(lead.EventTimeline, start, end, start) is [var leading, ..]
+                        ? leading.Position
+                        : start;
+                    var first = FirstOf(notes, start, end, fallback);
                     var cycled = frameCells.SelectMany(c => first.Where(x => x.Position - start < c.Length - 1e-9).Select(x => PlayedAt(x.Value, x.Position - start + c.At)))
                         .Where(x => x.Position < end - 1e-9 && plays.Contains(Bar(x.Position))).ToArray();
                     // and one whose every cell starts in bars it sits out, a part an intro brings in in its last bar, its own
