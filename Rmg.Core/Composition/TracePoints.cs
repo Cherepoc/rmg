@@ -279,6 +279,12 @@ internal static class TracePoints
     /// </summary>
     public const string InstrumentOverTime = "Instrument over time";
 
+    /// <summary>
+    ///     Where a part's switch in an appearance was forced, a part it keeps apart from playing its own sound there, which it
+    ///     leaves whichever way the energy goes (the appearance's index, an <c>int</c>; <see cref="InstrumentsOverTime.Plan" />).
+    /// </summary>
+    public const string InstrumentSwitchForced = "Instrument switch forced";
+
     /// <summary>How many times a section plays its pattern as drawn, before a deceptive cadence plays its last pass again (an <c>int</c>; <see cref="DeceptiveCadence" />).</summary>
     public const string SectionLength = "Section length";
 

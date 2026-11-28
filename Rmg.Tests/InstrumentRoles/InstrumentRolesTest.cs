@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Rmg.Core.Events;
 using Rmg.Core.Composition;
 using Rmg.Core.Probabilities;
@@ -157,5 +158,34 @@ public sealed class InstrumentRolesTest
 
         Console.WriteLine($"{sections} sections of the melody and the chords");
         await Assert.That(sections).IsGreaterThan(200);
+    }
+
+    /// <summary>
+    ///     A rule: a section's switch never takes a part onto the sound of one it keeps apart from, but keeps its own where
+    ///     nothing else is left: a counter-melody whose pool's only other instrument is the melody's, its every section switching.
+    /// </summary>
+    [Test]
+    public async Task ASectionsSwitch_WithNothingElseLeft_KeepsThePartsOwn()
+    {
+        var rock = Genres.GenrePresets.Adding("rock", GenreChoices.Parts, "counterMelody");
+        var genre = rock with
+        {
+            Choices = rock.Choices
+                .SetItem(GenreChoices.Instruments[TrackRole.Melody].Name, ImmutableDictionary<string, ByConvention>.Empty.Add(GenreChoices.Name("Clarinet"), new ByConvention(1, 1, 1)))
+                .SetItem(GenreChoices.Instruments[TrackRole.CounterMelody].Name, ImmutableDictionary<string, ByConvention>.Empty
+                    .Add(GenreChoices.Name("Flute"), new ByConvention(1, 1, 1)).Add(GenreChoices.Name("Clarinet"), new ByConvention(1, 1, 1)))
+                .SetItem(GenreChoices.InstrumentSwitches.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("louder", new ByConvention(1, 1, 1)).Add("quieter", new ByConvention(1, 1, 1)))
+        };
+        var sections = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+            foreach (var (index, _, program, _, _) in song.Trace.Where(x => x.Point == TracePoints.InstrumentOverTime)
+                         .Select(x => ((int Index, TrackRole Role, int Program, ArticulationMode, int))x.Value!).Where(x => x.Role == TrackRole.CounterMelody))
+            {
+                sections++;
+                await Assert.That(program).IsNotEqualTo(71).Because($"seed {song.Seed}, appearance {index}");
+            }
+
+        Console.WriteLine($"{sections} appearances of the counter-melody switching");
+        await Assert.That(sections).IsGreaterThan(64);
     }
 }

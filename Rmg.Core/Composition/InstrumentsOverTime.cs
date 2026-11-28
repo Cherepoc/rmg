@@ -232,7 +232,8 @@ internal static class InstrumentsOverTime
                 var keeps = families(span.SectionId, track).TestProbability(FamilyChance.At(sound[index]));
                 var family = FamilyOf(own);
                 var kin = role?.Of(pool).Where(x => x.Program != own && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
-                var any = role?.Of(pool).Any(x => x.Program != own && Weight(x) > 0) ?? false;
+                // and another left only where it is none of theirs, but where the part must leave its own
+                var any = role?.Of(pool).Any(x => x.Program != own && (forced || !others.Contains(x.Program)) && Weight(x) > 0) ?? false;
                 var switched = role is null ? own
                     : keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
                     : any ? role.Pick(context, role.Of(pool), Weight, pool is not null, [own, ..others]).Program
@@ -240,13 +241,15 @@ internal static class InstrumentsOverTime
                 var program = switches ? switched : pitched.InstrumentCode;
                 var mode = context.Pick(ByConvention.Weigh(Modes, sound[index], genre.Pool<ArticulationMode>(GenreChoices.ArticulationModes)));
                 // a variant the genre's pool of the part leaves out, a slapped bass in a metal band's, never plays, drawn all the
-                // same; one the role never lists, a guitar's muted strings or a violin's pizzicato, is the player's own
-                var drawnVariants = Variants.GetValueOrDefault(program, []);
+                // same; one the role never lists, a guitar's muted strings or a violin's pizzicato, is the player's own; and one
+                // the parts it keeps apart from play there, the melody's strings in tremolo, never drawn, a pool's favourite among
+                // them, as a variant is a colour of the part's own and never what the pool gives it
+                ImmutableArray<int> drawnVariants = [..Variants.GetValueOrDefault(program, []).Where(x => !played.Contains(x))];
                 var drawnVariant = drawnVariants.IsEmpty ? program : drawnVariants[context.GenerateInt(0, drawnVariants.Length)];
                 var leftOut = pool is not null && role?.Instruments.FirstOrDefault(x => x.Program == drawnVariant) is { } listed && !(Weight(listed) > 0);
                 var (variants, variant) = leftOut ? (ImmutableArray<int>.Empty, program) : (drawnVariants, drawnVariant);
                 ImmutableArray<bool> bars = [..Enumerable.Range(0, span.BarCount).Select(_ => context.TestProbability(BarChance))];
-                return new SectionInstrument(switches, program, mode, variants, variant, bars);
+                return new SectionInstrument(switches, forced, program, mode, variants, variant, bars);
             })];
         }
     }
@@ -295,14 +298,18 @@ internal static class InstrumentsOverTime
             var programs = new Dictionary<int, int>();
             foreach (var (span, index) in map.Sections.Select((x, i) => (x, i)))
             {
-                var (switches, program, mode, variants, variant, bars) = plan[track][index];
+                var (switches, forced, program, mode, variants, variant, bars) = plan[track][index];
                 // the notes it plays, an intro made of it and the ending after the last among them, so that the final chord is
                 // played on the instrument the song ended in
                 var inSpan = notes[track].Select((x, i) => (Note: x, Index: i)).Where(x => map.PlayingAt(x.Note.Position)?.Index == index).ToArray();
                 var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => x.Note.Value.Velocity).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
                 // traced where a note of the section takes it, none where the part rests or every note keeps its own
                 if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State)))
+                {
                     StateTrace.RecordSection(TracePoints.InstrumentOverTime, track, span.SectionId, $"{program} {mode} {variant}", (index, pitched.Role, program, variants.IsEmpty ? ArticulationMode.None : mode, variant));
+                    if (forced)
+                        StateTrace.RecordSection(TracePoints.InstrumentSwitchForced, track, span.SectionId, "forced", index);
+                }
                 foreach (var (note, i) in inSpan)
                 {
                     // the ending on its last bar's, the final chord as the song ended
@@ -355,10 +362,11 @@ internal static class InstrumentsOverTime
 }
 
 /// <summary>
-///     A part's instrument in an appearance (<see cref="InstrumentsOverTime.Plan" />): whether it switched, the instrument it
-///     plays, how it plays its articulation's variant, the variants it has, the one it plays, and the bars it plays it in.
+///     A part's instrument in an appearance (<see cref="InstrumentsOverTime.Plan" />): whether it switched, and whether it had
+///     to as a part it keeps apart from plays its own there, the instrument it plays, how it plays its articulation's variant,
+///     the variants it has, the one it plays, and the bars it plays it in.
 /// </summary>
-public sealed record SectionInstrument(bool Switches, int Program, ArticulationMode Mode, ImmutableArray<int> Variants, int Variant, ImmutableArray<bool> Bars);
+public sealed record SectionInstrument(bool Switches, bool Forced, int Program, ArticulationMode Mode, ImmutableArray<int> Variants, int Variant, ImmutableArray<bool> Bars);
 
 /// <summary>An instrument a part switches to, and the part's octaves on it (<see cref="CompositionStateKinds.Instrument" />).</summary>
 public readonly record struct PartInstrument(int Program, int MinOctave, int MaxOctave);
