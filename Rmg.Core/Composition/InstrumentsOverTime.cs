@@ -47,7 +47,7 @@ internal static class InstrumentsOverTime
     ///     Whether a note keeps its program whatever its part switches to: a note in a section's form, calm or heavy
     ///     (<see cref="SectionForm" />), and a soloist's, which plays its solo on the instrument its line was planned for.
     /// </summary>
-    private static bool Keeps(StateMap note) => note.GetStateValue(CompositionStateKinds.Program) != 0 || note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
+    internal static bool Keeps(StateMap note) => note.GetStateValue(CompositionStateKinds.Program) != 0 || note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
 
     /// <summary>Whether a note sounds in the program its part switches to: neither kept (<see cref="Keeps" />) nor in another part's sound, which takes that part's.</summary>
     private static bool Takes(StateMap note) => !Keeps(note) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;

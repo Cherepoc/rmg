@@ -202,14 +202,22 @@ internal static partial class Articulations
         double DelayAt(int track, double position) => draft.Doublings
             .Where(x => x.Delay.IsLater && trackOf.TryGetValue(x.Target, out var target) && target == track && Span.Within(position, x.Span.Start, x.Span.End))
             .Select(x => x.Delay.In(x.Span.Meter)).FirstOrDefault();
+        // and a note that keeps its own instrument whatever its part plays there, a soloist's or a section form's
+        // (InstrumentsOverTime.Keeps), a build only where that instrument plays one, the part's choice without it elsewhere
+        bool BuildsOn(int track, StateMap note, double position) => InstrumentsOverTime.Keeps(note)
+            ? Articulations.Stutters(InstrumentsOverTime.ProgramOf(note, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
+            : song.Form.Map.PlayingAt(position) is not { Index: var index } || PlaysBuild(track, index, position);
         foreach (var (track, map) in tracks.ToArray())
-            if (map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0))
+            if (song.Tracks.Definitions.GetValueOrDefault(track) is PitchInstrumentTrack { Role: var role }
+                && map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0 || InstrumentsOverTime.Keeps(x.Value)))
                 tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
                     note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && choices.TryGetValue((TrackRole)(source - 1), out var of)
                         && position - DelayAt(track, position) is var played
                         ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note,
-                            of.At(played) is { BuildFrom: > 0 } && song.Form.Map.PlayingAt(position) is { Index: var index } && !PlaysBuild(track, index, position) ? of.Plain(played) : of.At(played)))
-                        : note));
+                            of.At(played) is { BuildFrom: > 0 } && !BuildsOn(track, note, position) ? of.Plain(played) : of.At(played)))
+                        : choices.TryGetValue(role, out var own) && own.At(position) is { BuildFrom: > 0 } && !BuildsOn(track, note, position)
+                            ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note, own.Plain(position)))
+                            : note));
 
         return draft with
         {
