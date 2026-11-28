@@ -57,8 +57,8 @@ internal sealed class FillGenerator
 
     private const double Sixteenth = 0.25;
 
-    // the drums the fills played, and the landings, as they are marked
-    private readonly HashSet<int> _filled = [];
+    // the drums the fills played, and the landings, where they played them, as they are marked
+    private readonly HashSet<(int Track, double Position)> _filled = [];
     private readonly List<(double Position, int SectionId, bool IsPercussionOnly, ImmutableArray<RunSound> Sounds)> _landings = [];
 
     // every line the drums mark, landed on or not, where a drum that never sounded lands where no landing fits it
@@ -125,7 +125,8 @@ internal sealed class FillGenerator
     }
 
     /// <summary>
-    ///     A drum the song has that it never sounded, in its grooves, its runs or its landings, lands once: a drum of the
+    ///     A drum the song has that it never sounded, in its grooves, its runs or its landings, but where the groove is taken
+    ///     out, in stop time or a drum solo, which clears them, lands once: a drum of the
     ///     fills and landings, such as a vibraslap, which a cymbal outweighs, or one of the groove that the song's form left
     ///     out of every section that had it (<see cref="DrumCoverage" />). It lands on its loudest sound, so that the one
     ///     note tells, as an open hi-hat or a ride's bell, with a landing of its role, as a vibraslap with a crash, or with
@@ -139,7 +140,9 @@ internal sealed class FillGenerator
         foreach (var sounds in _sounds.Sounds.Values.SelectMany(x => x.GroupBy(y => y.Track)))
         {
             var drum = DrumGroups.GetDrum(sounds.Key);
-            if (_filled.Contains(sounds.Key) || song.TrackTimelineMap.TryGetValue(sounds.Key, out var timeline) && timeline.EventTimeline.Any(x => !Stopped(x.Position)))
+            // a drum's notes where the groove is taken out, its fills' and landings' among them, unheard, as that clears them
+            if (_filled.Any(x => x.Track == sounds.Key && !Stopped(x.Position))
+                || song.TrackTimelineMap.TryGetValue(sounds.Key, out var timeline) && timeline.EventTimeline.Any(x => !Stopped(x.Position)))
                 continue;
 
             var sound = sounds.MaxBy(x => drum.Sounds.First(y => y.Code == x.Code).Loudness)!;
@@ -247,7 +250,7 @@ internal sealed class FillGenerator
         if (!landing.IsEmpty)
         {
             _landings.Add((landingPosition, line.Next.SectionId, line.Next.IsPercussionOnly, landing));
-            _filled.UnionWith(landing.Select(x => x.Track));
+            _filled.UnionWith(landing.Select(x => (x.Track, landingPosition)));
         }
         // the bar of the pattern the fill plays in, the last before the line
         var bar = map.PatternBarAt(line.Position - meter.BarDuration);
@@ -541,7 +544,7 @@ internal sealed class FillGenerator
             foreach (var sound in FillSounds.GetNoteSounds(run, places[k], x => drums[x].Has(position, line)))
             {
                 edits.Hit(sound.Track, position, loudness, accent, sound.Articulation, sectionId, HitKind.Fill);
-                _filled.Add(sound.Track);
+                _filled.Add((sound.Track, position));
             }
         }
 
