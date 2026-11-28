@@ -190,15 +190,21 @@ internal static class DrumMarks
     ///     A roll peaking at a place: growing from <see cref="RollFrom" /> of its drum's note to the whole of it over the
     ///     beats before, and fading as far over the beats after, its notes the quicker the louder, at its rate at the peak
     ///     and two-thirds of it at its softest, so that a roll a beat long still rolls; a roll into a section all growth, a
-    ///     swell both.
+    ///     swell both, struck on its peak, so that a stop there keeps its peak as a roll into a section keeps its strike.
     /// </summary>
     internal static IEnumerable<TimelineItem<RealizedNote>> Roll(RealizedNote note, double peak, double before, double after, int rate)
     {
         double Loudness(double at) => at <= peak
             ? RollFrom + (1 - RollFrom) * (before > 0 ? (at - (peak - before)) / before : 1)
             : 1 - (1 - RollFrom) * (at - peak) / after;
-        // a roll with nothing after its peak ending before it, on the section's first strike
-        for (var at = peak - before; at < peak + after + 1e-9 && (after > 0 || at < peak - 1e-9); at += 2.0 / (rate * (1 + Loudness(at))))
-            yield return (note with { Duration = Math.Min(note.Duration, 1.0 / rate) }).WithVelocity(Render.ScaleLoudness(note.Velocity, Loudness(at))).ToTimelineItem(at);
+        double Step(double at) => 2.0 / (rate * (1 + Loudness(at)));
+        TimelineItem<RealizedNote> At(double at) => (note with { Duration = Math.Min(note.Duration, 1.0 / rate) }).WithVelocity(Render.ScaleLoudness(note.Velocity, Loudness(at))).ToTimelineItem(at);
+        // up to its peak, a roll with nothing after it ending there, on the section's first strike
+        for (var at = peak - before; at < peak - 1e-9; at += Step(at))
+            yield return At(at);
+        if (after <= 0)
+            yield break;
+        for (var at = peak; at < peak + after + 1e-9; at += Step(at))
+            yield return At(at);
     }
 }
