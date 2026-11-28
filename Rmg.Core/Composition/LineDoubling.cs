@@ -273,9 +273,10 @@ internal static class LineDoubling
                     StateTrace.RecordSection(TracePoints.LineDoubling, targetTrack, span.SectionId, $"{source} {step}", (index, source, target, step));
                 doubling.TryAdd((sourceTrack, index), pair);
                 doubling.TryAdd((targetTrack, index), pair);
-                // where the doubling part plays in the section, from its first note to the end of its last's phrase, so that it
-                // joins no earlier than it would, as into an intro that brings it in, and plays the line through the phrase it
-                // holds its last note over
+                // where the doubling part plays in the section, from the start of its first note's bar to the end of its last's
+                // phrase, so that it joins in no earlier bar than it would, as into an intro that brings it in, and plays the
+                // line through the bar it comes in in, its source's first beat there among it, and the phrase it holds its last
+                // note over
                 var own = events[isTwin ? sourceTrack : targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End)).Select(x => x.Position).ToArray();
                 // a counter-melody harmonising the melody in the melody's own sound now and then, as twin leads play, and in
                 // a block now and then, its notes stacking their chord's
@@ -292,7 +293,7 @@ internal static class LineDoubling
                     : LayerValue<PartInstrument>.Unset;
                 if (block && Traces(TracePoints.BlockHarmony, targetTrack, index))
                     StateTrace.RecordSection(TracePoints.BlockHarmony, targetTrack, span.SectionId, $"{step}", index);
-                plan.Add(new DoubledLine(pair, index, span, step, delay, own.Min(), span.PhraseAt(own.Max()).End, inTimbre, block, unison));
+                plan.Add(new DoubledLine(pair, index, span, step, delay, span.BarAt(own.Min()).Start, span.PhraseAt(own.Max()).End, inTimbre, block, unison));
             }
         }
 
