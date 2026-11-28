@@ -531,16 +531,22 @@ public sealed class SoloTest
     /// <summary>
     ///     A break on the melody plays the tune whole: a lone soloist sounds every note of the melody it takes, at the note's
     ///     start, in the pitch it plays it at, louder than its fill between them; and the tune it takes is the one the
-    ///     section's first appearance sang, its notes there at their places in the solo in their pitch classes, moved with the key. Measured
-    ///     over 64 Bluegrass songs: 47% of a break's notes the tune's; the tune at 0.80 as heard, the fill at 0.70; every
-    ///     note sung first in the tune.
+    ///     section's first appearance sang, its notes there at their places in the solo in their pitch classes, each moved with
+    ///     the key from its place there to its place in the solo, a key changing at any pattern's start among them. Measured
+    ///     over 64 Bluegrass songs: 61% of a break's notes the tune's; the tune at 0.78 as heard, the fill at 0.68; every
+    ///     note sung first in the tune; with a key change at every pattern's start, 2,773 of its 4,939 notes moved by another
+    ///     step than the sections' starts', 36 with the songs' own.
     /// </summary>
     [Test]
-    public async Task ABreakOnTheMelody_PlaysTheTuneWhole_OverItsFill()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ABreakOnTheMelody_PlaysTheTuneWhole_OverItsFill(bool keyChangesInside)
     {
+        var genre = keyChangesInside ? GenrePresets.With("bluegrass", GenreChoices.KeyChanges, ("patterns", 1)) : GenrePresets.Genre("bluegrass");
+        var (moved, changed) = (0, 0);
         var (tuneVelocities, fillVelocities) = (new List<double>(), new List<double>());
         var (sungNotes, inTune) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("bluegrass")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var tunes = song.Trace.Where(x => x.Point == TracePoints.SoloTune).Select(x => ((double Position, int Pitch, double Held)[])x.Value!).ToArray();
             foreach (var (index, _, _) in Plans(song).Where(x => !x.IsOwn && song.Solos[x.Index].Soloists.Length == 1))
@@ -554,20 +560,25 @@ public sealed class SoloTest
                     (tune.Any(x => Math.Abs(x.Position - note.Position) < 1e-6) ? tuneVelocities : fillVelocities).Add(Rmg.Core.Rendering.Render.ToMidiVelocity(note.Value.Velocity));
                 var sung = song.Map.Sections.Where((x, j) => j < index && x.SectionId == span.SectionId && !song.Solos.ContainsKey(j)
                                                              && song.Song.Notes![song.Track(TrackRole.Melody)].Any(n => n.IsWithin(x.Start, x.End))).First();
-                // moved with the key from where it was sung to the break
+                // moved with the key from its place where it was sung to its place in the break
                 int Key(double at) => song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(at).GetStateValue(StateKinds.KeyOffset);
-                var shift = Key(span.Start) - Key(sung.Start);
                 foreach (var note in song.Song.Notes![song.Track(TrackRole.Melody)].Where(n => n.IsWithin(sung.Start, sung.End) && n.Position - sung.Start < span.Duration - 1e-9))
                 {
+                    var shift = Key(span.Start + note.Position - sung.Start) - Key(note.Position);
                     sungNotes++;
+                    moved += shift != Key(span.Start) - Key(sung.Start) ? 1 : 0;
+                    changed += shift != 0 ? 1 : 0;
                     inTune += tune.Any(x => Math.Abs(x.Position - span.Start - (note.Position - sung.Start)) < 1e-6 && (x.Pitch - note.Value.Pitches[0] - shift).Mod(12) == 0) ? 1 : 0;
                 }
             }
         }
 
         Console.WriteLine($"  {tuneVelocities.Count} of {tuneVelocities.Count + fillVelocities.Count} notes of the breaks on the melody the tune's ({tuneVelocities.Count / (double)Math.Max(1, tuneVelocities.Count + fillVelocities.Count):P0}); " +
-                          $"the tune at {tuneVelocities.DefaultIfEmpty().Average():F2}, the fill at {fillVelocities.DefaultIfEmpty().Average():F2}; {inTune} of {sungNotes} notes sung first in the tune ({inTune / (double)Math.Max(1, sungNotes):P0})");
+                          $"the tune at {tuneVelocities.DefaultIfEmpty().Average():F2}, the fill at {fillVelocities.DefaultIfEmpty().Average():F2}; {inTune} of {sungNotes} notes sung first in the tune ({inTune / (double)Math.Max(1, sungNotes):P0}); " +
+                          $"{changed} in another key, {moved} by another step than the sections' starts'");
         await Assert.That(sungNotes).IsGreaterThan(0);
+        if (keyChangesInside)
+            await Assert.That(moved).IsGreaterThan(0);
         await Assert.That(inTune).IsEqualTo(sungNotes);
         await Assert.That(tuneVelocities.Count).IsGreaterThan(0);
         await Assert.That(fillVelocities.Count).IsGreaterThan(0);

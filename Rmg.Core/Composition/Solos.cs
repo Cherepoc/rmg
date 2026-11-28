@@ -334,7 +334,8 @@ internal static class Solos
             // the solo's line, in its soloist's vocabulary and range, on the melody only where an appearance before it
             // sang that melody, which the solo is then heard to be of, and its own where none did: the tune as the first such
             // appearance sang it, not as this one would vary it, its notes moved to the solo, each its pitch as sung, moved
-            // with the key from there to here, and none past the solo's end
+            // with the key from its place there to its place here, as a key change inside either section moves it from that
+            // pattern on, and none past the solo's end
             var first = trackOf[solo.Soloists[0]];
             var singer = song.TrackTimelineMap[trackOf[TrackRole.Melody]];
             bool Sings(SectionSpan x, int j) => x.SectionId == span.SectionId && !solos.ContainsKey(j) && singer.EventTimeline.Any(n => n.IsWithin(x.Start, x.End));
@@ -344,7 +345,8 @@ internal static class Solos
             [
                 ..singer.EventTimeline.Where(n => n.IsWithin(sungAt.Start, sungAt.End))
                     .Select(n => (Position: n.Position - sungAt.Start + span.Start,
-                        Pitch: LinePlacement.PitchOf(Realizer.ChordAt(n.Value, n.Position, singer, definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap), n.Value) + Key(span.Start) - Key(sungAt.Start),
+                        Pitch: LinePlacement.PitchOf(Realizer.ChordAt(n.Value, n.Position, singer, definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap), n.Value)
+                               + Key(n.Position - sungAt.Start + span.Start) - Key(n.Position),
                         Held: n.Value.GetStateValue(StateKinds.HeldDuration)))
                     .Where(x => x.Position < span.End - 1e-9)
             ];
