@@ -224,8 +224,8 @@ internal static class LineDoubling
     )
     {
         var trackOf = roles.TrackOf();
-        // the parts that double or are doubled in an appearance, by its place, and the pair that doubles them, which play no
-        // other pair's doubling in any stretch of it, the ending's among them
+        // the parts doubled into in an appearance, by its place, and the pair that doubles them, which play no other pair's
+        // doubling in any stretch of it, the ending's among them
         var doubling = new Dictionary<(int Track, int Index), int>();
         var plan = ImmutableArray.CreateBuilder<DoubledLine>();
         // every stretch the song plays as a section, an intro's window and the ending among them, drawn as the section it plays
@@ -277,7 +277,6 @@ internal static class LineDoubling
                     StateTrace.RecordSection(TracePoints.Imitation, targetTrack, span.SectionId, $"{source} {delay.Bars} bar later", (index, source, delay.Bars));
                 else if (!delay.IsLater && Traces(TracePoints.LineDoubling, targetTrack, index))
                     StateTrace.RecordSection(TracePoints.LineDoubling, targetTrack, span.SectionId, $"{source} {step}", (index, source, target, step));
-                doubling.TryAdd((sourceTrack, index), pair);
                 doubling.TryAdd((targetTrack, index), pair);
                 // where the doubling part plays in the section, from the start of its first note's bar to the end of its last's
                 // phrase, so that it joins in no earlier bar than it would, as into an intro that brings it in, and plays the
@@ -365,8 +364,7 @@ internal static class LineDoubling
                 .Where(p => events[sourceTrack].EventTimeline.Any(x => x.IsWithin(p.Start, p.End)))
                 .ToArray();
             // the source's note as it sounds, over its part's state, a section's power chords among it
-            StateMap StruckAt(TimelineItem<StateMap> note) =>
-                StateMap.Aggregate([note.Value, events[sourceTrack].GetEffectiveStateMapAt(note.Position), song.CommonStateTimelineMap.GetEffectiveStateMapAt(note.Position)]);
+            StateMap StruckAt(TimelineItem<StateMap> note) => Realizer.StateAt(note.Value, note.Position, events[sourceTrack], definitions[sourceTrack], song.CommonStateTimelineMap);
             // but from the doubling part's walk into the next section on, which it plays as its own, as LineFills placed it
             var walk = events[targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.Walk) > 0)
                 .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
@@ -383,13 +381,10 @@ internal static class LineDoubling
             // out, but a twin's, which keeps its step all the way
             var doubled = events[sourceTrack].EventTimeline
                 .Where(x => x.IsWithin(span.Start, span.End) && Doubles(x.Position + delay))
-                .Select(x => SourceKinds.Aggregate(x.Value.Except(SourceKinds), (note, kind) => strikes ? note.With(kind, StruckAt(x).GetStateValue(kind)) : note).ToTimelineItem(x.Position))
-                .Select(x => x.Value.With(StateKinds.ScaleStep, step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay))
-                    .With(StateKinds.Alteration, step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0)
-                    .With(CompositionStateKinds.Doubled, (int)source + 1)
-                    .With(CompositionStateKinds.SoundsAs, doubling.InTimbre ? (int)source + 1 : 0)
-                    .With(CompositionStateKinds.LineRaise, isTwin ? twinRaise : unison.IsSet ? x.Value.GetStateValue(CompositionStateKinds.LineRaise) : 0)
-                    .With(CompositionStateKinds.Instrument, unison).ToTimelineItem(x.Position + delay))
+                .Select(x => CopyOf(x.Value, strikes ? StruckAt(x) : null, source,
+                    step == 0 || isTwin ? x.Value.GetStateValue(StateKinds.ScaleStep) + step : Harmonised(x.Value.GetStateValue(StateKinds.ScaleStep) + step, x.Position + delay),
+                    step == 0 ? x.Value.GetStateValue(StateKinds.Alteration) : 0, doubling.InTimbre,
+                    isTwin ? twinRaise : unison.IsSet ? x.Value.GetStateValue(CompositionStateKinds.LineRaise) : 0, unison).ToTimelineItem(x.Position + delay))
                 .Select(x => doubling.Block ? x.Value.With(CompositionStateKinds.LineVoices, Math.Max(x.Value.GetStateValue(CompositionStateKinds.LineVoices), BlockVoices)).ToTimelineItem(x.Position) : x);
             if (echoes)
                 doubled = Echoing(doubled, delay, events[sourceTrack], definitions[sourceTrack], events[targetTrack], definitions[targetTrack], song.CommonStateTimelineMap);
@@ -411,6 +406,22 @@ internal static class LineDoubling
 
         return song;
     }
+
+    /// <summary>
+    ///     A source's note as a copy of it plays it, before its delay and a block's voices: its stacked notes struck as the
+    ///     source sounds them where the copy strikes them, and left out where not (<see cref="SourceKinds" />); on the step and
+    ///     with the alteration the copy moves it to; marked as the source's copy, in its sound where the copy plays in it,
+    ///     raised as given, and on the instrument a unison copy plays on, unset for any other.
+    /// </summary>
+    /// <param name="struck">The source's note as it sounds, whose stacked notes the copy strikes; none for a copy that strikes none.</param>
+    private static StateMap CopyOf(StateMap note, StateMap? struck, TrackRole source, int scaleStep, int alteration, bool inTimbre, int raise, LayerValue<PartInstrument> unison) =>
+        SourceKinds.Aggregate(note.Except(SourceKinds), (copy, kind) => struck is null ? copy : copy.With(kind, struck.GetStateValue(kind)))
+            .With(StateKinds.ScaleStep, scaleStep)
+            .With(StateKinds.Alteration, alteration)
+            .With(CompositionStateKinds.Doubled, (int)source + 1)
+            .With(CompositionStateKinds.SoundsAs, inTimbre ? (int)source + 1 : 0)
+            .With(CompositionStateKinds.LineRaise, raise)
+            .With(CompositionStateKinds.Instrument, unison);
 
     /// <summary>
     ///     The bass under a riff on a driven guitar, as a band's plays under its guitars: in a section it plays in, every
@@ -448,8 +459,8 @@ internal static class LineDoubling
                     filled.AddRange(In(riffTrack, start, end).Where(x => x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 0 && !bassSilent(index, span.PhraseOf(x.Position)))
                         // single notes in its own register, never the twin's raise the riff took nor the octaves it plays in,
                         // as the bass doubling the riff plays it
-                        .Select(x => x.Value.Except([..SourceKinds, CompositionStateKinds.Octave]).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
-                            .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
+                        .Select(x => CopyOf(x.Value, null, TrackRole.Riff, x.Value.GetStateValue(StateKinds.ScaleStep), x.Value.GetStateValue(StateKinds.Alteration), false, 0,
+                            LayerValue<PartInstrument>.Unset).Except([CompositionStateKinds.Octave]).ToTimelineItem(x.Position)));
         }
 
         return filled.Count == 0
@@ -590,6 +601,9 @@ internal readonly record struct DoubledLine(int Pair, int Index, SectionSpan Spa
 
     /// <summary>The part that doubles it.</summary>
     public TrackRole Target => LineDoubling.Pairs[Pair].Target;
+
+    /// <summary>Where a note of the copy at a position plays its source's: as much earlier as the copy plays later.</summary>
+    public double Copies(double position) => position - Delay.In(Span.Meter);
 }
 
 /// <summary>How much later a doubling plays its source's notes (<see cref="LineDoubling.Pairs" />): whole bars, as a canon's answer enters, and beats more.</summary>

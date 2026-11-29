@@ -11,7 +11,8 @@ namespace Rmg.Core.Composition;
 /// </summary>
 /// <param name="meter">The meter the song's bars are in, where no map says otherwise.</param>
 /// <param name="map">Where the song's parts are and the meter of each, from which the trace counts the bars of the
-///     sections' patterns; none for a song that starts with its first section, in the meter given.</param>
+///     sections' patterns and a cut takes the length of the bar before it (<see cref="BarBefore" />); none for a song that
+///     starts with its first section, in the meter given.</param>
 internal sealed class TimelineEdits(IGenerationContext context, Meter meter, SongMap? map)
 {
     // how wide a point is that a hit clears of the song's notes; positions match by the map's one tolerance (TimelineItem.Tolerance)

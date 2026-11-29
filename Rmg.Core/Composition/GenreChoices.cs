@@ -225,7 +225,8 @@ public static class GenreChoices
     /// <summary>
     ///     The chances of a section's riff: in power chords, a perfect fifth over every note, as rock's riffs are, in
     ///     palm-muted chugs, with its weak notes on a drone (<see cref="SectionGenerator.PowerChordChance" />), and a figure,
-    ///     its first bar's notes kept over the chords that follow (<see cref="SectionGenerator.RiffHookChance" />).
+    ///     its first bar's notes kept over the chords that follow (<see cref="SectionGenerator.RiffHookChance" />), and
+    ///     turning round into its next cycle (<see cref="LineFills.TurnaroundChance" />).
     /// </summary>
     public static GenreChoice Riff { get; } = Chances("riff", "Riff",
     [
@@ -429,7 +430,8 @@ public static class GenreChoices
     /// <summary>
     ///     The chances a louder section turns heavy, its clean guitars driven, as a band kicks in the distortion for the
     ///     chorus, or its held strings bowed in tremolo, as an orchestra's climax, and a quieter one calm, its driven guitars
-    ///     acoustic or clean, breaking the chords (<see cref="SectionForm" />).
+    ///     acoustic or clean, breaking the chords, and a calm section's driven lead turned clean with its guitars
+    ///     (<see cref="SectionForm.CalmLeadChance" />) (<see cref="SectionForm" />).
     /// </summary>
     public static GenreChoice LouderForms { get; } = Chances("louderForms", "Louder forms",
         [("guitars", "A louder section heavy, its guitars driven", SectionForm.HeavyChance), ("strings", "A louder section's held strings bowed in tremolo", SectionForm.BowedChance),
@@ -519,7 +521,7 @@ public static class GenreChoices
     public static GenreChoice FillFeet { get; } = Pool("fillFeet", "A fill's feet",
         FillLayers.Feet.Select(x => (Name(x.Feet.ToString()), x.Feet switch { Composition.FillFeet.DoubleKick => "A double kick in 16ths", Composition.FillFeet.Groove => "The groove's kick", _ => "None" }, x.Weight)));
 
-    /// <summary>How far the parts play off the beat, from 0, tight, through 50, as the songs have it, to 100, laid back (<see cref="Pocket.GenreReach" />).</summary>
+    /// <summary>How far the parts play off the beat, from 0, rushing ahead, through 25, tight on the grid, and 50, as the songs have it, to 100, laid back (<see cref="Pocket.Factor" />).</summary>
     public static GenreChoice Pocket { get; } = Values("pocket", "Pocket", [("laidBack", "Laid back")], Facet.Feel);
 
     /// <summary>How steady the groove is, from 0, moving more, through 50, as the songs move it, to 100, held, its backbeat on 2 and 4 (<see cref="RhythmicUnconventionality.GrooveHold" />).</summary>
@@ -694,7 +696,13 @@ public static class GenreChoices
     public static GenreChoice LastRepeat { get; } = Chances("lastRepeat", "Last repeat",
         [("songs", "A last chorus played twice", SongForms.LastRepeatChance), ("breakdown", "Its first pass built up from the voice alone", SongForms.BreakdownChorusChance)]);
 
-    /// <summary>A line doubled: in octaves by its own part, the melody harmonised by the counter-melody, in three voices now and then, the bass with the riff, the riff's twin leading a section (<see cref="LineDoubling" />).</summary>
+    /// <summary>
+    ///     A line doubled: in octaves by its own part, the melody harmonised by the counter-melody, in three voices now and
+    ///     then, the bass with the riff, the rhythm part with the riff in unison, the riff's twin leading a section, the melody
+    ///     imitated by the counter-melody a bar later (<see cref="LineDoubling.ImitationChance" />), echoed on a second channel
+    ///     (<see cref="LineDoubling.EchoChance" />) and sung with it in unison (<see cref="LineDoubling.UnisonChance" />)
+    ///     (<see cref="LineDoubling" />).
+    /// </summary>
     public static GenreChoice Doubling { get; } = Chances("doubling", "Doubling",
     [
         ("octaves", "Lines in octaves", LineDoubling.OctaveChance), ("harmony", "The melody harmonised", LineDoubling.HarmonyChance),
@@ -974,13 +982,22 @@ public static class GenreChoices
     // a weight drawn alike at every conventionality
     private static ByConvention Even(double weight) => new(weight, weight, weight);
 
-    /// <summary>A choice with its options described, in their order.</summary>
+    /// <summary>A choice with its options described, in their order, one for every option.</summary>
     private static GenreChoice Described(GenreChoice choice, IEnumerable<string> descriptions) =>
-        choice with { Options = [..choice.Options.Zip(descriptions, (option, description) => option with { Description = description })] };
+        choice with { Options = [..OneEach(choice, descriptions, (option, description) => option with { Description = description })] };
 
-    /// <summary>A choice with its options' short labels, in their order.</summary>
+    /// <summary>A choice with its options' short labels, in their order, one for every option.</summary>
     private static GenreChoice Shortened(GenreChoice choice, IEnumerable<string> shorts) =>
-        choice with { Options = [..choice.Options.Zip(shorts, (option, @short) => option with { Short = @short })] };
+        choice with { Options = [..OneEach(choice, shorts, (option, @short) => option with { Short = @short })] };
+
+    /// <summary>A choice's options each given its text, in their order: as many texts as options, or a choice left without one fails.</summary>
+    private static IEnumerable<GenreOption> OneEach(GenreChoice choice, IEnumerable<string> texts, Func<GenreOption, string, GenreOption> give)
+    {
+        string[] all = [..texts];
+        if (all.Length != choice.Options.Length)
+            throw new InvalidOperationException($"The choice {choice.Name} has {choice.Options.Length} options and {all.Length} texts for them.");
+        return choice.Options.Zip(all, give);
+    }
 
     /// <summary>
     ///     Heights in semitones as notes on C, "On C: C E♭ G.", a height between two notes both, "E♭/E", as the scale

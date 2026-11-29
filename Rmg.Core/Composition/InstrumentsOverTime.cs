@@ -204,17 +204,17 @@ internal static class InstrumentsOverTime
             if (plans.TryGetValue(track, out var planned))
                 return planned;
             var pitched = pitchedTracks[track];
+            var role = RoleOf(pitched.Role) ?? throw new InvalidOperationException($"The {pitched.Role} part has no instruments to switch among.");
             // but the parts the song leaves out, whose plans no one hears
             int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r && playing.Contains(x.Key)).Select(x => x.Key))];
             var apart = apartFrom.Select(PlanOf).ToArray();
             return plans[track] = [..map.Sections.Select((span, index) =>
             {
-                var role = RoleOf(pitched.Role);
                 var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
                 // but its pool's favourite (InstrumentRole.Apart), and the variant one of them articulates in, a cello's bars in
                 // tremolo, which the part keeps apart from too
                 int[] played = [..apart.Select(x => x[index].Program), ..apart.Where(x => x[index].Mode != ArticulationMode.None && !x[index].Variants.IsEmpty).Select(x => x[index].Variant)];
-                var others = role?.Apart(pool, genre.Gives(GenreChoices.Instruments[pitched.Role.Source()]), played) ?? played;
+                var others = role.Apart(pool, genre.Gives(GenreChoices.Instruments[pitched.Role.Source()]), played);
                 var context = streams(span.SectionId, track);
                 // by the section's energy against the song's, the farther the likelier, as far as its sound follows it, and a part
                 // whose own one of them plays there switching too
@@ -222,22 +222,21 @@ internal static class InstrumentsOverTime
                 var chance = SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, energy[index] >= 0 ? "louder" : "quieter"));
                 var forced = others.Contains(own);
                 var switches = context.TestProbability(SectionEnergy.Tilt(Math.Abs(energy[index]) - meanDistance, coupling).Chance(chance, 1)) | forced;
-                var weight = pool ?? role?.Own(sound[index]);
+                var weight = pool ?? role.Own(sound[index]);
                 // each instrument leaned by the energy times its loudness over the part's own, and one going no way the energy goes
                 // never at the plain end, but where the part must leave its own
                 var tilt = SectionEnergy.Tilt(energy[index], coupling);
                 double Lean(RoleInstrument instrument) => InstrumentTraits.LoudnessOf(instrument.Program) - InstrumentTraits.LoudnessOf(own);
                 double Weight(RoleInstrument instrument) =>
-                    tilt.Weigh(forced || Lean(instrument) * energy[index] > 0 ? weight!(instrument) : weight!(instrument) * OtherWay.At(sound[index]), Lean(instrument));
+                    tilt.Weigh(forced || Lean(instrument) * energy[index] > 0 ? weight(instrument) : weight(instrument) * OtherWay.At(sound[index]), Lean(instrument));
                 // within the family where it keeps to it and the role has another of it, or to any other of the role's, its own
                 // where none is left
                 var keeps = families(span.SectionId, track).TestProbability(FamilyChance.At(sound[index]));
                 var family = FamilyOf(own);
-                var kin = role?.Of(pool).Where(x => x.Program != own && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray() ?? [];
+                var kin = role.Of(pool).Where(x => x.Program != own && !others.Contains(x.Program) && family.Contains(x.Program) && Weight(x) > 0).ToArray();
                 // and another left only where it is none of theirs, but where the part must leave its own
-                var any = role?.Of(pool).Any(x => x.Program != own && (forced || !others.Contains(x.Program)) && Weight(x) > 0) ?? false;
-                var switched = role is null ? own
-                    : keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
+                var any = role.Of(pool).Any(x => x.Program != own && (forced || !others.Contains(x.Program)) && Weight(x) > 0);
+                var switched = keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
                     : any ? role.Pick(context, role.Of(pool), Weight, pool is not null, [own, ..others]).Program
                     : context.Pick([new Weighted<int>(1, own)]);
                 var program = switches ? switched : pitched.InstrumentCode;
@@ -248,7 +247,7 @@ internal static class InstrumentsOverTime
                 // them, as a variant is a colour of the part's own and never what the pool gives it
                 ImmutableArray<int> drawnVariants = [..Variants.GetValueOrDefault(program, []).Where(x => !played.Contains(x))];
                 var drawnVariant = drawnVariants.IsEmpty ? program : drawnVariants[context.GenerateInt(0, drawnVariants.Length)];
-                var leftOut = pool is not null && role?.Instruments.FirstOrDefault(x => x.Program == drawnVariant) is { } listed && !(Weight(listed) > 0);
+                var leftOut = pool is not null && role.Instruments.FirstOrDefault(x => x.Program == drawnVariant) is { } listed && !(Weight(listed) > 0);
                 var (variants, variant) = leftOut ? (ImmutableArray<int>.Empty, program) : (drawnVariants, drawnVariant);
                 ImmutableArray<bool> bars = [..Enumerable.Range(0, span.BarCount).Select(_ => context.TestProbability(BarChance))];
                 return new SectionInstrument(switches, forced, program, mode, variants, variant, bars);

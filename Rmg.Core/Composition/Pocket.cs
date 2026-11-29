@@ -10,7 +10,7 @@ internal static class Pocket
 {
     /// <summary>
     ///     How far each part plays off the beat, in seconds at its middle, late above 0, as a band's pocket, alike at every
-    ///     tempo: the backbeat a little behind, the time on it, the bass a touch ahead, a lead laid back; a rule a role,
+    ///     tempo: the backbeat a little behind, the time a hair ahead, the bass a touch ahead, a lead laid back; a rule a role,
     ///     never a jitter.
     /// </summary>
     public static double OffsetOf(TrackRole role, DrumRole? drum) => (role, drum) switch

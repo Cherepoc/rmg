@@ -22,9 +22,10 @@ internal static class DrumPresence
     ///     the strokes the leads change to; each drum drawn from a sequence of its own, in the order of the letters.
     /// </summary>
     /// <param name="tracks">The drums the section plays, by their track numbers.</param>
+    /// <param name="scheme">The section's phrase scheme, whose letters after the first a drum plays apart.</param>
     /// <param name="leads">The drums that lead a role in the section, by their track numbers.</param>
     /// <param name="stroke">A drum's stroke in the section, by its track, for a drum that has strokes.</param>
-    /// <param name="rhythm">How unconventional the section's rhythm is, which leans a drum to sit out or change.</param>
+    /// <param name="unconventionality">How unconventional the section's rhythm is, which leans a drum to sit out or change.</param>
     /// <param name="energy">The section's pull of its energy, which leans a drum to keep playing and its strokes by loudness.</param>
     /// <param name="odds">How much likelier a genre has each sound, by its note number (<see cref="DrumSounds.OddsOf" />).</param>
     /// <param name="streams">A drum's own sequence, by its track.</param>

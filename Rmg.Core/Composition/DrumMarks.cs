@@ -37,7 +37,7 @@ internal static class DrumMarks
     /// <summary>A job's name, as a genre names it.</summary>
     public static string NameOf(DrumJob job) => job == DrumJob.Groove ? "groove" : "marks";
 
-    /// <summary>How many drums mark the form, and how likely: one, or two, a stronger and a lighter one.</summary>
+    /// <summary>How many drums mark the form, and how likely: one, or two.</summary>
     public static ImmutableArray<Weighted<int>> Counts { get; } = [new(1, 1), new(1, 2)];
 
     /// <summary>

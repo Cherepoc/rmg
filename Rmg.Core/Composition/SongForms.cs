@@ -143,7 +143,7 @@ internal static class SongForms
     ///     The form facet of the song's unconventionality: the plainest song always in one of the forms, the wildest always
     ///     in one of its own.
     /// </param>
-    /// <param name="ends">The sequence the intro and the outro are drawn from.</param>
+    /// <param name="ends">The sequence the intro, the outro and a riff section are drawn from, in that order.</param>
     /// <param name="length">The song's length given, which the forms lean to by how near theirs come; none for none.</param>
     /// <param name="genre">The genre, whose chance of one of the forms and whose pool of them are the song's where it names them.</param>
     /// <param name="hasRiff">Whether the song has a riff, which a riff section plays.</param>

@@ -7,8 +7,9 @@ namespace Rmg.Core.Composition;
 /// <summary>
 ///     How loud and busy each section of a song is meant to be, its energy: the song's, a step for how often the section
 ///     recurs, the more the more chorus-like, one for where it plays on average in the song, rising towards the later
-///     parts, and a random step of its own. A section is made once and plays the same wherever it recurs, so it goes by
-///     its average place. The energy leans the section's draws, such as its loudness, the drums' fullness and which drums
+///     parts, and a random step of its own. A section's own state is drawn once, at its average place, and each of its
+///     appearances steps from it by its own place (<see cref="AppearanceStep" />), so that a last chorus plays bigger than
+///     its first. The energy leans the section's draws, such as its loudness, the drums' fullness and which drums
 ///     play, and the fills into it, never deciding them; a section follows it as far as its rhythm is conventional
 ///     (<see cref="RhythmicUnconventionality.Coupling" />), so that in a wild one a loud and sparse section is as likely
 ///     as not.

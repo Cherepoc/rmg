@@ -1395,9 +1395,11 @@ What the plans of 8 to 15 October 2026 left, each by listening unless said:
   section, an outro or the ending's bars adding what the length leans no draw of; their chances leaned by the length
   as the form's are, should it matter. Long songs, ten minutes, are free forms seven times in ten, as no form reaches
   them: heard as rambling? Solos filling a long length rather than more parts, if so.
-- **Listening to the drum solos' players:** a soloist is drawn evenly among the kit's drummer and the percussion
-  drums of two sounds or more, so that in a song with percussion a percussion drum solos in 68% of the drum solos and
-  without the kit in 64% (`DrumSoloTest.Report`); the kit weighed more, should listening miss the drummer. A player's
+- **Listening to the drum solos' players:** a soloist is drawn among the kit's drummer and the percussion drums of two
+  sounds or more by the kit's share, the kit's alone at the plain end of the groove facet and less the wilder
+  (`DrumSolos.KitShare`, 1, 0.7 and 0.3), so that in the wild songs with percussion a percussion drum solos in 60% of the
+  drum solos and without the kit in 60% (`DrumSoloTest.Report`, 40 solos, 29 November 2026); the kit's share at the wild
+  end raised, should listening miss the drummer. A player's
   turn traded away rests, its feet aside. A hi-hat's foot on the backbeats under the kit's solo only if listening asks
   for it, a pattern of its own.
 - **More modes for the wild end** and **a song's own coherence,** how far its facets stray from its base, by the same

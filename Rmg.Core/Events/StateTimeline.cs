@@ -69,11 +69,6 @@ public sealed class StateTimeline<T> : IStateTimeline, IReadOnlyList<TimelineIte
 
     IStateKind IStateTimeline.StateKind => StateKind;
 
-    object IStateTimeline.GetEffectiveValueAt(double position)
-    {
-        return GetEffectiveValueAt(position);
-    }
-
     IState IStateTimeline.GetEffectiveStateAt(double position)
     {
         return GetEffectiveStateAt(position);
@@ -411,8 +406,6 @@ public interface IStateTimeline
     IStateKind StateKind { get; }
 
     ImmutableArray<double> Positions { get; }
-
-    object GetEffectiveValueAt(double position);
 
     IState GetEffectiveStateAt(double position);
 

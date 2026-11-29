@@ -212,8 +212,11 @@ internal static class Realizer
                     moved -= moved > Scales.StepCount / 2 ? Scales.StepCount : 0;
                     var octave = (int)Math.Round((note.GetStateValue(StateKinds.ScaleStep) - moved) / (double)Scales.StepCount);
                     struck.Add(At(note.With(StateKinds.ScaleStep, octave * Scales.StepCount).With(StateKinds.Alteration, 0), change));
+                    continue;
                 }
-                else if (next.Position < HeldUntil(change) - 1e-9)
+
+                var heldUntil = HeldUntil(change);
+                if (next.Position < heldUntil - 1e-9)
                     struck.Add(At(AsNext(note, next.Value), change));
                 // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone or its
                 // third suspended, each step sounding, cut by the next and struck again there, in the shape its bar plays the
@@ -222,8 +225,7 @@ internal static class Realizer
                 {
                     var place = placeOf(change);
                     bool InBar(double position) => position > change - place.Beat - 1e-9 && position < change - place.Beat + place.Meter.BarDuration - 1e-9;
-                    var ends = changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0, double.MaxValue);
-                    if (InBar(next.Position) && next.Position < ends - 1e-9)
+                    if (InBar(next.Position) && next.Position < heldUntil - 1e-9)
                         struck.Add(At(AsNext(note, next.Value), change));
                     else if (InBar(events[index].Position))
                         struck.Add(At(note, change));
@@ -379,7 +381,7 @@ internal static class Realizer
     ///     line, voiced rootless where a bass sounds (<see cref="ChordVoicing" />, <see cref="RootlessVoicings" />).
     /// </summary>
     internal static bool LeavesRoot(TrackRole role, StateMap state) =>
-        role == TrackRole.Chords && !role.PlaysLine() && !PlaysAnothersLine(state) && state.GetStateValue(CompositionStateKinds.OpenChords) == 0
+        role == TrackRole.Chords && !PlaysAnothersLine(state) && state.GetStateValue(CompositionStateKinds.OpenChords) == 0
         && Arpeggios.PatternOf(state) is ArpeggioPattern.None or ArpeggioPattern.Roll
         && state.GetStateValue(StateKinds.ChordRootless) > 0 && state.GetStateValue(CompositionStateKinds.BassSounds) > 0;
 

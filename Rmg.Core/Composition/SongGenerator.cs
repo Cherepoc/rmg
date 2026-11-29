@@ -82,11 +82,11 @@ public static class SongGenerator
                 ? program => DrumMarks.Kits.Contains(program) ? named(program) : null
                 : program => program == DrumMarks.Kits[0] ? new ByConvention(1, 1, 1) : null;
         var kit = pool is { } kits
-            ? Stream(SongStream.Kit).Pick(ByConvention.Weigh(GenreChoices.Kits.Select(x => (x.Program, x.Program == 0 ? new ByConvention(1, 1, 1) : default)), songUnconventionality[Facet.Sound], kits))
+            ? Stream(SongStream.Kit).Pick(ByConvention.Weigh(GenreChoices.Kits.Select(x => (x.Program, GenreChoices.Kit[x.Name].Own)), songUnconventionality[Facet.Sound], kits))
             : 0;
         // and its reverb's room, one of a genre's pool of them, the player's own where it names none, from a stream of its own
         var room = genre.Pool<int>(GenreChoices.Room, GenreChoices.RoomNameOf) is { } rooms
-            ? Stream(SongStream.Room).Pick(ByConvention.Weigh(GenreChoices.Rooms.Select(x => (x.Macro, default(ByConvention))), songUnconventionality[Facet.Sound], rooms))
+            ? Stream(SongStream.Room).Pick(ByConvention.Weigh(GenreChoices.Rooms.Select(x => (x.Macro, GenreChoices.Room[x.Name].Own)), songUnconventionality[Facet.Sound], rooms))
             : (int?)null;
         // and the effect it plays one part through, if any, from a stream of its own, on a part every instrument of which, its
         // own and those its notes switch to, suits it, a riser on its track another track's sound

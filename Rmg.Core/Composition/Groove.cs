@@ -96,7 +96,7 @@ public readonly record struct Swing(double Delay, double Period, double Lilt, do
         var pair = new FeelGroup(0, Period, [Delay]);
         if (Delay > 0 && (meter is null || meter.Pairs(Period)))
             warps.Add(new FeelWarp(Period, [pair]));
-        else if (Delay > 0 && meter!.SlotGroupsOf((int)Math.Round(Period * 2)).Where(x => x.Slots == 2).ToArray() is { Length: > 0 } pairs)
+        else if (Delay > 0 && meter!.PairGroupsOf(Period) is { Length: > 0 } pairs)
             warps.Add(new FeelWarp(meter.BarDuration, [..pairs.Select(x => pair with { Start = x.Start / 4.0 })]));
         if (Lilt > 0 && meter is not null && Groove.LiltNote(meter, Period) is { } note)
         {
@@ -176,8 +176,9 @@ internal static class Groove
             .FirstOrDefault(x => meter.SlotGroupsOf((int)Math.Round(x!.Value * 4)).Any(g => g.Slots == 3));
 
     /// <summary>
-    ///     How far a genre leans a feel's amount: the draw from 0 to 1 to the power of e to this times its shift, at the
-    ///     most an amount's draw to the power of about 7, light, or of about 1/7, heavy.
+    ///     How far a genre leans a feel's amount: the draw from 0 to 1 to the power of e to this times its shift, the feel
+    ///     facet's lean added to it (<see cref="FeelLean" />), an amount's draw to the power of about 7, light, or of about
+    ///     1/7, heavy, for either alone at its end, and of about 55 or 1/55 for both (<see cref="DrawAmount" />).
     /// </summary>
     public const double AmountLean = 2;
 
@@ -186,6 +187,14 @@ internal static class Groove
     ///     a genre's at its most (hiphop-wild-swing, 5 to none), a plain one's as light, a middling one's as drawn.
     /// </summary>
     public const double FeelLean = 1;
+
+    /// <summary>
+    ///     A feel's amount, as a part of its heaviest: the lightest swing and over it a draw from 0 to 1 leaned by the genre's
+    ///     shift of the feel's option and by the feel facet (<see cref="AmountLean" />, <see cref="FeelLean" />), one draw.
+    /// </summary>
+    /// <param name="option">The feel's option among the genre's feel values, its swing's or its waltz's.</param>
+    private static double DrawAmount(IGenerationContext context, Genre genre, string option, double unconventionality) =>
+        LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, option) + FeelLean * (2 * unconventionality - 1))));
 
     /// <summary>The shortest note swung, in seconds: 16ths are swung where they are at least this long, 8ths otherwise.</summary>
     public const double ShortestSwungNote = 0.14;
@@ -219,11 +228,10 @@ internal static class Groove
         // drawn when it is given too, so that the rest is as it was
         var option = LiltNote(meter, period) is null ? "swing" : "lilt";
         var swings = context.TestProbability((option == "swing" ? SwingChance : LiltChance).At(unconventionality, genre.Chance(GenreChoices.FeelChances, option)));
-        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "swing") + FeelLean * (2 * unconventionality - 1))));
+        var amount = DrawAmount(context, genre, "swing", unconventionality);
         // every group of every meter the song plays, pairs and threes, by the one amount
-        Meter[] meters = [meter, ..sectionMeters.Where(x => !x.HasSameBar(meter)).DistinctBy(x => string.Join("+", x.Groups))];
-        var note = period / 2;
-        var pairs = meters.Any(x => x.Pairs(period) || x.SlotGroupsOf((int)Math.Round(note * 4)).Any(g => g.Slots == 2));
+        Meter[] meters = [..Meter.DistinctBars(sectionMeters.Prepend(meter))];
+        var pairs = meters.Any(x => x.SwingsPairs(period));
         var lilts = meters.Select(x => LiltNote(x, period)).Where(x => x is not null).Select(x => x!.Value).ToArray();
         if (swings)
             amount = Math.Min(amount, Heaviest(tempo, period, meters));
@@ -248,7 +256,7 @@ internal static class Groove
         var heaviest = double.PositiveInfinity;
         foreach (var meter in meters)
         {
-            var pairs = meter.Pairs(period) || meter.SlotGroupsOf((int)Math.Round(note * 4)).Any(x => x.Slots == 2);
+            var pairs = meter.SwingsPairs(period);
             if (pairs)
                 heaviest = Math.Min(heaviest, 6 * (note - shortest) / period);
             if (LiltNote(meter, period) is not { } lilt)
@@ -297,8 +305,8 @@ internal static class Groove
     public static Swing Waltz(IGenerationContext context, double tempo, double unconventionality, Meter meter, IEnumerable<Meter> sectionMeters, Swing swing, Genre genre)
     {
         var waltzes = context.TestProbability(WaltzChance.At(unconventionality, genre.Chance(GenreChoices.FeelChances, "waltz")));
-        var amount = LightestSwing + (1 - LightestSwing) * Math.Pow(context.GenerateDouble(), Math.Exp(-AmountLean * (genre.Shift(GenreChoices.FeelValues, "waltz") + FeelLean * (2 * unconventionality - 1))));
-        Meter[] meters = [..sectionMeters.Prepend(meter).Where(x => WaltzPulse(x) is not null).DistinctBy(x => string.Join("+", x.Groups))];
+        var amount = DrawAmount(context, genre, "waltz", unconventionality);
+        Meter[] meters = [..Meter.DistinctBars(sectionMeters.Prepend(meter).Where(x => WaltzPulse(x) is not null))];
         if (!waltzes || meters.Length == 0)
             return swing;
         var early = amount * HeaviestWaltz;

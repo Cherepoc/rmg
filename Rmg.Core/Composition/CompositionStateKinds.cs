@@ -469,7 +469,7 @@ internal static class CompositionStateKinds
     public sealed class PoolStateKinds<T>
     {
         /// <param name="isShared">Whether the pool and the pick must be the same for every track.</param>
-        public PoolStateKinds(string prefix, bool isShared = false)
+        public PoolStateKinds(string prefix, bool isShared)
         {
             Index = StateKinds.CreateAdditive<int>(prefix + "Index", isShared: isShared);
             Collection = StateKinds.CreateCollection<T>(prefix + "Collection", isShared: isShared);

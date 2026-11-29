@@ -12,7 +12,8 @@ namespace Rmg.Core.Composition;
 ///     of a section now and then, each as the song's drummer plays them. Every fill is a run (see
 ///     <see cref="FillLayers" />): its span, none where the groove runs on, what it does with the groove, the sounds it
 ///     walks, and a layer over the groove's rhythm, in the section it ends; the more the section strays from convention,
-///     the stranger the draws. Its draws come after all the others, so a song is the same outside the lines it marks.
+///     the stranger the draws. Every line draws from streams of its own by its place, so a song is the same outside the
+///     lines it marks.
 /// </summary>
 internal sealed class FillGenerator
 {

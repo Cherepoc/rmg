@@ -228,6 +228,18 @@ public sealed record Meter(ImmutableArray<int> Groups)
     }
 
     /// <summary>
+    ///     The bar's groups that split into two notes of half a pair, a pair as long as given in beats, as 7/8's 2+2+3 has
+    ///     two pairs of 8ths (<see cref="SlotGroupsOf" />).
+    /// </summary>
+    public ImmutableArray<(int Start, int Length, int Slots)> PairGroupsOf(double pair) => [..SlotGroupsOf((int)Math.Round(pair * 2)).Where(x => x.Slots == 2)];
+
+    /// <summary>
+    ///     Whether the bar swings pairs as long as given in beats: every group holding whole pairs (<see cref="Pairs" />), or
+    ///     some of its groups splitting into one (<see cref="PairGroupsOf" />).
+    /// </summary>
+    public bool SwingsPairs(double pair) => Pairs(pair) || PairGroupsOf(pair).Length > 0;
+
+    /// <summary>
     ///     The bar's groups of a note, in 16ths: every node of the meter's hierarchy that splits into two or three of the
     ///     note, in order, as 4/4's beats are pairs of 8ths, 6/8's dotted quarters threes of them and 7/8's 2+2+3 two pairs
     ///     and a three; none where a node holds the note otherwise, as 15/16's group of three 16ths holds no 8ths.
@@ -433,6 +445,9 @@ public sealed record Meter(ImmutableArray<int> Groups)
 
     /// <summary>Whether another's bar is this one's, its groups the same, which a time signature writes, however many phrases its pattern has, and of how many bars.</summary>
     public bool HasSameBar(Meter other) => Groups.SequenceEqual(other.Groups);
+
+    /// <summary>The meters given with one of each bar, the first of its bar kept, in order (<see cref="HasSameBar" />).</summary>
+    public static IEnumerable<Meter> DistinctBars(IEnumerable<Meter> meters) => meters.DistinctBy(x => string.Join("+", x.Groups));
 
     public override string ToString() => $"{Sixteenths}/16 ({string.Join("+", Groups)})";
 }

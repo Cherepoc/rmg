@@ -77,7 +77,7 @@ public enum StrongEffect
 ///     one it suits, a filter's only one it suits and no part two filters, an echo's playing no vibrato or bends (<see cref="DrawSound" />);
 ///     then which of the gentle ones each part plays, together as they come, from a sequence of the part's; and a note's
 ///     bend from its section's, by the section's. The plainest songs play a reverb alone, and the wildest every gentle
-///     effect on some of their parts, and a strong one at least.
+///     effect on some of their parts, and a strong one wherever a part may carry the one drawn.
 /// </summary>
 internal static class Expression
 {

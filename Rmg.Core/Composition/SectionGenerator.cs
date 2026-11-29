@@ -173,17 +173,15 @@ internal sealed class SectionGenerator
 
     /// <summary>
     ///     The song's first section as a section that loops it takes it, one record of every decision its riff and bass were
-    ///     made over, so that a loop plays the first's lines over what they were made over, its own draws made all the same.
+    ///     made over, so that a loop plays the first's lines over what they were made over, its own draws made all the same;
+    ///     its role, its riff left out, its harmony and its meter taken before it is made (<see cref="LoopHead" />).
     /// </summary>
-    /// <param name="Role">Its role, an intro's whose riff its verses may play over.</param>
-    /// <param name="LeavesRiff">Whether its form leaves its riff out wherever it plays, a calm intro's, whose riff no verse plays over, as none heard it.</param>
-    /// <param name="Harmony">Its harmony, which a loop plays, in its meter.</param>
     /// <param name="Devices">The devices its riff and bass play.</param>
     /// <param name="Lines">Its riff and bass, by track, their bars and their lines.</param>
     /// <param name="FeelChange">Its change of the song's feel, none for the song's, which its lines were made in.</param>
     /// <param name="Chords">Its chords' shapes, its pool and the pick the section's state makes of it (<see cref="ChordKinds" />).</param>
     /// <param name="ChordBars">Its bars' picks of the pool and their roles' chords, and the bass's ways into and onto them (<see cref="ChordBarKinds" />).</param>
-    private sealed record LoopSource(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter, LineDevices Devices,
+    private sealed record LoopSource(int Id, LineDevices Devices,
         ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars);
 
     /// <summary>The kinds of a section's state that pick its chords' shapes, which a loop takes from its source.</summary>
@@ -400,9 +398,8 @@ internal sealed class SectionGenerator
             deceptive
         );
         // the song's first section, as a loop takes it
-        if (plan.KeepsSongScale)
-            _loopSource = new LoopSource(sectionId, plan.Role, form.Leaves.Contains(TrackRole.Riff), harmony, meter,
-                new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
+        if (plan.IsFirst)
+            _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
                 feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap);
         // every part, which each appearance leaves out of it what it rests
@@ -419,7 +416,7 @@ internal sealed class SectionGenerator
     {
         var sectionId = plan.Id;
         var meter = plan.Meter;
-        var scale = plan.KeepsSongScale ? _songScale : PickScale(sectionId, facets[Facet.Scale], energy, plan.Role);
+        var scale = plan.IsFirst ? _songScale : PickScale(sectionId, facets[Facet.Scale], energy, plan.Role);
         // the section's chords move around its home, which every track's root starts from; the song's last section
         // leads home to its tonic, where the song ends
         var home = Progressions.GenerateHome(Stream(sectionId, SectionStream.Home), scale, plan.Role, _genre, facets[Facet.Progression]);
@@ -520,7 +517,7 @@ internal sealed class SectionGenerator
         var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps, deceives);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home
-        var looped = !plan.KeepsSongScale && loops && Head.Meter.Equals(meter) && (!plan.HasTonicHome || Head.Harmony.Home == 0);
+        var looped = !plan.IsFirst && loops && Head.Meter.Equals(meter) && (!plan.HasTonicHome || Head.Harmony.Home == 0);
         return (looped ? Head.Harmony : harmony, looped);
     }
 
@@ -537,7 +534,7 @@ internal sealed class SectionGenerator
         var rhythm = RhythmOf(facets);
         var (_, energy) = GetEnergy(plan.Id, rhythm);
         drawn = DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling));
-        if (plan.KeepsSongScale)
+        if (plan.IsFirst)
             _loopHead = new LoopHead(plan.Id, plan.Role, DrawForm(plan, facets, drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, plan.Meter);
         _harmonies[plan.Id] = drawn;
         return drawn;
@@ -1113,11 +1110,13 @@ internal sealed record DeceptiveCadence(int Pass, double End)
 
 /// <summary>A section's place in the song's form, which some of its draws keep to.</summary>
 /// <param name="HasTonicHome">Whether its home is the song's tonic, as the song's last section's is, where the song ends.</param>
-/// <param name="IsFirst">Whether it is the song's first section.</param>
-/// <param name="KeepsSongScale">Whether it plays in the song's scale, as the song's first does, which sets the key.</param>
+/// <param name="IsFirst">
+///     Whether it is the song's first section, which plays in the song's scale, setting the key, and is the section a loop
+///     takes its harmony and lines from.
+/// </param>
 /// <param name="Role">What it does in the song's form, which leans its length and its home.</param>
 /// <param name="Meter">The meter its bars are in.</param>
-internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, bool KeepsSongScale, SectionRole Role, Meter Meter);
+internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, SectionRole Role, Meter Meter);
 
 /// <summary>A section's drums: whether it plays its percussion without the drum kit, and the kit it plays.</summary>
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>

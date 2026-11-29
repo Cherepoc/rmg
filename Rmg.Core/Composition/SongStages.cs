@@ -36,8 +36,9 @@ internal sealed record SongDraft(
 
     /// <summary>
     ///     Where the song plays in stop time as stop time played it, its phrases and bars of ensemble hits that a part
-    ///     carries, none before it or where it is left out: the stages after it keep to these, the stages before it to the
-    ///     phrases drawn (<see cref="SongDecisions.StopTime" />).
+    ///     carries and the sections of a drum solo over the band's hits (<see cref="StopTime.SoloHits" />), none before it or
+    ///     where it is left out: the stages after it keep to these, the stages before it to the phrases drawn
+    ///     (<see cref="SongDecisions.StopTime" />).
     /// </summary>
     public ImmutableArray<(double Start, double End, double BarDuration)> Stopped { get; init; } = [];
 
@@ -47,12 +48,44 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableDictionary<int, ImmutableArray<SectionInstrument>>? Instruments { get; init; }
 
+    /// <summary>The parts' instruments as planned (<see cref="Instruments" />), which a stage after the plan reads; it fails before.</summary>
+    public ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Planned =>
+        Instruments ?? throw new InvalidOperationException("The instruments are read before they are planned.");
+
+    /// <summary>
+    ///     The program a part sounds at a position in an appearance before the notes, a section form's own, which its track's
+    ///     state keeps, or the one planned there, and the variant it articulates in there, if any (<see cref="InstrumentsOverTime.Apply" />).
+    /// </summary>
+    /// <param name="index">The appearance's place among the song's sections.</param>
+    public (int Program, int? Variant) ProgramAt(int track, int index, double position)
+    {
+        var planned = Planned[track][index];
+        var state = Timeline.TrackTimelineMap.TryGetValue(track, out var map) ? map.GetEffectiveStateMapAt(position) : StateMap.Default;
+        var program = InstrumentsOverTime.ProgramOf(state, planned.Program);
+        return (program, program == planned.Program && planned.Mode != ArticulationMode.None && !planned.Variants.IsEmpty ? planned.Variant : null);
+    }
+
     /// <summary>
     ///     Every doubling the sections drew, who doubles whom where and how, planned at the doubling's stage
     ///     (<see cref="LineDoubling.Plan" />), which call and response reads, and copied after the stages that edit the lines
     ///     (<see cref="SongStages.DoubledLines" />); none before it is planned.
     /// </summary>
     public ImmutableArray<DoubledLine> Doublings { get; init; } = [];
+
+    /// <summary>
+    ///     The later copy a note of a track plays, an imitation's or an echo's (<see cref="DoublingDelay.IsLater" />), where the
+    ///     note is one, its source's note sounding the copy's delay before it (<see cref="DoubledLine.Copies" />); none for a
+    ///     note of the track's own or of a copy in time.
+    /// </summary>
+    /// <param name="trackOf">The track of each part the song plays.</param>
+    public DoubledLine? LaterCopyOf(IReadOnlyDictionary<TrackRole, int> trackOf, int track, double position, StateMap note)
+    {
+        foreach (var copy in Doublings)
+            if (copy.Delay.IsLater && trackOf.TryGetValue(copy.Target, out var target) && target == track && copy.Span.IsWithin(position)
+                && note.GetStateValue(CompositionStateKinds.Doubled) == (int)copy.Source + 1)
+                return copy;
+        return null;
+    }
 
     /// <summary>The song's and its parts' expression, chosen before the notes, which play it (<see cref="Expression.Plan" />); none before it is chosen.</summary>
     public ExpressionPlan? Expression { get; init; }
@@ -98,7 +131,7 @@ internal enum Hold
     /// <summary>The drums' fill, from its first note to its line.</summary>
     Fill = 1,
 
-    /// <summary>Stop time, as it played, and a section's bar of ensemble hits.</summary>
+    /// <summary>Stop time, as it played, a section's bar of ensemble hits, and a drum solo's band hits, its section held as stop time is.</summary>
     Stop = 2,
 
     /// <summary>A drum solo, or the drums' turns of a solo they trade, as the drum solos played them.</summary>
@@ -582,8 +615,8 @@ internal static class SongStages
 
     /// <summary>
     ///     The bass in every phrase of a section it plays in whose riff sounds a driven guitar (<see cref="LineDoubling.UnderDrivenRiff" />),
-    ///     as the appearance sounds it: its form's program, a heavy section's guitars driven and a calm one's clean, which its
-    ///     notes keep, or else the instrument the riff plays there as planned.
+    ///     as the appearance sounds it where it starts: its form's program, a heavy section's guitars driven and a calm one's
+    ///     clean, which its track's state keeps, or else the instrument the riff plays there as planned (<see cref="SongDraft.ProgramAt" />).
     /// </summary>
     internal static SongDraft BassUnderDrivenRiff(SongDecisions song, SongDraft draft) =>
         draft with
@@ -593,16 +626,11 @@ internal static class SongStages
                 song.Playing,
                 song.Form.Map,
                 index => song.Tracks.Definitions.Any(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Riff }
-                                                          && InstrumentTraits.Has(song.Sections[index].Form.Programs.TryGetValue(x.Key, out var program) ? program : InstrumentsOf(draft)[x.Key][index].Program,
-                                                              InstrumentTrait.Driven)),
+                                                          && InstrumentTraits.Has(draft.ProgramAt(x.Key, index, song.Form.Map.Sections[index].Start).Program, InstrumentTrait.Driven)),
                 index => song.Sections[index].TwinLead,
                 (index, phrase) => song.Sections[index].PhraseSilent is var silent && phrase < silent.Length && silent[phrase].Contains(TrackRole.Bass)
             )
         };
-
-    /// <summary>The parts' instruments as planned before the notes.</summary>
-    private static ImmutableDictionary<int, ImmutableArray<SectionInstrument>> InstrumentsOf(SongDraft draft) =>
-        draft.Instruments ?? throw new InvalidOperationException("The notes are realized before the instruments are planned.");
 
     /// <summary>
     ///     The parts' instruments over the song, planned before the notes by every section's sound facet, a twin's as its
@@ -631,13 +659,24 @@ internal static class SongStages
         var trackOf = song.Playing.TrackOf();
         foreach (var echo in draft.Doublings.Where(x => LineDoubling.Echoes(x.Pair, x.Delay)))
         {
-            var (source, target, delay) = (tracks[trackOf[echo.Source]], trackOf[echo.Target], echo.Delay.In(echo.Span.Meter));
-            var notes = source.EventTimeline.ToArray();
-            StateMap? EchoedAt(double position) =>
-                Array.FindIndex(notes, x => Math.Abs(x.Position - position) < 1e-6) is var at and >= 0 ? StateMap.Aggregate([notes[at].Value, source.GetEffectiveStateMapAt(position)]) : null;
+            var (sourceTrack, target) = (trackOf[echo.Source], trackOf[echo.Target]);
+            var source = tracks[sourceTrack];
+            // the source's first note at a position, found among its notes in order
+            var notes = source.EventTimeline.ToImmutableArray();
+            StateMap? EchoedAt(double position)
+            {
+                var (low, high) = (0, notes.Length);
+                while (low < high)
+                    if (notes[(low + high) / 2].Position <= position - 1e-6)
+                        low = (low + high) / 2 + 1;
+                    else
+                        high = (low + high) / 2;
+                return low < notes.Length && Math.Abs(notes[low].Position - position) < 1e-6
+                    ? Realizer.StateAt(notes[low].Value, notes[low].Position, source, song.Tracks.Definitions[sourceTrack], draft.Timeline.CommonStateTimelineMap)
+                    : null;
+            }
             tracks[target] = tracks[target].WithEvents(tracks[target].EventTimeline.MapValues((position, note) =>
-                Span.Within(position, echo.Span.Start, echo.Span.End) && note.GetStateValue(CompositionStateKinds.Doubled) == (int)echo.Source + 1
-                && EchoedAt(position - delay) is { } echoed && Realizer.PlaysSwitch(echoed)
+                draft.LaterCopyOf(trackOf, target, position, note) == echo && EchoedAt(echo.Copies(position)) is { } echoed && Realizer.PlaysSwitch(echoed)
                     ? note.With(CompositionStateKinds.Instrument, new LayerValue<PartInstrument>(StateDepths.Note, echoed.GetStateValue(CompositionStateKinds.Instrument).Value))
                     : note));
         }
@@ -695,16 +734,10 @@ internal static class SongStages
     internal static SongDraft Instruments(SongDecisions song, SongDraft draft)
     {
         var trackOf = song.Playing.TrackOf();
-        var later = draft.Doublings.Where(x => x.InTimbre && x.Delay.IsLater).Select(x => (Track: trackOf[x.Target], x.Span, x.Source, Delay: x.Delay.In(x.Span.Meter))).ToArray();
-        double Copied(int track, TimelineItem<RealizedNote> note)
-        {
-            foreach (var copy in later)
-                if (copy.Track == track && copy.Span.IsWithin(note.Position) && note.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)copy.Source + 1)
-                    return note.Position - copy.Delay;
-            return note.Position;
-        }
+        double Copied(int track, TimelineItem<RealizedNote> note) =>
+            draft.LaterCopyOf(trackOf, track, note.Position, note.Value.State) is { } copy ? copy.Copies(note.Position) : note.Position;
 
-        return draft with { Notes = InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, InstrumentsOf(draft), Copied) };
+        return draft with { Notes = InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, draft.Planned, Copied) };
     }
 
     /// <summary>

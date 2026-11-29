@@ -107,24 +107,24 @@ internal static class BassLeadingLayers
     public const double Stepwiseness = 0.8;
 }
 
-/// <summary>How the bass's last note before a chord change leads into the next chord's root.</summary>
+/// <summary>How the bass's last note before a chord change leads into the next chord's first note.</summary>
 public enum ChordApproach
 {
     None = 0,
 
-    /// <summary>The scale note next to the root, from the side the line comes from.</summary>
+    /// <summary>The scale note next to the next note, from the side the line comes from.</summary>
     ScaleStep = 1,
 
-    /// <summary>A semitone below the root, in the scale or not.</summary>
+    /// <summary>A semitone below the next note, in the scale or not.</summary>
     HalfStepBelow = 2,
 
-    /// <summary>A semitone above the root.</summary>
+    /// <summary>A semitone above the next note.</summary>
     HalfStepAbove = 3,
 
     /// <summary>The next chord's fifth nearest its root, a dominant's way in.</summary>
     Fifth = 4,
 
-    /// <summary>The root itself, a little early.</summary>
+    /// <summary>The next note itself, a little early.</summary>
     Anticipation = 5
 }
 

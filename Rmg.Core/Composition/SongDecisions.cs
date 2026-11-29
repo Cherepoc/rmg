@@ -360,7 +360,7 @@ internal sealed record SongDecisions(
         // every section's drums, drawn before the sections are made, every drum of the song's groove in one of them at
         // least, from a stream of its own, where the song plays drums
         // a section's place in the form, its drums drawn by it
-        SectionPlan PlanOf(int id) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], id == sectionIds[0], structure.Roles[id], sectionMeters[id]);
+        SectionPlan PlanOf(int id) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], structure.Roles[id], sectionMeters[id]);
         var sectionDrums = sectionIds.Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
         if (!absent.Contains(TrackRole.Drum))
             sectionDrums = DrumCoverage.Cover(
