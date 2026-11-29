@@ -14,7 +14,7 @@
 #   RMG_TEST_TIMEOUT=90m ./test.sh                                # a longer limit than 40 minutes a run
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
 #
-# Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build to build the tests, capped too).
+# Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build [args] to build the tests, capped too, then run them as without it: the whole suite where no filter follows).
 set -eu
 cd "$(dirname "$(realpath "$0")")"
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55

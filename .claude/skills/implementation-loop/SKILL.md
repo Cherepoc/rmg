@@ -36,7 +36,7 @@ step's plan, with the reason, and report the steps as done.
    notes in `HoldsTest`, what the measurements do and do not show. Fix, edit or undo, and
    measure again.
 6. **Suite.** Once the review's fixes are in, never beside the review, which finds something in most steps:
-   `./test.sh`, and the page tests when the page (`Rmg.WebApi/Client/`) changed.
+   `./test.sh`, and `./test.sh --page` (about 40 s, after a build) when the page (`Rmg.WebApi/Client/`) changed.
 7. **Commit.** On master. Do not push or deploy. In `ROADMAP.md`, remove what the step implemented,
    add what it deferred, and keep its sections intact (`grep -c "^## " ROADMAP.md` before and after).
    `./commit-measured.sh "message" files...` (`--staged "message"` for a hunk of a file two steps share), `ROADMAP.md`
@@ -69,9 +69,8 @@ every step with its commit, its measurements, and whatever was postponed or left
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
-- Page tests: `./test.sh --page`, about 40 s, after a build of the solution.
 - A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs; for a change that redraws
-  many songs, or now and then.
+  many songs, now and then, and before the commit at the offsets where the step's failures were found.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,
