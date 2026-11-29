@@ -452,12 +452,10 @@ internal sealed class SongFormGenerator
             if (rolls)
                 builds.Add((rollFrom, gap));
             if (rolls)
-                for (var barStart = gap - FormLayers.BuildRollBars * bar; barStart < gap - 1e-9; barStart += bar)
-                for (var (hit, step) = (0, FormLayers.BuildRollStep(barStart, gap, bar)); hit < (int)Math.Round(bar / step); hit++)
+                foreach (var (barStart, barEnd, step) in FormLayers.RollBars(map, gap))
+                for (var hit = 0; barStart + hit * step < barEnd - 1e-9; hit++)
                 {
                     var position = barStart + hit * step;
-                    if (position < rollFrom - 1e-9)
-                        continue;
                     var share = (position - rollFrom) / (gap - rollFrom);
                     edits.Hit(snare, position, FormLayers.BuildRollFrom + (FormLayers.BuildRollTo - FormLayers.BuildRollFrom) * share, 0, line.Ending.SectionId, HitKind.Build);
                 }

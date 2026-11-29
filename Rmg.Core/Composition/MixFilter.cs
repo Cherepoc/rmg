@@ -73,7 +73,7 @@ internal static class MixFilter
             var dipsHere = dipStream.TestProbability(Tilt.Of(DipOdds, song.Energies[i + 1] - song.Energies[i]).Chance(Chance(DipChance, "dips"), 1));
             var bars = 1 + dipStream.GenerateInt(0, 2);
             var depth = 0.5 + 0.5 * dipStream.GenerateDouble();
-            if (!dipsHere || song.Form.Drops.Contains(next.Start))
+            if (!dipsHere || song.DropsInto(i))
                 continue;
             dips.Add(next.Start);
             // the last bar as long as it is, a short one's, and a whole bar before it for a dip of two

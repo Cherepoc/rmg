@@ -161,7 +161,7 @@ public sealed class TremoloTest
         var state = Rmg.Core.Events.StateMap.FromStates([CompositionStateKinds.Articulation.CreateState(new Rmg.Core.Events.LayerValue<ArticulationChoice>(Rmg.Core.Events.StateDepths.Note,
             new(PartArticulation.Holds, Articulations.TremoloSteps[^1], from, 0)))]);
         var picked = Articulations.Tremolo(Rmg.Core.Events.EventTimeline.Create(4, [new Rmg.Core.Events.TimelineItem<RealizedNote>(0, new RealizedNote([40], 0.8, 4, state))]), 29,
-            _ => 4, _ => beatsPerSecond, 0.01, position => (int)Math.Floor(position + 1e-9), _ => 4).ToArray();
+            _ => 4, _ => beatsPerSecond, 0.01, position => (int)Math.Floor(position + 1e-9), _ => []).ToArray();
         foreach (var (a, b) in picked.Zip(picked.Skip(1)))
             await Assert.That(b.Position - a.Position).IsEqualTo(steps[(int)Math.Floor(a.Position + 1e-9)]).Within(1e-9).Because($"at {a.Position}");
     }

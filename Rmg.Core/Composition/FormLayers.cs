@@ -160,12 +160,19 @@ internal static class FormLayers
     }
 
     /// <summary>
-    ///     The step a build strikes at in its bar, in beats: an 8th in its first bar, <see cref="BuildRollBars" /> before the bar
-    ///     before its drop, and twice as fast each bar after, its 32nds in its last (<see cref="BuildOf" />).
+    ///     The bars a build ending at a place is played over, back from where it ends in the bar it ends in, within its
+    ///     section, an intro's where it builds in one (<see cref="BuildOf" />), and the step each strikes at, in beats: an 8th
+    ///     in the bar <see cref="BuildRollBars" /> before where it ends, and twice as fast each bar after, its 32nds in its
+    ///     last, so that the snare's roll and the band's stutter walk one grid.
     /// </summary>
     /// <param name="to">Where the build ends, the bar before the drop.</param>
-    internal static double BuildRollStep(double position, double to, double bar) =>
-        BuildRollStart / Math.Pow(2, Math.Clamp(Math.Floor((position - (to - BuildRollBars * bar)) / bar + 1e-9), 0, BuildRollBars - 1));
+    internal static ImmutableArray<(double Start, double End, double Step)> RollBars(SongMap map, double to)
+    {
+        var bar = map.BarBefore(to);
+        var from = map.Sections.Where(x => x.Start < to - 1e-9).Select(x => x.Start).DefaultIfEmpty(0).Max();
+        return [..Enumerable.Range(1, BuildRollBars).Reverse().Select(k => (Start: to - k * bar, End: to - (k - 1) * bar, Step: BuildRollStart / Math.Pow(2, BuildRollBars - k)))
+            .Where(x => x.Start > from - 1e-9)];
+    }
 
     /// <summary>The drums a build's roll is played on, the first the song has.</summary>
     public static ImmutableArray<PercussionInstrumentDefinition> BuildRollDrums { get; } = [DrumDefinitions.ElectricSnare, DrumDefinitions.AcousticSnare, DrumDefinitions.Clap];

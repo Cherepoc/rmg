@@ -56,6 +56,10 @@ internal sealed record SongDecisions(
     public bool LiftsInto(int index) =>
         index + 1 < Energies.Count && LiftCues.Lifts(LiftCues.Lift(Energies[index], Energies[index + 1], SectionOf(Form.Map.Sections[index].SectionId).Rhythm.Coupling));
 
+    /// <summary>Whether the appearance after one at a place drops, the band falling silent or filtered into it (<see cref="SongAssembly.Drops" />).</summary>
+    public bool DropsInto(int index) =>
+        index + 1 < Form.Map.Sections.Length && Form.Drops.Any(x => Math.Abs(x - Form.Map.Sections[index + 1].Start) < 1e-9);
+
     /// <summary>
     ///     Where the song plays in stop time, its phrases' start, end and bar, as drawn, decided once for the stages before
     ///     stop time that keep to it (<see cref="Composition.StopTime" />); those after keep to what it played (<see cref="SongDraft.Stopped" />).

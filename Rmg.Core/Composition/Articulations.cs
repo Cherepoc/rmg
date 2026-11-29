@@ -98,7 +98,7 @@ internal static partial class Articulations
     internal static bool Stutters(int program) => InstrumentTraits.Has(program, InstrumentTrait.Strums) || InstrumentTraits.Has(program, InstrumentTrait.Filters);
 
     /// <summary>
-    ///     The step a build into a drop strikes at, the roll's of its bar (<see cref="FormLayers.BuildRollStep" />), or where a hand
+    ///     The step a build into a drop strikes at, the roll's of its bar (<see cref="FormLayers.RollBars" />), or where a hand
     ///     plays it and that is too quick for it, twice as slow until it is not, up to an 8th, on the roll's grid still.
     /// </summary>
     internal static double BuildStep(double step, double beatsPerSecond, bool byHand)
@@ -346,7 +346,7 @@ internal static partial class Articulations
                 result[track] = Tremolo(timeline, line.InstrumentCode, position => holds.At(PicksOutOf, position, track) ? null : song.Form.Map.PlayingAt(position)?.Span.End,
                     position => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position)), stroke,
                     position => song.Form.Map.PlaceOf(position) is var place ? (int)Math.Floor(place.Beat / (place.Meter.BarDuration / 4) + 1e-9) : 0,
-                    position => song.Form.Map.PlayingAt(position)?.Span.Meter.BarDuration ?? song.Form.Map.MeterAt(position).BarDuration);
+                    to => FormLayers.RollBars(song.Form.Map, to));
 
         // and a part's rolled chords rolled in 8ths, as a banjo's fingers roll through a held chord, each held to the next through
         // the part's rests, so that the roll runs on, the next chord taking it over at its first 8th
@@ -493,9 +493,9 @@ internal static partial class Articulations
     /// </summary>
     /// <param name="until">Where the appearance a note starts in ends; none in an intro of its own, or where it keeps out.</param>
     /// <param name="quarterOf">Which quarter of its bar a position falls in, from 0, by which a build picks the faster.</param>
-    /// <param name="barAt">How long the bar of the section a position falls in is, by which a build into a drop picks on the roll's grid.</param>
+    /// <param name="buildBars">The bars of a build ending at a place and the step each strikes at, the roll's grid a build into a drop picks on (<see cref="FormLayers.RollBars" />).</param>
     internal static EventTimeline<RealizedNote> Tremolo(EventTimeline<RealizedNote> timeline, int own, Func<double, double?> until, Func<double, double> beatsPerSecond, double stroke,
-        Func<double, int> quarterOf, Func<double, double> barAt) =>
+        Func<double, int> quarterOf, Func<double, ImmutableArray<(double Start, double End, double Step)>> buildBars) =>
         EventTimeline.Create(timeline.Duration, timeline.SelectMany((struck, i) =>
         {
             // picked until the part's next note at the latest, which the hand moves to
@@ -522,8 +522,11 @@ internal static partial class Articulations
             {
                 var byHand = ByHand(program);
                 var first = TremoloSteps.IndexOf(TremoloSteps.First(x => x <= from + 1e-9));
+                var bars = to > 0 ? buildBars(to) : [];
+                // the build's bar a position falls in, its first before it
+                (double Start, double End, double Step) BarOf(double at) => bars.LastOrDefault(x => x.Start <= at + 1e-9, bars[0]);
                 double StepAt(double at) => to > 0
-                    ? BuildStep(FormLayers.BuildRollStep(at, to, barAt(at)), beatsPerSecond(at), byHand)
+                    ? BuildStep(BarOf(at).Step, beatsPerSecond(at), byHand)
                     : TremoloSteps.Where(x => x >= Math.Max(finest, TremoloSteps[Math.Min(first + quarterOf(at), TremoloSteps.Length - 1)]) - 1e-9)
                         .LastOrDefault(x => !byHand || beatsPerSecond(at) / x <= FastStrokes + 1e-9, TremoloSteps[0]);
                 var stop = Math.Min(Math.Min(note.Position + note.Value.Duration, end), to > 0 ? to : double.MaxValue);
@@ -536,9 +539,7 @@ internal static partial class Articulations
                     if (to <= 0)
                         return at + StepAt(at);
                     var after = Math.Max(at + 1e-6, byHand ? at + beatsPerSecond(at) / FastStrokes - 1e-9 : at);
-                    var (step, bar) = (StepAt(after), barAt(after));
-                    var origin = to - FormLayers.BuildRollBars * bar;
-                    var line = origin + (Math.Floor((after - origin) / bar + 1e-9) + 1) * bar;
+                    var (step, (origin, line, _)) = (StepAt(after), BarOf(after));
                     return Math.Min(origin + Math.Ceiling((after - origin) / step - 1e-9) * step, line);
                 }
                 for (var at = note.Position; at < stop - 1e-9; at = Next(at))

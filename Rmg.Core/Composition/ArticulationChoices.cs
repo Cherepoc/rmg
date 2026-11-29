@@ -11,7 +11,7 @@ namespace Rmg.Core.Composition;
 ///     builds into a louder appearance, picking faster each quarter of its bar, the step it starts at, the one it picked at
 ///     before or an 8th, 0 where it builds none; and where it builds into a drop, the bar before the drop, its build struck on
 ///     the snare roll's grid up to it rather than faster each quarter, 0 elsewhere (<see cref="Articulations.Tremolo" />,
-///     <see cref="FormLayers.BuildRollStep" />).
+///     <see cref="FormLayers.RollBars" />).
 /// </summary>
 public readonly record struct ArticulationChoice(PartArticulation Articulates, double TremoloStep, double BuildFrom, double BuildTo);
 
@@ -70,9 +70,10 @@ internal static partial class Articulations
         ImmutableArray<double> steps = fast ? [..TremoloSteps.Skip(MeasuredSteps - 1)] : [..TremoloSteps.Take(MeasuredSteps)];
         // and whether a picked line is carried through its rests, from a sequence of its own
         var through = song.Stream(SongStream.TremoloThrough).TestProbability(TremoloThroughChance.At(song.Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, "tremoloThrough")));
-        // the bars a build into a drop is played over, the snare roll's (FormLayers.BuildOf), where the appearance after it drops
+        // the bars a build into a drop is played over, the snare roll's (FormLayers.BuildOf), where the appearance after it drops,
+        // whether the snare rolls there or not, as a djent band's guitars build into a drop with no roll under them
         (double From, double To)? DropBuild(int index) =>
-            index + 1 < song.Form.Map.Sections.Length && song.Form.Drops.Any(x => Math.Abs(x - song.Form.Map.Sections[index + 1].Start) < 1e-9)
+            song.DropsInto(index)
                 ? FormLayers.BuildOf(song.Form.Map, song.Form.Map.Sections[index + 1].Start, song.Form.Map.Sections[index].Meter.BarDuration)
                 : null;
         double BeatsPerSecond(double position) => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
@@ -99,10 +100,8 @@ internal static partial class Articulations
             if (!PlaysBuild(track, index, BuildStart(index)))
                 return false;
             var byHand = ByHand(Playing(track, index, BuildStart(index)).Program);
-            var bar = song.Form.Map.Sections[index].Meter.BarDuration;
-            if (DropBuild(index) is var (from, to))
-                return Enumerable.Range(0, (int)Math.Round((to - from) / bar)).Select(k => from + k * bar)
-                    .Select(at => BuildStep(FormLayers.BuildRollStep(at, to, bar), BeatsPerSecond(at), byHand)).Distinct().Count() >= BuildSteps + 1;
+            if (DropBuild(index) is var (_, to))
+                return FormLayers.RollBars(song.Form.Map, to).Select(x => BuildStep(x.Step, BeatsPerSecond(x.Start), byHand)).Distinct().Count() >= BuildSteps + 1;
             return StepsUp(picks > 0 ? picks : TremoloSteps[0], steps[^1], BeatsPerSecond(song.Form.Map.Sections[index].LastBar), byHand) >= BuildSteps;
         }
         // and whether a part builds into a louder appearance, its last bar before it picked faster and faster, or into a drop its
