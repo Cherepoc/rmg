@@ -9,7 +9,8 @@
 #   ./test.sh --parts                                             # the suite a namespace at a time, in a smaller cap
 #   ./test.sh --treenode-filter "/*/*/SoloTest/*" --output detailed   # one class, its reports included
 #   RMG_TEST_MEMORY=3G ./test.sh --parts                          # a smaller cap, which the whole suite outgrew
-#   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs
+#   RMG_CORPUS_OFFSET=1000000 ./test.sh                           # other songs; without it, the whole suite on the day's
+#   RMG_CORPUS_OFFSET=0 ./test.sh                                 # the songs every calibration was measured on
 #   RMG_TEST_PARALLEL=3 ./test.sh                                 # three tests at a time, its peak further under the cap
 #   RMG_TEST_TIMEOUT=90m ./test.sh                                # a longer limit than 40 minutes a run
 #   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
@@ -29,6 +30,15 @@ if [ "${1:-}" = --build ]; then
     dotnet build Rmg.Tests -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers
   # no compiler or MSBuild node left idle beside the suite: on 3 November 2026 theirs, some 1.2 GB, ran the machine out
   dotnet build-server shutdown >/dev/null 2>&1 || true
+fi
+# the whole suite on the day's songs where no offset is given, days since 1970 times a million, so that the rules meet
+# songs they were never tuned on each day and a failure is found the day it is made (review #236; every review's run at
+# offset 0 passed while the other offsets failed 98 times, 27 November 2026); a class or a test filtered stays at the
+# songs every calibration and report was measured on, 0, so that its numbers compare from one day to the next. A
+# failure at the day's offset is rerun with RMG_CORPUS_OFFSET set to it, and checked against the committed code there.
+if [ -z "${RMG_CORPUS_OFFSET:-}" ] && [ "${1:-}" != --page ] && ! printf '%s\n' "$@" | grep -q -e '^--treenode-filter' -e '^--filter'; then
+  export RMG_CORPUS_OFFSET=$(( $(date -u +%s) / 86400 * 1000000 ))
+  echo "the day's songs: RMG_CORPUS_OFFSET=$RMG_CORPUS_OFFSET"
 fi
 run() { exec systemd-run --user --scope --quiet -p MemoryMax=$memory -p MemorySwapMax=0 -p AllowedCPUs=$cpus -- timeout --verbose "$limit" "$@"; }
 # the page's tests, the server and the browser among them, peak at some 1.6 GB, as many at a time as they set (Parallelism)

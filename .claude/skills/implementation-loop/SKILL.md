@@ -69,8 +69,10 @@ every step with its commit, its measurements, and whatever was postponed or left
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
-- A second corpus: `RMG_CORPUS_OFFSET=1000000` before the tests runs them on other songs; for a change that redraws
-  many songs, now and then, and before the commit at the offsets where the step's failures were found.
+- The day's songs: `./test.sh` alone runs the suite at the day's offset, which it prints, and a filtered run at 0, the
+  songs the calibrations were measured on. A failure at the day's offset is rerun with `RMG_CORPUS_OFFSET` set to it and
+  checked against the committed code over the same songs (a worktree) before the step is blamed; `RMG_CORPUS_OFFSET=0
+  ./test.sh` for the suite on the corpus's own, and other offsets before the commit where the step's failures were found.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,

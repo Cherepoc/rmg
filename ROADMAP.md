@@ -15,7 +15,8 @@ is removed once it is built, its leftovers kept under *Open work*.
    strummed, three tests reading what their rule is not about (a solo over no melody, a riff's dive, an intro of
    entries) and three samples widened or given their rare case, at 5600000000 twelve (7 November, *Older rule
    failures*), at 6700000000 eleven (17 November), at 7800000000 six (24 November); the suite at another offset now and
-   then.
+   then. Since 30 November 2026 the whole suite runs on the day's songs (`test.sh`, review #236), a filtered run and the
+   commit's measure at 0.
 2. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
    built by the rules of the full review's skill (a song without that changes the device alone, a difference measured
    before it is asked). The review of 16 October's queue (`rmg-reviews/2026-10-16/plan`, the package `listening`):
@@ -1015,12 +1016,6 @@ a solo's tune across a key change.
   the chords' next shape until the change is held, an inner line's step); a stage writing them before "Rootless
   voicings", the Realizer then realizing each track once (0 of 256 songs changed, checked by the fingerprint); the
   earlier readers calling it (songs counted and traced to the three readers); #154 decided with it.
-- **The suite on the day's songs** (#236, *The rules on the other corpora*): the rules are tuned at offset 0, where every
-  review's run passed while the other offsets failed 98 times, found days after their commits. `test.sh` sets
-  `RMG_CORPUS_OFFSET` to the day's offset where none is given (days since 1970 times 1000000) and prints it;
-  `commit-measured.sh` and `ListeningQuestionsTest.Write` pin offset 0, `Write` failing at any other; the loop's tools
-  line says a failure at the day's offset is checked against the committed code over the same songs before a step is
-  blamed. Measured by the failures each day's first run meets, traced, against those the next review finds.
 - **A section's course** (#75, with #268 and #288; an experiment first): a section's energy is one number and its leaned
   draws are made once, so a long section plays one setting from its first bar to its last (Techno's sections 32 bars in
   70%). A course drawn once per section from a stream of its own, a step of energy a phrase, flat, rising, falling or

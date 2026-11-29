@@ -12,6 +12,8 @@ set -eu
 root="$(dirname "$(realpath "$0")")"
 cd "$root"
 export PATH=$HOME/.dotnet:$PATH
+# the listening questions written over the corpus's own songs, whatever offset the shell has set (ListeningQuestionsTest.Write)
+export RMG_CORPUS_OFFSET=0
 # or, --staged first, what is staged as it is, a hunk of a file another commit takes the rest of (git add -p)
 staged=false
 if [ "$1" = --staged ]; then staged=true; shift; fi

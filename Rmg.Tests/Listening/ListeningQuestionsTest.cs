@@ -301,6 +301,9 @@ public sealed class ListeningQuestionsTest
     [Explicit]
     public async Task Write()
     {
+        // the questions' songs are the corpus's own, which the page asks for by seed, never another offset's
+        if (TestCorpus.Offset != 0)
+            throw new InvalidOperationException($"Write writes the questions over the corpus's own songs, at RMG_CORPUS_OFFSET 0, not {TestCorpus.Offset}.");
         var written = new List<object>();
         foreach (var question in Round)
         {
