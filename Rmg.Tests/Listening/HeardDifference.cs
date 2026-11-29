@@ -189,7 +189,7 @@ internal sealed class HeardDifference
                     track.IsPercussionInstrument ? "Drums" : NameOf(track.Role, false, track.PitchInstrumentCode),
                     grid,
                     // in time, as MIDI plays them, each note having written its own to its end: the bends and controllers in
-                    // the order of their times, the expression a position's latest written at or before it times the fade, as Midi merges them
+                    // the order of their times, the expression as Midi merges it with the fade
                     [..track.PitchBends.Select(x => (song.SecondsAt(x.Position), (x.Value - 8192) / 8191.0 * ExpressionRender.BendRange)).OrderBy(x => x.Item1)],
                     [..Faded(song, track).Select(x => (song.SecondsAt(x.Position), x.Value))],
                     Controllers(song, track)
@@ -199,20 +199,8 @@ internal sealed class HeardDifference
             _notes = [..notes.OrderBy(x => x.Item3)];
         }
 
-        /// <summary>
-        ///     The song's fade times the track's expression, wherever either changes, as Midi writes them to the channel's
-        ///     expression (Midi.Expression): the expression a position's latest written at or before it, the fade past the
-        ///     song's end its last, the fade alone where the track has no expression.
-        /// </summary>
-        private static IEnumerable<(double Position, double Value)> Faded(RenderedSong song, RenderedTrack track)
-        {
-            var fade = song.FadeTimeline;
-            double FadeAt(double position) => fade.Count == 0 || fade[0].Position > position + 1e-9 ? 1
-                : position >= fade.Duration - 1e-9 ? fade[^1].Value
-                : fade.GetEffectiveValueAt(position);
-            var own = Track.AsWritten([..track.Expression]);
-            return own.Select(x => x.Seconds).Concat(fade.Select(x => x.Position)).Distinct().Order().Select(x => (x, FadeAt(x) * Track.ValueAt(own, x, 1)));
-        }
+        /// <summary>The song's fade times the track's expression, wherever either changes, as Midi writes them to the channel's expression.</summary>
+        private static IEnumerable<(double Position, double Value)> Faded(RenderedSong song, RenderedTrack track) => Rmg.Core.Midi.Expression(song.FadeTimeline, track.Expression);
 
         /// <summary>The notes starting from one second to another, in order, each its key, its part's name, its loudness and its second.</summary>
         public List<(string Key, string Part, double Loudness, double Seconds)> NotesBetween(double from, double to) =>
@@ -263,22 +251,6 @@ internal sealed class HeardDifference
             var found = Array.BinarySearch(Changes, from);
             for (var i = found >= 0 ? found + 1 : ~found; i < Changes.Length && Changes[i] < to; i++)
                 yield return Changes[i];
-        }
-
-        /// <summary>Values in the order they were written as a timeline: at each second, the latest written of those at or before it.</summary>
-        public static (double Seconds, double Value)[] AsWritten((double Seconds, double Value)[] written)
-        {
-            var (latest, next) = (-1, 0);
-            var byTime = Enumerable.Range(0, written.Length).OrderBy(i => written[i].Seconds).ToArray();
-            var result = new List<(double Seconds, double Value)>();
-            foreach (var at in byTime.Select(i => written[i].Seconds).Distinct())
-            {
-                for (; next < byTime.Length && written[byTime[next]].Seconds <= at; next++)
-                    latest = Math.Max(latest, byTime[next]);
-                result.Add((at, written[latest].Value));
-            }
-
-            return [..result];
         }
 
         /// <summary>The last value set at or before a second, the one given before any is.</summary>

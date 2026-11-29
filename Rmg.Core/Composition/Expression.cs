@@ -850,7 +850,9 @@ internal static class Expression
             return new PartExpression(vibrates, swells, bendsHere, tremolo, sweeps, echoes, pumps, delay, once, reverb, choruses, chorus, strength, slides, slideRate, glides,
                 filterDepth, wobbleCycle, filter, gate, toned, toneDepth, detuned, detune, pinchSeed, sections);
         });
-        return new ExpressionPlan(new SongExpression(songTone, tape, wow, toneSeed, tapeSeed, songDives, songPinches), parts);
+        var songExpression = new SongExpression(songTone, tape, wow, toneSeed, tapeSeed, songDives, songPinches);
+        StateTrace.RecordSong(TracePoints.SongExpression, $"tone {songTone}, tape {tape}, dives {songDives}, pinches {songPinches}", songExpression);
+        return new ExpressionPlan(songExpression, parts);
     }
 
     /// <summary>

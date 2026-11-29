@@ -6,6 +6,9 @@ internal static class TracePoints
     /// <summary>The effects a song plays at all (a <see cref="SongEffects" />).</summary>
     public const string SongEffects = "Song effects";
 
+    /// <summary>The song's expression as drawn, whether it plays its parts' tones, a tape, dives and pinches (a <see cref="Composition.SongExpression" />).</summary>
+    public const string SongExpression = "Song expression";
+
     /// <summary>A section's energy, with its pull (<see cref="SectionEnergyTrace" />).</summary>
     public const string SectionEnergy = "Section energy";
 
@@ -60,7 +63,7 @@ internal static class TracePoints
     /// <summary>Where the drums take the kick out, from a span's start to its line (an <c>ImmutableArray</c> of <c>(double From, double To)</c>).</summary>
     public const string KickOuts = "Kick-outs";
 
-    /// <summary>Where the time drums roll, from a roll's start to the beat it rolls into, at its rate a beat (an <c>ImmutableArray</c> of <c>(double From, double To, int Rate)</c>).</summary>
+    /// <summary>Where the time drums roll, the rolls the hat strikes a note in to roll from, from a roll's start to the beat it rolls into, at its rate a beat (an <c>ImmutableArray</c> of <c>(double From, double To, int Rate)</c>).</summary>
     public const string HatRolls = "Hat rolls";
 
     /// <summary>A line part's notes leaning on a tension, landing on one, and in all, as it is placed (a tuple of three <c>int</c>s).</summary>
@@ -211,6 +214,9 @@ internal static class TracePoints
     /// <summary>A drum solo: the appearance's place, its plan and who plays under it (a <see cref="Composition.DrumSolo" /> record).</summary>
     public const string DrumSolo = "Drum solo";
 
+    /// <summary>What a drum solo's feet keep time with, where they keep it, as it plays, the groove's kick in a meter the others' patterns do not fit (an <c>(int Index, SoloFeet Feet)</c>, by the appearance's place).</summary>
+    public const string DrumSoloFeet = "Drum solo feet";
+
     /// <summary>
     ///     A solo's run or lick: its start, its shape and the sizes of its cells in turn (a tuple of a <c>double</c>, a
     ///     <see cref="Composition.SoloShape" /> and an array of <c>int</c>s).
@@ -256,6 +262,9 @@ internal static class TracePoints
     ///     <see cref="Composition.SoloPlan" />).
     /// </summary>
     public const string Solo = "Solo";
+
+    /// <summary>A pitched solo a second part joins as its twin, a third apart (an <c>(int Index, TrackRole Second)</c>, by the appearance's place; <see cref="Composition.Solos.WithTwin" />).</summary>
+    public const string SoloTwin = "Solo twin";
 
     /// <summary>How a section's chords are broken (an <see cref="Composition.ArpeggioPattern" />).</summary>
     public const string Arpeggio = "Arpeggio";
@@ -445,7 +454,7 @@ internal static class TracePoints
     /// <summary>Where a fill keeps its feet under its run, from its start to its line, and what they keep (a <c>(double, double, FillFeet)</c>; <see cref="FillLayers.Feet" />).</summary>
     public const string FillFeet = "Fill feet";
 
-    /// <summary>A drum's hit in place of the groove's, by its kind (a <c>HitKind</c>): a fill's, a landing's, a drum solo's or a build's.</summary>
+    /// <summary>A drum's hit in place of the groove's, by its kind (a <c>HitKind</c>): a fill's, a landing's, a drum solo's or a build's; only the hits played, not one another took the place of or a track left empty gave up.</summary>
     public const string Fill = "Fill";
 
     /// <summary>A section's appearance's drum edits, its place and how many (a <c>(int, int)</c>; <see cref="Composition.Mutations" />).</summary>

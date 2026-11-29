@@ -9,19 +9,6 @@ namespace Rmg.Tests.Grooves;
 public sealed class HatRollTest
 {
     /// <summary>
-    ///     The rolls a song plays, of those it traces (<see cref="TracePoints.HatRolls" />), each from its first beat to where it
-    ///     runs into and its strokes a beat: those whose notes the hi-hat plays, struck evenly between its ends, not a roll the
-    ///     trace keeps where the hat struck no note to roll from.
-    /// </summary>
-    internal static ImmutableArray<(double From, double To, int Rate)> Played(CorpusSong song)
-    {
-        var traced = song.Trace.SingleOrDefault(x => x.Point == TracePoints.HatRolls)?.Value is ImmutableArray<(double, double, int)> rolls ? rolls : [];
-        var hat = song.Song.Notes!.GetValueOrDefault(DrumGroups.GetTrackNumber(DrumDefinitions.HiHat));
-        return [..traced.Where(r => hat?.Any(x => Math.Abs(x.Value.State.GetStateValue(CompositionStateKinds.EvenFrom) - r.Item1) < 1e-9
-                                                    && Math.Abs(x.Value.State.GetStateValue(CompositionStateKinds.EvenTo) - r.Item2) < 1e-9) == true)];
-    }
-
-    /// <summary>
     ///     The rolls the stage adds, the same songs made with it and without, so that a hat's own tuplets are not counted:
     ///     Trap's, louder as they go, far more than the songs' own.
     /// </summary>
@@ -170,7 +157,7 @@ public sealed class HatRollTest
             .Concat(TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, sixEight)));
         foreach (var song in songs)
         // a song with no drum keeping time rolling none
-        foreach (var (_, to, _) in Played(song))
+        foreach (var (_, to, _) in song.Trace.Where(x => x.Point == TracePoints.HatRolls).SelectMany(x => (ImmutableArray<(double, double, int)>)x.Value!))
         {
             rolls++;
             var place = song.Map.PlaceOf(to);

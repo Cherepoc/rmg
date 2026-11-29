@@ -23,6 +23,8 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
 
     private readonly Dictionary<int, List<(double From, double To)>> _cleared = [];
     private readonly Dictionary<int, List<TimelineItem<StateMap>>> _hits = [];
+    // the trace's entries of the hits still played, each at its hit's place, withdrawn as the hit is given up (Give)
+    private readonly Dictionary<int, List<(double Position, StateTraceEntry Entry)>> _traced = [];
     private readonly Dictionary<int, List<double>> _cuts = [];
     private readonly Dictionary<int, List<(double From, double To)>> _silences = [];
     // every track's rests, as the band stops (Rest)
@@ -42,6 +44,17 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         Clear(track, from, to);
         // the hits there by the rule the song's notes are cleared by
         _hits.GetValueOrDefault(track)?.RemoveAll(x => x.IsWithin(from, to));
+        Give(track, x => x >= from - TimelineItem.Tolerance && x < to - TimelineItem.Tolerance);
+    }
+
+    /// <summary>Withdraws from the trace the hits of a track given up where they are, as another plays in their place or the track is left empty there.</summary>
+    private void Give(int track, Func<double, bool> at)
+    {
+        if (!_traced.TryGetValue(track, out var traced))
+            return;
+        foreach (var (_, entry) in traced.Where(x => at(x.Position)))
+            StateTrace.Withdraw(entry);
+        traced.RemoveAll(x => at(x.Position));
     }
 
     /// <summary>Whether a track strikes at a position once the edits are made: a hit of its own there, or the song's not cleared.</summary>
@@ -114,13 +127,19 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         // the bar of the pattern and the beat in it counted from the section's start, or from the song's where there is no map
         var place = map?.PlaceOf(position) ?? new Place((int)Math.Floor(position / meter.BarDuration), 0, 0, meter, 0);
         var (patternBar, beat) = map is null ? (place.Bar.Mod(meter.PatternBarCount), position - place.Bar * meter.BarDuration) : (place.PatternBar, place.Beat);
-        StateTrace.Record(TracePoints.Fill, track, sectionId, patternBar, stateMap, beat, $"{kind}", kind);
-
         Clear(track, position, position + Epsilon);
         if (!_hits.TryGetValue(track, out var hits))
             _hits[track] = hits = [];
         hits.RemoveAll(x => Math.Abs(x.Position - position) < TimelineItem.Tolerance);
+        Give(track, x => Math.Abs(x - position) < TimelineItem.Tolerance);
         hits.Add(stateMap.ToTimelineItem(position));
+        // the hits played, a hit given up withdrawn from the trace
+        if (StateTrace.Recorded(TracePoints.Fill, track, sectionId, patternBar, stateMap, beat, $"{kind}", kind) is { } entry)
+        {
+            if (!_traced.TryGetValue(track, out var traced))
+                _traced[track] = traced = [];
+            traced.Add((position, entry));
+        }
     }
 
     /// <summary>
@@ -133,6 +152,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         if (!_hits.TryGetValue(track, out var hits))
             _hits[track] = hits = [];
         hits.RemoveAll(x => Math.Abs(x.Position - note.Position) < TimelineItem.Tolerance);
+        Give(track, x => Math.Abs(x - note.Position) < TimelineItem.Tolerance);
         hits.Add(note.Value.With(StateKinds.Velocity, velocity).ToTimelineItem(note.Position));
     }
 

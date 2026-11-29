@@ -89,8 +89,11 @@ public static class Midi
         return [ChannelMidiEventHeader(channel, 0x0E), (byte)(value & 0x7F), (byte)(value >> 7 & 0x7F)];
     }
 
-    /// <summary>The fade times the part's expression, wherever either changes; the fade alone where the part has none.</summary>
-    private static IEnumerable<(double Position, double Value)> Expression(StateTimeline<double> fade, ImmutableArray<(double Position, double Value)> expression)
+    /// <summary>
+    ///     The fade times the part's expression, wherever either changes, as the channel's expression is written; the fade
+    ///     alone where the part has none. The listening measures read it too, so that they hear what is written.
+    /// </summary>
+    internal static IEnumerable<(double Position, double Value)> Expression(StateTimeline<double> fade, ImmutableArray<(double Position, double Value)> expression)
     {
         if (expression.IsEmpty)
             return fade.Select(x => (x.Position, x.Value));

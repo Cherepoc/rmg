@@ -471,6 +471,8 @@ internal static class DrumSolos
             StateTrace.RecordSection(TracePoints.DrumSolo, FillGenerator.DrumsTrace, whole.SectionId,
                 $"{played.Length} segments, {soloists.Count} soloists {mode}{(feetTracks.Count > 0 ? ", the feet keeping time" : "")}",
                 new DrumSolo(index, played, feetTracks.Count > 0, [..soloists.Select(x => Array.IndexOf(band, x))], mode, [..keepers.Select(x => Array.IndexOf(band, x))], [..band.Select(x => x.Tracks.Order().ToArray())], answered, build, playedStickings));
+            if (feetTracks.Count > 0)
+                StateTrace.RecordSection(TracePoints.DrumSoloFeet, FillGenerator.DrumsTrace, whole.SectionId, $"{feetPattern}", (index, feetPattern));
 
             song = LaidOut(song, context);
             var edits = new TimelineEdits(context, meter, map);

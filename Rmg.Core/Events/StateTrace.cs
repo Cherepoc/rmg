@@ -147,9 +147,40 @@ public sealed class StateTrace : IDisposable
         double position = 0,
         string? phrase = null,
         object? value = null
+    ) => Recorded(point, track, section, bar, stateMap, position, phrase, value);
+
+    /// <summary>Records a point as <see cref="Record" />, the entry returned, none where no trace records, so that it can be withdrawn (<see cref="Withdraw" />).</summary>
+    internal static StateTraceEntry? Recorded(
+        string point,
+        int track,
+        int section,
+        int bar,
+        StateMap stateMap,
+        double position = 0,
+        string? phrase = null,
+        object? value = null
     )
     {
-        if (IsRunning)
-            Current.Value!._entries.Add(new StateTraceEntry(point, track, section, bar, position, stateMap, phrase, value));
+        if (!IsRunning)
+            return null;
+        var entry = new StateTraceEntry(point, track, section, bar, position, stateMap, phrase, value);
+        Current.Value!._entries.Add(entry);
+        return entry;
+    }
+
+    /// <summary>
+    ///     Takes an entry recorded here out of the trace, as what it records was given up before it played, such as a hit
+    ///     another took the place of; the entry itself, not another equal to it, sought from the latest back.
+    /// </summary>
+    internal static void Withdraw(StateTraceEntry entry)
+    {
+        if (Current.Value is not { _isDisposed: false } trace)
+            return;
+        for (var i = trace._entries.Count - 1; i >= 0; i--)
+            if (ReferenceEquals(trace._entries[i], entry))
+            {
+                trace._entries.RemoveAt(i);
+                return;
+            }
     }
 }

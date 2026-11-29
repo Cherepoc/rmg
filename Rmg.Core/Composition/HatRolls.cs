@@ -88,9 +88,10 @@ internal static class HatRolls
         // but where a fill plays, from its first note to its line, a build roll, in stop time, and where the form stops the hats
         var holds = draft.Holds(song);
         var rolls = song.HatRolls.Where(r => !times.Any(track => holds.Meets(KeepsOutOf, r.From, r.To, track))).ToArray();
-        StateTrace.RecordSong(TracePoints.HatRolls, string.Join(", ", rolls.Select(x => $"{x.From}-{x.To}")), rolls.ToImmutableArray());
 
         var result = notes.ToBuilder();
+        // the rolls played, those the hat strikes a note in to roll from
+        var played = new List<(double From, double To, int Rate)>();
         foreach (var track in times)
         {
             var timeline = notes[track];
@@ -102,6 +103,8 @@ internal static class HatRolls
                 var own = timeline.FirstOrDefault(x => x.IsWithin(from, to));
                 if (own.Value is null)
                     continue;
+                if (!played.Contains((from, to, rate)))
+                    played.Add((from, to, rate));
                 own = (own.Value with { Pitches = [DrumGroups.GetDrum(track).Sounds[0].Code] }).ToTimelineItem(own.Position);
                 rolled.RemoveAll(x => x.IsWithin(from, to));
                 var count = (int)Math.Round((to - from) * rate);
@@ -113,6 +116,7 @@ internal static class HatRolls
             result[track] = EventTimeline.Create(timeline.Duration, rolled.OrderBy(x => x.Position));
         }
 
+        StateTrace.RecordSong(TracePoints.HatRolls, string.Join(", ", played.Select(x => $"{x.From}-{x.To}")), played.OrderBy(x => x.From).ToImmutableArray());
         return draft with { Notes = result.ToImmutable() };
     }
 }
