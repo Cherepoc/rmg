@@ -23,8 +23,11 @@ public sealed class NewGenresReportTest
             var meters = songs.Select(x => (Meter)x.Trace.Single(t => t.Point == TracePoints.Meter).Value!).ToArray();
             var chords = songs.SelectMany(x => x.Song.Notes!.GetValueOrDefault(x.Song.Track(TrackRole.Chords))?.Where(n => n.Value.Pitches.Length >= 3) ?? []).ToArray();
             var effects = songs.Select(x => ((SongEffects)x.Trace.Single(t => t.Point == TracePoints.SongEffects).Value!).Strong).ToArray();
-            // the guitars' notes pinched into a harmonic, whatever its sound, those shorter than an 8th apart
-            var guitarNotes = songs.SelectMany(x => x.Song.Notes!.Where(n => x.Song.TrackDefinitions[n.Key] is PitchInstrumentTrack { InstrumentCode: 29 or 30 }).SelectMany(n => n.Value)).ToArray();
+            // the driven guitars' notes, each on the program it plays, a switch's or a section's form's, those pinched into a
+            // harmonic, whatever its sound, those shorter than an 8th apart
+            var guitarNotes = songs.SelectMany(x => x.Song.Notes!.Where(n => x.Song.TrackDefinitions[n.Key] is PitchInstrumentTrack)
+                .SelectMany(n => n.Value.Where(note => InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)x.Song.TrackDefinitions[n.Key]).InstrumentCode) is var program
+                                                       && InstrumentTraits.IsGuitar(program) && InstrumentTraits.Has(program, InstrumentTrait.Driven)))).ToArray();
             var harmonics = guitarNotes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Pinch) > 0).ToArray();
             Console.WriteLine($"{name}, {end}: of {guitarNotes.Length} driven guitar notes {harmonics.Length} in harmonics, {harmonics.Count(x => x.Value.Duration < 0.5 - 1e-9)} of them shorter than an 8th");
             Console.WriteLine($"{name}, {end}: tempo {tempos.Average():0}, in 4/4 {meters.Count(m => m.Sixteenths == 16) / (double)meters.Length:P0}, swung {songs.Average(x => x.Swing.Delay > 0 ? 1.0 : 0):P0}; " +

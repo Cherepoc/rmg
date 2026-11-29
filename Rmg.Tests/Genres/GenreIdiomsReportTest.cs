@@ -71,11 +71,9 @@ public sealed class GenreIdiomsReportTest
         var melodyBars = map.Sections.SelectMany(x => x.Bars.Zip(x.Bars.Skip(1), (before, bar) => (bar.Start, BarDuration: bar.End - bar.Start, Before: before.Start))).ToArray();
         var played = melodyBars.Where(x => BarOf(x.Start, x.BarDuration).Length > 0).ToArray();
         var lineScales = song.Trace.Where(x => x.Point == TracePoints.LineScale && x.Track == song.Track(TrackRole.Melody)).Select(x => (LineScale)x.Value!).ToArray();
-        // the bass where a chord changes: its note there on the chord's root, and the one before a step or a half step from it
+        // the bass's notes, its notes at a change the devices' (GenreDevicesReportTest.Measure)
         var bass = notes.GetValueOrDefault(song.Track(TrackRole.Bass))?.ToArray() ?? [];
         var stateMaps = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
-        var arrivals = song.ChordChanges.Select(c => (Change: c, Index: Array.FindIndex(bass, x => Math.Abs(x.Position - c) < 1e-6))).Where(x => x.Index > 0).ToArray();
-        bool OnRoot(int index, double change) => (bass[index].Value.Pitches.Min() - Realizer.GetChord(stateMaps.GetEffectiveStateMapAt(change)).Chord.GetPitch(0)) % 12 == 0;
 
         // the sections' phrases of two different bars at most, a chorus's and a verse's
         var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
@@ -91,17 +89,8 @@ public sealed class GenreIdiomsReportTest
             return bars.Length > 0 ? bars.Count(x => BarOf(x.Start, x.BarDuration) == BarOf(x.Before, x.BarDuration)) / (double)bars.Length : double.NaN;
         }
 
-        // the melody's span in each section's appearance, its tenth highest note over its tenth lowest, on average
-        double MelodyRange()
-        {
-            if (!notes.TryGetValue(song.Track(TrackRole.Melody), out var melodyNotes))
-                return double.NaN;
-            var spans = map.Sections.Select(span => melodyNotes.Where(x => x.Position >= span.Start && x.Position < span.End).Select(x => x.Value.Pitches[0]).Order().ToArray())
-                .Where(x => x.Length >= 10).Select(x => x[^(x.Length / 10 + 1)] - x[x.Length / 10]).ToArray();
-            return spans.Length > 0 ? spans.Average() : double.NaN;
-        }
-
-        // the share of the appearances a part the song plays rests in
+        // the share of the appearances a part the song plays rests in, the pad's, the drums', the bass's and the chords' the
+        // devices'
         double Rests(TrackRole part) => song.Song.TrackDefinitions.Values.Any(x => x.Role == part)
             ? song.Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => ((ImmutableHashSet<TrackRole>)x.Value!).Contains(part) ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average()
             : double.NaN;
@@ -137,18 +126,13 @@ public sealed class GenreIdiomsReportTest
             ["tom hits a minute"] = Tracks(DrumGroups.Toms).Sum(t => notes[t].Count) / minutes,
             ["time as the bar before"] = timeBars.Length > 0 ? timeBars.Count(x => TimeOf(x) == TimeOf(x - 4)) / (double)timeBars.Length : double.NaN,
             ["hi-hat foot on 2 and 4"] = bars.Length > 0 ? bars.Count(x => new[] { 1, 3 }.All(b => drums.Any(t => notes[t].Any(y => Math.Abs(y.Position - (x + b)) < 0.05 && y.Value.Pitches.Contains(44))))) / (double)bars.Length : double.NaN,
-            ["snares cross-stick"] = snares.SelectMany(t => notes[t]).ToArray() is { Length: > 0 } struck ? struck.Count(x => x.Value.Pitches.Contains(37)) / (double)struck.Length : double.NaN,
             ["snare on 2 and 4"] = bars.Length > 0 ? bars.Count(x => HitsAt(snares, x + 1) && HitsAt(snares, x + 3)) / (double)bars.Length : double.NaN,
             ["chorus melody bars repeated"] = RepeatedIn(SectionRole.Chorus),
             ["verse melody bars repeated"] = RepeatedIn(SectionRole.Verse),
             ["melody bars repeated"] = played.Length > 0 ? played.Count(x => BarOf(x.Start, x.BarDuration) == BarOf(x.Before, x.BarDuration)) / (double)played.Length : double.NaN,
             ["melody pentatonic or blues"] = lineScales.Length > 0 ? lineScales.Count(x => x is LineScale.Pentatonic or LineScale.Blues) / (double)lineScales.Length : double.NaN,
-            ["melody's range a section"] = MelodyRange(),
             ["melody mean move"] = moves.Length > 0 ? moves.Average() : double.NaN,
             ["melody leaps past a fifth"] = moves.Length > 0 ? moves.Count(x => x > 7) / (double)moves.Length : double.NaN,
-            ["bass leads into a change"] = arrivals.Length > 0 ? arrivals.Count(x => Math.Abs(bass[x.Index].Value.Pitches.Min() - bass[x.Index - 1].Value.Pitches.Min()) is 1 or 2) / (double)arrivals.Length : double.NaN,
-            ["bass a half step into a change"] = arrivals.Length > 0 ? arrivals.Count(x => Math.Abs(bass[x.Index].Value.Pitches.Min() - bass[x.Index - 1].Value.Pitches.Min()) == 1) / (double)arrivals.Length : double.NaN,
-            ["bass on the root at a change"] = arrivals.Length > 0 ? arrivals.Count(x => OnRoot(x.Index, x.Change)) / (double)arrivals.Length : double.NaN,
             ["riff notes off the scale"] = notes.GetValueOrDefault(song.Track(TrackRole.Riff)) is { Count: > 0 } riffNotes
                 ? riffNotes.Average(x =>
                 {
@@ -161,7 +145,6 @@ public sealed class GenreIdiomsReportTest
                 : double.NaN,
             ["guitars' notes palm-muted"] = notes.Where(x => x.Key == song.Track(TrackRole.Riff) || x.Key == song.Track(TrackRole.Rhythm)).SelectMany(x => x.Value).Select(x => x.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0 ? 1.0 : 0).DefaultIfEmpty(double.NaN).Average(),
             ["solo appearances"] = song.Solos.Count / (double)map.Sections.Length,
-            ["sections the drums rest"] = Rests(TrackRole.Drum),
             ["sections the pad rests"] = Rests(TrackRole.Pad),
             ["bass notes an octave from the one before"] = bass.Length > 1 ? bass.Skip(1).Select((x, i) => Math.Abs(x.Value.Pitches.Min() - bass[i].Value.Pitches.Min()) == 12 ? 1.0 : 0).Average() : double.NaN,
             ["ending a button or a stop"] = map.Ending.Kind is EndingKind.Button or EndingKind.Stop ? 1 : 0,

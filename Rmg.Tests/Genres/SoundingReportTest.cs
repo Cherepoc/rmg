@@ -44,14 +44,26 @@ public sealed class SoundingReportTest
         // every part's notes, their starts in order, and its longest note, as far back as one still held may have started
         // each note's chord as the realizer reads it, its stored note's merged with its track's state, which holds the shape;
         // but a note struck where none of its track's stored notes starts, moved or added after the notes, a push into the
-        // next chord or a chord restruck at a change, its own state, not the stored note's before it, the chord before
-        var stored = song.Song.TrackEventStateTimelineMap.TrackTimelineMap.ToDictionary(x => x.Key, x => x.Value.EventTimeline.Select(n => n.Position).Order().ToArray());
+        // next chord or a chord restruck at a change, its own state, not the stored note's before it, the chord before; and the
+        // soloist's, whose track stores no notes of its own and whose notes carry no shape, over the band's chord, the chords
+        // part's as it strikes it there, which its solo is played over (Solos.Band), its own state where the chords strike none
+        var stateMaps = song.Song.TrackEventStateTimelineMap;
+        var stored = stateMaps.TrackTimelineMap.ToDictionary(x => x.Key, x => x.Value.EventTimeline.Select(n => n.Position).Order().ToArray());
         bool IsStored(int track, double position) =>
             stored.TryGetValue(track, out var starts) && Array.BinarySearch(starts, position - 1e-6) is var found
                                                       && (found >= 0 ? found : ~found) is var at && at < starts.Length && starts[at] < position + 1e-6;
+        var chordsTrack = song.Track(TrackRole.Chords);
+        var changes = song.ChordChanges;
+        StateMap? BandAt(double position) => stateMaps.TrackTimelineMap.TryGetValue(chordsTrack, out var chords)
+            ? Realizer.ChordStateAt(chords, song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap, changes, position)
+            : null;
+        StateMap HeardOf(int track, TimelineItem<RealizedNote> note) =>
+            song.Song.TrackDefinitions[track].Role == TrackRole.Solo ? BandAt(note.Position) ?? note.Value.State
+            : IsStored(track, note.Position) ? song.HeardAt(track, note.Position) ?? note.Value.State
+            : note.Value.State;
         var parts = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack && x.Value.Count > 0)
             .Select(x => (Definition: (PitchInstrumentTrack)song.Song.TrackDefinitions[x.Key], Notes: x.Value.ToArray(), Track: x.Key))
-            .Select(x => (x.Definition, Notes: x.Notes.Select(n => (n, Heard: IsStored(x.Track, n.Position) ? song.HeardAt(x.Track, n.Position) ?? n.Value.State : n.Value.State)).ToArray()))
+            .Select(x => (x.Definition, Notes: x.Notes.Select(n => (n, Heard: HeardOf(x.Track, n))).ToArray()))
             .Select(x => (x.Definition, Notes: x.Notes.Select(n => n.n).ToArray(), Heard: x.Notes.Select(n => n.Heard).ToArray()))
             .Select(x => (x.Definition, x.Notes, Starts: x.Notes.Select(n => n.Position).ToArray(), Longest: x.Notes.Max(n => n.Value.Duration), x.Heard))
             .ToArray();

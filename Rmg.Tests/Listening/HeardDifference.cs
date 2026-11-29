@@ -62,12 +62,13 @@ internal sealed class HeardDifference
         foreach (var track in _with.Tracks.Keys.Intersect(_without.Tracks.Keys))
         {
             var (a, b) = (_with.Tracks[track], _without.Tracks[track]);
-            for (var k = (int)Math.Ceiling(from / Sample); k * Sample < to; k++)
+            // every moment the stretch reaches into, its first from where the stretch starts
+            for (var k = (int)Math.Floor(from / Sample); k * Sample < to; k++)
             {
                 if (!a.Sounds(k) && !b.Sounds(k))
                     continue;
                 moments++;
-                if (Track.FirstDifference(a, b, k * Sample, Math.Min(to, (k + 1) * Sample)) is not null)
+                if (Track.FirstDifference(a, b, Math.Max(from, k * Sample), Math.Min(to, (k + 1) * Sample)) is not null)
                     differ[a.Name] = differ.GetValueOrDefault(a.Name) + 1;
             }
         }
@@ -85,8 +86,8 @@ internal sealed class HeardDifference
         foreach (var track in _with.Tracks.Keys.Intersect(_without.Tracks.Keys))
         {
             var (a, b) = (_with.Tracks[track], _without.Tracks[track]);
-            for (var k = (int)Math.Ceiling(from / Sample); k * Sample < to && (effects is null || k * Sample < effects); k++)
-                if ((a.Sounds(k) || b.Sounds(k)) && Track.FirstDifference(a, b, k * Sample, Math.Min(to, (k + 1) * Sample)) is { } at)
+            for (var k = (int)Math.Floor(from / Sample); k * Sample < to && (effects is null || k * Sample < effects); k++)
+                if ((a.Sounds(k) || b.Sounds(k)) && Track.FirstDifference(a, b, Math.Max(from, k * Sample), Math.Min(to, (k + 1) * Sample)) is { } at)
                 {
                     effects = effects is { } earlier ? Math.Min(earlier, at) : at;
                     break;

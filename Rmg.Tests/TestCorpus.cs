@@ -253,6 +253,24 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
     /// <summary>Where the song's chords change, as its sections have them.</summary>
     public double[] ChordChanges => [..Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
 
+    /// <summary>
+    ///     The bass where the song's chords change: its note struck at each change, its lowest pitch, the one before it, none
+    ///     for its first, and the chord there, the song's, which every part changes with; a note the bass adds after its stored
+    ///     ones, a figure's or a doubling's, read against the chord it lands on rather than its stored note's before.
+    /// </summary>
+    public (int Pitch, int? Before, ChordContext Chord)[] BassAtChanges => field ??= Arrivals();
+
+    private (int Pitch, int? Before, ChordContext Chord)[] Arrivals()
+    {
+        var bass = Song.Notes!.GetValueOrDefault(Track(TrackRole.Bass))?.ToArray() ?? [];
+        var common = Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+        return
+        [
+            ..ChordChanges.Select(change => (Change: change, Index: Array.FindIndex(bass, x => Math.Abs(x.Position - change) < 1e-6))).Where(x => x.Index >= 0)
+                .Select(x => (bass[x.Index].Value.Pitches.Min(), x.Index > 0 ? bass[x.Index - 1].Value.Pitches.Min() : (int?)null, Realizer.GetChord(common.GetEffectiveStateMapAt(x.Change)).Chord))
+        ];
+    }
+
     /// <summary>The parts a section leaves out where the song plays it, by its span's place among the song's (<see cref="Arrangement" />).</summary>
     public ImmutableHashSet<TrackRole> Resting(SectionSpan span) => Arrangements[IndexOf(span)];
 

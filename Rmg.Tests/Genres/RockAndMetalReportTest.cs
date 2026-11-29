@@ -53,7 +53,8 @@ public sealed class RockAndMetalReportTest
                         .Select(x => InstrumentsOverTime.ProgramOf(x.Value.State, own.InstrumentCode))];
                     var quiet = Programs(song.Map.Sections.MinBy(x => energies.GetValueOrDefault(x.SectionId))!);
                     var loud = Programs(song.Map.Sections.MaxBy(x => energies.GetValueOrDefault(x.SectionId))!);
-                    if (quiet.Any(x => x is >= 24 and <= 28) && loud.Any(x => x is 29 or 30))
+                    static bool Driven(int program) => InstrumentTraits.IsGuitar(program) && InstrumentTraits.Has(program, InstrumentTrait.Driven);
+                    if (quiet.Any(x => InstrumentTraits.IsGuitar(x) && !Driven(x)) && loud.Any(Driven))
                         cleanThenDriven++;
                 }
             }

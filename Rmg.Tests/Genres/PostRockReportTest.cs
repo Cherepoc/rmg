@@ -50,7 +50,8 @@ public sealed class PostRockReportTest
             for (var k = 0; k < 3; k++)
             {
                 thirds[k][0] += loud[k] / songs.Length;
-                thirds[k][1] += Third(k).Length / Math.Max(1e-9, song.Rendered.SecondsAt(end) / 3) / songs.Length;
+                // over the third's own seconds, which a tempo of a section's own or a ritardando makes longer or shorter
+                thirds[k][1] += Third(k).Length / Math.Max(1e-9, song.Rendered.SecondsAt((k + 1) * end / 3) - song.Rendered.SecondsAt(k * end / 3)) / songs.Length;
             }
             peakLate += loud[0] < loud[1] || loud[0] < loud[2] ? loud.ToList().IndexOf(loud.Max()) > 0 ? 1 : 0 : 0;
             quietStart += loud[0] == loud.Min() ? 1 : 0;

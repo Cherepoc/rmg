@@ -58,13 +58,34 @@ public sealed class HeardDifferenceTest
     {
         var swelled = Played(x => new RenderedTrack(false, x.Role, x.PitchInstrumentCode, x.NoteTimeline, 0) { Expression = [(4, 0.5)] });
         var heard = new HeardDifference(swelled, Played());
-        await Assert.That(heard.Parts(0, swelled.Seconds).Keys.All(x => x.StartsWith("Melody"))).IsTrue();
+        var parts = heard.Parts(0, swelled.Seconds);
+        await Assert.That(parts.Keys.ToArray()).IsEquivalentTo(new[] { parts.Keys.Single(x => x.StartsWith("Melody")) });
+        await Assert.That(heard.Between(0, swelled.Seconds)).IsGreaterThan(0);
         await Assert.That(heard.FirstDifference(0, swelled.Seconds)!.Value).IsEqualTo(swelled.SecondsAt(4)).Within(1e-6);
 
         var faded = Played(fade: StateTimeline.Create(8, StateKinds.Fade, [1.0.ToTimelineItem(0.0), 0.5.ToTimelineItem(6.0)]));
         heard = new HeardDifference(faded, Played());
         await Assert.That(heard.Parts(0, faded.Seconds).Keys.Count(x => x.StartsWith("Melody") || x.StartsWith("Bass"))).IsEqualTo(2);
         await Assert.That(heard.FirstDifference(0, faded.Seconds)!.Value).IsEqualTo(faded.SecondsAt(6)).Within(1e-6);
+    }
+
+    /// <summary>
+    ///     A stretch starting inside a moment, off its boundary, is compared from its own start: an expression already set in
+    ///     differs there, and a glide between its start and the moment's end is heard.
+    /// </summary>
+    [Test]
+    public async Task AStretchStartingInsideAMoment_DiffersFromItsOwnStart()
+    {
+        // at the base tempo a beat is half a second: an expression from beat 4.1, 2.05 s, and a glide from beat 4.25 to 4.35,
+        // 2.125 s to 2.175 s, both inside the moment from 2.0 s to 2.25 s, the stretch from 2.1 s
+        var swelled = Played(x => new RenderedTrack(false, x.Role, x.PitchInstrumentCode, x.NoteTimeline, 0) { Expression = [(4.1, 0.5)] });
+        var swell = new HeardDifference(swelled, Played());
+        await Assert.That(swell.FirstDifference(2.1, swelled.Seconds)!.Value).IsEqualTo(2.1).Within(1e-6);
+
+        var bent = Played(x => new RenderedTrack(false, x.Role, x.PitchInstrumentCode, x.NoteTimeline, 0) { PitchBends = [(4.25, 12000), (4.35, 8192)] });
+        var glide = new HeardDifference(bent, Played());
+        await Assert.That(glide.FirstDifference(2.1, bent.Seconds)!.Value).IsEqualTo(bent.SecondsAt(4.25)).Within(1e-6);
+        await Assert.That(glide.Between(2.1, 2.25)).IsGreaterThan(0);
     }
 
     /// <summary>An insertion effect is heard on every note of its part, from the song's start.</summary>
