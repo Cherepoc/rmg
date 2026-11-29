@@ -99,8 +99,8 @@ internal static class PassingChords
             // up to the next
             if (kind is PassingKind.Tritone or PassingKind.Diminished or PassingKind.Dominant && chordScales[chord + 1].Steps.Moves(Mod(home + next)))
                 continue;
-            // nor a dominant or its substitute into a diminished chord, which has no fifth to resolve to
-            if (kind is PassingKind.Tritone or PassingKind.Dominant && ChordScales.IsDiminished(scale, home, next, chordScales[chord + 1]))
+            // nor a dominant or its substitute into a chord with no perfect fifth to resolve to, a diminished or an augmented one
+            if (kind is PassingKind.Tritone or PassingKind.Dominant && !ChordScales.HasPerfectFifth(scale.Offsets, home + next, chordScales[chord + 1].Steps))
                 continue;
             if (kind == PassingKind.Diminished && (RootOf(scale, home, next, chordScales[chord + 1]) - RootOf(scale, home, progression[chord], chordScales[chord])).Mod(12) != 2)
                 continue;

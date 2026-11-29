@@ -192,7 +192,7 @@ public static class ChordScales
                 if ((raisesFifths ? Mod(root) == 4 : chord == progression.Length - 1) && cadenceRaised is { } raised)
                     return new ChordScale(ChordScaleKind.Cadence, StepAlterations.Of([raised], []));
                 // the next chord's dominant, where it has a fifth to resolve to
-                if (chord < progression.Length - 1 && Mod(progression[chord + 1] - root) == 3 && !IsDiminished(scale, home, progression[chord + 1], ChordScale.Section)
+                if (chord < progression.Length - 1 && Mod(progression[chord + 1] - root) == 3 && HasPerfectFifth(scale.Offsets, home + progression[chord + 1], StepAlterations.None)
                     && applies
                     && Heard(Toward(scale.Offsets, home + root, Scales.Mixolydian.Offsets, ChordScaleKind.Applied), home + root) is { } dominantOfNext)
                 {
@@ -211,7 +211,7 @@ public static class ChordScales
                 if (borrowed is not null && borrows
                     && Heard(Toward(scale.Offsets, home, borrowed.Offsets, ChordScaleKind.Borrowed), home + root) is { } lent
                     && !((resolving || keepsRoots) && lent.Steps.Moves(Mod(home + root)))
-                    && !(resolving && IsDiminished(scale, home, root, lent)))
+                    && !(resolving && !HasPerfectFifth(scale.Offsets, home + root, lent.Steps)))
                     return lent;
                 return ownsScale && ownScale is not null ? ownScale : ChordScale.Section;
             })
@@ -287,9 +287,16 @@ public static class ChordScales
         scale.Offsets[Mod(step)] + chordScale.Steps.By(Mod(step)) + 12 * (int)Math.Floor(step / (double)Scales.StepCount);
 
     /// <summary>
-    ///     Whether the chord on a step above the home is diminished in its scale, its fifth a tritone, which no dominant leads
-    ///     into, as it has no fifth to resolve to.
+    ///     Whether the chord on a step of the scale has a perfect fifth in its scale, seven semitones above its root, which
+    ///     alone a dominant leads into: a diminished chord's fifth a tritone and an augmented one's raised a semitone, neither
+    ///     a fifth to resolve to.
     /// </summary>
-    internal static bool IsDiminished(Scale scale, int home, int root, ChordScale chordScale) =>
-        (PitchOf(scale, home + root + 4, chordScale) - PitchOf(scale, home + root, chordScale)).Mod(12) == 6;
+    /// <param name="offsets">The scale's semitones, from its first note.</param>
+    /// <param name="root">The chord's root, in steps of the scale from its first note.</param>
+    /// <param name="steps">The steps the chord's own scale moves, none for the scale's own chord.</param>
+    internal static bool HasPerfectFifth(ImmutableArray<int> offsets, int root, StepAlterations steps)
+    {
+        int PitchOf(int step) => offsets[Mod(step, offsets.Length)] + steps.By(Mod(step, offsets.Length));
+        return (PitchOf(root + 4) - PitchOf(root)).Mod(12) == 7;
+    }
 }

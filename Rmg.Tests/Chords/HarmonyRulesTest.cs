@@ -85,12 +85,12 @@ public sealed class HarmonyRulesTest
 
     /// <summary>
     ///     A dominant made of a chord, the next chord's applied dominant, a passing dominant or its tritone substitute, never
-    ///     leads into a diminished chord, which has no fifth to resolve to.
+    ///     leads into a chord with no perfect fifth to resolve to, a diminished or an augmented one.
     /// </summary>
     [Test]
     [Arguments("chordScales", "applied")]
     [Arguments("passingChords", "chords")]
-    public async Task ADominant_NeverLeadsIntoADiminishedChord(string choice, string option)
+    public async Task ADominant_NeverLeadsIntoAChordWithNoPerfectFifth(string choice, string option)
     {
         var dominants = 0;
         var genre = TestCorpus.Always(GenreChoices.All.Single(x => x.Name == choice), option);
@@ -107,7 +107,7 @@ public sealed class HarmonyRulesTest
                     if (scales[chord].Kind != ChordScaleKind.Applied || Interval(chord, 2) != 4 || Interval(chord, 4) != 7)
                         continue;
                     dominants++;
-                    await Assert.That(ChordScales.IsDiminished(scale, home, roots[chord + 1], scales[chord + 1])).IsFalse().Because($"seed {song.Seed}, section {section}, chord {chord}");
+                    await Assert.That(ChordScales.HasPerfectFifth(scale.Offsets, home + roots[chord + 1], scales[chord + 1].Steps)).IsTrue().Because($"seed {song.Seed}, section {section}, chord {chord}");
                 }
             }
         }

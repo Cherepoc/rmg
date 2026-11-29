@@ -53,6 +53,26 @@ public sealed class KeyPreparationTest
         await Assert.That(recognised).IsGreaterThan(0.8);
     }
 
+    /// <summary>Every chord of a chain in the key nearest the key it leads into, the next chord's or the new key, never one an octave away.</summary>
+    [Test]
+    public async Task EveryChordOfAChain_IsInTheKeyNearestTheOneItLeadsInto()
+    {
+        var links = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Scale(1))))
+        {
+            var keys = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.KeyOffset);
+            foreach (var (change, chords, _) in Chains(song))
+            foreach (var (chord, next) in chords.Zip(chords.Skip(1).Append(change)))
+            {
+                var (key, into) = (keys.GetEffectiveValueAt(chord), keys.GetEffectiveValueAt(next));
+                await Assert.That(Math.Abs(key - into)).IsLessThanOrEqualTo(6).Because($"seed {song.Seed} at {chord}: {key} into {into}");
+                links++;
+            }
+        }
+
+        await Assert.That(links).IsGreaterThan(20);
+    }
+
     [Test]
     public async Task APivotChord_IsOneTheOldKeyHasToo()
     {

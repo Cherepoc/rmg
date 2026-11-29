@@ -394,7 +394,7 @@ internal static class LineDoubling
             if (echoes)
                 doubled = Echoing(doubled, delay, events[sourceTrack], definitions[sourceTrack], events[targetTrack], definitions[targetTrack], song.CommonStateTimelineMap);
             else if (doubling.Delay.IsLater)
-                doubled = Answering(doubled, events[sourceTrack], events[targetTrack], song.CommonStateTimelineMap);
+                doubled = Answering(doubled, events[sourceTrack], definitions[sourceTrack], events[targetTrack], definitions[targetTrack], song.CommonStateTimelineMap);
             var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>
             {
                 [targetTrack] = notes => EventTimeline.Create(
@@ -543,22 +543,25 @@ internal static class LineDoubling
 
     /// <summary>
     ///     An imitation's notes over the line they imitate as it plays on: a note a second or a seventh from the leader's
-    ///     note there, as the leader's passing note heard a bar later over another chord rubs, moved to the nearest of its
-    ///     chord's notes that is neither, and left out where none is, as a canon's answer bends to its leader.
+    ///     note sounding there, as the leader's passing note heard a bar later over another chord rubs, moved to the nearest of
+    ///     its chord's notes that is neither, and left out where none is, as a canon's answer bends to its leader.
     /// </summary>
-    private static IEnumerable<TimelineItem<StateMap>> Answering(IEnumerable<TimelineItem<StateMap>> notes, EventStateTimelineMap<StateMap> leader,
-        EventStateTimelineMap<StateMap> follower, StateTimelineMap common)
+    private static IEnumerable<TimelineItem<StateMap>> Answering(IEnumerable<TimelineItem<StateMap>> notes, EventStateTimelineMap<StateMap> leader, IInstrumentTrack leaderPart,
+        EventStateTimelineMap<StateMap> follower, IInstrumentTrack followerPart, StateTimelineMap common)
     {
         var leading = leader.EventTimeline.ToArray();
-        StateMap Heard(StateMap note, EventStateTimelineMap<StateMap> track, double position) =>
-            StateMap.Aggregate([note, track.GetEffectiveStateMapAt(position), common.GetEffectiveStateMapAt(position)]);
         static bool Rubs(int step, int against) => (step - against).Mod(Scales.StepCount) is 1 or 6;
         foreach (var note in notes)
         {
             var at = Array.FindLastIndex(leading, x => x.Position <= note.Position + 1e-9);
-            var heard = Heard(note.Value, follower, note.Position);
+            var heard = Realizer.StateAt(note.Value, note.Position, follower, followerPart, common);
             var own = heard.GetStateValue(StateKinds.ScaleStep);
-            var against = at < 0 ? (int?)null : Heard(leading[at].Value, leader, note.Position).GetStateValue(StateKinds.ScaleStep);
+            // the leader's note as it was struck, while it sounds, held to its end or on to its next, its step counted from the
+            // chord it was struck over moved as far as the chord at the follower's note has, as an echo's is
+            var struck = at < 0 ? null : Realizer.StateAt(leading[at].Value, leading[at].Position, leader, leaderPart, common);
+            var against = struck is null || struck.GetStateValue(StateKinds.HeldDuration) is var held and > 0 && leading[at].Position + held <= note.Position + 1e-9
+                ? (int?)null
+                : struck.GetStateValue(StateKinds.ScaleStep) + struck.GetStateValue(StateKinds.ChordRoot) - heard.GetStateValue(StateKinds.ChordRoot);
             if (against is not { } other || !Rubs(own, other))
             {
                 yield return note;

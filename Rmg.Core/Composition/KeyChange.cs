@@ -318,9 +318,12 @@ public sealed record KeyChange(double Position, int Semitones)
             // from the new key's first chord back, every chord the one leading to the one after it
             // the new key's first chord as it plays, in its own scale
             var next = RootPitch(common.GetEffectiveStateMapAt(change), target, Root(change));
+            // and every chord's key the one nearest the key it leads into, as every key change's is, not an octave away from it
+            var into = target;
             for (var j = chords.Length - 1; j >= 0; j--)
             {
-                var key = (next + keyFromNext + 5).Mod(12) - 5;
+                var key = into + ((next + keyFromNext - into + 6).Mod(12) - 6);
+                into = key;
                 keys.Add(new KeyChange(chords[j], key));
                 roots.Add((rootStep - Root(chords[j])).ToTimelineItem(chords[j]));
                 roots.Add(0.ToTimelineItem(j + 1 < chords.Length ? chords[j + 1] : change));

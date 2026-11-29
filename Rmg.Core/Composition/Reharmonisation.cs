@@ -124,7 +124,7 @@ internal static class Reharmonisation
         return substituted.Count == 0 ? null : new ReharmonisationPlan(later, [..substituted]);
 
         // a chord's substitute of a kind, its root's move and its scale's steps; none where the kind fits it not: a dominant
-        // into a chord with no fifth to resolve to, that is already its dominant or in another key, a borrowed minor of a
+        // into a chord with no perfect fifth to resolve to, that is already its dominant or in another key, a borrowed minor of a
         // chord not major
         (int Step, StepAlterations? Scale)? Substitute(double at, double next, int third, ReharmonisationKind kind)
         {
@@ -144,7 +144,7 @@ internal static class Reharmonisation
                     // and only into a chord in the same key and scale, whose root its steps count in: not across a key change
                     // into the next section, whose chord the steps would miss, nor into a chord moved by semitones or in a scale
                     // of its own, a passing chord's or a borrowed one's, whose root may not be its step's
-                    if (step == 0 || next >= common.Duration - 1e-9 || Above(target, 4) == 6 || Own(next)
+                    if (step == 0 || next >= common.Duration - 1e-9 || !ChordScales.HasPerfectFifth(offsets, target, StepAlterations.None) || Own(next)
                         || into.GetStateValue(StateKinds.KeyOffset) != state.GetStateValue(StateKinds.KeyOffset) || !into.GetStateValue(StateKinds.ScaleOffsets).SequenceEqual(offsets))
                         return null;
                     // in a Mixolydian of its own, or the scale's own where it is one already; none where the scale cannot be
