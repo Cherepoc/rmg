@@ -145,10 +145,15 @@ public sealed class ReharmonisationTest
             var map = song.Song.TrackEventStateTimelineMap;
             var (track, definition) = (map.TrackTimelineMap[song.Track(TrackRole.Melody)], song.Song.TrackDefinitions[song.Track(TrackRole.Melody)]);
             var placed = LinePlacement.GetNotes(track, definition, map.CommonStateTimelineMap);
+            var sounded = song.Song.Notes![song.Track(TrackRole.Melody)].ToArray();
             for (var i = 0; i < placed.Length; i++)
             {
                 var end = placed[i].State.GetStateValue(StateKinds.HeldDuration) is var length and > 0 ? placed[i].Position + length
                     : i + 1 < placed.Length ? placed[i + 1].Position : map.Duration;
+                // but no longer than it sounds, as the melody's last note before a solo, whose line the solo then plays, is
+                // struck for its own length and not on to the melody's next note after it
+                if (sounded.Where(x => Math.Abs(x.Position - placed[i].Position) < 0.1).Select(x => x.Position + x.Value.Duration).DefaultIfEmpty(end).Max() is var sounds && sounds < end)
+                    end = sounds;
                 foreach (var at in substitutes.Where(x => placed[i].Position < x - 1e-9 && end > x + 1e-9))
                 {
                     held++;

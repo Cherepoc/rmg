@@ -66,36 +66,56 @@ public sealed class InstrumentSwitchByEnergyTest
     ///     Where it is an appearance away from its song's average, louder or quieter: the share of a role's appearances on a softer
     ///     sound than its own, and on a louder one, of the quieter and the louder ones apart.
     /// </summary>
-    private static (double QuieterSofter, double QuieterLouder, double LouderLouder, double LouderSofter) Shares(IEnumerable<CorpusSong> songs, TrackRole role)
+    private static (double QuieterSofter, double QuieterLouder, double LouderLouder, double LouderSofter) Shares(IEnumerable<Reduced> songs, TrackRole role)
     {
         var (quieter, louder) = (new List<double>(), new List<double>());
         foreach (var song in songs)
-        {
-            var energies = song.Trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
-            if (energies.Count == 0 || song.Song.TrackDefinitions.All(x => x.Value.Role != role))
-                continue;
-            var mean = energies.Values.Average();
-            var switched = Switched(song).Where(x => x.Role == role).ToDictionary(x => x.Index, x => x.Lean);
-            foreach (var (index, energy) in energies.Where(x => Math.Abs(x.Value - mean) >= 0.05))
-                (energy > mean ? louder : quieter).Add(switched.GetValueOrDefault(index));
-        }
+            if (song.Leans.TryGetValue(role, out var leans))
+            {
+                quieter.AddRange(leans.Quieter);
+                louder.AddRange(leans.Louder);
+            }
 
         double Share(List<double> leans, int sign) => leans.Count(x => x * sign > 0) / (double)Math.Max(1, leans.Count);
         return (Share(quieter, -1), Share(quieter, 1), Share(louder, 1), Share(louder, -1));
     }
 
-    private static CorpusSong[] Songs(Genre genre, int count, double? @base = null) =>
-        TestCorpus.InParallel(Enumerable.Range(0, count), seed => TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: genre)));
+    /// <summary>A song reduced to what <see cref="Shares" /> and the plain-songs count read, so that none is kept: its switches, and each role's leans in its quieter and louder appearances.</summary>
+    private sealed record Reduced(int Switches, Dictionary<TrackRole, (double[] Quieter, double[] Louder)> Leans);
+
+    private static Reduced Reduce(CorpusSong song)
+    {
+        var energies = song.Trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
+        var switched = Switched(song);
+        var leans = new Dictionary<TrackRole, (double[], double[])>();
+        if (energies.Count > 0)
+        {
+            var mean = energies.Values.Average();
+            foreach (var role in song.Song.TrackDefinitions.Select(x => x.Value.Role).Distinct())
+            {
+                var byIndex = switched.Where(x => x.Role == role).ToDictionary(x => x.Index, x => x.Lean);
+                var away = energies.Where(x => Math.Abs(x.Value - mean) >= 0.05).ToArray();
+                leans[role] = ([..away.Where(x => x.Value <= mean).Select(x => byIndex.GetValueOrDefault(x.Key))], [..away.Where(x => x.Value > mean).Select(x => byIndex.GetValueOrDefault(x.Key))]);
+            }
+        }
+
+        return new Reduced(switched.Length, leans);
+    }
+
+    private static Reduced[] Songs(Genre genre, int count, double? @base = null) =>
+        TestCorpus.InParallel(Enumerable.Range(0, count), seed => Reduce(TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: genre))));
 
     /// <summary>Trance as its preset has it against its sections switching as the songs do, over the same songs: its quieter sections' tune the oftener on a softer sound.</summary>
     [Test]
     public async Task AQuieterSectionsTune_IsOnASofterSound_TheOftenerWhereAGenreSwitchesItThere()
     {
         var trance = Genres.GenrePresets.Genre("trance");
-        var on = Shares(Songs(trance, 64), TrackRole.Melody);
-        var off = Shares(Songs(AsTheSongs(trance), 64), TrackRole.Melody);
+        // 256 songs, as the tune switches in few sections (none of 64 songs' either way at offset 20786000000)
+        var on = Shares(Songs(trance, 256), TrackRole.Melody);
+        var off = Shares(Songs(AsTheSongs(trance), 256), TrackRole.Melody);
         Console.WriteLine($"Trance's quieter sections' tune softer: {on.QuieterSofter:P1} as the preset has it, {off.QuieterSofter:P1} as the songs do");
-        // against the mechanism breaking
+        // against the mechanism breaking (seen over 256 songs 0.4% to 1.0% as the preset has it, 0.2% to 0.5% as the songs do, at
+        // offsets 0, 1000000 and 20786000000)
         await Assert.That(on.QuieterSofter).IsGreaterThan(off.QuieterSofter);
     }
 
@@ -123,7 +143,7 @@ public sealed class InstrumentSwitchByEnergyTest
                 var songs = Songs(genre, 128);
                 var melody = Shares(songs, TrackRole.Melody);
                 var all = Enum.GetValues<TrackRole>().Where(x => x != TrackRole.Drum).Select(x => Shares(songs, x)).ToArray();
-                var plain = Songs(genre, 64, 0).Count(x => Switched(x).Length > 0) / 64.0;
+                var plain = Songs(genre, 64, 0).Count(x => x.Switches > 0) / 64.0;
                 Console.WriteLine($"{name} {label}: the tune in quieter sections softer {melody.QuieterSofter:P1}, louder {melody.QuieterLouder:P1}; in louder sections louder {melody.LouderLouder:P1}, " +
                                   $"softer {melody.LouderSofter:P1}; every part's switches, quieter {all.Average(x => x.QuieterSofter + x.QuieterLouder):P1}, louder {all.Average(x => x.LouderLouder + x.LouderSofter):P1}; " +
                                   $"plain songs switching {plain:P0}");

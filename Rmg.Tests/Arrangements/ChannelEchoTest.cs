@@ -34,6 +34,8 @@ public sealed class ChannelEchoTest
             var (melodyTrack, counterTrack) = (song.Track(TrackRole.Melody), song.Track(TrackRole.CounterMelody));
             var (melodyPart, counterPart) = ((PitchInstrumentTrack)song.Song.TrackDefinitions[melodyTrack], (PitchInstrumentTrack)song.Song.TrackDefinitions[counterTrack]);
             var melody = song.Song.Notes![melodyTrack].GroupBy(x => Math.Round(x.Position, 3)).ToDictionary(x => x.Key, x => x.First());
+            // but the opening a silent start holds from the song's first beat, the counter-melody's first note moved there (SilentStart)
+            var heldOpen = song.Trace.Any(x => x.Point == TracePoints.SilentStart && x.Value is TrackRole held && held == TrackRole.CounterMelody);
             foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.LineEcho))
             {
                 var (index, source, beats) = ((int, TrackRole, double))entry.Value!;
@@ -41,7 +43,7 @@ public sealed class ChannelEchoTest
                 sections++;
                 foreach (var span in song.Map.Plays.Where(x => x.Index == index && !x.IsEnding).Select(x => x.Span))
                 {
-                    var echoes = song.Song.Notes![counterTrack].Where(x => x.IsWithin(span.Start, span.End) && IsCopy(x)).ToArray();
+                    var echoes = song.Song.Notes![counterTrack].Where(x => x.IsWithin(span.Start, span.End) && IsCopy(x) && !(heldOpen && x.Position < 1e-9)).ToArray();
                     foreach (var (echo, i) in echoes.Select((x, i) => (x, i)))
                     {
                         var where = $"seed {song.Seed} ({GenreOf(song.Seed)}), section {index}, echo at {echo.Position} {beats} beats later";

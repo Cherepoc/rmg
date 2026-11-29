@@ -296,7 +296,8 @@ public sealed class FiguresTest
         var timbale = DrumGroups.GetTrackNumber(DrumDefinitions.Timbale);
         int[] sticks = [DrumGroups.GetTrackNumber(DrumDefinitions.HiHat), DrumGroups.GetTrackNumber(DrumDefinitions.Ride)];
         var (hits, onTimbale, sides, others) = (0, 0, 0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        // 256 songs, as few sections keep time on the timbale (none of 64 songs at offset 20786000000)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var kits = song.Trace.Where(x => x.Point == TracePoints.Kit).ToDictionary(x => x.Section, x => (SectionKit)x.Value!);
             var keeping = new HashSet<int>();
@@ -342,8 +343,8 @@ public sealed class FiguresTest
         }
 
         Console.WriteLine($"a cáscara's hits {hits}, the timbale's {onTimbale}; sections over a clave {sides}; other drums' bars {others}");
-        // seen 14364 and 17716 hits, 2175 and 1552 on the timbale, 17 and 13 sections over a clave, 4192 and 5851 other drums'
-        // bars, at offsets 0 and a million
+        // seen over 256 songs 63467 to 73152 hits, 4941 to 8742 on the timbale, 34 to 41 sections over a clave, 20032 to 21641
+        // other drums' bars, at offsets 0, 1000000 and 20786000000
         await Assert.That(hits).IsGreaterThan(100);
         await Assert.That(onTimbale).IsGreaterThan(0);
         await Assert.That(sides).IsGreaterThan(0);

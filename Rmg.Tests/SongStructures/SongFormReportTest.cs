@@ -53,24 +53,28 @@ public sealed class SongFormReportTest
     {
         (double Verse, double Chorus, int ThreeVerses) Measure(Rmg.Core.Composition.Genre genre)
         {
-            var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)));
-            double Bars(SectionRole role) => songs.SelectMany(song =>
+            // each song reduced to its sections' bars by role and whether it has three verses, none kept
+            var songs = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
             {
+                var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
                 var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
-                return song.Map.Sections.Where(x => structure.Roles[x.SectionId] == role).Select(x => x.Duration / x.Meter.BarDuration);
-            }).DefaultIfEmpty(0).Average();
-            var three = songs.Count(song => ((SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!) is var structure
-                                            && structure.SectionIds.Count(x => structure.Roles[x] == SectionRole.Verse) >= 3);
+                return (Bars: song.Map.Sections.Select(x => (structure.Roles[x.SectionId], x.Duration / x.Meter.BarDuration)).ToArray(),
+                    Three: structure.SectionIds.Count(x => structure.Roles[x] == SectionRole.Verse) >= 3);
+            });
+            double Bars(SectionRole role) => songs.SelectMany(song => song.Bars.Where(x => x.Item1 == role).Select(x => x.Item2)).DefaultIfEmpty(0).Average();
+            var three = songs.Count(song => song.Three);
             return (Bars(SectionRole.Verse), Bars(SectionRole.Chorus), three);
         }
 
         var hipHop = Measure(Rmg.Tests.Genres.GenrePresets.Genre("hipHop"));
         var own = Measure(Rmg.Tests.Genres.GenrePresets.Without("hipHop", GenreChoices.RoleLength.Name));
-        Console.WriteLine($"Hip-hop: a verse {hipHop.Verse:0.0} bars, a chorus {hipHop.Chorus:0.0}, {hipHop.ThreeVerses} of 64 songs three verses; with the songs' own lengths a verse {own.Verse:0.0}, a chorus {own.Chorus:0.0}");
-        // (measured: a chorus 9.7 to 10.2 bars against a verse 15.8 to 15.9, 15 to 16 of 64 songs three verses, at offsets 0 and a million)
+        Console.WriteLine($"Hip-hop: a verse {hipHop.Verse:0.0} bars, a chorus {hipHop.Chorus:0.0}, {hipHop.ThreeVerses} of 256 songs three verses; with the songs' own lengths a verse {own.Verse:0.0}, a chorus {own.Chorus:0.0}");
+        // over 256 songs, as 64 drew a chorus 0.81 of its verse at offset 20786000000 (measured: a chorus 11.1 to 12.0 bars against
+        // a verse 16.1 to 16.4, 0.68 to 0.74 of it, against 13.9 to 14.1 with the songs' own lengths, 90 to 93 of 256 songs three
+        // verses, at offsets 0, 1000000 and 20786000000)
         await Assert.That(hipHop.Chorus).IsLessThan(hipHop.Verse * 0.8);
         await Assert.That(hipHop.Chorus).IsLessThan(own.Chorus);
-        await Assert.That(hipHop.ThreeVerses).IsGreaterThan(5);
+        await Assert.That(hipHop.ThreeVerses).IsGreaterThan(20);
     }
 
     [Test]

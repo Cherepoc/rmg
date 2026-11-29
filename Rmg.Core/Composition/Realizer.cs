@@ -409,8 +409,8 @@ internal static class Realizer
     /// <summary>
     ///     Where a bass's own notes sound the chords' roots, from each note's start to its end, as <see cref="RealizeStruck" />
     ///     plays them: a held note for its hold, any other ending by its next note and where the chord changes, but struck
-    ///     again there where the bass plays on within a bar, its own line and not into another's, and on from there, but its
-    ///     last; a note of another part's line it plays, a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), and
+    ///     again there where the bass plays on within a bar, its own line and not into another's, sounding towards that note
+    ///     as towards its next, and on from there, but its last; a note of another part's line it plays, a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), and
     ///     a pedal's, which holds one note under chords of other roots, left out, as they sound no roots.
     /// </summary>
     /// <param name="track">The bass's notes and state, as the realizer reads them over its definition's and the song's.</param>
@@ -450,9 +450,11 @@ internal static class Realizer
                     break;
                 }
 
-                // cut at the change, and struck again there where it would sound on past it and the bass plays on within a bar
-                yield return (from, Math.Min(end, change));
-                if (intoAnothers || i + 1 >= items.Count || !(from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9))
+                // cut at the change, and struck again there where it would sound on past it and the bass plays on within a bar,
+                // the note then sounding towards the note struck again as towards its next, as the realizer plays it
+                var restruck = !intoAnothers && i + 1 < items.Count && from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9;
+                yield return (from, restruck ? from + Math.Min(Length(state, change - from, barAt(from)), change - from) : Math.Min(end, change));
+                if (!restruck)
                     break;
                 from = change;
                 state = At(own, change);
