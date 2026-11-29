@@ -284,6 +284,7 @@ dotnet run --project Rmg.WebApi -- --port 8080
 | `DashboardToken` | Password of the admin area, as the user `admin`. Blank turns the area off |
 | `RetentionDays` | How long events are kept. Default `180` |
 | `EventsPerVisitorPerDay` | Events accepted from one visitor per day. Default `300` |
+| `AnalyticsMegabytes` | How large the analytics file may grow, in megabytes. No default: required, `appsettings.json` sets `4096` |
 
 An invalid value stops the server at start with a message saying which one.
 

@@ -26,6 +26,10 @@ public static partial class SongsVersion
         return Commit is null ? $"RMG {Number}, seed {name}" : $"RMG {Number} ({Commit[..Math.Min(7, Commit.Length)]}), seed {name}";
     }
 
+    /// <summary>What a song of a genre's MIDI file says it is: the number, the commit, the seed and the genre, as a link names it, since the seed alone names another song.</summary>
+    /// <param name="genre">The genre as a link names it: a preset's name, or a genre's key the server keeps it by.</param>
+    public static string Label(ulong seed, string genre) => $"{Label(seed)}, genre {genre}";
+
     /// <summary>
     ///     Whether a text is a number of the version's form, in ASCII digits and nine at most a part, and written as the
     ///     version writes it, no part led by a zero but the patch's padding to three, so that one number has one spelling.

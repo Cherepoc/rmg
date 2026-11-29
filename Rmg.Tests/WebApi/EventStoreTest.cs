@@ -6,10 +6,13 @@ namespace Rmg.Tests.WebApi;
 
 public sealed class EventStoreTest : IDisposable
 {
-    /// <summary>A store as the server makes it, its settings' defaults but where a test gives one of its own.</summary>
+    /// <summary>The analytics' size appsettings.json sets, which has no default.</summary>
+    private const int AnalyticsMegabytes = 4096;
+
+    /// <summary>A store as the server makes it, its settings' defaults, and its size as appsettings.json sets it, but where a test gives one of its own.</summary>
     private static EventStore Store(
         string directory, int retentionDays = ServerSettings.DefaultRetentionDays, int dailyEvents = EventStore.DailyEvents,
-        long maxBytes = ServerSettings.DefaultAnalyticsMegabytes * 1024L * 1024) =>
+        long maxBytes = AnalyticsMegabytes * 1024L * 1024) =>
         EventStore.Create(directory, retentionDays, ServerSettings.DefaultEventsPerVisitorPerDay, maxBytes, dailyEvents);
 
     private static readonly DateTimeOffset Now = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero);

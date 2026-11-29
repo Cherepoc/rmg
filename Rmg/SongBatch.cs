@@ -68,7 +68,7 @@ public static class SongBatch
                 // written in one go so a failing song never leaves a partial file behind, labelled with its preset too, as
                 // a link names it, since the seed alone names another song
                 using var stream = new MemoryStream();
-                renderedSong.Write(stream, options.Genre is { } genre ? $"{SongsVersion.Label(songSeed)}, genre {genre}" : SongsVersion.Label(songSeed));
+                renderedSong.Write(stream, options.Genre is { } genre ? SongsVersion.Label(songSeed, genre) : SongsVersion.Label(songSeed));
                 File.WriteAllBytes(path, stream.ToArray());
 
                 output.WriteLine($"[{index}/{options.Count}] seed {Base62.FromSeed(songSeed)} saved to {path}");

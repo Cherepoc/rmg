@@ -14,6 +14,11 @@
       <ProjectReference Include="..\Rmg.Core\Rmg.Core.csproj" />
     </ItemGroup>
 
+    <!-- the tests make a song through the endpoint's handler, as a request does -->
+    <ItemGroup>
+      <InternalsVisibleTo Include="Rmg.Tests" />
+    </ItemGroup>
+
     <ItemGroup>
       <!-- whatever is in the soundfont directory is the operator's, not the build's: it is theirs to put
            on a server under its own licence, and a publish would otherwise carry tens of megabytes of it -->

@@ -37,9 +37,10 @@ public static class SongEndpoints
     ///     Writes a song as a MIDI file. What it is made of is reported in the headers, since the body is the file
     ///     itself. A song waits its turn (<see cref="SongQueue" />), and one turned away is told to ask again in a moment.
     ///     How long it waited and took, and how it ended, is kept (<see cref="SongLog" />) once its turn is given back, so
-    ///     that no core waits on the disk.
+    ///     that no core waits on the disk, and its genre kept then too, before the file is written, which its label names
+    ///     (<see cref="SongsVersion.Label(ulong, string)" />).
     /// </summary>
-    private static async Task<IResult> GenerateSong(HttpContext context, SongQueue queue, SongLog log, Genres.GenreStore genres, ILogger logger, GenerateSongRequest? request,
+    internal static async Task<IResult> GenerateSong(HttpContext context, SongQueue queue, SongLog log, Genres.GenreStore genres, ILogger logger, GenerateSongRequest? request,
         bool isListening)
     {
         request ??= new GenerateSongRequest();
@@ -78,8 +79,10 @@ public static class SongEndpoints
 
         var songSeed = seed ?? Seeds.Random();
 
-        IResult result;
+        IResult result = Results.Empty;
         SongOutcome ended;
+        RenderedSong? renderedSong = null;
+        SongReport? report = null;
         using (turn)
         {
             try
@@ -91,16 +94,12 @@ public static class SongEndpoints
                 notes = song.Notes?.Values.Sum(x => x.Count);
 
                 started = Stopwatch.GetTimestamp();
-                var renderedSong = Render.RenderSong(song, mix, context.RequestAborted);
-                var report = SongReport.Of(song, renderedSong, overrides);
-                var stream = new MemoryStream();
-                renderedSong.Write(stream, SongsVersion.Label(songSeed));
-                stream.Seek(0, SeekOrigin.Begin);
+                renderedSong = Render.RenderSong(song, mix, context.RequestAborted);
+                report = SongReport.Of(song, renderedSong, overrides);
                 rendered = Milliseconds(started);
                 unconventionality = report.Unconventionality.Value;
 
                 ended = SongOutcome.Made;
-                result = Respond(context, songSeed, report, stream);
             }
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
             {
@@ -118,15 +117,36 @@ public static class SongEndpoints
 
         // the genre kept once the song is made and its core given back, so that a link to the song carries it by its key;
         // a store that fails leaves the song as it is, linked without it
+        string? genreKey = null;
         if (ended == SongOutcome.Made && request.Genre is { } genre)
             try
             {
-                if (genres.Keep(Genres.GenreStore.Canonical(request.GenreName?.Trim() ?? "", genre), context.Connection.RemoteIpAddress) is { } genreKey)
+                genreKey = genres.Keep(Genres.GenreStore.Canonical(request.GenreName?.Trim() ?? "", genre), context.Connection.RemoteIpAddress);
+                if (genreKey is not null)
                     context.Response.Headers["X-Genre-Key"] = genreKey;
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Song {Seed}'s genre could not be kept", Base62.FromSeed(songSeed));
+            }
+
+        // and the file written then, labelled with the genre's key where it is kept, as the link names it, since the seed
+        // alone names another song; its writing counted in the render's time, as before the genre was kept first
+        if (ended == SongOutcome.Made)
+            try
+            {
+                var started = Stopwatch.GetTimestamp();
+                var stream = new MemoryStream();
+                renderedSong!.Write(stream, genreKey is null ? SongsVersion.Label(songSeed) : SongsVersion.Label(songSeed, genreKey));
+                stream.Seek(0, SeekOrigin.Begin);
+                rendered += Milliseconds(started);
+                result = Respond(context, songSeed, report!, stream);
+            }
+            catch (Exception ex)
+            {
+                ended = SongOutcome.Failed;
+                logger.LogError(ex, "Song {Seed} failed, given {Overrides}, leaving out {Skipped}", Base62.FromSeed(songSeed), overrides, string.Join(", ", skipped));
+                result = Results.Problem($"Song {Base62.FromSeed(songSeed)} could not be made.", statusCode: 500);
             }
 
         Record(ended);
