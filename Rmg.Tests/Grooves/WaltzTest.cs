@@ -13,9 +13,6 @@ namespace Rmg.Tests.Grooves;
 /// </summary>
 public sealed class WaltzTest
 {
-    /// <summary>A genre playing the feel's options given always, at every end, and no other.</summary>
-    private static Genre Always(params string[] options) => new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-        .Add(GenreChoices.FeelChances.Name, options.ToImmutableDictionary(x => x, _ => new ByConvention(1, 1, 1))));
 
     /// <summary>Whether a song plays a bar of three pulses anywhere, its own meter's or a section's.</summary>
     private static bool InThreePulses(CorpusSong song) => song.Map.Sections.Select(x => x.Meter).Append(song.Map.Meter).Any(x => Groove.WaltzPulse(x) is not null);
@@ -82,8 +79,8 @@ public sealed class WaltzTest
             .Add(GenreChoices.FeelValues.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("sixteenths", new(1, 1, 1))));
         var cases = new[]
         {
-            (Meter.ThreeFour, (double?)null, Always("waltz")), (Meter.ThreeFour, null, Always("waltz", "swing")), (Meter.ThreeFour, 0.45, Always("waltz", "swing")),
-            (Meter.ThreeFour, 125 / Rmg.Core.Composition.Meter.BaseTempo, fastSixteenths), (Meter.NineEight, null, Always("waltz", "lilt"))
+            (Meter.ThreeFour, (double?)null, TestCorpus.Always(GenreChoices.FeelChances, "waltz")), (Meter.ThreeFour, null, TestCorpus.Always(GenreChoices.FeelChances, "waltz", "swing")), (Meter.ThreeFour, 0.45, TestCorpus.Always(GenreChoices.FeelChances, "waltz", "swing")),
+            (Meter.ThreeFour, 125 / Rmg.Core.Composition.Meter.BaseTempo, fastSixteenths), (Meter.NineEight, null, TestCorpus.Always(GenreChoices.FeelChances, "waltz", "lilt"))
         };
         var songs = cases.SelectMany(x => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => (Song: TestCorpus.Get(seed, new SongOverrides(Meter: x.Item1, Tempo: x.Item2, Genre: x.Item3)), Genre: x.Item3)))
             .ToArray();

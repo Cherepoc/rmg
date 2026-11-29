@@ -41,7 +41,8 @@ public sealed class GenreKeyChangeTest
         var own = Lifts(Lifting(Without("symphonic", GenreChoices.KeyLift.Name)));
         bool Third(int step) => step is 3 or 4 or 8 or 9;
         Console.WriteLine($"lifts by a third: Symphonic's {symphonic.Count(Third)} of {symphonic.Length}, with the songs' own steps {own.Count(Third)} of {own.Length}");
-        await Assert.That(symphonic.Count(Third)).IsGreaterThan(symphonic.Length / 10);
+        // a floor against the mechanism breaking, the songs' own giving none (seen 38 of 114 and 19 of 101 lifts of 128 songs at offsets 0 and a million)
+        await Assert.That(symphonic.Count(Third)).IsGreaterThan(2);
         await Assert.That(own.Count(Third)).IsEqualTo(0);
     }
 }

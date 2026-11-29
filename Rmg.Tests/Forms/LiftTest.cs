@@ -13,7 +13,7 @@ public sealed class LiftTest
     public async Task AGenresLongLift_SwellsFromBeforeTheSectionsLastBar()
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-            .Add("dynamics", ImmutableDictionary<string, ByConvention>.Empty.Add("lift", new(1, 1, 1))));
+            .Add(GenreChoices.Dynamics.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("lift", new(1, 1, 1))));
         var (earlier, louder, outside) = (0, 0, 0);
         foreach (var (own, longer) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (TestCorpus.Get(seed), TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
         {
@@ -52,7 +52,7 @@ public sealed class LiftTest
         await Assert.That((double)louder).IsGreaterThan(earlier * 0.95);
         Console.WriteLine($"{outside} notes elsewhere moved more than a hair");
         // and none, or nearly, swelling outside its window, a lift that started too early (measured: 0 and 1 notes, at offsets 0 and a million)
-        await Assert.That(outside).IsLessThanOrEqualTo(earlier / 20);
+        await Assert.That(outside).IsLessThanOrEqualTo(5);
     }
 
     /// <summary>

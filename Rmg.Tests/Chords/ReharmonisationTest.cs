@@ -9,7 +9,13 @@ namespace Rmg.Tests.Chords;
 /// <summary>A later appearance reharmonised: some of its chords a third away from the chords they replace, the rest of the song as it was.</summary>
 public sealed class ReharmonisationTest
 {
-    private static (Song Song, (int Appearance, ImmutableArray<double> At)? Substitutes) Generate(int seed, params string[] skipped) => Generate(seed, null, skipped);
+    /// <summary>
+    ///     A genre every song of which reharmonises, its substitutes the songs' own kinds, so that a rule about a
+    ///     reharmonised appearance meets one in every song with a section heard again and a substitute the melody keeps.
+    /// </summary>
+    private static Genre Reharmonising => TestCorpus.Always(GenreChoices.HarmonyDevices, "reharmonised");
+
+    private static (Song Song, (int Appearance, ImmutableArray<double> At)? Substitutes) Generate(int seed, params string[] skipped) => Generate(seed, Reharmonising, skipped);
 
     /// <summary>The song of the seed in the genre given, the songs' own where none is, its chords as middling, with its substitutes.</summary>
     private static (Song Song, (int Appearance, ImmutableArray<double> At)? Substitutes) Generate(int seed, Genre? genre, params string[] skipped)
@@ -45,7 +51,9 @@ public sealed class ReharmonisationTest
             await Assert.That(Melody(with)).IsEquivalentTo(Melody(without), CollectionOrdering.Matching).Because($"seed {seed}");
         }
 
-        await Assert.That(reharmonised).IsGreaterThan(3);
+        Console.WriteLine($"{reharmonised} of 32 songs reharmonising");
+        // seen 22 and 19 of 32 at offsets 0 and a million, a song with no section heard again or no substitute the melody keeps aside
+        await Assert.That(reharmonised).IsGreaterThan(10);
     }
 
     [Test]
@@ -81,7 +89,9 @@ public sealed class ReharmonisationTest
             await Assert.That(with.Map.Sections.Take(found.Appearance).Any(x => x.SectionId == span.SectionId)).IsTrue();
         }
 
-        await Assert.That(reharmonised).IsGreaterThan(3);
+        Console.WriteLine($"{reharmonised} of 32 songs reharmonising");
+        // seen 22 and 19 of 32 at offsets 0 and a million, a song with no section heard again or no substitute the melody keeps aside
+        await Assert.That(reharmonised).IsGreaterThan(10);
     }
 
     /// <summary>
@@ -91,9 +101,8 @@ public sealed class ReharmonisationTest
     [Test]
     public async Task ASecondaryDominant_IsTheNextChordsDominant()
     {
-        var genre = Rmg.Tests.Genres.GenrePresets.With("soul", GenreChoices.ReharmonisedChords, ("third", 0), ("applied", 1), ("borrowed", 0));
-        // every song reharmonising
-        genre = genre with { Choices = genre.Choices.SetItem(GenreChoices.HarmonyDevices.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("reharmonised", new(1, 1, 1))) };
+        // every song reharmonising, Soul's other devices of harmony left out
+        var genre = Rmg.Tests.Genres.GenrePresets.With("soul", (GenreChoices.ReharmonisedChords, [("third", 0), ("applied", 1), ("borrowed", 0)]), (GenreChoices.HarmonyDevices, [("reharmonised", 1)]));
         var dominants = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
@@ -184,10 +193,11 @@ public sealed class ReharmonisationTest
                 faded += found.At.Count(x => x >= span.End - 1e-9);
             else
             {
-                ends += found.At.Count(x => (x - span.Start) % span.Meter.PhraseDuration >= span.Meter.PhraseDuration - span.Meter.BarDuration - 1e-9);
+                ends += found.At.Count(x => with.Map.Sections.First(p => p.IsWithin(x)) is var pass && pass.EndsPhrase(pass.BarOf(x)));
                 all += found.At.Length;
             }
-            foreach (var place in found.At.GroupBy(x => Math.Round((x - span.Start) % span.Meter.PatternDuration, 6)))
+            // by a chord's place in its pattern, as the stage keys a substitute, a pass after one cut short its own bars
+            foreach (var place in found.At.GroupBy(x => Math.Round(with.Map.PlaceOf(x).PatternBeat, 6)))
             {
                 places += fades ? 0 : 1;
                 passes += !fades && place.Count() > 1 ? 1 : 0;
@@ -207,8 +217,8 @@ public sealed class ReharmonisationTest
     {
         foreach (var (name, kinds) in new[] { ("soul", new[] { ("third", 1.0), ("applied", 0.4), ("borrowed", 0.2) }), ("dominants", [("third", 0.0), ("applied", 1.0), ("borrowed", 0.0)]) })
         {
-            var genre = Rmg.Tests.Genres.GenrePresets.With("soul", GenreChoices.ReharmonisedChords, kinds);
-            genre = genre with { Choices = genre.Choices.SetItem(GenreChoices.HarmonyDevices.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("reharmonised", new(1, 1, 1))) };
+            // every song reharmonising, Soul's other devices of harmony left out
+            var genre = Rmg.Tests.Genres.GenrePresets.With("soul", (GenreChoices.ReharmonisedChords, kinds), (GenreChoices.HarmonyDevices, [("reharmonised", 1)]));
             var shapes = new List<string>();
             var others = new List<string>();
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))

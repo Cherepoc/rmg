@@ -82,8 +82,8 @@ public sealed class LineScaleTest
     public async Task AGenresRiffScale_IsTheRiffsAlone_TheMelodyKeepingTheLines()
     {
         var genre = new Genre(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
-            .Add("lineScale", System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("section", new(1, 1, 1)))
-            .Add("riffScale", System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("chromatic", new(1, 1, 1))));
+            .Add(GenreChoices.LineScale.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("section", new(1, 1, 1)))
+            .Add(GenreChoices.RiffScale.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("chromatic", new(1, 1, 1))));
         // the riff given, as a song draws one half the time
         var scales = TestCorpus.InParallel(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre,
                 Parts: System.Collections.Immutable.ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true))))
@@ -104,7 +104,7 @@ public sealed class LineScaleTest
     public async Task ALinesBothSevenths_SingTheSeventhItsScaleLacks()
     {
         static Genre Lines(string scale) => new(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, ByConvention>>.Empty
-            .Add("lineScale", System.Collections.Immutable.ImmutableDictionary<string, ByConvention>.Empty.Add(scale, new(1, 1, 1))));
+            .Add(GenreChoices.LineScale.Name, System.Collections.Immutable.ImmutableDictionary<string, ByConvention>.Empty.Add(scale, new(1, 1, 1))));
         static (int Notes, int Other) Count(CorpusSong song)
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;

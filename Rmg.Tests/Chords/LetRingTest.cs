@@ -13,18 +13,11 @@ public sealed class LetRingTest
         .Add(GenreChoices.Articulation.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("letRing", new ByConvention(chance, chance, chance)))
         .Add(GenreChoices.Instruments[TrackRole.Chords].Name, ImmutableDictionary<string, ByConvention>.Empty.Add(GenreChoices.Name("Acoustic Guitar (steel)"), new ByConvention(1, 1, 1))));
 
-    /// <summary>The broken chords' notes sounding over the next, of the songs given, and every one.</summary>
-    private static (int Ringing, int Notes) Measure(IEnumerable<CorpusSong> songs)
+    /// <summary>The broken chords' notes sounding over the next, of the song given, and every one.</summary>
+    private static (int Ringing, int Notes) Measure(CorpusSong song)
     {
-        var (ringing, all) = (0, 0);
-        foreach (var song in songs)
-        {
-            var notes = song.Song.Notes![song.Song.Track(TrackRole.Chords)].Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0).ToArray();
-            all += notes.Length;
-            ringing += notes.Zip(notes.Skip(1)).Count(x => x.First.Position + x.First.Value.Duration > x.Second.Position + 1e-6);
-        }
-
-        return (ringing, all);
+        var notes = song.Song.Notes![song.Song.Track(TrackRole.Chords)].Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0).ToArray();
+        return (notes.Zip(notes.Skip(1)).Count(x => x.First.Position + x.First.Value.Duration > x.Second.Position + 1e-6), notes.Length);
     }
 
     /// <summary>
@@ -59,11 +52,12 @@ public sealed class LetRingTest
     public async Task ABrokenChordLetRing_SoundsOnToItsChange_ABarAtMost_NeverOverItsOwnPitchStruckAgain_OrUnder8thsStruckAgain()
     {
         // the same 64 songs with ringing and without, for the rule and the calibration both
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(1)))).ToArray();
-        var unrung = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(0)))).ToArray();
-        var lengthened = 0;
-        foreach (var (song, without) in songs.Zip(unrung))
+        // made a few pairs at a time as they are read, rather than all 128 songs held at once
+        var (lengthened, rung, all, plain, plainAll) = (0, 0, 0, 0, 0);
+        foreach (var (song, without) in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => (TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(1))), TestCorpus.Get(seed, new SongOverrides(Genre: Ringing(0))))))
         {
+            var ((ringing, counted), (plainRinging, plainCounted)) = (Measure(song), Measure(without));
+            (rung, all, plain, plainAll) = (rung + ringing, all + counted, plain + plainRinging, plainAll + plainCounted);
             var changes = song.ChordChanges;
             var track = song.Song.Track(TrackRole.Chords);
             var notes = song.Song.Notes![track].ToArray();
@@ -99,9 +93,7 @@ public sealed class LetRingTest
         // million, a broken chord's steady pulse sounding on over its next note the more as it is the shorter, from 63%
         // against 42% before it; 79% against 74% since a chord striking each of its notes once, a run's or a split's, rings
         // in both; 80% against 76% and 81% against 76% of some 35,000 notes at offsets 0 and a million)
-        var (rung, all) = Measure(songs);
-        var plain = Measure(unrung);
-        Console.WriteLine($"{rung} of {all} broken chords' notes ringing over the next, against {plain.Ringing} of {plain.Notes} with none rung");
-        await Assert.That(rung).IsGreaterThan(plain.Ringing);
+        Console.WriteLine($"{rung} of {all} broken chords' notes ringing over the next, against {plain} of {plainAll} with none rung");
+        await Assert.That(rung).IsGreaterThan(plain);
     }
 }

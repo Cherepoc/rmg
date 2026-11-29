@@ -122,6 +122,7 @@ public sealed class RiffTest
 
         await Assert.That(doubled).IsGreaterThan(20);
         Console.WriteLine($"in its timbre {inTimbre} of {doubled} doubled");
+        // seen 50% and 52% of 150 and 164 doubled sections at offsets 0 and a million
         await Assert.That(inTimbre / (double)doubled).IsBetween(0.2, 0.8);
     }
 

@@ -16,7 +16,7 @@ public sealed class AlternatingBassTest
     ///     The bass's strong notes but the first of each chord, in the sections that alternate and in the others, and those
     ///     that alternate: the chord's root or its fifth, the other of the two from the strong note before.
     /// </summary>
-    private static (int Fifths, int Strong) Measure(CorpusSong song, bool alternating)
+    private static (int Alternates, int Strong) Measure(CorpusSong song, bool alternating)
     {
         var sections = song.Trace.Where(t => t.Point == TracePoints.AlternatingBass && (bool)t.Value! == alternating).Select(t => t.Section).ToHashSet();
         var bass = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Bass).SelectMany(x => x.Value).ToArray();
@@ -48,19 +48,19 @@ public sealed class AlternatingBassTest
     [Test]
     public async Task AnAlternatingBass_TakesItsRootAndFifthByTurns_OnItsStrongNotes()
     {
-        (int Fifths, int Strong) Sum(double chance, bool alternating) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("country", chance))))
-            .Select(x => Measure(x, alternating)).Aggregate((0, 0), (a, b) => (a.Item1 + b.Fifths, a.Item2 + b.Strong));
-        var (fifths, strong) = Sum(1, true);
-        var (plainFifths, plainStrong) = Sum(0, false);
-        Console.WriteLine($"root and fifth by turns on {fifths} of {strong} strong notes after a chord's first, against {plainFifths} of {plainStrong} where none alternates");
+        (int Alternates, int Strong) Sum(double chance, bool alternating) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("country", chance))))
+            .Select(x => Measure(x, alternating)).Aggregate((0, 0), (a, b) => (a.Item1 + b.Alternates, a.Item2 + b.Strong));
+        var (alternates, strong) = Sum(1, true);
+        var (plainAlternates, plainStrong) = Sum(0, false);
+        Console.WriteLine($"root and fifth by turns on {alternates} of {strong} strong notes after a chord's first, against {plainAlternates} of {plainStrong} where none alternates");
         await Assert.That(strong).IsGreaterThan(50);
         await Assert.That(plainStrong).IsGreaterThan(50);
         // seen at offsets 0 and a million, 64 songs: by turns on 97.2% to 97.6% of the strong notes, against 13.0% to 19.6% where none alternates
-        await Assert.That(fifths).IsGreaterThan(strong / 3);
-        await Assert.That(fifths / (double)strong).IsGreaterThan(2 * plainFifths / (double)plainStrong);
+        await Assert.That(alternates).IsGreaterThan(strong / 3);
+        await Assert.That(alternates / (double)strong).IsGreaterThan(2 * plainAlternates / (double)plainStrong);
     }
 
-    /// <summary>How often the presets' bass sounds the fifth on a strong note after a chord's first, with the alternating bass and without.</summary>
+    /// <summary>How often the presets' bass takes its chord's root and fifth by turns on a strong note after a chord's first, with the alternating bass and without.</summary>
     [Test]
     [Explicit]
     public async Task Report()
@@ -70,12 +70,12 @@ public sealed class AlternatingBassTest
             var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(name))));
             string Share(bool alternating)
             {
-                var (fifths, strong) = songs.Select(x => Measure(x, alternating)).Aggregate((0, 0), (a, b) => (a.Item1 + b.Fifths, a.Item2 + b.Strong));
-                return $"{fifths / (double)Math.Max(1, strong):P0} of {strong}";
+                var (alternates, strong) = songs.Select(x => Measure(x, alternating)).Aggregate((0, 0), (a, b) => (a.Item1 + b.Alternates, a.Item2 + b.Strong));
+                return $"{alternates / (double)Math.Max(1, strong):P0} of {strong}";
             }
 
             var share = songs.SelectMany(x => x.Trace.Where(t => t.Point == TracePoints.AlternatingBass)).Average(t => (bool)t.Value! ? 1.0 : 0);
-            Console.WriteLine($"{name}: sections alternating {share:P0}; the fifth on the strong notes after a chord's first there {Share(true)}, elsewhere {Share(false)}");
+            Console.WriteLine($"{name}: sections alternating {share:P0}; root and fifth by turns on the strong notes after a chord's first there {Share(true)}, elsewhere {Share(false)}");
         }
 
         await Task.CompletedTask;

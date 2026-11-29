@@ -145,7 +145,9 @@ public sealed class SongDrumSelectionTest
         // measured: the kit alone 61%, percussion alone 7% at the middle, 0% and 33% at the ends, October 2026
         await Assert.That(Share(DrumSetup.Kit, 0.5)).IsBetween(0.55, 0.7);
         await Assert.That(Share(DrumSetup.Percussion, 0.5)).IsBetween(0.02, 0.09);
-        await Assert.That(Share(DrumSetup.Percussion, 1)).IsGreaterThan(Share(DrumSetup.Percussion, 0) * 3);
+        // a rule: the plainest song never plays percussion alone, an unconventional setup; and its share at the wild end bounded wide
+        await Assert.That(Share(DrumSetup.Percussion, 0)).IsEqualTo(0);
+        await Assert.That(Share(DrumSetup.Percussion, 1)).IsBetween(0.15, 0.5);
     }
 
     [Test]

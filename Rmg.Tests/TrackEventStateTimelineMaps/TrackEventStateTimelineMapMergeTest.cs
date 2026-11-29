@@ -410,5 +410,12 @@ public sealed class TrackEventStateTimelineMapMergeTest
         await Assert.That(result.Duration).IsEqualTo(2);
         await Assert.That(result.CommonStateTimelineMap.Duration).IsEqualTo(2);
         await Assert.That(result.CommonStateTimelineMap.GetEffectiveStateMapAt(1).GetStateValue(StateKind3)).IsEquivalentTo([1, 2, 3], CollectionOrdering.Matching);
+        // an order-sensitive kind's, a kind of chords, which no aggregation sorts, its own first and the other's after
+        Rmg.Core.Composition.Chord[] chords = [..new[] { 4.0, 3, 5 }.Select(x => new Rmg.Core.Composition.Chord([0, x], false, false, Rmg.Core.Composition.ChordShapes.All[0]))];
+        var kind = Rmg.Core.Composition.CompositionStateKinds.RoleChord;
+        var ownChords = new IStateTimeline[] { StateTimeline.Create(2, kind, [new TimelineItem<ImmutableArray<Rmg.Core.Composition.Chord>>(0, [chords[0]])]) }.ToStateTimelineMap(2);
+        var otherChords = new IStateTimeline[] { StateTimeline.Create(4, kind, [new TimelineItem<ImmutableArray<Rmg.Core.Composition.Chord>>(0, [chords[1], chords[2]])]) }.ToStateTimelineMap(4);
+        var merged = TrackEventStateTimelineMap.Create(2, new Dictionary<int, EventStateTimelineMap<int>>(), ownChords).MergeStateTimelineMap(otherChords);
+        await Assert.That(merged.CommonStateTimelineMap.GetEffectiveStateMapAt(1).GetStateValue(kind).SequenceEqual(chords)).IsTrue();
     }
 }

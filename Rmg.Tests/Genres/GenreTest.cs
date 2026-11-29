@@ -482,7 +482,11 @@ public sealed class GenreTest
         await Assert.That(octaves).IsGreaterThan(0);
     }
 
-    /// <summary>A genre naming every device at the songs' own amounts plays the songs' notes exactly, as no genre does.</summary>
+    /// <summary>
+    ///     A genre naming every device at the songs' own amounts plays the songs exactly, as no genre does: their notes, and
+    ///     their MIDI files, so that a device acting only on a note's state or loudness, a flam, a bend or an accent, is heard
+    ///     alike too.
+    /// </summary>
     [Test]
     public async Task EveryDevice_NamedAsTheSongsHaveIt_PlaysAsNoGenre()
     {
@@ -491,8 +495,17 @@ public sealed class GenreTest
         foreach (var seed in Enumerable.Range(0, 8))
         {
             static string[] Notes(CorpusSong song) =>
-                [..song.Song.Notes!.SelectMany(x => x.Value.Select(n => $"{x.Key} {n.Position:F4} {string.Join(",", n.Value.Pitches)} {n.Value.Duration:F4}"))];
-            await Assert.That(Notes(TestCorpus.Get(seed, new SongOverrides(Genre: genre)))).IsEquivalentTo(Notes(TestCorpus.Get(seed)), CollectionOrdering.Matching).Because($"seed {seed}");
+                [..song.Song.Notes!.SelectMany(x => x.Value.Select(n => $"{x.Key} {n.Position:F4} {string.Join(",", n.Value.Pitches)} {n.Value.Duration:F4} {n.Value.Velocity:R}"))];
+            static byte[] Midi(CorpusSong song)
+            {
+                using var stream = new MemoryStream();
+                song.Rendered.Write(stream, null);
+                return stream.ToArray();
+            }
+
+            var (given, own) = (TestCorpus.Get(seed, new SongOverrides(Genre: genre)), TestCorpus.Get(seed));
+            await Assert.That(Notes(given)).IsEquivalentTo(Notes(own), CollectionOrdering.Matching).Because($"seed {seed}");
+            await Assert.That(Midi(given).SequenceEqual(Midi(own))).IsTrue().Because($"seed {seed}, its MIDI");
         }
     }
 

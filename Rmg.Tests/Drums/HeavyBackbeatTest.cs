@@ -4,21 +4,23 @@ using Rmg.Tests.Genres;
 
 namespace Rmg.Tests.Drums;
 
-/// <summary>A heavy figure's backbeat (<see cref="Figures" />): the snare under a double kick, a blast or the kick with the riff struck on its head, a phrase at most without it.</summary>
+/// <summary>A heavy figure's backbeat (<see cref="Figures" />): the snare under a heavy ground, a double kick, a blast, the kick with the riff or the d-beat, struck on its head, a phrase at most without it.</summary>
 public sealed class HeavyBackbeatTest
 {
     [Test]
     [Arguments("metal")]
     [Arguments("blackMetal")]
     [Arguments("djent")]
+    [Arguments("punk")]
     public async Task UnderAHeavyFigure_TheSnareStrikesItsHead_APhraseAtMostWithoutIt(string genre)
     {
         var (bars, bare, crossStick, snareNotes) = (0, 0, 0, 0);
         var snares = DrumGroups.Snare.Tracks.ToHashSet();
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
         {
+            // every ground the figures mark heavy, as the stage reads them
             var heavy = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).TryGetValue(FigurePlayer.Ground, out var f)
-                                              && f is "doubleKick" or "blast" or "withRiff").Select(t => t.Section).ToHashSet();
+                                              && Figures.Of(FigurePlayer.Ground, f) is { Heavy: true }).Select(t => t.Section).ToHashSet();
             foreach (var span in song.Map.Sections.Where(x => heavy.Contains(x.SectionId)))
             for (var bar = 0; bar < span.BarCount; bar++)
             {

@@ -16,7 +16,8 @@ public sealed class SectionDynamicsTest
 
     /// <summary>
     ///     How much louder each section's last appearance plays than its first, as rendered, every pitched part's notes
-    ///     but the soloists', in the first pattern of each; over a song's sections that play more than once.
+    ///     but the soloists', in the first pattern of each but its last bar, where the fills are; over a song's sections that
+    ///     play more than once.
     /// </summary>
     private static double[] Growth(CorpusSong song)
     {

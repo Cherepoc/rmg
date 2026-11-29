@@ -81,11 +81,8 @@ public sealed class SongStructureGeneratorTest
                 }
             );
 
+        // the wild end reusing none, which Parts_RespectLimits asserts
         await Assert.That(shared).IsGreaterThan(0);
-        // and none at the wild end, which reuses no section
-        var wild = Enumerable.Range(0, 200).Select(seed => SongStructureGenerator.Generate(new GenerationContext((ulong)seed), null, 1))
-            .Count(parts => parts.SelectMany(p => p.SectionIds.Distinct()).GroupBy(x => x).Any(x => x.Count() > 1));
-        await Assert.That(wild).IsEqualTo(0);
     }
 
     [Test]

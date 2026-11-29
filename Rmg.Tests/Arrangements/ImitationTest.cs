@@ -9,8 +9,8 @@ namespace Rmg.Tests.Arrangements;
 public sealed class ImitationTest
 {
     /// <summary>
-    ///     In a section Chamber's counter-melody imitates, its notes start where the melody's did a bar before, and each on the
-    ///     same step above its chord, an octave below, none in the section's first bar; the songs' own imitate nothing.
+    ///     In a section Chamber's counter-melody imitates, its notes start where the melody's did a bar before, none in the
+    ///     section's first bar; the songs' own imitate nothing.
     /// </summary>
     [Test]
     public async Task AnImitation_PlaysTheMelodysRhythmABarLater()
@@ -112,7 +112,8 @@ public sealed class ImitationTest
                     if (melody.Any(x => Sounds(x) && x.IsWithin(half, end)) || !melody.Any(x => x.IsWithin(start, half)))
                         continue;
                     rests++;
-                    var late = counter.Where(x => x.Position >= half + delay - 1e-9 && x.Position < end + delay - 1e-9).ToArray();
+                    // within the appearance, as the stage copies nothing of it into the next, which may double the melody itself
+                    var late = counter.Where(x => x.Position >= half + delay - 1e-9 && x.Position < Math.Min(end + delay, span.End) - 1e-9).ToArray();
                     copies += late.Length;
                     await Assert.That(late).IsEmpty().Because($"seed {song.Seed}, section {index} at {half}: the melody rests, its imitation plays at {string.Join(" ", late.Select(x => x.Position))}");
                 }

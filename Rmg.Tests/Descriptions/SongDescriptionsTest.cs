@@ -113,6 +113,8 @@ public sealed class SongDescriptionsTest
 
         Console.WriteLine($"{apart} sections described at two levels or more by their appearances");
         await Assert.That(checkedSongs).IsGreaterThan(24);
+        // seen 70 and 75 sections at offsets 0 and a million
+        await Assert.That(apart).IsGreaterThan(0);
     }
 
     [Test]

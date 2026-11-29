@@ -29,11 +29,7 @@ public sealed class TremoloTest
             var (index, _) = ((int, double))entry.Value!;
             // but in stop time, its phrases, in a bar of ensemble hits and under a drum solo's hits, whose hits a tremolo leaves
             // struck (Articulations.PicksOutOf)
-            var stopped = song.Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
-            var hits = song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
-            bool InStopTime(double at) => song.Map.Sections.Any(s => stopped.Any(x => Math.Abs(x - s.Start) < 1e-6) && at >= s.Start - 1e-9 && at < s.Start + s.Meter.PhraseDuration - 1e-9)
-                                          || song.Map.Sections.Any(s => hits.Any(x => at >= x - 1e-9 && at < x + s.Meter.BarDuration - 1e-9 && s.IsWithin(x)))
-                                          || song.Solos.Any(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 } && song.Map.Sections[x.Key].IsWithin(at));
+            bool InStopTime(double at) => song.InStopTimeOrHits(at) || song.Solos.Any(x => x.Value is { IsDrumSolo: true, HitEvery: > 0 } && song.Map.Sections[x.Key].IsWithin(at));
             // but the ending's final chord, which the band strikes once
             var notes = song.Song.Notes!.GetValueOrDefault(entry.Track)?.Where(x => song.Map.PlayingAt(x.Position) is { Index: var at, IsEnding: var ending } && at == index
                                                                                     && !(ending && FormLayers.HasFinalChord(song.Map.Ending.Kind))).ToArray() ?? [];
@@ -357,8 +353,7 @@ public sealed class TremoloTest
             {
                 var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
                 return song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).Select(x => (double)x.Value!)
-                    .Select(drop => song.Song.Notes!.Values.Any(t => t.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo is var to and > 0
-                                                                                 && Math.Abs(to + song.Map.BarBefore(drop) - drop) < 1e-6 && n.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0))).ToArray();
+                    .Select(drop => song.Song.Notes!.Values.Any(t => t.Any(n => TremoloBuildReportTest.StuttersInto(song, n, drop)))).ToArray();
             }).SelectMany(x => x).ToArray();
             return drops.Count(x => x) / (double)Math.Max(1, drops.Length);
         }

@@ -94,8 +94,9 @@ public sealed class SongIntroTest
             await Assert.That(intro.Window.Bars * first.Meter.BarDuration).IsEqualTo(first.Duration).Within(1e-6).Because($"seed {song.Seed}");
             // each on a pattern's line, or a phrase's where the section plays its pattern fewer times than parts come in, or a
             // bar's where it has fewer phrases than that too
-            var phrases = (int)Math.Round(first.Duration / first.Meter.PhraseDuration);
-            var unit = intro.Entries.Count(x => x.Entry < first.Duration - 1e-6) > phrases ? first.Meter.BarDuration : first.Meter.PhraseDuration;
+            var (entering, plays, phrases) = (intro.Entries.Count(x => x.Entry < first.Duration - 1e-6), (int)Math.Round(first.Duration / first.Meter.PatternDuration),
+                (int)Math.Round(first.Duration / first.Meter.PhraseDuration));
+            var unit = plays >= entering ? first.Meter.PatternDuration : phrases >= entering ? first.Meter.PhraseDuration : first.Meter.BarDuration;
             foreach (var entry in intro.Entries)
             {
                 var off = entry.Entry % unit;
@@ -174,9 +175,10 @@ public sealed class SongIntroTest
         foreach (var song in songs)
         {
             var clicks = song.Drums.Where(x => x.Position < song.Origin).ToArray();
-            // a count-in sound of a drum the song has, or where its first bar has none of them, its first drum's first sound
-            var has = song.Song.TrackDefinitions.Keys.Where(song.IsDrum).Select(DrumGroups.GetDrum).ToArray();
-            var sounds = FormLayers.CountInSounds.Where(x => has.Contains(x.Drum)).Select(x => x.Sound).Concat(has.Select(x => x.Sounds[0].Code)).ToHashSet();
+            // the first count-in sound whose drum the song has, the pedal hi-hat's where it has a hi-hat, or where it has none of
+            // them, the first sound of its lowest drum
+            var has = song.Song.TrackDefinitions.Keys.Where(song.IsDrum).Order().Select(DrumGroups.GetDrum).ToArray();
+            var expected = FormLayers.CountInSounds.Where(x => has.Contains(x.Drum)).Select(x => (int?)x.Sound).FirstOrDefault() ?? has[0].Sounds[0].Code;
 
             // a bar of them, on the meter's pulses or its second half of them
             var pulses = song.Map.Meter.Pulses;
@@ -184,7 +186,7 @@ public sealed class SongIntroTest
             await Assert.That(song.Origin).IsEqualTo(song.Map.Meter.BarDuration);
             await Assert.That(places.SequenceEqual(pulses) || places.SequenceEqual(pulses.Skip(pulses.Length / 2))).IsTrue();
             await Assert.That(clicks.Select(x => x.Value.Offset).Distinct().Count()).IsEqualTo(1);
-            await Assert.That(sounds).Contains(clicks[0].Value.Offset).Because($"seed {song.Seed}");
+            await Assert.That(clicks[0].Value.Offset).IsEqualTo(expected).Because($"seed {song.Seed}");
         }
 
         await Assert.That(songs.Length).IsGreaterThan(0);

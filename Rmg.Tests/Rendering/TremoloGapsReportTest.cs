@@ -28,11 +28,6 @@ public sealed class TremoloGapsReportTest
             foreach (var song in songs.Where(x => x.Song.TrackDefinitions.Values.Any(t => t.Role == role)))
             {
                 var notes = song.Song.Notes!.GetValueOrDefault(song.Track(role))?.ToArray() ?? [];
-                // stop time's phrases and a bar of ensemble hits, whose rests are the stop's
-                var stops = song.Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!).ToArray();
-                var hits = song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!).ToArray();
-                bool Stopped(double at) => song.Map.Sections.Any(s => stops.Any(x => Math.Abs(x - s.Start) < 1e-6) && at >= s.Start - 1e-9 && at < s.Start + s.Meter.PhraseDuration - 1e-9)
-                                           || song.Map.Sections.Any(s => hits.Any(x => at >= x - 1e-9 && at < x + s.Meter.BarDuration - 1e-9 && s.IsWithin(x)));
                 var picking = notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0).Select(x => song.Map.PlayingAt(x.Position)?.Index).ToHashSet();
                 foreach (var (a, b) in notes.Zip(notes.Skip(1)))
                 {
@@ -46,7 +41,8 @@ public sealed class TremoloGapsReportTest
                     (b.Position < phrase.End - 1e-9 ? within : across).Add(gap);
                     changing += song.ChordChanges.Any(x => x > a.Position + a.Value.Duration + 1e-9 && x < b.Position - 1e-9) ? 1 : 0;
                     atChange += song.ChordChanges.Any(x => Math.Abs(x - (a.Position + a.Value.Duration)) < 1e-6) ? 1 : 0;
-                    stopped += Stopped(a.Position + a.Value.Duration) ? 1 : 0;
+                    // stop time's phrases and a bar of ensemble hits, whose rests are the stop's
+                    stopped += song.InStopTimeOrHits(a.Position + a.Value.Duration) ? 1 : 0;
                 }
             }
 

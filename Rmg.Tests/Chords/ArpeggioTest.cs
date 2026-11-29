@@ -80,9 +80,9 @@ public sealed class ArpeggioTest
     public async Task AnAddedNinth_IsTheChordScalesSecond_AWholeToneOverTheRoot_NeverAMinorNinth()
     {
         Genre Coloured(ChordColour colour) => TestCorpus.Always(GenreChoices.Colour, GenreChoices.Name(colour.ToString()));
-        async Task<(int Off, int Ninths, int Flat)> Measure(ChordColour colour)
+        async Task<(int Off, int Ninths)> Measure(ChordColour colour)
         {
-            var (off, ninths, flat) = (0, 0, 0);
+            var (off, ninths) = (0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Coloured(colour)))))
             foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
             // a broken chord's notes, not another part's line the part plays over its arpeggio's state, a solo's stacked note
@@ -103,15 +103,12 @@ public sealed class ArpeggioTest
                 {
                     off++;
                     ninths += (pitch - chord.Root).Mod(12) == 2 ? 1 : 0;
-                    if (colour == ChordColour.AddedNinth && second == 1 && (pitch - chord.Root).Mod(12) == 1)
-                    {
-                        flat++;
-                        await Assert.That(false).IsTrue().Because($"seed {song.Seed}, track {track} at {note.Position}: {pitch}, a minor ninth over {chord.Root}");
-                    }
+                    if (colour == ChordColour.AddedNinth)
+                        await Assert.That(second == 1 && (pitch - chord.Root).Mod(12) == 1).IsFalse().Because($"seed {song.Seed}, track {track} at {note.Position}: {pitch}, a minor ninth over {chord.Root}");
                 }
             }
 
-            return (off, ninths, flat);
+            return (off, ninths);
         }
 
         var (coloured, uncoloured) = (await Measure(ChordColour.AddedNinth), await Measure(ChordColour.None));
@@ -145,8 +142,8 @@ public sealed class ArpeggioTest
 
     /// <summary>
     ///     A calibration: Bluegrass's banjo rolls where its rhythm part's own pool names the roll and its guitar's chords are
-    ///     whole: a rolled section's notes on its bar's 1st, 4th and 7th 8ths the thumb's under the two above them, the lowest
-    ///     of their cells, but where a fill, a walk or a change of chord takes the part (measured over 64 songs: 92%).
+    ///     whole: a rolled section's notes on the first 8th of each of its bar's cells, 4/4's 1st, 4th and 7th, the thumb's under
+    ///     the two above them, the lowest of their cells, but where a fill, a walk or a change of chord takes the part.
     /// </summary>
     [Test]
     public async Task ABluegrassBanjo_Rolls_ItsThumbOnTheCellsFirst8ths()
@@ -159,13 +156,23 @@ public sealed class ArpeggioTest
             var rolls = traced.Where(x => x.Track == song.Track(TrackRole.Rhythm) && (ArpeggioPattern)x.Value! == ArpeggioPattern.Roll).Select(x => x.Section).ToHashSet();
             rolled += rolls.Count;
             var notes = song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Rhythm))?.Where(x => song.Map.PlayingAt(x.Position) is { } at && rolls.Contains(at.Span.SectionId)).ToArray() ?? [];
-            // each note's 8th in its bar, by the map's bars, and the cell it falls in
-            var placed = notes.Select(x => (Note: x, Place: song.Map.PlaceOf(x.Position), Play: song.Map.PlayingAt(x.Position)!.Value.Index))
-                .Select(x => (x.Note, x.Play, x.Place.Bar, Eighth: x.Place.Beat * 2)).ToArray();
-            foreach (var cell in placed.GroupBy(x => (x.Play, x.Bar, Cell: (int)Math.Floor(x.Eighth + 1e-6) is var e ? (e < 6 ? e / 3 : 2) : 0)).Where(x => x.Count() >= 2))
+            // each note's 8th in its bar, by the map's bars, and the cell it falls in, the bar's own cells as the roll plays
+            // them (Arpeggios.RollCells), a short bar's and a section's own meter's
+            static (int Cell, int Start) CellOf(ImmutableArray<int> cells, double eighth)
+            {
+                var (at, start) = ((int)Math.Floor(eighth + 1e-6) % cells.Sum(), 0);
+                for (var cell = 0; cell < cells.Length; start += cells[cell++])
+                    if (at < start + cells[cell])
+                        return (cell, start);
+                throw new InvalidOperationException($"No cell holds the 8th {eighth}.");
+            }
+
+            var placed = notes.Select(x => (Note: x, Place: song.Map.PlaceOf(x.Position), Play: song.Map.PlayingAt(x.Position)!.Value.Index, Cells: Arpeggios.RollCells(song.Map.MeterAt(x.Position))))
+                .Select(x => (x.Note, x.Play, x.Place.Bar, Eighth: x.Place.Beat * 2, Cell: CellOf(x.Cells, x.Place.Beat * 2))).ToArray();
+            foreach (var cell in placed.GroupBy(x => (x.Play, x.Bar, x.Cell)).Where(x => x.Count() >= 2))
             {
                 // a cell that sounds its first 8th, the thumb's
-                var start = cell.Key.Cell * 3;
+                var start = cell.Key.Cell.Start;
                 var opening = cell.Where(x => Math.Abs(x.Eighth - start) < 1e-6).ToArray();
                 if (opening.Length == 0)
                     continue;
@@ -177,7 +184,7 @@ public sealed class ArpeggioTest
 
         Console.WriteLine($"{rolled} sections' banjos rolling, {whole} sections' chords whole; of {cells} cells, {low / (double)Math.Max(1, cells):P0} their thumb the lowest");
         await Assert.That(rolled).IsGreaterThan(20);
-        // seen 94% of 13,620 to 14,774 cells at offsets 0 and a million
+        // seen 94% of 14,781 and 13,650 cells at offsets 0 and a million
         await Assert.That(low / (double)cells).IsGreaterThan(0.6);
     }
 

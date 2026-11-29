@@ -77,6 +77,9 @@ public sealed class DeceptiveCadenceTest
 
         Console.WriteLine($"{played} deceptive cadences played; the melody alike in {same} of {compared}");
         await Assert.That(played).IsGreaterThan(SongCount / 4);
+        // a calibration against the replay breaking, as a later stage moves some of its notes (seen 143 of
+        // 147 and 176 of 182 at offsets 0 and a million)
+        await Assert.That(same).IsGreaterThan(compared / 2);
     }
 
     [Test]

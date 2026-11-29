@@ -115,16 +115,30 @@ public sealed class SongEndingTest
     {
         var overrides = new SongOverrides(Genre: genre is null ? null : GenrePresets.Genre(GenrePresets.All.Single(x => x.Id == genre)));
         var endings = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, overrides)).Where(x => FormLayers.HasFinalChord(Ending(x).Kind)).ToArray();
+        var striking = 0;
         foreach (var song in endings)
+        {
+            var last = song.Map.Sections[^1];
             foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
             {
                 var final = notes.Where(x => x.Position >= Ending(song).Start - 1e-9).ToArray();
                 double[] struck = Ending(song).Kind == EndingKind.Big ? [Ending(song).Start, Ending(song).Start + Ending(song).Held] : [Ending(song).Start];
                 await Assert.That(final.All(x => struck.Any(at => Math.Abs(x.Position - at) < 1e-6))).IsTrue().Because($"{genre} seed {song.Seed}, track {track}");
                 await Assert.That(final.All(x => x.Value.State.GetStateValue(CompositionStateKinds.Picked) == 0)).IsTrue().Because($"{genre} seed {song.Seed}, track {track}");
+                // and every part sounding in the last section, not resting there, striking it at each of its places, but the
+                // soloist's own track, which plays the solos alone, not the band's chord
+                var role = song.Song.TrackDefinitions[track].Role;
+                if (role == TrackRole.Solo || song.Resting(last).Contains(role) || !notes.Any(x => x.IsWithin(last.Start, last.End)))
+                    continue;
+                striking++;
+                foreach (var at in struck)
+                    await Assert.That(final.Any(x => Math.Abs(x.Position - at) < 1e-6)).IsTrue().Because($"{genre} seed {song.Seed}, {song.Song.TrackDefinitions[track].Role} striking nothing at {at}, {Ending(song).Kind}");
             }
+        }
 
+        Console.WriteLine($"{endings.Length} endings on a final chord, {striking} parts striking it");
         await Assert.That(endings.Length).IsGreaterThan(8);
+        await Assert.That(striking).IsGreaterThan(endings.Length);
     }
 
     /// <summary>

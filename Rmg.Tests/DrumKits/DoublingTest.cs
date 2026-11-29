@@ -9,6 +9,18 @@ public sealed class DoublingTest
     /// <summary>The bars before a line a fill may play in, in beats: the bar before it, a fill a span of that bar at the most.</summary>
     private static double FillBars(Meter meter) => meter.BarDuration;
 
+    /// <summary>
+    ///     Whether a position is where a fill or a landing may take a lead's notes: the last bar of a phrase, where a fill may
+    ///     take them into its run, as an intro's window ends on a phrase, from an 8th before it, where a push strikes its first
+    ///     beat's change, and a phrase's first half-beat, where a call may land with the band, pushed an 8th early now and then.
+    /// </summary>
+    private static bool InFillOrLanding(Rmg.Core.Songs.SectionSpan span, double position)
+    {
+        var phrase = span.Meter.PhraseDuration;
+        var inPhrase = (position - span.Start) % phrase;
+        return inPhrase >= phrase - FillBars(span.Meter) - Pushes.Early - 1e-9 || inPhrase < 0.5;
+    }
+
     /// <summary>Whether a section plays in stop time (<see cref="StopTime" />).</summary>
     private static bool InStopTime(CorpusSong song, int section) => song.Trace.Any(x => x.Point == TracePoints.StopTime && x.Section == section && ((System.Collections.Immutable.ImmutableArray<double>)x.Value!).Length > 0);
 
@@ -25,18 +37,9 @@ public sealed class DoublingTest
         foreach (var span in song.Map.Sections.Where((x, i) => x.SectionId == entry.Section && !InStopTime(song, x.SectionId)
                                                                && !song.Trace.Any(t => t.Point == TracePoints.DrumSolo && ((DrumSolo)t.Value!).Index == i)))
         {
-            // the groove's notes, but in the last bar of a phrase, where a fill may take the lead's notes into its run, as an
-            // intro's window ends on a phrase, from an 8th before it, where a push strikes its first beat's change, and at a
-            // phrase's first beat, where a call may land with the band, pushed an 8th early now and then
-            bool InFillBar(double position)
-            {
-                var phrase = span.Meter.PhraseDuration;
-                var inPhrase = (position - span.Start) % phrase;
-                return inPhrase >= phrase - FillBars(span.Meter) - Pushes.Early - 1e-9 || inPhrase < 0.5;
-            }
-            // a drum the song never plays has no notes
+            // the groove's notes, but where a fill or a landing may take the lead's; a drum the song never plays has none
             double[] Groove(int t) => [..song.Song.Notes!.GetValueOrDefault(t, EventTimeline.Create<Rmg.Core.Songs.RealizedNote>(0))
-                .Where(x => x.Position >= span.Start && x.Position < span.End && !InFillBar(x.Position))
+                .Where(x => x.Position >= span.Start && x.Position < span.End && !InFillOrLanding(span, x.Position))
                 .Select(x => Math.Round(x.Position, 6))];
             var lead = Groove(doubling.Lead).ToHashSet();
             var doubler = Groove(track);
@@ -72,13 +75,13 @@ public sealed class DoublingTest
             // the bars the drum sits out, by their letter in the section's scheme (DrumPresence)
             var resting = song.Trace.Where(x => x.Point == TracePoints.DrumPresence && x.Section == entry.Section).Select(x => ((BarDrums)x.Value!).Resting).FirstOrDefault() ?? [];
             var letters = ((PhraseScheme)song.Trace.First(x => x.Point == TracePoints.PhraseScheme && x.Section == entry.Section).Value!).Letters;
-            // the lead's strong beats in its groove, not in a pattern's last bar, where a fill plays, nor at its first beat,
-            // where a landing does, nor in a bar the drum sits out
+            // the lead's strong beats in its groove, not where a fill or a landing may take them, in every phrase as the first
+            // test has it, nor in a bar the drum sits out
             bool InGroove(double position)
             {
                 var inPattern = (position - span.Start) % span.Meter.PatternDuration;
                 var letter = letters[(int)Math.Floor(inPattern / span.Meter.BarDuration + 1e-9) % letters.Length];
-                return inPattern < span.Meter.PatternDuration - FillBars(span.Meter) && inPattern >= 0.5 && !resting.Contains((track, letter));
+                return !InFillOrLanding(span, position) && !resting.Contains((track, letter));
             }
             var strong = notes.GetValueOrDefault(doubling.Lead, EventTimeline.Create<Rmg.Core.Songs.RealizedNote>(0))
                 .Any(x => x.Position >= span.Start && x.Position < span.End && InGroove(x.Position) && x.Value.State.GetStateValue(CompositionStateKinds.BeatRank) <= doubling.MaxRank);

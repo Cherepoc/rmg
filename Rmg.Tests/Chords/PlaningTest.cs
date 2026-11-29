@@ -109,10 +109,15 @@ public sealed class PlaningTest
         await Task.CompletedTask;
     }
 
+    /// <summary>
+    ///     Planing's chance none in the middle, a wild section's alone, and so never in the plainest song, whose sections stray
+    ///     nowhere from it; a middling song's sections stray past the middle now and then, and may plane there, seldom.
+    /// </summary>
     [Test]
-    public async Task AMiddlingSong_NeverPlanes()
+    public async Task AMiddlingChance_IsNone_AndThePlainestSong_NeverPlanes()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, Progression(0.5))))
-            await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Planing).All(x => x.Value is null)).IsTrue();
+        await Assert.That(Planing.Chance.At(0.5)).IsEqualTo(0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, Progression(0))))
+            await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Planing).All(x => x.Value is null)).IsTrue().Because($"seed {song.Seed}");
     }
 }

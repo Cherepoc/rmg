@@ -40,11 +40,12 @@ public sealed class MediantTest
     [Test]
     public async Task AMediant_IsIiiOrViTurnedMajor_NowAndThenInMiddlingSongs_NeverInThePlainest()
     {
+        // each set made a few songs at a time as it is read, rather than all of them held at once
         foreach (var (name, songs) in new[]
                  {
-                     ("middling songs", TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0.5)))),
-                     ("orchestral", TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("orchestral"))))),
-                     ("the plainest songs", TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
+                     ("middling songs", TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0.5)))),
+                     ("orchestral", TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("orchestral"))))),
+                     ("the plainest songs", TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
                  })
         {
             var (thirds, mediants) = (0, 0);

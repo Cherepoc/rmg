@@ -11,7 +11,7 @@ public sealed class DrumOrnamentsTest
 {
     // a genre that flams and drags in every song
     private static readonly Genre Rudimental = new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-        .Add("rudiments", ImmutableDictionary<string, ByConvention>.Empty.Add("flams", new ByConvention(1, 1, 1)).Add("drags", new ByConvention(1, 1, 1))));
+        .Add(GenreChoices.Rudiments.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("flams", new ByConvention(1, 1, 1)).Add("drags", new ByConvention(1, 1, 1))));
 
     private static (bool Flams, bool Drags) Played(CorpusSong song) => ((bool, bool))song.Trace.Single(x => x.Point == TracePoints.DrumOrnaments).Value!;
 

@@ -63,16 +63,21 @@ public sealed class OctaveTest
     [Test]
     public async Task APartPlaysOneDoublingAtATime()
     {
-        var (checkedOctaves, imitated) = (0, 0);
-        // the songs' own, and Chamber's imitating every section it may, an imitation a doubling of the counter-melody's
+        var (checkedOctaves, imitated, echoed) = (0, 0, 0);
+        // the songs' own, Chamber's imitating every section it may, an imitation a doubling of the counter-melody's, and the
+        // echoing genres' echoing every section their counter-melody plays in, an echo a doubling of it too
         var chamber = Rmg.Tests.Genres.GenrePresets.With("chamber", GenreChoices.Doubling, ("imitation", 1));
-        foreach (var song in TestCorpus.Stream(128).Concat(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))))
+        foreach (var song in TestCorpus.Stream(128).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber))))
+                     .Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, ChannelEchoTest.Echoing(ChannelEchoTest.GenreOf(seed), seed)))))
         {
             var octaves = song.Trace.Where(x => x.Point == TracePoints.Octave).Select(x => ((int Index, TrackRole Role, double, bool InOctaves))x.Value!).Where(x => x.InOctaves).ToArray();
             var imitations = song.Trace.Where(x => x.Point == TracePoints.Imitation).Select(x => ((int Index, TrackRole Source, int))x.Value!).ToArray();
+            var echoes = song.Trace.Where(x => x.Point == TracePoints.LineEcho).Select(x => ((int Index, TrackRole Source, double))x.Value!).ToArray();
             imitated += imitations.Length;
+            echoed += echoes.Length;
             var pairs = song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int Index, TrackRole Source, TrackRole Target, int))x.Value!)
-                .Concat(imitations.Select(x => ((int Index, TrackRole Source, TrackRole Target, int))(x.Index, x.Source, TrackRole.CounterMelody, 0))).ToArray();
+                .Concat(imitations.Select(x => ((int Index, TrackRole Source, TrackRole Target, int))(x.Index, x.Source, TrackRole.CounterMelody, 0)))
+                .Concat(echoes.Select(x => ((int Index, TrackRole Source, TrackRole Target, int))(x.Index, x.Source, TrackRole.CounterMelody, 0))).ToArray();
 
             foreach (var octave in octaves)
             {
@@ -81,8 +86,10 @@ public sealed class OctaveTest
             }
         }
 
+        Console.WriteLine($"{checkedOctaves} appearances in octaves, {imitated} imitated, {echoed} echoed");
         await Assert.That(checkedOctaves).IsGreaterThan(0);
         await Assert.That(imitated).IsGreaterThan(0);
+        await Assert.That(echoed).IsGreaterThan(0);
     }
 
     [Test]

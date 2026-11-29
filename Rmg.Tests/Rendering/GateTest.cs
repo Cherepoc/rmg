@@ -39,7 +39,7 @@ public sealed class GateTest
 
             // sounding on every bar's first 16th it holds a note over
             var timeline = song.Song.Notes!.Values.First(n => n.Any(y => y.Value.State.GetStateValue(CompositionStateKinds.Gate) != 0));
-            foreach (var section in song.Map.Sections)
+            foreach (var section in Plays(song))
             foreach (var note in timeline.Where(x => x.Position >= section.Start - 1e-9 && x.Position < section.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0))
             for (var bar = section.Start + Math.Ceiling((note.Position - section.Start - 1e-9) / section.Meter.BarDuration) * section.Meter.BarDuration;
                  bar < note.Position + note.Value.Duration - 1e-9;
@@ -80,6 +80,13 @@ public sealed class GateTest
         await Assert.That(windowed).IsGreaterThan(2);
     }
 
+    /// <summary>
+    ///     The stretches a song plays, its sections, a hook intro's or an intro of entries' window as the section it plays,
+    ///     and its ending, but an ending on a final chord, which the band strikes once and holds (<see cref="FormLayers.HasFinalChord" />).
+    /// </summary>
+    private static IEnumerable<SectionSpan> Plays(CorpusSong song) =>
+        song.Map.Plays.Where(x => !(x.IsEnding && FormLayers.HasFinalChord(song.Map.Ending.Kind))).Select(x => x.Span);
+
     /// <summary>Whether a place falls in a bar of ensemble hits, which the band strikes on the kick's notes, off the beats too (StopTime).</summary>
     private static bool InHitBar(CorpusSong song, double position) =>
         song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)
@@ -91,7 +98,7 @@ public sealed class GateTest
         var gated = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Gating))))
         foreach (var timeline in song.Song.Notes!.Values.Where(n => n.Any(y => y.Value.State.GetStateValue(CompositionStateKinds.Gate) != 0)))
-        foreach (var section in song.Map.Sections)
+        foreach (var section in Plays(song))
         foreach (var note in timeline.Where(x => x.Position >= section.Start - 1e-9 && x.Position < section.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
                                                  && !InHitBar(song, x.Position)))
         {
@@ -137,7 +144,7 @@ public sealed class GateTest
         var (restruck, held) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Gating))))
         foreach (var (track, timeline) in song.Song.Notes!.Where(x => x.Value.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.Gate) != 0)))
-        foreach (var section in song.Map.Sections)
+        foreach (var section in Plays(song))
         foreach (var note in timeline.Where(x => x.Position >= section.Start - 1e-9 && x.Position < section.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Arpeggio).Value == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0))
         {
             var program = InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[track]).InstrumentCode);

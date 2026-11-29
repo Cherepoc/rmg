@@ -144,7 +144,8 @@ public sealed class SongSettingsTest
         var slow = 0;
         foreach (var seed in Enumerable.Range(0, 16))
         {
-            var song = Rmg.Core.Composition.SongGenerator.GenerateSong((ulong)seed, new SongOverrides(Base: 0, Genre: Genres.GenrePresets.Genre("darkJazz")));
+            // the corpus's songs, moved by its offset, as the suite's others are
+            var song = Rmg.Core.Composition.SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Base: 0, Genre: Genres.GenrePresets.Genre("darkJazz")));
             var tempo = song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(Rmg.Core.Events.StateKinds.Tempo);
             if (tempo * Meter.BaseTempo >= 60)
                 continue;

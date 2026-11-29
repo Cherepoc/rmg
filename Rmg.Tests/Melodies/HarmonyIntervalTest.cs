@@ -11,8 +11,8 @@ public sealed class HarmonyIntervalTest
     public async Task AGenreOfFourthsAndFifths_HarmonisesTheMelodyInThemAlone()
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-            .Add("harmonyInterval", ImmutableDictionary<string, ByConvention>.Empty.Add("fourths", new(1, 1, 1)))
-            .Add("doubling", ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
+            .Add(GenreChoices.HarmonyInterval.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("fourths", new(1, 1, 1)))
+            .Add(GenreChoices.Doubling.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
         var steps = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
             .SelectMany(song => song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int, TrackRole Source, TrackRole, int Step))x.Value!))
             .Where(x => x.Source == TrackRole.Melody).Select(x => x.Step).ToArray();
@@ -31,8 +31,8 @@ public sealed class HarmonyIntervalTest
     public async Task AGenreOfThirdsAndFourths_HarmonisesTheMelodyInBoth()
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-            .Add("harmonyInterval", ImmutableDictionary<string, ByConvention>.Empty.Add("thirds", new(1, 1, 1)).Add("fourths", new(1, 1, 1)))
-            .Add("doubling", ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
+            .Add(GenreChoices.HarmonyInterval.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("thirds", new(1, 1, 1)).Add("fourths", new(1, 1, 1)))
+            .Add(GenreChoices.Doubling.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
         var steps = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
             .SelectMany(song => song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int, TrackRole Source, TrackRole, int Step))x.Value!))
             .Where(x => x.Source == TrackRole.Melody).Select(x => x.Step).ToArray();
@@ -53,7 +53,7 @@ public sealed class HarmonyIntervalTest
     public async Task AHarmony_KeepsOffTheThirdASusChordLeavesOut()
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-            .Add("doubling", ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
+            .Add(GenreChoices.Doubling.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("harmony", new(1, 1, 1))));
         var (weak, third) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {

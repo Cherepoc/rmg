@@ -61,10 +61,10 @@ public sealed class ExpressionTest
     private static readonly Genre Trembling = new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
         .Add(GenreChoices.StrongEffect.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.Name(nameof(StrongEffect.Tremolo)), new(1, 1, 1))));
 
-    /// <summary>A part's notes in each appearance, but a riser's, with whether each trembles.</summary>
+    /// <summary>A part's notes in each stretch the song plays, its intro and its ending among them, but a riser's, with whether each trembles.</summary>
     private static IEnumerable<(int Track, SectionSpan Span, (double Position, double Duration, bool Trembles)[] Notes)> TremoloSections(CorpusSong song) =>
         from track in song.Song.Notes!.Where(x => x.Value.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.Tremolo) > 0))
-        from span in song.Map.Sections
+        from span in song.Map.Plays.Select(x => x.Span)
         let notes = track.Value.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && !Risers.IsRiser(x.Value.State))
             .Select(x => (x.Position, x.Value.Duration, x.Value.State.GetStateValue(CompositionStateKinds.Tremolo) > 0)).ToArray()
         where notes.Length > 0

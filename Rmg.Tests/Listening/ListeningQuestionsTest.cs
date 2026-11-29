@@ -31,17 +31,12 @@ public sealed class ListeningQuestionsTest
     ///     are: an amount or its three ends; none for none.
     /// </param>
     /// <param name="At">Where the song first plays the device, in beats, as its trace and notes have it; none where it does not.</param>
-    /// <param name="In">The sections the device plays in, where alone it is listened to; every section for none.</param>
+    /// <param name="In">The sections the device plays in, where alone it is listened to, for a device given no places; every section for none.</param>
     /// <param name="With">The settings the songs with the device are given, by the page's name, as its steps; none for none.</param>
     /// <param name="Without">The settings the songs without it are given, as <paramref name="With" />.</param>
     /// <param name="Places">
     ///     Where the device plays, in beats, each heard from the bar before it, alike in the two songs; none
     ///     for a device that plays throughout what it is heard in, heard from a pattern's start.
-    /// </param>
-    /// <param name="Contrast">
-    ///     Where a device that is a contrast within the song first plays its other side, in beats, which the song is heard
-    ///     from, the bar before, so that both are heard in it, its place still where the songs differ: a line plain before
-    ///     it is picked; none for a device heard at its place alone.
     /// </param>
     /// <param name="Part">
     ///     The part its device plays, by the name the page lists it under, which each of its songs names to listen to, a
@@ -61,7 +56,6 @@ public sealed class ListeningQuestionsTest
         Dictionary<string, int>? Without = null,
         Func<CorpusSong, double[]>? Places = null,
         Dictionary<string, Dictionary<string, object>>? WithPatch = null,
-        Func<CorpusSong, double?>? Contrast = null,
         string? Part = null
     );
 
@@ -98,20 +92,20 @@ public sealed class ListeningQuestionsTest
         new("country-solo-walk", "A Country bass walking in quarters under a solo where the verses around it play their bass in two or on its own line, against the same solo with no walk: the band opening up under the soloist, or a bass that wanders off?",
             "Whether the bass's figure leans to the walk under a solo (Figure.SoloLean, Figures.SoloWalkOdds 16) where a genre names the walk, Country's 20-30-30 and Bluegrass's 25-40-40 (figure.bass's walk), here against Country with no walk; heard worse, the walk taken out of Country and Bluegrass.", "country", [],
             new() { ["figure.bass"] = new() { ["walk"] = 0 } },
-            x => WalkingSolos(x).Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => WalkingSolos(x).Contains(span), Places: x => [..WalkingSolos(x).Select(s => s.Start)],
+            x => WalkingSolos(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..WalkingSolos(x).Select(s => s.Start)],
             Part: "Bass"),
         new("dub-riddim", "A Dub section opening on its riddim, the drums and the bass alone for a phrase before the band comes back, against the same section opening on one of them alone or played whole: the riddim stripped bare, or a mix that has lost its band?",
             "Whether a genre's texture plays the riddim among the parts alone (Texture.Alones' riddim, alone.riddim: Dub 100 beside the drums' and the bass's 40, its texture's alone 20-30-40; Reggae, Hip-hop and Soul 100, Disco, Funk, Funk rock and Jazz-funk 60), here against Dub with no riddim; heard worse, the riddim taken out of the eight genres' pools.", "dub", [],
             new() { ["alone"] = new() { ["riddim"] = 0 } },
-            x => Riddims(x).Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Riddims(x).Contains(span), Places: x => [..Riddims(x).Select(s => s.Start)]),
+            x => Riddims(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Riddims(x).Select(s => s.Start)]),
         new("latin-cascara", "A Latin section's time kept on the cáscara, the timbale shell's pattern over the clave's side, on the hi-hat, the ride or a timbale keeping time, on its shell or in a louder section its bell, against the same section keeping its own time: the salsa's pulse, or a clatter?",
             "Whether the drums keeping time play the cáscara (figure.time's cascara32 and cascara23, Latin 40-60-60 and 20-30-30, Disco 0-5-10 each: Figures' cáscara over the song's clave, on the hi-hat, the ride and a timbale keeping time (Figure.Drums), the timbale on its shell or its bell by the section's energy (Figure.Sounds)), here against Latin without it; heard worse, the cáscara taken out of the two genres' pools.", "latin", [],
             new() { ["figure.time"] = new() { ["cascara32"] = 0, ["cascara23"] = 0 } },
-            x => Cascaras(x).Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Cascaras(x).Contains(span), Places: x => [..Cascaras(x).Select(s => s.Start)]),
+            x => Cascaras(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Cascaras(x).Select(s => s.Start)]),
         new("celtic-modal-shuttle", "A Celtic section in Mixolydian or Dorian rocking between home and the chord a whole step below, I–♭VII or i–♭VII over and over, against the same section's chords drawn by their motions: the tune's double tonic, or a loop that goes nowhere?",
             "Whether the modal shuttle plays as a genre's named loop (progression's modalShuttle, Celtic and Medieval 40-35-25, Dungeon synth 30-25-20, Doom and Black metal 25-20-15, Rock and Heavy metal 20-15-10, Nu metal 15-10-10, Symphonic metal 10-10-5: Progressions.Templates, where the section's scale makes the ♭VII, its roots kept from a borrowed mode), here every modal section shuttling against none; heard worse, the genres' weights lowered or the shuttle taken out.", "celtic", [],
             new() { ["progression"] = new() { ["modalShuttle"] = 0 } },
-            x => Shuttles(x).Select(s => (double?)s.Start).FirstOrDefault(), In: (x, span) => Shuttles(x).Contains(span), Places: x => [..Shuttles(x).Select(s => s.Start)],
+            x => Shuttles(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Shuttles(x).Select(s => s.Start)],
             WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["modalShuttle"] = 100 } }),
         new("trance-build-stutter", "A Trance build's chords, pad or lead struck again and again over the bars before the drop, in 8ths, then 16ths, then 32nds with the snare's roll, against the same build played as written: the build winding up into the drop, or a part stuttering over it?",
             "Whether a dance genre's parts stutter over a drop's build on the snare roll's grid (articulation.tremoloBuild, Trance and Psytrance 10-20-30, House 5-10-15, Techno 5-10-20, Drum and bass 5-15-25: Articulations.Tremolo over FormLayers.BuildOf, a synth struck at the roll's step, a hand no quicker than it plays), here every part that may building into every drop against none; heard worse, the genres' chances lowered or taken out.", "trance", [],
@@ -128,7 +122,7 @@ public sealed class ListeningQuestionsTest
         new("jazzmetal-closing-cycle", "A Jazz metal riff of odd groups, the piano and the bass in unison, closing on the bar, 3+3+3+3+4 or 5+5+6 in a bar of 4/4 over a backbeat that keeps it, against the same riff's cycle drifting across the bar lines until its pattern starts it afresh: a folk dance's lilt over the groove, or a riff that only stumbles?",
             "Whether a genre's polymeter closes on the bar (polymeter.closes, Jazz metal 70-60-40: Polymeter.Closing, the cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell the rest), here every polymetric section closing against drifting; heard worse, Jazz metal's cycles drifting as the songs' do.", "jazzMetal", [],
             new() { ["polymeter"] = new() { ["closes"] = 0 } },
-            x => Closed(x) is { Length: > 0 } at ? at[0] : null, In: (x, span) => Closed(x).Contains(span.Start), Places: Closed, WithPatch: new() { ["polymeter"] = new() { ["closes"] = 100 } }),
+            x => Closed(x) is { Length: > 0 } at ? at[0] : null, Places: Closed, WithPatch: new() { ["polymeter"] = new() { ["closes"] = 100 } }),
         new("jazzmetal-voice-unison", "A Jazz metal melody on the piano sung with it in unison by a wordless voice, note for note in the piano's register, against the voice singing a counter-melody of its own: a tune carried by the voice, or a doubling that blurs the piano?",
             "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.", "jazzMetal", [],
             new() { ["doubling"] = new() { ["unison"] = 0, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } },
@@ -264,14 +258,6 @@ public sealed class ListeningQuestionsTest
         var moved = SectionsOf(song, TracePoints.DrumRoles, x => ((ImmutableDictionary<int, DrumRole>)x.Value!).Count > 0);
         return SectionsOf(song, TracePoints.Kit, x => moved.Contains(x.Section) && ((SectionKit)x.Value!).Leads.TryGetValue(DrumRole.Time, out var time)
                                                     && (time == DrumDefinitions.Ride || time == DrumDefinitions.Cymbal));
-    }
-
-    /// <summary>Where a song's part of a role plays on one of those General MIDI programs, each appearance of such a section, a solo's for the soloist and none else's, in beats.</summary>
-    private static double[] Played(CorpusSong song, TrackRole role, params int[] programs)
-    {
-        var notes = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack track && track.Role == role && programs.Contains(track.InstrumentCode))
-            .SelectMany(x => x.Value).Select(x => x.Position).ToArray();
-        return [..song.Map.Sections.Where(x => song.IsSolo(x) == (role == TrackRole.Solo) && notes.Any(n => n >= x.Start - 1e-9 && n < x.End - 1e-9)).Select(x => x.Start)];
     }
 
     /// <summary>The sections the trace finds a point in, of a track or of any.</summary>
@@ -418,9 +404,6 @@ public sealed class ListeningQuestionsTest
             return (null, missed);
         var best = measured.Max(x => x.Difference);
         var (most, at, from) = measured.First(x => x.Difference >= best * NearBest - 1e-9);
-        // a contrast heard from its other side, the bar before it
-        if (question.Contrast?.Invoke(with) is { } other && Seconds(BarBefore(other)) < from)
-            from = Seconds(BarBefore(other));
         var parts = difference.Parts(at, at + Heard).OrderByDescending(x => x.Value).ToArray();
         // a part once, at its largest share, which its second take or its other instrument would name again
         return ((most, at, from, [..parts.Where(x => x.Value >= parts.FirstOrDefault().Value * ListenedShare).DistinctBy(x => x.Key.Split(" (")[0]).Take(Listened).Select(x => x.Key)]), missed);
@@ -488,6 +471,8 @@ public sealed class ListeningQuestionsTest
         foreach (var question in Queue)
         {
             await Assert.That(question.Skip.All(SongGenerator.SkippableStages.Contains)).IsTrue().Because(question.Id);
+            // its sections to listen in given only where it gives no places, which Measure would read in their place
+            await Assert.That(question.In is null || question.Places is null).IsTrue().Because($"{question.Id}: sections and places both given");
             // its verdicts kept whole, the longest choice after its id
             await Assert.That($"{question.Id}:without".Length).IsLessThanOrEqualTo(Rmg.WebApi.Analytics.AnalyticsEndpoints.DetailLength).Because(question.Id);
             // and a verdict the server takes
@@ -507,6 +492,15 @@ public sealed class ListeningQuestionsTest
         await Assert.That(ids.SequenceEqual(Round.Select(x => x.Id))).IsTrue().Because("listening.json is the round, written again by Write");
         foreach (var question in file.RootElement.EnumerateArray())
             await Assert.That(question.GetProperty("seeds").GetArrayLength()).IsGreaterThan(0).Because(question.GetProperty("id").GetString()!);
+        // every written song made and measured as its question hears it, in parallel, the songs' measures then asserted in
+        // order, as each costs two songs made and rendered
+        var songs = Round.SelectMany(asked => file.RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetString() == asked.Id).GetProperty("seeds").EnumerateArray()
+            .Select(written => (Asked: asked, Seed: written.GetProperty("seed").GetString()!))).ToArray();
+        var heards = TestCorpus.InParallel(Enumerable.Range(0, songs.Length), i =>
+        {
+            var song = TestCorpus.OfSongSeed(Base62.ToSeed(songs[i].Seed)!.Value, OverridesOf(songs[i].Asked, false));
+            return songs[i].Asked.At(song) is { } at ? Measure(songs[i].Asked, song, at).Heard : null;
+        }).Select((x, i) => (songs[i].Asked.Id, songs[i].Seed, Heard: x)).ToDictionary(x => (x.Id, x.Seed), x => x.Heard);
         // and every question asking as the code has it: its genre, the stages it leaves out and its patch, which a change
         // to the code makes Write written again for
         foreach (var asked in Round)
@@ -525,10 +519,9 @@ public sealed class ListeningQuestionsTest
             await Assert.That(entry.GetProperty("decides").GetString()).IsEqualTo(asked.Decides).Because(asked.Id);
             foreach (var written in entry.GetProperty("seeds").EnumerateArray())
             {
-                var song = TestCorpus.OfSongSeed(Base62.ToSeed(written.GetProperty("seed").GetString()!)!.Value, OverridesOf(asked, false));
                 var because = $"{asked.Id}, seed {written.GetProperty("seed").GetString()}";
-                await Assert.That(asked.At(song)).IsNotNull().Because(because);
-                var heard = Measure(asked, song, asked.At(song)!.Value).Heard;
+                // none where the song no longer plays the device, or plays it nowhere heard
+                var heard = heards[(asked.Id, written.GetProperty("seed").GetString()!)];
                 await Assert.That(heard is { } place && Math.Abs(Math.Round(place.At, 1) - written.GetProperty("at").GetDouble()) < 1e-6).IsTrue().Because(because);
                 // and where the page starts it, and the parts it names to listen to, as they are written
                 await Assert.That(Math.Abs(Math.Round(heard!.Value.From, 1) - written.GetProperty("from").GetDouble()) < 1e-6).IsTrue().Because($"{because}: its start");

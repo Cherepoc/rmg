@@ -18,27 +18,37 @@ public sealed class StateTraceTest
         "Bar pattern", "Beat", "Note", "Bar", StateContribution.UnlabeledLayer
     ];
 
+    /// <summary>
+    ///     Every part's bar patterns traced, in the corpus's first song that plays drums, as a song of another corpus may
+    ///     leave them out; failing where none of the first 64 does.
+    /// </summary>
     [Test]
     public async Task Trace_RecordsEveryTracksBarPatterns()
     {
-        using var trace = StateTrace.Start();
-        var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(1));
+        for (var seed = 1; seed <= 64; seed++)
+        {
+            using var trace = StateTrace.Start();
+            var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed));
+            // every part with notes of its own, a riff's twin playing the riff's and the solo part a solo's, but a pad, whose
+            // chords come of the chord changes, not of bar patterns; a drum's where a section's kit has it, as a crash only a
+            // fill or a landing strikes plays no pattern
+            var kits = trace.Entries.Where(x => x.Point == TracePoints.Kit).SelectMany(x => ((SectionKit)x.Value!).Drums).Select(DrumGroups.GetTrackNumber).ToHashSet();
+            var expected = song.TrackDefinitions.Where(x => x.Value.Role.HasNotesOfItsOwn() && x.Value.Role != Rmg.Core.Songs.TrackRole.Pad
+                                                            && (!song.IsDrum(x.Key) || kits.Contains(x.Key))).Select(x => x.Key).ToArray();
+            if (!expected.Any(song.IsDrum))
+                continue;
 
-        var tracks = trace.Entries.Where(x => x.Point == TracePoints.BarPattern).Select(x => x.Track).ToHashSet();
+            var tracks = trace.Entries.Where(x => x.Point == TracePoints.BarPattern).Select(x => x.Track).ToHashSet();
+            await Assert.That(trace.Entries.Count).IsGreaterThan(0);
+            await Assert.That(tracks.IsSupersetOf(expected)).IsTrue().Because($"seed {seed}, untraced: {string.Join(", ", expected.Except(tracks))}");
+            // a bar of its section's pattern, and a place in it, in its section's meter, the song's for an entry of no section
+            var meters = song.Map!.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
+            await Assert.That(trace.Entries.All(x => x.Bar >= 0 && x.Bar < meters.GetValueOrDefault(x.Section, song.Map.Meter).PatternBarCount)).IsTrue();
+            await Assert.That(trace.Entries.All(x => x.Position >= 0 && x.Position < meters.GetValueOrDefault(x.Section, song.Map.Meter).BarDuration)).IsTrue();
+            return;
+        }
 
-        await Assert.That(trace.Entries.Count).IsGreaterThan(0);
-        // every part with notes of its own, a riff's twin playing the riff's and the solo part a solo's, but a pad, whose chords
-        // come of the chord changes, not of bar patterns; a drum's where a section's kit has it, as a crash only a fill or a
-        // landing strikes plays no pattern
-        var kits = trace.Entries.Where(x => x.Point == TracePoints.Kit).SelectMany(x => ((SectionKit)x.Value!).Drums).Select(DrumGroups.GetTrackNumber).ToHashSet();
-        var expected = song.TrackDefinitions.Where(x => x.Value.Role.HasNotesOfItsOwn() && x.Value.Role != Rmg.Core.Songs.TrackRole.Pad
-                                                        && (!song.IsDrum(x.Key) || kits.Contains(x.Key))).Select(x => x.Key).ToArray();
-        await Assert.That(expected.Any(song.IsDrum)).IsTrue();
-        await Assert.That(tracks.IsSupersetOf(expected)).IsTrue().Because($"untraced: {string.Join(", ", expected.Except(tracks))}");
-        // a bar of its section's pattern, and a place in it, in its section's meter, the song's for an entry of no section
-        var meters = song.Map!.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
-        await Assert.That(trace.Entries.All(x => x.Bar >= 0 && x.Bar < meters.GetValueOrDefault(x.Section, song.Map.Meter).PatternBarCount)).IsTrue();
-        await Assert.That(trace.Entries.All(x => x.Position >= 0 && x.Position < meters.GetValueOrDefault(x.Section, song.Map.Meter).BarDuration)).IsTrue();
+        throw new InvalidOperationException("None of the corpus's first 64 songs plays drums.");
     }
 
     [Test]

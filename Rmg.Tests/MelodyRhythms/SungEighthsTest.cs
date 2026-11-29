@@ -7,16 +7,18 @@ namespace Rmg.Tests.MelodyRhythms;
 /// <summary>A melody sung in 8ths, no note of its own shorter (<see cref="MelodyLayers.SungEighths" />).</summary>
 public sealed class SungEighthsTest
 {
-    /// <summary>The plainest song sings every section in 8ths.</summary>
+    /// <summary>The plainest song sings every section in 8ths, a convention, and the wildest none.</summary>
     [Test]
-    public async Task ThePlainestSong_SingsEverySectionInEighths()
+    [Arguments(0.0)]
+    [Arguments(1.0)]
+    public async Task ThePlainestSong_SingsEverySectionInEighths_AndTheWildestNone(double unconventionality)
     {
         var sections = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: unconventionality))))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.SungEighths))
         {
             sections++;
-            await Assert.That((bool)entry.Value!).IsTrue().Because($"seed {song.Seed}, section {entry.Section}");
+            await Assert.That((bool)entry.Value!).IsEqualTo(unconventionality == 0).Because($"seed {song.Seed}, section {entry.Section}");
         }
 
         await Assert.That(sections).IsGreaterThanOrEqualTo(32);

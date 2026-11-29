@@ -83,9 +83,7 @@ public sealed class LiltTest
     [Test]
     public async Task ASwingingSong_KeepsItsNotesOrderAndItsBarsStarts_AndItsShortNotesATenthOfASecond()
     {
-        var always = new Genre(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
-            .Add(GenreChoices.FeelChances.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty
-                .Add("swing", new(1, 1, 1)).Add("lilt", new(1, 1, 1))));
+        var always = TestCorpus.Always(GenreChoices.FeelChances, "swing", "lilt");
         var celtic = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("celtic"))))
             .Where(x => x.Swing.Lilt > 0).ToArray();
         var mixed = new[] { (new Meter([4, 4, 6]), (double?)null), (Meter.TwelveEight, 0.45), (Meter.SixEight, 0.45) }

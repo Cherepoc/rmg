@@ -187,12 +187,12 @@ public sealed class SoloTest
 
     /// <summary>
     ///     A solo's notes, its first soloist's, whose plan the trace records, in each of its solos of its own, with the
-    ///     solo's span, the soloist's vocabulary played; in a trade the first's turns alone, as the others play lines of
-    ///     their own plans; a solo on the melody plays the tune whole instead.
+    ///     solo's place and span, the soloist's vocabulary played; in a trade the first's turns alone, as the others play
+    ///     lines of their own plans; a solo on the melody plays the tune whole instead.
     /// </summary>
-    private static IEnumerable<(SectionSpan Span, TimelineItem<RealizedNote>[] Notes, SoloLines.Segment[] Plan)> SolosNotes(CorpusSong song) =>
-        Plans(song).Where(x => x.IsOwn).Select(x => (Span: song.Map.Sections[x.Index], Solo: song.Solos[x.Index], x.Plan))
-            .Select(x => (x.Span, song.Song.Notes!.GetValueOrDefault(song.Song.Track(x.Solo.Soloists[0]))?
+    private static IEnumerable<(int Index, SectionSpan Span, TimelineItem<RealizedNote>[] Notes, SoloLines.Segment[] Plan)> SolosNotes(CorpusSong song) =>
+        Plans(song).Where(x => x.IsOwn).Select(x => (x.Index, Span: song.Map.Sections[x.Index], Solo: song.Solos[x.Index], x.Plan))
+            .Select(x => (x.Index, x.Span, song.Song.Notes!.GetValueOrDefault(song.Song.Track(x.Solo.Soloists[0]))?
                 .Where(n => n.Position >= x.Span.Start - 1e-9 && n.Position < x.Span.End - 1e-9 && (x.Solo.Mode != SoloMode.Trading || x.Solo.TurnAt(x.Span, n.Position) == 0)).ToArray() ?? [], x.Plan));
 
     /// <summary>
@@ -204,7 +204,7 @@ public sealed class SoloTest
     {
         var lines = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Spaced(1)))))
-        foreach (var (span, notes, plan) in SolosNotes(song).Where(x => x.Span.Meter.PhraseBars % 4 == 0 && x.Span.Cut == 0))
+        foreach (var (_, span, notes, plan) in SolosNotes(song).Where(x => x.Span.Meter.PhraseBars % 4 == 0 && x.Span.Cut == 0))
         {
             var bar = span.Meter.BarDuration;
             for (var line = span.Start; line + 4 * bar <= span.End + 1e-9; line += 4 * bar)
@@ -232,7 +232,7 @@ public sealed class SoloTest
         foreach (var space in new[] { 0.0, 1.0 })
         {
             var solos = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => SolosNotes(TestCorpus.Get(seed, new SongOverrides(Genre: Spaced(space)))).ToArray()).SelectMany(x => x).ToArray();
-            double Silent((SectionSpan Span, TimelineItem<RealizedNote>[] Notes, SoloLines.Segment[] Plan) solo)
+            double Silent((int Index, SectionSpan Span, TimelineItem<RealizedNote>[] Notes, SoloLines.Segment[] Plan) solo)
             {
                 var sounding = 0.0;
                 var reach = solo.Span.Start;
@@ -349,11 +349,11 @@ public sealed class SoloTest
             var (notes, on) = (0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
             {
-                foreach (var (span, solo, plan) in SolosNotes(song))
+                foreach (var (index, span, solo, plan) in SolosNotes(song))
                 {
                     // the band's onsets in the solo, as the solo reads them: the rhythm part's where it plays there, the chords'
                     // where it does not, a part among the soloists none of the band's, its comping in another's turn neither
-                    var soloists = song.Solos[Array.IndexOf([..song.Map.Sections], span)].Soloists;
+                    var soloists = song.Solos[index].Soloists;
                     double[] Onsets(TrackRole role) => soloists.Contains(role) ? [] : song.Song.Notes!.GetValueOrDefault(song.Track(role))?
                         .Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)
                         .Select(x => x.Position).ToArray() ?? [];
@@ -392,7 +392,7 @@ public sealed class SoloTest
             var (solos, released, bent, shaken) = (0, 0, 0, 0);
             var gestures = new Dictionary<SoloGesture, double>();
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
-            foreach (var (_, notes, plan) in SolosNotes(song).Where(x => x.Notes.Length > 0))
+            foreach (var (_, _, notes, plan) in SolosNotes(song).Where(x => x.Notes.Length > 0))
             {
                 var top = notes.MaxBy(x => x.Value.Pitches.Max());
                 var at = plan.FirstOrDefault(x => top.Position >= x.Start - 1e-9 && top.Position < x.End - 1e-9);
@@ -417,7 +417,7 @@ public sealed class SoloTest
     /// <summary>
     ///     A solo's chromatic note, its scale's step altered, approaches the next on the beat a semitone from it, in whatever
     ///     octave the line's register puts that note, played off its bar's pulses itself; Jazz's solos play them and Celtic's, which
-    ///     keep to their mode, never (seen 2.9% of Jazz's solo notes).
+    ///     keep to their mode, never (seen 2.1% and 1.9% of Jazz's solo notes at offsets 0 and a million).
     /// </summary>
     [Test]
     public async Task AChromaticNote_ApproachesTheNextOnTheBeat_JazzsAndNeverCeltics()
@@ -426,7 +426,7 @@ public sealed class SoloTest
         {
             var (notes, chromatic) = (0, 0);
             foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
-            foreach (var (span, solo, _) in SolosNotes(song))
+            foreach (var (_, span, solo, _) in SolosNotes(song))
             for (var i = 0; i < solo.Length; i++)
             {
                 notes++;
@@ -524,9 +524,12 @@ public sealed class SoloTest
     }
 
     /// <summary>Whether an appearance before a song's appearance at a place sang its section's melody, playing no solo.</summary>
-    private static bool Sung(CorpusSong song, int index) =>
-        Enumerable.Range(0, index).Any(j => song.Map.Sections[j].SectionId == song.Map.Sections[index].SectionId && !song.Solos.ContainsKey(j)
-                                            && song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody))?.Any(x => x.IsWithin(song.Map.Sections[j].Start, song.Map.Sections[j].End)) == true);
+    private static bool Sung(CorpusSong song, int index) => SungBefore(song, index) is not null;
+
+    /// <summary>The first appearance before a song's appearance at a place that sang its section's melody, playing no solo; none where none did.</summary>
+    private static SectionSpan? SungBefore(CorpusSong song, int index) =>
+        song.Map.Sections.Take(index).Where((x, j) => x.SectionId == song.Map.Sections[index].SectionId && !song.Solos.ContainsKey(j)
+                                                      && song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody))?.Any(n => n.IsWithin(x.Start, x.End)) == true).FirstOrDefault();
 
     /// <summary>
     ///     A break on the melody plays the tune whole: a lone soloist sounds every note of the melody it takes, at the note's
@@ -558,8 +561,7 @@ public sealed class SoloTest
                     await Assert.That(solo.Any(n => Math.Abs(n.Position - position) < 1e-6 && n.Value.Pitches.Any(p => (p - pitch).Mod(12) == 0))).IsTrue().Because($"seed {song.Seed} at {position}");
                 foreach (var note in solo)
                     (tune.Any(x => Math.Abs(x.Position - note.Position) < 1e-6) ? tuneVelocities : fillVelocities).Add(Rmg.Core.Rendering.Render.ToMidiVelocity(note.Value.Velocity));
-                var sung = song.Map.Sections.Where((x, j) => j < index && x.SectionId == span.SectionId && !song.Solos.ContainsKey(j)
-                                                             && song.Song.Notes![song.Track(TrackRole.Melody)].Any(n => n.IsWithin(x.Start, x.End))).First();
+                var sung = SungBefore(song, index)!;
                 // moved with the key from its place where it was sung to its place in the break
                 int Key(double at) => song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(at).GetStateValue(StateKinds.KeyOffset);
                 foreach (var note in song.Song.Notes![song.Track(TrackRole.Melody)].Where(n => n.IsWithin(sung.Start, sung.End) && n.Position - sung.Start < span.Duration - 1e-9))
@@ -1245,6 +1247,9 @@ public sealed class SoloTest
         var plain = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Plans(TestCorpus.Get(seed, Facets(1, 0)))).SelectMany(x => x).ToArray();
         var wild = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Plans(TestCorpus.Get(seed, Facets(1, 1)))).SelectMany(x => x).ToArray();
 
+        Console.WriteLine($"{plain.Length} plain solos, {wild.Length} wild");
+        // seen 488 and 502 plain solos at offsets 0 and a million
+        await Assert.That(plain.Length).IsGreaterThan(10);
         await Assert.That(plain.All(x => x.Plan.Select(s => s.Phrase).Distinct().All(p => !IsLate(x.Plan, p)))).IsTrue();
         await Assert.That(wild.Count(x => x.Plan.Select(s => s.Phrase).Distinct().Any(p => IsLate(x.Plan, p)))).IsGreaterThan(0);
 
@@ -1450,6 +1455,9 @@ public sealed class SoloTest
 
         // only a soloist on an instrument that plays chords stacks, and a plain one never planes
         await Assert.That(notes.Concat(plain).Where(x => IsStacked(x.Note)).All(x => x.Soloist.ChordRate > 0)).IsTrue().Because("chord instruments");
+        Console.WriteLine($"{plain.Length} plain soloists' notes");
+        // seen 18,791 and 17,745 plain soloists' notes at offsets 0 and a million
+        await Assert.That(plain.Length).IsGreaterThan(500);
         await Assert.That(plain.All(x => !x.Soloist.Planes)).IsTrue().Because("plain planes");
         var chordal = notes.Where(x => x.Soloist.ChordRate > 0).ToArray();
         double Stacked(SoloGesture gesture) => chordal.Count(x => x.Gesture == gesture && IsStacked(x.Note)) / (double)Math.Max(1, chordal.Count(x => x.Gesture == gesture));
@@ -1489,6 +1497,9 @@ public sealed class SoloTest
 
         // a plain soloist neither approaches nor planes; a middling one that does not plane planes its approaches alone (a
         // note's line may be another soloist's, so the notes are counted, not their players)
+        Console.WriteLine($"{plain.Length} plain soloists' notes");
+        // seen 18,791 and 17,745 plain soloists' notes at offsets 0 and a million
+        await Assert.That(plain.Length).IsGreaterThan(500);
         await Assert.That(plain.All(x => !x.Soloist.Approaches && x.Note.State.GetStateValue(CompositionStateKinds.LinePlanes) == 0)).IsTrue();
         var approaches = notes.Where(x => !x.Soloist.Planes && IsStacked(x.Note) && x.Note.State.GetStateValue(CompositionStateKinds.LinePlanes) > 0).ToArray();
         // a floor against the mechanism breaking, which a few songs move (31 to 54 over 128 songs at offsets 0, 924000000 and 942000000)

@@ -145,7 +145,7 @@ public sealed class PolymeterTest
     [Test]
     public async Task ThePolymetersChords_JoinItsCycle_ByTheirRhythm_TheLongerItsCellsTheOftener()
     {
-        var (joined, plans, longJoined, longPlans) = (0, 0, 0, 0);
+        var (joined, plans, longJoined, longPlans, checkedFrames) = (0, 0, 0, 0, 0);
         foreach (var song in Polymetric().Where(x => !x.PolymeterPlans.IsEmpty))
         foreach (var span in song.Map.Sections)
         {
@@ -169,28 +169,33 @@ public sealed class PolymeterTest
                 var cells = new List<(double At, double Length)>();
                 for (var (cell, at) = (0, start); at < end - 1e-9; at += cells[^1].Length)
                     cells.Add((at, plan.CellAt(cell++) * 0.25));
-                // the motif as the longest cell plays it whole where it first does, and the first cell its start, either
-                // missing what falls in a bar the part sits out, which the frame's other cells play from their starts
+                // the motif as the longest cell plays it whole where it first does, and the first cell its start, as every
+                // cell plays it cut to its length; a frame whose either cell reaches into a bar the part sits out, which
+                // misses what falls there, left unchecked
                 var longest = cells.FirstOrDefault(x => x.Length.Equals(plan.Longest * 0.25) && x.At + x.Length <= end + 1e-9);
                 if (longest == default)
                     continue;
+                bool Rests((double At, double Length) c) => Enumerable.Range(span.BarOf(c.At), span.BarOf(c.At + c.Length - 1e-6) - span.BarOf(c.At) + 1)
+                    .Any(bar => !events.Any(x => span.BarOf(x) == bar && x >= span.Start - 1e-9 && x < span.End - 1e-9));
+                if (Rests(longest) || Rests(cells[0]))
+                    continue;
                 HashSet<double> Offsets((double At, double Length) c) => events.Where(x => x >= c.At - 1e-9 && x < c.At + c.Length - 1e-9).Select(x => Math.Round(x - c.At, 6)).ToHashSet();
-                var first = Offsets(longest).Union(Offsets(cells[0])).ToHashSet();
-                if (first.Count == 0)
-                    first = [0];
-                foreach (var onset in events.Where(x => x >= start - 1e-9 && x < Math.Min(start + frame, span.End) - 1e-9))
+                var motif = Offsets(longest).Union(Offsets(cells[0])).ToHashSet();
+                if (motif.Count == 0)
+                    motif = [0];
+                checkedFrames++;
+                foreach (var onset in events.Where(x => x >= start - 1e-9 && x < end - 1e-9))
                 {
                     var cell = cells.FindLastIndex(x => x.At <= onset + 1e-9);
-                    var offset = Math.Round(onset - cells[cell].At, 6);
-                    var motif = first.Union(cells.Where((_, i) => i != cell).SelectMany(Offsets)).ToHashSet();
-                    await Assert.That(motif.Contains(offset)).IsTrue().Because($"seed {song.Seed} at {onset}");
+                    await Assert.That(motif.Contains(Math.Round(onset - cells[cell].At, 6))).IsTrue().Because($"seed {song.Seed} at {onset}");
                 }
             }
         }
 
         var (longShare, shortShare) = (longJoined / (double)Math.Max(1, longPlans), (joined - longJoined) / (double)Math.Max(1, plans - longPlans));
-        Console.WriteLine($"chords joining: {longJoined} of {longPlans} long-celled plans ({longShare:P0}), {joined - longJoined} of {plans - longPlans} short-celled ({shortShare:P0})");
+        Console.WriteLine($"chords joining: {longJoined} of {longPlans} long-celled plans ({longShare:P0}), {joined - longJoined} of {plans - longPlans} short-celled ({shortShare:P0}), {checkedFrames} frames checked");
         await Assert.That(joined).IsGreaterThan(5);
+        await Assert.That(checkedFrames).IsGreaterThan(5);
         // seen 36% against 28% and 46% against 34% of 298 to 345 long-celled and 215 to 243 short-celled plans, at offsets 0 and a million
         await Assert.That(longShare).IsGreaterThan(shortShare);
     }
@@ -198,7 +203,7 @@ public sealed class PolymeterTest
     [Test]
     public async Task ASnareOnTheCycle_StrikesOnlyItsCellsStarts()
     {
-        var checkedSections = 0;
+        var (checkedSections, struck) = (0, 0);
         var snares = DrumGroups.Snare.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         foreach (var song in Polymetric().Where(x => !x.PolymeterPlans.IsEmpty))
         foreach (var span in song.Map.Sections)
@@ -218,16 +223,20 @@ public sealed class PolymeterTest
                             && !Landing(x.Position)).ToArray();
             await Assert.That(notes.All(x => starts.Contains(Math.Round(x.Position, 6)))).IsTrue().Because($"seed {song.Seed} at {span.Start}");
             checkedSections++;
+            struck += notes.Length;
         }
 
+        Console.WriteLine($"{checkedSections} sections of a snare on the cycle, {struck} strokes");
         await Assert.That(checkedSections).IsGreaterThan(3);
+        // seen 5,222 and 4,222 strokes in 232 and 228 sections at offsets 0 and a million
+        await Assert.That(struck).IsGreaterThan(checkedSections);
     }
 
     [Test]
     public async Task AGenrePlayingAPolymeter_PlaysItInItsPlainestSongs_ThePlainestCells_TheKickAndTheBassWithIt()
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
-            .Add("polymeter", ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(1, 1, 1))));
+            .Add(GenreChoices.Polymeter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(1, 1, 1))));
         var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre)));
         // every plainest song playing one
         await Assert.That(songs.All(x => !x.PolymeterPlans.IsEmpty)).IsTrue();

@@ -3,15 +3,19 @@ using Rmg.Core.Composition;
 
 namespace Rmg.Tests.MelodyRhythms;
 
-/// <summary>A section's melody on a hook (<see cref="MelodyLayers.HookChanceOf" />): a chorus's convention, every time in the plainest songs and never in the wildest, another section's never but by a genre's.</summary>
+/// <summary>
+///     A section's melody on a hook (<see cref="MelodyLayers.HookChanceOf" />): a chorus's convention, a post-chorus's as a
+///     chorus's, every time in the plainest songs and never in the wildest, another section's never but by a genre's.
+/// </summary>
 public sealed class MelodyHookTest
 {
     private static SongOverrides Melody(double melody) => new(Facets: TestCorpus.FacetsOf((Facet.Melody, melody)));
 
+    /// <summary>Each section's hook, as the trace records it, and whether it is a chorus or a post-chorus, which hooks as a chorus does.</summary>
     private static (bool IsChorus, bool Hooks)[] Hooks(CorpusSong song)
     {
         var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
-        return [..song.Trace.Where(x => x.Point == TracePoints.MelodyHook).Select(x => (structure.Roles[x.Section] == SectionRole.Chorus, (bool)x.Value!))];
+        return [..song.Trace.Where(x => x.Point == TracePoints.MelodyHook).Select(x => (structure.Roles[x.Section] is SectionRole.Chorus or SectionRole.PostChorus, (bool)x.Value!))];
     }
 
     [Test]

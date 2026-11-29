@@ -1,6 +1,4 @@
-using System.Collections.Immutable;
 using Rmg.Core.Composition;
-using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
 
@@ -9,21 +7,12 @@ namespace Rmg.Tests.Rendering;
 /// <summary>Devices only a genre plays, each forced on the same songs as without: the chords struck as stabs, a part's level.</summary>
 public sealed class GenreOnlyDevicesTest
 {
-    private static Genre With(string preset, GenreChoice choice, ImmutableDictionary<string, ByConvention> options)
-    {
-        var genre = GenrePresets.Genre(preset);
-        return genre with { Choices = genre.Choices.SetItem(choice.Name, options) };
-    }
-
-    private static ImmutableDictionary<string, ByConvention> Only(string option, double amount = 1) =>
-        ImmutableDictionary<string, ByConvention>.Empty.Add(option, new ByConvention(amount, amount, amount));
-
     /// <summary>The chords struck as stabs: every note of the parts that hold chords a 16th at most before the ending, the ending's held final chord and the pad's as they were.</summary>
     [Test]
     public async Task Stabs_StrikeTheChordsShort()
     {
         var stabbed = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("reggae", GenreChoices.Articulation, Only("stabs"))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("reggae", GenreChoices.Articulation, ("stabs", 1))))))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role is TrackRole.Chords or TrackRole.Rhythm))
         foreach (var note in notes.Where(x => x.Position < song.Map.Ending.Start - 1e-9))
         {
@@ -37,7 +26,7 @@ public sealed class GenreOnlyDevicesTest
         var held = 0;
         foreach (var seed in Enumerable.Range(0, 32))
         {
-            var (with, without) = (TestCorpus.Get(seed, new SongOverrides(Genre: With("reggae", GenreChoices.Articulation, Only("stabs")))), TestCorpus.Get(seed, new SongOverrides(Genre: With("reggae", GenreChoices.Articulation, Only("stabs", 0)))));
+            var (with, without) = (TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("reggae", GenreChoices.Articulation, ("stabs", 1)))), TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("reggae", GenreChoices.Articulation, ("stabs", 0)))));
             if (Rmg.Core.Composition.FormLayers.HoldsFinalChord(with.Map.Ending.Kind))
                 foreach (var (track, notes) in with.Song.Notes!.Where(x => with.Song.TrackDefinitions[x.Key].Role is TrackRole.Chords or TrackRole.Rhythm))
                 foreach (var note in notes.Where(x => x.Position >= with.Map.Ending.Start - 1e-9))
@@ -58,7 +47,7 @@ public sealed class GenreOnlyDevicesTest
     [Test]
     public async Task APartLeveledUp_PlaysLouder()
     {
-        double Loudness(double level) => TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With("pop", GenreChoices.Levels, Only("melody", level)))))
+        double Loudness(double level) => TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.With("pop", GenreChoices.Levels, ("melody", level)))))
             .SelectMany(x => x.Song.Notes![x.Song.Track(TrackRole.Melody)]).Average(x => (double)x.Value.Velocity);
         var (up, own) = (Loudness(1), Loudness(0.5));
         Console.WriteLine($"the melody's velocity {up:F3} leveled up, {own:F3} as the songs have it");

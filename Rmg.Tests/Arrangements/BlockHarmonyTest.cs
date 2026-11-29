@@ -65,6 +65,7 @@ public sealed class BlockHarmonyTest
         Console.WriteLine($"{blocks} blocks, {together} notes struck together: three voices {three / (double)together:P1}, a second from the melody " +
                           $"{seconds / (double)together:P1}, the melody on top {melodyOnTop / (double)together:P1}");
         await Assert.That(together).IsGreaterThan(200);
+        // seen three voices 67% and 59%, a second from the melody 4.5% and 2.7%, of 985 and 1,165 notes at offsets 0 and a million
         await Assert.That(three / (double)together).IsGreaterThan(0.2);
         await Assert.That(seconds / (double)together).IsLessThan(0.1);
     }

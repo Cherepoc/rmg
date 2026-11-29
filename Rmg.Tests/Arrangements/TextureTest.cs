@@ -53,7 +53,8 @@ public sealed class TextureTest
         var alone = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Genres.GenrePresets.Genre("medieval")))))
         {
-            if ((DrumJob)song.Trace.Single(t => t.Point == TracePoints.DrumJob).Value! != DrumJob.Marks)
+            // a song without drums, whose drums rest everywhere as a part left out, has none to mark it
+            if (!song.PlaysDrums || (DrumJob)song.Trace.Single(t => t.Point == TracePoints.DrumJob).Value! != DrumJob.Marks)
                 continue;
             // but a drum solo's, which is the drums alone
             foreach (var (span, _) in song.Map.Sections.Select((x, i) => (x, i)).Where(x => song.Texture(x.x).Kind == TextureKind.Alone && !(song.Solos.TryGetValue(x.i, out var solo) && solo.IsDrumSolo)))
@@ -73,6 +74,8 @@ public sealed class TextureTest
             }
         }
 
+        Console.WriteLine($"{alone} sections alone in Medieval songs whose drums mark the form");
+        // seen 35 and 20 at offsets 0 and a million
         await Assert.That(alone).IsGreaterThan(10);
     }
 

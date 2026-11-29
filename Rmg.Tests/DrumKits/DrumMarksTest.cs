@@ -10,8 +10,8 @@ namespace Rmg.Tests.DrumKits;
 public sealed class DrumMarksTest
 {
     private static Genre Marking(double often = 0.5, double swells = 0.5) => new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
-        .Add("drumJob", ImmutableDictionary<string, ByConvention>.Empty.Add("marks", new(1, 1, 1)))
-        .Add("marks", ImmutableDictionary<string, ByConvention>.Empty.Add("often", new(often, often, often)).Add("swells", new(swells, swells, swells))));
+        .Add(GenreChoices.DrumJob.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("marks", new(1, 1, 1)))
+        .Add(GenreChoices.Marks.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("often", new(often, often, often)).Add("swells", new(swells, swells, swells))));
 
     private static DrumJob Job(CorpusSong song) => (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value!;
 

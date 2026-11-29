@@ -102,6 +102,7 @@ public sealed class DrumSoloTest
         await Assert.That(feet / (double)solos).IsBetween(0.4, 0.95);
         await Assert.That(kept).IsGreaterThan(feet / 3);
         await Assert.That(feetLoudness.Average()).IsLessThan(handsLoudness.Average());
+        // seen 38% and 45% at offsets 0 and a million
         await Assert.That(stacking / (double)others).IsBetween(0.2, 0.8);
     }
 
@@ -124,9 +125,12 @@ public sealed class DrumSoloTest
             }
         }
 
+        Console.WriteLine($"{crashed} of {climax} climax runs and licks starting on a crash, {calmCrashed} of {calm} calmer ones");
         await Assert.That(climax).IsGreaterThan(10);
+        // seen 99 of 103 and 103 of 107 at offsets 0 and a million, a kit without a crash aside: nearly a rule
         await Assert.That(crashed / (double)climax).IsGreaterThan(0.8);
         await Assert.That(calm).IsGreaterThan(0);
+        // seen 41 of 347 and 47 of 295 at offsets 0 and a million
         await Assert.That(calmCrashed / (double)calm).IsLessThan(0.2);
     }
 
@@ -239,6 +243,7 @@ public sealed class DrumSoloTest
             var strokes = song.Song.Notes!.Where(x => song.IsDrum(x.Key) && x.Key != kick && x.Key != crash)
                 .SelectMany(x => x.Value.Select(n => (Track: x.Key, n.Position, Velocity: n.Value.Velocity)))
                 .Where(x => x.Position >= held.Start - 1e-9 && x.Position < held.End - 1e-9).OrderBy(x => x.Position).ToArray();
+            await Assert.That(strokes).IsNotEmpty().Because($"seed {song.Seed}, a held gesture at {held.Start} striking nothing");
             // but a keeper's and the feet's under it, which play their own
             var rolled = strokes.GroupBy(x => x.Track).MaxBy(x => x.Count())!.ToArray();
             rolls++;
@@ -319,9 +324,10 @@ public sealed class DrumSoloTest
             }
         }
 
+        Console.WriteLine($"{solos} drum solos, {colours} cymbals of colour, a lick's cells' first hits at {first.Average():F3} against the others' {rest.Average():F3}");
         await Assert.That(solos).IsGreaterThan(5);
+        // seen 0.908 against 0.273 and 0.971 against 0.466, as summed, at offsets 0 and a million
         await Assert.That(first.Average()).IsGreaterThan(rest.Average());
-        Console.WriteLine($"{solos} drum solos, {colours} cymbals of colour");
     }
 
     [Test]
@@ -447,32 +453,47 @@ public sealed class DrumSoloTest
     }
 
     /// <summary>
-    ///     A rule: drum soloists trading take the drums' phrases in turn, every one of them playing where the drums have as
-    ///     many phrases as soloists, a pitched solo's turns traded with the drums among them, whose phrases are not theirs.
+    ///     A rule: drum soloists trading take the drums' phrases in turn, the phrase's soloist alone, the others' own drums
+    ///     silent there, but for the feet keeping time and the players keeping it, who play under every gesture, and the
+    ///     band's hits, which the kit catches with its kick and crash; a pitched solo's turns traded with the drums among
+    ///     them, whose phrases are not theirs. Each phrase is its turn among the drums' own phrases, in order.
     /// </summary>
     [Test]
-    public async Task DrumSoloistsTrading_EachTakeATurn()
+    public async Task DrumSoloistsTrading_EachTakeATurn_TheOthersSilentThere()
     {
-        var trades = 0;
+        var (kick, hat) = (DrumGroups.GetTrackNumber(DrumDefinitions.Kick), DrumGroups.GetTrackNumber(DrumDefinitions.HiHat));
+        var (trades, turns) = (0, 0);
         // Jazz's trades with the drums, given hand drums to solo on beside the kit, at the wild groove, which trades the most
         var songs = WithPercussion(1).Concat(TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("jazz"),
             DrumSetup: DrumSetup.KitAndPercussion, DrumPieces: ["kick", "acousticSnare", "hiHat", "ride", "conga", "bongo"], Facets: TestCorpus.FacetsOf((Facet.Groove, 1), (Facet.Form, 1))))));
         foreach (var song in songs)
-        foreach (var (span, plan, _, solo) in DrumSolos(song).Where(x => x.Solo.Mode == SoloMode.Trading && x.Solo.Soloists.Length > 1))
+        foreach (var (span, plan, feet, solo) in DrumSolos(song).Where(x => x.Solo.Mode == SoloMode.Trading && x.Solo.Soloists.Length > 1))
         {
-            var turns = plan.Where(x => x.Gesture != SoloGesture.Pause).GroupBy(x => x.Phrase).Select(x => (Start: x.Min(y => y.Start), End: x.Max(y => y.End))).ToArray();
-            if (turns.Length < solo.Soloists.Length)
-                continue;
             trades++;
-            foreach (var player in solo.Soloists)
+            // the band's hits, which the kit's kick and crash strike whoever's turn it is
+            var hitEvery = song.Solos[solo.Index].HitStep(span);
+            bool OnABandHit(double position) => hitEvery > 0 && ((position - span.Start) % hitEvery + hitEvery) % hitEvery is var off && Math.Min(off, hitEvery - off) < 1e-6;
+            var kept = solo.Keepers.SelectMany(x => solo.Tracks[x]).Concat(feet ? DrumGroups.Kick.Tracks.Append(hat) : []).ToHashSet();
+            foreach (var (phrase, turn) in plan.Select(x => x.Phrase).Distinct().Select((x, i) => (x, i)))
             {
-                var struck = solo.Tracks[player].Sum(track => song.Song.Notes!.GetValueOrDefault(track)?.Count(n => turns.Any(t => n.Position >= t.Start - 1e-9 && n.Position < t.End - 1e-9)) ?? 0);
-                await Assert.That(struck).IsGreaterThan(0).Because($"seed {song.Seed}, section at {span.Start}, soloist {player}");
+                var segments = plan.Where(x => x.Phrase == phrase).ToArray();
+                int Struck(int player) => solo.Tracks[player].Where(x => !kept.Contains(x)).Sum(track => song.Song.Notes!.GetValueOrDefault(track)?
+                    .Count(n => !OnABandHit(n.Position) && segments.Any(s => n.Position >= s.Start - 1e-9 && n.Position < s.End - 1e-9)) ?? 0);
+                var soloist = solo.Soloists[turn % solo.Soloists.Length];
+                if (segments.Any(x => x.Gesture != SoloGesture.Pause))
+                {
+                    turns++;
+                    await Assert.That(Struck(soloist)).IsGreaterThan(0).Because($"seed {song.Seed}, section at {span.Start}, soloist {soloist} in phrase {phrase}");
+                }
+                foreach (var other in solo.Soloists.Where(x => x != soloist))
+                    await Assert.That(Struck(other)).IsEqualTo(0).Because($"seed {song.Seed}, section at {span.Start}, soloist {other} in soloist {soloist}'s phrase {phrase}");
             }
         }
 
-        Console.WriteLine($"{trades} drum solos traded among soloists");
-        await Assert.That(trades).IsGreaterThan(0);
+        Console.WriteLine($"{trades} drum solos traded among soloists, {turns} turns");
+        // seen 48 traded solos of 137 turns and 51 of 136 at offsets 0 and a million
+        await Assert.That(trades).IsGreaterThan(2);
+        await Assert.That(turns).IsGreaterThan(trades);
     }
 
     /// <summary>

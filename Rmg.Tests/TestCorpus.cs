@@ -102,7 +102,8 @@ internal static class TestCorpus
             return Generate(seed, overrides);
         if (PresetSongs.TryGetValue((seed, preset), out var kept))
             return kept.Value;
-        if (Interlocked.Increment(ref _presetSongsKept) > PresetSongsKept)
+        // the cap spent only by the songs kept, not by the misses of two tests asking for one song at once
+        if (PresetSongs.Count >= PresetSongsKept)
             return Generate(seed, overrides);
         return PresetSongs.GetOrAdd((seed, preset), x => new Lazy<CorpusSong>(() => Generate(x.Item1, overrides))).Value;
     }
@@ -113,8 +114,6 @@ internal static class TestCorpus
     /// </summary>
     private static readonly int PresetSongsKept = SongsKept - PlainSeedsKept;
 
-    private static int _presetSongsKept;
-
     private static readonly ConcurrentDictionary<(int, string), Lazy<CorpusSong>> PresetSongs = new();
 
     /// <summary>Facets given a song, as <see cref="SongOverrides.Facets" /> takes them.</summary>
@@ -122,12 +121,12 @@ internal static class TestCorpus
 
     /// <summary>A genre naming one choice alone, its options given played always, at every end, the songs' own everywhere else.</summary>
     public static Genre Always(GenreChoice choice, params string[] options) =>
-        new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(choice.Name,
-            options.ToImmutableDictionary(x => x, _ => new Rmg.Core.Probabilities.ByConvention(1, 1, 1))));
+        GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(choice.Name,
+            options.ToImmutableDictionary(x => x, _ => new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))));
 
     /// <summary>A genre of every section's pattern so many phrases long, and nothing else, as a long pattern's test asks songs in.</summary>
-    public static Genre PhrasesOnly(int phrases) => new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
-        .Add(GenreChoices.Phrases.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.PhrasesName(phrases), new(1, 1, 1))));
+    public static Genre PhrasesOnly(int phrases) => GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
+        .Add(GenreChoices.Phrases.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.PhrasesName(phrases), new(1, 1, 1)))));
 
     /// <summary>
     ///     The song with its lines' ornaments left off, as a test of a line's own notes renders it: an ornament's quick
@@ -187,6 +186,9 @@ internal static class TestCorpus
     /// <param name="seed">The song's own seed, the corpus's moved by the offset.</param>
     private static CorpusSong Generate(int corpusSeed, ulong seed, SongOverrides overrides)
     {
+        // a genre a test built itself checked for the names it gives, as a request's is
+        if (overrides.Genre is { } genre)
+            GenrePresets.Checked(genre);
         return Isolated(() =>
             {
                 // the entries and their values, not what every layer contributed, which would make the songs several
@@ -233,6 +235,27 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
     /// <summary>Whether the song has drums, which a few songs leave out (<see cref="SongParts" />).</summary>
     public bool PlaysDrums => !Absent.Contains(TrackRole.Drum);
 
+    /// <summary>
+    ///     Each appearance's energy, by its place, its section's stepped by its place as the song plays it, a last chorus
+    ///     louder than the first (<see cref="TracePoints.AppearanceEnergy" />).
+    /// </summary>
+    public ImmutableDictionary<int, double> AppearanceEnergies => field ??=
+        Trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToImmutableDictionary(x => x.Index, x => x.Energy);
+
+    /// <summary>
+    ///     Whether a position is in stop time, the first phrase of a section the trace starts stop time on, or in a bar of
+    ///     ensemble hits, where the band's rests are the stop's (<see cref="StopTime" />).
+    /// </summary>
+    public bool InStopTimeOrHits(double at)
+    {
+        var stops = _stops ??= [..Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!)];
+        var hits = _hits ??= [..Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)];
+        return Map.Sections.Any(s => stops.Any(x => Math.Abs(x - s.Start) < 1e-6) && at >= s.Start - 1e-9 && at < s.Start + s.Meter.PhraseDuration - 1e-9)
+               || Map.Sections.Any(s => hits.Any(x => at >= x - 1e-9 && at < x + s.Meter.BarDuration - 1e-9 && s.IsWithin(x)));
+    }
+
+    private double[]? _stops, _hits;
+
     /// <summary>The sections' polymeters, by their ids (<see cref="Polymeter" />).</summary>
     public ImmutableDictionary<int, Polymeter.Plan> PolymeterPlans => (ImmutableDictionary<int, Polymeter.Plan>)Trace.Single(x => x.Point == TracePoints.Polymeter).Value!;
 
@@ -251,7 +274,7 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
     private Swing? _swing;
 
     /// <summary>Where the song's chords change, as its sections have them.</summary>
-    public double[] ChordChanges => [..Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
+    public double[] ChordChanges => field ??= [..Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
 
     /// <summary>
     ///     The bass where the song's chords change: its note struck at each change, its lowest pitch, the one before it, none

@@ -25,11 +25,11 @@ public sealed class RealizedNoteTest
         for (var seed = 0; seed < 16; seed++)
         {
             // a stopped ending cuts the notes that sound into its stop, which only the song put together knows; and the
-            // notes' stop time, pushes, inner lines, hat rolls, ornaments, a drum's too, articulation, timing, expression (a
+            // notes' stop time, pushes, hat rolls, ornaments, a drum's too, articulation, timing, expression (a
             // gate's chopped chords, its velocities), a hook intro's quote, the instrument switches, which a second take
             // plays only where its part is driven, and a silent start's opening held from the first beat are edits of
             // them, made once they are decided
-            var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), SongOverrides.None, ImmutableHashSet.Create("Stop time", "Pushes", "Inner lines", "Hat rolls", "Ornaments", "Drum ornaments", "Articulation", "Timing", "Expression", "Hook intro", "Instruments", "Silent start"), (_, _) => { }, CancellationToken.None);
+            var song = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), SongOverrides.None, ImmutableHashSet.Create("Stop time", "Pushes", "Hat rolls", "Ornaments", "Drum ornaments", "Articulation", "Timing", "Expression", "Hook intro", "Instruments", "Silent start"), (_, _) => { }, CancellationToken.None);
             if (song.Map!.Ending.Kind == EndingKind.Stop)
                 continue;
 

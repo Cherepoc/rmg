@@ -632,6 +632,8 @@ public sealed class FiguresTest
 
         Console.WriteLine($"Techno: {figured} sections whose bass plays a figure, {doubled} whose bass doubles the riff");
         await Assert.That(figured).IsGreaterThan(30);
+        // seen 60 and 70 at offsets 0 and a million
+        await Assert.That(doubled).IsGreaterThan(0);
     }
 
     /// <summary>

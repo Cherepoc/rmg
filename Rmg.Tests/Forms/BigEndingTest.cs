@@ -13,8 +13,8 @@ public sealed class BigEndingTest
 
     /// <summary>
     ///     A big ending strikes its final chord, rolls the toms over it, and strikes it again at its end with the drums
-    ///     landing: the chords part, where the last section plays it, striking the same chord at both, and the drums at the
-    ///     button, their toms rolling between wherever the song's kit plays its toms.
+    ///     landing: the chords part, where the last section plays it, striking the same chord at both, holding it from the
+    ///     first to the second, and the drums at the button, their toms rolling between wherever the song's kit plays its toms.
     /// </summary>
     [Test]
     [Arguments("rock")]
@@ -37,8 +37,11 @@ public sealed class BigEndingTest
                 var part = song.Song.Notes![song.Track(TrackRole.Chords)];
                 var (held, hit) = (part.Where(n => Math.Abs(n.Position - start) < 1e-6).ToArray(), part.Where(n => Math.Abs(n.Position - button) < 1e-6).ToArray());
                 await Assert.That(held.Length > 0 && hit.Length > 0).IsTrue().Because($"seed {song.Seed}, the chords at {start} and {button}");
-                await Assert.That(Rmg.Core.Composition.Realizer.GetChord(hit[0].Value.State).Chord.Root.Mod(12))
-                    .IsEqualTo(Rmg.Core.Composition.Realizer.GetChord(held[0].Value.State).Chord.Root.Mod(12)).Because($"seed {song.Seed}, the chord struck again at {button}");
+                // held to the button, as a cadenza's chord is to its hit
+                await Assert.That(held.All(n => n.Position + n.Value.Duration >= button - 1e-6)).IsTrue().Because($"seed {song.Seed}, the chord held from {start} to {button}");
+                // the same chord, its notes the same
+                var (struck, again) = (Rmg.Core.Composition.Realizer.GetChordNotes(held[0].Value.State).Classes, Rmg.Core.Composition.Realizer.GetChordNotes(hit[0].Value.State).Classes);
+                await Assert.That(again.SetEquals(struck)).IsTrue().Because($"seed {song.Seed}, the chord struck again at {button}: {string.Join(",", again)} after {string.Join(",", struck)}");
             }
 
             if (!song.PlaysDrums)

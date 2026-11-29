@@ -95,6 +95,8 @@ public sealed class LoopLineReportTest
 
         Console.WriteLine($"{loops} looping sections, {chords} chords");
         await Assert.That(loops).IsGreaterThan(20);
+        // seen 374 chords of 371 loops and 267 of 347 at offsets 0 and a million
+        await Assert.That(chords).IsGreaterThan(loops / 2);
     }
 
     [Test]

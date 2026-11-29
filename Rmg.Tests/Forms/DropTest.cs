@@ -9,14 +9,11 @@ namespace Rmg.Tests.Forms;
 /// <summary>A build and its drop: the band out for the bar before a lift, but for the drums' fill, and back on it.</summary>
 public sealed class DropTest
 {
-    // the electronic songs, made once for the tests of this class
     // House's songs asked to drop at every lift and silently, as its own drop seldom and filtered oftener
-    private static readonly Lazy<CorpusSong[]> Electronic = new(() =>
-    {
-        var genre = GenrePresets.With("electronic", GenreChoices.Drop, ("lifts", 1), ("rolls", 1));
-        genre = genre with { Choices = genre.Choices.SetItem(GenreChoices.DropKind.Name, GenrePresets.With("electronic", GenreChoices.DropKind, ("silent", 1), ("filtered", 0)).Choices[GenreChoices.DropKind.Name]) };
-        return TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)));
-    });
+    private static Genre Dropping => GenrePresets.With("electronic", (GenreChoices.Drop, [("lifts", 1), ("rolls", 1)]), (GenreChoices.DropKind, [("silent", 1), ("filtered", 0)]));
+
+    // the electronic songs, made once for the tests of this class
+    private static readonly Lazy<CorpusSong[]> Electronic = new(() => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Dropping))));
 
     [Test]
     public async Task ADrop_SilencesTheBand_ForTheBarBeforeIt_AndTheBandComesBackInItsFirstBar()
@@ -44,7 +41,8 @@ public sealed class DropTest
     public async Task ABuild_RollsTheSnare_TwiceAsFastEachBar_From8thsTo32nds_BeforeTheSilence()
     {
         int builds = 0, rolled = 0;
-        foreach (var song in Electronic.Value)
+        // a calibration over 64 songs, made a few at a time, as 16 songs' few builds let two or three songs decide the share
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Dropping))))
         {
             var snare = FormLayers.BuildRollDrums.Select(DrumGroups.GetTrackNumber).FirstOrDefault(song.Song.Notes!.ContainsKey, -1);
             if (snare < 0)
@@ -67,7 +65,7 @@ public sealed class DropTest
 
         Console.WriteLine($"{rolled} of {builds} builds rolled");
         await Assert.That(builds).IsGreaterThan(8);
-        // seen 32 of 34 and 27 of 29 at offsets 0 and a million
+        // seen 125 of 142 and 121 of 129 builds at offsets 0 and a million
         await Assert.That(rolled / (double)builds).IsGreaterThan(0.8);
     }
 

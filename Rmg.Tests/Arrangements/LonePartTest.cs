@@ -31,7 +31,8 @@ public sealed class LonePartTest
 
     /// <summary>
     ///     Every phrase of the songs' appearances in which one pitched part alone plays notes, the drums none, as it is heard:
-    ///     the part's average velocity there, and its average in the appearance's phrases it shares with another part.
+    ///     the part's average MIDI velocity there, each note's sum as the render maps it, and its average in the appearance's
+    ///     phrases it shares with another part.
     /// </summary>
     private static (TrackRole Role, double Alone, double Shared)[] LonePhrases(CorpusSong song, Genre genre)
     {
@@ -40,7 +41,7 @@ public sealed class LonePartTest
         {
             var phrases = span.Phrases.ToArray();
             var notes = phrases.Select(p => song.Song.Notes!.Select(x => (Role: song.Song.TrackDefinitions[x.Key].Role, Notes: x.Value.Where(n => n.Position >= p.Start - 1e-9 && n.Position < p.End - 1e-9).ToArray()))
-                .Where(x => x.Notes.Length > 0).GroupBy(x => x.Role).ToDictionary(x => x.Key, x => x.SelectMany(y => y.Notes).Select(n => n.Value.Velocity).ToArray())).ToArray();
+                .Where(x => x.Notes.Length > 0).GroupBy(x => x.Role).ToDictionary(x => x.Key, x => x.SelectMany(y => y.Notes).Select(n => Rmg.Core.Rendering.Render.ToMidiVelocity(n.Value.Velocity)).ToArray())).ToArray();
             for (var phrase = 0; phrase < phrases.Length; phrase++)
             {
                 if (notes[phrase].Keys.ToArray() is not [var alone] || alone == TrackRole.Drum || VelocityLayers.LoneLift(alone, genre) <= 0)
@@ -63,9 +64,9 @@ public sealed class LonePartTest
     {
         var lone = new[] { "trance", "postRock", "ambient" }.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => LonePhrases(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))), GenrePresets.Genre(genre)))).SelectMany(x => x).ToArray();
         var louder = lone.Count(x => x.Alone > x.Shared) / (double)Math.Max(1, lone.Length);
-        Console.WriteLine($"{lone.Length} phrases with a pitched part alone, {louder:P0} of them louder than its phrases with company, by {lone.Select(x => x.Alone - x.Shared).DefaultIfEmpty(0).Average() * 127:F1} velocity on average");
+        Console.WriteLine($"{lone.Length} phrases with a pitched part alone, {louder:P0} of them louder than its phrases with company, by {lone.Select(x => x.Alone - x.Shared).DefaultIfEmpty(0).Average() * 127:F1} MIDI velocity on average");
         await Assert.That(lone.Length).IsGreaterThan(20);
-        // measured over 309 phrases: 81% louder, by 16.6 velocity, and 25%, by -2.8, with the lift off (3 November 2026)
+        // seen 77% and 75% louder, by 4.1 and 3.7 MIDI velocity, of 331 and 354 phrases at offsets 0 and a million
         await Assert.That(louder).IsGreaterThan(0.5);
     }
 

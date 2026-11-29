@@ -41,9 +41,7 @@ public sealed class EnsembleHitsTest
         var stopping = GenrePresets.With(genre, GenreChoices.Stops, ("songs", 1));
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: stopping))))
         {
-            // the appearances' energies, drawn once a song, as the trace records a section's own alone, without the step each
-            // of its appearances takes
-            var energies = SongDecisions.Draw(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: stopping), false, CancellationToken.None).Energies;
+            var energies = song.AppearanceEnergies;
             foreach (var (start, end, ground) in Struck(song))
             {
                 bars++;

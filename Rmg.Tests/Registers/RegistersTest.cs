@@ -25,6 +25,15 @@ public sealed class RegistersTest
     public async Task EveryLinesNote_OnItsOwnInstrument_IsInTheInstrumentsRange()
     {
         foreach (var song in TestCorpus.Stream(64))
+            await AssertLinesInRange(song);
+    }
+
+    /// <summary>
+    ///     Asserts every note of a song's lines on its part's own instrument within the instrument's range as the part tunes
+    ///     it, but a raised line's and a solo's.
+    /// </summary>
+    private static async Task AssertLinesInRange(CorpusSong song)
+    {
         foreach (var (track, notes) in song.Song.Notes!)
         {
             if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack part || !part.Role.PlaysLine())
@@ -55,7 +64,8 @@ public sealed class RegistersTest
             var (song, plain) = (TestCorpus.Get(seed, new SongOverrides(Genre: djent)), TestCorpus.Get(seed, new SongOverrides(Genre: standard)));
             var riffTuning = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)]).StateMap.GetStateValue(CompositionStateKinds.Tuning);
             tunings.Add(riffTuning);
-            await Assert.That(riffTuning).IsBetween(-12, -1).Because($"seed {seed}");
+            // from E itself at the plainest sound, which a song now and then draws, down an octave
+            await Assert.That(riffTuning).IsBetween(-12, 0).Because($"seed {seed}");
             foreach (var role in new[] { TrackRole.Riff, TrackRole.Bass })
             {
                 var (tuned, untuned) = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(role)], (PitchInstrumentTrack)plain.Song.TrackDefinitions[plain.Song.Track(role)]);
@@ -64,17 +74,7 @@ public sealed class RegistersTest
                 await Assert.That(Realizer.GetRange(tuned).Low).IsEqualTo(Realizer.GetRange(untuned).Low + tuning).Because($"seed {seed}, {role}");
             }
 
-            foreach (var (track, notes) in song.Song.Notes!)
-            {
-                if (song.Song.TrackDefinitions[track] is not PitchInstrumentTrack part || !part.Role.PlaysLine())
-                    continue;
-                var (low, high) = Rmg.Core.Composition.Registers.RangeOf(part);
-                foreach (var note in notes.Where(x => InstrumentsOverTime.ProgramOf(x.Value.State, part.InstrumentCode) == part.InstrumentCode
-                                                      && !x.Value.State.GetStateValue(CompositionStateKinds.Instrument).IsSet
-                                                      && x.Value.State.GetStateValue(CompositionStateKinds.LineRaise) == 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0))
-                    await Assert.That(note.Value.Pitches.All(x => x >= low && x <= high)).IsTrue()
-                        .Because($"seed {seed}, {part.Role} at {note.Position}: {string.Join(" ", note.Value.Pitches)} in {low}-{high}");
-            }
+            await AssertLinesInRange(song);
         }
 
         // drawn by the song, not one for the genre
@@ -139,7 +139,7 @@ public sealed class RegistersTest
     public async Task AGenresRegister_MovesAPartAnOctave_ItsInstrumentWithIt()
     {
         var down = new Genre(System.Collections.Immutable.ImmutableDictionary<string, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
-            .Add("register", System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("riff", new(0, 0, 0))));
+            .Add(GenreChoices.Register.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("riff", new(0, 0, 0))));
         foreach (var seed in Enumerable.Range(0, 16))
         {
             var (song, lowered) = (TestCorpus.Get(seed), TestCorpus.Get(seed, new SongOverrides(Genre: down)));

@@ -34,14 +34,14 @@ internal static class GenrePresets
     public static Genre With(string id, GenreChoice choice, params (string Option, double Chance)[] options)
     {
         var genre = Genre(id);
-        return genre with { Choices = genre.Choices.SetItem(choice.Name, options.ToImmutableDictionary(x => x.Option, x => new ByConvention(x.Chance, x.Chance, x.Chance))) };
+        return Checked(genre with { Choices = genre.Choices.SetItem(choice.Name, options.ToImmutableDictionary(x => x.Option, x => new ByConvention(x.Chance, x.Chance, x.Chance))) });
     }
 
     /// <summary>A preset with several of its choices set, each to the options given at their amounts at every end, the choices' others not played.</summary>
     public static Genre With(string id, params (GenreChoice Choice, (string Option, double Chance)[] Options)[] choices)
     {
         var genre = Genre(id);
-        return genre with { Choices = choices.Aggregate(genre.Choices, (all, x) => all.SetItem(x.Choice.Name, x.Options.ToImmutableDictionary(o => o.Option, o => new ByConvention(o.Chance, o.Chance, o.Chance)))) };
+        return Checked(genre with { Choices = choices.Aggregate(genre.Choices, (all, x) => all.SetItem(x.Choice.Name, x.Options.ToImmutableDictionary(o => o.Option, o => new ByConvention(o.Chance, o.Chance, o.Chance)))) });
     }
 
     /// <summary>A preset with an option added to one of its choices, played always at every end, the choice's own options as they are.</summary>
@@ -49,7 +49,24 @@ internal static class GenrePresets
     {
         var genre = Genre(id);
         var own = genre.Choices.GetValueOrDefault(choice.Name, ImmutableDictionary<string, ByConvention>.Empty);
-        return genre with { Choices = genre.Choices.SetItem(choice.Name, own.SetItem(option, new ByConvention(1, 1, 1))) };
+        return Checked(genre with { Choices = genre.Choices.SetItem(choice.Name, own.SetItem(option, new ByConvention(1, 1, 1))) });
+    }
+
+    /// <summary>
+    ///     A genre a test builds, as it is, failing where it names a choice or an option the genres have not, as a request's
+    ///     would (<see cref="Rmg.Core.Composition.Genre.Read" />): a name mistyped, or renamed since, would otherwise leave the
+    ///     device as the songs have it, or switch it off, and a rule of its absence pass with nothing tested.
+    /// </summary>
+    public static Genre Checked(Genre genre)
+    {
+        foreach (var (name, options) in genre.Choices)
+        {
+            var choice = GenreChoices.All.FirstOrDefault(x => x.Name == name) ?? throw new InvalidOperationException($"{name} is not a choice a genre may name.");
+            if (options.Keys.FirstOrDefault(x => choice.Options.All(o => o.Name != x)) is { } unknown)
+                throw new InvalidOperationException($"{unknown} is not an option of {name}.");
+        }
+
+        return genre;
     }
 
     /// <summary>A preset without one of its choices, which its songs then take at the songs' own amounts: the same songs with its device as the songs have it.</summary>

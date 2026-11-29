@@ -31,16 +31,15 @@ public sealed class SongGeneratorChordProgressionTest
     [Arguments(3)]
     public async Task PitchedTracks_ShareTheChordShapeAtTheSameTime(int phrases)
     {
-        for (var seed = 0; seed < 64; seed++)
+        // a section's pattern of a phrase, as every song's, or of three, the blues' twelve bars, made a few at a time in parallel
+        foreach (var corpus in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => phrases == 1 ? TestCorpus.Get(seed) : TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(phrases)))))
         {
-            // a section's pattern of a phrase, as every song's, or of three, the blues' twelve bars
-            var song = (phrases == 1 ? TestCorpus.Get(seed) : TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(phrases)))).Song;
             // a note with no shape, as a bass's walk into a section, plays its step, not a chord
-            foreach (var notesAtPosition in GetPitchedNotes(song).Where(x => x.Shape != "").GroupBy(x => x.Position))
+            foreach (var notesAtPosition in GetPitchedNotes(corpus.Song).Where(x => x.Shape != "").GroupBy(x => x.Position))
             {
                 await Assert.That(notesAtPosition.Select(x => x.Shape).Distinct().Count())
                     .IsEqualTo(1)
-                    .Because($"seed {seed}, position {notesAtPosition.Key}");
+                    .Because($"seed {corpus.Seed}, position {notesAtPosition.Key}");
             }
         }
     }

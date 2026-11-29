@@ -53,12 +53,13 @@ public sealed class GivenDrumPiecesTest
     {
         // the snare added between the kick and the hi-hat, as the drums draw in turn, so that a shared sequence would show
         string[] kit = ["kick", "hiHat", "tambourine"];
-        foreach (var seed in Enumerable.Range(0, 32))
+        // made a few pairs at a time in parallel
+        foreach (var (without, with) in TestCorpus.Streamed(Enumerable.Range(0, 32), seed =>
+                     (TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..kit])), TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..kit, "acousticSnare"])))))
         {
-            var (without, with) = (TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..kit])), TestCorpus.Get(seed, new SongOverrides(DrumPieces: [..kit, "acousticSnare"])));
             foreach (var track in without.Song.TrackDefinitions.Keys.Where(x => without.IsDrum(x)))
                 await Assert.That(with.Song.TrackDefinitions[track].StateMap).IsEqualTo(without.Song.TrackDefinitions[track].StateMap)
-                    .Because($"seed {seed}, {DrumGroups.GetDrum(track).Name}");
+                    .Because($"seed {without.Seed}, {DrumGroups.GetDrum(track).Name}");
         }
     }
 

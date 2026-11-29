@@ -51,7 +51,8 @@ public sealed class TwoBarCyclesTest
                 continue;
             foreach (var (bar, start, end) in span.Bars)
             {
-                var key = (role, bar % 2);
+                // its place in a pair of its phrase's bars, a three-bar phrase's last bar a first's
+                var key = (role, bar % span.Meter.PhraseBars % 2);
                 var (b, struck, sounding, downbeats) = counts.GetValueOrDefault(key);
                 counts[key] = (b + 1, struck + (notes.Any(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9) ? 1 : 0),
                     sounding + (notes.Any(x => x.Position < end - 1e-9 && x.Position + x.Value.Duration > start + 1e-9) ? 1 : 0),

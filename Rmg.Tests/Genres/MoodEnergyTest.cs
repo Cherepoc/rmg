@@ -29,10 +29,12 @@ public sealed class MoodEnergyTest
     {
         var genre = id is null ? Genre.None : GenrePresets.Genre(id);
         var not = Songs(Not(genre), intensity, 32).ToDictionary(x => x.Seed);
+        var following = 0;
         foreach (var song in Songs(genre, intensity, 32))
         {
             var because = $"seed {song.Seed}";
             var step = (double)song.Trace.Single(x => x.Point == TracePoints.MoodEnergy).Value!;
+            following += step != 0 ? 1 : 0;
             if (id is null)
                 await Assert.That(step == 0 || step == intensity * SectionEnergy.MoodStep).IsTrue().Because(because);
             else
@@ -42,6 +44,11 @@ public sealed class MoodEnergyTest
             foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.SectionEnergy))
                 await Assert.That(((SectionEnergyTrace)entry.Value!).Energy - own[entry.Section]).IsEqualTo(step).Within(1e-9).Because($"{because}, section {entry.Section}");
         }
+
+        // and some of the songs of no genre following it, against their chance of it breaking
+        Console.WriteLine($"{id ?? "songs"} at intensity {intensity}: {following} of 32 songs' energy following it");
+        // seen 30 and 32 of 32 at either intensity at offsets 0 and a million
+        await Assert.That(following).IsGreaterThan(0);
     }
 
     /// <summary>
@@ -88,7 +95,7 @@ public sealed class MoodEnergyTest
         await Task.CompletedTask;
     }
 
-    /// <summary>The share of a song's bars the drums play in whose kick strikes every beat, each bar in its own meter, a short one's beats those it has.</summary>
+    /// <summary>The share of a song's bars the drums play in whose kick strikes every beat, each bar's pulses in its own meter, a compound meter's dotted beats, a short one's those it has.</summary>
     private static double FourOnTheFloor(CorpusSong song)
     {
         var kicks = (song.Song.TrackEventStateTimelineMap.TrackTimelineMap.GetValueOrDefault(DrumGroups.GetTrackNumber(DrumDefinitions.Kick))?.EventTimeline
@@ -97,6 +104,6 @@ public sealed class MoodEnergyTest
         // a kit without a kick, a hand drum's, strikes none
         var bars = song.Map.Plays.SelectMany(x => x.Span.Bars).Where(bar => drums.Any(x => Span.Within(x, bar.Start, bar.End))).ToArray();
         return bars.Length == 0 ? double.NaN
-            : bars.Count(bar => Enumerable.Range(0, (int)Math.Ceiling(bar.End - bar.Start - 1e-9)).All(beat => kicks.Contains(Math.Round(bar.Start + beat, 6)))) / (double)bars.Length;
+            : bars.Count(bar => song.Map.MeterAt(bar.Start).Pulses.Where(x => x < bar.End - bar.Start - 1e-9).All(pulse => kicks.Contains(Math.Round(bar.Start + pulse, 6)))) / (double)bars.Length;
     }
 }

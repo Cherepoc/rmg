@@ -9,31 +9,24 @@ namespace Rmg.Tests.Arrangements;
 
 public sealed class RiffTwinTest
 {
+    /// <summary>
+    ///     A rule over songs given a riff and its twin: the twin panned to the other side from the riff, all the way, and
+    ///     playing every note where the riff plays one, but where the riff solos, which the twin keeps the riff under, its
+    ///     scale step one of a twin's apart from the riff's, the same in a section.
+    /// </summary>
     [Test]
     public async Task ATwin_PlaysTheRiffsNotes_ByAStepOfItsOwn_AllTheWayToTheOtherSide()
     {
         var (twins, matched) = (0, 0);
-        // 128 songs, as 64 held two twins at 6700000000
-        foreach (var song in TestCorpus.Stream(128))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(
+                     Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true).Add(TrackRole.RiffTwin, true)))))
         {
-            var absent = song.Absent;
-            var riffPan = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)]).Pan;
-            var twinPan = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.RiffTwin)]).Pan;
-            var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
-            if (absent.Contains(TrackRole.RiffTwin))
-            {
-                await Assert.That(twin).IsEmpty();
-                continue;
-            }
-
+            await Assert.That(song.Absent).DoesNotContain(TrackRole.RiffTwin).Because($"seed {song.Seed}");
             twins++;
-            await Assert.That(absent).DoesNotContain(TrackRole.Riff);
-            await Assert.That(Math.Abs(riffPan)).IsEqualTo(1);
-            await Assert.That(twinPan).IsEqualTo(-riffPan);
+            await AssertPannedApart(song);
+            var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
             // a riff that plays no note has no twin to measure
             var riff = RiffAt(song);
-            // every note where the riff plays one, but where the riff solos, which the twin keeps the riff under: its scale
-            // step one of a twin's apart from the riff's, the same in a section
             foreach (var span in song.Map.Sections)
             {
                 var notes = twin.Where(x => x.Position >= span.Start && x.Position < span.End && !(riff.TryGetValue(Math.Round(x.Position, 6), out var r) && r.GetStateValue(CompositionStateKinds.LineSolo) != 0)).ToArray();
@@ -47,8 +40,44 @@ public sealed class RiffTwinTest
             }
         }
 
-        await Assert.That(twins).IsGreaterThan(3);
-        await Assert.That(matched).IsGreaterThan(100);
+        Console.WriteLine($"{twins} songs given a twin, {matched} twin notes on the riff's");
+        await Assert.That(matched).IsGreaterThan(1000);
+    }
+
+    /// <summary>
+    ///     A rule over the drawn songs: a song draws a twin only with a riff, panned apart from it, and a song without one
+    ///     plays no twin's note. A twin is rare in them, so that their count is only a floor against the draw breaking.
+    /// </summary>
+    [Test]
+    public async Task ADrawnTwin_ComesWithARiff_AndNoneOtherwisePlays()
+    {
+        var twins = 0;
+        foreach (var song in TestCorpus.Stream(128))
+        {
+            var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
+            if (song.Absent.Contains(TrackRole.RiffTwin))
+            {
+                await Assert.That(twin).IsEmpty().Because($"seed {song.Seed}");
+                continue;
+            }
+
+            twins++;
+            await Assert.That(song.Absent).DoesNotContain(TrackRole.Riff).Because($"seed {song.Seed}");
+            await AssertPannedApart(song);
+        }
+
+        Console.WriteLine($"{twins} of 128 drawn songs with a twin");
+        // seen 6 and 10 of 128 at offsets 0 and a million
+        await Assert.That(twins).IsGreaterThan(0);
+    }
+
+    /// <summary>Asserts the riff is panned all the way to one side and its twin all the way to the other.</summary>
+    private static async Task AssertPannedApart(CorpusSong song)
+    {
+        var riffPan = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)]).Pan;
+        var twinPan = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.RiffTwin)]).Pan;
+        await Assert.That(Math.Abs(riffPan)).IsEqualTo(1).Because($"seed {song.Seed}");
+        await Assert.That(twinPan).IsEqualTo(-riffPan).Because($"seed {song.Seed}");
     }
 
     /// <summary>

@@ -65,8 +65,7 @@ public sealed class TremoloBuildReportTest
                     var isSilent = entry.Point == TracePoints.Drop;
                     if (isSilent) silent++;
                     else filtered++;
-                    var stutters = song.Song.Notes!.Where(x => x.Value.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo is var to and > 0
-                                                                                && Math.Abs(to + song.Map.BarBefore(drop) - drop) < 1e-6 && n.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0)).ToArray();
+                    var stutters = song.Song.Notes!.Where(x => x.Value.Any(n => StuttersInto(song, n, drop))).ToArray();
                     if (stutters.Length > 0 && isSilent) stutteredSilent++;
                     if (stutters.Length > 0 && !isSilent) stutteredFiltered++;
                     foreach (var (track, _) in stutters)
@@ -92,4 +91,9 @@ public sealed class TremoloBuildReportTest
         var own = genre.Choices[GenreChoices.Articulation.Name];
         return genre with { Choices = genre.Choices.SetItem(GenreChoices.Articulation.Name, own.SetItem("tremoloBuild", new ByConvention(0, 0, 0))) };
     }
+
+    /// <summary>Whether a note is a stroke of a build stuttering into a drop: picked, its build reaching the drop's bar before.</summary>
+    internal static bool StuttersInto(CorpusSong song, Rmg.Core.Events.TimelineItem<RealizedNote> note, double drop) =>
+        note.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo is var to and > 0
+        && Math.Abs(to + song.Map.BarBefore(drop) - drop) < 1e-6 && note.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0;
 }

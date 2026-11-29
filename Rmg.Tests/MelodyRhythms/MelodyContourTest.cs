@@ -56,7 +56,8 @@ public sealed class MelodyContourTest
                     continue;
 
                 patterns++;
-                waves += CountTurns([..contour]) > 1 ? 1 : 0;
+                // turning more than once in a phrase's bars, as the contour repeats its phrase's shape every phrase
+                waves += CountTurns([..contour.Take(span.Meter.PhraseBars)]) > 1 ? 1 : 0;
                 var (aimMean, pitchMean) = (bars.Average(x => x.Aim), bars.Average(x => x.Pitch));
                 pairs.AddRange(bars.Select(x => (x.Aim - aimMean, x.Pitch - pitchMean)));
             }

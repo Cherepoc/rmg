@@ -45,31 +45,65 @@ public sealed class SongStagesTest
         await Assert.That(cued).IsGreaterThan(0);
     }
 
+    /// <summary>
+    ///     What is wrong with the song of a seed, the stages given left out, after each stage: an event outside the song or
+    ///     out of order, a note no MIDI plays; and a stage left out recorded all the same.
+    /// </summary>
+    private static List<string> Problems(int seed, params string[] skipped)
+    {
+        var found = new List<string>();
+        using var trace = StateTrace.Start(explains: false);
+        SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), SongOverrides.None, skipped.ToImmutableHashSet(), (stage, draft) =>
+        {
+            var duration = draft.Timeline.Duration;
+            foreach (var (track, events) in draft.Timeline.TrackTimelineMap)
+            {
+                var positions = events.EventTimeline.Select(x => x.Position).ToArray();
+                if (positions.Any(x => x < -1e-9 || x > duration + 1e-9))
+                    found.Add($"seed {seed}, after {stage}: track {track} has an event outside the song");
+                if (positions.Zip(positions.Skip(1)).Any(x => x.Second < x.First - 1e-9))
+                    found.Add($"seed {seed}, after {stage}: track {track} has its events out of order");
+            }
+            foreach (var (track, notes) in draft.Notes ?? ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>.Empty)
+                if (notes.Any(x => x.Value.Duration <= 0 || x.Value.Pitches.Any(p => p is < 0 or > 127)))
+                    found.Add($"seed {seed}, after {stage}: track {track} has a note no MIDI plays");
+        }, CancellationToken.None);
+        found.AddRange(trace.Entries.Where(x => x.Point == TracePoints.SongStage).Select(x => (((string Name, ImmutableSortedDictionary<int, int>))x.Value!).Name)
+            .Where(skipped.Contains).Select(x => $"seed {seed}: {x} left out but recorded"));
+        return found;
+    }
+
     [Test]
     public async Task EveryStage_LeavesTheSongWhole_ItsEventsWithinIt_InOrder_ItsNotesPlayable()
     {
-        var problems = TestCorpus.InParallel(Enumerable.Range(0, 32), seed =>
-        {
-            var found = new List<string>();
-            SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), SongOverrides.None, ImmutableHashSet<string>.Empty, (stage, draft) =>
-            {
-                var duration = draft.Timeline.Duration;
-                foreach (var (track, events) in draft.Timeline.TrackTimelineMap)
-                {
-                    var positions = events.EventTimeline.Select(x => x.Position).ToArray();
-                    if (positions.Any(x => x < -1e-9 || x > duration + 1e-9))
-                        found.Add($"seed {seed}, after {stage}: track {track} has an event outside the song");
-                    if (positions.Zip(positions.Skip(1)).Any(x => x.Second < x.First - 1e-9))
-                        found.Add($"seed {seed}, after {stage}: track {track} has its events out of order");
-                }
-                foreach (var (track, notes) in draft.Notes ?? ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>.Empty)
-                    if (notes.Any(x => x.Value.Duration <= 0 || x.Value.Pitches.Any(p => p is < 0 or > 127)))
-                        found.Add($"seed {seed}, after {stage}: track {track} has a note no MIDI plays");
-            }, CancellationToken.None);
-            return found;
-        }).SelectMany(x => x).ToArray();
+        var problems = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Problems(seed)).SelectMany(x => x).ToArray();
 
         await Assert.That(problems).IsEmpty();
+    }
+
+    /// <summary>
+    ///     A rule: every stage a song may leave out, as a listening question's song without its device does, left out alone
+    ///     leaves a song made whole and playable, as the stages after it read what it would have written, and the stage
+    ///     unrecorded; over a few songs each.
+    /// </summary>
+    [Test]
+    public async Task EverySkippableStage_LeftOut_LeavesTheSongWhole()
+    {
+        var cases = SongGenerator.SkippableStages.SelectMany(stage => Enumerable.Range(0, 4).Select(seed => (Stage: stage, Seed: seed))).ToArray();
+        var problems = TestCorpus.InParallel(Enumerable.Range(0, cases.Length), i =>
+        {
+            try
+            {
+                return Problems(cases[i].Seed, cases[i].Stage);
+            }
+            catch (Exception exception)
+            {
+                return [$"seed {cases[i].Seed}, {cases[i].Stage} left out: {exception.GetType().Name} {exception.Message}"];
+            }
+        }).SelectMany(x => x).ToArray();
+
+        Console.WriteLine($"{SongGenerator.SkippableStages.Length} stages left out in turn, over 4 songs each");
+        await Assert.That(problems).IsEmpty().Because(string.Join("; ", problems.Take(5)));
     }
 
     [Test]

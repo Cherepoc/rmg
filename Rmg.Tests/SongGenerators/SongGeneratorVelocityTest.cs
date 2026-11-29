@@ -13,12 +13,12 @@ public sealed class SongGeneratorVelocityTest
         // unsteady to tell
         var barStart = new List<double>();
         var offGrid = new List<double>();
-        foreach (var seed in Enumerable.Range(0, 128))
+        foreach (var song in TestCorpus.Stream(128))
         {
             // each bar counted from its section's start in its own meter, from the first section on
-            var (map, origin) = (TestCorpus.Get(seed).Map, TestCorpus.Get(seed).Origin);
+            var (map, origin) = (song.Map, song.Origin);
             // but a pad, which holds its chords evenly, with no accent to measure
-            foreach (var track in TestCorpus.Get(seed).Rendered.Tracks.Where(x => x.Role != TrackRole.Pad))
+            foreach (var track in song.Rendered.Tracks.Where(x => x.Role != TrackRole.Pad))
             {
                 foreach (var note in track.NoteTimeline)
                 {
