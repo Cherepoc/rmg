@@ -299,6 +299,7 @@ internal static class Solos
     /// <param name="voicings">A solo's sequence of the gestures its soloist stacks, by its appearance's place and its soloist's.</param>
     /// <param name="motifs">A solo's sequence of the phrases opening on the phrase before's motif, by its appearance's place and its soloist's.</param>
     /// <param name="margin">How much louder a soloist plays than the loudest part under it (<see cref="MarginOf" />).</param>
+    /// <param name="silent">Whether a track is silent at a position as the form stops it (<see cref="TimelineEdits.StopsOf" />), whose notes there never sound.</param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
@@ -310,7 +311,8 @@ internal static class Solos
         Func<int, int, IGenerationContext> voicings,
         Func<int, int, IGenerationContext> motifs,
         Func<int, int, IGenerationContext> pickups,
-        double margin
+        double margin,
+        Func<int, double, bool> silent
     )
     {
         var trackOf = roles.TrackOf();
@@ -443,9 +445,11 @@ internal static class Solos
         {
             var melodyTrack = trackOf[TrackRole.Melody];
             // raised as the solo's last note before it was, so that the song's last note sounds where the solo played, not
-            // down in the soloist's own part's range; as the part solos up where the solo played none
+            // down in the soloist's own part's range; as the part solos up where the solo played none; its last that sounds,
+            // not one in a stop before the ending, which the form silences
             var closer = trackOf[closing.Soloists[0]];
-            var raise = song.TrackTimelineMap[closer].EventTimeline.LastOrDefault(x => x.Position < ending.Start - 1e-9 && x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 1)
+            var raise = song.TrackTimelineMap[closer].EventTimeline
+                    .LastOrDefault(x => x.Position < ending.Start - 1e-9 && x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 1 && !silent(closer, x.Position))
                 is { Value: { } lastSolo } ? lastSolo.GetStateValue(CompositionStateKinds.LineRaise) : SoloLines.RaiseOf((PitchInstrumentTrack)definitions[closer]);
             TimelineItem<StateMap>[] taken =
             [

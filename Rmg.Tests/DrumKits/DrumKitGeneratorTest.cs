@@ -16,7 +16,7 @@ public sealed class DrumKitGeneratorTest
     {
         var context = new GenerationContext((ulong)seed);
         var songDrums = DrumSetups.SelectSongDrums(context, DrumSetup.KitAndPercussion, null);
-        var kit = DrumKitGenerator.SelectKit(context, new GenerationContext((ulong)seed + 1), songDrums, tilt, isPercussionOnly, songDrums.ToDictionary(x => x, x => x.MainRole), false);
+        var kit = DrumKitGenerator.SelectKit(context, new GenerationContext((ulong)seed + 1), songDrums, tilt, isPercussionOnly, songDrums.ToDictionary(x => x, x => x.MainRole), DrumRoles.MayLead(Genre.None), false);
         return (songDrums, kit.Drums, kit);
     }
 
@@ -49,7 +49,7 @@ public sealed class DrumKitGeneratorTest
             var swapped = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), new GenerationContext((ulong)seed + 1), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
             {
                 [DrumDefinitions.Kick] = DrumRole.Ground, [DrumDefinitions.AcousticSnare] = DrumRole.Time, [DrumDefinitions.HiHat] = DrumRole.Backbeat
-            }, false);
+            }, DrumRoles.MayLead(Genre.None), false);
             await Assert.That(swapped.Leads[DrumRole.Backbeat]).IsEqualTo(DrumDefinitions.HiHat);
             await Assert.That(swapped.Leads[DrumRole.Time]).IsEqualTo(DrumDefinitions.AcousticSnare);
             await Assert.That(swapped.Roles[DrumDefinitions.HiHat]).IsEqualTo(DrumRole.Backbeat);
@@ -58,7 +58,7 @@ public sealed class DrumKitGeneratorTest
             var doubled = DrumKitGenerator.SelectKit(new GenerationContext((ulong)seed), new GenerationContext((ulong)seed + 1), songDrums, default, false, new Dictionary<PercussionInstrumentDefinition, DrumRole>
             {
                 [DrumDefinitions.Kick] = DrumRole.Ground, [DrumDefinitions.AcousticSnare] = DrumRole.Time, [DrumDefinitions.HiHat] = DrumRole.Time
-            }, false);
+            }, DrumRoles.MayLead(Genre.None), false);
             await Assert.That(doubled.Leads[DrumRole.Backbeat]).IsEqualTo(DrumDefinitions.AcousticSnare);
             await Assert.That(doubled.Roles[DrumDefinitions.AcousticSnare]).IsEqualTo(DrumRole.Backbeat);
             await Assert.That(doubled.Leads[DrumRole.Time]).IsEqualTo(DrumDefinitions.HiHat);

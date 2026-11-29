@@ -323,6 +323,19 @@ public sealed class GenreTest
                 }
             }
 
+            // and every section's time, its kit's lead and every drum it moves to time, only theirs, as a section moves its drums' roles
+            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Kit))
+            {
+                var kit = (SectionKit)entry.Value!;
+                if (kit.Leads.TryGetValue(DrumRole.Time, out var time))
+                    await Assert.That(DrumPieces.NameOf(time)).IsIn(["ride", "maracas"]).Because($"seed {seed}, section {entry.Section}'s time lead");
+            }
+
+            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DrumRoles))
+            foreach (var (track, role) in (ImmutableDictionary<int, DrumRole>)entry.Value!)
+                if (role == DrumRole.Time)
+                    await Assert.That(DrumPieces.NameOf(DrumGroups.GetDrum(track))).IsIn(["ride", "maracas"]).Because($"seed {seed}, section {entry.Section}'s track {track} moved to time");
+
             // every section's drums in half time
             var timeFeels = song.Trace.Where(x => x.Point == TracePoints.TimeFeel).Select(x => (int)x.Value!).ToArray();
             await Assert.That(timeFeels.All(x => x == 1)).IsTrue();

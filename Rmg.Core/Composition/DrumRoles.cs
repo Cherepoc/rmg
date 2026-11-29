@@ -215,6 +215,14 @@ internal static class DrumRoles
     }
 
     /// <summary>
+    ///     Whether a drum may take a lead role a section's kit has no drum playing (<see cref="DrumKitGenerator.SelectKit" />):
+    ///     one the genre's pool of the role names, where it names one, so that the genre's drums alone lead it, else one whose
+    ///     main role it is.
+    /// </summary>
+    public static Func<PercussionInstrumentDefinition, DrumRole, bool> MayLead(Genre genre) => (drum, role) =>
+        genre.Pool<PercussionInstrumentDefinition>(GenreChoices.DrumRoles[role], DrumPieces.NameOf) is { } pool ? pool(drum) is not null : drum.MainRole == role;
+
+    /// <summary>
     ///     How loud a drum makes a role it plays against the song's drums in it: a lead role's its loudness over the song's
     ///     there, so that the ride or the crash keeping the time of a song on the hi-hat is louder and a shaker quieter, and
     ///     the hi-hat leaving the time to the ride louder too; colour's none.

@@ -139,7 +139,8 @@ public sealed class RestruckAccentTest
     ///     A pitched part's hit in stop time or in a bar of ensemble hits (<see cref="StopTime" />), struck where the part's own
     ///     notes do not start, as the note it sounds there or enters with just after, plays the accent its own rhythm plays at
     ///     the hit's place, as the drums' own notes there play theirs: the accent's share of the rank the part's own notes of
-    ///     the same rhythm play at the same place of a bar in the section, as the song made without the stops decided them.
+    ///     the same rhythm play at the same place of a bar in the section, as the song made without the stops decided them,
+    ///     in a section that song runs a polymeter in where the song does (<see cref="Polymeter" />).
     /// </summary>
     [Test]
     public async Task AHit_PlaysTheAccentItsOwnRhythmPlaysAtTheHit()
@@ -163,10 +164,13 @@ public sealed class RestruckAccentTest
             if (struckBars.Length == 0)
                 return (hits, compared, wrong);
             var own = TestCorpus.Skipping(seed, overrides, "Stop time");
+            // but a section the song without the stops runs a polymeter in and the song does not, as the Polymeter stage leaves
+            // a stopped section out, whose own rhythm there is another than the song's
+            bool Alike(SectionSpan span) => song.PolymeterPlans.ContainsKey(span.SectionId) == own.PolymeterPlans.ContainsKey(span.SectionId);
             foreach (var (track, notes) in song.Song.Notes!.Where(x => !song.IsDrum(x.Key) && !song.Song.TrackDefinitions[x.Key].Role.Sings()))
             {
                 var owned = Events(own, track);
-                foreach (var (from, to, span) in struckBars)
+                foreach (var (from, to, span) in struckBars.Where(x => Alike(x.Span)))
                 foreach (var note in notes.Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9 && owned.All(o => Math.Abs(o.Position - x.Position) > 1e-9)))
                 {
                     var state = note.Value.State;

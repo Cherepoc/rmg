@@ -158,7 +158,7 @@ internal sealed class SectionDrumGenerator
         var roles = _tracks.SongDrums.OrderBy(DrumGroups.GetTrackNumber)
             .ToImmutableDictionary(x => x, x => DrumRoles.DrawSection(_trackStream(sectionId, SectionStream.DrumRoles, DrumGroups.GetTrackNumber(x)), x, SongRole(DrumGroups.GetTrackNumber(x)), rhythm.Value, _genre,
                 _sectionEnergy(sectionId), _meanDistance, rhythm.Coupling, songLoudness));
-        return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles, breakdown), playsDrums);
+        return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles, DrumRoles.MayLead(_genre), breakdown), playsDrums);
     }
 
     /// <summary>The role a drum plays in the section: its own, where it draws the drum's again, or the song's.</summary>

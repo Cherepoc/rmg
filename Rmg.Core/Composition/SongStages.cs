@@ -539,8 +539,10 @@ internal static class SongStages
     }
 
     /// <summary>Every pitched solo's line played by its soloists.</summary>
-    internal static SongDraft Solos(SongDecisions song, SongDraft draft) =>
-        draft with
+    internal static SongDraft Solos(SongDecisions song, SongDraft draft)
+    {
+        var holds = draft.Holds(song);
+        return draft with
         {
             Timeline = Composition.Solos.Apply(
                 draft.Timeline,
@@ -553,9 +555,11 @@ internal static class SongStages
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloChords, index) : song.AppearanceStream(SongStream.SoloChords, index, place),
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloMotifs, index) : song.AppearanceStream(SongStream.SoloMotifs, index, place),
                 (index, place) => place == 0 ? song.AppearanceStream(SongStream.SoloPickups, index) : song.AppearanceStream(SongStream.SoloPickups, index, place),
-                Composition.Solos.MarginOf(song.Genre)
+                Composition.Solos.MarginOf(song.Genre),
+                (track, position) => holds.At(Hold.Cut, position, track)
             )
         };
+    }
 
     /// <summary>
     ///     The solo part answering the melody in its gaps now and then outside its solos, in its soloist's vocabulary, the
