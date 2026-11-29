@@ -23,6 +23,12 @@ namespace Rmg.Core.Composition;
 /// </summary>
 internal static class LineDoubling
 {
+    /// <summary>What a doubling keeps out of: a cadenza's hold, the melody running alone over the band.</summary>
+    internal const Hold KeepsOutOf = Hold.Cadenza;
+
+    /// <summary>What a later copy keeps out of as well, the song's final chord, which the band strikes together.</summary>
+    internal const Hold LaterKeepsOutOf = KeepsOutOf | Hold.Final;
+
     /// <summary>Where the octaves' sequences are keyed, by their part, past any pair's.</summary>
     private const int OctavePlaces = 1000;
 
@@ -250,7 +256,7 @@ internal static class LineDoubling
                 var step = context.Pick(intervals is null ? ByConvention.Weigh(steps, melody) : ByConvention.WeighFilled(leaned, melody));
                 // nor a final chord a solo runs over, a cadenza's, the melody running alone over the band's hold; nor, later, the
                 // song's final chord, which the band strikes together and the copy would answer after its last hit
-                if (holds.Meets(Hold.Cadenza, span.Start, span.End) || delay.IsLater && holds.Meets(Hold.Final, span.Start, span.End))
+                if (holds.Meets(delay.IsLater ? LaterKeepsOutOf : KeepsOutOf, span.Start, span.End))
                     continue;
                 bool Plays(int track) => events[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));
                 // a twin in the sections it leads alone, but an appearance that leaves it out, a calm section's

@@ -24,6 +24,9 @@ public enum DrumJob
 /// </summary>
 internal static class DrumMarks
 {
+    /// <summary>What the marks keep out of: a part the form stops and a cadenza's hold, the drums out while the melody runs alone.</summary>
+    internal const Hold KeepsOutOf = Hold.Cut | Hold.Cadenza;
+
     /// <summary>The drums' jobs, and how likely: the songs' always a groove; marks a genre's alone.</summary>
     public static ImmutableArray<(DrumJob Job, ByConvention Weight)> Jobs { get; } =
     [
@@ -174,7 +177,7 @@ internal static class DrumMarks
         foreach (var track in drums)
             result[track] = EventTimeline.Create<RealizedNote>(notes[track].Duration,
                 marks.TryGetValue(track, out var own)
-                    ? own.Where(x => !holds.At(Hold.Cut | Hold.Cadenza, x.Position, track)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position)
+                    ? own.Where(x => !holds.At(KeepsOutOf, x.Position, track)).GroupBy(x => x.Position).Select(x => x.First()).OrderBy(x => x.Position)
                     : []);
         StateTrace.RecordSong(TracePoints.DrumMarks, string.Join(", ", marking), marking.ToImmutableArray());
         return draft with { Notes = result.ToImmutable() };

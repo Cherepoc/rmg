@@ -29,15 +29,17 @@ public sealed class HoldsTest
         ("Surf drops", SurfDrops.KeepsOutOf, false, true),
         ("Solo answers", SoloAnswers.KeepsOutOf, false, false),
         ("Stop time", StopTime.KeepsOutOf, false, true),
-        ("Pushes", Pushes.KeepsOutOf, false, true)
+        ("Pushes", Pushes.KeepsOutOf, false, true),
+        ("Drum marks", DrumMarks.KeepsOutOf, true, true),
+        ("Doubled lines", LineDoubling.KeepsOutOf, false, false)
     ];
 
     /// <summary>
     ///     The genres whose songs play the stages: grooves, drum devices, a surf drop, a blues band's calls and answers, a jazz
     ///     band's pushes and cadenzas, and a line held through its rests, a roll and a tremolo's build beside stop time and
-    ///     ensemble hits, and a ballad's broken chords in a steady pulse.
+    ///     ensemble hits, a ballad's broken chords in a steady pulse, and an orchestra's drums marking the form.
     /// </summary>
-    private static readonly string[] Genres = ["funk", "hipHop", "dnb", "reggae", "surf", "trap", "metal", "blues", "jazz", "blackMetal", "bluegrass", "postRock", "ballad"];
+    private static readonly string[] Genres = ["funk", "hipHop", "dnb", "reggae", "surf", "trap", "metal", "blues", "jazz", "blackMetal", "bluegrass", "postRock", "ballad", "orchestral"];
 
     /// <summary>
     ///     A track's events after a stage, its notes once realized, its states before; a stage that ornaments notes rather

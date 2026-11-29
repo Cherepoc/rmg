@@ -78,6 +78,7 @@ internal sealed record SongDraft(
         ..Held,
         ..song.Form.Builds.Select(x => new HeldSpan(Hold.Build, x.From, x.To, null)),
         ..Stopped.Select(x => new HeldSpan(Hold.Stop, x.Start, x.End, null)),
+        ..song.StopTime.Concat(song.EnsembleHits).Select(x => new HeldSpan(Hold.Stopping, x.Start, x.End, null)),
         ..song.Solos.Keys.Select(x => song.Form.Map.Sections[x]).Select(x => new HeldSpan(Hold.Solo, x.Start, x.End, null)),
         // a cadenza's hold, the melody's solo over the band's held chord
         ..(song.Form.Map.Ending is { Kind: EndingKind.Cadenza } ending ? [new HeldSpan(Hold.Solo | Hold.Cadenza, ending.Start, ending.Start + ending.Held, null)] : Array.Empty<HeldSpan>()),
@@ -128,7 +129,13 @@ internal enum Hold
     Final = 1024,
 
     /// <summary>A cadenza's hold, from the ending's start to its held chord's end, the melody running alone over the band; a solo as well (<see cref="Solo" />).</summary>
-    Cadenza = 2048
+    Cadenza = 2048,
+
+    /// <summary>
+    ///     Stop time's phrases and ensemble hits' bars as drawn (<see cref="SongDecisions.StopTime" />, <see cref="SongDecisions.EnsembleHits" />),
+    ///     which the stages before stop time keep out of, as it plays them later (<see cref="Stop" />, as played).
+    /// </summary>
+    Stopping = 4096
 }
 
 /// <summary>A stretch the song holds, of a kind, a part's own or the whole band's.</summary>
@@ -316,7 +323,8 @@ internal static class SongStages
     /// </summary>
     internal static SongDraft Polymeter(SongDecisions song, SongDraft draft)
     {
-        var stopped = song.Form.Map.Sections.Where(s => song.StopTime.Any(p => p.Start < s.End - 1e-9 && p.End > s.Start + 1e-9)).Select(s => s.SectionId).ToHashSet();
+        var holds = draft.Holds(song);
+        var stopped = song.Form.Map.Sections.Where(s => holds.Meets(Hold.Stopping, s.Start, s.End)).Select(s => s.SectionId).ToHashSet();
         var drawn = Composition.Polymeter.Generate(
             id => song.Stream(SongStream.Polymeter, id),
             id => song.Stream(SongStream.Polymeter, id, Composition.Polymeter.ClosingPlace),
@@ -331,10 +339,10 @@ internal static class SongStages
         // the same
         var polymeters = song.SectionIds.Distinct().Select(id => (Id: id, Plan: drawn.GetValueOrDefault(song.SectionOf(id).LinesFrom ?? id))).Where(x => x.Plan is not null)
             .Where(x => !song.SectionOf(x.Id).Breakdown && !stopped.Contains(x.Id)).ToImmutableDictionary(x => x.Id, x => x.Plan!);
-        // but a breakdown, its kick locked to the riff, and a section in stop time, whose band hits the bar's first beat,
+        // but a breakdown, its kick locked to the riff, and a section in stop time or striking ensemble hits as drawn
+        // (Hold.Stopping), whose band hits the bar's first beat,
         // drawn all the same
         StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", polymeters.Select(x => $"{x.Key} {x.Value}")), polymeters);
-        var holds = draft.Holds(song);
         return draft with
         {
             Polymeters = [..polymeters.Keys],
