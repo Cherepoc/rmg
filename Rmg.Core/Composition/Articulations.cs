@@ -336,7 +336,7 @@ internal static partial class Articulations
         // on the part, whose rests are the solo's
         foreach (var (track, timeline) in result.ToArray())
             if (timeline.Any(x => Has(x.Value, PartArticulation.Holds)))
-                result[track] = Held(timeline, note => Has(note, PartArticulation.Holds) && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0, changes, PhraseEnd,
+                result[track] = Held(timeline, note => Has(note, PartArticulation.Holds) && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0, changes, song.Form.Map.PlaceOf, PhraseEnd,
                     position => SilentFrom(position, track));
 
         // and a part's notes tremolo-picked where it picks them, until the end of the appearance a note starts in, but a
@@ -355,7 +355,7 @@ internal static partial class Articulations
                                                  && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0;
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track].Role.PlaysChords() && timeline.Any(x => Rolled(x.Value)))
-                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, PhraseEnd, position => SilentFrom(position, track)), song.Form.Map.PlaceOf, EighthFrom,
+                result[track] = ThreeFingerRoll(Held(timeline, Rolled, changes, song.Form.Map.PlaceOf, PhraseEnd, position => SilentFrom(position, track)), song.Form.Map.PlaceOf, EighthFrom,
                     position => holds.At(PicksOutOf, position, track));
 
         // and a part's whole chords cycled at the frame rate where it plays them so, as a sound chip plays a chord on one voice
@@ -437,13 +437,15 @@ internal static partial class Articulations
     ///     rolled chord's, so that no rest
     ///     falls between them: to the next note's start, but no further than its phrase's end, which the next phrase starts
     ///     after a breath, the next change of chord, over which it would sound against the next chord, and the next stretch
-    ///     held silent; and where it stops at a change, the next note, of the chord there, struck at the change, so that the
-    ///     line moves with the chords and runs on; a note in no phrase, an intro of its own's, as it is.
+    ///     held silent; and where it stops at a change, the next note, of the chord there, struck at the change at the rank its
+    ///     own rhythm gives the place (<see cref="BeatAccent.RestrikeAt(RealizedNote, Meter, double)" />), so that the line
+    ///     moves with the chords and runs on; a note in no phrase, an intro of its own's, as it is.
     /// </summary>
     /// <param name="held">Whether a note is held.</param>
+    /// <param name="placeOf">Where a position is in the song's bars (<see cref="SongMap.PlaceOf" />), by which a note struck at a change is accented.</param>
     /// <param name="phraseEnd">Where the phrase a position plays in ends; none outside the sections.</param>
     /// <param name="heldFrom">Where the part is held silent at or after a position, the position itself where it is held there, so that a note there is not held.</param>
-    internal static EventTimeline<RealizedNote> Held(EventTimeline<RealizedNote> timeline, Func<RealizedNote, bool> held, double[] changes, Func<double, double?> phraseEnd, Func<double, double> heldFrom)
+    internal static EventTimeline<RealizedNote> Held(EventTimeline<RealizedNote> timeline, Func<RealizedNote, bool> held, double[] changes, Func<double, Place> placeOf, Func<double, double?> phraseEnd, Func<double, double> heldFrom)
     {
         var notes = timeline.ToList();
         for (var i = 0; i < notes.Count; i++)
@@ -464,10 +466,13 @@ internal static partial class Articulations
                 && !changes.Any(x => x > change + 1e-9 && x <= next + 1e-9) && heldFrom(change) > next - 1e-9)
             {
                 var moved = notes[nextAt];
-                notes[nextAt] = (moved.Value with { Duration = moved.Value.Duration + moved.Position - change }).ToTimelineItem(change);
+                var place = placeOf(change);
+                TimelineItem<RealizedNote> Moved(TimelineItem<RealizedNote> x) =>
+                    BeatAccent.RestrikeAt(x.Value with { Duration = x.Value.Duration + x.Position - change }, place.Meter, place.Beat).ToTimelineItem(change);
+                notes[nextAt] = Moved(moved);
                 // a note struck with it, a chord's, moved with it
                 for (var k = nextAt + 1; k < notes.Count && Math.Abs(notes[k].Position - moved.Position) < 1e-9; k++)
-                    notes[k] = (notes[k].Value with { Duration = notes[k].Value.Duration + notes[k].Position - change }).ToTimelineItem(change);
+                    notes[k] = Moved(notes[k]);
             }
         }
 

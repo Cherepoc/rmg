@@ -132,7 +132,6 @@ internal static class BrokenPulse
                 {
                     if (!pulses.TryGetValue(span.SectionId, out var pulse))
                         continue;
-                    var meter = span.Meter;
                     for (var index = 0; index < span.BarCount; index++)
                     {
                         var (bar, end) = span.Bar(index);
@@ -153,7 +152,7 @@ internal static class BrokenPulse
                         played.RemoveAll(x => In(x.Position) && x.Position < until - 1e-9);
                         // a pass's notes marked as its, which strike each of their chord's notes once (Articulations)
                         var passing = passes.ContainsKey(span.SectionId);
-                        played.AddRange(onsets.Select(at => Struck(own, at, bar, end, meter)).OfType<TimelineItem<StateMap>>()
+                        played.AddRange(onsets.Select(at => Struck(own, at, bar, end)).OfType<TimelineItem<StateMap>>()
                             .Select(x => passing ? x.Value.With(CompositionStateKinds.ArpeggioPass, 1).ToTimelineItem(x.Position) : x));
                     }
                 }
@@ -185,9 +184,9 @@ internal static class BrokenPulse
 
             // a note of the pulse struck as the part's own note under the same chord in its bar, the one at or before it or, before
             // the first, that one, so that it plays the chord's shape every part plays there; none under a chord the part strikes
-            // nothing of in the bar, as it played nothing there; at the rank of its place, its accent moved with it as its
-            // variation is kept
-            TimelineItem<StateMap>? Struck(TimelineItem<StateMap>[] own, double at, double bar, double end, Meter meter)
+            // nothing of in the bar, as it played nothing there; at the rank of its place in its bar's own meter, a short last
+            // bar's, its accent moved with it as its variation is kept
+            TimelineItem<StateMap>? Struck(TimelineItem<StateMap>[] own, double at, double bar, double end)
             {
                 var from = Math.Max(bar, changes.LastOrDefault(x => x <= at + 1e-9));
                 var to = Math.Min(end, changes.FirstOrDefault(x => x > at + 1e-9, end));
@@ -197,7 +196,7 @@ internal static class BrokenPulse
                 var source = under.LastOrDefault(x => x.Position <= at + 1e-9) is { Value: not null } before ? before : under[0];
                 if (Math.Abs(source.Position - at) < 1e-9)
                     return source;
-                return BeatAccent.RestrikeAt(source.Value, meter, at - bar).ToTimelineItem(at);
+                return BeatAccent.RestrikeAt(source.Value, song.Form.Map.PlaceOf(at).Meter, song.Form.Map.PlaceOf(at).Beat).ToTimelineItem(at);
             }
         }
 

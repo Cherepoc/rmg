@@ -18,8 +18,9 @@ internal static class GatedChords
 
     /// <summary>
     ///     A part's notes as held chords: for every chord of the song, from the first beat of the bar the part plays at or
-    ///     after, every note it plays over the chord as one, the notes it sounds longest there struck as the first, held until
-    ///     the next chord, the section's end or the band's next stop, whichever comes first; a note pushed ahead of a chord,
+    ///     after, every note it plays over the chord as one, the notes it sounds longest there struck as they are on the
+    ///     first's beat, at the rank their own rhythm gives the place, held until the next chord, the section's end or the
+    ///     band's next stop, whichever comes first; a note pushed ahead of a chord,
     ///     as it reaches the chord's beat, the chord's, and a chord the same as the one before it part of it. Stop time's
     ///     notes as they are, its hits, an arpeggio's, a broken chord being a rhythm of its own, which the gate chops as it
     ///     plays, as trance gates a pluck, a build's strokes, which strike it faster and faster (<see cref="Articulations.Tremolo" />), and a solo's, a line of its own. A chord on an instrument that dies away as it rings, a guitar's or a piano's, is
@@ -74,23 +75,27 @@ internal static class GatedChords
             {
                 var start = group.First().Beat;
                 // the notes it sounds longest over it, their chord with them, a stab pushed ahead of it or a passing note left
-                // out, struck as its first note is
+                // out, as they are, their velocity and their state from the same note
                 var longest = group.GroupBy(x => string.Join(",", x.Value.Pitches)).MaxBy(x => x.Sum(y => y.Value.Duration))!.First().Value;
                 var end = Math.Min(Math.Min(starts.FirstOrDefault(s => s > group.Key.Chord + Epsilon, section.End), section.End), group.Key.Stop);
                 if (chords.Count > 0 && chords[^1].Note.Pitches.SequenceEqual(longest.Pitches) && Math.Abs(chords[^1].End - start) < Epsilon)
                     chords[^1] = chords[^1] with { End = end };
                 else
-                    chords.Add((start, end, longest.WithVelocity(group.First().Value.Velocity)));
+                    chords.Add((start, end, longest));
             }
 
             foreach (var (start, end, note) in chords)
             {
-                // struck again on every bar line it holds across, where it dies away
+                // struck again on every bar line it holds across, where it dies away, each stroke at the rank its own rhythm
+                // gives its place in its bar's own meter (BeatAccent.RestrikeAt)
                 var strokes = decays(note)
                     ? section.Bars.Select(x => x.Start).Where(x => x > start + Epsilon && x < end - Epsilon).Prepend(start).ToArray()
                     : [start];
-                held.AddRange(strokes.Select((x, i) => (note with { Duration = (i + 1 < strokes.Length ? strokes[i + 1] : end) - x })
-                    .WithVelocity(i == 0 ? note.Velocity : Render.ScaleLoudness(note.Velocity, RestrikeVelocity)).ToTimelineItem(x)));
+                held.AddRange(strokes.Select((x, i) =>
+                {
+                    var struck = BeatAccent.RestrikeAt(note with { Duration = (i + 1 < strokes.Length ? strokes[i + 1] : end) - x }, map.PlaceOf(x).Meter, map.PlaceOf(x).Beat);
+                    return struck.WithVelocity(i == 0 ? struck.Velocity : Render.ScaleLoudness(struck.Velocity, RestrikeVelocity)).ToTimelineItem(x);
+                }));
             }
         }
 

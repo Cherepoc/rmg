@@ -129,20 +129,20 @@ internal static class Mutations
             {
                 if (bar % span.Meter.PhraseBars == 0 && context.TestProbability(SnapBack.At(groove)))
                     edits.Clear();
-                // the bar as long as it is, a short last bar's (ShortBars)
-                var length = barEnd - start;
+                // the bar as long as it is and in its own meter, a short last bar's (ShortBars), which its hits are ranked in
+                var (length, meter) = (barEnd - start, song.Form.Map.MeterAt(start));
                 var count = context.TestProbability(chance) ? context.TestProbability(SecondEdit) ? 2 : 1 : 0;
                 // the edits kept from the bars before laid first, and every new edit drawn on what they leave, those that find
                 // something to edit made
                 // but none in a stretch it keeps out of, a drop's build roll and a part the form stops, its draws made all the same
                 bool Free(Mutation mutation) => !holds.Meets(KeepsOutOf, start, barEnd, mutation.Track);
                 foreach (var mutation in edits.Where(Free))
-                    Lay(mutation, played, own, start, length, span.Meter, kicks, snares, anchored);
+                    Lay(mutation, played, own, start, length, meter, kicks, snares, anchored);
                 for (var edit = 0; edit < count; edit++)
-                    if (Draw(context, played, own, start, length, span.Meter, kicks, snares, anchored) is { } mutation)
+                    if (Draw(context, played, own, start, length, meter, kicks, snares, anchored) is { } mutation)
                     {
                         if (Free(mutation))
-                            Lay(mutation, played, own, start, length, span.Meter, kicks, snares, anchored);
+                            Lay(mutation, played, own, start, length, meter, kicks, snares, anchored);
                         edits.Add(mutation);
                         made++;
                     }

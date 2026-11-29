@@ -494,12 +494,14 @@ internal static class Figures
                             // on a drum that has the figure's own sounds, the section's of them in place of its strokes and its accents,
                             // the cáscara's shell or bell
                             var stroke = SoundOf(song, figure, track, span.SectionId);
-                            played.AddRange(kept.Select(at => own.Where(x => x.Position <= at + 1e-9).DefaultIfEmpty(own[0]).Last() is var source && figure.Walks
-                                    ? Walked(source, at, bar, span.Meter).ToTimelineItem(at)
-                                    : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && span.Meter.Levels[1].Any(g => Math.Abs(bar + g.Start / 4.0 - at) < 1e-9)
+                            // each ranked in its bar's own meter, a short last bar's (SongMap.PlaceOf)
+                            played.AddRange(kept.Select(at => own.Where(x => x.Position <= at + 1e-9).DefaultIfEmpty(own[0]).Last() is var source
+                                                              && song.Form.Map.PlaceOf(at) is var place && figure.Walks
+                                    ? Walked(source, at, place).ToTimelineItem(at)
+                                    : figure.Strong && onsets.Any(x => Math.Abs(x - at) < 1e-9) && place.Meter.Levels[1].Any(g => Math.Abs(g.Start / 4.0 - place.Beat) < 1e-9)
                                         ? BeatAccent.RestrikeStrongest(source.Value).ToTimelineItem(at)
                                     : Math.Abs(source.Position - at) < 1e-9 ? source
-                                    : BeatAccent.RestrikeAt(source.Value, span.Meter, at - bar).ToTimelineItem(at))
+                                    : BeatAccent.RestrikeAt(source.Value, place.Meter, place.Beat).ToTimelineItem(at))
                                 .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x));
                         }
                     }
@@ -515,13 +517,13 @@ internal static class Figures
     /// <summary>
     ///     A walking figure's note at an onset, from the player's own note at or before it, which goes on from the note before
     ///     by a step or a leap, staying only as the line repeats now and then (<see cref="LineProfile.RepeatChance" />): a note of its own where it moves on from it, keyed by its own note's key and how far it lies from it, so that its line places it afresh rather than
-    ///     echoing its own note's pitch, and a section that comes back walks as it did; on the meter's backbeats a weak beat's,
+    ///     echoing its own note's pitch, and a section that comes back walks as it did; on its bar's backbeats, a short last bar's own, a weak beat's,
     ///     which the line passes on by its scale, and a strong beat's on the others, which takes the chord's notes
     ///     (<see cref="LineProfile.StrongestWeakRank" />).
     /// </summary>
-    internal static StateMap Walked(TimelineItem<StateMap> source, double at, double bar, Meter meter)
+    internal static StateMap Walked(TimelineItem<StateMap> source, double at, Place place)
     {
-        var isBackbeat = meter.Backbeats.Any(x => Math.Abs(bar + x - at) < 1e-6);
+        var isBackbeat = place.Meter.Backbeats.Any(x => Math.Abs(x - place.Beat) < 1e-6);
         var weak = BassLeadingLayers.Line.StrongestWeakRank + 1;
         // never a pickup, whose note the line leaves out but where it leads into a change, though its own note was one
         var note = BeatAccent.Restrike(source.Value, isBackbeat ? weak : 0, weak)
@@ -655,7 +657,7 @@ internal static class Figures
                 foreach (var span in spans)
                 {
                     // the section's own snare note, its state, which a backbeat added plays, or the nearest the snare plays in the
-                    // song where its kit there has none
+                    // song where its kit there has none, struck at the rank its own rhythm gives the backbeat's place (BeatAccent.RestrikeAt)
                     var own = played.FirstOrDefault(x => x.IsWithin(span.Start, span.End)).Value ?? played.MinBy(x => Math.Abs(x.Position - span.Start)).Value;
                     for (var bar = span.Meter.PhraseBars; bar < span.BarCount; bar++)
                     {
@@ -663,7 +665,8 @@ internal static class Figures
                         if (SnaresPlay(start, end) || !DrumsPlay(start, end))
                             continue;
                         played.AddRange(span.Meter.BackbeatsIn(song.SectionOf(span.SectionId).TimeFeel).Select(x => start + x)
-                            .Where(x => x < end - 1e-9 && !holds.At(Hold.Cut, x, track)).Select(x => own.MergeWith(head).ToTimelineItem(x)));
+                            .Where(x => x < end - 1e-9 && !holds.At(Hold.Cut, x, track))
+                            .Select(x => BeatAccent.RestrikeAt(own, map.PlaceOf(x).Meter, map.PlaceOf(x).Beat).MergeWith(head).ToTimelineItem(x)));
                     }
                 }
 

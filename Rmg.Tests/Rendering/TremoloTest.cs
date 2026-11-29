@@ -110,8 +110,29 @@ public sealed class TremoloTest
         Rmg.Core.Events.TimelineItem<RealizedNote> Note(double at) => new(at, new RealizedNote([40], 0.8, 0.5, held));
         // phrases of four beats, a change of chord at 3, the part held silent from 13, a note there not held, as a stop's hit
         var played = Articulations.Held(Rmg.Core.Events.EventTimeline.Create(16, [Note(0), Note(1), Note(2), Note(3.5), Note(5), Note(8), Note(12.5), Note(14)]), x => x.State.GetStateValue(CompositionStateKinds.Articulation).Value.Articulates.HasFlag(PartArticulation.Holds), [3],
-            position => Math.Floor(position / 4) * 4 + 4, position => position < 13 ? 13 : position).Select(x => (x.Position, x.Value.Duration)).ToArray();
+            position => new Place(0, 0, position % 4, Meter.FourFour, position % 4), position => Math.Floor(position / 4) * 4 + 4, position => position < 13 ? 13 : position).Select(x => (x.Position, x.Value.Duration)).ToArray();
         await Assert.That(played).IsEquivalentTo(new[] { (0.0, 1.0), (1.0, 1.0), (2.0, 1.0), (3.0, 1.0), (5.0, 3.0), (8.0, 4.0), (12.5, 0.5), (14.0, 0.5) });
+    }
+
+    /// <summary>
+    ///     A held line's next note struck at the change it waits after plays the accent its own rhythm gives the change's
+    ///     place in its bar's own meter, not the place it came from: its rank there, its velocity moved by its accent there
+    ///     less its accent where it was (<see cref="BeatAccent.RestrikeAt(RealizedNote, Meter, double)" />).
+    /// </summary>
+    [Test]
+    public async Task AHeldLinesNote_StruckAtAChange_PlaysTheAccentOfItsPlaceThere()
+    {
+        var held = BeatAccent.StateOf(1, 2, 1, 0).With(CompositionStateKinds.BeatRank, 2)
+            .MergeWith(StateMap.FromStates([CompositionStateKinds.Articulation.CreateState(new LayerValue<ArticulationChoice>(StateDepths.Note, new(PartArticulation.Holds, 0.25, 0, 0)))]));
+        TimelineItem<RealizedNote> Note(double at) => new(at, new RealizedNote([40], 0.8, 0.5, held.With(StateKinds.Velocity, 0.8)));
+        // a change of chord at 3 in a bar of 4/4, which the note at 3.5 is struck at
+        var played = Articulations.Held(EventTimeline.Create(8, [Note(2), Note(3.5)]), _ => true, [3],
+            position => new Place(0, 0, position % 4, Meter.FourFour, position % 4), position => 4, position => 8).ToArray();
+        var expected = BeatAccent.RestrikeAt(held, Meter.FourFour, 3);
+        await Assert.That(expected.GetStateValue(CompositionStateKinds.BeatRank)).IsNotEqualTo(2);
+        await Assert.That(played[1].Position).IsEqualTo(3.0);
+        await Assert.That(played[1].Value.State.GetStateValue(CompositionStateKinds.BeatRank)).IsEqualTo(expected.GetStateValue(CompositionStateKinds.BeatRank));
+        await Assert.That(played[1].Value.Velocity).IsEqualTo(0.8 + BeatAccent.Of(expected) - BeatAccent.Of(held)).Within(1e-12);
     }
 
     /// <summary>
