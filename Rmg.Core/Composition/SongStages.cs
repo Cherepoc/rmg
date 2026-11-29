@@ -633,13 +633,15 @@ internal static class SongStages
                     ? note.With(CompositionStateKinds.Instrument, new LayerValue<PartInstrument>(StateDepths.Note, echoed.GetStateValue(CompositionStateKinds.Instrument).Value))
                     : note));
         }
-        // a line's own stacked notes (LineChords) given up where its part switches to an instrument that plays no chords, as a
-        // melody's double stops on a piano are where it plays the flute; but a copy's, a block harmony's soli, as its horns play it
+        // a line's stacked notes (LineChords), and a copy's of them, given up where its part switches to an instrument that
+        // plays no chords, as a melody's double stops on a piano are where it plays the flute; but a block harmony's, a soli,
+        // as its horns play it
+        var blocks = draft.Doublings.Where(x => x.Block).Select(x => (Track: trackOf[x.Target], x.Span)).ToArray();
         foreach (var track in plan.Keys.Where(tracks.ContainsKey))
         {
             var map = tracks[track];
             tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
-                note.GetStateValue(CompositionStateKinds.LineVoices) > 1 && note.GetStateValue(CompositionStateKinds.Doubled) == 0
+                note.GetStateValue(CompositionStateKinds.LineVoices) > 1 && !blocks.Any(x => x.Track == track && x.Span.IsWithin(position))
                 && StateMap.Aggregate([note, map.GetEffectiveStateMapAt(position)]) is var state
                 && Realizer.PlaysSwitch(state) && !InstrumentRoles.PlaysChords(state.GetStateValue(CompositionStateKinds.Instrument).Value.Program)
                     ? note.With(CompositionStateKinds.LineVoices, 0)
