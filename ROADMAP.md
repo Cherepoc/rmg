@@ -42,7 +42,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026) is its first ten. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026) is the six it holds. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -251,7 +251,12 @@ other parts, each an instrument alone against its pool without it: the saw on th
 on the solo (`chiptune-saw-solo`, 0.30), each against the square, Synth Bass 1 on the bass (`chiptune-synth-bass`,
 0.27) and the calliope on the melody (`chiptune-calliope`, 0.37); the saw on the counter-melody measured too faint to
 ask (0.14). Answered by 22 November 2026, each kept as it is: the saw on the riff 5 to none (one the same), on the
-solo 6 to none, Synth Bass 1 6 to none and the calliope 6 to none.
+solo 6 to none, Synth Bass 1 6 to none and the calliope 6 to none. The twenty-fifth round (22 November 2026) asked ten of the queue, answered by 29 November 2026: Rock's
+drums moved by a section's energy (`rock-ride-chorus`), the club presets' quieter sections switching the tune's sound
+(`club-breakdown-lead`), Celtic's lilt (`celtic-jig-lilt`), Orchestral's waltz (`orchestral-waltz`), the rootless voicing
+(`jazz-rootless`), the bass walking under a solo (`country-solo-walk`), Dub's riddim (`dub-riddim`), the cáscara
+(`latin-cascara`) and the modal shuttle (`celtic-modal-shuttle`), each 6 to none and kept as built; the Power ballad's
+suspension (`ballad-suspension`) 2 to none, four unsure, kept and put back on the queue's end to be heard again.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -318,7 +323,13 @@ solo 6 to none, Synth Bass 1 6 to none and the calliope 6 to none.
   twenty-third (17 November 2026), the timpani as Dungeon synth's and Orchestral's bass, the organ as Jazz's and
   Soul's, Dark jazz's church organ pad, IDM's music box riff and a Bluegrass break on the tune (`dungeon-timpani`,
   `orchestral-timpani`, `jazz-organ-bass`, `soul-organ-bass`, `darkjazz-church-pad`, `idm-musicbox-riff`,
-  `bluegrass-tune-break`), each 6 to none.
+  `bluegrass-tune-break`), each 6 to none; and of the twenty-fourth (19 November 2026), Chiptune's saw on the riff and
+  the solo, Synth Bass 1 and the calliope (`chiptune-saw-riff`, `chiptune-saw-solo`, `chiptune-synth-bass`,
+  `chiptune-calliope`), each 6 to none but the first, 5 to none; and of the twenty-fifth (29 November 2026), a section's
+  drums and instruments moved by its energy in Rock and the club presets (`rock-ride-chorus`, `club-breakdown-lead`),
+  Celtic's lilt and Orchestral's waltz (`celtic-jig-lilt`, `orchestral-waltz`), the rootless voicing (`jazz-rootless`),
+  the walk under a solo (`country-solo-walk`), the riddim (`dub-riddim`), the cáscara (`latin-cascara`) and the modal
+  shuttle (`celtic-modal-shuttle`), each 6 to none.
 - **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure

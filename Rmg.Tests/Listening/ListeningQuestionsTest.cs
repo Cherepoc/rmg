@@ -65,48 +65,6 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("rock-ride-chorus", "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
-            "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.", "rock", [],
-            new() { ["drumRoleMoves"] = new() { ["louder"] = 0, ["quieter"] = 0 } },
-            x => FirstOf(x, Washed(x)), Places: x => [..x.Map.Sections.Where(s => Washed(x).Contains(s.SectionId)).Select(s => s.Start)]),
-        new("club-breakdown-lead", "A Trance song's quieter sections handing the tune to a softer sound than its own, the saw's to the piano's, against the tune kept on its own sound: which carries the breakdown better?",
-            "Whether the club presets' quieter sections switch their instruments by their energy (instrumentSwitches.quieter 15-10-100), here every quieter section switching against none; heard worse, their quieter switches taken back to the songs' own.", "trance", [],
-            new() { ["instrumentSwitches"] = new() { ["quieter"] = 0 } },
-            x => Softened(x) is { Length: > 0 } at ? at[0] : null, Places: Softened, WithPatch: new() { ["instrumentSwitches"] = new() { ["quieter"] = 100 } }),
-        new("celtic-jig-lilt", "A Celtic song in threes lilting them, long-short-medium, against the same song on the exact grid: a jig that dances, or one that limps?",
-            "Whether Celtic's threes lilt (feelChances.lilt 60-70-60, the second of three a third of a note late at the heaviest, the third a quarter as late: Groove.HeaviestLilt, LiltThird), here every song lilting against none; heard worse, the lilt lighter or Celtic's taken back to the songs' own.", "celtic", [],
-            new() { ["feelChances"] = new() { ["lilt"] = 0 } },
-            x => x.Swing.Lilt > 0 && Lilted(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["lilt"] = 100 } }),
-        new("orchestral-waltz", "An Orchestral song in 3/4 playing each bar's second beat early, a Viennese waltz's, against the same song on the beat: a waltz that sways, or one that stumbles?",
-            "Whether Orchestral's bars of three beats waltz (feelChances.waltz 20-30-30, feelValues.waltz 60, the second beat a fifth of a beat early at the heaviest: Groove.HeaviestWaltz), here every song waltzing against none; heard worse, the waltz lighter or Orchestral's taken back to the songs' own.", "orchestral", [],
-            new() { ["feelChances"] = new() { ["waltz"] = 0 } },
-            x => x.Swing.Waltz > 0 && Waltzed(x) is { Length: > 0 } at ? at[0] : null, WithPatch: new() { ["feelChances"] = new() { ["waltz"] = 100 } }),
-        new("ballad-suspension", "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
-            "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
-            new() { ["harmonyDevices"] = new() { ["suspension"] = 0 } },
-            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } }),
-        new("jazz-rootless", "A Jazz song's piano comping its sevenths and ninths rootless, the root left to the walking bass, against the same chords voiced with their root: a lighter, clearer comp over the bass, or chords that float without a floor?",
-            "Whether the six genres naming it voice their chords of four notes or more rootless over a bass (voicing.rootless, Jazz 60-70-70 beside close and drop 2: ChordVoicing, RootlessVoicings), here every such chord rootless against none; heard worse, the genres' weights lowered or taken out.", "jazz", [],
-            new() { ["voicing"] = new() { ["rootless"] = 0 } },
-            x => Rootless(x) is { Length: > 0 } at ? at[0] : null, Places: Rootless, WithPatch: new() { ["voicing"] = new() { ["rootless"] = 100 } }),
-        new("country-solo-walk", "A Country bass walking in quarters under a solo where the verses around it play their bass in two or on its own line, against the same solo with no walk: the band opening up under the soloist, or a bass that wanders off?",
-            "Whether the bass's figure leans to the walk under a solo (Figure.SoloLean, Figures.SoloWalkOdds 16) where a genre names the walk, Country's 20-30-30 and Bluegrass's 25-40-40 (figure.bass's walk), here against Country with no walk; heard worse, the walk taken out of Country and Bluegrass.", "country", [],
-            new() { ["figure.bass"] = new() { ["walk"] = 0 } },
-            x => WalkingSolos(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..WalkingSolos(x).Select(s => s.Start)],
-            Part: "Bass"),
-        new("dub-riddim", "A Dub section opening on its riddim, the drums and the bass alone for a phrase before the band comes back, against the same section opening on one of them alone or played whole: the riddim stripped bare, or a mix that has lost its band?",
-            "Whether a genre's texture plays the riddim among the parts alone (Texture.Alones' riddim, alone.riddim: Dub 100 beside the drums' and the bass's 40, its texture's alone 20-30-40; Reggae, Hip-hop and Soul 100, Disco, Funk, Funk rock and Jazz-funk 60), here against Dub with no riddim; heard worse, the riddim taken out of the eight genres' pools.", "dub", [],
-            new() { ["alone"] = new() { ["riddim"] = 0 } },
-            x => Riddims(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Riddims(x).Select(s => s.Start)]),
-        new("latin-cascara", "A Latin section's time kept on the cáscara, the timbale shell's pattern over the clave's side, on the hi-hat, the ride or a timbale keeping time, on its shell or in a louder section its bell, against the same section keeping its own time: the salsa's pulse, or a clatter?",
-            "Whether the drums keeping time play the cáscara (figure.time's cascara32 and cascara23, Latin 40-60-60 and 20-30-30, Disco 0-5-10 each: Figures' cáscara over the song's clave, on the hi-hat, the ride and a timbale keeping time (Figure.Drums), the timbale on its shell or its bell by the section's energy (Figure.Sounds)), here against Latin without it; heard worse, the cáscara taken out of the two genres' pools.", "latin", [],
-            new() { ["figure.time"] = new() { ["cascara32"] = 0, ["cascara23"] = 0 } },
-            x => Cascaras(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Cascaras(x).Select(s => s.Start)]),
-        new("celtic-modal-shuttle", "A Celtic section in Mixolydian or Dorian rocking between home and the chord a whole step below, I–♭VII or i–♭VII over and over, against the same section's chords drawn by their motions: the tune's double tonic, or a loop that goes nowhere?",
-            "Whether the modal shuttle plays as a genre's named loop (progression's modalShuttle, Celtic and Medieval 40-35-25, Dungeon synth 30-25-20, Doom and Black metal 25-20-15, Rock and Heavy metal 20-15-10, Nu metal 15-10-10, Symphonic metal 10-10-5: Progressions.Templates, where the section's scale makes the ♭VII, its roots kept from a borrowed mode), here every modal section shuttling against none; heard worse, the genres' weights lowered or the shuttle taken out.", "celtic", [],
-            new() { ["progression"] = new() { ["modalShuttle"] = 0 } },
-            x => Shuttles(x).Select(s => (double?)s.Start).FirstOrDefault(), Places: x => [..Shuttles(x).Select(s => s.Start)],
-            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["modalShuttle"] = 100 } }),
         new("trance-build-stutter", "A Trance build's chords, pad or lead struck again and again over the bars before the drop, in 8ths, then 16ths, then 32nds with the snare's roll, against the same build played as written: the build winding up into the drop, or a part stuttering over it?",
             "Whether a dance genre's parts stutter over a drop's build on the snare roll's grid (articulation.tremoloBuild, Trance and Psytrance 10-20-30, House 5-10-15, Techno 5-10-20, Drum and bass 5-15-25: Articulations.Tremolo over FormLayers.BuildOf, a synth struck at the roll's step, a hand no quicker than it plays), here every part that may building into every drop against none; heard worse, the genres' chances lowered or taken out.", "trance", [],
             new() { ["articulation"] = new() { ["tremoloBuild"] = 0 } },
@@ -127,53 +85,15 @@ public sealed class ListeningQuestionsTest
             "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.", "jazzMetal", [],
             new() { ["doubling"] = new() { ["unison"] = 0, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } },
             x => Sung(x) is { Length: > 0 } at ? at[0] : null, Places: Sung, Part: "Counter-melody",
-            WithPatch: new() { ["doubling"] = new() { ["unison"] = 100, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } })
+            WithPatch: new() { ["doubling"] = new() { ["unison"] = 100, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } }),
+        new("ballad-suspension", "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
+            "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
+            new() { ["harmonyDevices"] = new() { ["suspension"] = 0 } },
+            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } })
     ];
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
-
-    /// <summary>Where each section's chords part first leaves a chord's root to the bass, in beats (<see cref="RootlessVoicings" />).</summary>
-    private static double[] Rootless(CorpusSong song) =>
-    [
-        ..Chords.RootlessVoicingTest.ChordsNotes(song.Song).Where(x => Chords.RootlessVoicingTest.LeavesRoot(x.Value.State))
-            .Select(x => (Span: song.SpanAt(x.Position), x.Position)).Where(x => x.Span is not null).GroupBy(x => x.Span!.Start).Select(x => x.Min(n => n.Position)).Order()
-    ];
-
-    /// <summary>
-    ///     The appearances under a solo whose bass walks where its section's own bass does not, the walk drawn apart for the
-    ///     solo, as the song plays them (<see cref="Figures.SoloWalkOdds" />).
-    /// </summary>
-    private static SectionSpan[] WalkingSolos(CorpusSong song)
-    {
-        var figures = Bass.SoloWalkTest.FiguresOf(song);
-        var underSolo = Bass.SoloWalkTest.UnderSolo(song);
-        var own = song.Trace.Where(x => x.Point == TracePoints.Figures).ToDictionary(x => x.Section, x => (ImmutableDictionary<FigurePlayer, string>)x.Value!);
-        return
-        [
-            ..song.Map.Sections.Where((span, i) => underSolo.Contains(i) && figures[i].GetValueOrDefault(FigurePlayer.Bass) == "walk"
-                                                   && own.GetValueOrDefault(span.SectionId)?.GetValueOrDefault(FigurePlayer.Bass) != "walk")
-        ];
-    }
-
-    /// <summary>The appearances whose texture opens on the riddim, the drums and the bass alone, or plays it throughout (<see cref="Texture.Alones" />).</summary>
-    private static SectionSpan[] Riddims(CorpusSong song) =>
-        [..song.Map.Sections.Where(x => song.Texture(x) is { Kind: TextureKind.Alone } texture && texture.Alone.SetEquals([TrackRole.Drum, TrackRole.Bass]))];
-
-    /// <summary>The appearances whose drums keep time on the cáscara (<see cref="Figure.Over" />).</summary>
-    private static SectionSpan[] Cascaras(CorpusSong song)
-    {
-        var sections = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(FigurePlayer.Time) is "cascara32" or "cascara23")
-            .Select(t => t.Section).ToHashSet();
-        return [..song.Map.Sections.Where(x => sections.Contains(x.SectionId))];
-    }
-
-    /// <summary>The appearances whose chords play the modal shuttle as named (<see cref="Progressions.Templates" />).</summary>
-    private static SectionSpan[] Shuttles(CorpusSong song)
-    {
-        var sections = song.Trace.Where(t => t.Point == TracePoints.NamedProgression && (string?)t.Value == "modalShuttle").Select(t => t.Section).ToHashSet();
-        return [..song.Map.Sections.Where(x => sections.Contains(x.SectionId))];
-    }
 
     /// <summary>Where a song's builds into a drop are first struck on the roll's grid, in beats (<see cref="ArticulationChoice.BuildTo" />).</summary>
     private static double[] Stuttered(CorpusSong song) =>
@@ -229,43 +149,6 @@ public sealed class ListeningQuestionsTest
 
     /// <summary>Where a song's suspended chords start, in beats (<see cref="InnerLines.Apply" />).</summary>
     private static double[] Suspended(CorpusSong song) => [..Chords.SuspensionTest.Figures(song.Song).Select(x => x.Steps[0].At)];
-
-    /// <summary>Where a song's sections in a bar of three pulses start, in beats, which its waltz plays in (<see cref="Groove.WaltzPulse" />).</summary>
-    private static double[] Waltzed(CorpusSong song) => [..song.Map.Sections.Where(s => Groove.WaltzPulse(s.Meter) is not null).Select(s => s.Start)];
-
-    /// <summary>Where a song's sections in a meter of threes start, in beats, which its lilt plays in (<see cref="Groove.LiltNote" />).</summary>
-    private static double[] Lilted(CorpusSong song) =>
-        [..song.Map.Sections.Where(s => Groove.LiltNote(s.Meter, song.Swing.Period) is not null).Select(s => s.Start)];
-
-    /// <summary>Where a song's quieter appearances play its melody on a softer sound than its own, in beats.</summary>
-    private static double[] Softened(CorpusSong song)
-    {
-        var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergyAgainstSong).ToDictionary(x => x.Section, x => (double)x.Value!);
-        var melody = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Melody).Select(x => ((PitchInstrumentTrack)x.Value).InstrumentCode).ToArray();
-        if (melody.Length == 0)
-            return [];
-        return
-        [
-            ..song.Trace.Where(x => x.Point == TracePoints.InstrumentOverTime).Select(x => ((int Index, TrackRole Role, int Program, ArticulationMode, int))x.Value!)
-                .Where(x => x.Role == TrackRole.Melody && InstrumentTraits.LoudnessOf(x.Program) < InstrumentTraits.LoudnessOf(melody[0]) && energies[song.Map.Sections[x.Index].SectionId] < 0)
-                .Select(x => song.Map.Sections[x.Index].Start).Order()
-        ];
-    }
-
-    /// <summary>The sections that move a drum from its song's role and keep their time on the ride or a crash.</summary>
-    private static HashSet<int> Washed(CorpusSong song)
-    {
-        var moved = SectionsOf(song, TracePoints.DrumRoles, x => ((ImmutableDictionary<int, DrumRole>)x.Value!).Count > 0);
-        return SectionsOf(song, TracePoints.Kit, x => moved.Contains(x.Section) && ((SectionKit)x.Value!).Leads.TryGetValue(DrumRole.Time, out var time)
-                                                    && (time == DrumDefinitions.Ride || time == DrumDefinitions.Cymbal));
-    }
-
-    /// <summary>The sections the trace finds a point in, of a track or of any.</summary>
-    private static HashSet<int> SectionsOf(CorpusSong song, string point, Func<StateTraceEntry, bool>? takes = null) =>
-        [..song.Trace.Where(x => x.Point == point && (takes?.Invoke(x) ?? true)).Select(x => x.Section)];
-
-    /// <summary>Where a song first plays a section of those, in beats; none where it plays none.</summary>
-    private static double? FirstOf(CorpusSong song, HashSet<int> sections) => song.Map.Sections.FirstOrDefault(x => sections.Contains(x.SectionId))?.Start;
 
     /// <summary>Whether a song's parts to listen to name the part a question's device plays, any for a question naming none.</summary>
     private static bool Names(Question question, string[] listen) => question.Part is not { } part || listen.Any(x => x.Split(" (")[0] == part);

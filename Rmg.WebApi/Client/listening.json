@@ -1,91 +1,13 @@
 [
   {
-    "id": "rock-ride-chorus",
-    "question": "A Rock song's louder sections moving the time to the ride or a crash by their energy, against the time kept where the song keeps it: which lifts the chorus better?",
-    "decides": "Whether Rock's sections move their drums by their energy (drumRoleMoves 15-20-100 louder, 10-20-100 quieter), here against no section moving a drum from its song's role; heard worse, Rock's moves taken back to the songs' own.",
-    "genre": "rock",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "drumRoleMoves": {
-          "louder": 0,
-          "quieter": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "K",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Ride",
-          "Cymbal"
-        ]
-      },
-      {
-        "seed": "V",
-        "at": 56.1,
-        "from": 54.7,
-        "listen": [
-          "Hi-Hat",
-          "Ride"
-        ]
-      },
-      {
-        "seed": "c",
-        "at": 98.9,
-        "from": 97.9,
-        "listen": [
-          "Hi-Hat",
-          "Ride",
-          "Cymbal"
-        ]
-      },
-      {
-        "seed": "f",
-        "at": 55.5,
-        "from": 53.6,
-        "listen": [
-          "Hi-Hat",
-          "Ride"
-        ]
-      },
-      {
-        "seed": "t",
-        "at": 90,
-        "from": 88.3,
-        "listen": [
-          "Hi-Hat",
-          "Cymbal"
-        ]
-      },
-      {
-        "seed": "w",
-        "at": 184.3,
-        "from": 181.8,
-        "listen": [
-          "Hi-Hat",
-          "Ride",
-          "Tambourine"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "club-breakdown-lead",
-    "question": "A Trance song's quieter sections handing the tune to a softer sound than its own, the saw's to the piano's, against the tune kept on its own sound: which carries the breakdown better?",
-    "decides": "Whether the club presets' quieter sections switch their instruments by their energy (instrumentSwitches.quieter 15-10-100), here every quieter section switching against none; heard worse, their quieter switches taken back to the songs' own.",
+    "id": "trance-build-stutter",
+    "question": "A Trance build's chords, pad or lead struck again and again over the bars before the drop, in 8ths, then 16ths, then 32nds with the snare's roll, against the same build played as written: the build winding up into the drop, or a part stuttering over it?",
+    "decides": "Whether a dance genre's parts stutter over a drop's build on the snare roll's grid (articulation.tremoloBuild, Trance and Psytrance 10-20-30, House 5-10-15, Techno 5-10-20, Drum and bass 5-15-25: Articulations.Tremolo over FormLayers.BuildOf, a synth struck at the roll's step, a hand no quicker than it plays), here every part that may building into every drop against none; heard worse, the genres' chances lowered or taken out.",
     "genre": "trance",
     "with": {
       "genre": {
-        "instrumentSwitches": {
-          "quieter": 100
+        "articulation": {
+          "tremoloBuild": 100
         }
       },
       "settings": {}
@@ -93,79 +15,87 @@
     "without": {
       "skip": [],
       "genre": {
-        "instrumentSwitches": {
-          "quieter": 0
+        "articulation": {
+          "tremoloBuild": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
+        "seed": "2",
+        "at": 7.2,
+        "from": 5.5,
+        "listen": [
+          "Pad (Pad 2 (warm))",
+          "Riff (Lead 1 (square))"
+        ]
+      },
+      {
         "seed": "3",
-        "at": 86.6,
-        "from": 84.8,
+        "at": 137.4,
+        "from": 135.6,
         "listen": [
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "A",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Pad 2 (warm))",
-          "Melody (Acoustic Grand Piano)",
-          "Bass (Synth Bass 2)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Chords (Pad 2 (warm))"
-        ]
-      },
-      {
-        "seed": "1S",
-        "at": 84.7,
-        "from": 82.9,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "1Z",
-        "at": 41.7,
-        "from": 40,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Chords (Pad 2 (warm))",
-          "Melody (Lead 2 (sawtooth))"
-        ]
-      },
-      {
-        "seed": "1c",
-        "at": 83.5,
-        "from": 81.7,
-        "listen": [
-          "Bass (Synth Bass 1)",
+          "Riff (Lead 2 (sawtooth))",
           "Melody (Lead 1 (square))",
-          "Chords (Pad 2 (warm))"
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 120,
+        "from": 118.2,
+        "listen": [
+          "Pad (Pad 7 (halo))",
+          "Bass (Synth Bass 2)",
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 76.7,
+        "from": 75,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))",
+          "Riff (Lead 2 (sawtooth))",
+          "Chords (Synth Strings 1)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 209.6,
+        "from": 207.9,
+        "listen": [
+          "Pad (Pad 8 (sweep))",
+          "Chords (Synth Strings 1)",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 190.6,
+        "from": 188.8,
+        "listen": [
+          "Pad (Pad 7 (halo))",
+          "Melody (Lead 2 (sawtooth))",
+          "Riff (Lead 2 (sawtooth))"
         ]
       }
     ]
   },
   {
-    "id": "celtic-jig-lilt",
-    "question": "A Celtic song in threes lilting them, long-short-medium, against the same song on the exact grid: a jig that dances, or one that limps?",
-    "decides": "Whether Celtic's threes lilt (feelChances.lilt 60-70-60, the second of three a third of a note late at the heaviest, the third a quarter as late: Groove.HeaviestLilt, LiltThird), here every song lilting against none; heard worse, the lilt lighter or Celtic's taken back to the songs' own.",
-    "genre": "celtic",
+    "id": "fmgame-channel-echo",
+    "question": "A 16-bit game's lead played again by the counter-melody on a second channel, an 8th or a dotted 8th later, quieter, in the lead's own sound, as an FM composer echoed it by hand, against the counter-melody playing a line of its own: a lead with width, or a smear?",
+    "decides": "Whether a game genre's counter-melody echoes its melody (doubling.channelEcho, 16-bit game 50-60-70, Chiptune 30-40-50: LineDoubling.EchoChance, the delay the song's, an 8th at the plain end, a dotted 8th or a quarter wilder), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves, which an echoed melody leaves out; heard worse, the genres' chances lowered or taken out.",
+    "genre": "fmGame",
     "with": {
       "genre": {
-        "feelChances": {
-          "lilt": 100
+        "doubling": {
+          "channelEcho": 100,
+          "octaves": 0
+        },
+        "parts": {
+          "counterMelody": 100
         }
       },
       "settings": {}
@@ -173,144 +103,310 @@
     "without": {
       "skip": [],
       "genre": {
-        "feelChances": {
-          "lilt": 0
+        "doubling": {
+          "channelEcho": 0,
+          "octaves": 0
+        },
+        "parts": {
+          "counterMelody": 100
         }
       },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "3",
-        "at": 88.9,
-        "from": 87.2,
+        "seed": "0",
+        "at": 13.9,
+        "from": 12.2,
         "listen": [
-          "Melody (Whistle)"
+          "Counter-melody (Glockenspiel)"
         ]
       },
-      {
-        "seed": "5",
-        "at": 102.9,
-        "from": 101.4,
-        "listen": [
-          "Melody (Flute)",
-          "Rhythm part (Banjo)"
-        ]
-      },
-      {
-        "seed": "W",
-        "at": 66.8,
-        "from": 65.9,
-        "listen": [
-          "Melody (Fiddle)"
-        ]
-      },
-      {
-        "seed": "c",
-        "at": 21.2,
-        "from": 19.9,
-        "listen": [
-          "Melody (Whistle)"
-        ]
-      },
-      {
-        "seed": "e",
-        "at": 193,
-        "from": 191.5,
-        "listen": [
-          "Melody (Fiddle)",
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "g",
-        "at": 49.2,
-        "from": 47.5,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Solo (Violin)",
-          "Chords (Dulcimer)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "orchestral-waltz",
-    "question": "An Orchestral song in 3/4 playing each bar's second beat early, a Viennese waltz's, against the same song on the beat: a waltz that sways, or one that stumbles?",
-    "decides": "Whether Orchestral's bars of three beats waltz (feelChances.waltz 20-30-30, feelValues.waltz 60, the second beat a fifth of a beat early at the heaviest: Groove.HeaviestWaltz), here every song waltzing against none; heard worse, the waltz lighter or Orchestral's taken back to the songs' own.",
-    "genre": "orchestral",
-    "with": {
-      "genre": {
-        "feelChances": {
-          "waltz": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "feelChances": {
-          "waltz": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
       {
         "seed": "3",
-        "at": 280.4,
-        "from": 276.3,
+        "at": 52.8,
+        "from": 50.5,
         "listen": [
-          "Bass (Contrabass)",
-          "Melody (Violin)"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 313.2,
-        "from": 310.9,
-        "listen": [
-          "Bass (Contrabass)",
-          "Chords (String Ensemble 1)",
-          "Melody (Violin)"
+          "Counter-melody (Lead 1 (square))"
         ]
       },
       {
         "seed": "6",
-        "at": 8.3,
-        "from": 6.2,
+        "at": 28.7,
+        "from": 26.9,
         "listen": [
-          "Bass (Contrabass)",
-          "Chords (String Ensemble 2)",
+          "Counter-melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "D",
+        "at": 65.7,
+        "from": 63.4,
+        "listen": [
+          "Counter-melody (Electric Piano 2)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 29.5,
+        "from": 27.7,
+        "listen": [
+          "Counter-melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 71.8,
+        "from": 70.2,
+        "listen": [
+          "Counter-melody (Synth Brass 2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chamber-deceptive-cadence",
+    "question": "A Chamber piece's phrase cadencing on V and moving to vi where home was expected, then played again to close home, against the phrase closing home the first time: a period drawn out, or one that loses its way?",
+    "decides": "Whether the concert and ballad genres' cadences deceive (deceptiveCadence.sections, Chamber 20-25-25, Orchestral 20-25-25, Cinematic piano 15-25-30, Symphonic 10-15-20, Power ballad 10-15-15, Pop and Soul 5-10-10: Progressions.DeceptiveRun, the section's last pass from vi, ♭VI in minor, and that pass played again from home), here every section that cadences home deceiving against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "chamber",
+    "with": {
+      "genre": {
+        "deceptiveCadence": {
+          "sections": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "deceptiveCadence": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 19.1,
+        "from": 17.5,
+        "listen": [
+          "Chords (Harpsichord)",
+          "Melody (Clarinet)",
+          "Bass (Cello)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 7.4,
+        "from": 5.6,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Cello)",
           "Melody (Violin)"
         ]
       },
       {
-        "seed": "S",
-        "at": 274.2,
-        "from": 271.2,
+        "seed": "7",
+        "at": 91.4,
+        "from": 89.2,
         "listen": [
-          "Counter-melody (Oboe)"
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Cello)",
+          "Melody (Oboe)"
         ]
       },
       {
-        "seed": "Y",
-        "at": 26.7,
-        "from": 25,
+        "seed": "B",
+        "at": 115.6,
+        "from": 113.7,
         "listen": [
-          "Chords (String Ensemble 2)",
-          "Melody (French Horn)",
-          "Bass (Tuba)"
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Cello)",
+          "Melody (Violin)"
         ]
       },
       {
-        "seed": "g",
-        "at": 11.6,
-        "from": 8.4,
+        "seed": "H",
+        "at": 90,
+        "from": 88.1,
         "listen": [
           "Melody (Clarinet)",
-          "Counter-melody (French Horn)"
+          "Bass (Cello)",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 64.2,
+        "from": 62.2,
+        "listen": [
+          "Chords (Harpsichord)",
+          "Melody (Oboe)",
+          "Bass (Cello)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazzmetal-closing-cycle",
+    "question": "A Jazz metal riff of odd groups, the piano and the bass in unison, closing on the bar, 3+3+3+3+4 or 5+5+6 in a bar of 4/4 over a backbeat that keeps it, against the same riff's cycle drifting across the bar lines until its pattern starts it afresh: a folk dance's lilt over the groove, or a riff that only stumbles?",
+    "decides": "Whether a genre's polymeter closes on the bar (polymeter.closes, Jazz metal 70-60-40: Polymeter.Closing, the cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell the rest), here every polymetric section closing against drifting; heard worse, Jazz metal's cycles drifting as the songs' do.",
+    "genre": "jazzMetal",
+    "with": {
+      "genre": {
+        "polymeter": {
+          "closes": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "polymeter": {
+          "closes": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "4",
+        "at": 3.4,
+        "from": 3.4,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 147.4,
+        "from": 145.5,
+        "listen": [
+          "Riff (Acoustic Grand Piano)",
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 0.8,
+        "from": 0.8,
+        "listen": [
+          "Riff (Acoustic Grand Piano)",
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 242.3,
+        "from": 240.9,
+        "listen": [
+          "Riff (Acoustic Grand Piano)",
+          "Bass (Synth Bass 1)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 63.6,
+        "from": 61.4,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 292.4,
+        "from": 290.7,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Chords (Acoustic Grand Piano)",
+          "Riff (Acoustic Grand Piano)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "jazzmetal-voice-unison",
+    "question": "A Jazz metal melody on the piano sung with it in unison by a wordless voice, note for note in the piano's register, against the voice singing a counter-melody of its own: a tune carried by the voice, or a doubling that blurs the piano?",
+    "decides": "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.",
+    "genre": "jazzMetal",
+    "with": {
+      "genre": {
+        "doubling": {
+          "unison": 100,
+          "octaves": 0
+        },
+        "parts": {
+          "counterMelody": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "doubling": {
+          "unison": 0,
+          "octaves": 0
+        },
+        "parts": {
+          "counterMelody": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 122.4,
+        "from": 120.4,
+        "listen": [
+          "Counter-melody (Choir Aahs)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 168.7,
+        "from": 165.1,
+        "listen": [
+          "Counter-melody (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 148.3,
+        "from": 145.1,
+        "listen": [
+          "Counter-melody (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 55.2,
+        "from": 53.5,
+        "listen": [
+          "Counter-melody (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 198.4,
+        "from": 196.8,
+        "listen": [
+          "Counter-melody (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 152.6,
+        "from": 151.2,
+        "listen": [
+          "Counter-melody (Voice Oohs)"
         ]
       }
     ]
@@ -389,376 +485,6 @@
         "from": 0.8,
         "listen": [
           "Chords (Electric Guitar (clean))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "jazz-rootless",
-    "question": "A Jazz song's piano comping its sevenths and ninths rootless, the root left to the walking bass, against the same chords voiced with their root: a lighter, clearer comp over the bass, or chords that float without a floor?",
-    "decides": "Whether the six genres naming it voice their chords of four notes or more rootless over a bass (voicing.rootless, Jazz 60-70-70 beside close and drop 2: ChordVoicing, RootlessVoicings), here every such chord rootless against none; heard worse, the genres' weights lowered or taken out.",
-    "genre": "jazz",
-    "with": {
-      "genre": {
-        "voicing": {
-          "rootless": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "voicing": {
-          "rootless": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "0",
-        "at": 141.5,
-        "from": 138.5,
-        "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 9.9,
-        "from": 8.7,
-        "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 51,
-        "from": 49,
-        "listen": [
-          "Chords (Electric Piano 1)"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 111.3,
-        "from": 107.8,
-        "listen": [
-          "Chords (Electric Guitar (jazz))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 49,
-        "from": 47.3,
-        "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "P",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Chords (Electric Guitar (jazz))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "country-solo-walk",
-    "question": "A Country bass walking in quarters under a solo where the verses around it play their bass in two or on its own line, against the same solo with no walk: the band opening up under the soloist, or a bass that wanders off?",
-    "decides": "Whether the bass's figure leans to the walk under a solo (Figure.SoloLean, Figures.SoloWalkOdds 16) where a genre names the walk, Country's 20-30-30 and Bluegrass's 25-40-40 (figure.bass's walk), here against Country with no walk; heard worse, the walk taken out of Country and Bluegrass.",
-    "genre": "country",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "figure.bass": {
-          "walk": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 18,
-        "from": 17,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "P",
-        "at": 95.6,
-        "from": 94,
-        "listen": [
-          "Solo (Violin)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "Y",
-        "at": 107.5,
-        "from": 105.7,
-        "listen": [
-          "Solo (Violin)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "b",
-        "at": 129.8,
-        "from": 128,
-        "listen": [
-          "Solo (Violin)",
-          "Bass (Acoustic Bass)"
-        ]
-      },
-      {
-        "seed": "e",
-        "at": 170.7,
-        "from": 169.5,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "m",
-        "at": 56.1,
-        "from": 54.1,
-        "listen": [
-          "Bass (Acoustic Bass)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "dub-riddim",
-    "question": "A Dub section opening on its riddim, the drums and the bass alone for a phrase before the band comes back, against the same section opening on one of them alone or played whole: the riddim stripped bare, or a mix that has lost its band?",
-    "decides": "Whether a genre's texture plays the riddim among the parts alone (Texture.Alones' riddim, alone.riddim: Dub 100 beside the drums' and the bass's 40, its texture's alone 20-30-40; Reggae, Hip-hop and Soul 100, Disco, Funk, Funk rock and Jazz-funk 60), here against Dub with no riddim; heard worse, the riddim taken out of the eight genres' pools.",
-    "genre": "dub",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "alone": {
-          "riddim": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "9",
-        "at": 153.1,
-        "from": 151.2,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 16.5,
-        "from": 14.5,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 13.4,
-        "from": 11.6,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "U",
-        "at": 76.1,
-        "from": 74.4,
-        "listen": [
-          "Bass (Synth Bass 1)"
-        ]
-      },
-      {
-        "seed": "X",
-        "at": 52.1,
-        "from": 50.5,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "f",
-        "at": 139.2,
-        "from": 137.4,
-        "listen": [
-          "Bass (Electric Bass (finger))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "latin-cascara",
-    "question": "A Latin section's time kept on the cáscara, the timbale shell's pattern over the clave's side, on the hi-hat, the ride or a timbale keeping time, on its shell or in a louder section its bell, against the same section keeping its own time: the salsa's pulse, or a clatter?",
-    "decides": "Whether the drums keeping time play the cáscara (figure.time's cascara32 and cascara23, Latin 40-60-60 and 20-30-30, Disco 0-5-10 each: Figures' cáscara over the song's clave, on the hi-hat, the ride and a timbale keeping time (Figure.Drums), the timbale on its shell or its bell by the section's energy (Figure.Sounds)), here against Latin without it; heard worse, the cáscara taken out of the two genres' pools.",
-    "genre": "latin",
-    "with": {
-      "genre": {},
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "figure.time": {
-          "cascara32": 0,
-          "cascara23": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "T",
-        "at": 0.3,
-        "from": 0.3,
-        "listen": [
-          "Hi-Hat",
-          "Ride"
-        ]
-      },
-      {
-        "seed": "U",
-        "at": 208.1,
-        "from": 206,
-        "listen": [
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "c",
-        "at": 92.3,
-        "from": 90,
-        "listen": [
-          "Timbale"
-        ]
-      },
-      {
-        "seed": "1A",
-        "at": 70,
-        "from": 67.5,
-        "listen": [
-          "Timbale",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "1Q",
-        "at": 34.2,
-        "from": 32.1,
-        "listen": [
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "1X",
-        "at": 18.6,
-        "from": 16.3,
-        "listen": [
-          "Hi-Hat"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "celtic-modal-shuttle",
-    "question": "A Celtic section in Mixolydian or Dorian rocking between home and the chord a whole step below, I–♭VII or i–♭VII over and over, against the same section's chords drawn by their motions: the tune's double tonic, or a loop that goes nowhere?",
-    "decides": "Whether the modal shuttle plays as a genre's named loop (progression's modalShuttle, Celtic and Medieval 40-35-25, Dungeon synth 30-25-20, Doom and Black metal 25-20-15, Rock and Heavy metal 20-15-10, Nu metal 15-10-10, Symphonic metal 10-10-5: Progressions.Templates, where the section's scale makes the ♭VII, its roots kept from a borrowed mode), here every modal section shuttling against none; heard worse, the genres' weights lowered or the shuttle taken out.",
-    "genre": "celtic",
-    "with": {
-      "genre": {
-        "progression": {
-          "drawn": 0,
-          "modalShuttle": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "progression": {
-          "modalShuttle": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "1",
-        "at": 102.1,
-        "from": 101,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Melody (Accordion)",
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 62.2,
-        "from": 60,
-        "listen": [
-          "Melody (Fiddle)",
-          "Bass (Acoustic Bass)"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 68.9,
-        "from": 66.5,
-        "listen": [
-          "Rhythm part (Banjo)",
-          "Melody (Bagpipe)",
-          "Bass (Acoustic Bass)"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 1.2,
-        "from": 1.2,
-        "listen": [
-          "Rhythm part (Banjo)",
-          "Melody (Bagpipe)",
-          "Bass (Acoustic Bass)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 93.8,
-        "from": 92.4,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (steel))",
-          "Melody (Fiddle)"
-        ]
-      },
-      {
-        "seed": "P",
-        "at": 1.8,
-        "from": 0,
-        "listen": [
-          "Melody (Flute)",
-          "Chords (Dulcimer)"
         ]
       }
     ]
