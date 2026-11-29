@@ -903,7 +903,7 @@
       "harmonicRhythm": { "twoBars": 100, "oneBar": [30, 40, 50] },
       "lineScale": { "pentatonic": [100, 100, 60], "blues": [50, 50, 50], "section": [30, 30, 40], "octatonic": [0, 0, 15] },
       "bass": { "leading": 55 },
-      "instrument": { "melody": { "electricGuitarClean": 100, "overdrivenGuitar": [30, 40, 50] }, "chords": { "distortionGuitar": 100, "overdrivenGuitar": 50, "electricGuitarClean": 40 }, "bass": { "slapBass1": 100, "electricBassFinger": [80, 80, 70], "slapBass2": [40, 40, 30] }, "riff": { "overdrivenGuitar": 100, "electricGuitarClean": 60, "electricGuitarMuted": 40, "distortionGuitar": [20, 30, 40] }, "rhythm": { "electricGuitarClean": 100, "overdrivenGuitar": [20, 30, 40] }, "counterMelody": { "electricGuitarClean": 100, "overdrivenGuitar": 40 }, "solo": { "overdrivenGuitar": 100, "distortionGuitar": [50, 60, 70] } },
+      "instrument": { "melody": { "electricGuitarClean": 100, "overdrivenGuitar": [30, 40, 50] }, "chords": { "distortionGuitar": 100, "overdrivenGuitar": 50, "electricGuitarClean": 40 }, "bass": { "slapBass1": 100, "electricBassFinger": [80, 80, 70], "slapBass2": [40, 40, 30] }, "riff": { "overdrivenGuitar": 100, "electricGuitarClean": 60, "electricGuitarMuted": 40, "distortionGuitar": [20, 30, 40] }, "rhythm": { "electricGuitarClean": 100, "overdrivenGuitar": [20, 30, 40] }, "counterMelody": { "electricGuitarClean": 100, "overdrivenGuitar": 40 }, "solo": { "overdrivenGuitar": 100, "distortionGuitar": 100 } },
       "kit": { "power": 100, "standard": [20, 30, 50], "room": [0, 10, 20] },
       "parts": { "melody": 100, "chords": 100, "bass": 100, "pad": 0, "counterMelody": [0, 15, 30], "drum": 100, "riff": [90, 90, 70], "riffTwin": 0, "rhythm": [60, 70, 70], "solo": [0, 20, 60] },
       "levels": { "bass": 65, "drum": 70 },
@@ -1088,7 +1088,7 @@
       "lineScale": { "section": [100, 100, 70], "pentatonic": [60, 50, 40], "wholeTone": [0, 0, 10] },
       "bass": { "leading": 30 },
       "formChances": { "forms": [100, 95, 70] },
-      "form": { "vcvc": 100, "vcvcbc": 70, "vcvcbvc": 40, "v+": [10, 15, 20] },
+      "form": { "vcvcvc": 100, "vcvcbc": 70, "vcvcbvc": 40, "vcvcbcvc": 40, "vcvc": 30, "v+": 0 },
       "phrases": { "eightBars": [100, 90, 60], "fourBars": [60, 60, 60] },
       "instrument": { "melody": { "fiddle": 100, "flute": 80, "recorder": 50, "piccolo": 40, "bagpipe": [20, 30, 40], "accordion": [20, 30, 40], "whistle": [40, 50, 50] }, "chords": { "acousticGuitarSteel": 100, "acousticGuitarNylon": 50, "dulcimer": 40 }, "bass": { "acousticBass": 100 }, "counterMelody": { "fiddle": 100, "flute": 60, "accordion": 40 }, "rhythm": { "acousticGuitarSteel": 100, "acousticGuitarNylon": [45, 45, 51], "banjo": [80, 80, 51] }, "solo": { "violin": [80, 80, 100], "flute": 65 }, "pad": { "stringEnsemble1": 100, "voiceOohs": 40, "choirAahs": 30, "drawbarOrgan": 20 }, "riff": { "electricGuitarClean": 100, "percussiveOrgan": 20 } },
       "kit": { "standard": 45, "room": 100, "brush": 30 },
@@ -1124,6 +1124,7 @@
       "sung": { "halves": [100, 80, 60], "eighths": [100, 80, 60] },
       "polymeter": { "sections": 0 },
       "sectionChanges": {},
+      "sectionHome": { "tonic": 100, "fourth": [0, 10, 20] },
       "form": { "v+": 100, "vcvc": [20, 30, 30], "vcvcbc": [0, 15, 30] },
       "callAndResponse": { "sections": [50, 60, 70] },
       "dynamics": { "evenness": 40 },
@@ -2172,6 +2173,7 @@
       "sung": { "halves": [100, 80, 60], "eighths": [100, 80, 60] },
       "melodyRange": { "wide": 0 },
       "phraseBars": { "fourBars": 100 },
+      "sectionChanges": { "tempo": [0, 0, 10], "modulation": 0, "meter": [0, 0, 10], "shortBar": 0, "eased": 50 },
       "openingAlone": { "songs": [25, 35, 45] },
       "breakdown": { "sections": [30, 40, 50] },
       "cadenceRaise": { "sections": 0 },
@@ -2773,6 +2775,7 @@
       "space": { "riff": 20, "rhythm": 20, "chords": 20, "bass": 25, "drum": 30, "melody": 35 },
       "solos": { "sections": [0, 5, 15], "trades": 0, "hits": 0, "own": [0, 85, 100] },
       "hook": { "choruses": [70, 70, 50], "moves": [0, 25, 100] },
+      "formChances": { "forms": [100, 95, 70] },
       "form": { "vcvcbc": 100, "vcvc": 80, "vpcvpcbc": 50 },
       "breakdown": { "sections": [0, 15, 35] },
       "ending": { "stop": 100, "button": 80, "big": 40 },
@@ -3324,7 +3327,7 @@
       "chordScales": { "borrowed": [20, 35, 45], "mediant": [0, 10, 20], "applied": [10, 20, 30], "own": 0 },
       "harmonicRhythm": { "oneBar": 100, "halfBar": 30, "twoBars": 40 },
       "bassLanding": { "stepDown": 100, "root": [70, 60, 60], "third": 20 },
-      "keyChanges": { "lastSection": [20, 30, 30], "sections": [0, 5, 10], "patterns": 0 },
+      "keyChanges": { "lastSection": [60, 70, 60], "sections": [0, 5, 10], "patterns": 0 },
       "hook": { "choruses": [60, 60, 50], "sections": [30, 30, 30], "moves": [10, 40, 100] },
       "form": { "vvbv+": 100, "vbv": 60 },
       "formChances": { "forms": [100, 90, 70] },
@@ -3593,6 +3596,8 @@
       "hook": { "choruses": [80, 80, 60], "sections": [50, 50, 50], "moves": [20, 50, 100] },
       "phraseScheme": { "aaab": 100, "abab": 60, "aaaa": 30 },
       "formChances": { "forms": [40, 25, 10] },
+      "phraseBars": { "fourBars": 100 },
+      "sectionChanges": { "tempo": [0, 4, 100], "modulation": [0, 5, 50], "meter": [0, 2, 100], "shortBar": 0, "eased": 50 },
       "intro": { "cold": 100, "entries": 20 },
       "ending": { "fade": 100, "button": [40, 40, 30], "ringOut": 20 },
       "kit": { "standard": 100, "electronic": 60, "tr808": [20, 30, 40], "power": [10, 20, 30] },
@@ -3653,7 +3658,7 @@
         "bass": { "lead8BassAndLead": 60, "lead1Square": 60, "synthBass1": 30 },
         "counterMelody": { "lead2Sawtooth": 100, "lead1Square": 60 },
         "riff": { "lead1Square": 100, "lead2Sawtooth": 60 },
-        "solo": { "lead1Square": 100, "lead2Sawtooth": 70 }
+        "solo": { "lead1Square": 100, "lead2Sawtooth": 100 }
       }
     }
   }
