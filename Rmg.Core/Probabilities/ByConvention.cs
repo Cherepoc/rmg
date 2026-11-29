@@ -117,9 +117,15 @@ public readonly record struct ByConvention(double Plain, double Tuned, double Wi
     /// </summary>
     public static Func<T, double> Within<T>(IEnumerable<T> options, double conventionality, Func<T, ByConvention?> pool) where T : notnull
     {
-        var weights = Weigh(Filled(Kept(options, pool)), conventionality).ToDictionary(x => x.Value, x => x.Weight);
+        var weights = Weigh(Ends(options, pool), conventionality).ToDictionary(x => x.Value, x => x.Weight);
         return option => weights.GetValueOrDefault(option);
     }
+
+    /// <summary>
+    ///     The options a pool, such as a genre's, keeps, at its weights at their ends, an end where none weighs filled as a pick
+    ///     fills it (<see cref="Filled{T}" />), which <see cref="Within{T}" /> weighs at a conventionality.
+    /// </summary>
+    public static (T Option, ByConvention Weight)[] Ends<T>(IEnumerable<T> options, Func<T, ByConvention?> pool) => Filled(Kept(options, pool));
 
     /// <summary>
     ///     The options' weights at a conventionality, an end where none weighs taking the middle's and the middle with none

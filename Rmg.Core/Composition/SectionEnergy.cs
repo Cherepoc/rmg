@@ -135,6 +135,43 @@ internal static class SectionEnergy
     {
         return Probabilities.Tilt.Of(HighOdds, energy * coupling);
     }
+
+    /// <summary>How far a song's sections stray from its energy on the average, over its appearances, which a move of a section's sound leans from (<see cref="MoveChance" />).</summary>
+    /// <param name="energies">Every appearance's energy against the song's.</param>
+    public static double MeanDistance(IEnumerable<double> energies) => energies.Select(Math.Abs).DefaultIfEmpty().Average();
+
+    /// <summary>
+    ///     The chance a section moves a part's sound from the song's by its energy, a drum's role or an instrument
+    ///     (<see cref="DrumRoles.DrawSection" />, <see cref="InstrumentsOverTime.Plan" />): the chance given, its odds leaned by
+    ///     how much farther the section's energy strays from the song's than the song's sections do on the average, as far as
+    ///     its draws follow it, so that a song moves where its energy strays the most, about as often as the chance has it.
+    /// </summary>
+    /// <param name="meanDistance">How far the song's sections stray from its energy on the average (<see cref="MeanDistance" />).</param>
+    public static double MoveChance(double chance, double energy, double meanDistance, double coupling) =>
+        Tilt(Math.Abs(energy) - meanDistance, coupling).Chance(chance, 1);
+
+    /// <summary>
+    ///     The options a section moves a part's sound to by its energy, weighed at its facet: each by its own ends, but the
+    ///     plain end, which keeps only those going the energy's way, louder in a louder section and softer in a quieter, and
+    ///     the part's own sound where it keeps none; then each leaned by the energy times how much louder it is than the part's
+    ///     own (<see cref="Tilt" />), as far as the draws follow it.
+    /// </summary>
+    /// <param name="options">Each option, its weights at its ends, and how much louder it makes the part than its own sound.</param>
+    /// <param name="stay">The part's own sound, which the plain end keeps where no option goes the energy's way.</param>
+    /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
+    /// <param name="coupling">How far the section's draws follow its energy (<see cref="Coupling" />).</param>
+    public static ImmutableArray<Weighted<T>> Moves<T>(IEnumerable<(T Option, ByConvention Weight, double Loudness)> options, T stay, double energy, double coupling, double unconventionality)
+        where T : notnull
+    {
+        (T Option, ByConvention Weight, double Loudness)[] all = [..options];
+        (T Option, ByConvention Weight)[] ends = [..all.Select(x => (x.Option, x.Loudness * energy > 0 ? x.Weight : x.Weight with { Plain = 0 }))];
+        if (ends.All(x => x.Weight.Plain <= 0))
+            ends = ends.Any(x => Equals(x.Option, stay))
+                ? [..ends.Select(x => Equals(x.Option, stay) ? x with { Weight = x.Weight with { Plain = 1 } } : x)]
+                : [..ends, (stay, new ByConvention(1, 0, 0))];
+        var loudness = all.ToDictionary(x => x.Option, x => x.Loudness);
+        return Tilt(energy, coupling).Weigh(ByConvention.Weigh(ends, unconventionality), x => loudness.GetValueOrDefault(x));
+    }
 }
 
 /// <summary>A section's energy as a trace records it: its sum, and its pull, the part of it its rhythm follows.</summary>

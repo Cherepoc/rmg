@@ -19,6 +19,7 @@ internal sealed class SectionDrumGenerator
     private readonly Genre _genre;
     private readonly Func<int, double> _energy;
     private readonly Func<int, double> _sectionEnergy;
+    private readonly double _meanDistance;
     private readonly Tilt _songPercussion;
     private readonly Func<int, SectionStream, IGenerationContext> _stream;
     private readonly Func<int, SectionStream, int, IGenerationContext> _trackStream;
@@ -29,6 +30,7 @@ internal sealed class SectionDrumGenerator
 
     /// <param name="energy">A section's energy, the song's with the section's layers of it, as the section has it.</param>
     /// <param name="sectionEnergy">A section's energy against the song's, its own layers of it, below 0 the quieter.</param>
+    /// <param name="meanDistance">How far the song's sections stray from its energy on the average (<see cref="SectionEnergy.MeanDistance" />), which a drum's move leans from.</param>
     /// <param name="stream">A decision's sequence in a section, by the section and the decision.</param>
     /// <param name="trackStream">A track's own sequence of a decision in a section, by the section, the decision and the track.</param>
     /// <param name="firstRests">The parts a section leaves out the first time it plays, by its role and its energy's tilt.</param>
@@ -40,6 +42,7 @@ internal sealed class SectionDrumGenerator
         Genre genre,
         Func<int, double> energy,
         Func<int, double> sectionEnergy,
+        double meanDistance,
         Tilt songPercussion,
         Func<int, SectionStream, IGenerationContext> stream,
         Func<int, SectionStream, int, IGenerationContext> trackStream,
@@ -49,7 +52,7 @@ internal sealed class SectionDrumGenerator
         Func<Meter, PatternGenerator> patterns
     )
     {
-        (_tracks, _genre, _energy, _sectionEnergy, _songPercussion) = (tracks, genre, energy, sectionEnergy, songPercussion);
+        (_tracks, _genre, _energy, _sectionEnergy, _meanDistance, _songPercussion) = (tracks, genre, energy, sectionEnergy, meanDistance, songPercussion);
         (_stream, _trackStream, _firstRests, _facets, _trackLayer, _patterns) = (stream, trackStream, firstRests, facets, trackLayer, patterns);
     }
 
@@ -154,7 +157,7 @@ internal sealed class SectionDrumGenerator
         var songLoudness = DrumRoles.SongLoudness(_tracks.SongDrums.ToDictionary(x => x, x => SongRole(DrumGroups.GetTrackNumber(x))));
         var roles = _tracks.SongDrums.OrderBy(DrumGroups.GetTrackNumber)
             .ToImmutableDictionary(x => x, x => DrumRoles.DrawSection(_trackStream(sectionId, SectionStream.DrumRoles, DrumGroups.GetTrackNumber(x)), x, SongRole(DrumGroups.GetTrackNumber(x)), rhythm.Value, _genre,
-                _sectionEnergy(sectionId), rhythm.Coupling, songLoudness));
+                _sectionEnergy(sectionId), _meanDistance, rhythm.Coupling, songLoudness));
         return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles, breakdown), playsDrums);
     }
 

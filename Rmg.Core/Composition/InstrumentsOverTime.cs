@@ -59,13 +59,6 @@ internal static class InstrumentsOverTime
     public static ByConvention SwitchChance { get; } = new(0, 0.015, 1);
 
     /// <summary>
-    ///     How likely a switch is to an instrument going no way the energy goes, neither louder in a louder section nor softer in a
-    ///     quieter one (<see cref="InstrumentTraits.LoudnessOf" />), against one that does: never at the plain end, alike in the
-    ///     middle and at the wild, each leaned by the energy as far as the sound follows it.
-    /// </summary>
-    public static ByConvention OtherWay { get; } = new(0, 1, 1);
-
-    /// <summary>
     ///     The chance a switch keeps to the instrument's family, the same player's other sound, rather than hand the part to
     ///     another of its role's: the plainer, the likelier, as a chorus's strings taking over from a verse's piano is the
     ///     wilder.
@@ -159,6 +152,15 @@ internal static class InstrumentsOverTime
             : null;
 
     /// <summary>
+    ///     The instruments a part's switch weighs, at their ends: a genre's pool of the part's, every instrument it keeps, or
+    ///     where it names none the role's own, as they are weighed (<see cref="PoolOf" />, <see cref="InstrumentRole.Own" />).
+    /// </summary>
+    private static (RoleInstrument Option, ByConvention Weight)[] EndsOf(TrackRole part, InstrumentRole role, Genre genre) =>
+        genre.Pool<RoleInstrument>(GenreChoices.Instruments[part], x => GenreChoices.Name(x.Name)) is { } pool
+            ? ByConvention.Ends(role.Everything, pool)
+            : ByConvention.Ends(role.Instruments, x => x.Weight);
+
+    /// <summary>
     ///     Every pitched part's instrument in each of the song's appearances, by its track and the appearance's place, before
     ///     its notes are realized, which they are within its range (<see cref="Realizer" />): switched now and then, by the
     ///     section's sound facet, within its family or to another of the role's, and its articulation's variant, each section
@@ -169,7 +171,8 @@ internal static class InstrumentsOverTime
     /// <param name="energy">
     ///     Every section's energy against the song's, by its place, its section's in every appearance: a switch likelier the
     ///     farther it is from the song's than the song's appearances are on the average, and unlikelier the nearer, to a louder
-    ///     instrument in a louder section and a softer one in a quieter.
+    ///     instrument in a louder section and a softer one in a quieter (<see cref="SectionEnergy.MoveChance" />,
+    ///     <see cref="SectionEnergy.Moves{T}" />).
     /// </param>
     /// <param name="streams">A part's sequence in a section, by the section and the part's track, a riff's twin's its riff's.</param>
     /// <param name="families">A part's draw of whether a switch keeps to its family, by the section and the part's track.</param>
@@ -193,7 +196,7 @@ internal static class InstrumentsOverTime
         var pitchedTracks = definitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Key, x => (PitchInstrumentTrack)x.Value);
         // how far the song's appearances stray from its energy on the average, which a switch's chance leans from, so that a
         // song switches where its energy strays the most, about as often as the chance has it
-        var meanDistance = energy.Count > 0 ? energy.Average(Math.Abs) : 0;
+        var meanDistance = SectionEnergy.MeanDistance(energy);
         var plans = new Dictionary<int, ImmutableArray<SectionInstrument>>();
         foreach (var track in pitchedTracks.Keys)
             PlanOf(track);
@@ -205,6 +208,7 @@ internal static class InstrumentsOverTime
                 return planned;
             var pitched = pitchedTracks[track];
             var role = RoleOf(pitched.Role) ?? throw new InvalidOperationException($"The {pitched.Role} part has no instruments to switch among.");
+            var ends = EndsOf(pitched.Role.Source(), role, genre);
             // but the parts the song leaves out, whose plans no one hears
             int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r && playing.Contains(x.Key)).Select(x => x.Key))];
             var apart = apartFrom.Select(PlanOf).ToArray();
@@ -221,14 +225,15 @@ internal static class InstrumentsOverTime
                 var (own, coupling) = (pitched.InstrumentCode, SectionEnergy.Coupling(sound[index]));
                 var chance = SwitchChance.At(sound[index], genre.Chance(GenreChoices.InstrumentSwitches, energy[index] >= 0 ? "louder" : "quieter"));
                 var forced = others.Contains(own);
-                var switches = context.TestProbability(SectionEnergy.Tilt(Math.Abs(energy[index]) - meanDistance, coupling).Chance(chance, 1)) | forced;
-                var weight = pool ?? role.Own(sound[index]);
+                var switches = context.TestProbability(SectionEnergy.MoveChance(chance, energy[index], meanDistance, coupling)) | forced;
                 // each instrument leaned by the energy times its loudness over the part's own, and one going no way the energy goes
-                // never at the plain end, but where the part must leave its own
-                var tilt = SectionEnergy.Tilt(energy[index], coupling);
+                // never at the plain end (Moves), but where the part must leave its own
                 double Lean(RoleInstrument instrument) => InstrumentTraits.LoudnessOf(instrument.Program) - InstrumentTraits.LoudnessOf(own);
-                double Weight(RoleInstrument instrument) =>
-                    tilt.Weigh(forced || Lean(instrument) * energy[index] > 0 ? weight(instrument) : weight(instrument) * OtherWay.At(sound[index]), Lean(instrument));
+                var weights = (forced
+                        ? SectionEnergy.Tilt(energy[index], coupling).Weigh(ByConvention.Weigh(ends, sound[index]), Lean)
+                        : SectionEnergy.Moves(ends.Select(x => (x.Option, x.Weight, Lean(x.Option))), role.Everything.First(x => x.Program == own), energy[index], coupling, sound[index]))
+                    .ToDictionary(x => x.Value, x => x.Weight);
+                double Weight(RoleInstrument instrument) => weights.GetValueOrDefault(instrument);
                 // within the family where it keeps to it and the role has another of it, or to any other of the role's, its own
                 // where none is left
                 var keeps = families(span.SectionId, track).TestProbability(FamilyChance.At(sound[index]));

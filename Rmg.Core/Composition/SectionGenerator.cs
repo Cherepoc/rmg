@@ -49,6 +49,7 @@ internal sealed class SectionGenerator
 
 
     /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its id.</param>
+    /// <param name="meanDistance">How far the song's sections stray from its energy on the average over its form, which a section's drums move by (<see cref="SectionEnergy.MeanDistance" />).</param>
     /// <param name="songPercussion">How far the song leans to sections of percussion only (<see cref="PercussionSections" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</param>
     /// <param name="arpeggios">Each part that plays the chords the figures it breaks them in through the song, by its track (<see cref="Arpeggios.DrawVocabulary" />).</param>
@@ -61,6 +62,7 @@ internal sealed class SectionGenerator
         Scale songScale,
         StateMap songStateMap,
         ImmutableDictionary<int, StateMap> sectionEnergies,
+        double meanDistance,
         Tilt songPercussion,
         int key,
         ImmutableHashSet<TrackRole> absent,
@@ -89,7 +91,7 @@ internal sealed class SectionGenerator
         _generators = ((Func<Meter, (BarStateGenerator, PatternGenerator)>)(meter => (new BarStateGenerator(meter, genre), new PatternGenerator(context, tracks.Definitions, meter, genre))))
             .CacheGeneratedValues();
         _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
-            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), songPercussion, Stream, Stream, FirstRests, Facets, CreateSectionTrackLayer,
+            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, FirstRests, Facets, CreateSectionTrackLayer,
             meter => _generators(meter).Patterns);
     }
 

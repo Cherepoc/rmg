@@ -292,6 +292,7 @@ internal sealed record SongDecisions(
             scale,
             songStateMap,
             sectionEnergies,
+            SectionEnergy.MeanDistance(sectionIds.Select(id => sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy))),
             PercussionSections.GenerateSong(Stream(SongStream.Percussion)),
             commonStateMap.GetStateValue(StateKinds.KeyOffset),
             absent,

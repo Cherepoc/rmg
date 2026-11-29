@@ -177,43 +177,40 @@ internal static class DrumRoles
     };
 
     /// <summary>
-    ///     The chance a section draws a drum's role again, by the groove facet: never at the plain end and always at the
-    ///     wild, the songs' in a louder section and in a quieter one alike; a genre's each way
+    ///     The chance a section draws a drum's role again, by the groove facet, where its energy strays from the song's as
+    ///     far as the song's sections do on the average (<see cref="SectionEnergy.MoveChance" />): never at the plain end and
+    ///     always at the wild, the songs' in a louder section and in a quieter one alike; a genre's each way
     ///     (<see cref="GenreChoices.DrumRoleMoves" />), its plain end moving a drum only the energy's way.
     /// </summary>
     public static ByConvention MoveChance { get; } = RhythmicUnconventionality.Ends(SectionChangeChance, 1);
 
     /// <summary>
-    ///     A section's role of a drum, now and then drawn again, else the song's. As a stroke moves
-    ///     (<see cref="DrumStrokes" />): the chance of drawing again leans by how far the section's energy is from the
-    ///     song's, and each role by the energy times how much louder it makes the roles the drum leads
-    ///     (<see cref="LoudnessIn" />). At the plain end a drum of the kit alone moves, only the energy's way, into a lead
-    ///     role from colour or out of one to colour, the drummer's hi-hat, ride or crash taking or leaving the time; where none
-    ///     goes the energy's way it keeps the song's. Always two draws.
+    ///     A section's role of a drum, now and then drawn again, else the song's, as a section moves its sound by its energy
+    ///     (<see cref="SectionEnergy.MoveChance" />, <see cref="SectionEnergy.Moves{T}" />): the chance of drawing again leans
+    ///     by how much farther the section's energy is from the song's than the song's sections are on the average, and each
+    ///     role by the energy times how much louder it makes the roles the drum leads (<see cref="LoudnessIn" />). At the plain
+    ///     end a drum of the kit alone moves, only the energy's way, into a lead role from colour or out of one to colour, the
+    ///     drummer's hi-hat, ride or crash taking or leaving the time; where none goes the energy's way it keeps the song's.
+    ///     Always two draws.
     /// </summary>
     /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
+    /// <param name="meanDistance">How far the song's sections stray from its energy on the average (<see cref="SectionEnergy.MeanDistance" />).</param>
     /// <param name="coupling">How far the section's draws follow its energy, its rhythm's (<see cref="RhythmicUnconventionality.Coupling" />).</param>
     /// <param name="songLoudness">The song's loudness in each lead role (<see cref="SongLoudness" />).</param>
     public static DrumRole DrawSection(IGenerationContext context, PercussionInstrumentDefinition drum, DrumRole songRole, double unconventionality, Genre genre, double energy,
-        double coupling, Func<DrumRole, double> songLoudness)
+        double meanDistance, double coupling, Func<DrumRole, double> songLoudness)
     {
         var chance = MoveChance.At(unconventionality, genre.Chance(GenreChoices.DrumRoleMoves, energy >= 0 ? "louder" : "quieter"));
-        var drawsAgain = context.TestProbability(SectionEnergy.Tilt(Math.Abs(energy), coupling).Chance(chance, 1));
-        var tilt = SectionEnergy.Tilt(energy, coupling);
+        var drawsAgain = context.TestProbability(SectionEnergy.MoveChance(chance, energy, meanDistance, coupling));
         double Lean(DrumRole role) => LoudnessIn(drum, role, songLoudness) - LoudnessIn(drum, songRole, songLoudness);
-        // the plain end's move: a drum of the kit into a lead role or out of one, the energy's way, as likely as it is
-        // in the middle where its plain end leaves it out
-        bool Plain(DrumRole role) => drum.Family.HasFlag(DrumFamily.Kit) && role != songRole && (role == DrumRole.Colour || songRole == DrumRole.Colour) && Lean(role) * energy > 0;
+        // the plain end's moves: a drum of the kit into a lead role or out of one, as likely as it is in the middle where its
+        // plain end leaves it out, the energy's way alone (Moves)
+        bool Plain(DrumRole role) => drum.Family.HasFlag(DrumFamily.Kit) && role != songRole && (role == DrumRole.Colour || songRole == DrumRole.Colour);
         // where a genre names a role, an end it leaves with none of the drum's takes the middle's, as the song's draw has it
         var drawn = Weights(drum, genre);
         var weights = (GenreChoices.DrumRoles.Values.Any(genre.Names) ? ByConvention.Filled(drawn) : drawn)
-            .Select(x => (Role: x.Item1, Weight: x.Item2 with { Plain = Plain(x.Item1) ? x.Item2.Plain > 0 ? x.Item2.Plain : x.Item2.Tuned : 0 })).ToArray();
-        // the song's at the plain end where no role goes the energy's way
-        if (weights.All(x => x.Weight.Plain <= 0))
-            weights = weights.Any(x => x.Role == songRole)
-                ? [..weights.Select(x => x.Role == songRole ? x with { Weight = x.Weight with { Plain = 1 } } : x)]
-                : [..weights, (songRole, new ByConvention(1, 0, 0))];
-        var role = context.Pick(tilt.Weigh(ByConvention.Weigh(weights, unconventionality), Lean));
+            .Select(x => (x.Item1, x.Item2 with { Plain = Plain(x.Item1) ? x.Item2.Plain > 0 ? x.Item2.Plain : x.Item2.Tuned : 0 }, Lean(x.Item1)));
+        var role = context.Pick(SectionEnergy.Moves(weights, songRole, energy, coupling, unconventionality));
         return drawsAgain ? role : songRole;
     }
 

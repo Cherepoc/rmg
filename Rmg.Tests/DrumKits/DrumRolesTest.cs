@@ -19,7 +19,7 @@ public sealed class DrumRolesTest
     {
         var context = new GenerationContext(1);
         var changed = Enumerable.Range(0, 2_000)
-            .Select(_ => DrumRoles.SectionPart(DrumRole.Ground, DrumRoles.DrawSection(context, Spread, DrumRole.Ground, 1, Genre.None, 0, 1, _ => 0), Genre.None))
+            .Select(_ => DrumRoles.SectionPart(DrumRole.Ground, DrumRoles.DrawSection(context, Spread, DrumRole.Ground, 1, Genre.None, 0, 0, 1, _ => 0), Genre.None))
             .First(x => !x.IsDefault);
         var role = (DrumRole)changed.GetStateValue(CompositionStateKinds.DrumRole).Value;
         var rhythm = DrumRoles.Parts[DrumRole.Ground].ToStateMap().MergeWith(changed);
@@ -73,7 +73,7 @@ public sealed class DrumRolesTest
         foreach (var energy in new[] { -0.8, -0.3, 0, 0.3, 0.8 })
         foreach (var (drum, songRole) in RockRoles)
         foreach (var _ in Enumerable.Range(0, 200))
-            yield return (drum, energy, DrumRoles.DrawSection(context, drum, songRole, 0, genre, energy, 1, loudness));
+            yield return (drum, energy, DrumRoles.DrawSection(context, drum, songRole, 0, genre, energy, 0, 1, loudness));
     }
 
     [Test]

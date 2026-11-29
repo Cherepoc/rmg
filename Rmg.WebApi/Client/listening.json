@@ -20,32 +20,11 @@
     },
     "seeds": [
       {
-        "seed": "0",
-        "at": 228.7,
-        "from": 226.9,
-        "listen": [
-          "Cymbal",
-          "Hi-Hat",
-          "Tom"
-        ]
-      },
-      {
-        "seed": "E",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Ride",
-          "Riff (Overdriven Guitar)",
-          "Cymbal"
-        ]
-      },
-      {
         "seed": "K",
         "at": 0,
         "from": 0,
         "listen": [
           "Ride",
-          "Hi-Hat",
           "Cymbal"
         ]
       },
@@ -69,11 +48,31 @@
         ]
       },
       {
-        "seed": "i",
-        "at": 221,
-        "from": 219,
+        "seed": "f",
+        "at": 55.5,
+        "from": 53.6,
         "listen": [
+          "Hi-Hat",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "t",
+        "at": 90,
+        "from": 88.3,
+        "listen": [
+          "Hi-Hat",
           "Cymbal"
+        ]
+      },
+      {
+        "seed": "w",
+        "at": 184.3,
+        "from": 181.8,
+        "listen": [
+          "Hi-Hat",
+          "Ride",
+          "Tambourine"
         ]
       }
     ]
@@ -655,11 +654,12 @@
         ]
       },
       {
-        "seed": "1B",
-        "at": 117.7,
-        "from": 115.5,
+        "seed": "1A",
+        "at": 70,
+        "from": 67.5,
         "listen": [
-          "Timbale"
+          "Timbale",
+          "Hi-Hat"
         ]
       },
       {

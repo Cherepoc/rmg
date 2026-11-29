@@ -62,7 +62,8 @@ public sealed class DrumRoleMovesTest
         var (offLouder, offQuieter, _) = Shares(Songs(Moving(rock, new ByConvention(0, 0, 0)), 64));
         Console.WriteLine($"Rock's time on the ride or crash: moving {onLouder:P0} louder, {onQuieter:P0} quieter; moving none {offLouder:P0}, {offQuieter:P0}; louder over quieter {onLouder - onQuieter:F3} against {offLouder - offQuieter:F3}");
         // against the mechanism breaking (seen: louder over quieter 7 to 9 points more where they move, 0.273 against 0.192,
-        // 0.253 against 0.164 and 0.233 against 0.164 at offsets 0, 153000000 and 621000000)
+        // 0.253 against 0.164 and 0.233 against 0.164 at offsets 0, 153000000 and 621000000; 0.237 against 0.192 at offset 0
+        // with a move's chance leaned from the song's sections' mean distance from its energy)
         await Assert.That(onLouder - onQuieter).IsGreaterThan(offLouder - offQuieter + 0.03);
     }
 
