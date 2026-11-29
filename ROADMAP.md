@@ -138,7 +138,8 @@ in the sixteenth round.
 Answered on 7 November 2026, every one 6 to none for the device (the blast 12 to none, over twelve songs) and retired:
 IDM's form of its own, Funk's fade, the blast leaned to and Pop's tune faster and fuller taken into their presets
 (IDM's `formChances.forms` 50-30-0, Funk's `ending.fade` 80, Black metal's `figure.ground` own 40-60-80, Pop's
-`rhythm.melody` speed 60 and fullness 65); Cinematic piano's ornaments, Folk's key changes, Pop's melody sequence
+`rhythm.melody` fullness 65, its speed 60 moving no step and taken out on 29 November 2026, review #282, so that
+the faster half was never heard); Cinematic piano's ornaments, Folk's key changes, Pop's melody sequence
 (told apart this time), Jazz's drum solo over the hits and the Blues' late bend kept as built. The fifteenth round (7
 November 2026) asks the solo lines' patterns, each switched off by a choice of its own (`soloPatterns`, the songs' own
 100 at every end, no preset's) and heard from the gestures whose notes differ: a Metal soloist's own figures, turning

@@ -37,6 +37,27 @@ public sealed class GenrePresetsTest
         await Assert.That(partial).IsEmpty();
     }
 
+    /// <summary>
+    ///     A preset naming a rhythm setting that moves by steps, speed, off the beat, the finest notes or the weight on
+    ///     weaker beats, names it at a value that moves one, the way it moves (<see cref="GenreRhythm.Of" />), so that no
+    ///     value is written that plays as the songs' own, as Pop's speed 60 once did beside a verdict that asked for it.
+    /// </summary>
+    [Test]
+    public async Task APresetsSteppedRhythmSetting_MovesAStep()
+    {
+        var still = (from preset in GenrePresets.All
+            let genre = GenrePresets.Genre(preset)
+            from choice in GenreChoices.Rhythms.Values
+            where preset.Choices.TryGetValue(choice.Name, out var named) && named.Count > 0
+            from setting in new (string Name, Func<double, double> Moves)[]
+                { ("speed", x => x), ("offbeat", x => Math.Max(0, x)), ("fineness", x => Math.Min(0, x)), ("syncopation", x => Math.Max(0, x)) }
+            where preset.Choices[choice.Name].ContainsKey(setting.Name)
+            where Math.Round(GenreRhythm.Steps * setting.Moves(genre.Shift(choice, setting.Name)), MidpointRounding.AwayFromZero) == 0
+            select $"{preset.Id} {choice.Name}.{setting.Name}").ToArray();
+        Console.WriteLine(string.Join("\n", still));
+        await Assert.That(still).IsEmpty();
+    }
+
     [Test]
     public async Task EveryChoice_HasADescription_ThatNamesNoFamilyLeftUnreplaced()
     {
