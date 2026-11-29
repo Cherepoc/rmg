@@ -225,12 +225,12 @@
       },
       {
         "seed": "g",
-        "at": 1.7,
-        "from": 0,
+        "at": 49.2,
+        "from": 47.5,
         "listen": [
           "Rhythm part (Acoustic Guitar (steel))",
-          "Chords (Dulcimer)",
-          "Tom"
+          "Solo (Violin)",
+          "Chords (Dulcimer)"
         ]
       }
     ]
@@ -738,12 +738,12 @@
       },
       {
         "seed": "G",
-        "at": 0.8,
-        "from": 0.8,
+        "at": 1.2,
+        "from": 1.2,
         "listen": [
           "Rhythm part (Banjo)",
           "Melody (Bagpipe)",
-          "Chords (Acoustic Guitar (steel))"
+          "Bass (Acoustic Bass)"
         ]
       },
       {

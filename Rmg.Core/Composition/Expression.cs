@@ -953,7 +953,7 @@ internal static class Expression
             var (slideGap, shortestSlide) = glides ? (GlideGap, GlideShortest) : (SlideGap, 0.0);
             IGenerationContext Pinching(double position, int decision) =>
                 new GenerationContext(Seeds.Derive(Seeds.Derive(pinchSeed, map.PlaceKey(position)), decision));
-            var pinchedPhrases = new HashSet<(int, int)>();
+            var pinchedPhrases = new HashSet<(double, int)>();
             // the widths the genre's vibratos take
             var widths = genre.Pool<Vibrato>(GenreChoices.VibratoWidth, NameOf);
             // every stretch the song plays as a section, an intro's window and a hook intro as their sections, in the sound of
@@ -1109,8 +1109,9 @@ internal static class Expression
                     if (filter != StrongEffect.None)
                         state = state.With(CompositionStateKinds.Filter, (int)filter).With(CompositionStateKinds.FilterDepth, filterDepth)
                             .With(CompositionStateKinds.FilterCycle, filter == StrongEffect.Opening ? span.Meter.PatternDuration : wobbleCycle);
-                    // a pinch, a held note's harmonic, where the song pinches
-                    var phrase = (index, span.PhraseOf(note.Position));
+                    // a pinch, a held note's harmonic, where the song pinches, one a phrase as played: an intro played as a
+                    // section has its phrases apart from its source's
+                    var phrase = (span.Start, span.PhraseOf(note.Position));
                     // but where it echoes, which plays its notes straight
                     if (songPinches && !echoes && Pinches(noteProgram) && note.Value.Pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.Octave) == 0
                         && role.PlaysLine() && role != TrackRole.Bass

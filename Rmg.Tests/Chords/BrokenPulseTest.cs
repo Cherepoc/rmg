@@ -104,7 +104,11 @@ public class BrokenPulseTest
         await Assert.That(felt).IsGreaterThan(5);
     }
 
-    /// <summary>A pulse is never faster than a hand plays at its section's tempo, and each of its meter's groups holds it whole.</summary>
+    /// <summary>
+    ///     A pulse is never faster than a hand plays at its section's tempo, at the fastest of every play of the section, a
+    ///     returning appearance's own tempo and a ramp into a faster section's among them, and each of its meter's groups
+    ///     holds it whole.
+    /// </summary>
     [Test]
     public async Task APulseIsNoFasterThanAHandAndFitsItsMeter()
     {
@@ -116,15 +120,17 @@ public class BrokenPulseTest
                 foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.BrokenPulse))
                 {
                     var pulse = (double)entry.Value!;
-                    var index = Array.FindIndex(song.Map.Sections.ToArray(), x => x.SectionId == entry.Section);
-                    var span = song.Map.Sections[index];
-                    // a solo's part plays its solo instead, as the solos lay it later
-                    if (song.Solos.ContainsKey(index))
-                        continue;
-                    sections++;
-                    await Assert.That(Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(span.Start)) / pulse).IsLessThanOrEqualTo(BrokenPulse.MostPerSecond + 1e-6)
-                        .Because($"{genre} seed {song.Seed}, track {entry.Track} at {span.Start}");
-                    await Assert.That(span.Meter.Pairs(pulse)).IsTrue().Because($"{genre} seed {song.Seed}, track {entry.Track} at {span.Start}: a pulse of {pulse} in {span.Meter}");
+                    // every play of the section, as the pulse is laid in each; a solo's part plays its solo instead, as the solos
+                    // lay it later
+                    var plays = song.Map.Plays.Where(x => !x.IsEnding && x.Span.SectionId == entry.Section && !song.Solos.ContainsKey(x.Index)).ToArray();
+                    sections += plays.Length > 0 ? 1 : 0;
+                    foreach (var span in plays.Select(x => x.Span))
+                    {
+                        var fastest = tempo.Where(x => x.Position > span.Start && x.Position < span.End - 1e-9).Select(x => x.Value).Append(tempo.GetEffectiveValueAt(span.Start)).Max();
+                        await Assert.That(Meter.BeatsPerSecond(fastest) / pulse).IsLessThanOrEqualTo(BrokenPulse.MostPerSecond + 1e-6)
+                            .Because($"{genre} seed {song.Seed}, track {entry.Track} at {span.Start}");
+                        await Assert.That(span.Meter.Pairs(pulse)).IsTrue().Because($"{genre} seed {song.Seed}, track {entry.Track} at {span.Start}: a pulse of {pulse} in {span.Meter}");
+                    }
                 }
             }
 

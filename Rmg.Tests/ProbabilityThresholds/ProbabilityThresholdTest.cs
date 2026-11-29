@@ -54,6 +54,19 @@ public sealed class ProbabilityThresholdTest
     }
 
     [Test]
+    public async Task FindIndexByProbability_ZeroProbability_SkipsAFirstOptionWeighingNothing()
+    {
+        // a first option of no weight, as a choice's plain end may give it, is never played, even by a draw of 0, and the
+        // thresholds and Generators.Pick agree on the one that is
+        ImmutableArray<Weighted<string>> input = [new(0, "none"), new(0, "nor"), new(1, "a"), new(1, "b")];
+        var context = new FakeGenerationContext { NextDouble = 0 };
+
+        await Assert.That(input.ToProbabilityThresholds().FindIndexByProbability(0)).IsEqualTo(2);
+        await Assert.That(Rmg.Core.Probabilities.Generators.WeightedIndex(input)(context)).IsEqualTo(2);
+        await Assert.That(context.Pick(input)).IsEqualTo("a");
+    }
+
+    [Test]
     [Arguments(-0.5)]
     [Arguments(1.5)]
     public async Task FindIndexByProbability_InvalidProbability_ResultsIn_ThrownException(double probability)

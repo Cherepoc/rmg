@@ -89,7 +89,6 @@ internal static class Mutations
         var snares = DrumGroups.Snare.Tracks.ToHashSet();
         var played = drums.ToDictionary(x => x, x => timelines[x].EventTimeline.ToList());
         var any = false;
-        var claves = DrumGroups.GetTrackNumber(DrumDefinitions.Claves);
         var holds = draft.Holds(song);
         // whether the song's groove mutates, and each of its sections, every section drawn all the same
         var mutates = song.Stream(SongStream.MutatingSongs)
@@ -110,14 +109,9 @@ internal static class Mutations
             var section = song.SectionOf(span.SectionId);
             // the drums playing their own rhythm alone: not a figure's or one a figure follows, a cycle's run across the bar lines, one bound to a lead or a lead
             var figures = draft.FiguresAt(song.Form.Map, index);
-            // a player playing a figure, or one a figure follows, as a bass with the kick
-            bool Fixed(FigurePlayer player) => figures.ContainsKey(player) || figures.Any(x => Figures.Of(x.Key, x.Value)?.Follows == player);
+            // a drum a drum player's figure is laid on, or one of a player a figure follows, as a bass with the kick
             int[] own = holds.Meets(Hold.Polymeter, span.Start, span.End) ? [] :
-            [
-                ..drums.Where(x => !section.Bindings.ContainsKey(x) && !section.Bindings.ContainsValue(x) && !(Fixed(FigurePlayer.Ground) && kicks.Contains(x))
-                                   && !(Fixed(FigurePlayer.Backbeat) && snares.Contains(x)) && !(Fixed(FigurePlayer.Time) && (figures.GetValueOrDefault(FigurePlayer.Time) is { } time ? Figures.LaysOn(Figures.Of(FigurePlayer.Time, time)!, x, section) : Figures.TracksOf(FigurePlayer.Time).Contains(x)))
-                                   && !(Fixed(FigurePlayer.Claves) && x == claves))
-            ];
+                [..drums.Where(x => !section.Bindings.ContainsKey(x) && !section.Bindings.ContainsValue(x) && !Figures.PlaysOn(figures, x, section))];
             var groove = section.Facets[Facet.Groove];
             var context = song.AppearanceStream(SongStream.Mutations, index);
             // a section that does not mutate drawing its bars all the same

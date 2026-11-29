@@ -568,9 +568,10 @@ internal static class DrumSolos
 
                     if (gesture == SoloGesture.Quote)
                     {
-                        // the groove varied: its strokes there round the player's drums, its snare's on the snare, its kick's on
-                        // the lowest, the others' on the drums in turn from the highest, on the triplets now and then, the loud
-                        // among them accents, one at a place; the feet's left to the feet
+                        // the groove varied: its strokes there on the player's own drums, as the groove quoted unchanged plays
+                        // them, round the player's drums, its snare's on the snare, its kick's on the lowest, the others' on the
+                        // drums in turn from the highest, on the triplets now and then, the loud among them accents, one at a
+                        // place; the feet's left to the feet
                         var triplets = varied[Math.Round(start, 6)];
                         // a stroke on the triplet of its beat, its beats counted from its bar's start, as a bar of 7/8 starts on a half beat
                         double Triplet(double position)
@@ -580,7 +581,7 @@ internal static class DrumSolos
                             return beat + Math.Round((position - beat) * 3) / 3;
                         }
                         var snares = Of(FillDrumRole.Snare).Select(x => x.Track).ToHashSet();
-                        var strokes = song.TrackTimelineMap.Where(x => tracks.Contains(x.Key) && !feetTracks.Contains(x.Key))
+                        var strokes = song.TrackTimelineMap.Where(x => player.Tracks.Contains(x.Key) && !feetTracks.Contains(x.Key))
                             .SelectMany(x => x.Value.EventTimeline.Where(n => n.IsWithin(start, end))
                                 .Select(n => (Track: x.Key, Position: triplets ? Triplet(n.Position) : n.Position,
                                     Velocity: BeatAccent.VelocityOf(n.Value))))
@@ -727,14 +728,14 @@ internal static class DrumSolos
             }
 
             // the band's hits under a kit's solo caught with them, as a drummer catches each with the kick and a crash and
-            // solos between: the hands' strokes within a 16th of a hit given up, and the hit struck as loud as the solo's
-            // accent there, up to its build, which rolls over them; the kick, which strikes the hit too, keeping its strokes, as
-            // a fill's double kick runs into it
+            // solos between: the hands' strokes on the kit within a 16th of a hit given up, the percussion players' left as
+            // they play, and the hit struck as loud as the solo's accent there, up to its build, which rolls over them; the
+            // kick, which strikes the hit too, keeping its strokes, as a fill's double kick runs into it
             if (solo.HitEvery > 0 && kitSolos)
                 foreach (var at in solo.Hits(whole).Where(x => x < span.End - 1e-9))
                 {
                     var level = playing.FirstOrDefault(x => Span.Within(at, x.Start, x.End))?.Intensity ?? 0;
-                    foreach (var track in tracks.Where(x => !feetTracks.Contains(x) && x != kick?.Track))
+                    foreach (var track in kit.Tracks.Where(x => !feetTracks.Contains(x) && x != kick?.Track))
                         // but never before the solo, whose section before's fill runs into it
                         edits.Leave(track, Math.Max(whole.Start, at - HitClearance), at + HitClearance);
                     foreach (var sound in new[] { kick, crash }.OfType<RunSound>())

@@ -58,9 +58,14 @@ public sealed class RenderedSong
     /// <summary>How long the song plays, in seconds: every stretch of its beats at the tempo it plays at there.</summary>
     public double Seconds => SecondsAt(Duration);
 
-    /// <summary>How far into the song a place is, in seconds: every stretch of its beats before it at the tempo it plays at there.</summary>
+    /// <summary>
+    ///     How far into the song a place is, in seconds: every stretch of its beats before it at the tempo it plays at there;
+    ///     a place before the song's start, as a rushed first note's, as far before it at the tempo it starts at.
+    /// </summary>
     public double SecondsAt(double position)
     {
+        if (position <= 0)
+            return position * Meter.SecondsPerBeat(TempoTimeline.GetEffectiveValueAt(0));
         var changes = TempoTimeline.Select(x => x.Position).Where(x => x > 0 && x < position).Prepend(0).Append(position).Distinct().Order().ToArray();
         return changes.Zip(changes.Skip(1)).Sum(x => (x.Second - x.First) * Meter.SecondsPerBeat(TempoTimeline.GetEffectiveValueAt(x.First)));
     }

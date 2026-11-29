@@ -633,6 +633,18 @@ internal static class SongStages
                     ? note.With(CompositionStateKinds.Instrument, new LayerValue<PartInstrument>(StateDepths.Note, echoed.GetStateValue(CompositionStateKinds.Instrument).Value))
                     : note));
         }
+        // a line's own stacked notes (LineChords) given up where its part switches to an instrument that plays no chords, as a
+        // melody's double stops on a piano are where it plays the flute; but a copy's, a block harmony's soli, as its horns play it
+        foreach (var track in plan.Keys.Where(tracks.ContainsKey))
+        {
+            var map = tracks[track];
+            tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
+                note.GetStateValue(CompositionStateKinds.LineVoices) > 1 && note.GetStateValue(CompositionStateKinds.Doubled) == 0
+                && StateMap.Aggregate([note, map.GetEffectiveStateMapAt(position)]) is var state
+                && Realizer.PlaysSwitch(state) && !InstrumentRoles.PlaysChords(state.GetStateValue(CompositionStateKinds.Instrument).Value.Program)
+                    ? note.With(CompositionStateKinds.LineVoices, 0)
+                    : note));
+        }
         return draft with { Instruments = plan, Timeline = TrackEventStateTimelineMap.Create(draft.Timeline.Duration, tracks.ToImmutable(), draft.Timeline.CommonStateTimelineMap) };
     }
 
@@ -666,9 +678,24 @@ internal static class SongStages
         return [..draft.Holds(song).Of(Hold.KickOut).Where(x => !soloing.Any(s => s.Start < x.End - 1e-9 && s.End > x.Start + 1e-9)).Select(x => (x.Start, x.End))];
     }
 
-    /// <summary>The parts' instruments over the song on their notes, as planned, their articulations' variants played.</summary>
-    internal static SongDraft Instruments(SongDecisions song, SongDraft draft) =>
-        draft with { Notes = InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, InstrumentsOf(draft)) };
+    /// <summary>
+    ///     The parts' instruments over the song on their notes, as planned, their articulations' variants played, a copy in
+    ///     its source's sound on the program its source plays the note it copies on, an echo's the note it echoes.
+    /// </summary>
+    internal static SongDraft Instruments(SongDecisions song, SongDraft draft)
+    {
+        var trackOf = song.Playing.TrackOf();
+        var later = draft.Doublings.Where(x => x.InTimbre && x.Delay.IsLater).Select(x => (Track: trackOf[x.Target], x.Span, x.Source, Delay: x.Delay.In(x.Span.Meter))).ToArray();
+        double Copied(int track, TimelineItem<RealizedNote> note)
+        {
+            foreach (var copy in later)
+                if (copy.Track == track && copy.Span.IsWithin(note.Position) && note.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)copy.Source + 1)
+                    return note.Position - copy.Delay;
+            return note.Position;
+        }
+
+        return draft with { Notes = InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, InstrumentsOf(draft), Copied) };
+    }
 
     /// <summary>
     ///     A hook intro as its chorus plays: every part's notes of the chorus's first phrase as every stage before made them,

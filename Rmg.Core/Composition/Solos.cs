@@ -335,7 +335,8 @@ internal static class Solos
             // sang that melody, which the solo is then heard to be of, and its own where none did: the tune as the first such
             // appearance sang it, not as this one would vary it, its notes moved to the solo, each its pitch as sung, moved
             // with the key from its place there to its place here, as a key change inside either section moves it from that
-            // pattern on, and none past the solo's end
+            // pattern on, and none past the solo's end; which a solo of its own quotes too, so that a quote is of the tune the
+            // listener heard, and none where nobody sang it before, a bridge soloed at its one appearance
             var first = trackOf[solo.Soloists[0]];
             var singer = song.TrackTimelineMap[trackOf[TrackRole.Melody]];
             bool Sings(SectionSpan x, int j) => x.SectionId == span.SectionId && !solos.ContainsKey(j) && singer.EventTimeline.Any(n => n.IsWithin(x.Start, x.End));
@@ -359,7 +360,7 @@ internal static class Solos
             {
                 using var _ = place == 0 ? null : StateTrace.Pause();
                 return SoloLines.Generate(place == 0 ? context : streams(index, place), voicings(index, place), motifs(index, place), pickups(index, place), span, turn, span, soloists[soloist], isOwn, isOwn,
-                    melody, tune, solo.Rolls, chordsHeld, chordAt, groove, song.TrackTimelineMap[trackOf[soloist]], (PitchInstrumentTrack)definitions[trackOf[soloist]], song.CommonStateTimelineMap);
+                    melody, tune, true, solo.Rolls, chordsHeld, chordAt, groove, song.TrackTimelineMap[trackOf[soloist]], (PitchInstrumentTrack)definitions[trackOf[soloist]], song.CommonStateTimelineMap);
             }
             var firstLine = LineOf(solo.Soloists[0], 0);
             var (line, segments) = (firstLine.Line, firstLine.Segments);

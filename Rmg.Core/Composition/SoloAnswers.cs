@@ -81,9 +81,12 @@ internal static class SoloAnswers
             // the band, which an answer's stacked notes stack on and its riff strikes with
             var (band, chordAt, groove) = Solos.Band(song, trackOf, definitions, changes, span, [TrackRole.Solo]);
             // an answer over the band, any part of it but the lines, none where the melody plays alone, in the section or in
-            // the stretch it answers, as a texture's phrase of the voice alone
-            bool Accompanied(double from, double to) => song.TrackTimelineMap.Any(x => roles[x.Key] is not (TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo or TrackRole.Drum)
-                                                                                      && x.Value.EventTimeline.Any(n => n.IsWithin(from, to)));
+            // the phrases of the stretch it answers, as a texture leaves a phrase to the voice alone, so that a chord held
+            // through the stretch, struck before it, accompanies it
+            var phrasesOf = span.Phrases.Select(x => (x.Start, x.End)).ToArray();
+            bool Accompanied(double from, double to) => phrasesOf.Where(p => p.Start < to - 1e-9 && p.End > from + 1e-9)
+                .Any(p => song.TrackTimelineMap.Any(x => roles[x.Key] is not (TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo or TrackRole.Drum)
+                                                         && x.Value.EventTimeline.Any(n => n.IsWithin(p.Start, p.End))));
             var accompanied = Accompanied(span.Start, span.End);
             if (holds.Meets(Hold.Solo, span.Start, span.End) || !counterRests || melody.Length == 0 || !accompanied)
                 continue;
@@ -121,7 +124,7 @@ internal static class SoloAnswers
                 var gap = span with { Start = start, Duration = end - start };
                 // its strong beats on its section's bars
                 var (line, _, landings) = SoloLines.Generate(new GenerationContext(Seeds.Derive(lineSeed, i)), new GenerationContext(Seeds.Derive(voicingSeed, i)), new GenerationContext(Seeds.Derive(motifSeed, i)),
-                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, band, chordAt, groove, track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
+                    new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, i), PickupStream)), gap, gap.Duration, span, answerer, true, false, melody, [], false, false, band, chordAt, groove, track, (PitchInstrumentTrack)definitions[soloTrack], song.CommonStateTimelineMap);
                 SoloLines.TraceLandings(landings, span, line);
                 var lift = Solos.Lift(
                     Realizer.GetNoteStates(EventStateTimelineMap.Create(song.Duration, EventTimeline.Create(song.Duration, line), track.StateTimelineMap), definitions[soloTrack], song.CommonStateTimelineMap).ToArray(),

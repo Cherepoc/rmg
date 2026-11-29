@@ -54,6 +54,10 @@ internal static class BrokenPulse
         return lengths.First(x => (sum += x) >= half - 1e-9);
     }
 
+    /// <summary>The fastest tempo over a span: where it starts and every change within it.</summary>
+    internal static double Fastest(StateTimeline<double> tempo, SectionSpan span) =>
+        tempo.Where(x => x.Position > span.Start && x.Position < span.End - 1e-9).Select(x => x.Value).Append(tempo.GetEffectiveValueAt(span.Start)).Max();
+
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
@@ -86,8 +90,10 @@ internal static class BrokenPulse
 
                 var chord = ChordLength(changes, span);
                 var cycle = broken.Max(x => Arpeggios.Cycle(Arpeggios.PatternOf(x.Value), Arpeggios.SlotsOf(x.Value)));
-                // a pulse each of the meter's groups holds whole, no faster than a hand nor the part's shortest note
-                var perSecond = Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(span.Start));
+                // a pulse each of the meter's groups holds whole, no faster than a hand nor the part's shortest note, at the
+                // fastest any play of the section goes, as the pulse is laid in every one of them, a ramp into a faster section's
+                // among them
+                var perSecond = plays.Where(x => x.Span.SectionId == id).Max(x => Meter.BeatsPerSecond(Fastest(tempo, x.Span)));
                 var shortest = own.Max(x => x.Value.GetStateValue(CompositionStateKinds.ShortestNote));
                 var allowed = Pulses.Where(x => span.Meter.Pairs(x.Beats) && x.Beats >= shortest - 1e-9 && perSecond / x.Beats <= MostPerSecond + 1e-9).ToArray();
                 // a run's or a split's pass, its pattern once under the chord, whatever its own rhythm: a run's pulse one whose last

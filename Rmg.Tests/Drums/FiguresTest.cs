@@ -17,10 +17,28 @@ public sealed class FiguresTest
         await Assert.That(In("halves", FigurePlayer.Bass, Meter.FourFour)).IsEquivalentTo([0.0, 2]);
         await Assert.That(In("halves", FigurePlayer.Bass, Meter.SixEight)).IsEquivalentTo([0.0, 1.5]);
         await Assert.That(In("halves", FigurePlayer.Bass, Meter.TwelveEight)).IsEquivalentTo([0.0, 3]);
-        await Assert.That(In("halves", FigurePlayer.Bass, Meter.ThreeFour)).IsEquivalentTo([0.0, 2]);
         await Assert.That(In("fourOnTheFloor", FigurePlayer.Ground, Meter.FourFour)).IsEquivalentTo([0.0, 1, 2, 3]);
         await Assert.That(In("fourOnTheFloor", FigurePlayer.Ground, Meter.SixEight)).IsEquivalentTo([0.0, 1.5]);
         await Assert.That(In("eighths", FigurePlayer.Bass, Meter.SixEight)).IsEquivalentTo([0.0, 0.5, 1, 1.5, 2, 2.5]);
+    }
+
+    /// <summary>
+    ///     A steady step of a quarter or more plays only in a bar it divides evenly, the boom on 1 and 3 in 4/4, 6/8 and
+    ///     12/8 but in no bar of three like pulses, 3/4's or 9/8's, whose third pulse it would strike as it does the
+    ///     downbeat; a step that strikes every pulse in any.
+    /// </summary>
+    [Test]
+    public async Task AStepOfAHalf_FitsOnlyABarItDividesEvenly()
+    {
+        bool Fits(string name, FigurePlayer player, Meter meter) => Figures.Of(player, name)!.Fits(meter);
+        foreach (var meter in new[] { Meter.FourFour, Meter.SixEight, Meter.TwelveEight })
+            await Assert.That(Fits("halves", FigurePlayer.Bass, meter)).IsTrue().Because($"{meter}");
+        foreach (var meter in new[] { Meter.ThreeFour, Meter.NineEight })
+        {
+            await Assert.That(Fits("halves", FigurePlayer.Bass, meter)).IsFalse().Because($"{meter}");
+            await Assert.That(Fits("oneAndThree", FigurePlayer.Ground, meter)).IsFalse().Because($"{meter}");
+            await Assert.That(Fits("fourOnTheFloor", FigurePlayer.Ground, meter)).IsTrue().Because($"{meter}");
+        }
     }
 
     /// <summary>How many sections play a figure of a quarter's step or more in a meter whose pulses are not its quarters, which the step's 16ths missed.</summary>

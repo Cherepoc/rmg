@@ -5,7 +5,7 @@ namespace Rmg.Core.Composition;
 
 /// <summary>
 ///     A song's length given, in seconds, which the draws that make its form lean to, none deciding and each drawing as
-///     often as without it: the form, by how near its length comes (<see cref="Reach" />), a free form's parts, and
+///     often as without it: the form, by how near its length comes (<see cref="LogReach" />), a free form's parts, and
 ///     its sections' plays (<see cref="SectionLength" />), the one lean of them whose length comes nearest.
 /// </summary>
 /// <param name="Target">The length given, in seconds.</param>
@@ -38,24 +38,37 @@ internal sealed record SongLength(double Target, Func<SectionRole, double, doubl
     /// </summary>
     public double FormChance(double chance, IEnumerable<IEnumerable<SectionRole>> forms)
     {
-        var nearest = forms.Max(Reach);
-        // the chance's odds times the closeness, exact at a chance of 0 or 1
-        return new Tilt(Math.Log(nearest)).Chance(chance, 1);
+        // the chance's odds times the closeness, exact at a chance of 0 or 1, as its logarithm, which a length far past every
+        // form's leaves a number
+        return new Tilt(forms.Max(LogReach)).Chance(chance, 1);
     }
 
     /// <summary>
-    ///     How near a form of the roles given comes to the length, as near as its sections' plays lean it (<see cref="Leans" />,
-    ///     <see cref="NearestLean" />): 1 where some lean plays it as long, less the farther the nearest falls; a cycle's as its
-    ///     passes play it, as a fixed form's as its sections' plays do, so that neither weighs more for the way it fits.
+    ///     The logarithm of how near a form of the roles given comes to the length, as near as its sections' plays lean it
+    ///     (<see cref="Leans" />, <see cref="NearestLean" />): 0 where some lean plays it as long, less the farther the nearest
+    ///     falls; a cycle's as its passes play it, as a fixed form's as its sections' plays do, so that neither weighs more for
+    ///     the way it fits; a logarithm, which stays a number however far the length is from every form's.
     /// </summary>
-    public double Reach(IEnumerable<SectionRole> form) =>
-        Closeness(Math.Clamp(Target, form.Sum(r => SecondsAt(r, Leans[0])), form.Sum(r => SecondsAt(r, Leans[^1]))));
+    public double LogReach(IEnumerable<SectionRole> form) =>
+        LogCloseness(Math.Clamp(Target, form.Sum(r => SecondsAt(r, Leans[0])), form.Sum(r => SecondsAt(r, Leans[^1]))));
+
+    /// <summary>
+    ///     The forms weighed by how near each comes to the length, as near as the nearest of them weighing as it does
+    ///     (<see cref="LogReach" />), so that a length past every form's reach still picks the nearest rather than none.
+    /// </summary>
+    public ImmutableArray<Weighted<T>> WeighByReach<T>(ImmutableArray<Weighted<T>> forms, Func<T, IEnumerable<SectionRole>> roles)
+    {
+        var reaches = forms.Select(x => LogReach(roles(x.Value))).ToArray();
+        var nearest = forms.Select((x, i) => x.Weight > 0 ? reaches[i] : double.NegativeInfinity).Max();
+        // a form that does not weigh weighs none, however near it comes
+        return [..forms.Select((x, i) => x with { Weight = x.Weight > 0 ? x.Weight * Math.Exp(reaches[i] - nearest) : 0 })];
+    }
 
     /// <summary>How long an appearance of a section of a role plays on the average at the lean a form is planned at (<see cref="PlanningLean" />).</summary>
     public double AppearanceSeconds(SectionRole role) => SecondsAt(role, PlanningLean(Target));
 
-    /// <summary>How much a length weighs against the one given: 1 at it, less the farther, by the ratio either way.</summary>
-    public double Closeness(double seconds) => Math.Exp(-Math.Pow(Math.Log(seconds / Target), 2) / (2 * Spread * Spread));
+    /// <summary>The logarithm of how much a length weighs against the one given: 0 at it, less the farther, by the ratio either way.</summary>
+    private double LogCloseness(double seconds) => -Math.Pow(Math.Log(seconds / Target), 2) / (2 * Spread * Spread);
 
     /// <summary>The lean of the sections' plays whose length comes nearest, the smallest of those as near.</summary>
     public double NearestLean(Func<double, double> secondsAt) =>

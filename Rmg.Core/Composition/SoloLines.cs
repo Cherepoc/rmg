@@ -33,7 +33,7 @@ public enum SoloGesture
     /// <summary>Nothing, a breath.</summary>
     Pause,
 
-    /// <summary>The melody's notes there, as the soloist plays them.</summary>
+    /// <summary>The melody's notes there, as the soloist plays them: a solo's the tune as it was heard, an answer's its section's melody around it.</summary>
     Quote,
 
     /// <summary>A note or two struck on the band's own onsets there, short, a funk horn's or guitarist's riff on the groove.</summary>
@@ -250,7 +250,14 @@ internal static class SoloLines
     ///     many steps (<see cref="TraceLandings" />), which its caller traces where the line is played.
     /// </summary>
     /// <param name="melody">The melody's notes in the solo, which a solo on the melody aims at and quotes, and every note takes its state from.</param>
-    /// <param name="tune">The tune a solo on the melody plays, as an appearance before sang it, moved to the solo: its notes' starts, pitches and held lengths; none for a solo of its own.</param>
+    /// <param name="tune">
+    ///     The tune as an appearance before sang it, moved to the solo: its notes' starts, pitches and held lengths, which a
+    ///     solo on the melody plays and a solo of its own quotes (<paramref name="quotesTune" />); none where none sang it.
+    /// </param>
+    /// <param name="quotesTune">
+    ///     Whether a quote plays the tune, as a solo's does, the melody resting under it, so that it quotes what the listener
+    ///     heard and none where nothing was; else the melody's notes there, as an answer's does, which is heard around it.
+    /// </param>
     /// <param name="rolls">Whether a solo on the melody rolls 8ths of its chords round the tune, a picker's break, rather than playing it as sung.</param>
     /// <param name="band">The chords' notes in the solo, the band's chord a stacked note stacks; the melody's where they rest.</param>
     /// <param name="chordAt">The chords part's state at a place, as it strikes its chord there (<see cref="Realizer.ChordStateAt" />), the chord's own notes; none where it strikes none.</param>
@@ -276,6 +283,7 @@ internal static class SoloLines
         bool climbs,
         IReadOnlyList<TimelineItem<StateMap>> melody,
         IReadOnlyList<(double Position, int Pitch, double Held)> tune,
+        bool quotesTune,
         bool rolls,
         IReadOnlyList<TimelineItem<StateMap>> band,
         Func<double, StateMap?> chordAt,
@@ -321,6 +329,10 @@ internal static class SoloLines
         TimelineItem<StateMap> MelodyAt(double position) => melody.LastOrDefault(x => x.Position <= position + 1e-9, melody[0]);
         StateMap BandAt(double position) => band.Any(x => x.Position <= position + 1e-9) ? band.Last(x => x.Position <= position + 1e-9).Value : MelodyAt(position).Value;
         int MelodyPitch(TimelineItem<StateMap> note) => LinePlacement.PitchOf(Chord(note.Value, note.Position), note.Value);
+        // the notes a quote plays from one position up to another, the tune's or the melody's, each with its pitch
+        IEnumerable<(double Position, int Pitch)> Quoted(double start, double end) => quotesTune
+            ? tune.Where(x => Span.Within(x.Position, start, end)).Select(x => (x.Position, x.Pitch))
+            : melody.Where(x => x.IsWithin(start, end)).Select(x => (x.Position, MelodyPitch(x)));
         int[] Notes(double position, IEnumerable<int> steps)
         {
             var chord = Chord(MelodyAt(position).Value, position);
@@ -407,8 +419,8 @@ internal static class SoloLines
             pickups,
             span,
             soloist,
-            // a quote wants the melody's notes there
-            (start, end) => !melody.Any(n => n.IsWithin(start, end)) ? 0 : QuoteWeight,
+            // a quote wants the notes it quotes there
+            (start, end) => !Quoted(start, end).Any() ? 0 : QuoteWeight,
             position => Meter.BeatsPerSecond(common.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(position)),
             turn,
             section
@@ -568,10 +580,10 @@ internal static class SoloLines
                     break;
                 }
                 case SoloGesture.Quote:
-                    foreach (var note in melody.Where(x => x.IsWithin(start, end)))
+                    foreach (var (position, pitch) in Quoted(start, end))
                     {
-                        current = Nearest(ScaleNotes(note.Position), FoldTowards(MelodyPitch(note), current));
-                        Add(note.Position, current, level, stacked: stacks, octave: true);
+                        current = Nearest(ScaleNotes(position), FoldTowards(pitch, current));
+                        Add(position, current, level, stacked: stacks, octave: true);
                     }
 
                     break;

@@ -79,15 +79,32 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
     private bool Pulse => Onsets.Length > 0 && Sixteenths % 4 == 0 && Onsets.All(x => Onsets.Contains((x + 4) % Sixteenths));
 
     /// <summary>
-    ///     Whether it plays in a bar of the meter: one that follows or strikes at a steady step in any, one of its own shape
-    ///     in a meter whose bars' groups its own bars' are, a waltz's in three, a figure of four's in four.
+    ///     Whether it plays in a bar of the meter: one that follows in any; one at a steady step in any whose bar it divides
+    ///     evenly (<see cref="StepsIn" />); one of its own shape in a meter whose bars' groups its own bars' are, a waltz's
+    ///     in three, a figure of four's in four.
     /// </summary>
     public bool Fits(Meter meter)
     {
-        if (Follows is not null || Step > 0)
+        if (Follows is not null)
             return true;
+        if (Step > 0)
+            return Divides(meter);
         var bar = In ?? Meter.FourFour;
         return bar.Groups.SequenceEqual(meter.Groups);
+    }
+
+    /// <summary>
+    ///     Whether its steady step divides a bar of the meter evenly: a finer one than a quarter, or a half's or more in a
+    ///     bar of uneven groups, always; a quarter's or more on every pulse, or on every few of them, as many as divide the
+    ///     bar's pulses, so that the boom on 1 and 3 strikes 6/8's 1 and 4 and 12/8's 1 and 7, but no bar of three like
+    ///     pulses, 3/4's or 9/8's, whose third pulse it would strike as it does the downbeat.
+    /// </summary>
+    private bool Divides(Meter meter)
+    {
+        if (Step < 4 || Step >= 8 && meter.Groups.Distinct().Count() > 1)
+            return true;
+        var share = meter.Pulses.Length * Step / 16.0;
+        return share <= 1 + 1e-9 || share.IsEqualToByEpsilon(Math.Round(share)) && meter.Pulses.Length % (int)Math.Round(share) == 0;
     }
 
     /// <summary>The 16ths between its notes where it strikes at a steady step from the bar's start, every 16th or 8th, so that it plays in any meter; 0 for one of its own shape.</summary>
@@ -319,7 +336,7 @@ internal static class Figures
                 // the player's own rhythm where a genre's pool keeps no figure a bar not in four plays
                 Weighted<string>[] options = [..ByConvention.Weigh(OptionsOf(player).Select(x => (x.Name, x.Weight)), section.Facets[Facet.Feel],
                     song.Genre.Pool<string>(GenreChoices.Figures[player], x => x)).Where(x => Of(player, x.Value)?.Fits(meter) ?? true)];
-                if (options.Length == 0)
+                if (!options.Any(x => x.Weight > 0))
                     options = [new Weighted<string>(1, Own)];
                 // a bass alternating its chord's root and fifth the likelier on a figure striking the halves of a bar of two like halves, the
                 // boom on 1 and 3 or 6/8's 1 and 4, each a strong beat its cycle takes the next step on, as a country bass plays,
@@ -536,13 +553,17 @@ internal static class Figures
     /// <summary>
     ///     A loose figure's onsets in a bar as the section plays them, by how strictly: a place both the figure and the
     ///     player's own rhythm strike always, one the figure's alone by the strictness, one the player's own alone by its
-    ///     rest, so that at 1 the figure is played exactly.
+    ///     rest, so that at 1 the figure is played exactly. Each place kept is where it lies, the player's own note's where it
+    ///     strikes, never rounded, so that a note kept at a tuplet's place is found again as itself.
     /// </summary>
     internal static double[] Loosen(double[] own, double[] onsets, double strict, IGenerationContext context)
     {
-        var ownAt = own.Select(x => Math.Round(x, 6)).ToHashSet();
-        var onAt = onsets.Select(x => Math.Round(x, 6)).ToHashSet();
-        return [..ownAt.Union(onAt).Order().Where(at => context.GenerateDouble() < (ownAt.Contains(at) && onAt.Contains(at) ? 1 : onAt.Contains(at) ? strict : 1 - strict))];
+        // the places alike to a millionth of a beat one, its own note's position where the player strikes there
+        var ownAt = own.GroupBy(x => Math.Round(x, 6)).ToDictionary(x => x.Key, x => x.First());
+        var onAt = onsets.GroupBy(x => Math.Round(x, 6)).ToDictionary(x => x.Key, x => x.First());
+        return [..ownAt.Keys.Union(onAt.Keys).Order()
+            .Where(at => context.GenerateDouble() < (ownAt.ContainsKey(at) && onAt.ContainsKey(at) ? 1 : onAt.ContainsKey(at) ? strict : 1 - strict))
+            .Select(at => ownAt.TryGetValue(at, out var position) ? position : onAt[at])];
     }
 
     /// <summary>
@@ -594,6 +615,17 @@ internal static class Figures
 
     /// <summary>The drums' players, whose rhythm a half or double time stretches or presses.</summary>
     private static readonly ImmutableHashSet<FigurePlayer> Drums = [FigurePlayer.Ground, FigurePlayer.Backbeat, FigurePlayer.Time, FigurePlayer.Claves, FigurePlayer.Comp];
+
+    /// <summary>
+    ///     Whether a drum plays a figure of a drum player in a section, or a figure follows the player there, as the bass
+    ///     with the kick: the drum the figure is laid on (<see cref="LaysOn" />), or one of the player's own where it plays
+    ///     none but is followed.
+    /// </summary>
+    /// <param name="figures">The figures the section plays there, by their players (<see cref="SongDraft.FiguresAt" />).</param>
+    internal static bool PlaysOn(IReadOnlyDictionary<FigurePlayer, string> figures, int track, GeneratedSection section) =>
+        Drums.Any(player => figures.TryGetValue(player, out var name)
+            ? LaysOn(Of(player, name)!, track, section)
+            : figures.Any(x => Of(x.Key, x.Value)?.Follows == player) && TracksOf(player).Contains(track));
 
     /// <summary>
     ///     The song with the figures laid traced and handed on, a section's and, where an appearance under a solo plays one

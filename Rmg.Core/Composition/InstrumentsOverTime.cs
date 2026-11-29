@@ -109,8 +109,10 @@ internal static class InstrumentsOverTime
     public const double BarChance = 0.5;
 
     /// <summary>
-    ///     The share of a part's notes in a section, the loudest, that count as its accents: those louder than the note at
-    ///     that share, so that a part playing every note alike, a chug, has none.
+    ///     The share of a part's notes in a section, the most accented by their beats (<see cref="BeatAccent.Of" />), that count
+    ///     as its accents: those accented more than the note at that share, so that a part playing every note alike, a chug,
+    ///     has none, and a bar loud as a whole or the lift into a louder section, which move every note of them alike, none
+    ///     the more.
     /// </summary>
     public const double AccentShare = 0.25;
 
@@ -284,11 +286,16 @@ internal static class InstrumentsOverTime
     ///     The song's notes with every pitched part's instrument over the song on them (<see cref="CompositionStateKinds.Program" />),
     ///     as planned (<see cref="Plan" />), its articulation's variant on the bars or the accents it plays them on.
     /// </summary>
+    /// <param name="copied">
+    ///     Where a note of a track in another part's sound plays the note it copies, as much earlier as a later copy, an
+    ///     echo, plays it; its own position for a copy in time.
+    /// </param>
     public static ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> Apply(
         ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> notes,
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
-        ImmutableDictionary<int, ImmutableArray<SectionInstrument>> plan
+        ImmutableDictionary<int, ImmutableArray<SectionInstrument>> plan,
+        Func<int, TimelineItem<RealizedNote>, double> copied
     )
     {
         var result = notes.ToBuilder();
@@ -302,7 +309,7 @@ internal static class InstrumentsOverTime
                 // the notes it plays, an intro made of it and the ending after the last among them, so that the final chord is
                 // played on the instrument the song ended in
                 var inSpan = notes[track].Select((x, i) => (Note: x, Index: i)).Where(x => map.PlayingAt(x.Note.Position)?.Index == index).ToArray();
-                var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => x.Note.Value.Velocity).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
+                var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => BeatAccent.Of(x.Note.Value.State)).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
                 // traced where a note of the section takes it, none where the part rests or every note keeps its own
                 if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State)))
                 {
@@ -318,7 +325,7 @@ internal static class InstrumentsOverTime
                     var articulated = !variants.IsEmpty && mode switch
                     {
                         ArticulationMode.Bars => bars[bar],
-                        ArticulationMode.Accents => note.Value.Velocity > accent,
+                        ArticulationMode.Accents => BeatAccent.Of(note.Value.State) > accent + 1e-9,
                         _ => false
                     };
                     programs[i] = articulated ? variant : program;
@@ -338,7 +345,8 @@ internal static class InstrumentsOverTime
             );
         }
 
-        // a note in another part's sound, as twin leads are, in the program that part plays there, its own notes' or its own
+        // a note in another part's sound, as twin leads are, in the program that part plays the note it copies on, an echo's
+        // the note it echoes, its own notes' or its own
         var playing = definitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Value.Role, x => x.Key);
         foreach (var (track, timeline) in result.ToArray())
         {
@@ -351,7 +359,8 @@ internal static class InstrumentsOverTime
                 if (role < 0 || !playing.TryGetValue(role, out var other) || !result.TryGetValue(other, out var notes))
                     return x;
 
-                var near = notes.LastOrDefault(n => n.Position <= x.Position + 1e-9, notes.FirstOrDefault());
+                var at = copied(track, x);
+                var near = notes.LastOrDefault(n => n.Position <= at + 1e-9, notes.FirstOrDefault());
                 var program = ProgramOf(near.Value?.State ?? StateMap.Default, ((PitchInstrumentTrack)definitions[other]).InstrumentCode);
                 return (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position);
             }));

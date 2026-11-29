@@ -48,4 +48,17 @@ public sealed class SongLengthTest
         await Assert.That(one).IsLessThan(three);
         await Assert.That(three).IsLessThan(five);
     }
+
+    /// <summary>
+    ///     A length far past every form's reach, as a caller may give it though the page never does, still makes a song, the
+    ///     nearest form picked, rather than every form's closeness falling to none and the form's pick to nothing.
+    /// </summary>
+    [Test]
+    [Arguments(0.1)]
+    [Arguments(1e6)]
+    public async Task ALengthPastEveryFormsReach_StillMakesASong(double target)
+    {
+        foreach (var seed in Enumerable.Range(0, 8))
+            await Assert.That(TestCorpus.Get(seed, new SongOverrides(Length: target)).Rendered.Seconds).IsGreaterThan(0);
+    }
 }

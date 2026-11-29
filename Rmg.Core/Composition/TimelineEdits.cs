@@ -14,6 +14,7 @@ namespace Rmg.Core.Composition;
 ///     sections' patterns; none for a song that starts with its first section, in the meter given.</param>
 internal sealed class TimelineEdits(IGenerationContext context, Meter meter, SongMap? map)
 {
+    // how wide a point is that a hit clears of the song's notes; positions match by the map's one tolerance (TimelineItem.Tolerance)
     private const double Epsilon = 1e-6;
 
     /// <summary>How long the bar ending at a position is, a short last bar's before a section's start, the song's meter's where there is no map.</summary>
@@ -38,13 +39,14 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
     public void Leave(int track, double from, double to)
     {
         Clear(track, from, to);
-        _hits.GetValueOrDefault(track)?.RemoveAll(x => x.Position >= from - Epsilon && x.Position < to - Epsilon);
+        // the hits there by the rule the song's notes are cleared by
+        _hits.GetValueOrDefault(track)?.RemoveAll(x => x.IsWithin(from, to));
     }
 
     /// <summary>Whether a track strikes at a position once the edits are made: a hit of its own there, or the song's not cleared.</summary>
     public bool Strikes(TrackEventStateTimelineMap<StateMap> song, int track, double position) =>
-        _hits.GetValueOrDefault(track)?.Any(x => Math.Abs(x.Position - position) < Epsilon) == true
-        || song.TrackTimelineMap.TryGetValue(track, out var timeline) && timeline.EventTimeline.Any(x => Math.Abs(x.Position - position) < Epsilon)
+        _hits.GetValueOrDefault(track)?.Any(x => Math.Abs(x.Position - position) < TimelineItem.Tolerance) == true
+        || song.TrackTimelineMap.TryGetValue(track, out var timeline) && timeline.EventTimeline.Any(x => Math.Abs(x.Position - position) < TimelineItem.Tolerance)
                                                                    && !(_cleared.GetValueOrDefault(track)?.Any(x => Span.Within(position, x.From, x.To)) ?? false);
 
     /// <summary>Makes a track's notes end by a position, its last one before it held until there, as the band stops.</summary>
@@ -116,7 +118,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         Clear(track, position, position + Epsilon);
         if (!_hits.TryGetValue(track, out var hits))
             _hits[track] = hits = [];
-        hits.RemoveAll(x => Math.Abs(x.Position - position) < Epsilon);
+        hits.RemoveAll(x => Math.Abs(x.Position - position) < TimelineItem.Tolerance);
         hits.Add(stateMap.ToTimelineItem(position));
     }
 
@@ -129,7 +131,7 @@ internal sealed class TimelineEdits(IGenerationContext context, Meter meter, Son
         Clear(track, note.Position, note.Position + Epsilon);
         if (!_hits.TryGetValue(track, out var hits))
             _hits[track] = hits = [];
-        hits.RemoveAll(x => Math.Abs(x.Position - note.Position) < Epsilon);
+        hits.RemoveAll(x => Math.Abs(x.Position - note.Position) < TimelineItem.Tolerance);
         hits.Add(note.Value.With(StateKinds.Velocity, velocity).ToTimelineItem(note.Position));
     }
 

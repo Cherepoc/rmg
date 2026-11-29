@@ -446,8 +446,9 @@ internal static class LineDoubling
             foreach (var (start, end) in span.Phrases.Select(x => (x.Start, x.End)))
                 if (In(bassTrack, start, end).Length == 0)
                     filled.AddRange(In(riffTrack, start, end).Where(x => x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 0 && !bassSilent(index, span.PhraseOf(x.Position)))
-                        .Select(x => x.Value.Except(SourceKinds).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
-                            // in its own register, never the twin's raise the riff took
+                        // single notes in its own register, never the twin's raise the riff took nor the octaves it plays in,
+                        // as the bass doubling the riff plays it
+                        .Select(x => x.Value.Except([..SourceKinds, CompositionStateKinds.Octave]).With(CompositionStateKinds.SoundsAs, 0).With(CompositionStateKinds.Doubled, (int)TrackRole.Riff + 1)
                             .With(CompositionStateKinds.LineRaise, 0).ToTimelineItem(x.Position)));
         }
 

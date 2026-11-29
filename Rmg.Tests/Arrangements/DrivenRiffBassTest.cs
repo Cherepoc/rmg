@@ -27,6 +27,24 @@ public sealed class DrivenRiffBassTest
         Played(song, role).Any(x => x.Position < end - 1e-9 && x.Position + x.Value.Duration > start + 1e-6);
 
     /// <summary>
+    ///     A bass playing the riff's notes plays them singly in its own register, never the octaves the riff plays in a
+    ///     section, whether it doubles the riff or fills a phrase under a driven one.
+    /// </summary>
+    [Test]
+    public async Task TheBassPlayingTheRiffsNotes_NeverPlaysThemInOctaves()
+    {
+        var notes = 0;
+        foreach (var (genre, song) in Genres.SelectMany(x => Songs(x, 64).Select(song => (x, song))))
+            foreach (var note in Played(song, TrackRole.Bass).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Riff + 1))
+            {
+                notes++;
+                await Assert.That(note.Value.State.GetStateValue(CompositionStateKinds.Octave)).IsEqualTo(0).Because($"{genre} seed {song.Seed}, at {note.Position}");
+            }
+
+        await Assert.That(notes).IsGreaterThan(100);
+    }
+
+    /// <summary>
     ///     The bass plays every phrase the riff plays, but in the opening, a section it sits out, a section the twin leads,
     ///     whose lead line the bass plays its own under, and a phrase its texture leaves it out of, as the riff opening a
     ///     section alone; a riser the bass carries is none of its playing.

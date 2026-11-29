@@ -26,7 +26,7 @@ public static class ProbabilityThreshold
 {
     /// <summary>
     ///     A probability to look up, as a random double gives it: from 0, which it can give, up to 1. Unlike a
-    ///     threshold it can be 0, which falls to the first threshold.
+    ///     threshold it can be 0, which falls to the first threshold above none.
     /// </summary>
     private static void ValidateProbability(double probability)
     {
@@ -44,14 +44,14 @@ public static class ProbabilityThreshold
         double probability
     )
     {
-        // the lowest such index, so a threshold repeated by a zero weight is never picked, nor a first of 0 but by a draw
-        // of 0 exactly
+        // the lowest such index above none, so a threshold repeated by a zero weight is never picked, nor a first of 0 by a
+        // draw of 0 exactly, which falls to the first option that weighs, as Generators.Pick has it
         var low = 0;
         var high = probabilityThresholds.Length;
         while (low < high)
         {
             var middle = (low + high) / 2;
-            if (probabilityThresholds[middle].Threshold < probability)
+            if (probabilityThresholds[middle].Threshold < probability || probabilityThresholds[middle].Threshold <= 0)
                 low = middle + 1;
             else
                 high = middle;
