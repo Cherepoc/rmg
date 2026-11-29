@@ -80,15 +80,22 @@ public sealed class VisitorHasherTest : IDisposable
     }
 
     [Test]
-    public async Task AKeyCutShortByACrash_IsMadeAgain_AndKeptAfter()
+    [Arguments(0)]
+    [Arguments(5)]
+    public async Task AKeyCutShortByACrash_IsMadeAgain_OwnerOnly_AndKeptAfter(int length)
     {
-        // an empty key file, as a crash while writing it leaves one, which an empty key would hash every visitor by
+        // a key file empty or cut short, as a crash while writing it leaves one, which a short key would hash every visitor
+        // by; readable by anyone, as a file made otherwise may be, which the key made again over it is not
         var path = Path.Combine(_directory, "visitors.key");
-        File.WriteAllBytes(path, []);
+        File.WriteAllBytes(path, new byte[length]);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
 
         var made = VisitorHasher.Create(_directory).Hash("2026-09-24", "203.0.113.7", "Firefox");
 
         await Assert.That(new FileInfo(path).Length).IsEqualTo(32);
+        if (!OperatingSystem.IsWindows())
+            await Assert.That(File.GetUnixFileMode(path)).IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite);
         await Assert.That(VisitorHasher.Create(_directory).Hash("2026-09-24", "203.0.113.7", "Firefox")).IsEqualTo(made);
     }
 

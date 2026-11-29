@@ -82,6 +82,15 @@ public sealed class DoubledPartTest(Site site)
         var muted = await page.Page.EvaluateAsync<string[]>("before => window.posted.slice(before).filter(x => x.includes('isMuted'))", before);
         foreach (var channel in riff)
             await Assert.That(muted.Any(x => x.Contains($"\"channelNumber\":{channel},") && x.Contains("true"))).IsTrue().Because($"channel {channel} in {string.Join(" ", muted)}");
+        // and every other part's every channel told it plays, the chords' two takes of their own among them, which a mute of
+        // every doubled part would silence too
+        var others = parts.EnumerateObject().Where(x => x.Name is not ("riff" or "riffTwin")).SelectMany(x => Takes(x.Name)).Except(riff).ToArray();
+        await Assert.That(Takes("chords").Length).IsEqualTo(2).Because(report!);
+        foreach (var channel in others)
+        {
+            var told = muted.Where(x => x.Contains($"\"channelNumber\":{channel},")).ToArray();
+            await Assert.That(told.Any(x => x.Contains("\"parameter\":\"isMuted\",\"value\":false")) && told.All(x => !x.Contains("\"parameter\":\"isMuted\",\"value\":true"))).IsTrue().Because($"channel {channel} in {string.Join(" ", muted)}");
+        }
         await Assert.That(page.Errors).IsEmpty();
     }
 

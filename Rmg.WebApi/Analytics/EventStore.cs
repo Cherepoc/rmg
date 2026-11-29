@@ -23,13 +23,23 @@ public sealed class EventStore
     // so that a server that runs for weeks keeps no more than one started today would
     private string? _prunedDay;
 
-    private EventStore(string connectionString, int retentionDays, int dailyEventsPerVisitor, int dailyEvents)
+    private EventStore(string connectionString, int retentionDays, int dailyEventsPerVisitor, long maxBytes, int dailyEvents)
     {
         _connectionString = connectionString;
         RetentionDays = retentionDays;
         DailyEventsPerVisitor = dailyEventsPerVisitor;
+        MaxBytes = maxBytes;
         DailyEventsOfAll = dailyEvents;
     }
+
+    /// <summary>
+    ///     How large the file may grow, in bytes, past which a write is not kept, as one past a day's cap is not, until a prune
+    ///     frees room (<see cref="ServerSettings.AnalyticsMegabytes" />); a file already larger kept at its size.
+    /// </summary>
+    public long MaxBytes { get; }
+
+    /// <summary>SQLite's error for a write that would grow the file past its pages (<c>SQLITE_FULL</c>).</summary>
+    private const int Full = 13;
 
     /// <summary>How many events everyone together can write in one day (<see cref="DailyEvents" />).</summary>
     public int DailyEventsOfAll { get; }
@@ -50,8 +60,8 @@ public sealed class EventStore
     ///     How many events are kept in one day from everyone together, of those told on purpose (a rating, a verdict) and
     ///     of the page's own each, well above honest use, so that clients posing as new visitors on every request cannot
     ///     fill the disk faster than this, nor the page's telemetry crowd out the ratings: at the caps every day, both halves
-    ///     of the events at about 400 bytes a row with their indexes and both of the songs, some 200 MB a day, about 36 GB
-    ///     over 180 days kept, which honest use stays far below.
+    ///     of the events at about 400 bytes a row with their indexes and both of the songs, some 200 MB a day, which honest
+    ///     use stays far below, and never more in all than the file may take (<see cref="MaxBytes" />).
     /// </summary>
     public const int DailyEvents = 200_000;
 
@@ -64,6 +74,7 @@ public sealed class EventStore
         string directory,
         int retentionDays,
         int dailyEventsPerVisitor,
+        long maxBytes,
         int dailyEvents = DailyEvents)
     {
         Directory.CreateDirectory(directory);
@@ -72,7 +83,7 @@ public sealed class EventStore
         {
             DataSource = Path.Combine(directory, FileName),
             Mode = SqliteOpenMode.ReadWriteCreate
-        }.ToString(), retentionDays, dailyEventsPerVisitor, dailyEvents);
+        }.ToString(), retentionDays, dailyEventsPerVisitor, maxBytes, dailyEvents);
 
         store.Migrate();
         return store;
@@ -92,6 +103,14 @@ public sealed class EventStore
         using var synchronous = connection.CreateCommand();
         synchronous.CommandText = "PRAGMA synchronous = NORMAL";
         synchronous.ExecuteNonQuery();
+
+        // and no larger than it may grow, in its pages, which a write past refuses with SQLITE_FULL; a setting of the
+        // connection too
+        using var pages = connection.CreateCommand();
+        pages.CommandText = "PRAGMA page_size";
+        var pageSize = Convert.ToInt64(pages.ExecuteScalar());
+        pages.CommandText = $"PRAGMA max_page_count = {Math.Max(1, MaxBytes / pageSize)}";
+        pages.ExecuteNonQuery();
 
         return connection;
     }
@@ -253,7 +272,17 @@ public sealed class EventStore
             writing.Parameters.AddWithValue("$identity", (object?)stored.Settings?.Identity ?? DBNull.Value);
             writing.Parameters.AddWithValue("$genre", (object?)stored.Genre ?? DBNull.Value);
 
-            writing.ExecuteNonQuery();
+            // a file grown as large as it may take is a day's cap reached, until a prune frees room
+            try
+            {
+                writing.ExecuteNonQuery();
+            }
+            catch (SqliteException full) when (full.SqliteErrorCode == Full)
+            {
+                _today[deliberate]--;
+                return false;
+            }
+
             return true;
         }
     }
@@ -307,7 +336,15 @@ public sealed class EventStore
             writing.Parameters.AddWithValue("$unconventionality", (object?)song.Unconventionality ?? DBNull.Value);
             writing.Parameters.AddWithValue("$notes", (object?)song.Notes ?? DBNull.Value);
 
-            writing.ExecuteNonQuery();
+            try
+            {
+                writing.ExecuteNonQuery();
+            }
+            catch (SqliteException full) when (full.SqliteErrorCode == Full)
+            {
+                return false;
+            }
+
             _songsToday[refused]++;
             return true;
         }

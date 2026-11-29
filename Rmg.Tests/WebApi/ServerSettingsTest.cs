@@ -43,6 +43,7 @@ public sealed class ServerSettingsTest
         await Assert.That(settings.DefaultSoundFont).IsNull();
         await Assert.That(settings.IsCounting).IsTrue();
         await Assert.That(settings.EventsPerVisitorPerDay).IsEqualTo(ServerSettings.DefaultEventsPerVisitorPerDay);
+        await Assert.That(settings.AnalyticsMegabytes).IsEqualTo(ServerSettings.DefaultAnalyticsMegabytes);
         // the live server makes no song with stages left out
         await Assert.That(settings.IsListening).IsFalse();
     }

@@ -155,7 +155,10 @@ let hasSoundFont = false;
 let source = null;
 // the soundfont the player last took, which one that will not load gives way back to
 let played = null;
-let loading = Promise.resolve();
+// the soundfont chosen last, by its count, which alone becomes the page's, and the download of the one it took over from,
+// let go of when another is chosen
+let soundFontChoice = 0;
+let soundFontDownload = null;
 let hasSong = false;
 let pendingSoundFont = null;
 let pendingSong = null;
@@ -403,7 +406,7 @@ elements.library.addEventListener("change", async () => {
     if (!option?.value) return;
 
     elements.soundFont.value = "";
-    await useSoundFont(option.dataset.name, () => download(option.value, option.dataset.name), "server");
+    await useSoundFont(option.dataset.name, (signal) => download(option.value, option.dataset.name, signal), "server");
 });
 
 elements.keep.addEventListener("change", async () => {
@@ -442,20 +445,31 @@ elements.keep.addEventListener("change", async () => {
     announce(`${saving.name} will load next time.`);
 });
 
-/** Serialised, because two loads at once would race each other inside the sound bank manager. */
+/**
+ *     The soundfont chosen last is the one the page takes: a choice made while another is still on its way lets go of
+ *     the earlier one's download, and an earlier one that arrives all the same is not taken. The player's bank is never
+ *     asked to take two at once, since deliver() hands it one at a time; <paramref name="read" /> is given the signal
+ *     that lets go of it.
+ */
 function useSoundFont(name, read, origin, isStored = false) {
-    // caught here, so one load that throws cannot stop every load after it
-    loading = loading
-        .then(() => loadSoundFont(name, read, origin, isStored))
-        .catch((error) => setSoundFontState(`Could not load ${name}: ${error.message}`, true));
-    return loading;
+    const choice = ++soundFontChoice;
+    soundFontDownload?.abort();
+    const downloading = new AbortController();
+    soundFontDownload = downloading;
+
+    const isChosen = () => choice === soundFontChoice;
+    return loadSoundFont(name, () => read(downloading.signal), origin, isStored, isChosen).catch((error) => {
+        if (isChosen()) setSoundFontState(`Could not load ${name}: ${error.message}`, true);
+    });
 }
 
 /**
  *     <paramref name="read" /> answers with the soundfont as a Blob or an ArrayBuffer. It is held as a
  *     Blob, and the player is handed a copy of its bytes, since loading detaches the buffer it is given.
+ *     <paramref name="isChosen" /> says whether it is still the soundfont chosen last, which alone the page
+ *     takes or says anything of.
  */
-async function loadSoundFont(name, read, origin, isStored = false) {
+async function loadSoundFont(name, read, origin, isStored, isChosen) {
     showSoundFontWork(name, null);
     // how long it takes to arrive, from its own start, whenever it is chosen
     const started = performance.now();
@@ -467,6 +481,8 @@ async function loadSoundFont(name, read, origin, isStored = false) {
         blob = data instanceof Blob ? data : new Blob([data]);
         soundFont = await blob.arrayBuffer();
     } catch (error) {
+        // another chosen since, which is what the page shows now, and this one's failure no failure of it
+        if (!isChosen()) return;
         hideSoundFontWork();
         setStatus(`Could not read ${name}: ${explain(error)}`, true);
 
@@ -485,6 +501,7 @@ async function loadSoundFont(name, read, origin, isStored = false) {
         return;
     }
 
+    if (!isChosen()) return;
     hideSoundFontWork();
 
     // the page's soundfont now, the one the player took before kept to go back to should this one not load
@@ -614,19 +631,24 @@ const DOWNLOAD_ATTEMPTS = 4;
 /**
  *     Fetches a soundfont a piece at a time, keeping what has arrived when the connection gives out and
  *     asking only for the rest. Tens of megabytes takes long enough on a phone to be interrupted by a
- *     lock screen, a lift, or changing masts, and one whole failed attempt is a poor answer to that.
+ *     lock screen, a lift, or changing masts, and one whole failed attempt is a poor answer to that. The rest is
+ *     asked for only of the same file, so a file replaced between two attempts is sent whole rather than spliced onto
+ *     the old one's start. It stops the moment <paramref name="signal" /> lets go of it, another soundfont chosen.
  */
-async function download(file, name) {
+async function download(file, name, signal) {
     const address = new URL(`soundfonts/${encodeURIComponent(file)}`, location.href);
     const pieces = [];
 
     let got = 0;
     let total = 0;
+    // what names the file whose start has arrived, its strong entity tag or else when it was last changed
+    let version = null;
     let failure = null;
 
     for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
         try {
-            const response = await fetch(address, got > 0 ? { headers: { Range: `bytes=${got}-` } } : {});
+            const rest = got > 0 ? { Range: `bytes=${got}-`, ...(version === null ? {} : { "If-Range": version }) } : {};
+            const response = await fetch(address, { signal, headers: rest });
             if (!response.ok) {
                 const refusal = new Error(await describeFailure(response, false));
 
@@ -639,7 +661,9 @@ async function download(file, name) {
             if (got > 0 && response.status !== 206) {
                 pieces.length = 0;
                 got = 0;
+                total = 0;
             }
+            if (got === 0) version = versionOf(response);
 
             // a missing length reads as 0, which would make whatever has arrived look like all of it
             const remaining = Number(response.headers.get("Content-Length"));
@@ -658,17 +682,31 @@ async function download(file, name) {
 
             return new Blob(pieces);
         } catch (error) {
+            if (signal.aborted) throw error;
+            // the connection gave out after the last byte, which asking for the rest of would only be refused
+            if (total > 0 && got === total) return new Blob(pieces);
+
             failure = error;
             if (attempt === DOWNLOAD_ATTEMPTS || error.isFinal) break;
 
             setSoundFontState(`${name}, trying again`);
-            await pause(400 * attempt);
+            await pause(400 * attempt, signal);
         }
     }
 
     // how far it got says which kind of failure this was: nothing at all, or a connection that gave out
     failure.got = got;
     throw failure;
+}
+
+/**
+ *     What a response names its file's version by for an If-Range: its entity tag where that is strong, as a range may
+ *     only be asked of a strong one, or else when it was last changed; none where it names neither.
+ */
+function versionOf(response) {
+    const tag = response.headers.get("ETag");
+    if (tag !== null && !tag.startsWith("W/")) return tag;
+    return response.headers.get("Last-Modified");
 }
 
 /** Waits, and stops waiting the moment the signal, if any, lets go, which it throws as the fetch it stands in for would. */
@@ -887,10 +925,14 @@ function sendsAGenre(genre) {
     return Object.keys(genre.choices).length > 0;
 }
 
-/** The link to the song on the page, which is this address with its seed and its settings, its mix as it is now. */
+/**
+ *     The link to the song on the page, which is this address with its seed and its settings, its mix as it is now; never
+ *     the listening question the page may be asking, which would open its strip rather than the song.
+ */
 function songLink() {
     const address = new URL(location.href);
     address.searchParams.delete("seed");
+    address.searchParams.delete("listen");
     address.searchParams.set("song", songSeed);
     address.searchParams.set("settings", formatSettings(heardSettings()));
     if (songGenreKey === null) address.searchParams.delete("genre");
@@ -902,12 +944,12 @@ function songLink() {
 /**
  *     The settings of the song on the page with the mix as the page has it now, which is heard at once: what a link, the
  *     address, an export and the download name and make. A change of what the song is made of is theirs only once its
- *     remake has come, as one still to come, or failed, is not the song being heard.
+ *     remake has come, as one still to come, or failed, is not the song being heard; so are the drum groups' volumes,
+ *     which the server makes into the song.
  */
 function heardSettings() {
     const heard = structuredClone(songSettings);
     heard.volume = settings.volume;
-    heard.drumGroups = structuredClone(settings.drumGroups);
     for (const part of PARTS) {
         const { instrument, volume, pan } = settings.parts[part];
         heard.parts[part] = { ...heard.parts[part], instrument: { ...instrument }, volume, pan: { ...pan } };
@@ -1046,9 +1088,15 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
 
         // a song made again into another, its settings or its genre named otherwise, listened to as the one it was up to here
         const heard = isRemade && startedListening !== null ? { about: aboutSong(), name: currentSong() } : null;
-        // settings changed on the page while it came that make another song than it, by its name, put back once it is named
-        // and made again; a mix moved, which names no other song, taken as it is
-        const newer = identityOf(settings) !== identityOf(requested) || !isSameGenre(settings.genre, requested.genre) ? settings : null;
+        // settings changed on the page while it came that make another song than it, by its name, or that the server makes
+        // into it, the drum groups' volumes, put back once it is named and made again; a mix moved, which names no other
+        // song and is heard at once, taken as it is
+        const newer =
+            identityOf(settings) !== identityOf(requested) ||
+            !isSameGenre(settings.genre, requested.genre) ||
+            JSON.stringify(settings.drumGroups) !== JSON.stringify(requested.drumGroups)
+                ? settings
+                : null;
         // only once the whole song is here: a body that fails halfway leaves the old song as it was
         const made = applyReport(newer === null ? settings : requested, report);
         ({ settings, channels, levels, others, own } = made);
@@ -1091,7 +1139,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             announce("The song is made again with the new settings.");
         } else {
             announce(`Generated song ${songSeed}.`);
-            track("song_generated", aboutSong({ ms: since() }));
+            track("song_generated", aboutSong());
         }
 
         if (newer !== null) {
@@ -1303,11 +1351,16 @@ function historyEntries() {
     return [...elements.history.children].map((item) => item.dataset.entry);
 }
 
-/** The list is this browser's to be rid of, being the one thing here that says what anybody listened to. */
+/**
+ *     The list is this browser's to be rid of, as what says what anybody listened to, and with it the copies of the genres
+ *     its songs were made in. A song's rating stays, given rather than kept of what was heard, so that a song rated is
+ *     still so when it comes again.
+ */
 elements.clearHistory.addEventListener("click", () => {
     elements.history.replaceChildren();
     elements.clearHistory.disabled = true;
     keepHistory([]);
+    keepGenreCopies({});
     updateWalkButtons();
 });
 
@@ -1438,8 +1491,9 @@ async function genreOf(key) {
     // a preset's id the preset as it is now, never an older copy of it
     const preset = presetById(key);
     if (preset !== null) return asGenre(preset);
-    const copy = recallGenreCopies()[key];
-    if (copy !== undefined) return copy;
+    // a copy kept by the key itself, never a member every object has, which a link's key may name
+    const copies = recallGenreCopies();
+    if (Object.hasOwn(copies, key)) return copies[key];
     try {
         const response = await fetch(new URL(`api/genres/${encodeURIComponent(key)}`, location.href));
         if (!response.ok) return null;
@@ -1628,7 +1682,7 @@ async function exportMp3() {
 
         offerExport(mp3, name);
         announce(`Exported ${name}, ${formatSize(mp3.size)}.`);
-        track("export_mp3", aboutSong({ ms: since(), detail: `${elements.bitrate.value} kbps` }));
+        track("export_mp3", aboutSong({ detail: `${elements.bitrate.value} kbps` }));
     } catch (error) {
         setStatus(`Could not export ${name}: ${error.message}`, true);
     } finally {
@@ -3085,7 +3139,7 @@ async function start() {
     }
 
     selectInLibrary(offered.dataset.name);
-    await useSoundFont(offered.dataset.name, () => download(offered.value, offered.dataset.name), "server");
+    await useSoundFont(offered.dataset.name, (signal) => download(offered.value, offered.dataset.name, signal), "server");
 }
 
 /** The choices a genre may weigh, from the server, which only it knows; none where it cannot say. */

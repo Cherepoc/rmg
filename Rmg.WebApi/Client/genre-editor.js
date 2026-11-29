@@ -81,10 +81,19 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
     header.append(name, button("×", "Close the editor", () => {
         if (mayLeave()) dialog.close();
     }, "genre-close"));
-    // Escape as the × is, the window over the editor's own Escape left to it
+    // Escape as the × is, taken on its key, before it asks the browser to close the editor, whose cancel the browser may
+    // not let be refused twice running; the window over the editor's own Escape left to it, which takes it first; the
+    // cancel kept for a close asked for otherwise
+    dialog.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        if (mayLeave()) dialog.close();
+    });
     dialog.addEventListener("cancel", (event) => {
         if (event.target === dialog && !mayLeave()) event.preventDefault();
     });
+    // the editor closed, however, asks for no previews it would no longer show
+    dialog.addEventListener("close", () => clearTimeout(waiting));
 
     /** Whether the editor may close: nothing changed since the draft was opened, played or saved, or its loss confirmed. */
     function mayLeave() {

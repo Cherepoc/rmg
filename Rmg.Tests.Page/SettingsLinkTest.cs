@@ -79,6 +79,21 @@ public sealed class SettingsLinkTest(Site site)
     }
 
     [Test]
+    [Arguments("")]
+    [Arguments("x")]
+    public async Task ALinkWhoseSettingsAreCutOff_PlaysItsOwnSeed_ItsSettingsAloneDropped(string settings)
+    {
+        // a seed as the 62 digits write it now, which the 64 of then would read as another
+        await using var page = await SongPage.Open(site, $"?song=abc&settings={settings}");
+        await page.FirstSong();
+        await page.Settled();
+
+        await Assert.That(page.Requests[0].Body.GetProperty("seed").GetString()).IsEqualTo("abc");
+        await Assert.That(await page.Status()).Contains("could not be read");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
     public async Task AModeChosen_AndASwingSet_AreAskedFor_AndKeptInTheLink()
     {
         await using var page = await SongPage.Open(site, "?song=1");

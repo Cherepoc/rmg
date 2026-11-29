@@ -13,13 +13,13 @@ public sealed class ListenedTest(Site site)
     /// <summary>The page with the events it tells caught, before its first song.</summary>
     private static async Task<(SongPage Page, ConcurrentQueue<JsonElement> Told)> Listening(Site site)
     {
-        var page = await SongPage.Open(site);
         var told = new ConcurrentQueue<JsonElement>();
-        await page.Page.RouteAsync("**/api/tally", async route =>
+        // routed before the page opens, which may tell of its first song the moment it comes
+        var page = await SongPage.Open(site, prepare: context => context.RouteAsync("**/api/tally", async route =>
         {
             told.Enqueue(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
             await route.ContinueAsync();
-        });
+        }));
         await page.FirstSong();
         await page.Playable();
         return (page, told);

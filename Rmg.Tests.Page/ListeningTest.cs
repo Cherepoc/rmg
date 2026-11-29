@@ -12,6 +12,25 @@ namespace Rmg.Tests.Page;
 [ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
 public sealed class ListeningTest(Site site)
 {
+    /// <summary>Presses a side's Play, A or B, and answers with the request its song is asked for by once it is sent.</summary>
+    private static async Task<JsonElement> Play(SongPage page, ILocator strip, string letter, string? what = null)
+    {
+        var count = page.Requests.Count;
+        await strip.GetByRole(AriaRole.Button, new() { Name = $"Play {letter}" }).ClickAsync();
+        await page.Until(() => page.Requests.Count > count, what ?? $"{letter} asked for");
+        return page.Requests[^1].Body;
+    }
+
+    /// <summary>Where the strip says to listen, in seconds.</summary>
+    private static async Task<int> ListenAt(ILocator strip) =>
+        Seconds((await strip.Locator(".listening-where").TextContentAsync())!.Split("listen at ")[1].Split(",")[0]);
+
+    /// <summary>How far the song on the page has played, as the page shows it, in seconds.</summary>
+    private static async Task<int> Elapsed(SongPage page) => Seconds((await page.Page.Locator("#elapsed").TextContentAsync())!);
+
+    /// <summary>A time as the page writes it, m:ss, or h:mm:ss for a song an hour long, in seconds.</summary>
+    private static int Seconds(string text) => text.Split(':').Select(int.Parse).Aggregate(0, (seconds, x) => seconds * 60 + x);
+
     /// <summary>A question's songs leave the page's own settings, genre and list as they were for the next ordinary visit.</summary>
     [Test]
     public async Task AQuestionsSongs_LeaveThePagesSettingsAndList_AsTheyWere()
@@ -26,9 +45,7 @@ public sealed class ListeningTest(Site site)
         await page.Page.GotoAsync("/?listen=quieter-form");
         var strip = page.Page.Locator("section.listening");
         await page.Until(() => strip.IsVisibleAsync(), "the question asked");
-        var count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "A asked for");
+        await Play(page, strip, "A");
         await page.Settled();
 
         var visit = page.Requests.Count;
@@ -50,16 +67,10 @@ public sealed class ListeningTest(Site site)
         await using var page = await SongPage.Open(site, "?listen=rock-louder");
         var strip = page.Page.Locator("section.listening");
         await page.Until(() => strip.IsVisibleAsync(), "the question asked");
-        var count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "A asked for");
-        await Assert.That(page.Requests[^1].Body.GetProperty("genre").GetProperty("louderForms").GetProperty("quieter").GetInt32()).IsEqualTo(100);
+        await Assert.That((await Play(page, strip, "A")).GetProperty("genre").GetProperty("louderForms").GetProperty("quieter").GetInt32()).IsEqualTo(100);
         await page.Settled();
 
-        count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play B" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "B asked for");
-        var without = page.Requests[^1].Body.GetProperty("genre");
+        var without = (await Play(page, strip, "B")).GetProperty("genre");
         // the genre's own, Rock's quieter form at its three ends
         await Assert.That(without.GetProperty("louderForms").GetProperty("quieter").ValueKind).IsEqualTo(JsonValueKind.Array);
         await page.Settled();
@@ -83,26 +94,18 @@ public sealed class ListeningTest(Site site)
         await page.SetSetting("tempo", 40);
 
         // the first song's A with the quieter form, its B without it, both in Black metal
-        var count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "A asked for");
-        var with = page.Requests[^1].Body;
+        var with = await Play(page, strip, "A");
         await Assert.That(with.TryGetProperty("skip", out _)).IsFalse();
         await Assert.That(with.TryGetProperty("tempo", out var tempo) && tempo.ValueKind != JsonValueKind.Null).IsFalse();
         await Assert.That(with.GetProperty("genreName").GetString()).IsEqualTo("Black metal");
         await page.Settled();
         // the song started just before where to listen rather than at its start
-        var listenAt = (await strip.Locator(".listening-where").TextContentAsync())!.Split("listen at ")[1].Split(",")[0].Split(":").Select(int.Parse).ToArray();
-        var seconds = listenAt[0] * 60 + listenAt[1];
-        await page.Until(async () => (await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var shown
-                                     && shown[0] * 60 + shown[1] >= Math.Max(0, seconds - 3), "the song started where to listen");
+        var seconds = await ListenAt(strip);
+        await page.Until(async () => await Elapsed(page) >= Math.Max(0, seconds - 3), "the song started where to listen");
         // and not past it, as it would be had it started anywhere else
-        await Assert.That((await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var at ? at[0] * 60 + at[1] : 0).IsLessThanOrEqualTo(seconds + 2);
+        await Assert.That(await Elapsed(page)).IsLessThanOrEqualTo(seconds + 2);
 
-        count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play B" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "B asked for");
-        var without = page.Requests[^1].Body;
+        var without = await Play(page, strip, "B");
         await Assert.That(without.GetProperty("genre").GetProperty("louderForms").GetProperty("quieter").GetInt32()).IsEqualTo(0);
         await Assert.That(without.GetProperty("seed").GetString()).IsEqualTo(with.GetProperty("seed").GetString());
         await page.Settled();
@@ -119,10 +122,7 @@ public sealed class ListeningTest(Site site)
         await next.ClickAsync();
         await Assert.That(await strip.Locator(".listening-where").TextContentAsync()).StartsWith("Song 2 of 6 · listen at ");
         await Assert.That(await better.GetAttributeAsync("aria-pressed")).IsEqualTo("false");
-        count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "the next A asked for");
-        await Assert.That(page.Requests[^1].Body.GetProperty("genre").GetProperty("louderForms").GetProperty("quieter").GetInt32()).IsEqualTo(0);
+        await Assert.That((await Play(page, strip, "A", "the next A asked for")).GetProperty("genre").GetProperty("louderForms").GetProperty("quieter").GetInt32()).IsEqualTo(0);
 
         using var client = new HttpClient { BaseAddress = site.Address };
         client.DefaultRequestHeaders.Authorization = new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"admin:{Site.Token}")));
@@ -147,9 +147,7 @@ public sealed class ListeningTest(Site site)
         var back = strip.GetByRole(AriaRole.Button, new() { Name = "Back" });
         await Assert.That(await back.IsDisabledAsync()).IsTrue();
         // a song heard, whose version the verdicts are kept by
-        var count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "A asked for");
+        await Play(page, strip, "A");
         await page.Settled();
 
         var (same, unsure, next) = (strip.GetByRole(AriaRole.Button, new() { Name = "The same" }), strip.GetByRole(AriaRole.Button, new() { Name = "Can't tell" }),
@@ -186,12 +184,9 @@ public sealed class ListeningTest(Site site)
         await using var page = await SongPage.Open(site, "?listen=rock-quieter");
         var strip = page.Page.Locator("section.listening");
         await page.Until(() => strip.IsVisibleAsync(), "the question asked");
-        // the first song's B the one without
-        var count = page.Requests.Count;
-        await strip.GetByRole(AriaRole.Button, new() { Name = "Play B" }).ClickAsync();
-        await page.Until(() => page.Requests.Count > count, "B asked for");
-        // its patch laid over the genre's choice, the choice's other options as the genre has them
-        var forms = page.Requests[^1].Body.GetProperty("genre").GetProperty("louderForms");
+        // the first song's B the one without, its patch laid over the genre's choice, the choice's other options as the genre
+        // has them
+        var forms = (await Play(page, strip, "B")).GetProperty("genre").GetProperty("louderForms");
         await Assert.That(forms.GetProperty("quieter").GetInt32()).IsEqualTo(0);
         var rock = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "genres.json")))!
             .AsArray().Single(x => x!["id"]!.GetValue<string>() == "rock")!;
@@ -208,8 +203,7 @@ public sealed class ListeningTest(Site site)
         await using var page = await SongPage.Open(site, "?listen=rock-quieter");
         var strip = page.Page.Locator("section.listening");
         await page.Until(() => strip.IsVisibleAsync(), "the question asked");
-        var listenAt = (await strip.Locator(".listening-where").TextContentAsync())!.Split("listen at ")[1].Split(",")[0].Split(":").Select(int.Parse).ToArray();
-        var seconds = listenAt[0] * 60 + listenAt[1];
+        var seconds = await ListenAt(strip);
 
         page.Slow = TimeSpan.FromMilliseconds(1500);
         await strip.GetByRole(AriaRole.Button, new() { Name = "Play A" }).ClickAsync();
@@ -219,9 +213,9 @@ public sealed class ListeningTest(Site site)
         await page.Settled();
         await Assert.That(page.Requests.Select(x => x.Ended)).IsEquivalentTo(["aborted", "200"], CollectionOrdering.Matching);
 
-        // B started just before where to listen rather than at its start
-        await page.Until(async () => (await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var shown
-                                     && shown[0] * 60 + shown[1] >= Math.Max(0, seconds - 3), "B started where to listen");
+        // B started just before where to listen rather than at its start, and not past it
+        await page.Until(async () => await Elapsed(page) >= Math.Max(0, seconds - 3), "B started where to listen");
+        await Assert.That(await Elapsed(page)).IsLessThanOrEqualTo(seconds + 2);
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -235,26 +229,24 @@ public sealed class ListeningTest(Site site)
         var mute = page.Page.Locator("#mixer button.listen[aria-label='Mute the bass']");
         var solo = page.Page.Locator("#mixer button.listen[aria-label='Solo the melody']");
 
-        async Task Play(string letter)
+        async Task Heard(string letter)
         {
-            var count = page.Requests.Count;
-            await strip.GetByRole(AriaRole.Button, new() { Name = $"Play {letter}" }).ClickAsync();
-            await page.Until(() => page.Requests.Count > count, $"{letter} asked for");
+            await Play(page, strip, letter);
             await page.Settled();
             await page.Until(() => page.IsGenerateEnabled(), $"{letter} arrived");
         }
 
-        await Play("A");
+        await Heard("A");
         await page.Page.EvaluateAsync("() => { document.querySelector(\"#mixer button.listen[aria-label='Mute the bass']\").click(); document.querySelector(\"#mixer button.listen[aria-label='Solo the melody']\").click(); }");
         await Assert.That(await mute.GetAttributeAsync("aria-pressed")).IsEqualTo("true");
 
-        await Play("B");
+        await Heard("B");
         await Assert.That(await mute.GetAttributeAsync("aria-pressed")).IsEqualTo("true");
         await Assert.That(await solo.GetAttributeAsync("aria-pressed")).IsEqualTo("true");
 
         await strip.GetByRole(AriaRole.Button, new() { Name = "The same" }).ClickAsync();
         await strip.GetByRole(AriaRole.Button, new() { Name = "Next" }).ClickAsync();
-        await Play("A");
+        await Heard("A");
         await Assert.That(await mute.GetAttributeAsync("aria-pressed")).IsEqualTo("true");
         await Assert.That(await solo.GetAttributeAsync("aria-pressed")).IsEqualTo("true");
         await Assert.That(page.Errors).IsEmpty();
@@ -276,10 +268,7 @@ public sealed class ListeningTest(Site site)
         await page.Until(() => strip.IsVisibleAsync(), "the question asked");
         foreach (var (letter, skips) in new[] { ("A", false), ("B", true) })
         {
-            var count = page.Requests.Count;
-            await strip.GetByRole(AriaRole.Button, new() { Name = $"Play {letter}" }).ClickAsync();
-            await page.Until(() => page.Requests.Count > count, $"{letter} asked for");
-            var body = page.Requests[^1].Body;
+            var body = await Play(page, strip, letter);
             await Assert.That(body.GetProperty("genreName").GetString()).IsEqualTo("Funk");
             await Assert.That(body.TryGetProperty("skip", out var skip) ? skip.EnumerateArray().Select(x => x.GetString()).ToArray() : [])
                 .IsEquivalentTo(skips ? ["Ghosts"] : Array.Empty<string?>(), CollectionOrdering.Matching);
@@ -310,10 +299,7 @@ public sealed class ListeningTest(Site site)
         // the first song's A the one with, its B the one without
         foreach (var (letter, darkness) in new[] { ("A", 0), ("B", 61) })
         {
-            var count = page.Requests.Count;
-            await strip.GetByRole(AriaRole.Button, new() { Name = $"Play {letter}" }).ClickAsync();
-            await page.Until(() => page.Requests.Count > count, $"{letter} asked for");
-            var body = page.Requests[^1].Body;
+            var body = await Play(page, strip, letter);
             await Assert.That(body.GetProperty("darkness").GetInt32()).IsEqualTo(darkness);
             await Assert.That(body.TryGetProperty("intensity", out var intensity) && intensity.ValueKind != JsonValueKind.Null).IsFalse();
             await page.Settled();

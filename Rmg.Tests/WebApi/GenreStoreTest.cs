@@ -52,7 +52,8 @@ public sealed class GenreStoreTest
             await Assert.That(store.Keep(Genre(2), null)).IsNotNull();
             await Assert.That(store.Keep(Genre(3), null)).IsNull();
 
-            var networks = GenreStore.Create(directory.FullName + "-networks", networkNew: 2);
+            // each store in a folder of the one the test lets go of, whatever fails
+            var networks = GenreStore.Create(Path.Combine(directory.FullName, "networks"), networkNew: 2);
             var (one, other) = (System.Net.IPAddress.Parse("203.0.113.1"), System.Net.IPAddress.Parse("198.51.100.1"));
             await Assert.That(networks.Keep(Genre(1), one)).IsNotNull();
             await Assert.That(networks.Keep(Genre(2), one)).IsNotNull();
@@ -64,15 +65,38 @@ public sealed class GenreStoreTest
             await Assert.That(networks.Keep(Genre(4), System.Net.IPAddress.Parse("2001:db8:1:1::1"))).IsNotNull();
             await Assert.That(networks.Keep(Genre(5), System.Net.IPAddress.Parse("2001:db8:1:2::1"))).IsNotNull();
             await Assert.That(networks.Keep(Genre(6), System.Net.IPAddress.Parse("2001:db8:1:3::1"))).IsNull();
-            Directory.Delete(directory.FullName + "-networks", true);
 
             // nor more bytes than its share
-            var budgets = GenreStore.Create(directory.FullName + "-bytes", networkBytes: 2 * bytes + 1);
+            var budgets = GenreStore.Create(Path.Combine(directory.FullName, "bytes"), networkBytes: 2 * bytes + 1);
             await Assert.That(budgets.Keep(Genre(1), one)).IsNotNull();
             await Assert.That(budgets.Keep(Genre(2), one)).IsNotNull();
             await Assert.That(budgets.Keep(Genre(3), one)).IsNull();
             await Assert.That(budgets.Keep(Genre(3), other)).IsNotNull();
-            Directory.Delete(directory.FullName + "-bytes", true);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
+    ///     One new genre asked for many times at once, as two tabs or a page trying again ask for it, is charged to its
+    ///     network once, as it is to the day, the network's share left for the genres after it.
+    /// </summary>
+    [Test]
+    public async Task AGenreAskedForAtOnce_IsChargedToItsNetworkOnce()
+    {
+        var directory = Directory.CreateTempSubdirectory("rmg-genres");
+        try
+        {
+            var store = GenreStore.Create(directory.FullName, networkNew: 2);
+            string Genre(int i) => GenreStore.Canonical($"Genre {i}", Choices("""{ "meter": { "4/4": 80 } }"""));
+            var address = System.Net.IPAddress.Parse("203.0.113.1");
+            var keys = await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => Task.Run(() => store.Keep(Genre(1), address))));
+
+            await Assert.That(keys.Distinct()).IsEquivalentTo([GenreStore.KeyOf(Genre(1))]);
+            await Assert.That(store.Keep(Genre(2), address)).IsNotNull();
+            await Assert.That(store.Keep(Genre(3), address)).IsNull();
         }
         finally
         {

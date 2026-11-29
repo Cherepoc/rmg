@@ -181,25 +181,27 @@ public sealed class GenreEditorTest(Site site)
         await Assert.That(await dialog.IsVisibleAsync()).IsFalse();
         await Assert.That(asked).IsEqualTo(0);
 
-        // a change: the × and Escape ask, and declined, the editor stays open as it was
+        // a change: the × and Escape ask, and declined, the editor stays open as it was, Escape again at once too, whose
+        // close no browser's may override
         await page.NewGenre();
         await Override(await Section(dialog, "Time and feel"), "meter").CheckAsync();
         await close.ClickAsync();
         await page.Page.Keyboard.PressAsync("Escape");
-        await Assert.That(asked).IsEqualTo(2);
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(asked).IsEqualTo(3);
         await Assert.That(await dialog.IsVisibleAsync()).IsTrue();
         await Assert.That(await Override(dialog, "meter").IsCheckedAsync()).IsTrue();
 
         // played, it is kept and closing asks nothing; changed again and the loss confirmed, it closes
         await Played(page, dialog);
         await close.ClickAsync();
-        await Assert.That(asked).IsEqualTo(2);
+        await Assert.That(asked).IsEqualTo(3);
         await Assert.That(await dialog.IsVisibleAsync()).IsFalse();
         await page.FromManager("This song's", "Unnamed", "Edit");
         await Override(await Section(dialog, "Time and feel"), "meter").UncheckAsync();
         accept = true;
         await close.ClickAsync();
-        await Assert.That(asked).IsEqualTo(3);
+        await Assert.That(asked).IsEqualTo(4);
         await Assert.That(await dialog.IsVisibleAsync()).IsFalse();
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -819,10 +821,15 @@ public sealed class GenreEditorTest(Site site)
         // a list of genres keeps none where one of them has a problem
         await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "list.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""[{ "name": "Fine", "choices": {} }, { "name": "Empty", "choices": { "meter": { "4/4": 0 } } }]""") });
         await page.Until(async () => await dialog.Locator("footer .warning").TextContentAsync() == "Empty: Meter keeps none of its options.", "the list's problem said");
-        // and a list kept after it said alone, the refusal let go of, and a refusal after it said alone too
+        var yours = page.Page.Locator("select[aria-label='Genre'] optgroup[label='Yours'] option");
+        await Assert.That(await yours.CountAsync()).IsEqualTo(0);
+        // and a list kept after it said alone, the refusal let go of, every genre of it kept, and a refusal after it said
+        // alone too
         await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "list.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""[{ "name": "Fine A", "choices": {} }, { "name": "Fine B", "choices": {} }]""") });
         await page.Until(async () => await dialog.Locator(".genre-told").IsVisibleAsync(), "the list kept");
         await Assert.That(await dialog.Locator("footer .warning").IsVisibleAsync()).IsFalse();
+        await page.Until(async () => await yours.CountAsync() == 2, "the list's genres listed");
+        await Assert.That(await yours.AllTextContentsAsync()).IsEquivalentTo(["Fine A", "Fine B"], CollectionOrdering.Matching);
         await dialog.Locator("input[type=file]").SetInputFilesAsync(new FilePayload { Name = "list.json", MimeType = "application/json", Buffer = System.Text.Encoding.UTF8.GetBytes("""[{ "name": "Empty", "choices": { "meter": { "4/4": 0 } } }]""") });
         await page.Until(async () => await dialog.Locator("footer .warning").IsVisibleAsync(), "the refusal said");
         await Assert.That(await dialog.Locator(".genre-told").IsVisibleAsync()).IsFalse();
@@ -1296,17 +1303,85 @@ public sealed class GenreEditorTest(Site site)
             // the window's own chart, not the editor's tiles' (api/genres/previews), which Done asks again
             if (request.Url.EndsWith("api/genres/preview")) Interlocked.Increment(ref previews);
         };
-        // a handle stepped and Done pressed in one go, well within the wait before its chart is asked for
-        await tune.EvaluateAsync("""
+        // a handle stepped and Done pressed in one go, well within the wait before its chart is asked for, the step taken,
+        // which would otherwise ask for no chart to let go of
+        var values = await tune.EvaluateAsync<int[]>("""
             tune => {
+                const value = () => Number(tune.querySelector(".tune-handle[data-end='1']").getAttribute("aria-valuenow"));
+                const before = value();
                 tune.querySelector(".tune-handle[data-end='1']").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+                const after = value();
                 [...tune.querySelectorAll("footer button")].find((x) => x.textContent === "Done").click();
+                return [before, after];
             }
             """);
+        await Assert.That(values[1]).IsEqualTo(values[0] - 1);
         await Assert.That(await tune.IsVisibleAsync()).IsFalse();
         await page.Page.WaitForTimeoutAsync(500);
         await Assert.That(previews).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>A change's previews, asked for a moment after it, are not asked once the editor is closed, which would not show them.</summary>
+    [Test]
+    public async Task AChangeClosedAtOnce_AsksTheEditorForNoPreviewsAfterItCloses()
+    {
+        await using var page = await SongPage.Open(site, "?song=1");
+        var dialog = await OpenEditor(page);
+        var time = await Section(dialog, "Time and feel");
+        await page.Page.WaitForTimeoutAsync(500);
+
+        var previews = 0;
+        page.Page.Request += (_, request) =>
+        {
+            if (request.Url.EndsWith("api/genres/previews")) Interlocked.Increment(ref previews);
+        };
+        // a change left open asks for them, so that one closed at once asking none is the close's doing
+        await Override(time, "meter").CheckAsync();
+        await page.Until(() => Task.FromResult(Volatile.Read(ref previews) >= 1), "the change's previews asked for");
+        await page.Page.WaitForTimeoutAsync(500);
+        var asked = Volatile.Read(ref previews);
+
+        // a change and the editor closed in one go, well within the wait before its previews are asked for
+        await dialog.EvaluateAsync("""
+            dialog => {
+                const tile = [...dialog.querySelectorAll(".genre-tile[data-choice='meter']")].find((x) => x.checkVisibility());
+                tile.querySelector(".genre-override input").click();
+                dialog.close();
+            }
+            """);
+        await Assert.That(await dialog.IsVisibleAsync()).IsFalse();
+        await page.Page.WaitForTimeoutAsync(500);
+        await Assert.That(Volatile.Read(ref previews)).IsEqualTo(asked);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     A pool's chances, while the server will not draw the amounts as they are, stay those it drew last, of the options
+    ///     then, rather than the shares of options that are gone, and the window says so.
+    /// </summary>
+    [Test]
+    public async Task APreviewRefused_LeavesThePoolsChancesAsTheyWere_AndSaysSo()
+    {
+        await using var page = await SongPage.Open(site, "?song=1");
+        var dialog = await OpenEditor(page);
+        var time = await Section(dialog, "Time and feel");
+        var tune = await Change(time, "meter");
+        await page.Until(async () => await tune.Locator(".tune-lists li").CountAsync() > 0, "the chances said");
+        var kept = await Kept(tune);
+        await Assert.That(kept.Length).IsGreaterThanOrEqualTo(2);
+        var (said, listed) = (await tune.Locator(".tune-shares").GetAttributeAsync("aria-label"), await tune.Locator(".tune-lists").TextContentAsync());
+        await Assert.That(await tune.Locator(".tune-refused").IsVisibleAsync()).IsFalse();
+
+        // every chart asked for from now refused, and an option left out
+        await page.Page.RouteAsync("**/api/genres/preview", route => route.FulfillAsync(new RouteFulfillOptions { Status = 400, ContentType = "application/json", Body = "{}" }));
+        await tune.Locator($".tune-row[data-option='{kept[^1]}'] .tune-remove").ClickAsync();
+        await page.Until(() => tune.Locator(".tune-refused").IsVisibleAsync(), "the refusal said");
+
+        await Assert.That(await tune.Locator(".tune-shares").GetAttributeAsync("aria-label")).IsEqualTo(said);
+        await Assert.That(await tune.Locator(".tune-lists").TextContentAsync()).IsEqualTo(listed);
+        // none but the refusals the browser names itself
+        await Assert.That(page.Errors.Where(x => !x.Contains("status of 400") || !x.Contains("api/genres/preview"))).IsEmpty();
     }
 
     [Test]
@@ -1341,7 +1416,9 @@ public sealed class GenreEditorTest(Site site)
     [Explicit]
     public async Task Screenshots()
     {
-        var directory = Environment.GetEnvironmentVariable("RMG_SCREENSHOTS") ?? Path.GetTempPath();
+        // none written where no folder is named, as GenreManagerTest writes none
+        var directory = Environment.GetEnvironmentVariable("RMG_SCREENSHOTS");
+        if (directory is null) return;
         await using var page = await SongPage.Open(site, "?song=1");
         await page.FirstSong();
         await page.Page.SetViewportSizeAsync(1280, 1000);

@@ -677,7 +677,7 @@ input[type="range"] {
 
 .setting {
     display: grid;
-    /* the given checkbox's column as wide as the checkbox, where a row has none too, such as the genre's */
+    /* the given checkbox's column as wide as the checkbox */
     grid-template-columns: 14px minmax(9em, 14em) minmax(0, 1fr);
     align-items: center;
     gap: 10px;
@@ -716,7 +716,6 @@ input[type="range"] {
 /* a choice of the song's settings, as the mixer's are, and dimmed where it shows what the song drew, as a slider is; no
    taller than a slider's row, so that every row is as high */
 .setting select {
-    justify-self: start;
     height: 21px;
     padding: 0 6px;
     font-size: 13px;
@@ -1344,8 +1343,7 @@ html:has(dialog:modal) {
     font-size: 13px;
 }
 
-/* what a part not given shows the song drew, dimmed as the composition's sliders are */
-.mixer select:disabled,
+/* what a part not given shows the song drew, dimmed as the composition's sliders are, and its list as every list is */
 .mixer input:disabled {
     opacity: 0.5;
     cursor: default;
@@ -2084,6 +2082,11 @@ canvas.pulse {
     color: var(--muted);
 }
 
+.tune-refused {
+    margin: 0;
+    color: var(--danger);
+}
+
 /* the heading over the chart, at its left edge */
 .tune-main > h3 {
     margin-left: 44px;
@@ -2130,7 +2133,7 @@ canvas.pulse {
 .tune-legend {
     grid-column: 3;
     /* beside every row the window has, as many as genre-tune.js says */
-    grid-row: 1 / span var(--tune-legend-rows, 1);
+    grid-row: 1 / span var(--tune-legend-rows);
     display: flex;
     flex-direction: column;
     justify-content: center;

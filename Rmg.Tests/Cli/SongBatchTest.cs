@@ -101,7 +101,10 @@ public sealed class SongBatchTest
         }
     }
 
-    /// <summary>A run in a preset names its songs by the preset too, so that it never writes over the seed's own songs.</summary>
+    /// <summary>
+    ///     A run in a preset names its songs by the preset too, so that it never writes over the seed's own songs, and labels
+    ///     them so, as the seed alone names another song.
+    /// </summary>
     [Test]
     public async Task Run_InAPreset_NamesItsSongsByThePreset()
     {
@@ -111,8 +114,11 @@ public sealed class SongBatchTest
             var exitCode = SongBatch.Run(new CliOptions(directory, 1, 99, "metal"), SongGenerator.GenerateSong, new StringWriter(), new StringWriter());
 
             await Assert.That(exitCode).IsEqualTo(SongBatch.Success);
+            var seed = SongBatch.GenerateSongSeeds(99, 1)[0];
             await Assert.That(Directory.GetFiles(directory).Select(Path.GetFileName))
-                .IsEquivalentTo([$"song-{Rmg.Core.Base62.FromSeed(SongBatch.GenerateSongSeeds(99, 1)[0])}-metal.mid"], CollectionOrdering.Any);
+                .IsEquivalentTo([$"song-{Rmg.Core.Base62.FromSeed(seed)}-metal.mid"], CollectionOrdering.Any);
+            await Assert.That(System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(Directory.GetFiles(directory).Single())))
+                .Contains($"{Rmg.Core.Versions.SongsVersion.Label(seed)}, genre metal");
         }
         finally
         {

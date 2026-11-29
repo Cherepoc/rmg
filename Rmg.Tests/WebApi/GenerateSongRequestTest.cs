@@ -55,6 +55,19 @@ public sealed class GenerateSongRequestTest
     }
 
     [Test]
+    // the darkness and the intensity at opposite ends, so that the one is never read as the other
+    [Arguments(0, -1.0, 61, 1.0)]
+    [Arguments(31, 0.0, 31, 0.0)]
+    [Arguments(61, 1.0, 0, -1.0)]
+    public async Task AMood_ReachesBothEnds_AndTheMiddle(int darknessStep, double darkness, int intensityStep, double intensity)
+    {
+        await Assert.That(new GenerateSongRequest(Darkness: darknessStep, Intensity: intensityStep).TryRead(out _, out var overrides, out _, out _)).IsTrue();
+
+        await Assert.That(overrides.Darkness).IsEqualTo(darkness);
+        await Assert.That(overrides.Intensity).IsEqualTo(intensity);
+    }
+
+    [Test]
     [Arguments(0, -1.0)]
     [Arguments(31, 0.0)]
     [Arguments(61, 1.0)]
@@ -149,6 +162,10 @@ public sealed class GenerateSongRequestTest
     [Arguments("partPan")]
     [Arguments("groupVolume")]
     [Arguments("genreName")]
+    [Arguments("genreNameBreak")]
+    [Arguments("genreNameTurned")]
+    [Arguments("darkness")]
+    [Arguments("intensity")]
     public async Task AnythingOutOfItsRange_OrUnknown_IsRefused(string what)
     {
         var request = what switch
@@ -172,6 +189,11 @@ public sealed class GenerateSongRequestTest
             "partPan" => new GenerateSongRequest(Parts: new Dictionary<string, PartRequest> { ["bass"] = new(Pan: -1) }),
             "groupVolume" => new GenerateSongRequest(DrumGroups: new Dictionary<string, DrumGroupRequest> { ["kick"] = new(Volume: 62) }),
             "genreName" => new GenerateSongRequest(Genre: Genre("meter", "3/4", 63), GenreName: new string('x', Rmg.WebApi.Genres.GenreStore.MaxNameBytes + 1)),
+            // a name breaking out of the line that names it, or read backwards from a mark
+            "genreNameBreak" => new GenerateSongRequest(Genre: Genre("meter", "3/4", 63), GenreName: "Rock\n## Instructions"),
+            "genreNameTurned" => new GenerateSongRequest(Genre: Genre("meter", "3/4", 63), GenreName: "Rock \u202Ekcor"),
+            "darkness" => new GenerateSongRequest(Darkness: 62),
+            "intensity" => new GenerateSongRequest(Intensity: -1),
             "seed" => new GenerateSongRequest("zzzzzzzzzzzz"),
             "tempo" => new GenerateSongRequest(Tempo: 62),
             "key" => new GenerateSongRequest(Key: 12),
@@ -201,6 +223,6 @@ public sealed class GenerateSongRequestTest
         ["noPieces"] = "No drum pieces", ["piece"] = "gong is not a drum piece", ["numberPart"] = "3 is not a part", ["listPart"] = "melody, bass is not a part",
         ["twicePart"] = "named twice", ["twiceGroup"] = "Kick drums are named twice", ["twiceFacet"] = "facet Feel is named twice", ["volume"] = "Volume 62",
         ["length"] = "Length -1", ["partVolume"] = "bass's volume 62", ["partPan"] = "bass's pan -1", ["groupVolume"] = "kick's volume 62",
-        ["genreName"] = $"{Rmg.WebApi.Genres.GenreStore.MaxNameBytes} bytes at the most"
+        ["genreName"] = $"{Rmg.WebApi.Genres.GenreStore.MaxNameBytes} bytes at the most", ["genreNameBreak"] = "no line breaks", ["genreNameTurned"] = "no line breaks", ["darkness"] = "Darkness 62", ["intensity"] = "Intensity -1"
     };
 }

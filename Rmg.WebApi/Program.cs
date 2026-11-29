@@ -73,7 +73,7 @@ builder.Services.AddSingleton(Rmg.WebApi.Genres.GenreStore.Create(settings!.Stat
 // kept beside the app rather than in it, so a deploy replaces the app and leaves the figures alone, and with them what
 // the server measured of every song asked of it
 var events = settings!.IsCounting
-    ? EventStore.Create(settings.StateDirectory, settings.RetentionDays, settings.EventsPerVisitorPerDay)
+    ? EventStore.Create(settings.StateDirectory, settings.RetentionDays, settings.EventsPerVisitorPerDay, settings.AnalyticsMegabytes * 1024L * 1024)
     : null;
 builder.Services.AddSingleton(provider => events is null
     ? SongLog.Off

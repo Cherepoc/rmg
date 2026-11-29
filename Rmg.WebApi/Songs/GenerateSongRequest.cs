@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Rmg.Core.Composition;
@@ -40,7 +41,10 @@ namespace Rmg.WebApi.Songs;
 /// <param name="Length">How long the song is to play, by its step (<see cref="LengthScale" />), which its form comes as near as it can.</param>
 /// <param name="Darkness">How dark its mood is, from 0, the brightest, to 61, the darkest, the middle neither (<see cref="Mood" />).</param>
 /// <param name="Intensity">How intense its mood is, from 0, the calmest, to 61, the fiercest, the middle neither (<see cref="Mood" />).</param>
-/// <param name="GenreName">The genre's name, which a link to the song shows, up to 63 bytes (<see cref="Genres.GenreStore" />).</param>
+/// <param name="GenreName">
+///     The genre's name, which a link to the song shows, up to 63 bytes (<see cref="Genres.GenreStore" />), on one line
+///     and read as it is written.
+/// </param>
 /// <param name="Skip">
 ///     Stages of the song left out, by their names (<see cref="SongGenerator.SkippableStages" />), as the page's listening
 ///     mode hears a song with and without a device; a server that listens only (<see cref="ServerSettings.IsListening" />).
@@ -178,6 +182,8 @@ public sealed record GenerateSongRequest(
         Genre? genre = null;
         if (GenreName is { } named && Encoding.UTF8.GetByteCount(named) > Genres.GenreStore.MaxNameBytes)
             return Fail($"A genre's name is {Genres.GenreStore.MaxNameBytes} bytes at the most.", out error);
+        if (GenreName is { } shown && !IsShownAsWritten(shown))
+            return Fail("A genre's name holds no line breaks, control characters or marks that turn its text round.", out error);
         if (Genre is not null)
         {
             var amounts = new Dictionary<string, IReadOnlyDictionary<string, ByConvention>>();
@@ -235,6 +241,15 @@ public sealed record GenerateSongRequest(
         var ends = amount.EnumerateArray().Select(Number).ToArray();
         return ends.All(x => x is not null) ? (ends[0]!.Value, ends[1]!.Value, ends[2]!.Value) : null;
     }
+
+    /// <summary>
+    ///     Whether a name reads as it is written, on one line, wherever it is shown or written out: none of the control
+    ///     characters, the line and paragraph separators, nor the marks that set the direction text runs in, which could
+    ///     make a name read as another or break out of the line that names it.
+    /// </summary>
+    private static bool IsShownAsWritten(string name) =>
+        !name.Any(x => char.IsControl(x) || char.GetUnicodeCategory(x) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator ||
+                        x is '\u061C' or '\u200E' or '\u200F' or >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069');
 
     private static bool TryReadStep(int? step, string what, out string? error)
     {

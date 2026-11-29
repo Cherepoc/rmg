@@ -36,6 +36,10 @@ public enum Interfaces
 /// <param name="DashboardToken">The admin area's password (<see cref="Admin.AdminArea" />), or null to not serve it at all.</param>
 /// <param name="RetentionDays">How long an event is kept before it is thrown away.</param>
 /// <param name="EventsPerVisitorPerDay">How much one visitor may write in a day before being ignored.</param>
+/// <param name="AnalyticsMegabytes">
+///     How large the analytics' file may grow, in megabytes, past which nothing more is written until the day's prune
+///     frees room, so that clients filling the day's caps day after day cannot fill the disk the server shares.
+/// </param>
 /// <param name="IsListening">
 ///     Whether a song may be asked for with stages of it left out, as the page's listening mode compares a song with and
 ///     without a device: a test instance's, never the live one's.
@@ -52,12 +56,14 @@ public sealed record ServerSettings(
     string? DashboardToken,
     int RetentionDays,
     int EventsPerVisitorPerDay,
+    int AnalyticsMegabytes,
     bool IsListening
 )
 {
     public const int DefaultPort = 5000;
     public const int DefaultRetentionDays = 180;
     public const int DefaultEventsPerVisitorPerDay = 300;
+    public const int DefaultAnalyticsMegabytes = 4096;
 
     /// <summary>
     ///     Reads the settings, answering false and saying why when one of them is not a setting at all.
@@ -79,6 +85,8 @@ public sealed record ServerSettings(
                 DefaultRetentionDays, out var retention, out error)) return false;
         if (!TryReadWhole(Value(configuration, "EventsPerVisitorPerDay"), "EventsPerVisitorPerDay",
                 "events for one visitor in a day", DefaultEventsPerVisitorPerDay, out var perVisitor, out error)) return false;
+        if (!TryReadWhole(Value(configuration, "AnalyticsMegabytes"), "AnalyticsMegabytes", "megabytes the analytics may take",
+                DefaultAnalyticsMegabytes, out var megabytes, out error)) return false;
         if (!TryReadYesOrNo(Value(configuration, "AnalyticsEnabled"), "AnalyticsEnabled", true, out var isCounting, out error)) return false;
         if (!TryReadYesOrNo(Value(configuration, "Listening"), "Listening", false, out var isListening, out error)) return false;
         // a retention past a century's days is no date the store can count back to
@@ -119,6 +127,7 @@ public sealed record ServerSettings(
             token,
             retention,
             perVisitor,
+            megabytes,
             isListening
         );
 

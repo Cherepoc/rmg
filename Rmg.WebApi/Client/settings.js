@@ -16,6 +16,9 @@ const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 /** The 64 digits seeds were written in before, which a link of an older format carries its seed in. */
 const OLD_DIGITS = `${DIGITS}-_`;
 
+/** The characters of the formats written before this one, from the first, 1, to A, the last of the 64 digits. */
+const OLD_FORMATS = "123456789A";
+
 /** How many bits a character of the settings carries, from 0 to V. */
 const BITS_PER_CHARACTER = 5;
 
@@ -115,10 +118,12 @@ export function readSeed(text) {
 
 /**
  *     The seed of a link: in the 64 digits seeds were written in before, where the link's settings are of an older
- *     format, so that an old link plays its own song and never another; as readSeed otherwise.
+ *     format or the seed has a digit of theirs alone, so that an old link plays its own song and never another; as
+ *     readSeed otherwise, settings cut short, empty or of no format at all being no sign of an old link.
  */
 export function readLinkedSeed(text, settingsText) {
-    return readSeedIn(text, settingsText !== null && settingsText[0] !== FORMAT_CHARACTER ? OLD_DIGITS : DIGITS);
+    const isOld = /[-_]/.test(text) || (settingsText !== null && settingsText !== "" && OLD_FORMATS.includes(settingsText[0]));
+    return readSeedIn(text, isOld ? OLD_DIGITS : DIGITS);
 }
 
 /**

@@ -98,7 +98,10 @@ export function createGenreTune() {
     grid.style.setProperty("--tune-shares-height", `${SHARES_HEIGHT}px`);
     grid.style.setProperty("--tune-legend-rows", String([plot, fieldsRow, sharesHeading, sharesBox, lists].length));
     const empty = html("p", { class: "tune-empty", text: "The genre keeps none of these: pick some under Options." });
-    const main = html("div", { class: "tune-main" }, heading, grid, empty);
+    // said while the server will not draw the amounts as they are, the chances under them still those of the amounts before
+    const refused = html("p", { class: "tune-refused", role: "status", text: "The chances of these amounts could not be drawn: those shown are of the amounts before." });
+    refused.hidden = true;
+    const main = html("div", { class: "tune-main" }, heading, grid, empty, refused);
     const body = html("div", { class: "tune-body" }, list, main);
 
     const reset = html("button", { type: "button", text: "Restore defaults", title: "The options and their amounts by default, as with no genre, the choice no longer overridden" });
@@ -243,14 +246,20 @@ export function createGenreTune() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ choice: choice.name, options: amounts }),
             });
-            if (!response.ok || asked !== previewsAsked) return;
+            if (asked !== previewsAsked) return;
+            if (!response.ok) {
+                refused.hidden = false;
+                return;
+            }
             const answered = await response.json();
             if (asked !== previewsAsked) return;
             preview = answered;
+            refused.hidden = true;
             // the charts alone, so that what is pressed or focused meanwhile stays where it is
             redraw();
         } catch {
-            // without the server's lines, the handles' straight ones stand
+            // without the server's lines, the handles' straight ones stand, and the chances as they were
+            if (asked === previewsAsked) refused.hidden = false;
         }
     }
 
@@ -497,7 +506,8 @@ export function createGenreTune() {
     /** The option whose share the pointer is over, and the point along the songs it is at; none off them. */
     function pointAt(event) {
         const share = preview?.shares;
-        if (!share || selected === null || kept().some((x) => !share[x.name])) return null;
+        // none on chances of amounts since changed, which those drawn no longer are
+        if (!share || preview.curves === null || selected === null || kept().some((x) => !share[x.name])) return null;
         const box = shares.getBoundingClientRect();
         const points = share[kept()[0].name].length;
         const j = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * (points - 1));
@@ -594,9 +604,10 @@ export function createGenreTune() {
     /** What the songs draw of every option, stacked from the bottom, the one chosen in the accent, and at each end in words. */
     function renderShares(width) {
         const share = preview?.shares;
-        // until the server says what the songs draw of every option kept, the chart and its words as they were, so that
-        // the window keeps its height as an option is picked
-        if (!share || kept().some((x) => !share[x.name])) return;
+        // until the server says what the songs draw of every option kept, as the amounts are now, its lines with it, the
+        // chart and its words as they were, so that the window keeps its height as an option is picked and never stacks
+        // shares of amounts that are gone
+        if (!share || preview.curves === null || kept().some((x) => !share[x.name])) return;
         shares.replaceChildren();
         lists.replaceChildren();
         shares.setAttribute("viewBox", `0 0 ${width} ${SHARES_HEIGHT}`);
@@ -637,6 +648,7 @@ export function createGenreTune() {
             if (isRange()) amounts.lean ??= start(choice).lean;
             selected = kept()[0]?.name ?? null;
             preview = null;
+            refused.hidden = true;
             // none of the last choice's chances meanwhile
             shares.replaceChildren();
             lists.replaceChildren();

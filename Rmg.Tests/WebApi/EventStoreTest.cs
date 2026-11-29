@@ -7,8 +7,10 @@ namespace Rmg.Tests.WebApi;
 public sealed class EventStoreTest : IDisposable
 {
     /// <summary>A store as the server makes it, its settings' defaults but where a test gives one of its own.</summary>
-    private static EventStore Store(string directory, int retentionDays = ServerSettings.DefaultRetentionDays, int dailyEvents = EventStore.DailyEvents) =>
-        EventStore.Create(directory, retentionDays, ServerSettings.DefaultEventsPerVisitorPerDay, dailyEvents);
+    private static EventStore Store(
+        string directory, int retentionDays = ServerSettings.DefaultRetentionDays, int dailyEvents = EventStore.DailyEvents,
+        long maxBytes = ServerSettings.DefaultAnalyticsMegabytes * 1024L * 1024) =>
+        EventStore.Create(directory, retentionDays, ServerSettings.DefaultEventsPerVisitorPerDay, maxBytes, dailyEvents);
 
     private static readonly DateTimeOffset Now = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero);
 
@@ -505,6 +507,36 @@ public sealed class EventStoreTest : IDisposable
             // and a server started again the same day reads the day's count back from the file
             var again = Store(directory, dailyEvents: 5);
             await Assert.That(again.Write(Event(20, EventNames.Played))).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    /// <summary>
+    ///     A file grown as large as it may take keeps nothing more, refusing quietly as a day's cap does rather than
+    ///     throwing, and is no larger than it may be.
+    /// </summary>
+    [Test]
+    public async Task TheStore_KeepsNothingPastItsFilesSize()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        const long most = 256 * 1024;
+        var store = Store(directory, maxBytes: most);
+        try
+        {
+            StoredEvent Event(int i) => new(Now, EventStore.Day(Now), $"visitor {i}", EventNames.Played, 1000, null, null, null, new string('x', 200), "0.5.000", null, null);
+            var kept = Enumerable.Range(0, 5000).TakeWhile(i => store.Write(Event(i))).Count();
+            // as many as a quarter of a megabyte holds, a few hundred, and then none
+            await Assert.That(kept).IsGreaterThan(100);
+            await Assert.That(kept).IsLessThan(5000);
+            await Assert.That(store.Write(Event(kept + 1))).IsFalse();
+
+            using var connection = store.OpenForReading();
+            using var size = connection.CreateCommand();
+            size.CommandText = "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()";
+            await Assert.That(Convert.ToInt64(size.ExecuteScalar())).IsLessThanOrEqualTo(most);
         }
         finally
         {

@@ -27,14 +27,25 @@ public sealed class RiserTest(Site site)
         // the songs the route has answered, which the page's own requests, routed past, do not show
         var answered = 0;
         var searched = false;
+        // the status of an answer that was not a song, with its seed, which is passed on as it came and ends the search
+        string? refused = null;
         await page.Page.RouteAsync("**/api/songs/generate", async route =>
         {
             var body = JsonNode.Parse(route.Request.PostData ?? "{}")!.AsObject();
             IAPIResponse? response = null;
             foreach (var tried in seed is null ? Enumerable.Range(0, 64).Select(x => x.ToString()) : [seed])
             {
+                // the seed before's song let go of, which is not the one sought
+                if (response is not null)
+                    await response.DisposeAsync();
                 body["seed"] = tried;
                 response = await route.FetchAsync(new RouteFetchOptions { PostData = System.Text.Encoding.UTF8.GetBytes(body.ToJsonString()) });
+                if (response.Status != 200)
+                {
+                    refused = $"seed {tried} answered {response.Status}";
+                    break;
+                }
+
                 report = response.Headers["x-song-settings"];
                 if (JsonDocument.Parse(report).RootElement.GetProperty("parts").GetProperty("pad").TryGetProperty("riser", out var carried) && carried.ValueKind == JsonValueKind.Number)
                 {
@@ -50,6 +61,7 @@ public sealed class RiserTest(Site site)
         await page.Page.ReloadAsync();
         // as long as the search takes, a song made for every seed tried before the page has its first
         await page.Until(() => Task.FromResult(Volatile.Read(ref searched)), "a Techno song whose pad carries a riser, searched for over seeds 0 to 63", 60);
+        await Assert.That(refused).IsNull();
         await page.FirstSong();
 
         var pad = JsonDocument.Parse(report!).RootElement.GetProperty("parts").GetProperty("pad");
@@ -90,6 +102,7 @@ public sealed class RiserTest(Site site)
             .Count(x => x.Contains($"\"messageData\":{{\"0\":{0xC0 + own},\"1\":{chosen}}}")) >= 2, "the song made again loaded");
         var posted = await page.Page.EvaluateAsync<string[]>("before => window.posted.slice(before)", before);
         await Assert.That(ChangedTo(posted, riser)).IsFalse().Because(string.Join(" ", posted));
+        await Assert.That(refused).IsNull();
         await Assert.That(page.Errors).IsEmpty();
     }
 }

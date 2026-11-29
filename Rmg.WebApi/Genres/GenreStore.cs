@@ -150,6 +150,11 @@ public sealed class GenreStore
         var day = now.ToString("yyyy-MM-dd");
         lock (_keeping)
         {
+            // kept meanwhile by another request for it, which nothing is charged for again, as only a request under the lock
+            // keeps one
+            if (Find(key) is { } kept)
+                return kept == canonical ? key : null;
+
             using var connection = Open();
             if (_today?.Day != day)
             {
@@ -170,8 +175,8 @@ public sealed class GenreStore
             insert.Parameters.AddWithValue("$key", key);
             insert.Parameters.AddWithValue("$body", canonical);
             insert.Parameters.AddWithValue("$created", now.ToString("O"));
-            var kept = insert.ExecuteNonQuery();
-            _today = (day, _today.Value.Count + kept, _today.Value.Bytes + kept * bytes);
+            var inserted = insert.ExecuteNonQuery();
+            _today = (day, _today.Value.Count + inserted, _today.Value.Bytes + inserted * bytes);
         }
 
         return Find(key) == canonical ? key : null;
