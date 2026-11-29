@@ -33,7 +33,7 @@ FAMILIES = {
     'lines': {
         'choices': 'bass octaveBass alternatingBass bassLanding glide melodyRange lineScale riffScale riff register tuning doubling ornaments tension '
                    'hook appoggiatura callAndResponse sung glideRate lineRun sequence lineChords',
-        'stages': 'Lines|Doubling|Doubled lines|Bass under a driven riff|Chugs|Ornaments|Notes|Call and response|Kick-out bass',
+        'stages': 'Lines|Doubling|Doubled lines|Octave lines|Bass under a driven riff|Chugs|Ornaments|Notes|Call and response|Kick-out bass',
     },
     'drums': {
         'choices': 'fills fillFeet pocket grooveHold pins mutation ghosts rudiments hatRolls drumSounds drumStrokes drumJob marks kit drumSetup drumPieces '

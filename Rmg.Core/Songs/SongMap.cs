@@ -118,6 +118,13 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     }
 
     /// <summary>
+    ///     A place's key in the pattern it plays, how far into it in places a beat (<see cref="Place.PatternBeat" />): a
+    ///     stream keyed by it, and by the section, draws alike at that place in every pass of the pattern and every
+    ///     appearance of the section.
+    /// </summary>
+    public long PatternPlaceKey(double position) => (long)Math.Round(PlaceOf(position).PatternBeat * PlacesPerBeat);
+
+    /// <summary>
     ///     The section whose bars a position is counted in: the one it is in, the first before it, counted back in the
     ///     meter of the section an intro plays as (<see cref="PlayingAt" />), a hook's its chorus's, and the last after it;
     ///     none for a song of no sections.

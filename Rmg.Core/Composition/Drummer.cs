@@ -38,20 +38,14 @@ internal sealed record Drummer(double Busyness, FillPath Favourite, FillRarity? 
     }
 
     /// <summary>
-    ///     A fill's spans as this drummer plays them: none less likely the busier the drummer, from half again as likely
-    ///     at 0 to half as likely at 1, and the longer ones likelier, a span twice as long twice as likely at 1 and half
-    ///     as likely at 0.
+    ///     A fill's spans as this drummer plays them, leaned by its busyness (<see cref="Tilt" />), whose odds run from a
+    ///     half at 0 to twice at 1: none leaning low, less likely the busier the drummer, twice as likely at 0 and half as
+    ///     likely at 1, and a span by how many times a beat it lasts, doubling, so that the longer ones are likelier, a span
+    ///     twice as long twice as likely at 1 and half as likely at 0.
     /// </summary>
     public ImmutableArray<Weighted<double>> WeighSpans(ImmutableArray<Weighted<double>> spans)
     {
-        return
-        [
-            ..spans.Select(x => x with
-                {
-                    Weight = x.Value <= 0 ? x.Weight * (1.5 - Busyness) : x.Weight * Math.Pow(x.Value, 2 * (Busyness - 0.5))
-                }
-            )
-        ];
+        return Tilt.Of(2, 2 * (Busyness - 0.5)).Weigh(spans, x => x <= 0 ? -1 : Math.Log2(x));
     }
 
     /// <summary>

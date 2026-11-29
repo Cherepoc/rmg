@@ -365,9 +365,10 @@ internal static class SoloLines
         void Add(double position, int pitch, double intensity, double held = 0, bool accented = false, bool release = false, bool stacked = false, bool octave = false, bool ghosts = false, bool run = false, double lift = 0) =>
             planned.Add(new PlannedNote(position, pitch, intensity, held, accented, release, stacked, octave, ghosts, run, placing, false, lift));
 
-        // a note's place in the section, in the map's places a beat from 1, which its draws are keyed by, so that a note added
-        // or left out before it, a pickup's or a displaced motif's, leaves them as they were
-        long PlaceOf(double position) => (long)Math.Round((position - span.Start) * SongMap.PlacesPerBeat) + 1;
+        // a note's place in the section, in the map's places a beat from 1, counted from the section's start, an answer's
+        // as a solo's wherever its gap begins, which its draws are keyed by, so that a note added or left out before it, a
+        // pickup's or a displaced motif's, leaves them as they were
+        long PlaceOf(double position) => (long)Math.Round((position - section.Start) * SongMap.PlacesPerBeat) + 1;
         // a note's key, its melody note's and its place, which its own draws are made by
         long KeyOf(double position) => Seeds.Key(MelodyAt(position).Value.GetStateValue(CompositionStateKinds.NoteKey), PlaceOf(position));
         // a note's draw of a decision, by its key and the decision's stream

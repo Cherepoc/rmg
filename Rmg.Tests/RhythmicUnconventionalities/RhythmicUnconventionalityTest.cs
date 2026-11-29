@@ -10,9 +10,9 @@ public sealed class RhythmicUnconventionalityTest
     [Arguments(0.0, 0.25)]
     [Arguments(0.5, 1.0)]
     [Arguments(1.0, 4.0)]
-    public async Task ChanceScale_RunsFromAQuarterToFourTimes(double value, double expected)
+    public async Task TiltsOdds_RunFromAQuarterToFourTimes(double value, double expected)
     {
-        await Assert.That(new RhythmicUnconventionality(value).ChanceScale).IsEqualTo(expected).Within(1e-9);
+        await Assert.That(new RhythmicUnconventionality(value).Tilt.Odds).IsEqualTo(expected).Within(1e-9);
     }
 
     [Test]

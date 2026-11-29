@@ -199,7 +199,8 @@ internal static class SongStages
         new("Call and response", Composition.CallAndResponse.Apply, CanSkip: true),
         new("Line chords", LineChordsStage, CanSkip: true),
         new("Chugs", Chugs.Apply, CanSkip: true),
-        new("Doubled lines", DoubledLines, CanSkip: true),
+        new("Doubled lines", DoubledLines, CanSkip: false),
+        new("Octave lines", OctaveLines, CanSkip: true),
         new("Pedal", SectionPedals.Apply, CanSkip: true),
         new("Solos", Solos, CanSkip: true),
         new("Solo answers", SoloAnswers, CanSkip: true),
@@ -254,7 +255,7 @@ internal static class SongStages
             song.Genre,
             KeepsKey
         );
-        var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), song.Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
+        var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), id => song.SectionOf(id).Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
         StateTrace.RecordSong(TracePoints.SectionTempo, string.Join(", ", sectionTempos.Select(x => $"{x:F2}")), sectionTempos);
         StateTrace.RecordSong(TracePoints.KeyChange, keyChanges.IsEmpty ? "none" : string.Join(", ", keyChanges), keyChanges);
         var homes = draft.Timeline.TrackTimelineMap.First(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).Value.StateTimelineMap;
@@ -442,7 +443,8 @@ internal static class SongStages
     /// <summary>
     ///     A line doubled in a section now and then by another part, each pair and section from a sequence of its own, planned
     ///     before the stages that still edit the lines (<see cref="SongDraft.Doublings" />), which read it, and copied after
-    ///     them (<see cref="DoubledLines" />).
+    ///     them (<see cref="DoubledLines" />): the stage a test leaves out to leave the doublings out, its plan then empty,
+    ///     which the copy and call and response alike keep to.
     /// </summary>
     internal static SongDraft Doubling(SongDecisions song, SongDraft draft) =>
         draft with
@@ -472,21 +474,27 @@ internal static class SongStages
     private static Func<int, int, IGenerationContext> DoublingStream(SongDecisions song) => (pair, index) => song.AppearanceStream(SongStream.LineDoubling, index, pair);
 
     /// <summary>
-    ///     The doublings planned copied from their sources' lines as the stages before made them, and a line in octaves by
-    ///     its own part now and then.
+    ///     The doublings planned copied from their sources' lines as the stages before made them, none where none is planned:
+    ///     never left out apart from its plan (<see cref="Doubling" />), which the stages before it read as copied.
     /// </summary>
-    internal static SongDraft DoubledLines(SongDecisions song, SongDraft draft)
-    {
-        var timeline = LineDoubling.Copy(
-            draft.Timeline,
-            draft.Doublings,
-            song.Playing,
-            Math.Max(0, -Registers.OctavesOf(song.Genre, TrackRole.Riff)),
-            song.Tracks.Definitions
-        );
-        timeline = LineDoubling.Octaves(timeline, draft.Doublings, song.Playing, song.Form.Map, song.Facets[Facet.Sound], song.Energies, DoublingStream(song), song.Genre);
-        return draft with { Timeline = timeline };
-    }
+    internal static SongDraft DoubledLines(SongDecisions song, SongDraft draft) =>
+        draft with
+        {
+            Timeline = LineDoubling.Copy(
+                draft.Timeline,
+                draft.Doublings,
+                song.Playing,
+                Math.Max(0, -Registers.OctavesOf(song.Genre, TrackRole.Riff)),
+                song.Tracks.Definitions
+            )
+        };
+
+    /// <summary>A line in octaves by its own part now and then, but a part that doubles or is doubled in the appearance, a device of its own.</summary>
+    internal static SongDraft OctaveLines(SongDecisions song, SongDraft draft) =>
+        draft with
+        {
+            Timeline = LineDoubling.Octaves(draft.Timeline, draft.Doublings, song.Playing, song.Form.Map, song.Facets[Facet.Sound], song.Energies, DoublingStream(song), song.Genre)
+        };
 
     /// <summary>The riff landing on a chord where a section starts now and then, its twin as it is, and the melody leaning on double stops through a section now and then.</summary>
     internal static SongDraft LineChordsStage(SongDecisions song, SongDraft draft)

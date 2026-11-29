@@ -9,7 +9,7 @@ public sealed class DrummerTest
     private static double WeightOf(IEnumerable<Weighted<double>> spans, double span) => spans.Single(x => x.Value == span).Weight;
 
     [Test]
-    [Arguments(0.0, 1.5)]
+    [Arguments(0.0, 2.0)]
     [Arguments(0.5, 1.0)]
     [Arguments(1.0, 0.5)]
     public async Task WeighSpans_MakesNoFillRarer_TheBusierTheDrummer(double busyness, double factor)

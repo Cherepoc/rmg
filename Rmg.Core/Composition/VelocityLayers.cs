@@ -85,8 +85,9 @@ internal static class VelocityLayers
     };
 
     /// <summary>
-    ///     How much a section's conventionality moves the dynamics: its chance scale to this power, so that a plain
-    ///     section plays about 0.7 of them and a wild one about 1.4.
+    ///     How much a section's conventionality moves the dynamics: its tilt's odds to this power
+    ///     (<see cref="RhythmicUnconventionality.Tilt" />), so that a plain section plays about 0.7 of them and a wild one
+    ///     about 1.4.
     /// </summary>
     public const double DynamicsLean = 0.25;
 

@@ -47,7 +47,7 @@ public sealed class RestruckAccentTest
         // the stages after the walks that replace or move a line's notes left out, so that the note a walk is from is there
         var results = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
         {
-            var song = TestCorpus.Skipping(seed, SongOverrides.None, "Doubling", "Call and response", "Line chords", "Chugs", "Doubled lines", "Pedal", "Solos", "Solo answers");
+            var song = TestCorpus.Skipping(seed, SongOverrides.None, "Doubling", "Call and response", "Line chords", "Chugs", "Octave lines", "Pedal", "Solos", "Solo answers");
             var (walks, wrong) = (0, new List<string>());
             foreach (var (track, timeline) in song.Song.TrackEventStateTimelineMap.TrackTimelineMap)
             {

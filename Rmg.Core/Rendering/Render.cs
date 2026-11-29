@@ -158,7 +158,7 @@ public static class Render
                     var ornament = note.Value.State.GetStateValue(CompositionStateKinds.Ornament);
                     if (!ornament.IsDefaultOrEmpty && isPercussion)
                     {
-                        var stroke = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep);
+                        var stroke = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value;
                         return ornament.Select((x, i) => new RenderedNote(note.Value.Pitches[0] + x, velocity * GraceStrokeVelocity, stroke, shift)
                                 .ToTimelineItem(Swung(note.Position - (ornament.Length - i) * stroke)))
                             .Append(new RenderedNote(note.Value.Pitches[0], velocity, duration, shift).ToTimelineItem(position));
@@ -166,7 +166,7 @@ public static class Render
 
                     if (!ornament.IsDefaultOrEmpty)
                     {
-                        var step = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep);
+                        var step = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value;
                         double At(int i) => Swung(note.Position + i * step);
                         var start = At(ornament.Length);
                         // on every pitch of the note, a line doubled in octaves ornamented in both

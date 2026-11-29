@@ -41,7 +41,7 @@ public sealed class OrnamentsTest
                 // and bent no way, its quick notes on its channel under a bend off their neighbours
                 await Assert.That((BendKind)note.Value.State.GetStateValue(CompositionStateKinds.Bend)).IsEqualTo(BendKind.None).Because(because);
                 await Assert.That(ornament.All(x => Math.Abs(x) <= 4) && ornament.Any(x => x != 0)).IsTrue().Because(because);
-                await Assert.That(ornament.Length * note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep)).IsLessThan(note.Value.Duration).Because(because);
+                await Assert.That(ornament.Length * note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value).IsLessThan(note.Value.Duration).Because(because);
                 // a note of one pitch, or a line's in octaves, never a block of voices
                 await Assert.That(note.Value.Pitches.Length == 1 || note.Value.State.GetStateValue(CompositionStateKinds.LineVoices) <= 1).IsTrue().Because(because);
                 // a trill's or a turn's neighbours the next steps of the section's scale, never a pentatonic's third

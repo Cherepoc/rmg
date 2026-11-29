@@ -104,7 +104,7 @@ public sealed class GrooveTest
             // evenly between its ends
             var generated = song.Song.Notes!.SelectMany(t => t.Value.Select(x => (Note: x, Direction: song.IsDrum(t.Key) ? -1 : 1))).SelectMany(x =>
                     Enumerable.Range(0, x.Note.Value.State.GetStateValue(CompositionStateKinds.Ornament) is { IsDefault: false } ornament ? ornament.Length + 1 : 1)
-                        .Select(i => Math.Round(Swung(swing, x.Note.Value, x.Note.Position + x.Direction * i * x.Note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep)), 6)))
+                        .Select(i => Math.Round(Swung(swing, x.Note.Value, x.Note.Position + x.Direction * i * x.Note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value), 6)))
                 .ToHashSet();
             var rendered = song.Rendered.Tracks.SelectMany(x => x.NoteTimeline).Select(x => Math.Round(x.Position, 6));
             await Assert.That(rendered.All(generated.Contains)).IsTrue();

@@ -125,7 +125,7 @@ internal static class Ornaments
             return near.Where(x => classes.Contains((pitch + x).Mod(OctaveNoteCount))).Concat(near.Where(x => section.Contains((pitch + x).Mod(OctaveNoteCount)))).First();
         }
 
-        var state = note.Value.State.With(CompositionStateKinds.Ornament, [..steps.Select(x => x == 0 ? 0 : Neighbour(x))]).With(CompositionStateKinds.OrnamentStep, step);
+        var state = note.Value.State.With(CompositionStateKinds.Ornament, [..steps.Select(x => x == 0 ? 0 : Neighbour(x))]).With(CompositionStateKinds.OrnamentStep, new LayerValue<double>(StateDepths.Note, step));
         return (note.Value with { State = state }).ToTimelineItem(note.Position);
     }
 }

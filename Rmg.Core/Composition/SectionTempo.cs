@@ -6,7 +6,7 @@ using Rmg.Core.Songs;
 namespace Rmg.Core.Composition;
 
 /// <summary>
-///     A section playing at a tempo of its own, by the feel facet of the song's unconventionality: never in the plainest
+///     A section playing at a tempo of its own, by the feel facet of the section's unconventionality: never in the plainest
 ///     song, which keeps its tempo; now and then at the middle, a chorus or a bridge the likelier, a little slower or
 ///     faster most often; and every section but the first at the wild end, by any step. Drawn by appearance, a section
 ///     mostly keeps the tempo it played at, the wilder the less, and now and then, the wilder the oftener, takes the
@@ -53,14 +53,14 @@ internal static class SectionTempo
     ///     tempo before it by a metric ratio, within the factors' range; else its own, or the song's.
     /// </summary>
     /// <param name="appearances">An appearance's draws, by its place.</param>
-    /// <param name="unconventionality">The feel facet of the song's unconventionality.</param>
+    /// <param name="unconventionality">The feel facet of a section's unconventionality, by its id, which its appearances lean by.</param>
     /// <param name="played">The song's sections as it plays them, by their ids.</param>
     /// <param name="roles">What each section does in the song's form, by its id.</param>
     /// <param name="genre">The genre whose chances of a section's own tempo and of one by a metric ratio an appearance draws (<see cref="GenreChoices.SectionChanges" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, which a section at a tempo of its own does (<see cref="Groove.DepartChance" />).</param>
     public static ImmutableArray<double> Generate(
         Func<int, IGenerationContext> appearances,
-        double unconventionality,
+        Func<int, double> unconventionality,
         IReadOnlyList<int> played,
         IReadOnlyDictionary<int, SectionRole> roles,
         Genre genre,
@@ -74,10 +74,11 @@ internal static class SectionTempo
         {
             var id = played[i];
             var drawing = appearances(i);
-            var hasOwn = drawing.TestProbability(SectionContrast.Of(roles[id]).Chance(Chance.At(unconventionality, genre.Chance(GenreChoices.SectionChanges, "tempo")), 1)) && departs;
-            var factor = drawing.Pick(ByConvention.Weigh(Factors, unconventionality));
-            var keeps = drawing.TestProbability(KeepChance.At(unconventionality));
-            var modulates = drawing.TestProbability(ModulationChance.At(unconventionality, genre.Chance(GenreChoices.SectionChanges, "modulation"))) && departs;
+            var facet = unconventionality(id);
+            var hasOwn = drawing.TestProbability(SectionContrast.Of(roles[id]).Chance(Chance.At(facet, genre.Chance(GenreChoices.SectionChanges, "tempo")), 1)) && departs;
+            var factor = drawing.Pick(ByConvention.Weigh(Factors, facet));
+            var keeps = drawing.TestProbability(KeepChance.At(facet));
+            var modulates = drawing.TestProbability(ModulationChance.At(facet, genre.Chance(GenreChoices.SectionChanges, "modulation"))) && departs;
             var ratio = MetricRatios[drawing.GenerateInt(0, MetricRatios.Length)];
             var modulated = i > 0 ? tempos[i - 1] * ratio : 1;
             // the first section sets the song's tempo

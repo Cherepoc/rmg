@@ -261,7 +261,7 @@ internal sealed class SectionGenerator
                 .AddNoteWalkLayer()
                 .Add(CompositionStateKinds.ChordPool.Index, LayerStates.ChordPoolIndex)
                 .Add(StateKinds.Velocity, VelocityLayers.CreateGenerator(VelocityLayers.Section * VelocityLayers.SpreadOf(_genre), tilt))
-                .Add(CompositionStateKinds.NoteDynamics, Math.Pow(rhythm.ChanceScale, VelocityLayers.DynamicsLean))
+                .Add(CompositionStateKinds.NoteDynamics, rhythm.Tilt.Weigh(1, VelocityLayers.DynamicsLean))
                 .AddNoteDurationLayer()
                 .ToStateMap(Stream(sectionId, SectionStream.SectionState))
                 .MergeWith(feelChange is { } changed ? Feels.At(StateDepths.Section, changed) : StateMap.Default),

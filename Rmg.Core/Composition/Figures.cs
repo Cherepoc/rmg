@@ -546,7 +546,8 @@ internal static class Figures
         var note = BeatAccent.Restrike(source.Value, isBackbeat ? weak : 0, weak)
             .With(CompositionStateKinds.LineStep, Math.Max(1, source.Value.GetStateValue(CompositionStateKinds.LineStep)))
             .With(CompositionStateKinds.LinePickup, 0);
-        var offset = (long)Math.Round((at - source.Position) * 4);
+        // how far it lies from its own note in the map's places a beat, as every place is keyed (SongMap.PlaceKey)
+        var offset = (long)Math.Round((at - source.Position) * SongMap.PlacesPerBeat);
         return offset == 0 ? note : note.With(CompositionStateKinds.NoteKey, Seeds.Key(source.Value.GetStateValue(CompositionStateKinds.NoteKey), offset));
     }
 

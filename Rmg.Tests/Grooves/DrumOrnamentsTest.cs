@@ -52,7 +52,7 @@ public sealed class DrumOrnamentsTest
                 var strokes = StrokesOf(note.Value);
                 await Assert.That(track == DrumGroups.GetTrackNumber(DrumDefinitions.AcousticSnare) || track == DrumGroups.GetTrackNumber(DrumDefinitions.ElectricSnare)).IsTrue().Because(because);
                 await Assert.That(note.Value.Pitches.Single()).IsEqualTo(DrumGroups.GetDrum(track).Sounds[0].Code).Because(because);
-                await Assert.That(song.SpanAt(note.Position) is { } section && note.Position - strokes * note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep) >= section.Start - 1e-9)
+                await Assert.That(song.SpanAt(note.Position) is { } section && note.Position - strokes * note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value >= section.Start - 1e-9)
                     .IsTrue().Because(because);
                 await Assert.That(strokes is DrumOrnaments.FlamStrokes or DrumOrnaments.DragStrokes).IsTrue().Because(because);
                 // a flam in a fill, a drag out of one
@@ -75,7 +75,7 @@ public sealed class DrumOrnamentsTest
                 await Assert.That(before.Length).IsEqualTo(strokes).Because(because);
                 await Assert.That(before.All(x => x.Value.Velocity < main.Value.Velocity)).IsTrue().Because(because);
                 // each a step apart, the last a step before the note
-                var step = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep);
+                var step = note.Value.State.GetStateValue(CompositionStateKinds.OrnamentStep).Value;
                 for (var i = 0; i < strokes; i++)
                     await Assert.That(before[i].Position).IsEqualTo(GrooveTest.Swung(swing, note.Value, note.Position - (strokes - i) * step)).Within(1e-6).Because(because);
             }

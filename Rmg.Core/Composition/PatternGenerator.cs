@@ -476,9 +476,9 @@ internal sealed class PatternGenerator
 
     /// <summary>
     ///     The rhythm settings of a bar pattern, which its layers added up, folded into their ranges and turned into a
-    ///     period and a phase.
+    ///     period and a phase: values alone, which draw nothing, the song's sequence being every section's and track's.
     /// </summary>
-    private StateMap ResolveRhythm(StateMap stateMap)
+    private static StateMap ResolveRhythm(StateMap stateMap)
     {
         var rhythm = ResolvedRhythm.Of(stateMap);
         return new StateMapBuilder("Resolved rhythm", perTrack: true)
@@ -489,7 +489,7 @@ internal sealed class PatternGenerator
             .Add(CompositionStateKinds.Rhythm.MaxRank, rhythm.MaxRank)
             .Add(CompositionStateKinds.Rhythm.RankOffset, rhythm.RankOffset)
             .Add(stateMap.GetState(CompositionStateKinds.Rhythm.Seed))
-            .ToStateMap(_context);
+            .ToStateMap();
     }
 
     /// <summary>The seeds of the random sequences that make up one pattern of a track.</summary>

@@ -273,8 +273,7 @@ internal static class InnerLines
         {
             // drawn by the chord's place in its pattern, whether it suspends or not, so that its draws are as many
             var facet = song.SectionOf(span.SectionId).Facets[Facet.Chords];
-            var place = (long)Math.Round(song.Form.Map.PlaceOf(start).PatternBeat * 1000);
-            var context = song.Stream(SongStream.Suspensions, span.SectionId, place);
+            var context = song.Stream(SongStream.Suspensions, span.SectionId, song.Form.Map.PatternPlaceKey(start));
             var elsewhere = context.TestProbability(Elsewhere.At(facet));
             var targets = context.Pick(ByConvention.Weigh(Suspensions.Select(x => (x.Steps, x.Weight)), facet));
             var bar = span.BarOf(end - 1e-6);

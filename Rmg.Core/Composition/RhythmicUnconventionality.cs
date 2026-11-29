@@ -13,12 +13,10 @@ namespace Rmg.Core.Composition;
 /// </summary>
 public sealed record RhythmicUnconventionality(double Value)
 {
-    /// <summary>What the odds of an unconventional choice are multiplied by: from 1/4 at 0 through 1 at 0.5 to 4 at 1.</summary>
-    public double ChanceScale => Tilt.Odds;
-
     /// <summary>
-    ///     How the unconventionality leans a choice: an option's weight, or a chance's odds, times the chance scale to
-    ///     the power of how unconventional the option is, such as 1 for stopping the groove and -1 for toms in order.
+    ///     How the unconventionality leans a choice: an option's weight, or a chance's odds, times the tilt's odds, from 1/4
+    ///     at 0 through 1 at 0.5 to 4 at 1, to the power of how unconventional the option is, such as 1 for stopping the
+    ///     groove and -1 for toms in order.
     /// </summary>
     public Tilt Tilt => Tilt.Of(16, Value - 0.5);
 

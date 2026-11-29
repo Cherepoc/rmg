@@ -117,7 +117,9 @@ internal static class CompositionStateKinds
     // (Ornaments.Apply); none for none
     public static StateKind<ImmutableArray<int>> Ornament { get; } = StateKinds.CreateCollection<int>(Prefix + "Ornament", StateScope.Render);
 
-    public static StateKind<double> OrnamentStep { get; } = StateKinds.CreateAdditive<double>(Prefix + "OrnamentStep", StateScope.Render);
+    // how long each of an ornament's quick notes lasts, in beats, a choice the note's own layer makes, never summed with
+    // another's (Ornaments.Apply, DrumOrnaments.Apply)
+    public static StateKind<LayerValue<double>> OrnamentStep { get; } = StateKinds.CreateLowestLayerWins<double>(Prefix + "OrnamentStep", StateScope.Render);
 
     // where a run of even notes starts and ends, in beats, a hat roll's or a ratchet's, which the rendering spaces evenly
     // between the swung places of its ends rather than swings note by note; none, an end of 0, for a note of no such run

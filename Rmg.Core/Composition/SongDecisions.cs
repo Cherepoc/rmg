@@ -582,8 +582,8 @@ internal sealed record SongDecisions(
 
         // the song put together as planned, and the lines the drums mark, then every stage after it in its order
         cancellation.ThrowIfCancellationRequested();
-        // a section's last bar cut short before the next now and then, each from a stream of its own
-        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, id), sectionIds.Distinct(), songUnconventionality[Facet.Form], genre, departs);
+        // a section's last bar cut short before the next now and then, each from a stream of its own, by its own facet
+        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, id), sectionIds.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
         var form = formGenerator.Assemble(plan, played, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
         return new SongDecisions(

@@ -83,7 +83,7 @@ internal static class DrumOrnaments
                     return note;
                 return (note.Value with
                 {
-                    State = note.Value.State.With(CompositionStateKinds.Ornament, [..Enumerable.Repeat(0, strokes)]).With(CompositionStateKinds.OrnamentStep, step)
+                    State = note.Value.State.With(CompositionStateKinds.Ornament, [..Enumerable.Repeat(0, strokes)]).With(CompositionStateKinds.OrnamentStep, new LayerValue<double>(StateDepths.Note, step))
                 }).ToTimelineItem(position);
             }));
         }
