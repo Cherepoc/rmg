@@ -1002,6 +1002,77 @@ a solo's tune across a key change.
   across the bar lines, seed 72's intro (section 9) in cells of three 16ths, its notes' ranks the polymeter's, though
   the Polymeter stage leaves the section out for its stop time; sections 4, 5 and 8 loop 9's lines and run its plan,
   but keeping them off it did not clear seed 72, so the cause is not yet found.
+- **The restrike as state** (#66, with #154 above; before the next listening round, as it moves what three devices
+  judge): whether a chords or bass note is struck again at a change of chord is decided inside `Realizer.RealizeStruck`,
+  which realizes a track two or three times, and three readers before the notes copy the rule and drift from it
+  (`Realizer.BassSounding` for the rootless voicing, the suspension's `Sounding`, `Realizer.ChordStateAt` for the solos
+  and the doubling). Steps: one function giving a track's struck notes from its state (the bass's root by its octave,
+  the chords' next shape until the change is held, an inner line's step); a stage writing them before "Rootless
+  voicings", the Realizer then realizing each track once (0 of 256 songs changed, checked by the fingerprint); the
+  earlier readers calling it (songs counted and traced to the three readers); #154 decided with it.
+- **The suite on the day's songs** (#236, *The rules on the other corpora*): the rules are tuned at offset 0, where every
+  review's run passed while the other offsets failed 98 times, found days after their commits. `test.sh` sets
+  `RMG_CORPUS_OFFSET` to the day's offset where none is given (days since 1970 times 1000000) and prints it;
+  `commit-measured.sh` and `ListeningQuestionsTest.Write` pin offset 0, `Write` failing at any other; the loop's tools
+  line says a failure at the day's offset is checked against the committed code over the same songs before a step is
+  blamed. Measured by the failures each day's first run meets, traced, against those the next review finds.
+- **A section's course** (#75, with #268 and #288; an experiment first): a section's energy is one number and its leaned
+  draws are made once, so a long section plays one setting from its first bar to its last (Techno's sections 32 bars in
+  70%). A course drawn once per section from a stream of its own, a step of energy a phrase, flat, rising, falling or
+  rising then falling by `ByConvention`, always flat at the plain end and a genre's to name, kept by its loops. Its first
+  reader the loop's gate opening (#268), tried in Techno: a looping riff's, arpeggio's or bass's note length following
+  the course bar by bar, as a layer of the note-length state; if listening prefers it, the feel as the second (#288), a
+  departing section moving one step of its time feel at the phrase its course turns, the riff the same. The texture's
+  build and thin left as they are. Measured: the share of a section's bars whose note length or feel differs from its
+  first bar's, against the same songs without it; a question for each reader.
+- **A build without its kick** (#267, the kick-out's): a drop's kick-out (`GrooveTreatment.KickOut`) spanning the build's
+  bars (`FormLayers.RollBars`) rather than a fill's span, the roll and the risers over no low end and the drop's downbeat
+  bringing the kick back, the bass leaving with it already (`KickOutBass`); the same chance and stream, Trance and
+  Psytrance raising theirs at drops. Measured: the share of drops whose last build bar has no kick; question
+  `trance-build-kickout`.
+- **Four figures more** (#264, #270, #273, #280), rows of `Figures.All`, no stage: `fourToTheBar` on the chords (the
+  swing guitar's chunk, the blues and Motown piano's pump; Jazz, Soul, Blues, Country), `doubleSkank` on the chords (4,
+  6, 12, 14, leaning to louder sections; Reggae, Dub, Ska), `dembow` a backbeat with a ground of the same name on the
+  four beats, as the d-beat's two rows are (Latin, Reggae, Dub at their wild ends, Hip-hop, Trap), and `strum` on the
+  chords (0, 4, 6, 10, 12, 14, loose; Pop, Power ballad, Folk, Country, Lyrical guitar). Measured: `FiguresTest`'s rows,
+  and each figure's share of the naming genres' sections.
+- **Backgrounds behind a solo** (#262, the solo case of *a backing figure that recurs*): a solo of two passes or more
+  bringing the riff part in for its later passes, or the counter-melody where no riff plays, holding the chord's guide
+  tones a bar or two at the plain end and the section's riff, quieter, at the wild, by a section's chance
+  (`solos.backgrounds`) from a stream of its own, never on the soloist's track. Songs' own 0-10-20; Jazz, Soul and Ska
+  20-40-50. Measured: the share of later passes with a background; rule: every held background note in its chord;
+  question `jazz-backgrounds`.
+- **The last chorus up the octave** (#284): a `louderForms` option, `melody`, a louder appearance of a section heard
+  before, the last chorus first, its melody an octave up as an edit after assembly, drawn as the heavy return is, only
+  where the instrument has room for the whole appearance; a genre's alone (Power ballad, Pop, Soul, Country, Symphonic
+  metal, Synthwave, Rock). Measured: the share of last choruses raised; rule: no note out of range; question
+  `ballad-octave`.
+- **A drone with no bass** (#291): where the song has no bass, a section's pedal (`SectionPedals.Apply`) held by the pad
+  as an open fifth on the home, its notes replaced as the bass's are and kept out of the same holds; songs with a bass
+  unchanged, no pool added. Measured: Medieval's drones from 19% of sections, Dungeon synth's from 26%.
+- **The triplet flow** (#299): a `sung` option, `triplets`, a section's chance from a stream of its own, one sung bar,
+  a phrase's second or fourth by preference, its notes placed three to a beat, written as state so that a copy plays
+  it as its source does. Songs' own 0; Trap 20-35-50, Hip-hop 10-20-30. Rules: no triplet note across its bar, copies as
+  their source.
+- **The bass's walk-up** (#306): a chord approach of its own, the bar's last beats before a change inside a section
+  walking by scale steps from the note before to the new root on the bar's pulse, up to three, placed by LineFills'
+  walk without the drums' run, so that drumless Bluegrass walks too; diatonic and up a fourth or a step at the plain
+  end, chromatic and either way at the wild; Country and Bluegrass first. Measured: the share of changes walked into;
+  rule: every walk note in its chord's scale but where the wild end allows; question `country-walkup`.
+- **A quieter appearance plucked** (#309): a `louderForms` option, `pizzicato`, the calm mirror of `strings`: in a
+  quieter section the held strings on the chords or pad and a cello or contrabass bass on pizzicato, the chords taking
+  a slow broken figure so the plucks ring. Songs' own 0; Orchestral, Cinematic piano, Chamber 20-40-50. Measured: the
+  share of quieter Orchestral sections plucked; question `orchestral-pizzicato`.
+- **The cadential six-four** (#311): a chance of a section's closing cadence beside `cadenceRaise` and
+  `deceptiveCadence`, from a stream of its own, the V bar's first half the home chord over V's bass, its second V;
+  conventional for the classical presets (Chamber 60-50-30, Orchestral, Cinematic piano, Symphonic metal near it, Power
+  ballad and Soul lower), songs' own 0; then `bassLanding.fifth` to 0 at those presets' plain ends. Measured: the share
+  of Chamber's closing cadences with one; rule: every six-four resolves to V over the same bass; question
+  `chamber-six-four`.
+- **A chord named in a pushing section** (#88): the song's descriptions read a chord from the notes struck in its span,
+  so a section that pushes its changes names a chord from the next one's anticipation. Inferring the pushed changes
+  from the notes guessed (a syncopated comp read as pushed) and was undone; Pushes recording the changes it pushes, as
+  a typed trace or state the descriptions read, is the fix, `SongDescriptionsTest` then checking pushing sections too.
 
 ### Genre conventions (the listening review of 19 October 2026)
 
