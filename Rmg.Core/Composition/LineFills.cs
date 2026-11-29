@@ -155,6 +155,9 @@ internal static class LineFills
                 .With(CompositionStateKinds.NoteKey, Seeds.Key(before.Value.GetStateValue(CompositionStateKinds.NoteKey), index + 1))
                 .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None);
             var chord = Chord(state.ToTimelineItem(position));
+            // never the third a suspended chord holds back, but the step the chords sound in its place
+            if (common.GetEffectiveStateMapAt(position).GetStateValue(CompositionStateKinds.Suspension) is var to and not 0 && (pitch - chord.GetPitch(2)).Mod(12) == 0)
+                pitch += ((chord.Root + to - pitch).Mod(12) + 6).Mod(12) - 6;
             return state.With(StateKinds.ScaleStep, LinePlacement.GetScaleStep(chord, pitch)).With(StateKinds.Alteration, 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
         }
     }
