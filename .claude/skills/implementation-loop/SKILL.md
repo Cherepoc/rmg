@@ -51,10 +51,11 @@ files to read (`CLAUDE.md` first), the files it may change, "do not commit", and
   preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
   critique, musicality and the implementation review.
 - A package of many small, independent fixes: one subagent (default model) implements and tests it, reporting per finding,
-  uncommitted; you read the diff, run the suite and commit it in groups.
+  uncommitted; you read the diff, run the suite and commit it in groups. Steps of one kind share one brief in a file;
+  a subagent doing several steps saves each step's diff apart, for `git apply --cached`.
 - One build or suite at a time, a subagent's or yours: the machine holds one suite (8 GB) and one build, and a build
   swaps the DLLs a running suite loads. Read-only work may run beside it. Tell it another agent shares the tree: no `git stash`, no reverting files it
-  did not change.
+  did not change, and nothing of its own still running when it reports.
 - Its "all green" and its facts are claims: check them and read the diff yourself.
 - For a step that changes a mechanism, the implementation review is a fresh subagent's (default model), given the
   plan and the diff but not your conclusions, asked to answer "none found" rather than invent.
@@ -69,10 +70,8 @@ every step with its commit, its measurements, and whatever was postponed or left
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
   and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
-- The day's songs: `./test.sh` alone runs the suite at the day's offset, which it prints, and a filtered run at 0, the
-  songs the calibrations were measured on. A failure at the day's offset is rerun with `RMG_CORPUS_OFFSET` set to it and
-  checked against the committed code over the same songs (a worktree) before the step is blamed; `RMG_CORPUS_OFFSET=0
-  ./test.sh` for the suite on the corpus's own, and other offsets before the commit where the step's failures were found.
+- The day's songs: `./test.sh` alone runs the suite at the day's offset, which it prints; a filtered run uses 0. Rerun
+  a failure with `RMG_CORPUS_OFFSET` set to it.
 - Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,
