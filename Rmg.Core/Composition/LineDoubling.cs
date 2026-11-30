@@ -327,21 +327,20 @@ internal static class LineDoubling
     )
     {
         var trackOf = roles.TrackOf();
-        // the steps of the chords part's shape at a position, from the chord's root, as its note there reads them; none where
-        // it strikes no chord since the change
-        var changes = song.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-        IReadOnlySet<int>? ShapeAt(double position) =>
-            trackOf.TryGetValue(TrackRole.Chords, out var chords) && song.TrackTimelineMap.TryGetValue(chords, out var timeline)
-            && Realizer.ChordStateAt(timeline, definitions[chords], song.CommonStateTimelineMap, changes, position) is { } state
-                ? Realizer.GetChordNotes(state).Steps.Select(x => x.Mod(Scales.StepCount)).ToHashSet()
-                : null;
+        // the steps of the chords part's shape at a position, from the chord's root, as its note there reads them (Realizer.BandAt);
+        // none where it strikes no chord since the change; read only as the steps are, where a note may need them
+        var chords = definitions.Single(x => x.Value.Role == TrackRole.Chords);
+        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, song.CommonStateTimelineMap);
+        IEnumerable<int> ShapeAt(double position)
+        {
+            if (bandAt(position) is { } state)
+                foreach (var step in Realizer.GetChordNotes(state).Steps)
+                    yield return step;
+        }
 
-        // a harmony's note on its chord's third where the chord leaves it out, a sus chord's, moved to the chord's note
-        // beside it, the fourth or the second, as a second voice keeps to the chord the band plays
-        int Harmonised(int scaleStep, double position) =>
-            scaleStep.Mod(Scales.StepCount) == 2 && ShapeAt(position) is { } shape && !shape.Contains(2)
-                ? scaleStep + (shape.Contains(3) ? 1 : shape.Contains(1) ? -1 : 0)
-                : scaleStep;
+        // a harmony's note off the third its chord leaves out, a sus chord's, as a second voice keeps to the chord the band
+        // plays (LinePlacement.OffMissingThird)
+        int Harmonised(int scaleStep, double position) => LinePlacement.OffMissingThird(scaleStep, ShapeAt(position));
 
         // a twin plays over the source's own state, its chords and its bars', having none of its own
         foreach (var (source, target, _, _, _, _, _) in Pairs.Where(x => x.IsTwin))

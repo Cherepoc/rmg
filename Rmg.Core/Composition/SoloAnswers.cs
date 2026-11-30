@@ -68,7 +68,6 @@ internal static class SoloAnswers
         var track = song.TrackTimelineMap.GetValueOrDefault(soloTrack)
                     ?? EventStateTimelineMap.Create(song.Duration, EventTimeline.Create<StateMap>(song.Duration), melodyTrack.StateTimelineMap);
         var answers = new List<TimelineItem<StateMap>>();
-        double[] changes = [..song.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
         var melodyHeard = new Lazy<TimelineItem<StateMap>[]>(() => [..Realizer.GetNoteStates(melodyTrack, definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap)]);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord
         foreach (var (index, span, traced) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, x.IsOwn)))
@@ -79,7 +78,7 @@ internal static class SoloAnswers
             var counterRests = !trackOf.TryGetValue(TrackRole.CounterMelody, out var counter) || !song.TrackTimelineMap.TryGetValue(counter, out var counterTrack) || !counterTrack.EventTimeline.Any(IsIn);
             var melody = melodyTrack.EventTimeline.Where(IsIn).ToArray();
             // the band, which an answer's stacked notes stack on and its riff strikes with
-            var (band, chordAt, groove) = Solos.Band(song, trackOf, definitions, changes, span, [TrackRole.Solo]);
+            var (band, chordAt, groove) = Solos.Band(song, trackOf, definitions, span, [TrackRole.Solo]);
             // an answer over the band, any part of it but the lines, none where the melody plays alone, in the section or in
             // the phrases of the stretch it answers, as a texture leaves a phrase to the voice alone, so that a chord held
             // through the stretch, struck before it, accompanies it

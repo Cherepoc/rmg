@@ -255,4 +255,34 @@ public sealed class SuspensionTest
         await Assert.That(struck / (double)steps).IsGreaterThan(0.5);
         await Assert.That(on / (double)Math.Max(1, onNotes)).IsLessThan(off / (double)Math.Max(1, offNotes) + 0.08);
     }
+
+    /// <summary>
+    ///     A line's walk into a section never strikes on a pulse the third its band's chord leaves out, a sus chord's or a
+    ///     suspended one's, but passes over it (<see cref="LineFills" />): every walk's note of a line, its copies aside, on a
+    ///     pulse of its bar, judged over the chord the band strikes there (<see cref="Rmg.Tests.Arrangements.SoloTest.LeavesOutItsThird" />),
+    ///     over Rock and Power ballad songs, whose chords take sus shapes, and the suspending genres with every section
+    ///     suspending.
+    /// </summary>
+    [Test]
+    public async Task AWalksNoteOnAPulse_NeverStrikesTheThirdItsBandsSusChordLeavesOut()
+    {
+        Genre[] genres = [GenrePresets.Genre("rock"), GenrePresets.Genre("ballad"), ..Suspending.Select(x => Suspends(x, 1))];
+        var (walked, overSus) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 72), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genres[seed % genres.Length]))))
+        foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
+        foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk) > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == 0
+                                              && song.Song.Map!.PlaceOf(x.Position).OnPulse))
+        {
+            walked++;
+            if (!Rmg.Tests.Arrangements.SoloTest.LeavesOutItsThird(song, note.Position))
+                continue;
+            overSus++;
+            await Assert.That(note.Value.State.GetStateValue(StateKinds.ScaleStep).Mod(Rmg.Core.Composition.Scales.StepCount)).IsNotEqualTo(2)
+                .Because($"seed {song.Seed} {song.Song.TrackDefinitions[track].Role} at {note.Position}: pitches {string.Join(",", note.Value.Pitches)}");
+        }
+
+        // against the mechanism breaking (measured: 52 to 103 notes over a sus chord, of 366 to 442 on a pulse, at offsets 0 and 1000000)
+        Console.WriteLine($"{overSus} of {walked} walks' notes on a pulse over a sus chord");
+        await Assert.That(overSus).IsGreaterThan(5);
+    }
 }

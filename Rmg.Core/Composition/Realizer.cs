@@ -644,6 +644,21 @@ internal static class Realizer
         GetChord(StateAt(note, position, track, definition, common)).Chord;
 
     /// <summary>
+    ///     The chords part's chord at a place as it strikes it there, for a line to keep to (<see cref="ChordStateAt" />): a
+    ///     chord held through an inner line's steps read through them, as the chord struck before a step sounds on into it
+    ///     moved, its third suspended or its root fallen, rather than as none.
+    /// </summary>
+    internal static Func<double, StateMap?> BandAt(EventStateTimelineMap<StateMap> chords, IInstrumentTrack definition, StateTimelineMap common)
+    {
+        var held = HeldChanges(common);
+        return position => ChordStateAt(chords, definition, common, held, position);
+    }
+
+    /// <summary>Where the song's chords change, in order, but at an inner line's steps, which hold their chord.</summary>
+    internal static double[] HeldChanges(StateTimelineMap common) =>
+        [..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => common.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0)];
+
+    /// <summary>
     ///     The state of the chords part's note sounding at a place, struck at or before it since the chord changed, read as
     ///     a note there reads it, over the chords' own track and definition; none where it strikes no shaped chord since.
     /// </summary>

@@ -726,7 +726,11 @@ public sealed class SoloTest
                         var turns = starts.Contains(i) && i + 1 < played.Length && Math.Sign(played[i + 1].Value.Pitches[0] - b.Value.Pitches[0]) == -Math.Sign(move)
                                     && b.Value.Pitches[0] == (move > 0 ? played.Max(x => x.Value.Pitches[0]) : played.Min(x => x.Value.Pitches[0]));
                         var restarts = (way != 0 && Math.Sign(move) == -way || turns) && Math.Abs(move) < 12;
-                        await Assert.That(Math.Abs(move) <= 3 || restarts).IsTrue().Because($"seed {song.Seed} at {b.Position}");
+                        // or into a note on a pulse over a chord that leaves out its third, a note the run is landed on from its
+                        // third, the rest of the run moved with it (SoloLines.Land)
+                        var landed = b.Value.State.GetStateValue(CompositionStateKinds.BeatRank) == 0 && BandSteps(song, b.Position) is { } band && LeavesOutItsThird(song, b.Position)
+                                     && band.Contains(b.Value.State.GetStateValue(StateKinds.ScaleStep).Mod(Rmg.Core.Composition.Scales.StepCount));
+                        await Assert.That(Math.Abs(move) <= 3 || restarts || landed).IsTrue().Because($"seed {song.Seed} at {b.Position}");
                     }
                 }
                 if (gesture == SoloGesture.Held && played.Length > 0)
@@ -744,6 +748,82 @@ public sealed class SoloTest
         await Assert.That(held).IsGreaterThan(0);
         await Assert.That(scaleRuns).IsGreaterThan(0);
         await Assert.That(onChord / (double)held).IsGreaterThan(0.9);
+    }
+
+    /// <summary>
+    ///     The band's chord at a place, as the chords part strikes it there, a held chord through its inner line's steps
+    ///     (<see cref="Realizer.BandAt" />): its root and its notes' pitch classes above it, and its steps above its root in an
+    ///     octave; none where it strikes none.
+    /// </summary>
+    private static (int Root, HashSet<int> Above, HashSet<int> Steps)? BandChord(CorpusSong song, double position)
+    {
+        var stateMaps = song.Song.TrackEventStateTimelineMap;
+        var chordsTrack = song.Track(TrackRole.Chords);
+        if (Realizer.BandAt(stateMaps.TrackTimelineMap[chordsTrack], song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap)(position) is not { } band)
+            return null;
+        var (chord, steps, classes) = Realizer.GetChordNotes(band);
+        return (chord.Root, classes.Select(x => (x - chord.Root).Mod(12)).ToHashSet(), steps.Select(x => x.Mod(Rmg.Core.Composition.Scales.StepCount)).ToHashSet());
+    }
+
+    /// <summary>The band's chord's steps above its root in an octave at a place (<see cref="BandChord" />); none where it strikes none.</summary>
+    private static HashSet<int>? BandSteps(CorpusSong song, double position) => BandChord(song, position)?.Steps;
+
+    /// <summary>
+    ///     Whether the band's chord at a place (<see cref="BandChord" />) leaves out its third and sounds its fourth or its second in
+    ///     its place, a sus chord or a suspended one, not a power chord; not where it strikes none.
+    /// </summary>
+    internal static bool LeavesOutItsThird(CorpusSong song, double position) =>
+        BandChord(song, position) is { Above: var above } && !above.Overlaps([3, 4]) && above.Overlaps([2, 5]);
+
+    /// <summary>
+    ///     A solo's run or lick never strikes on a pulse the third its band's chord leaves out, a sus chord's or one an inner
+    ///     line suspends, but the note the chord sounds in its place (<see cref="LinePlacement.OffMissingThird" />); a power
+    ///     chord's third, an ordinary rock choice, it may. Over Rock and Power ballad songs, whose chords take sus shapes,
+    ///     as drawn and with every section suspending, their facets as drawn and near the plain end of the melody, whose
+    ///     solos are their own now and then: each note of a lone soloist's own solo on a pulse, of the scale and not held,
+    ///     nor a stacked one, judged over the chord the band strikes there (<see cref="Realizer.BandAt" />), as the solo is
+    ///     played over it.
+    /// </summary>
+    [Test]
+    public async Task ARunsNoteOnAPulse_NeverStrikesTheThirdItsBandsSusChordLeavesOut()
+    {
+        Genre[] genres = [Rmg.Tests.Genres.GenrePresets.Genre("rock"), Rmg.Tests.Genres.GenrePresets.Genre("ballad"), Rmg.Tests.Chords.SuspensionTest.Suspends("rock", 1), Rmg.Tests.Chords.SuspensionTest.Suspends("ballad", 1)];
+        var (judged, overSus, plainOverSus) = (0, 0, 0);
+        var songs = TestCorpus.Streamed(Enumerable.Range(0, 96), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genres[seed % genres.Length],
+            Facets: seed < 64 ? null : TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 0.2)))));
+        foreach (var song in songs)
+        {
+            foreach (var (index, isOwn, plan) in Gestures(song))
+            {
+                var solo = song.Solos[index];
+                if (!isOwn || solo.Soloists.Length > 1)
+                    continue;
+                var span = song.Map.Sections[index];
+                var notes = song.Song.Notes![song.Track(solo.Soloists[0])].Where(x => x.IsWithin(span.Start, span.End)
+                                                                                      && (solo.Soloists[0] == TrackRole.Solo || x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0));
+                foreach (var note in notes)
+                {
+                    var state = note.Value.State;
+                    if (state.GetStateValue(CompositionStateKinds.BeatRank) != 0 || state.GetStateValue(StateKinds.HeldDuration) > 0 || state.GetStateValue(StateKinds.Alteration) != 0
+                        || state.GetStateValue(CompositionStateKinds.LineVoices) > 1
+                        || !plan.Any(x => x.Gesture is SoloGesture.Run or SoloGesture.Lick && note.Position >= x.Start - 1e-9 && note.Position < x.End - 1e-9))
+                        continue;
+                    judged++;
+                    if (!LeavesOutItsThird(song, note.Position))
+                        continue;
+                    overSus++;
+                    plainOverSus += song.Seed >= 64 ? 1 : 0;
+                    // the line's own note, as its scale step above the chord's root has it, whatever a line in power chords sounds over it
+                    await Assert.That(state.GetStateValue(StateKinds.ScaleStep).Mod(Rmg.Core.Composition.Scales.StepCount)).IsNotEqualTo(2)
+                        .Because($"seed {song.Seed} at {note.Position}: pitches {string.Join(",", note.Value.Pitches)}");
+                }
+            }
+        }
+
+        // against the mechanism breaking (measured: 314 to 439 notes over a sus chord, 123 to 235 near the plain end, at offsets 0, 1000000, 20786000000 and 20787000000)
+        Console.WriteLine($"{overSus} of {judged} run and lick notes on a pulse over a sus chord, {plainOverSus} of them near the plain end");
+        await Assert.That(overSus).IsGreaterThan(20);
+        await Assert.That(plainOverSus).IsGreaterThan(0);
     }
 
     /// <summary>

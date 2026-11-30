@@ -58,11 +58,13 @@ internal static class LineFills
 
     /// <param name="streams">A run's own sequence, by its line's place (<see cref="SongMap.PlaceKey" />), so that the runs before it leave it.</param>
     /// <param name="taken">The lines another line walks into, which this one leaves to it.</param>
+    /// <param name="chords">The chords part, whose chord as it strikes it a walk's note keeps to (<see cref="Realizer.BandAt" />).</param>
     /// <returns>The song, and the lines this line walks into.</returns>
     public static (TrackEventStateTimelineMap<StateMap> Song, ImmutableHashSet<double> Walked) Apply(
         TrackEventStateTimelineMap<StateMap> song,
         int lineTrack,
         PitchInstrumentTrack definition,
+        KeyValuePair<int, IInstrumentTrack> chords,
         IReadOnlyList<PlayedRun> runs,
         Func<long, IGenerationContext> streams,
         SongMap map,
@@ -72,6 +74,7 @@ internal static class LineFills
     {
         var track = song.TrackTimelineMap[lineTrack];
         var common = song.CommonStateTimelineMap;
+        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, common);
         var (low, high) = Realizer.GetRange(definition);
         var walkedInto = new HashSet<double>();
         var events = track.EventTimeline.ToList();
@@ -95,16 +98,34 @@ internal static class LineFills
 
             var target = Pitch(events[after]);
             var scale = ScaleNotes(events[before], low, high);
+            // whether a pitch of the walk at a place, on a pulse, is the third the band's chord there leaves out, a sus chord's or
+            // a suspended one's, which the walk passes over rather than strike
+            bool OnMissingThird(double position, int pitch) =>
+                map.PlaceOf(position).OnPulse && LinePlacement.GetScaleStep(Chord(events[before].Value.ToTimelineItem(position)), pitch) is var step
+                                              && LinePlacement.OffMissingThird(step, BandAt(position)) != step;
+            // a walk by the scale's notes from a note, taken again without a pitch it would strike on a pulse on a missing third
+            int[] Walked(int start)
+            {
+                var notes = scale.ToList();
+                while (true)
+                {
+                    var walk = Walk(notes, start, target, positions.Length);
+                    var struck = positions.Zip(walk).Where(x => OnMissingThird(x.First, x.Second)).Select(x => x.Second).ToHashSet();
+                    if (notes.RemoveAll(struck.Contains) == 0)
+                        return walk;
+                }
+            }
+
             // a run the scale's notes nearest under the note it lands on, rising into it, or over it, falling, where the
             // line's range has too few under it, each the next of the scale at its own place, as a chord changing under the
-            // run changes it; a walk by the scale's notes from the note before
+            // run changes it, passing a missing third on a pulse; a walk from the note before
             int[]? Swept(int direction)
             {
                 var swept = new int[positions.Length];
                 var next = target;
                 for (var k = positions.Length - 1; k >= 0; k--)
                 {
-                    int[] here = [..ScaleNotes(events[before].Value.ToTimelineItem(positions[k]), low, high).Where(x => direction > 0 ? x < next : x > next)];
+                    int[] here = [..ScaleNotes(events[before].Value.ToTimelineItem(positions[k]), low, high).Where(x => (direction > 0 ? x < next : x > next) && !OnMissingThird(positions[k], x))];
                     if (here.Length == 0)
                         return null;
                     next = swept[k] = direction > 0 ? here[^1] : here[0];
@@ -113,7 +134,7 @@ internal static class LineFills
                 return swept;
             }
 
-            var walk = !sweeps ? Walk(scale, Pitch(events[before]), target, positions.Length) : Swept(1) ?? Swept(-1) ?? Walk(scale, target - 12, target, positions.Length);
+            var walk = !sweeps ? Walked(Pitch(events[before])) : Swept(1) ?? Swept(-1) ?? Walked(target - 12);
             var walked = positions.Zip(walk, (position, pitch) => (position, pitch)).Select((x, i) => Place(events[before], x.position, x.pitch, i)).ToArray();
             walkedInto.Add(run.Line);
             StateTrace.RecordSection(TracePoints.LineFill, lineTrack, map.PlayingAt(run.Line)?.Span.SectionId ?? 0, $"{positions.Length} notes into {run.Line}{(sweeps ? ", a run" : "")}", (run.Line, positions));
@@ -135,6 +156,15 @@ internal static class LineFills
 
         int Pitch(TimelineItem<StateMap> note) => LinePlacement.PitchOf(Chord(note), note.Value);
 
+        // the chord's notes as the chords part strikes it at a place (Realizer.BandAt), in scale steps above its root, none where
+        // it strikes none since the change; read only as the steps are, where a note may need them
+        IEnumerable<int> BandAt(double position)
+        {
+            if (bandAt(position) is { } state)
+                foreach (var step in Realizer.GetChordNotes(state).Steps)
+                    yield return step;
+        }
+
         // the scale's notes in the bass's range, of the chord the note before plays over
         int[] ScaleNotes(TimelineItem<StateMap> note, int from, int to)
         {
@@ -154,11 +184,7 @@ internal static class LineFills
             var state = BeatAccent.Restrike(before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape]), maxRank, maxRank)
                 .With(CompositionStateKinds.NoteKey, Seeds.Key(before.Value.GetStateValue(CompositionStateKinds.NoteKey), index + 1))
                 .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None);
-            var chord = Chord(state.ToTimelineItem(position));
-            // never the third a suspended chord holds back, but the step the chords sound in its place
-            if (common.GetEffectiveStateMapAt(position).GetStateValue(CompositionStateKinds.Suspension) is var to and not 0 && (pitch - chord.GetPitch(2)).Mod(12) == 0)
-                pitch += ((chord.Root + to - pitch).Mod(12) + 6).Mod(12) - 6;
-            return state.With(StateKinds.ScaleStep, LinePlacement.GetScaleStep(chord, pitch)).With(StateKinds.Alteration, 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
+            return state.With(StateKinds.ScaleStep, LinePlacement.GetScaleStep(Chord(state.ToTimelineItem(position)), pitch)).With(StateKinds.Alteration, 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
         }
     }
 

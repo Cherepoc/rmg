@@ -67,6 +67,33 @@ internal static class LinePlacement
     /// <summary>A stored line's note's pitch over its chord: its scale step's, raised or lowered by its alteration.</summary>
     internal static int PitchOf(ChordContext chord, StateMap note) => chord.GetPitch(note.GetStateValue(StateKinds.ScaleStep)) + note.GetStateValue(StateKinds.Alteration);
 
+    /// <summary>
+    ///     A line's scale step, counted from its chord's root, moved off the third its chord leaves out, a sus chord's or one
+    ///     an inner line suspends, to the chord's note beside it that sounds in its place, its fourth, or its second where it
+    ///     has no fourth, in the step's octave, as a line keeps to the chord the band plays; any other step as it is, and the
+    ///     third of a chord that has neither, a power chord's, which a line may sound.
+    /// </summary>
+    /// <param name="chord">The chord's notes, in scale steps above its root, as <c>Realizer</c> reads them (<see cref="Realizer.GetChordNotes" />); none where no chord sounds.</param>
+    internal static int OffMissingThird(int step, IEnumerable<int> chord) => InPlaceOfMissingThird(step, chord).DefaultIfEmpty(step).First();
+
+    /// <summary>
+    ///     The steps a chord sounds in place of the third it leaves out where a line's step is that third, its fourth first,
+    ///     then its second, in the step's octave (<see cref="OffMissingThird" />); none where the step is no third, or the
+    ///     chord has its third or neither; the chord read only where the step is a third, as a caller may read it lazily.
+    /// </summary>
+    internal static IEnumerable<int> InPlaceOfMissingThird(int step, IEnumerable<int> chord)
+    {
+        if (step.Mod(Scales.StepCount) != 2)
+            yield break;
+        var shape = chord.Select(x => x.Mod(Scales.StepCount)).ToHashSet();
+        if (shape.Contains(2))
+            yield break;
+        if (shape.Contains(3))
+            yield return step + 1;
+        if (shape.Contains(1))
+            yield return step - 1;
+    }
+
     /// <summary>The scale step of a note, counted from the chord's root: the step whose note is nearest it.</summary>
     internal static int GetScaleStep(ChordContext chord, int note)
     {

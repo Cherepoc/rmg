@@ -362,8 +362,9 @@ internal static class SoloLines
         var planned = new List<PlannedNote>();
         var landings = new List<(double Position, int Steps)>();
         var placing = 0;
-        void Add(double position, int pitch, double intensity, double held = 0, bool accented = false, bool release = false, bool stacked = false, bool octave = false, bool ghosts = false, bool run = false, double lift = 0) =>
-            planned.Add(new PlannedNote(position, pitch, intensity, held, accented, release, stacked, octave, ghosts, run, placing, false, lift));
+        void Add(double position, int pitch, double intensity, double held = 0, bool accented = false, bool release = false, bool stacked = false, bool octave = false, bool ghosts = false, bool run = false,
+            bool lick = false, double lift = 0) =>
+            planned.Add(new PlannedNote(position, pitch, intensity, held, accented, release, stacked, octave, ghosts, run, lick, placing, false, lift));
 
         // a note's place in the section, in the map's places a beat from 1, counted from the section's start, an answer's
         // as a solo's wherever its gap begins, which its draws are keyed by, so that a note added or left out before it, a
@@ -382,7 +383,7 @@ internal static class SoloLines
         // its key by its place
         TimelineItem<StateMap> Place(PlannedNote note)
         {
-            var (position, pitch, intensity, held, accented, release, stacked, octave, _, _, _, altered, lift) = note;
+            var (position, pitch, intensity, held, accented, release, stacked, octave, _, _, _, _, altered, lift) = note;
             var sung = MelodyAt(position);
             // in octaves as the soloist plays them, not as the melody it takes over did; a note of its own, its beat by its
             // place in its bar, the strongest on a pulse of it, the bars counted from the section's start, the weakest
@@ -549,7 +550,7 @@ internal static class SoloLines
                     var ghosting = gesture == SoloGesture.Lick && soloist.Ghosts && shape != SoloShape.Pedal && (positions.Length < 2 || positions[1] - positions[0] >= 0.25 - 1e-9);
                     for (var i = 0; i < positions.Length; i++)
                         Add(positions[i], pitches[i], level, accented: accents[i], stacked: stacks && accents[i], octave: gesture == SoloGesture.Lick, ghosts: ghosting && !accents[i],
-                            run: gesture == SoloGesture.Run);
+                            run: gesture == SoloGesture.Run, lick: gesture == SoloGesture.Lick);
                     StateTrace.RecordSection(TracePoints.SoloCells, SectionGenerator.SectionTrace, span.SectionId, $"{gesture} {shape} {string.Join("+", cells)}", (start, shape, cells));
                     if (pitches.Length > 0)
                         current = pitches[^1];
@@ -666,14 +667,15 @@ internal static class SoloLines
         // a run's note on a change's downbeat landed on the new chord's nearest note, a scale step or two away, the way the run
         // goes where two are as near: the run moved by as many steps from it on, leaping onto the chord's note as a player does
         // and going on from there, or, where that would leave the range, the note's cell from it on, or the cell whole, which
-        // keeps a figure's shape; the next nearest where none can, and none where every move would leave the range or strike
-        // a note twice running
-        void Land(int k)
+        // keeps a figure's shape; the next nearest where none can, and none where every move would leave the range, strike a
+        // note twice running or carry a note before it onto a missing third, which the notes after it are moved off in turn;
+        // the steps it moved by, none where it moved not
+        int? Land(int k)
         {
             var note = planned[k];
             var scale = ScaleNotes(note.Position);
             if (ChordNotes(note.Position).Contains(note.Pitch) || scale.Length == 0)
-                return;
+                return null;
             // the run the note is of, a run's notes going on in its phrase, and the cell it is in, from its accented first note
             bool OfRun(int i) => i >= 0 && i < planned.Count && planned[i].Run && planned[i].Phrase == note.Phrase;
             var (cellStart, cellEnd, runEnd) = (k, k, k);
@@ -696,19 +698,51 @@ internal static class SoloLines
                 if (moved.Any(x => x is null))
                     continue;
                 int PitchAt(int i) => i >= first && i <= last ? moved[i - first]!.Value : planned[i].Pitch;
-                if (Enumerable.Range(Math.Max(1, first), Math.Min(planned.Count - 1, last + 1) - Math.Max(1, first) + 1).Any(i => PitchAt(i) == PitchAt(i - 1) && planned[i].Pitch != planned[i - 1].Pitch))
+                if (Enumerable.Range(Math.Max(1, first), Math.Min(planned.Count - 1, last + 1) - Math.Max(1, first) + 1).Any(i => PitchAt(i) == PitchAt(i - 1) && planned[i].Pitch != planned[i - 1].Pitch)
+                    || Enumerable.Range(first, k - first).Any(i => OnMissingThird(planned[i] with { Pitch = PitchAt(i) })))
                     continue;
 
                 for (var i = first; i <= last; i++)
                     planned[i] = planned[i] with { Pitch = PitchAt(i) };
-                landings.Add((note.Position, move));
-                return;
+                return move;
             }
+
+            return null;
         }
 
+        // the band's chord's notes at a place as the chords part strikes it there, none where it strikes none, a soloing
+        // chords part's among them (Solos.Band)
+        int[]? BandSteps(double position) => chordAt(position) is { } struck ? [..Realizer.GetChordNotes(struck).Steps] : null;
+
+        // a run's or a lick's note on a pulse on the third the band's chord there leaves out, a sus chord's or a suspended
+        // one's, which the scale's notes between the pulses pass, a note of the scale as planned
+        bool OnMissingThird(PlannedNote note) =>
+            (note.Run || note.Lick) && !note.Altered && OnPulse(note.Position) && BandSteps(note.Position) is { } band && Chord(MelodyAt(note.Position).Value, note.Position) is var under
+            && LinePlacement.GetScaleStep(under, note.Pitch) is var step && LinePlacement.OffMissingThird(step, band) != step;
+
+        // the note on a missing third alone on the chord's note in its place, the fourth or the second, the first in the
+        // window, where no move of the run can land it, though it strike its neighbour's note again; where neither is in the
+        // window in the third's octave, the nearest of them an octave over or under that is, as the window may end beside the
+        // third; as it is where the chord has neither
+        int InPlaceOfThird(PlannedNote note)
+        {
+            var under = Chord(MelodyAt(note.Position).Value, note.Position);
+            var (low, high) = WindowAt(note.Position);
+            int[] steps = [..LinePlacement.InPlaceOfMissingThird(LinePlacement.GetScaleStep(under, note.Pitch), BandSteps(note.Position) ?? [])];
+            return steps.Select(under.GetPitch)
+                .Concat(steps.SelectMany(x => new[] { x - Scales.StepCount, x + Scales.StepCount }).Select(under.GetPitch).OrderBy(x => Math.Abs(x - note.Pitch)))
+                .Where(x => x >= low && x <= high).DefaultIfEmpty(note.Pitch).First();
+        }
+
+        // in the line's order, so that a note a move before carried onto a missing third or off a change's chord moves again: a
+        // note landing, and a note on a missing third landed on the chord's note beside it, always, the run moved with it
         for (var k = 0; k < planned.Count; k++)
-            if (planned[k].Run && chordChanges.Any(x => Math.Abs(x - planned[k].Position) < 1e-9) && Lands(k))
-                Land(k);
+        {
+            if (planned[k].Run && chordChanges.Any(x => Math.Abs(x - planned[k].Position) < 1e-9) && Lands(k) && Land(k) is { } move)
+                landings.Add((planned[k].Position, move));
+            if (OnMissingThird(planned[k]) && Land(k) is null)
+                planned[k] = planned[k] with { Pitch = InPlaceOfThird(planned[k]) };
+        }
 
         // a run's note off the beat into its next on the beat a whole step away played the semitone beside that note now and
         // then, a chromatic approach into it, as a jazz line puts its chord's notes on the beats, by its own key's draw
@@ -757,7 +791,7 @@ internal static class SoloLines
     ///     its pitch is off the scale, a chromatic approach's or a tune's blue note, and how much louder it plays than its
     ///     intensity has it, a velocity sum.
     /// </summary>
-    private sealed record PlannedNote(double Position, int Pitch, double Intensity, double Held, bool Accented, bool Release, bool Stacked, bool Octave, bool Ghosts, bool Run, int Phrase, bool Altered, double Lift);
+    private sealed record PlannedNote(double Position, int Pitch, double Intensity, double Held, bool Accented, bool Release, bool Stacked, bool Octave, bool Ghosts, bool Run, bool Lick, int Phrase, bool Altered, double Lift);
 
     /// <summary>Where a run is in its cells: on which cell, on which note of it, from which note the cell starts and which way it goes.</summary>
     internal sealed class CellCursor(int root)

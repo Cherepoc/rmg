@@ -97,7 +97,7 @@ internal static class InnerLines
             (_song, _draft) = (song, draft);
             _common = draft.Timeline.CommonStateTimelineMap;
             // the chords' changes, an inner line's steps, which hold their chord's root, aside
-            _changes = [.._common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => _common.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0)];
+            _changes = Realizer.HeldChanges(_common);
             _kept = draft.Chains.SelectMany(x => x.Chords.Append(x.Change)).ToHashSet();
             _chordsTrack = song.Track(TrackRole.Chords);
             _chordsMap = draft.Timeline.TrackTimelineMap.GetValueOrDefault(_chordsTrack.Key);
