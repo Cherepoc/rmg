@@ -228,6 +228,7 @@ internal static class SongStages
         new("Lift cues", LiftCues, CanSkip: true),
         new("Drum solos", Composition.DrumSolos.Apply, CanSkip: true),
         new("Lines", Lines, CanSkip: false),
+        new("Walk-ups", WalkUps, CanSkip: true),
         new("Doubling", Doubling, CanSkip: true),
         new("Call and response", Composition.CallAndResponse.Apply, CanSkip: true),
         new("Line chords", LineChordsStage, CanSkip: true),
@@ -491,6 +492,27 @@ internal static class SongStages
             .Select(x => new PlayedRun(x.Start, [x.Start - (x.Meter.BarDuration - x.Meter.Pulses[^1]), x.Start - LineFills.ShortestNote], 0)).ToArray();
         (timeline, _) = LineFills.Apply(timeline, riff.Key, (PitchInstrumentTrack)riff.Value, chords, restarts, place => song.Stream(SongStream.RiffTurnarounds, place), map,
             LineFills.Riff with { Chance = LineFills.TurnaroundChance.At(song.Facets[Facet.Melody], song.Genre.Chance(GenreChoices.Riff, "turnaround")) }, ImmutableHashSet<double>.Empty);
+        return draft with { Timeline = timeline };
+    }
+
+    /// <summary>
+    ///     The bass walking up or down into a chord within a section where its approach asks, diatonic or chromatic
+    ///     (<see cref="LineFills.WalkUps" />), with no drums' run, so that a band without drums walks too, before the
+    ///     doublings and the pedals that take the bass's notes as they are.
+    /// </summary>
+    internal static SongDraft WalkUps(SongDecisions song, SongDraft draft)
+    {
+        var (bass, chords) = (song.Track(TrackRole.Bass), song.Track(TrackRole.Chords));
+        var definition = (PitchInstrumentTrack)bass.Value;
+        var holds = draft.Holds(song);
+        var timeline = draft.Timeline;
+        foreach (var chromatic in new[] { false, true })
+        {
+            var runs = LineFills.WalkUps(timeline, bass.Key, definition, song.Form.Map, chromatic, (from, to) => holds.Meets(LineFills.KeepsOutOf, from, to, bass.Key));
+            (timeline, _) = LineFills.Apply(timeline, bass.Key, definition, chords, runs, place => song.Stream(SongStream.WalkUps, place), song.Form.Map,
+                LineFills.WalkUp with { Chromatic = chromatic }, ImmutableHashSet<double>.Empty);
+        }
+
         return draft with { Timeline = timeline };
     }
 

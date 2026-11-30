@@ -17,7 +17,19 @@ internal static class LineFills
 {
     /// <summary>How a line fills: how likely into a section of as much energy, whether only where it rests, at most how many notes, and how near before its walk its note before is, in bars.</summary>
     /// <param name="Runs">Whether it runs an octave of the scale in 16ths into the note it lands on, rather than walking on the drums' rhythm.</param>
-    public sealed record Way(double Chance, bool IntoRest, int MostNotes, int ReachBars, bool Runs = false);
+    /// <param name="Chromatic">Whether it walks by semitones into the note it lands on, rather than by the scale's steps.</param>
+    /// <param name="Point">The trace point its walks are traced at.</param>
+    /// <param name="KeepsStart">
+    ///     Whether the note it walks from is kept as its line placed it, a walk's own (<see cref="CompositionStateKinds.Walk" />), which
+    ///     a bass's cycle of root and fifth or its octaves leave as it is, so that the walk goes on from the note it sounds.
+    /// </param>
+    /// <param name="Exact">
+    ///     Whether it walks the scale exactly where it walks, read at its first note, as a raised step there has it, rather than at
+    ///     the note before, and never holds a note where the scale has fewer on the way than the walk has, as a sus chord's missing
+    ///     third taken out leaves it, leaving the line as it was there instead.
+    /// </param>
+    public sealed record Way(double Chance, bool IntoRest, int MostNotes, int ReachBars, bool Runs = false, bool Chromatic = false, string Point = TracePoints.LineFill, bool KeepsStart = false,
+        bool Exact = false);
 
     /// <summary>The bass, walking with half the runs in place of its notes, a bar from its note before.</summary>
     public static Way Bass { get; } = new(0.5, false, int.MaxValue, 1);
@@ -37,6 +49,20 @@ internal static class LineFills
     ///     a plain riff a little less (<see cref="GenreChoices.Riff" />).
     /// </summary>
     public static ByConvention TurnaroundChance { get; } = new(0.25, 0.3, 0.3);
+
+    /// <summary>
+    ///     The bass walking up or down into a chord within a section where its approach asks (<see cref="ChordApproach.Walk" />),
+    ///     every time it can (<see cref="WalkUps" />), on the bar's last pulses, three notes at most, from its note before in the
+    ///     chord it leaves, which it keeps as its line placed it; never holding a note on the way, where a missing third takes one
+    ///     out.
+    /// </summary>
+    public static Way WalkUp { get; } = new(1, false, 3, 1, Point: TracePoints.WalkUp, KeepsStart: true, Exact: true);
+
+    /// <summary>What a walk-up keeps out of: the drums' fills and solos, stop time, a cut, a kick-out, a build, a polymeter's cycle and the ending's last chord.</summary>
+    internal const Hold KeepsOutOf = Hold.Fill | Hold.Stop | Hold.Stopping | Hold.DrumSolo | Hold.Cut | Hold.KickOut | Hold.Build | Hold.Polymeter | Hold.Final | Hold.Cadenza;
+
+    /// <summary>The widest a walk-up fills, in semitones between its note before and the root it walks into: a fourth; the narrowest a minor third.</summary>
+    private const int WidestWalkUp = 5, NarrowestWalkUp = 3;
 
     /// <summary>The shortest a walk's note is, in beats: an 8th.</summary>
     public const double ShortestNote = 0.5;
@@ -97,7 +123,11 @@ internal static class LineFills
                 continue;
 
             var target = Pitch(events[after]);
-            var scale = ScaleNotes(events[before], low, high);
+            // by the scale, where it starts walking for an exact walk, as a raised step there has it, or by semitones, those the walk's notes take
+            // nearest the note it lands on, on the side it comes from
+            var scale = way.Chromatic
+                ? Enumerable.Range(1, positions.Length).Select(k => target - k * Math.Sign(target - Pitch(events[before]))).Order().ToArray()
+                : ScaleNotes(way.Exact ? events[before].Value.ToTimelineItem(from) : events[before], low, high);
             // whether a pitch of the walk at a place, on a pulse, is the third the band's chord there leaves out, a sus chord's or
             // a suspended one's, which the walk passes over rather than strike
             bool OnMissingThird(double position, int pitch) =>
@@ -135,13 +165,19 @@ internal static class LineFills
             }
 
             var walk = !sweeps ? Walked(Pitch(events[before])) : Swept(1) ?? Swept(-1) ?? Walked(target - 12);
+            // an exact walk, a walk-up, not played where it would hold a note, a step struck on a pulse on the band's missing
+            // third taken out of its way
+            if (way.Exact && walk.Prepend(Pitch(events[before])).Zip(walk, (a, b) => a == b).Any(x => x))
+                continue;
             var walked = positions.Zip(walk, (position, pitch) => (position, pitch)).Select((x, i) => Place(events[before], x.position, x.pitch, i)).ToArray();
             walkedInto.Add(run.Line);
-            StateTrace.RecordSection(TracePoints.LineFill, lineTrack, map.PlayingAt(run.Line)?.Span.SectionId ?? 0, $"{positions.Length} notes into {run.Line}{(sweeps ? ", a run" : "")}", (run.Line, positions));
+            StateTrace.RecordSection(way.Point, lineTrack, map.PlayingAt(run.Line)?.Span.SectionId ?? 0, $"{positions.Length} notes into {run.Line}{(sweeps ? ", a run" : "")}", (run.Line, positions));
             // a note held into the rest let go where the walk starts, a line singing one note at a time
             var held = events[before].Value.GetStateValue(StateKinds.HeldDuration);
             if (held > from - events[before].Position)
                 events[before] = events[before].Value.With(StateKinds.HeldDuration, from - events[before].Position).ToTimelineItem(events[before].Position);
+            if (way.KeepsStart)
+                events[before] = events[before].Value.With(CompositionStateKinds.Walk, 1).ToTimelineItem(events[before].Position);
             var last = events[before].Position;
             events.RemoveAll(x => x.Position > last + 1e-9 && x.Position < run.Line - 1e-9);
             events.AddRange(walked);
@@ -165,7 +201,7 @@ internal static class LineFills
                     yield return step;
         }
 
-        // the scale's notes in the bass's range, of the chord the note before plays over
+        // the scale's notes in the bass's range, of the chord a note plays over at its place
         int[] ScaleNotes(TimelineItem<StateMap> note, int from, int to)
         {
             var chord = Chord(note);
@@ -184,8 +220,76 @@ internal static class LineFills
             var state = BeatAccent.Restrike(before.Value.Except([StateKinds.HeldDuration, CompositionStateKinds.LinePickup, ..StateKinds.ChordShape]), maxRank, maxRank)
                 .With(CompositionStateKinds.NoteKey, Seeds.Key(before.Value.GetStateValue(CompositionStateKinds.NoteKey), index + 1))
                 .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None);
-            return state.With(StateKinds.ScaleStep, LinePlacement.GetScaleStep(Chord(state.ToTimelineItem(position)), pitch)).With(StateKinds.Alteration, 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
+            // a chromatic walk's note off the scale kept as the step nearest it, raised or lowered
+            var chord = Chord(state.ToTimelineItem(position));
+            var step = LinePlacement.GetScaleStep(chord, pitch);
+            return state.With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, way.Chromatic ? pitch - chord.GetPitch(step) : 0).With(CompositionStateKinds.Walk, 1).ToTimelineItem(position);
         }
+    }
+
+    /// <summary>
+    ///     Where the bass walks up or down into a chord within a section (<see cref="ChordApproach.Walk" />): at a change its
+    ///     approach asks to walk, diatonic or chromatic, where it lands on the new chord's root, from its note before in the chord
+    ///     it leaves a third or a fourth away, so that the walk fills the step between them rather than running, on the bar's
+    ///     last pulses, as many as the scale's notes between them, or the semitones up to three; not into a section, which
+    ///     the bass walks into with the drums, and never in a stretch the song holds that a walk-up keeps out of.
+    /// </summary>
+    /// <param name="held">Whether a stretch, from and to, meets one a walk-up keeps out of (<see cref="KeepsOutOf" />).</param>
+    internal static PlayedRun[] WalkUps(TrackEventStateTimelineMap<StateMap> song, int bassTrack, PitchInstrumentTrack definition, SongMap map, bool chromatic, Func<double, double, bool> held)
+    {
+        var track = song.TrackTimelineMap[bassTrack];
+        var common = song.CommonStateTimelineMap;
+        var events = track.EventTimeline.ToList();
+        var asked = chromatic ? ChordApproach.ChromaticWalk : ChordApproach.Walk;
+        var changes = Realizer.HeldChanges(common.OfScope(StateScope.Render));
+        var runs = new List<PlayedRun>();
+        for (var i = 1; i < changes.Length; i++)
+        {
+            var change = changes[i];
+            // within a section's play, from a chord of its own
+            if (map.PlayingAt(change) is not { IsEnding: false } play || change < play.Span.Start + 1e-9)
+                continue;
+            var from = Math.Max(changes[i - 1], play.Span.Start);
+            var after = events.FindIndex(x => Math.Abs(x.Position - change) < 1e-6);
+            var last = events.FindLastIndex(x => x.Position < change - 1e-9);
+            if (after < 0 || last < 0 || events[last].Position < from - 1e-9 || (ChordApproach)events[last].Value.GetStateValue(CompositionStateKinds.LineApproach) != asked)
+                continue;
+            // onto the new chord's root
+            var landing = Chord(events[after]);
+            var target = Pitch(events[after]);
+            if ((target - landing.GetPitch(0)).Mod(Realizer.OctaveNoteCount) != 0 || Chord(events[last]).GetPitch(0).Mod(Realizer.OctaveNoteCount) == target.Mod(Realizer.OctaveNoteCount))
+                continue;
+            // the bar's pulses before the change, in the chord it leaves
+            var place = map.PlaceOf(change - 1e-6);
+            var bar = change - 1e-6 - place.Beat;
+            double[] pulses = [..place.Meter.Pulses.Select(x => bar + x).Where(x => x > from + 1e-9 && x < change - 1e-9)];
+            for (var count = Math.Min(WalkUp.MostNotes, pulses.Length); count > 0; count--)
+            {
+                var positions = pulses[^count..];
+                var before = events.FindLastIndex(x => x.Position < positions[0] - 1e-9 && x.Value.GetStateValue(StateKinds.Alteration) == 0);
+                if (before < 0 || events[before].Position < from - 1e-9)
+                    continue;
+                var start = Pitch(events[before]);
+                var width = Math.Abs(target - start);
+                if (width is < NarrowestWalkUp or > WidestWalkUp)
+                    continue;
+                var chord = Chord(events[before].Value.ToTimelineItem(positions[0]));
+                var between = chromatic
+                    ? Math.Min(WalkUp.MostNotes, width - 1)
+                    : Enumerable.Range(-4 * Scales.StepCount, 12 * Scales.StepCount).Select(chord.GetPitch).Distinct().Count(x => x > Math.Min(start, target) && x < Math.Max(start, target));
+                if (between != count)
+                    continue;
+                if (!held(positions[0], change))
+                    runs.Add(new PlayedRun(change, [..positions], 0));
+                break;
+            }
+        }
+
+        return [..runs];
+
+        ChordContext Chord(TimelineItem<StateMap> note) => Realizer.ChordAt(note.Value, note.Position, track, definition, common);
+
+        int Pitch(TimelineItem<StateMap> note) => LinePlacement.PitchOf(Chord(note), note.Value);
     }
 
     /// <summary>The profile of a line that walks, by its part.</summary>

@@ -230,12 +230,12 @@ internal sealed class BarStateGenerator
 
     /// <summary>
     ///     How the bass leads out of every chord into the next, by how much it leads, the less conventional the section
-    ///     the more often from a semitone above, and what it lands on in every new chord, the less conventional the
+    ///     the more often from a semitone above, among a genre's ways where it names them, and what it lands on in every new chord, the less conventional the
     ///     section the less often the root.
     /// </summary>
     private IEnumerable<IStateTimeline> GenerateBassLeading(IGenerationContext context, ImmutableArray<double> changes, double bassLeading, double unconventionality)
     {
-        var approachWeights = ByConvention.Weigh(BassLeadingLayers.ApproachWeights, unconventionality);
+        var approachWeights = ByConvention.Weigh(BassLeadingLayers.ApproachWeights, unconventionality, _genre.Pool<ChordApproach>(GenreChoices.BassApproach));
         var approachGenerator = Generators.WeightedIndex(approachWeights);
         // a genre's bass leading more or less, through the chance's odds
         var leaning = Tilt.Of(BassLeadingLayers.GenreLeadOdds, _genre.Shift(GenreChoices.Bass, "leading"));

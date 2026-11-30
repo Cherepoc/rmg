@@ -77,9 +77,30 @@ internal static class BassLeadingLayers
         new(0.1, ChordApproach.Anticipation)
     ];
 
-    /// <summary>The approaches' weights at the ends: the semitone above, the line's least settled way in, leaning unconventional, never in the plainest song, the others as plain as they are middling.</summary>
+    /// <summary>
+    ///     The approaches' weights at the ends: the semitone above, the line's least settled way in, leaning unconventional,
+    ///     never in the plainest song, the others as plain as they are middling; and the walk-ups (<see cref="ChordApproach.Walk" />),
+    ///     a country bassist's, diatonic or chromatic, a genre's alone, which the songs never play (<see cref="GenreChoices.BassApproach" />).
+    /// </summary>
     public static ImmutableArray<(ChordApproach Approach, ByConvention Weight)> ApproachWeights { get; } =
-        [..Approaches.Select(x => (x.Value, RhythmicUnconventionality.WeightEnds(x.Weight, x.Value == ChordApproach.HalfStepAbove ? 1 : 0)))];
+    [
+        ..Approaches.Select(x => (x.Value, RhythmicUnconventionality.WeightEnds(x.Weight, x.Value == ChordApproach.HalfStepAbove ? 1 : 0))),
+        (ChordApproach.Walk, new ByConvention(0, 0, 0)),
+        (ChordApproach.ChromaticWalk, new ByConvention(0, 0, 0))
+    ];
+
+    /// <summary>An approach as a genre's page shows it.</summary>
+    public static string LabelOf(ChordApproach approach) => approach switch
+    {
+        ChordApproach.ScaleStep => "A scale step",
+        ChordApproach.HalfStepBelow => "A semitone below",
+        ChordApproach.HalfStepAbove => "A semitone above",
+        ChordApproach.Fifth => "The next chord's fifth",
+        ChordApproach.Anticipation => "The next root, early",
+        ChordApproach.Walk => "A walk up the scale",
+        ChordApproach.ChromaticWalk => "A chromatic walk",
+        _ => throw new ArgumentOutOfRangeException(nameof(approach), approach, null)
+    };
 
     /// <summary>
     ///     How the bass moves, as a line (<see cref="LineProfile" />): by step, its notes on the stronger beats the chord's and
@@ -125,7 +146,17 @@ public enum ChordApproach
     Fifth = 4,
 
     /// <summary>The next note itself, a little early.</summary>
-    Anticipation = 5
+    Anticipation = 5,
+
+    /// <summary>
+    ///     A walk by the scale's steps on the bar's last pulses from the note before into the next root a third or a fourth
+    ///     away, up or down, as a country bassist walks into the IV (<see cref="LineFills.WalkUps" />); a scale step into it
+    ///     where it cannot walk.
+    /// </summary>
+    Walk = 6,
+
+    /// <summary>A walk by semitones on the bar's last pulses into the next root a third or a fourth away, a wild song's; a scale step into it where it cannot walk.</summary>
+    ChromaticWalk = 7
 }
 
 /// <summary>What the bass plays on the first note of a new chord.</summary>

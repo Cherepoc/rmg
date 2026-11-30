@@ -280,7 +280,8 @@ internal sealed class Line
         var approached = approach switch
         {
             ChordApproach.None => note,
-            ChordApproach.ScaleStep => ApproachByStep(chord, chordToneClasses, beatRank, note, next),
+            // a walk's last note, a step from the next, which a walk-up replaces where it walks (LineFills.WalkUps)
+            ChordApproach.ScaleStep or ChordApproach.Walk or ChordApproach.ChromaticWalk => ApproachByStep(chord, chordToneClasses, beatRank, note, next),
             ChordApproach.HalfStepBelow => next - 1,
             ChordApproach.HalfStepAbove => next + 1,
             // the next chord's fifth where the line's scale over this chord has it, as a chromatic chord's may not, sounding

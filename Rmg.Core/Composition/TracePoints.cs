@@ -171,6 +171,12 @@ internal static class TracePoints
     public const string LineFill = "Line fill";
 
     /// <summary>
+    ///     The bass's walk up or down into a chord within a section (<see cref="Composition.LineFills.WalkUps" />): the change it
+    ///     walks into and the walk's notes' places (a tuple of a <c>double</c> and an array of <c>double</c>s).
+    /// </summary>
+    public const string WalkUp = "Walk-up";
+
+    /// <summary>
     ///     The parts the song holds back at its start, and the appearance each enters at, by its place among the song's
     ///     sections (an <c>ImmutableDictionary</c> of <see cref="Songs.TrackRole" />s and <c>int</c>s).
     /// </summary>

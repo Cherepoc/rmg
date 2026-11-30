@@ -20,6 +20,7 @@ public sealed class HoldsTest
     private static readonly (string Stage, Hold Kinds, bool Drums, bool OwnTrack)[] Adders =
     [
         ("Figures", Figures.KeepsOutOf, true, true),
+        ("Walk-ups", LineFills.KeepsOutOf, false, true),
         ("Broken pulse", BrokenPulse.KeepsOutOf, false, true),
         ("Mutations", Mutations.KeepsOutOf, true, true),
         ("Ghosts", Ghosts.KeepsOutOf, true, true),
@@ -35,7 +36,7 @@ public sealed class HoldsTest
     ];
 
     /// <summary>
-    ///     The genres whose songs play the stages: grooves, drum devices, a surf drop, a blues band's calls and answers, a jazz
+    ///     The genres whose songs play the stages: grooves, drum devices, a surf drop, a blues band's calls and answers, a bluegrass bass's walk-ups, a jazz
     ///     band's pushes and cadenzas, and a line held through its rests, a roll and a tremolo's build beside stop time and
     ///     ensemble hits, a ballad's broken chords in a steady pulse, and an orchestra's drums marking the form.
     /// </summary>

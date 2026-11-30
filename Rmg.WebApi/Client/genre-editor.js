@@ -362,7 +362,7 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
     // the choices about one part alone, which its tab shows after its instruments, rhythm and feel
     const PART_CHOICES = {
         melody: ["melodyRange", "sung", "hook", "sequence", "voice", "ornaments", "tension", "appoggiatura"],
-        bass: ["bass", "octaveBass", "alternatingBass", "glide", "glideRate", "bassLanding", "figure.bass"],
+        bass: ["bass", "octaveBass", "alternatingBass", "glide", "glideRate", "bassApproach", "bassLanding", "figure.bass"],
         riff: ["riff", "riffScale", "figure.riff"],
         chords: ["figure.chords", "arpeggio.chords"],
         rhythm: ["arpeggio.rhythm"],

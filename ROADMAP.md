@@ -1034,11 +1034,15 @@ a solo's tune across a key change.
   a phrase's second or fourth by preference, its notes placed three to a beat, written as state so that a copy plays
   it as its source does. Songs' own 0; Trap 20-35-50, Hip-hop 10-20-30. Rules: no triplet note across its bar, copies as
   their source.
-- **The bass's walk-up** (#306): a chord approach of its own, the bar's last beats before a change inside a section
-  walking by scale steps from the note before to the new root on the bar's pulse, up to three, placed by LineFills'
-  walk without the drums' run, so that drumless Bluegrass walks too; diatonic and up a fourth or a step at the plain
-  end, chromatic and either way at the wild; Country and Bluegrass first. Measured: the share of changes walked into;
-  rule: every walk note in its chord's scale but where the wild end allows; question `country-walkup`.
+- **Left by the bass's walk-up** (#306, built 30 November 2026 as `ChordApproach.Walk` and `ChromaticWalk`, a
+  `bassApproach` pool, `LineFills.WalkUps`): it walks only where the bass's notes as placed lie a third or a fourth apart,
+  so that a bass leaping a fifth the other way into the IV never walks, a third of the changes asked to walk and landing
+  on the root (2.8% of Country's changes, 3.9% of Bluegrass's), which the walk choosing its landing's octave could
+  raise; a step up (IV to V), which a diatonic walk has nothing to fill, walks never; and the other presets that would
+  walk (Folk, Blues, Soul, Rock, Ska, Reggae, Pop, Power ballad, Surf rock) name no walk yet.
+  A walk into a section, the melody's lead-in and the riff's turnaround still read their scale at the note before
+  rather than where they walk, and may hold a note where a sus chord's missing third is taken out of their way, both of
+  which a walk-up does not (`LineFills.Way.Exact`, 30 of 256 songs were it every walk's).
 - **A quieter appearance plucked** (#309): a `louderForms` option, `pizzicato`, the calm mirror of `strings`: in a
   quieter section the held strings on the chords or pad and a cello or contrabass bass on pizzicato, the chords taking
   a slow broken figure so the plucks ring. Songs' own 0; Orchestral, Cinematic piano, Chamber 20-40-50. Measured: the

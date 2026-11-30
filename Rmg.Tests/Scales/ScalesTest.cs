@@ -191,7 +191,10 @@ public sealed class ScalesTest
             var ownScale = sounding?.Value.State.GetStateValue(CompositionStateKinds.LineScale) > (int)LineScale.Pentatonic;
             // a solo's run approaching its next note on the beat chromatically, its scale step altered, on purpose (SoloLines)
             var soloApproach = sounding?.Value.State is { } state && state.GetStateValue(CompositionStateKinds.SoloIntensity) > 0 && state.GetStateValue(StateKinds.Alteration) != 0;
-            if (isChromaticApproach || isPedal || ownScale || soloApproach || ownLineScales.Any(x => note.Position >= x.Start && note.Position < x.End) || pinched.Any(x => Math.Abs(x - note.Position) < 1e-3) || planed.Any(x => Math.Abs(x - note.Position) < 1e-3))
+            // and a chromatic walk-up's note, a wild song's way into a chord by semitones (LineFills.WalkUps)
+            var isChromaticWalk = sounding?.Value.State is { } walked && walked.GetStateValue(CompositionStateKinds.Walk) > 0
+                                                                     && (ChordApproach)walked.GetStateValue(CompositionStateKinds.LineApproach) == ChordApproach.ChromaticWalk;
+            if (isChromaticApproach || isChromaticWalk || isPedal || ownScale || soloApproach || ownLineScales.Any(x => note.Position >= x.Start && note.Position < x.End) || pinched.Any(x => Math.Abs(x - note.Position) < 1e-3) || planed.Any(x => Math.Abs(x - note.Position) < 1e-3))
                 continue;
 
             var scale = Rmg.Core.Composition.Realizer.AlterScaleSteps(offsets.GetEffectiveValueAt(note.Position), AlteredAt(note.Position));

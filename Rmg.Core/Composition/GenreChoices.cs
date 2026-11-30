@@ -574,6 +574,13 @@ public static class GenreChoices
     /// <summary>How many of its notes a gliding part slides into, from 0, none, through 50, half, as the songs' do, to 100, every one it may (<see cref="Expression.GlideRate" />).</summary>
     public static GenreChoice GlideRate { get; } = Values("glideRate", "Glide's share", [("share", "Notes slid into")], Facet.Sound);
 
+    /// <summary>
+    ///     How the bass leads into a new chord when it does (<see cref="BassLeadingLayers.Approaches" />): a scale step, a semitone
+    ///     below or above, the next chord's fifth, the next root early, or a walk up the scale or by semitones.
+    /// </summary>
+    public static GenreChoice BassApproach { get; } = Pool("bassApproach", "Bass's approach",
+        BassLeadingLayers.ApproachWeights.Select(x => (Name(x.Approach.ToString()), BassLeadingLayers.LabelOf(x.Approach), x.Weight)));
+
     /// <summary>What the bass lands on in a new chord (<see cref="BassLeadingLayers.Arrivals" />): its root, its third, its fifth, a step down onto it, or its figure's note.</summary>
     public static GenreChoice BassLanding { get; } = Pool("bassLanding", "Bass's landing",
         BassLeadingLayers.ArrivalWeights.Select(x => (Name(x.Arrival.ToString()), BassLeadingLayers.LabelOf(x.Arrival), x.Weight)));
@@ -956,7 +963,7 @@ public static class GenreChoices
     /// <summary>Every choice, in the order a link writes them.</summary>
     public static ImmutableArray<GenreChoice> All { get; } =
     [
-        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Voicing, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, DeceptiveCadence, CadentialSixFour, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
+        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Voicing, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, DeceptiveCadence, CadentialSixFour, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassApproach, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
         SectionChanges, Polymeter, PolymeterCell, LineRun, SoloAnswers, CallAndResponse, LastRepeat, RiffSection, Doubling, InstrumentSwitches, Space, DrumJob, Marks, Register, Tuning, DrumSounds, DrumStrokes, DrumRoleMoves, LouderForms, HarmonyInterval, Vamp, RiffScale,
         ..InstrumentPools.Select(x => Instruments[x.Role]),
         Kit,

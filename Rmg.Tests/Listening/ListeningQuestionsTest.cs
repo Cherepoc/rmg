@@ -122,8 +122,17 @@ public sealed class ListeningQuestionsTest
         new("chamber-six-four", "A Chamber phrase's last bar of V opening on the home chord over the V's bass, the cadential six-four, the upper parts falling onto V's chord over the note the bass holds before home, against the bar on V alone: a cadence that arrives, or a bar that stalls?",
             "Whether the concert and ballad genres' cadences open on the six-four (cadentialSixFour.sections, Chamber 60-50-30, Orchestral 50-45-30, Cinematic piano 40-40-30, Symphonic 40-35-25, Power ballad 20-20-15, Soul 10-15-10: Progressions.SixFour, a pattern's last V a bar long or longer halved, the home chord's shape first, the bass holding the V's root under both halves, SectionPedals), here every such cadence against none; heard worse, the genres' chances lowered or taken out.", "chamber", [],
             new() { ["cadentialSixFour"] = new() { ["sections"] = 0 } },
-            x => SixFours(x) is { Length: > 0 } at ? at[0] : null, Places: SixFours, Part: "Chords", WithPatch: new() { ["cadentialSixFour"] = new() { ["sections"] = 100 } })
+            x => SixFours(x) is { Length: > 0 } at ? at[0] : null, Places: SixFours, Part: "Chords", WithPatch: new() { ["cadentialSixFour"] = new() { ["sections"] = 100 } }),
+        new("country-walkup", "A Country bass walking up or down the scale on the bar's last beats into the next chord's root a third or a fourth away, G–A–B into C, against the bass leading in by one note or none: the walk-up that ties the changes together, or a run that crowds the tune?",
+            "Whether Country's and Bluegrass's basses walk into their chords within a section (bassApproach.walk, Country 60-50-40, Bluegrass 70-60-45, chromaticWalk 0-10-25 each: LineFills.WalkUps, on the bar's pulses, where the bass lands on the root a third or a fourth from its note before, some 3% and 5% of their changes), here every approach a walk where it can against none; heard worse, the walk taken out or made rarer.", "country", [],
+            new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
+            x => WalkUps(x) is { Length: > 0 } at ? at[0] : null, Places: WalkUps, Part: "Bass",
+            WithPatch: new() { ["bassApproach"] = new() { ["scaleStep"] = 0, ["halfStepBelow"] = 0, ["halfStepAbove"] = 0, ["fifth"] = 0, ["anticipation"] = 0, ["walk"] = 100, ["chromaticWalk"] = 0 } })
     ];
+
+    /// <summary>Where a song's bass walks up or down into a chord within a section, its walk's first note, in beats (<see cref="LineFills.WalkUps" />).</summary>
+    private static double[] WalkUps(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.WalkUp).Select(x => ((double Line, double[] Positions))x.Value!).Select(x => x.Positions[0]).Order()];
 
     /// <summary>Where a song's cadential six-fours start, in beats, at every pass of their sections' patterns (<see cref="Core.Composition.Progressions.SixFour" />).</summary>
     private static double[] SixFours(CorpusSong song)
