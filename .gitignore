@@ -14,3 +14,4 @@ Rmg.WebApi/wwwroot/
 
 # test reports, written by dotnet test
 TestResults/
+__pycache__/
