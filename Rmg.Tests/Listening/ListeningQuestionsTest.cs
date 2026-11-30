@@ -89,8 +89,19 @@ public sealed class ListeningQuestionsTest
         new("ballad-suspension", "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
             "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
             new() { ["harmonyDevices"] = new() { ["suspension"] = 0 } },
-            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } })
+            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } }),
+        new("trance-build-kickout", "A Trance build into its drop played without the kick, and the bass with it, the snare's roll and the riser over no low end for its last bars until the drop's downbeat brings both back, against the same build over the kick's four on the floor: a drop that lands harder, or a build that loses its drive?",
+            "Whether a dance genre's drop takes the kick out over its build (kickOut.drops, Trance 50-70-80, Psytrance 40-60-70, the other dropping genres as their lines: GrooveTreatment.KickOut over FormLayers.BuildOf, the bass leaving with it, KickOutBass), here every drop's build whose kick plays against none; heard worse, Trance's and Psytrance's chances lowered to their lines'.", "trance", [],
+            new() { ["kickOut"] = new() { ["drops"] = 0 } },
+            x => BuildsKickedOut(x) is { Length: > 0 } at ? at[0] : null, Places: BuildsKickedOut, Part: "Kick", WithPatch: new() { ["kickOut"] = new() { ["drops"] = 100 } })
     ];
+
+    /// <summary>Where a song's builds into a drop the kick goes out for start, in beats (<see cref="TracePoints.KickOuts" />).</summary>
+    private static double[] BuildsKickedOut(CorpusSong song)
+    {
+        var drops = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).Select(x => (double)x.Value!).ToArray();
+        return [..((ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!).Where(x => drops.Any(d => Math.Abs(d - x.To) < 1e-6)).Select(x => x.From).Order()];
+    }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];

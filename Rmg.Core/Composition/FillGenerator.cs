@@ -235,7 +235,9 @@ internal sealed class FillGenerator
         var tilt = Tilt.Of(SectionEnergy.HighOdds, weight);
         // and which way the energy goes, which makes stopping the groove likelier into a quieter section
         var direction = SectionEnergy.Tilt(lift, ending.Rhythm.Coupling);
-        var play = line.HasFill ? DrawPlay(drummer, ending, tilt, direction, weight) : FillPlay.None;
+        // a drop's build, which a kick-out spans where it leaves something, the fill played otherwise
+        var build = line.Build is { } from && KicksOut(song, edits, from, line.Position) ? line.Position - from : (double?)null;
+        var play = line.HasFill ? DrawPlay(drummer, ending, tilt, direction, weight, line.Build is not null, build) : FillPlay.None;
         var rhythm = FillRhythm.Of(ending.Groove.Source, play.Layer, minNote, meter);
         _lastRun = [];
         // the play as the fill played it, a kick-out with nothing to take out kept
@@ -281,23 +283,31 @@ internal sealed class FillGenerator
     /// <param name="tilt">How the line's weight leans the fill: longer on the heavy side.</param>
     /// <param name="direction">How the energy the line leads into leans it: stopping into a quieter section.</param>
     /// <param name="weight">How much the line weighs, which makes the fill fuller or sparser.</param>
+    /// <param name="isDrop">Whether the line is a drop's, whose kick-out is its build's alone.</param>
+    /// <param name="build">How long the build into the line is, in beats, where it is a drop's with a kick to take out, which a kick-out there spans.</param>
     private FillPlay DrawPlay(
         Drummer drummer,
         FillSection section,
         Tilt tilt,
         Tilt direction,
-        double weight
+        double weight,
+        bool isDrop,
+        double? build
     )
     {
         var (rhythm, grooves) = (section.Fills, section.Groove);
+        // the kick taken out over a drop's build in place of its fill, a genre's, from the kick-out's stream, the roll and
+        // the risers over no low end into the drop's downbeat
+        if (build is { } bars && _kickOut.TestProbability(FillLayers.KickOutChance.At(rhythm.Value, _genre.Chance(GenreChoices.KickOut, "drops"))))
+            return new FillPlay(bars, GrooveTreatment.KickOut, FillRun.Rest, FillRhythm.PlainLayer, IsBuild: true);
         // a genre's drums filling more or less, its spans leaning as the line's weight leans them
         var amount = Tilt.Of(FillLayers.GenreAmountOdds, _genre.Shift(GenreChoices.Fills, "amount"));
         var span = _line.Pick(amount.Weigh(tilt.Weigh(drummer.WeighSpans(FillLayers.Spans), FillLayers.GetSpanLoudness), FillLayers.GetSpanLoudness));
         if (span <= 0)
             return FillPlay.None;
 
-        // the kick taken out, a genre's, from a stream of its own
-        if (_kickOut.TestProbability(FillLayers.KickOutChance.At(rhythm.Value, _genre.Chance(GenreChoices.KickOut, "lines"))))
+        // the kick taken out, a genre's, from a stream of its own, a drop's over its build alone
+        if (!isDrop && _kickOut.TestProbability(FillLayers.KickOutChance.At(rhythm.Value, _genre.Chance(GenreChoices.KickOut, "lines"))))
             // a beat at least, as a kick left out for less goes unheard
             return new FillPlay(Math.Max(span, FillLayers.ShortestKickOut), GrooveTreatment.KickOut, FillRun.Rest, CreateLayer(drummer, rhythm, FillLayers.Fullness, Feels.Of(grooves.Source), section.Facets[Facet.Feel]), 0, false);
 
@@ -450,8 +460,8 @@ internal sealed class FillGenerator
         if (play.Span <= 0)
             return (0, play);
 
-        // the bar's last node of the span's length in four
-        var span = meter.SpanOf(play.Span);
+        // the bar's last node of the span's length in four, or a build's bars as they are
+        var span = play.IsBuild ? play.Span : meter.SpanOf(play.Span);
         // a fill shorter than a beat is a note of the fill's rhythm, so that in a tuplet it falls on the tuplet
         if (rhythm.Tuplet != 1 && span < 1)
             span = rhythm.Push;
@@ -462,16 +472,10 @@ internal sealed class FillGenerator
         // no further back than the line leaves it room
         span = Math.Min(span, room);
         var from = line - span;
-        // a kick-out only where the kick plays into the line and the rest of the groove plays on, the groove kept where the
-        // kick plays alone, as in an intro's bar of the kick and the bass, which taking it out would leave silent, and where
-        // the kick plays none, which leaves nothing to take out
         var kick = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
-        bool Strikes(int track) => song.TrackTimelineMap.TryGetValue(track, out var timeline)
-                                   && timeline.EventTimeline.Any(x => x.IsWithin(from, line) && edits.Strikes(song, track, x.Position));
-        // a fill into a bar of ensemble hits keeps the ground as its groove plays it, whose notes the band strikes there, the
-        // run and the feet leaving it, as a drummer fills over the kick the band hits with
-        var ground = _hitBars.Any(x => from < x.End - 1e-6 && line > x.Start + 1e-6) ? _grounds : [];
-        if (play.Treatment == GrooveTreatment.KickOut && (!Strikes(kick) || !_drumTracks.Any(x => x != kick && Strikes(x)) || ground.Contains(kick)))
+        bool Strikes(int track) => StrikesIn(song, edits, track, from, line);
+        var ground = GroundKept(from, line);
+        if (play.Treatment == GrooveTreatment.KickOut && !KicksOut(song, edits, from, line))
             play = play with { Treatment = GrooveTreatment.Keep };
 
         var cleared = play.Treatment switch
@@ -505,6 +509,28 @@ internal sealed class FillGenerator
             Spans.Add((from, line));
         return (span, play);
     }
+
+    /// <summary>
+    ///     Whether a kick-out over a span leaves something: only where the kick plays into the line and the rest of the
+    ///     groove plays on, the groove kept where the kick plays alone, as in an intro's bar of the kick and the bass, which
+    ///     taking it out would leave silent, where the kick plays none, which leaves nothing to take out, and where the fill
+    ///     keeps the kick as the ground.
+    /// </summary>
+    private bool KicksOut(TrackEventStateTimelineMap<StateMap> song, TimelineEdits edits, double from, double line)
+    {
+        var kick = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
+        return StrikesIn(song, edits, kick, from, line) && _drumTracks.Any(x => x != kick && StrikesIn(song, edits, x, from, line)) && !GroundKept(from, line).Contains(kick);
+    }
+
+    /// <summary>
+    ///     The drums a fill over a span keeps as its groove plays them: into a bar of ensemble hits the ground, whose notes
+    ///     the band strikes there, the run and the feet leaving it, as a drummer fills over the kick the band hits with.
+    /// </summary>
+    private ImmutableHashSet<int> GroundKept(double from, double line) => _hitBars.Any(x => from < x.End - 1e-6 && line > x.Start + 1e-6) ? _grounds : [];
+
+    /// <summary>Whether a drum strikes in a span, the edits made so far.</summary>
+    private static bool StrikesIn(TrackEventStateTimelineMap<StateMap> song, TimelineEdits edits, int track, double from, double line) =>
+        song.TrackTimelineMap.TryGetValue(track, out var timeline) && timeline.EventTimeline.Any(x => x.IsWithin(from, line) && edits.Strikes(song, track, x.Position));
 
     /// <summary>
     ///     A run over the span, in the fill's rhythm, each note accented by its rank as the groove's are, and louder or
@@ -604,13 +630,15 @@ internal sealed class FillGenerator
 ///     layer over the groove's rhythm, and whether it starts off the beat or fades.
 /// </summary>
 /// <param name="SpanShift">How many notes near an 8th it starts earlier, or later where negative; a bar-long one always later.</param>
+/// <param name="IsBuild">Whether it spans a drop's build, its bars as long as they are, rather than a fill's span within the bar.</param>
 internal sealed record FillPlay(
     double Span,
     GrooveTreatment Treatment,
     FillRun Run,
     StateMap Layer,
     int SpanShift = 0,
-    bool Fades = false
+    bool Fades = false,
+    bool IsBuild = false
 )
 {
     public static FillPlay None { get; } = new(0, GrooveTreatment.Keep, FillRun.Rest, FillRhythm.PlainLayer);
@@ -645,6 +673,7 @@ internal sealed record PlayedRun(double Line, ImmutableArray<double> Positions, 
 /// <param name="HasFill">Whether a fill may play before it; none where the song's form has the drums wait.</param>
 /// <param name="IsLandingForced">Whether the drums always land on it, as where the band comes in.</param>
 /// <param name="Room">How far before it a fill may start at the most, in beats, as where one part opens the song alone.</param>
+/// <param name="Build">Where the build into it starts, where it is a drop (<see cref="FormLayers.BuildOf" />), whose bars a kick-out at it spans.</param>
 internal sealed record FillLine(
     double Position,
     FillSection Ending,
@@ -652,7 +681,8 @@ internal sealed record FillLine(
     double Weight,
     bool HasFill = true,
     bool IsLandingForced = false,
-    double Room = double.PositiveInfinity
+    double Room = double.PositiveInfinity,
+    double? Build = null
 )
 {
     /// <summary>The lift into the section the line starts (<see cref="FillSection.LiftInto" />).</summary>

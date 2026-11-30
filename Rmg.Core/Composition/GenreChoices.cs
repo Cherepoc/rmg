@@ -497,8 +497,12 @@ public static class GenreChoices
     /// <summary>How much the drums fill, from 0, seldom and short, through 50, as the songs have it, to 100, often and long (<see cref="FillLayers.GenreAmountOdds" />).</summary>
     public static GenreChoice Fills { get; } = Values("fills", "Fills", [("amount", "Amount")], Facet.Fills);
 
-    /// <summary>The chance a fill's line takes the kick out instead, the groove playing on without it into the downbeat (<see cref="FillLayers.KickOutChance" />).</summary>
-    public static GenreChoice KickOut { get; } = Chances("kickOut", "Kick-out", [("lines", "Lines the kick drops out for", FillLayers.KickOutChance)]);
+    /// <summary>
+    ///     The chance a fill's line takes the kick out instead, the groove playing on without it into the downbeat, and a
+    ///     drop's over its build, the roll and the risers over no low end (<see cref="FillLayers.KickOutChance" />).
+    /// </summary>
+    public static GenreChoice KickOut { get; } = Chances("kickOut", "Kick-out",
+        [("lines", "Lines the kick drops out for", FillLayers.KickOutChance), ("drops", "Drops whose build the kick drops out for", FillLayers.KickOutChance)]);
 
     /// <summary>How a reharmonised chord is substituted: a third away, a secondary dominant into the next chord, or a major chord borrowed minor (<see cref="Composition.Reharmonisation.Kinds" />).</summary>
     public static GenreChoice ReharmonisedChords { get; } = Pool("reharmonisation", "Reharmonised chords",

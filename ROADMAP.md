@@ -1011,11 +1011,6 @@ a solo's tune across a key change.
   departing section moving one step of its time feel at the phrase its course turns, the riff the same. The texture's
   build and thin left as they are. Measured: the share of a section's bars whose note length or feel differs from its
   first bar's, against the same songs without it; a question for each reader.
-- **A build without its kick** (#267, the kick-out's): a drop's kick-out (`GrooveTreatment.KickOut`) spanning the build's
-  bars (`FormLayers.RollBars`) rather than a fill's span, the roll and the risers over no low end and the drop's downbeat
-  bringing the kick back, the bass leaving with it already (`KickOutBass`); the same chance and stream, Trance and
-  Psytrance raising theirs at drops. Measured: the share of drops whose last build bar has no kick; question
-  `trance-build-kickout`.
 - **Four figures more** (#264, #270, #273, #280), rows of `Figures.All`, no stage: `fourToTheBar` on the chords (the
   swing guitar's chunk, the blues and Motown piano's pump; Jazz, Soul, Blues, Country), `doubleSkank` on the chords (4,
   6, 12, 14, leaning to louder sections; Reggae, Dub, Ska), `dembow` a backbeat with a ground of the same name on the

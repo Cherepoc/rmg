@@ -23,15 +23,6 @@
     },
     "seeds": [
       {
-        "seed": "2",
-        "at": 7.2,
-        "from": 5.5,
-        "listen": [
-          "Pad (Pad 2 (warm))",
-          "Riff (Lead 1 (square))"
-        ]
-      },
-      {
         "seed": "3",
         "at": 137.4,
         "from": 135.6,
@@ -48,6 +39,15 @@
         "listen": [
           "Pad (Pad 7 (halo))",
           "Bass (Synth Bass 2)",
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 135.3,
+        "from": 133.6,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))",
           "Chords (Pad 3 (polysynth))"
         ]
       },
@@ -485,6 +485,85 @@
         "from": 0.8,
         "listen": [
           "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trance-build-kickout",
+    "question": "A Trance build into its drop played without the kick, and the bass with it, the snare's roll and the riser over no low end for its last bars until the drop's downbeat brings both back, against the same build over the kick's four on the floor: a drop that lands harder, or a build that loses its drive?",
+    "decides": "Whether a dance genre's drop takes the kick out over its build (kickOut.drops, Trance 50-70-80, Psytrance 40-60-70, the other dropping genres as their lines: GrooveTreatment.KickOut over FormLayers.BuildOf, the bass leaving with it, KickOutBass), here every drop's build whose kick plays against none; heard worse, Trance's and Psytrance's chances lowered to their lines'.",
+    "genre": "trance",
+    "with": {
+      "genre": {
+        "kickOut": {
+          "drops": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "kickOut": {
+          "drops": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 190.6,
+        "from": 188.8,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 49.4,
+        "from": 47.6,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 77.1,
+        "from": 75.3,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 241.7,
+        "from": 240,
+        "listen": [
+          "Kick",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 135.1,
+        "from": 133.3,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 164.7,
+        "from": 162.9,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Kick"
         ]
       }
     ]

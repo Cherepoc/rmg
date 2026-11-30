@@ -460,7 +460,8 @@ internal sealed class SongFormGenerator
                     edits.Hit(snare, position, FormLayers.BuildRollFrom + (FormLayers.BuildRollTo - FormLayers.BuildRollFrom) * share, 0, line.Ending.SectionId, HitKind.Build);
                 }
 
-            lines[i] = line with { IsLandingForced = true };
+            // the drums landing on it, and its build, which a kick-out at it spans
+            lines[i] = line with { IsLandingForced = true, Build = rollFrom };
             drops.Add(line.Position);
             if (kind == DropKind.Filtered)
                 filtered.Add(line.Position);

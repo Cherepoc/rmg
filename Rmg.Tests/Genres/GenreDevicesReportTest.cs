@@ -418,6 +418,11 @@ public sealed class GenreDevicesReportTest
             ["phrase lines kicked out"] = song.Trace.Count(x => x.Point == TracePoints.FillDecision) is var lines2 and > 0
                 ? (song.Trace.SingleOrDefault(x => x.Point == TracePoints.KickOuts)?.Value is ImmutableArray<(double, double)> kickOuts ? kickOuts.Length : 0) / (double)lines2
                 : double.NaN,
+            // of the drops whose build has a bar, those whose last, the roll's 32nds, the kick leaves out (GrooveTreatment.KickOut over FormLayers.BuildOf)
+            ["drops whose last build bar has no kick"] = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop)
+                .Select(x => FormLayers.RollBars(song.Song.Map!, (double)x.Value! - song.Song.Map!.BarBefore((double)x.Value!))).Where(x => !x.IsEmpty).ToArray() is { Length: > 0 } builds
+                ? builds.Average(x => song.Song.Notes!.Where(n => DrumGroups.Kick.Tracks.Contains(n.Key)).Any(n => n.Value.Any(k => k.IsWithin(x[^1].Start, x[^1].End))) ? 0 : 1.0)
+                : double.NaN,
             ["bars with a hat roll"] = sections.Sum(x => x.Bars.Count()) is var bars and > 0
                 ? hatRolls.Length / (double)bars
                 : double.NaN,
@@ -543,7 +548,7 @@ public sealed class GenreDevicesReportTest
         ["solos trading with the drums"] = "solos", ["solos played together, twinned or shared"] = "solos", ["phrase lines filled"] = "fills",
         ["pitched solos of their own"] = "solos", ["solos on the melody rolling round it"] = "solos", ["pitched soloists playing their own figures"] = "soloPatterns",
         ["pitched soloists repeating a run's figure"] = "soloPatterns", ["pitched soloists settling after held notes"] = "soloPatterns",
-        ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut",
+        ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut", ["drops whose last build bar has no kick"] = "kickOut",
         ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling", ["sections singing the melody in unison"] = "doubling",
         ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
         ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
