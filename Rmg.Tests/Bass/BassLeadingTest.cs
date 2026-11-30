@@ -82,7 +82,7 @@ public sealed class BassLeadingTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         foreach (var note in song.Song.Notes![song.Song.Track(TrackRole.Bass)].Where(x => (ChordArrival)x.Value.State.GetStateValue(StateKinds.ChordArrival) is ChordArrival.Third or ChordArrival.Fifth
                                                                                       && song.ChordChanges.Any(c => Math.Abs(c - x.Position) < 1e-9)
-                                                                                      && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0
+                                                                                      && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0
                                                                                       && x.Value.State.GetStateValue(StateKinds.ChordApproach) == 0
                                                                                       // nor an inner line's step, a voice above the root the bass holds moving
                                                                                       && x.Value.State.GetStateValue(CompositionStateKinds.InnerStep) == 0))

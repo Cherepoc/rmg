@@ -183,9 +183,10 @@ public sealed class ScalesTest
                 : !track.NoteTimeline.Any(x => x.Position > note.Position + 1e-9 && x.Position < nextChange - 1e-9
                                                && !(Pushes(x.Position) && Math.Abs(x.Position - (nextChange - Rmg.Core.Composition.Pushes.Early)) < 1e-3));
             var isChromaticApproach = track.Role == TrackRole.Bass && isLastBefore && approach is ChordApproach.HalfStepBelow or ChordApproach.HalfStepAbove;
-            // a pedal holding its note over the chords, a key change's or a section's, as it holds it where it starts
-            var isPedal = track.Role == TrackRole.Bass && (pedals.Any(x => note.Position >= x.From - (Pushes(x.From) ? Rmg.Core.Composition.Pushes.Early : 0) - 0.2 && note.Position < x.To)
-                                                           || sounding?.Value.State.GetStateValue(CompositionStateKinds.BassPedal) > 0);
+            // a pedal holding its note over the chords, a key change's or a section's, as it holds it where it starts, the
+            // bass's or the pad's where the song has no bass
+            var isPedal = track.Role == TrackRole.Bass && pedals.Any(x => note.Position >= x.From - (Pushes(x.From) ? Rmg.Core.Composition.Pushes.Early : 0) - 0.2 && note.Position < x.To)
+                          || sounding?.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0;
             // a line keeping a scale of its own, its ornaments' neighbours in it too
             var ownScale = sounding?.Value.State.GetStateValue(CompositionStateKinds.LineScale) > (int)LineScale.Pentatonic;
             // a solo's run approaching its next note on the beat chromatically, its scale step altered, on purpose (SoloLines)

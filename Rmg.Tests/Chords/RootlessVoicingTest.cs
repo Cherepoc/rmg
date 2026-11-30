@@ -142,7 +142,7 @@ public sealed class RootlessVoicingTest
         // the bass's own notes as they sound, a line of another part's it plays aside, and a pedal's, held under chords of
         // other roots, which sounds none of theirs
         var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).SelectMany(x => song.Song.Notes!.GetValueOrDefault(x.Key)?.ToArray() ?? [])
-            .Where(x => !Realizer.PlaysAnothersLine(x.Value.State) && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0).ToArray();
+            .Where(x => !Realizer.PlaysAnothersLine(x.Value.State) && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0).ToArray();
         var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
         foreach (var note in ChordsNotes(song.Song).Where(x => IsPlainChord(x.Value.State) && x.Value.State.GetStateValue(StateKinds.ChordRootless) > 0
                                                               && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))

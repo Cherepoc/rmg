@@ -1027,9 +1027,9 @@ a solo's tune across a key change.
   where the instrument has room for the whole appearance; a genre's alone (Power ballad, Pop, Soul, Country, Symphonic
   metal, Synthwave, Rock). Measured: the share of last choruses raised; rule: no note out of range; question
   `ballad-octave`.
-- **A drone with no bass** (#291): where the song has no bass, a section's pedal (`SectionPedals.Apply`) held by the pad
-  as an open fifth on the home, its notes replaced as the bass's are and kept out of the same holds; songs with a bass
-  unchanged, no pool added. Measured: Medieval's drones from 19% of sections, Dungeon synth's from 26%.
+- **A drone with neither bass nor pad** (#291, deferred): a song leaving out both, a quarter of Medieval's, holds no
+  pedal (`SectionPedals.Holders`); the chords part, the one left, would drone only by losing its changes, so none is
+  held until a part fit to drone, a counter-melody's held note or a drone of its own, is worth it.
 - **The triplet flow** (#299): a `sung` option, `triplets`, a section's chance from a stream of its own, one sung bar,
   a phrase's second or fourth by preference, its notes placed three to a beat, written as state so that a copy plays
   it as its source does. Songs' own 0; Trap 20-35-50, Hip-hop 10-20-30. Rules: no triplet note across its bar, copies as

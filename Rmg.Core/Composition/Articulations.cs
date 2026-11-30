@@ -258,7 +258,7 @@ internal static partial class Articulations
                     cycleStart = Math.Max(0, Array.FindIndex(cycle.ToArray(), x => (landed.GetPitch(x) - pitches[0]).Mod(12) == 0));
                 }
                 if (part.Role == TrackRole.Bass && ownLine && !doubled && !walks && !cycle.IsEmpty && strongPlaces[i] > 0 && cycle[(strongPlaces[i] + cycleStart) % cycle.Length] is var step
-                    && pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.BassPedal) == 0)
+                    && pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.Pedal) == 0)
                 {
                     // its sixth and seventh a boogie's over the root, the major sixth and the flat seventh, whatever the
                     // chord's scale has there, and the chord's own root, third and fifth, as the band's chord holds them: a sus

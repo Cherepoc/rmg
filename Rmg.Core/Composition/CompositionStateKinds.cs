@@ -252,8 +252,9 @@ internal static class CompositionStateKinds
     // timbre does; 0 for its own part's
     public static StateKind<int> SoundsAs { get; } = StateKinds.CreateAdditive<int>(Prefix + "SoundsAs", StateScope.Render);
 
-    // 1 for a bass note holding a pedal under a key change, which is not struck again on the chord where the chord changes
-    public static StateKind<int> BassPedal { get; } = StateKinds.CreateAdditive<int>(Prefix + "BassPedal", StateScope.Render);
+    // 1 for a note holding a pedal under a key change or a section, the bass's, which is not struck again on the chord where
+    // the chord changes, or the pad's, held as a line where the song has no bass (SectionPedals)
+    public static StateKind<int> Pedal { get; } = StateKinds.CreateAdditive<int>(Prefix + "Pedal", StateScope.Render);
 
     // how many notes a line's note stacks, its own on top and the chord's below, as a solo's or a riff's landing may, 0 or 1 for the note alone
     public static StateKind<int> LineVoices { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineVoices", StateScope.Render);

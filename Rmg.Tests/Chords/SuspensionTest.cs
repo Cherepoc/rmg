@@ -102,7 +102,7 @@ public sealed class SuspensionTest
 
                 // the bass landing on a suspended step never on the third it suspends, an approach into the next chord passing it,
                 // a pedal holding it and another part's line it doubles aside
-                if (definition.Role == TrackRole.Bass && state.GetStateValue(StateKinds.ChordApproach) == 0 && state.GetStateValue(CompositionStateKinds.BassPedal) == 0
+                if (definition.Role == TrackRole.Bass && state.GetStateValue(StateKinds.ChordApproach) == 0 && state.GetStateValue(CompositionStateKinds.Pedal) == 0
                     && !Realizer.PlaysAnothersLine(state) && steps.Contains(Math.Round(note.Position, 6)))
                     await Assert.That(note.Value.Pitches.All(x => (x - chord.GetPitch(2)).Mod(12) != 0)).IsTrue()
                         .Because($"seed {song.Seed} bass at {note.Position}: pitches {string.Join(",", note.Value.Pitches)}, the third {chord.GetPitch(2).Mod(12)}");

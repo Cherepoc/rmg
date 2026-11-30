@@ -282,7 +282,7 @@ internal static class Realizer
         {
             var (position, state) = (notes[i].Position, notes[i].Value);
             var next = i + 1 < notes.Count ? notes[i + 1].Position : notes.Duration;
-            var pedals = role == TrackRole.Bass && state.GetStateValue(CompositionStateKinds.BassPedal) > 0;
+            var pedals = role == TrackRole.Bass && state.GetStateValue(CompositionStateKinds.Pedal) > 0;
             var unclipped = pedals || state.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : Length(state, next - position, placeOf(position).Meter.BarDuration);
             var change = position + UntilChange(changes, position);
             if (position + unclipped > change + 1e-9 && (i + 1 < notes.Count ? next : double.PositiveInfinity) > change + 1e-9)
@@ -457,7 +457,7 @@ internal static class Realizer
         foreach (var note in NoteStates(merged.WithEvents(Struck(definition.Role, merged, placeOf))).WithDurations())
         {
             var (position, (gap, state)) = (note.Position, note.Value);
-            if (PlaysAnothersLine(state) || state.GetStateValue(CompositionStateKinds.BassPedal) > 0)
+            if (PlaysAnothersLine(state) || state.GetStateValue(CompositionStateKinds.Pedal) > 0)
                 continue;
             var held = state.GetStateValue(StateKinds.HeldDuration);
             var bar = placeOf(position).Meter.BarDuration;
@@ -513,11 +513,11 @@ internal static class Realizer
         // a melody sings one note at a time, so a note ends by the next, unless it is held, as a phrase's last note is
         var heldDuration = stateMap.GetStateValue(StateKinds.HeldDuration);
         // a bass's pedal, which holds its note through the chords' changes, to its next note
-        var pedals = role == TrackRole.Bass && stateMap.GetStateValue(CompositionStateKinds.BassPedal) > 0;
+        var pedals = role == TrackRole.Bass && stateMap.GetStateValue(CompositionStateKinds.Pedal) > 0;
         // a line's, its role's own or another part's it plays (PlaysAnothersLine), held as its line holds, the bass's own
-        // alone ending where the chord changes
+        // alone ending where the chord changes; a pad's pedal a line's note, its open fifth over it (SectionPedals)
         var anothers = PlaysAnothersLine(stateMap);
-        var isLine = role.PlaysLine() || anothers;
+        var isLine = role.PlaysLine() || anothers || stateMap.GetStateValue(CompositionStateKinds.Pedal) > 0;
         if (heldDuration > 0)
             duration = heldDuration;
         else if (isLine && (role != TrackRole.Bass || anothers))

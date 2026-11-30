@@ -44,6 +44,7 @@ public sealed class GenreDevicesReportTest
         var devices = song.Trace.Where(x => x.Point == TracePoints.LineDevices).Select(x => ((int Leans, int Tense, int Notes))x.Value!).ToArray();
         double Placed(Func<(int Leans, int Tense, int Notes), int> plays) => devices.Sum(x => x.Notes) is var all and > 0 ? devices.Sum(plays) / (double)all : double.NaN;
         var bassNotes = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Bass))?.ToArray() ?? [];
+        var padNotes = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Pad))?.ToArray() ?? [];
         var lifts = song.Trace.Count(x => x.Point == TracePoints.LiftCue);
         var sections = song.Song.Map!.Sections.ToArray();
         var polymeters = (System.Collections.IDictionary)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!;
@@ -201,7 +202,9 @@ public sealed class GenreDevicesReportTest
             ["chords voiced rootless"] = Rmg.Tests.Chords.RootlessVoicingTest.ChordsNotes(song.Song).Where(x => Rmg.Tests.Chords.RootlessVoicingTest.IsPlainChord(x.Value.State)).ToArray() is { Length: > 0 } voiced
                 ? voiced.Count(x => Rmg.Tests.Chords.RootlessVoicingTest.LeavesRoot(x.Value.State)) / (double)voiced.Length
                 : double.NaN,
-            ["sections over a pedal"] = sections.Length > 0 ? sections.Average(span => bassNotes.Any(n => span.IsWithin(n.Position) && n.Value.State.GetStateValue(CompositionStateKinds.BassPedal) > 0) ? 1.0 : 0) : double.NaN,
+            ["sections over a pedal"] = sections.Length > 0 ? sections.Average(span => bassNotes.Concat(padNotes).Any(n => span.IsWithin(n.Position) && n.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0) ? 1.0 : 0) : double.NaN,
+            // the pad holding it where the song has no bass (SectionPedals)
+            ["sections over the pad's pedal"] = sections.Length > 0 ? sections.Average(span => padNotes.Any(n => span.IsWithin(n.Position) && n.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0) ? 1.0 : 0) : double.NaN,
             ["songs reharmonising"] = song.Trace.Single(x => x.Point == TracePoints.Reharmonisation).Value is null ? 0 : 1,
             ["songs changing key"] = keyChanges == 0 ? 0 : 1,
             ["sections in a key of their own"] = Sections(TracePoints.SectionKey, x => (int)x! != 0),
@@ -493,7 +496,7 @@ public sealed class GenreDevicesReportTest
         ["chords applied dominants"] = "chordScales", ["chords borrowed"] = "chordScales", ["chords in a scale of their own"] = "chordScales",
         ["chords of four notes or more"] = "chordShape", ["chords parts arpeggiated"] = "arpeggio", ["sections with a passing chord"] = "passingChords",
         ["sections turned around"] = "turnaround", ["sections planing"] = "planing", ["sections with an inner line"] = "harmonyDevices",
-        ["sections over a pedal"] = "harmonyDevices", ["sections suspending a chord"] = "harmonyDevices", ["chords voiced rootless"] = "voicing", ["songs reharmonising"] = "harmonyDevices", ["songs changing key"] = "keyChanges",
+        ["sections over a pedal"] = "harmonyDevices", ["sections over the pad's pedal"] = "sectionPedal", ["sections suspending a chord"] = "harmonyDevices", ["chords voiced rootless"] = "voicing", ["songs reharmonising"] = "harmonyDevices", ["songs changing key"] = "keyChanges",
         ["sections in a key of their own"] = "keyChanges", ["broken notes with an added ninth"] = "colour", ["broken notes with held tones"] = "colour",
         ["broken notes let ring"] = "articulation", ["chords parts' notes struck as stabs"] = "articulation", ["chords parts' notes cycled"] = "articulation",
         ["riff, rhythm and bass notes muting their 16ths"] = "articulation", ["parts' sections in an articulation variant"] = "articulationModes",

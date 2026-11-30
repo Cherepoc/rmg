@@ -5,21 +5,27 @@ using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
-/// <summary>The section's pedals and the pedals leading into a key change: the bass holding a note under a phrase (<see cref="KeyChange.Pedal" />), a stage of the song after it is put together (<see cref="SongStages" />).</summary>
+/// <summary>
+///     The section's pedals and the pedals leading into a key change: the bass holding a note under a phrase, or the pad
+///     its open fifth where the song has no bass (<see cref="KeyChange.Pedal" />), a stage of the song after it is put
+///     together (<see cref="SongStages" />).
+/// </summary>
 internal static class SectionPedals
 {
     /// <summary>
     ///     The bass holding a note: a section's own pedal now and then, its home under its appearances' first phrase, its
     ///     dominant under their last or its home under the whole of them, a drone, and the new key's dominant under the bar before a key change led into by a pedal,
-    ///     over whatever it doubles or walks there.
+    ///     over whatever it doubles or walks there; where the song has no bass, the pad holding it as an open fifth over the
+    ///     note, a bagpipe's or an organ's drone, over the chords it held there; neither, none.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
-        var bass = song.Track(TrackRole.Bass);
-        if (!draft.Timeline.TrackTimelineMap.TryGetValue(bass.Key, out var bassTrack))
+        var holder = Holders.Where(x => !song.Absent.Contains(x)).Select(song.Track).FirstOrDefault(x => draft.Timeline.TrackTimelineMap.ContainsKey(x.Key));
+        if (holder.Value is null)
             return draft;
-        // a section's home, which the bass's state holds over the progression's roots
-        int Home(double position) => bassTrack.StateTimelineMap.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot);
+        var held = draft.Timeline.TrackTimelineMap[holder.Key];
+        // a section's home, which the part's state holds over the progression's roots
+        int Home(double position) => held.StateTimelineMap.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot);
         // a section's pedal now and then, by its progression facet, from a sequence of its own: its home under its
         // appearances' first phrase, its dominant under their last, building into what follows, or a drone under the whole
         var pedalling = song.SectionIds.Distinct().ToDictionary(id => id, id =>
@@ -33,7 +39,7 @@ internal static class SectionPedals
         // a section that loops another's lines held as its source is, its own drawn all the same, and traced as it is held
         pedalling = pedalling.ToDictionary(x => x.Key, x => song.SectionOf(x.Key).LinesFrom is { } source ? pedalling[source] : x.Value);
         foreach (var (id, place) in pedalling)
-            StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, id, place is { } held ? $"{held}" : "none", place);
+            StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, id, place is { } at ? $"{at}" : "none", place);
         // a pedal under chords that change, none under a vamp or a home held, which it would only flatten onto one note
         var common = draft.Timeline.CommonStateTimelineMap;
         // a chord's root and its move by semitones, a planed chord's
@@ -54,8 +60,11 @@ internal static class SectionPedals
             .Select(x => (x.Start, x.End, x.Start, x.Home + x.Root));
         var changes = draft.Chains.Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (x.Chords[0], x.Change, x.Change, 4));
         // a key change's pedal over a section's in the bar they share, as it leads into the new key
-        return draft with { Timeline = KeyChange.Pedal(draft.Timeline, bass.Key, (PitchInstrumentTrack)bass.Value, sections.Concat(changes)) };
+        return draft with { Timeline = KeyChange.Pedal(draft.Timeline, holder.Key, (PitchInstrumentTrack)holder.Value, sections.Concat(changes)) };
     }
+
+    /// <summary>The parts that hold a pedal, the first the song plays: the bass, or the pad where it leaves the bass out (<see cref="SongDecisions.Absent" />).</summary>
+    private static readonly TrackRole[] Holders = [TrackRole.Bass, TrackRole.Pad];
 
     /// <summary>The chance a section holds a pedal under a phrase of its appearances, by its progression facet: never in the plainest songs.</summary>
     public static ByConvention Chance { get; } = new(0, 0.06, 0.15);

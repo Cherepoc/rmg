@@ -354,14 +354,17 @@ public sealed record KeyChange(double Position, int Semitones)
     /// <summary>
     ///     The song with the bass holding every pedal's note, a chord's root as a place has it (a key change's, the new key's
     ///     dominant; a section's, its home or its dominant), in the octave nearest each of its notes there, its rhythm as it
-    ///     was; made once the bass's line and walks are placed.
+    ///     was; made once the bass's line and walks are placed. A part that plays no line, the pad, holds it so in place of
+    ///     its chords, its open fifth, in its range's lowest octave as a line's note is placed (<see cref="Realizer" />).
     /// </summary>
     /// <param name="pedals">Every pedal: where it starts and ends, the place whose scale and key it is in, and its root there, in the scale's steps above the key's tonic.</param>
-    internal static TrackEventStateTimelineMap<StateMap> Pedal(TrackEventStateTimelineMap<StateMap> song, int bassTrack, PitchInstrumentTrack definition,
+    internal static TrackEventStateTimelineMap<StateMap> Pedal(TrackEventStateTimelineMap<StateMap> song, int heldTrack, PitchInstrumentTrack definition,
         IEnumerable<(double From, double To, double At, int Root)> pedals)
     {
-        if (!song.TrackTimelineMap.TryGetValue(bassTrack, out var track))
+        if (!song.TrackTimelineMap.TryGetValue(heldTrack, out var track))
             return song;
+        // a line's note as it is, a chord part's its open fifth
+        StateMap Held(StateMap note) => definition.Role.PlaysLine() ? note : note.With(CompositionStateKinds.PowerChord, 1);
 
         var common = song.CommonStateTimelineMap;
         var events = track.EventTimeline.ToArray();
@@ -380,12 +383,12 @@ public sealed record KeyChange(double Position, int Semitones)
                 var held = pitch + ((dominant - pitch).Mod(12) is var up && up > 6 ? up - 12 : up);
                 var step = LinePlacement.GetScaleStep(chord, held);
                 // the pedal's note, a doubling's no longer, which the pedal holds under the line it doubled
-                events[i] = note.Except([CompositionStateKinds.Doubled]).With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, held - chord.GetPitch(step)).With(CompositionStateKinds.BassPedal, 1)
+                events[i] = Held(note.Except([CompositionStateKinds.Doubled]).With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, held - chord.GetPitch(step)).With(CompositionStateKinds.Pedal, 1))
                     .ToTimelineItem(position);
             }
         }
 
-        return song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>> { [bassTrack] = _ => EventTimeline.Create(track.EventTimeline.Duration, events) });
+        return song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>> { [heldTrack] = _ => EventTimeline.Create(track.EventTimeline.Duration, events) });
     }
 
     /// <summary>The key's step from the song's own, from each change on; none for a song that keeps its key.</summary>

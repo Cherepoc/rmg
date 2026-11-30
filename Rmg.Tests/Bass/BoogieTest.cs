@@ -79,7 +79,7 @@ public sealed class BoogieTest
                                                && song.Map.SectionAt(f.Position) == song.Map.SectionAt(note.Position);
                 (first, place) = sameChord ? (first, place + 1) : (note, 0);
                 if (place == 0 || !sections.Contains(song.Map.SectionAt(note.Position)?.SectionId ?? -1) || note.Value.Pitches.Length != 1
-                    || note.Value.State.GetStateValue(CompositionStateKinds.BassPedal) != 0 || note.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0
+                    || note.Value.State.GetStateValue(CompositionStateKinds.Pedal) != 0 || note.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0
                     || note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0 || SectionGenerator.Boogie[place % SectionGenerator.Boogie.Length] is not (2 or 4))
                     continue;
                 var (chord, _, classes) = Rmg.Core.Composition.Realizer.GetChordNotes(note.Value.State);

@@ -113,8 +113,24 @@ public sealed class ListeningQuestionsTest
             "Whether the songwriter genres' chords strum (figure.chords strum, Pop 10-20-25, Power ballad 10-15-20, Folk 20-30-30, Country 10-20-20, Lyrical guitar 5-10-15: Figures.All, loose as a strummer varies it, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "pop", [],
             new() { ["figure.chords"] = new() { ["strum"] = 0 } },
             x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } })
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
+        new("medieval-drone", "A Medieval song with no bass, its pad holding the home's root and fifth under a whole section as a hurdy-gurdy's or a bagpipe's drone while the chords move over it, against the pad holding the chords: the drone the genre promises, or a fifth that muddies the changes?",
+            "Whether a song with no bass holds its sections' pedals in the pad, an open fifth on the pedal's note at the bottom of its range (SectionPedals.Holders, the genres' pedals as they are: harmonyDevices.pedal and sectionPedal, Medieval's drones 60 of 100 places, Dungeon synth's 100), here every section droning against none, every song given a pad and no bass; heard worse, the pad left to its chords, the pedal the bass's alone.", "medieval", [],
+            new() { ["harmonyDevices"] = new() { ["pedal"] = 0 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } },
+            x => PadPedals(x) is { Length: > 0 } at ? at[0] : null, Places: PadPedals, Part: "Pad",
+            WithPatch: new() { ["harmonyDevices"] = new() { ["pedal"] = 100 }, ["sectionPedal"] = new() { ["home"] = 0, ["dominant"] = 0, ["drone"] = 100 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } })
     ];
+
+    /// <summary>Where the pad first holds a pedal in every section's appearance it holds one in, in beats (<see cref="SectionPedals" />).</summary>
+    private static double[] PadPedals(CorpusSong song) =>
+        song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Pad)) is { } pad
+            ?
+            [
+                ..song.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span)
+                    .Select(span => pad.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0).Select(x => (double?)x.Position).FirstOrDefault())
+                    .OfType<double>().Order()
+            ]
+            : [];
 
     /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
     private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)

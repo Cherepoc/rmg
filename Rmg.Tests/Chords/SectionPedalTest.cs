@@ -48,6 +48,78 @@ public sealed class SectionPedalTest
         await Assert.That(held / (double)phrases).IsGreaterThan(0.6);
     }
 
+    /// <summary>
+    ///     A song with no bass holds its sections' pedals in the pad, as an open fifth: every pad note a pedalled phrase
+    ///     strikes over changing chords its root and the fifth over it, the octave too where the range has it, one root to
+    ///     the phrase, the plainest songs' too, whose genres' pedals reach them; a song with a bass none in its pad (#291).
+    /// </summary>
+    /// <param name="genre">The droning genres, Medieval's and Dungeon synth's.</param>
+    [Test]
+    [Arguments("medieval")]
+    [Arguments("dungeon")]
+    public async Task WithNoBass_ThePadHoldsThePedal_AsAnOpenFifth(string genre)
+    {
+        var preset = Rmg.Tests.Genres.GenrePresets.Genre(genre);
+        SongOverrides Overrides(bool bass, double? plain) => new(Base: plain, Facets: plain is null ? TestCorpus.FacetsOf((Facet.Progression, 0.9)) : null,
+            Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Bass, bass).Add(TrackRole.Pad, true), Genre: preset);
+        var rows = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+        {
+            var faults = new List<string>();
+            var (phrases, plainPhrases, notes, example) = (0, 0, 0, (string?)null);
+            foreach (var (bass, plain) in new[] { (false, (double?)null), (true, null), (false, 0) })
+            {
+                var song = TestCorpus.Get(seed, Overrides(bass, plain));
+                var pad = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Pad))?.ToArray() ?? [];
+                var flagged = pad.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0).ToArray();
+                // a song with a bass holds its pedals there
+                if (bass)
+                {
+                    if (flagged.Length > 0)
+                        faults.Add($"seed {seed} with a bass: the pad holds a pedal at {flagged[0].Position}");
+                    continue;
+                }
+
+                var pedalling = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
+                var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+                // but the bar before a key change, which a key change's pedal holds on its own root
+                var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
+                foreach (var span in song.Song.Map!.Sections.Where(x => pedalling.ContainsKey(x.SectionId)))
+                {
+                    var (start, end) = Span(span, pedalling[span.SectionId]);
+                    if (!ChordsChange(common, start, end))
+                        continue;
+                    // the notes struck for the phrase, not one the next section pushes an eighth early into its end
+                    var struck = pad.Where(x => x.Position >= start - 1e-9 && x.Position < end - Pushes.Early - 1e-9
+                                                && !keyChanges.Any(k => x.Position >= k - span.Meter.BarDuration - 1e-9 && x.Position < k - 1e-9)).ToArray();
+                    if (struck.Length == 0)
+                        continue;
+                    phrases++;
+                    plainPhrases += plain is null ? 0 : 1;
+                    notes += struck.Length;
+                    var roots = new HashSet<int>();
+                    foreach (var note in struck)
+                    {
+                        var pitches = note.Value.Pitches.Order().ToArray();
+                        var open = pitches.Length >= 2 && pitches.All(x => (x - pitches[0]) is 0 or 7 or 12) && pitches.Contains(pitches[0] + 7);
+                        if (note.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0 || !open)
+                            faults.Add($"seed {seed} at {note.Position}: the pad plays {string.Join(" ", pitches)} under a {pedalling[span.SectionId]} pedal");
+                        roots.Add(pitches[0].Mod(12));
+                    }
+
+                    if (roots.Count > 1)
+                        faults.Add($"seed {seed} at {start}: the pad holds roots {string.Join(" ", roots)} under one pedal");
+                    example ??= $"seed {seed}, a {pedalling[span.SectionId]} pedal from {start} to {end}: {string.Join(", ", struck.Take(3).Select(x => $"{x.Position} {string.Join("-", x.Value.Pitches.Order())}"))}";
+                }
+            }
+
+            return (Faults: faults, Phrases: phrases, Plain: plainPhrases, Notes: notes, Example: example);
+        });
+        Console.WriteLine($"{genre}: {rows.Sum(x => x.Phrases)} phrases held by the pad, {rows.Sum(x => x.Plain)} of them the plainest songs', {rows.Sum(x => x.Notes)} notes; {rows.Select(x => x.Example).FirstOrDefault(x => x is not null)}");
+        await Assert.That(rows.SelectMany(x => x.Faults).Take(5)).IsEmpty();
+        await Assert.That(rows.Sum(x => x.Phrases)).IsGreaterThan(10);
+        await Assert.That(rows.Sum(x => x.Plain)).IsGreaterThan(0);
+    }
+
     /// <summary>No pedal under chords that never change, a vamp's or a home held, which it would only flatten onto one note; in Djent's songs, which vamp and pedal both.</summary>
     [Test]
     public async Task NoPedal_IsHeldUnderOneChord()
@@ -67,7 +139,7 @@ public sealed class SectionPedalTest
                 if (ChordsChange(common, start, end))
                     continue;
                 unchanging++;
-                var held = bass.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) > 0
+                var held = bass.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0
                                            && !keyChanges.Any(k => x.Position >= k - span.Meter.BarDuration - 1e-9 && x.Position < k - 1e-9));
                 await Assert.That(held.Any()).IsFalse().Because($"seed {song.Seed} at {start}");
             }
@@ -75,6 +147,31 @@ public sealed class SectionPedalTest
 
         Console.WriteLine($"{pedalled} pedalled appearances, {unchanging} of them over one chord");
         await Assert.That(unchanging).IsGreaterThan(2);
+    }
+
+    /// <summary>
+    ///     How many of the droning genres' sections a pedal sounds under, the bass's or the pad's, in the songs with a bass
+    ///     and those without, by whether they have a pad (#291).
+    /// </summary>
+    [Test]
+    [Explicit]
+    [Arguments("medieval")]
+    [Arguments("dungeon")]
+    public async Task Report_SectionsOverAPedal_ByTheirBassAndPad(string genre)
+    {
+        var rows = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre(genre)));
+            var notes = song.Song.Notes!;
+            var (bass, pad) = (notes.ContainsKey(song.Song.Track(TrackRole.Bass)), notes.ContainsKey(song.Song.Track(TrackRole.Pad)));
+            var pedalled = notes.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0).Select(x => x.Position).ToArray();
+            var sections = song.Song.Map!.Sections;
+            return (Kind: bass ? "with a bass" : pad ? "no bass, a pad" : "neither", Sections: sections.Length, Over: sections.Count(s => pedalled.Any(s.IsWithin)));
+        });
+        Console.WriteLine($"{genre}: {rows.Sum(x => x.Over)} of {rows.Sum(x => x.Sections)} sections over a pedal ({rows.Sum(x => x.Over) / (double)rows.Sum(x => x.Sections):P1})");
+        foreach (var group in rows.GroupBy(x => x.Kind))
+            Console.WriteLine($"  {group.Key}: {group.Count()} songs, {group.Sum(x => x.Over)} of {group.Sum(x => x.Sections)} sections ({group.Sum(x => x.Over) / (double)Math.Max(1, group.Sum(x => x.Sections)):P1})");
+        await Assert.That(rows.Length).IsEqualTo(128);
     }
 
     /// <summary>Where a section's pedal is held: its first phrase, its last, counted from the section's start, as the stage takes them, or the whole of it.</summary>
