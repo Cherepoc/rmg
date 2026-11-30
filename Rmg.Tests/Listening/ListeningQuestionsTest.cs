@@ -118,8 +118,19 @@ public sealed class ListeningQuestionsTest
             "Whether a song with no bass holds its sections' pedals in the pad, an open fifth on the pedal's note at the bottom of its range (SectionPedals.Holders, the genres' pedals as they are: harmonyDevices.pedal and sectionPedal, Medieval's drones 60 of 100 places, Dungeon synth's 100), here every section droning against none, every song given a pad and no bass; heard worse, the pad left to its chords, the pedal the bass's alone.", "medieval", [],
             new() { ["harmonyDevices"] = new() { ["pedal"] = 0 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } },
             x => PadPedals(x) is { Length: > 0 } at ? at[0] : null, Places: PadPedals, Part: "Pad",
-            WithPatch: new() { ["harmonyDevices"] = new() { ["pedal"] = 100 }, ["sectionPedal"] = new() { ["home"] = 0, ["dominant"] = 0, ["drone"] = 100 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } })
+            WithPatch: new() { ["harmonyDevices"] = new() { ["pedal"] = 100 }, ["sectionPedal"] = new() { ["home"] = 0, ["dominant"] = 0, ["drone"] = 100 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } }),
+        new("chamber-six-four", "A Chamber phrase's last bar of V opening on the home chord over the V's bass, the cadential six-four, the upper parts falling onto V's chord over the note the bass holds before home, against the bar on V alone: a cadence that arrives, or a bar that stalls?",
+            "Whether the concert and ballad genres' cadences open on the six-four (cadentialSixFour.sections, Chamber 60-50-30, Orchestral 50-45-30, Cinematic piano 40-40-30, Symphonic 40-35-25, Power ballad 20-20-15, Soul 10-15-10: Progressions.SixFour, a pattern's last V a bar long or longer halved, the home chord's shape first, the bass holding the V's root under both halves, SectionPedals), here every such cadence against none; heard worse, the genres' chances lowered or taken out.", "chamber", [],
+            new() { ["cadentialSixFour"] = new() { ["sections"] = 0 } },
+            x => SixFours(x) is { Length: > 0 } at ? at[0] : null, Places: SixFours, Part: "Chords", WithPatch: new() { ["cadentialSixFour"] = new() { ["sections"] = 100 } })
     ];
+
+    /// <summary>Where a song's cadential six-fours start, in beats, at every pass of their sections' patterns (<see cref="Core.Composition.Progressions.SixFour" />).</summary>
+    private static double[] SixFours(CorpusSong song)
+    {
+        var sixFours = song.Trace.Where(x => x.Point == TracePoints.CadentialSixFour && x.Value is not null).ToDictionary(x => x.Section, x => (CadentialSixFour)x.Value!);
+        return [..song.PlayedSpans.Where(x => sixFours.ContainsKey(x.SectionId)).SelectMany(x => sixFours[x.SectionId].In(x)).Select(x => x.Start).Order()];
+    }
 
     /// <summary>Where the pad first holds a pedal in every section's appearance it holds one in, in beats (<see cref="SectionPedals" />).</summary>
     private static double[] PadPedals(CorpusSong song) =>

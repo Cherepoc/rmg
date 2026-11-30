@@ -87,21 +87,29 @@ internal sealed record HarmonicRhythm(double Bars, Meter Meter)
 
     private readonly ImmutableArray<double> _passing = [];
 
+    /// <summary>Where the V a cadential six-four resolves to starts in the pattern, its last chord split in two (<see cref="Progressions.SixFour" />); none for most.</summary>
+    public double? Resolution
+    {
+        get;
+        // a copy with a six-four changes elsewhere than the one it was made from
+        init => (field, _changes) = (value, null);
+    }
+
     /// <summary>How many chords the pattern has, its passing chords among them.</summary>
     public int Count => Changes.Length;
 
     /// <summary>
     ///     Where every chord starts in the pattern, in beats: every span on from the pattern's start, on the start of the
     ///     group nearest it, so that two chords a bar change at 4/4's and 6/8's middle and on 3/4's third beat; and its
-    ///     passing chords between.
+    ///     passing chords between, and a cadential six-four's V.
     /// </summary>
     public ImmutableArray<double> Changes => _changes ??= [
-        ..Enumerable.Range(0, (int)Math.Round(Meter.PatternDuration / Span)).Select(x => Meter.NearestGroupStart(x * Span)).Concat(Passing).Order()
+        ..Enumerable.Range(0, (int)Math.Round(Meter.PatternDuration / Span)).Select(x => Meter.NearestGroupStart(x * Span)).Concat(Passing).Concat(Resolution is { } resolution ? [resolution] : []).Order()
     ];
 
     private ImmutableArray<double>? _changes;
 
-    public bool Equals(HarmonicRhythm? other) => other is not null && Bars.Equals(other.Bars) && Meter.Equals(other.Meter) && Passing.SequenceEqual(other.Passing);
+    public bool Equals(HarmonicRhythm? other) => other is not null && Bars.Equals(other.Bars) && Meter.Equals(other.Meter) && Passing.SequenceEqual(other.Passing) && Resolution == other.Resolution;
 
     public override int GetHashCode() => HashCode.Combine(Bars, Meter, Passing.Length);
 

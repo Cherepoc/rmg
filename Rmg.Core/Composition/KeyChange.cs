@@ -196,6 +196,11 @@ public sealed record KeyChange(double Position, int Semitones)
     /// <param name="streams">A key change's draws, by where it is (<see cref="SongMap.PlaceKey" />).</param>
     /// <param name="home">A section's home where a position is, in scale steps, which a chord's root plays over the progression's.</param>
     /// <param name="keepsKey">Whether a pattern's start keeps the key, a deceptive cadence's two passes', which a sequence's halfway key does not take (<see cref="Generate" />).</param>
+    /// <param name="resolves">
+    ///     Whether a chord is the V a cadential six-four resolves to (<see cref="Progressions.SixFour" />), which a chain or a
+    ///     pivot takes with its six-four as one chord, both moved onto the chord it puts there, so that no six-four is left
+    ///     unresolved.
+    /// </param>
     /// <returns>The key changes, the chains' among them; the roots' moves, a layer of the common state; and every chain, for the trace.</returns>
     internal static (ImmutableArray<KeyChange> Keys, StateTimelineMap Roots, ImmutableArray<(double Change, ImmutableArray<double> Chords, Device Device)> Chains) Prepare(
         ImmutableArray<KeyChange> changes,
@@ -204,10 +209,12 @@ public sealed record KeyChange(double Position, int Semitones)
         double unconventionality,
         Func<long, IGenerationContext> streams,
         Func<double, int> home,
-        Func<double, bool> keepsKey
+        Func<double, bool> keepsKey,
+        Func<double, bool> resolves
     )
     {
-        var chordStarts = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        var allStarts = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        var chordStarts = allStarts.Where(x => !resolves(x)).ToArray();
         var keys = changes.ToList();
         var roots = new List<TimelineItem<int>>();
         // a chord the change puts in a key of its own plays the section's scale there, set deeper than its chord's own
@@ -251,6 +258,13 @@ public sealed record KeyChange(double Position, int Semitones)
         var chains = ImmutableArray.CreateBuilder<(double, ImmutableArray<double>, Device)>();
         // a chord's root as it plays: the progression's, which the common state holds, over its section's home
         int Root(double position) => common.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot) + home(position);
+        // a chord moved onto a step up to the next, a six-four's V with it
+        void Move(double from, double to, int step)
+        {
+            foreach (var start in allStarts.Where(x => x >= from - 1e-9 && x < to - 1e-9))
+                roots.Add((step - Root(start)).ToTimelineItem(start));
+            roots.Add(0.ToTimelineItem(to));
+        }
         // the state where a chord the change moves plays, in the section's scale, as it will (Plain)
         StateMap Moved(double position) => common.GetEffectiveStateMapAt(position).With(StateKinds.ScaleAlterations, KeysOwnScale).With(StateKinds.ChordShift, 0);
         int RootPitch(StateMap state, int key, int step) => (key + Realizer.GetChord(state.With(StateKinds.ChordRoot, step)).Chord.GetPitch(0)).Mod(12);
@@ -296,10 +310,12 @@ public sealed record KeyChange(double Position, int Semitones)
                 continue;
             }
 
-            // a pedal: the old key's chords as they are, the bass holding the new key's dominant over their last bar
+            // a pedal: the old key's chords as they are, the bass holding the new key's dominant over their last bar, from a
+            // six-four's start where the bar starts on its V, which it holds with it
             if (device == Device.Pedal)
             {
-                chains.Add((change, [Math.Max(since, change - map.BarBefore(change))], Device.Pedal));
+                var from = Math.Max(since, change - map.BarBefore(change));
+                chains.Add((change, [resolves(from) ? Math.Max(since, chordStarts.LastOrDefault(x => x < from - 1e-9, since)) : from], Device.Pedal));
                 continue;
             }
 
@@ -307,8 +323,7 @@ public sealed record KeyChange(double Position, int Semitones)
             {
                 var pivot = context.Pick(pivots);
                 keys.Add(new KeyChange(chords[^1], target));
-                roots.Add((pivot - Root(chords[^1])).ToTimelineItem(chords[^1]));
-                roots.Add(0.ToTimelineItem(change));
+                Move(chords[^1], change, pivot);
                 Plain(chords[^1], change, StepAlterations.None);
                 Unslide(chords[^1]);
                 chains.Add((change, [chords[^1]], Device.Pivot));
@@ -325,8 +340,7 @@ public sealed record KeyChange(double Position, int Semitones)
                 var key = into + ((next + keyFromNext - into + 6).Mod(12) - 6);
                 into = key;
                 keys.Add(new KeyChange(chords[j], key));
-                roots.Add((rootStep - Root(chords[j])).ToTimelineItem(chords[j]));
-                roots.Add(0.ToTimelineItem(j + 1 < chords.Length ? chords[j + 1] : change));
+                Move(chords[j], j + 1 < chords.Length ? chords[j + 1] : change, rootStep);
                 Plain(chords[j], j + 1 < chords.Length ? chords[j + 1] : change, Leading(chords[j], rootStep));
                 next = RootPitch(Moved(chords[j]).With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(KeysOwnScale.Depth, Leading(chords[j], rootStep))), key, rootStep);
             }

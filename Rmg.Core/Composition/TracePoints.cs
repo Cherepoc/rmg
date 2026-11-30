@@ -344,6 +344,12 @@ internal static class TracePoints
     public const string DeceptiveCadence = "Deceptive cadence";
 
     /// <summary>
+    ///     A section's cadential six-four, where in its pattern it starts and where the V it resolves to does; none where its
+    ///     cadence plays none, a loop's its source's (a <see cref="CadentialSixFour" />).
+    /// </summary>
+    public const string CadentialSixFour = "Cadential six-four";
+
+    /// <summary>
     ///     A stage of the song after it is put together, as it ends: its name and how many events or notes every track has
     ///     (a tuple of a <c>string</c> and an <c>ImmutableSortedDictionary</c> of tracks and counts; <see cref="SongStages" />).
     /// </summary>

@@ -14,8 +14,8 @@ internal static class SectionPedals
 {
     /// <summary>
     ///     The bass holding a note: a section's own pedal now and then, its home under its appearances' first phrase, its
-    ///     dominant under their last or its home under the whole of them, a drone, and the new key's dominant under the bar before a key change led into by a pedal,
-    ///     over whatever it doubles or walks there; where the song has no bass, the pad holding it as an open fifth over the
+    ///     dominant under their last or its home under the whole of them, a drone, the new key's dominant under the bar before a key change led into by a pedal,
+    ///     and a cadential six-four's dominant under it and its V, over whatever it doubles or walks there; where the song has no bass, the pad holding it as an open fifth over the
     ///     note, a bagpipe's or an organ's drone, over the chords it held there; neither, none.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
@@ -59,8 +59,13 @@ internal static class SectionPedals
             // in the key where it starts, a key change within the section's
             .Select(x => (x.Start, x.End, x.Start, x.Home + x.Root));
         var changes = draft.Chains.Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (x.Chords[0], x.Change, x.Change, 4));
+        // and a cadential six-four's bass holding the V's root under it and the V it falls onto, in the key where it starts,
+        // a song with a bass's alone (SectionGenerator); but one a key change's chain or pivot takes as one chord in its
+        // new key, and under a section's pedal and a key change's, which hold their own note there
+        var taken = draft.Chains.Where(x => x.Device != KeyChange.Device.Pedal).SelectMany(x => x.Chords).ToArray();
+        var sixFours = SongStages.SixFours(song).Where(x => !taken.Any(c => Math.Abs(c - x.Start) < 1e-6)).Select(x => (x.Start, x.End, x.Start, Home(x.Start) + 4));
         // a key change's pedal over a section's in the bar they share, as it leads into the new key
-        return draft with { Timeline = KeyChange.Pedal(draft.Timeline, holder.Key, (PitchInstrumentTrack)holder.Value, sections.Concat(changes)) };
+        return draft with { Timeline = KeyChange.Pedal(draft.Timeline, holder.Key, (PitchInstrumentTrack)holder.Value, sixFours.Concat(sections).Concat(changes)) };
     }
 
     /// <summary>The parts that hold a pedal, the first the song plays: the bass, or the pad where it leaves the bass out (<see cref="SongDecisions.Absent" />).</summary>

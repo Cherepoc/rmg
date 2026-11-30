@@ -78,6 +78,7 @@ internal sealed class BarStateGenerator
     /// <param name="chordScales">Every chord's own scale, the section's with steps raised or lowered (<see cref="ChordScales" />).</param>
     /// <param name="shifts">Every chord moved by semitones, a chromatic passing chord's (<see cref="PassingChords" />), most none.</param>
     /// <param name="planes">Whether the section planes (<see cref="Planing" />), every chord the home's shape.</param>
+    /// <param name="sixFour">The section's cadential six-four, which plays the home chord's shape (<see cref="Progressions.SixFour" />); none for most.</param>
     /// <param name="unconventionality">The chords facet, which the home's and the cadence's chord shapes are drawn by.</param>
     /// <param name="bassLeading">How much the section's bass leads into the chords, from 0 to 1.</param>
     /// <param name="context">The section's random sequence.</param>
@@ -90,6 +91,7 @@ internal sealed class BarStateGenerator
         ImmutableArray<ChordScale> chordScales,
         ImmutableArray<int> shifts,
         bool planes,
+        CadentialSixFour? sixFour,
         HarmonicUnconventionality unconventionality,
         double bassLeading,
         Unconventionality facets
@@ -132,12 +134,15 @@ internal sealed class BarStateGenerator
         // section's every chord the home's, its shape moved
         var homeChord = ImmutableArray.Create(unconventionality.GenerateHomeChord(context.CreateContext(Seeds.Derive(seed, HomeChordStream)))).ToTimelineItem(0.0);
         var cadenceChord = ImmutableArray.Create(unconventionality.GenerateCadenceChord(context.CreateContext(Seeds.Derive(seed, CadenceChordStream)))).ToTimelineItem(cadencePosition);
+        // and a six-four the home's, before the cadence's
+        ImmutableArray<TimelineItem<ImmutableArray<Chord>>> between = [
+            ..changes.Length > 2 && (sixFour is null || sixFour.Start > changes[1] + 1e-9) ? [ImmutableArray<Chord>.Empty.ToTimelineItem(changes[1])] : ImmutableArray<TimelineItem<ImmutableArray<Chord>>>.Empty,
+            ..sixFour is { } six ? [homeChord.Shift(six.Start)] : ImmutableArray<TimelineItem<ImmutableArray<Chord>>>.Empty
+        ];
         var roleChordTimeline = StateTimeline.Create(
                 _meter.PatternDuration,
                 CompositionStateKinds.RoleChord,
-                planes ? [homeChord]
-                : changes.Length > 2 ? [homeChord, ImmutableArray<Chord>.Empty.ToTimelineItem(changes[1]), cadenceChord]
-                : [homeChord, cadenceChord]
+                planes ? [homeChord] : [homeChord, ..between, cadenceChord]
             )
             .WithLayer(Layers.Progression);
 

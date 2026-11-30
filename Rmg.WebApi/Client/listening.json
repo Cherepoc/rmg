@@ -454,15 +454,6 @@
         ]
       },
       {
-        "seed": "7",
-        "at": 65.8,
-        "from": 62.5,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
         "seed": "8",
         "at": 74,
         "from": 71.9,
@@ -486,6 +477,14 @@
         "listen": [
           "Bass (Electric Bass (finger))",
           "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 4.2,
+        "from": 0.8,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
         ]
       }
     ]

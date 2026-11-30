@@ -272,6 +272,7 @@ internal static class SongStages
     internal static SongDraft KeyChanges(SongDecisions song, SongDraft draft)
     {
         var (form, structure, ids) = (song.Form, song.Structure, song.SectionIds);
+        var resolutions = SixFours(song).Select(x => x.Resolution).ToArray();
         // a deceptive cadence's two passes start in the key the pass before plays, whose V the sixth and the home follow
         bool KeepsKey(double start) => form.Map.Sections.Any(span => song.SectionOf(span.SectionId).Deceptive is { } deceptive
                                                                      && deceptive.Passes(span).Any(x => Math.Abs(x - start) < 1e-6));
@@ -300,7 +301,9 @@ internal static class SongStages
             place => song.Stream(SongStream.KeyPreparation, place),
             // the sections' homes, which every pitched part's state holds over the progression's roots
             position => homes.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot),
-            KeepsKey
+            KeepsKey,
+            // a six-four's V, which a chain takes with its six-four
+            position => resolutions.Any(x => Math.Abs(x - position) < 1e-6)
         );
         StateTrace.RecordSong(TracePoints.KeyPreparation, string.Join(", ", chains.Select(x => $"{x.Chords.Length} into {x.Change}")), chains);
         var timeline = draft.Timeline.MergeStateTimelineMap(form.SongState)
@@ -318,13 +321,15 @@ internal static class SongStages
     /// <summary>
     ///     A later appearance's chords now and then substituted, from a stream of its own, planned here and decided under the
     ///     melody as the lines place it (<see cref="Reharmonisation" />); but a deceptive cadence's, its V, the sixth it moves
-    ///     to and the V and the home of the pass played again after it, which a substitute would undo.
+    ///     to and the V and the home of the pass played again after it, and a cadential six-four's and the V it resolves to,
+    ///     which a substitute would undo.
     /// </summary>
     internal static SongDraft Reharmonise(SongDecisions song, SongDraft draft) =>
         draft with
         {
             Reharmonisation = Composition.Reharmonisation.Plan(song.Stream(SongStream.Reharmonisation), song.Stream(SongStream.ReharmonisationKinds), song.Facets[Facet.Progression], song.Genre, song.Form.Map,
-                draft.Timeline.CommonStateTimelineMap, [..draft.Chains.SelectMany(x => x.Chords.Append(x.Change)), ..Deceptions(song, draft.Timeline.CommonStateTimelineMap)], LastFull(song))
+                draft.Timeline.CommonStateTimelineMap, [..draft.Chains.SelectMany(x => x.Chords.Append(x.Change)), ..Deceptions(song, draft.Timeline.CommonStateTimelineMap),
+                    ..SixFourChords(song, draft.Timeline.CommonStateTimelineMap)], LastFull(song))
         };
 
     /// <summary>Every deceptive cadence's chords, where they start: the V before the sixth, the sixth's, and the V and the home of the pass after it.</summary>
@@ -343,6 +348,21 @@ internal static class SongStages
                 yield return change;
         }
     }
+
+    /// <summary>Every cadential six-four's chords as the changes have them, so that the plan finds them: the six-four's and the V's it resolves to.</summary>
+    private static IEnumerable<double> SixFourChords(SongDecisions song, StateTimelineMap common)
+    {
+        var changes = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
+        var sixFours = SixFours(song).SelectMany(x => new[] { x.Start, x.Resolution }).ToArray();
+        return changes.Where(x => sixFours.Any(at => Math.Abs(x - at) < 1e-6));
+    }
+
+    /// <summary>
+    ///     Every cadential six-four as the song plays it, the sections and an intro that plays as one, not the ending's final
+    ///     chord: where it starts, where the V it resolves to does and where that ends, every pass's in full.
+    /// </summary>
+    internal static IEnumerable<(double Start, double Resolution, double End)> SixFours(SongDecisions song) =>
+        song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => song.SectionOf(x.Span.SectionId).SixFour?.In(x.Span) ?? []);
 
     /// <summary>
     ///     The last section's place, which a key lifts at and a reharmonisation takes: its repeat where it plays twice, before

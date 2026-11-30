@@ -390,6 +390,43 @@ internal static class Progressions
     public const int DeceptiveStep = -2;
 
     /// <summary>
+    ///     The chance a section's cadence opens on the cadential six-four (<see cref="SixFour" />), by the progression facet:
+    ///     a genre's alone, which the songs never play (<see cref="GenreChoices.CadentialSixFour" />).
+    /// </summary>
+    public static ByConvention CadentialSixFour { get; } = new(0, 0, 0);
+
+    /// <summary>
+    ///     The cadential six-four: where a section's pattern ends on a major chord on the fifth, in its own chord scale, a
+    ///     minor key's raised V, never a modal v or Phrygian's diminished chord, a bar long or longer, its first half the home
+    ///     chord over the fifth's bass, its second the fifth, I⁶₄–V, the upper parts falling onto V's chord over the bass
+    ///     it holds; where in the pattern the six-four starts and where the V it resolves to does, on the start of the group
+    ///     nearest its middle, as a passing chord's (<see cref="PassingChords" />); none where the pattern ends elsewhere,
+    ///     on a V shorter than a bar, which has no half to split, or on one moved by semitones.
+    /// </summary>
+    /// <param name="progression">The section's chords' roots, in steps above the home.</param>
+    /// <param name="chordScales">Every chord's own scale.</param>
+    /// <param name="shifts">Every chord's move by semitones.</param>
+    public static CadentialSixFour? SixFour(Scale scale, int home, HarmonicRhythm rhythm, ImmutableArray<int> progression, ImmutableArray<ChordScale> chordScales, ImmutableArray<int> shifts)
+    {
+        var last = progression.Length - 1;
+        var length = rhythm.LengthOf(last);
+        if (progression.Length < 2 || Mod(progression[last]) != 4 || shifts[last] != 0 || length < rhythm.Meter.BarDuration - 1e-9
+            || Realizer.TryAlterScaleSteps(scale.Offsets, chordScales[last].Steps) is not { } offsets || GetQuality(offsets, home + progression[last]) != TriadQuality.Major)
+            return null;
+        var start = rhythm.Changes[last];
+        return new CadentialSixFour(start, rhythm.Meter.NearestGroupStart(start + length / 2));
+    }
+
+    /// <summary>
+    ///     A section's harmony with its cadential six-four (<see cref="SixFour" />): its last chord's first half the home
+    ///     chord, in the section's scale, and its second the fifth as it was.
+    /// </summary>
+    public static (HarmonicRhythm Rhythm, ImmutableArray<int> Progression, ImmutableArray<ChordScale> ChordScales, ImmutableArray<int> Shifts) WithSixFour(
+        CadentialSixFour sixFour, HarmonicRhythm rhythm, ImmutableArray<int> progression, ImmutableArray<ChordScale> chordScales, ImmutableArray<int> shifts) =>
+        (rhythm with { Resolution = sixFour.Resolution }, progression.Insert(progression.Length - 1, 0), chordScales.Insert(chordScales.Length - 1, ChordScale.Section),
+            shifts.Insert(shifts.Length - 1, 0));
+
+    /// <summary>
     ///     The chance a section turns its pattern around (<see cref="TurnAround" />), by the progression facet: never at the
     ///     plain end, which is never reharmonised, and as often at the wild end as in the middle.
     /// </summary>

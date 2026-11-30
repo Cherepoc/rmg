@@ -1043,12 +1043,11 @@ a solo's tune across a key change.
   quieter section the held strings on the chords or pad and a cello or contrabass bass on pizzicato, the chords taking
   a slow broken figure so the plucks ring. Songs' own 0; Orchestral, Cinematic piano, Chamber 20-40-50. Measured: the
   share of quieter Orchestral sections plucked; question `orchestral-pizzicato`.
-- **The cadential six-four** (#311): a chance of a section's closing cadence beside `cadenceRaise` and
-  `deceptiveCadence`, from a stream of its own, the V bar's first half the home chord over V's bass, its second V;
-  conventional for the classical presets (Chamber 60-50-30, Orchestral, Cinematic piano, Symphonic metal near it, Power
-  ballad and Soul lower), songs' own 0; then `bassLanding.fifth` to 0 at those presets' plain ends. Measured: the share
-  of Chamber's closing cadences with one; rule: every six-four resolves to V over the same bass; question
-  `chamber-six-four`.
+- **Left by the cadential six-four** (#311, built 30 November 2026 as `Progressions.SixFour`, the bass holding the V's
+  root as a pedal, `SectionPedals`): a bass figure's note struck from the bass's own note before it takes that note's
+  landing, so that the bass's landings (`bassLanding`) are lost in a figure's bars, a chord's first note landing as the
+  chord before's; a V half a bar long opens on no six-four, Chamber's sections changing two a bar 60 of 190, which an
+  eighth-note split could reach; and a bass soloing over a six-four, as over a section's pedal, is held on the pedal's note.
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19

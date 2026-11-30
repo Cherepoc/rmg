@@ -246,7 +246,7 @@ internal sealed class SectionGenerator
 
         var (harmony, looped) = HarmonyOf(plan);
         RecordHarmony(sectionId, harmony, looped);
-        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _, _) = harmony;
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _, _, sixFour) = harmony;
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
         var feelChange = Feels.DrawChange(Stream(sectionId, SectionStream.Feel), Feels.Of(songStateMap), Feels.SectionChange, facets[Facet.Feel], _genre, GenreChoices.Feel);
@@ -286,7 +286,7 @@ internal sealed class SectionGenerator
             0,
             1
         );
-        var barStateTimelineMap = _generators(meter).Bars.Generate(Stream(sectionId, SectionStream.BarStates), scale, progression, harmonicRhythm, chordScales, shifts, planes, unconventionality, bassLeading, facets);
+        var barStateTimelineMap = _generators(meter).Bars.Generate(Stream(sectionId, SectionStream.BarStates), scale, progression, harmonicRhythm, chordScales, shifts, planes, sixFour, unconventionality, bassLeading, facets);
         if (looped)
             barStateTimelineMap = WithChordBars(barStateTimelineMap, Source.ChordBars);
         // a bar's aim each bar, as the phrase ends are read, where two bars aim alike as where they do not
@@ -355,7 +355,7 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.SectionLength, SectionTrace, sectionId, $"{plays}", plays);
         // a deceiving cadence where it plays its pattern twice or more, so that a pass's V leads into another: its last pass
         // starting on the sixth rather than home, and then played again, from home, to close as it did
-        var deceptive = harmony.Deceives && plays >= 2 && Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts) is { } run
+        var deceptive = harmony.Deceptive is { } run && plays >= 2
             ? new DeceptiveCadence(plays - 1, harmonicRhythm.Changes[run])
             : null;
         if (deceptive is not null)
@@ -399,7 +399,7 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        ) { Voiced = voiced };
+        ) { Voiced = voiced, SixFour = sixFour };
         // the song's first section, as a loop takes it
         if (plan.IsFirst)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
@@ -515,9 +515,22 @@ internal sealed class SectionGenerator
         // the cadence deceiving, a pass's V moving to vi rather than home, by the progression facet and a genre's, from a
         // sequence of its own, drawn whatever the section's chords, so that a song in none draws as it did; where they
         // cadence home and the scale makes the sixth's chord, but a vamp and planing, whose chords do not cadence
-        var deceives = Stream(sectionId, SectionStream.DeceptiveCadence).TestProbability(Progressions.Deceptive.At(facets[Facet.Progression], _genre.Chance(GenreChoices.DeceptiveCadence, "sections")))
-                       && !vamps && !planes && Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts) is not null;
-        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps, deceives);
+        var deceptive = Stream(sectionId, SectionStream.DeceptiveCadence).TestProbability(Progressions.Deceptive.At(facets[Facet.Progression], _genre.Chance(GenreChoices.DeceptiveCadence, "sections")))
+                       && !vamps && !planes
+            ? Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts)
+            : null;
+        // the cadence opening on the six-four, the home chord over the fifth held in the bass, by the progression facet and a genre's,
+        // from a sequence of its own, drawn whatever the section's chords; where its pattern ends on a major V a bar long or
+        // longer, but a vamp and planing, whose chords do not cadence, and in a song with no bass, whose ii–V would only
+        // turn ii–I–V
+        var sixFour = Stream(sectionId, SectionStream.CadentialSixFour).TestProbability(Progressions.CadentialSixFour.At(facets[Facet.Progression], _genre.Chance(GenreChoices.CadentialSixFour, "sections")))
+                      && !vamps && !planes && !_absent.Contains(TrackRole.Bass)
+            ? Progressions.SixFour(scale, home, harmonicRhythm, progression, chordScales, shifts)
+            : null;
+        if (sixFour is not null)
+            (harmonicRhythm, progression, chordScales, shifts) = Progressions.WithSixFour(sixFour, harmonicRhythm, progression, chordScales, shifts);
+        var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps, deceptive,
+            sixFour);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home
         var looped = !plan.IsFirst && loops && Head.Meter.Equals(meter) && (!plan.HasTonicHome || Head.Harmony.Home == 0);
@@ -544,7 +557,7 @@ internal sealed class SectionGenerator
     }
 
     /// <summary>Whether a section's cadence deceives where it plays its pattern twice or more, which plays its last pass again, before it is made (<see cref="DeceptiveCadence" />).</summary>
-    public bool Deceives(SectionPlan plan) => HarmonyOf(plan).Harmony.Deceives;
+    public bool Deceives(SectionPlan plan) => HarmonyOf(plan).Harmony.Deceptive is not null;
 
     /// <summary>A section's rhythm, straying as its groove does.</summary>
     private RhythmicUnconventionality RhythmOf(Unconventionality facets) => new(facets[Facet.Groove]) { GrooveHold = RhythmicUnconventionality.HoldOf(_genre) };
@@ -577,7 +590,7 @@ internal sealed class SectionGenerator
     /// <summary>A section's harmony traced as it plays, a loop's its source's.</summary>
     private static void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped)
     {
-        var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _) = harmony;
+        var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _, sixFour) = harmony;
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
         StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
         StateTrace.RecordSection(TracePoints.Turnaround, SectionTrace, sectionId, $"{turns.Turns}", turns);
@@ -588,6 +601,7 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.Progression, SectionTrace, sectionId, string.Join(" ", progression), progression);
         StateTrace.RecordSection(TracePoints.NamedProgression, SectionTrace, sectionId, harmony.Named ?? Progressions.Drawn, harmony.Named);
         StateTrace.RecordSection(TracePoints.CadenceRaise, SectionTrace, sectionId, $"{raisable} {raisedStep is not null}", (raisable, raisedStep is not null));
+        StateTrace.RecordSection(TracePoints.CadentialSixFour, SectionTrace, sectionId, sixFour is { } six ? $"{six.Start} to {six.Resolution}" : "none", sixFour);
         StateTrace.RecordSection(TracePoints.ChordScales, SectionTrace, sectionId, string.Join(" ", chordScales.Select(x => x.Kind)), chordScales);
     }
 
@@ -1069,8 +1083,10 @@ internal sealed class SectionGenerator
 /// <summary>
 ///     A section's harmony (<see cref="SectionGenerator" />): its scale, its home, how often its chords change, its progression,
 ///     every chord's scale and its move by semitones, the step its cadence may raise and raises, whether it planes,
-///     every chord the home's shape, the progression a genre names that it plays, none for its own drawn, and whether its
-///     cadence deceives where the section plays its pattern twice or more (<see cref="Progressions.DeceptiveRun" />).
+///     every chord the home's shape, the progression a genre names that it plays, none for its own drawn, how many of its
+///     first chords its cadence deceives into where the section plays its pattern twice or more, none where it does not
+///     deceive (<see cref="Progressions.DeceptiveRun" />), and its cadential six-four, none where its cadence plays none
+///     (<see cref="Progressions.SixFour" />).
 /// </summary>
 internal sealed record SectionHarmony(
     Scale Scale,
@@ -1085,7 +1101,8 @@ internal sealed record SectionHarmony(
     string? Named,
     (bool Turns, bool Changes) Turnaround,
     bool Vamps,
-    bool Deceives
+    int? Deceptive,
+    CadentialSixFour? SixFour
 );
 
 /// <summary>
@@ -1109,6 +1126,23 @@ internal sealed record DeceptiveCadence(int Pass, double End)
         var (start, end) = Span(meter);
         return StateTimelineMap.Create(duration, [StateTimeline.Create(duration, StateKinds.ChordRoot, [0.ToTimelineItem(0.0), Progressions.DeceptiveStep.ToTimelineItem(start), 0.ToTimelineItem(end)]).WithLayer(Layers.Progression)]);
     }
+}
+
+/// <summary>
+///     A section's cadential six-four (<see cref="Progressions.SixFour" />): its pattern's last chord, on the fifth, played
+///     as the home chord to its middle and as the fifth after it, every pass of the pattern, the bass holding the fifth's
+///     root under both (<see cref="SectionPedals" />).
+/// </summary>
+/// <param name="Start">Where in its pattern the six-four starts, the V's own start, in beats.</param>
+/// <param name="Resolution">Where in its pattern the V it resolves to starts, in beats.</param>
+internal sealed record CadentialSixFour(double Start, double Resolution)
+{
+    /// <summary>
+    ///     Where it plays as a section plays, at every pass of its pattern that reaches it, a cut last pass's among them: the
+    ///     six-four's start, the V's, none after the pass's end, and the pass's end.
+    /// </summary>
+    public IEnumerable<(double Start, double Resolution, double End)> In(SectionSpan span) =>
+        span.Patterns.Where(x => x.Start + Start < x.End - 1e-6).Select(x => (x.Start + Start, Math.Min(x.Start + Resolution, x.End), x.End));
 }
 
 /// <summary>A section's place in the song's form, which some of its draws keep to.</summary>
@@ -1213,6 +1247,9 @@ internal sealed record GeneratedSection(
     ///     melody resting as it plays, not one a solo takes or plays through.
     /// </summary>
     public bool Voiced { get; init; }
+
+    /// <summary>Its cadential six-four, every pass of its pattern's, none where its cadence plays none (<see cref="Progressions.SixFour" />).</summary>
+    public CadentialSixFour? SixFour { get; init; }
 
     // the sequence an appearance's texture is drawn from, apart from its parts'
     private const int TextureStream = 1000;
@@ -1461,5 +1498,6 @@ internal enum SectionStream
     NamedProgression = 72,
     HookMoves = 73,
     KitCompanion = 74,
-    DeceptiveCadence = 75
+    DeceptiveCadence = 75,
+    CadentialSixFour = 76
 }
