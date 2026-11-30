@@ -518,7 +518,8 @@ internal static class SongStages
                 draft.Doublings,
                 song.Playing,
                 Math.Max(0, -Registers.OctavesOf(song.Genre, TrackRole.Riff)),
-                song.Tracks.Definitions
+                song.Tracks.Definitions,
+                song.Form.Map.PlaceOf
             )
         };
 

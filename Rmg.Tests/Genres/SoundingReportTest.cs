@@ -53,10 +53,10 @@ public sealed class SoundingReportTest
             stored.TryGetValue(track, out var starts) && Array.BinarySearch(starts, position - 1e-6) is var found
                                                       && (found >= 0 ? found : ~found) is var at && at < starts.Length && starts[at] < position + 1e-6;
         var chordsTrack = song.Track(TrackRole.Chords);
-        var changes = song.ChordChanges;
-        StateMap? BandAt(double position) => stateMaps.TrackTimelineMap.TryGetValue(chordsTrack, out var chords)
-            ? Realizer.ChordStateAt(chords, song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap, changes, position)
+        var bandAt = stateMaps.TrackTimelineMap.TryGetValue(chordsTrack, out var chords)
+            ? Realizer.BandAt(chords, song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap, song.Song.PlaceOf)
             : null;
+        StateMap? BandAt(double position) => bandAt?.Invoke(position);
         StateMap HeardOf(int track, TimelineItem<RealizedNote> note) =>
             song.Song.TrackDefinitions[track].Role == TrackRole.Solo ? BandAt(note.Position) ?? note.Value.State
             : IsStored(track, note.Position) ? song.HeardAt(track, note.Position) ?? note.Value.State

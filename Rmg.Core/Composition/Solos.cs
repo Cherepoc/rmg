@@ -353,7 +353,7 @@ internal static class Solos
                     .Where(x => x.Position < span.End - 1e-9)
             ];
             var isOwn = solo.IsOwn || tune.Length == 0;
-            var (chordsHeld, chordAt, groove) = Band(song, trackOf, definitions, span, solo.Soloists);
+            var (chordsHeld, chordAt, groove) = Band(song, trackOf, definitions, span, solo.Soloists, map.PlaceOf);
             var turn = solo.Mode == SoloMode.Trading && solo.Soloists.Length > 1 ? SoloPlan.TurnOf(span) : span.Duration;
             // a soloist's line in its own vocabulary and range, from sequences of its own but the first's, the solo's; the
             // first's traced, as the solo's plan is, and each one's landings where it plays them
@@ -466,19 +466,23 @@ internal static class Solos
     }
 
     /// <summary>
-    ///     The band under a line in a stretch, as a solo or an answer plays over it: the chords part's notes there, which a line's
+    ///     The band under a line in a stretch, as a solo or an answer plays over it: the chords part's notes there as it strikes
+    ///     them, those struck again at a change among them (<see cref="Realizer.Struck" />), which a line's
     ///     stacked notes stack on, its chord as it strikes it, over its own track, and where the band strikes, the rhythm part's
     ///     onsets, or the chords' where it plays none, which a riff strikes on; a part among the soloists none of the band's,
     ///     its comping replaced by its solo, the chords part's striking no chord.
     /// </summary>
     internal static (TimelineItem<StateMap>[] Chords, Func<double, StateMap?> ChordAt, double[] Groove) Band(TrackEventStateTimelineMap<StateMap> song,
-        IReadOnlyDictionary<TrackRole, int> trackOf, IReadOnlyDictionary<int, IInstrumentTrack> definitions, SectionSpan span, IReadOnlyCollection<TrackRole> soloists)
+        IReadOnlyDictionary<TrackRole, int> trackOf, IReadOnlyDictionary<int, IInstrumentTrack> definitions, SectionSpan span, IReadOnlyCollection<TrackRole> soloists, Func<double, Place> placeOf)
     {
         bool IsIn(TimelineItem<StateMap> note) => note.IsWithin(span.Start, span.End);
         var chords = song.TrackTimelineMap[trackOf[TrackRole.Chords]];
-        TimelineItem<StateMap>[] held = [..chords.EventTimeline.Where(IsIn)];
+        var definition = definitions[trackOf[TrackRole.Chords]];
+        // the chords' notes as the realizer strikes them, those struck again at a change among them (Realizer.Struck)
+        var struck = Realizer.Struck(chords, definition, song.CommonStateTimelineMap, placeOf);
+        TimelineItem<StateMap>[] held = [..struck.Where(IsIn)];
         // none where the chords part solos, as its comping is not played
-        Func<double, StateMap?> chordAt = soloists.Contains(TrackRole.Chords) ? _ => null : Realizer.BandAt(chords, definitions[trackOf[TrackRole.Chords]], song.CommonStateTimelineMap);
+        Func<double, StateMap?> chordAt = soloists.Contains(TrackRole.Chords) ? _ => null : Realizer.BandAt(() => struck, chords, definition, song.CommonStateTimelineMap);
         double[] rhythm = !soloists.Contains(TrackRole.Rhythm) && trackOf.TryGetValue(TrackRole.Rhythm, out var rhythmTrack) && song.TrackTimelineMap.TryGetValue(rhythmTrack, out var comping)
             ? [..comping.EventTimeline.Where(IsIn).Select(x => x.Position)]
             : [];

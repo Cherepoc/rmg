@@ -40,7 +40,7 @@ internal static class Realizer
         // a note reads only the state Render would; a track's definition also holds what its generation used
         var commonStateTimelineMap = song.CommonStateTimelineMap.OfScope(StateScope.Render);
         // where the chords change, which a note that plays the chord ends by
-        var changes = commonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToImmutableArray();
+        var changes = ChangesOf(commonStateTimelineMap);
         var tracks = ImmutableSortedDictionary.CreateBuilder<int, EventTimeline<RealizedNote>>();
         // the parts a note may sound as (CompositionStateKinds.SoundsAs), by their roles
         var parts = trackDefinitions.Values.OfType<PitchInstrumentTrack>().GroupBy(x => x.Role).ToDictionary(x => x.Key, x => x.First());
@@ -174,7 +174,7 @@ internal static class Realizer
     )
     {
         var merged = Merged(raw, track, commonStateTimelineMap);
-        var events = Struck(track.Role, merged, raw.EventTimeline, changes, placeOf);
+        var events = Struck(track.Role, merged, placeOf);
         return RealizePitchTrack(track, parts, NoteStates(merged.WithEvents(events)), changes, placeOf);
     }
 
@@ -188,27 +188,38 @@ internal static class Realizer
     ///     change, and for the chords where their next note is of the chord changed to or the change a step of their line: a
     ///     part that stops, for a rest or a section it sits out, only stops. Again until no note sounds across a change, as a
     ///     struck note may sound across the next. A note struck again plays the accent its own rhythm gives the change's place
-    ///     (<see cref="BeatAccent.RestrikeAt(StateMap, Meter, double)" />). Every reader of what a part strikes before the
-    ///     notes reads it here, as the realizer plays it.
+    ///     (<see cref="BeatAccent.RestrikeAt(StateMap, Meter, double)" />). The readers before the notes of where the bass
+    ///     sounds (<see cref="BassSounding" />), of the chord the band strikes (<see cref="BandAt" />) and of the chords a
+    ///     suspension's steps sound (<see cref="InnerLines" />) read it here, as the realizer plays it.
     /// </summary>
-    /// <param name="track">The track's notes and state, as the realizer reads them over its definition's and the song's.</param>
-    /// <param name="changes">Where the song's chords change, in order, an inner line's steps among them.</param>
+    /// <param name="track">The track's notes and state, read over its definition's and the song's as the realizer reads them.</param>
     /// <param name="placeOf">Where a position is in the song's bars, its bar's meter and its beat in it.</param>
-    internal static EventTimeline<StateMap> Struck(TrackRole role, EventStateTimelineMap<StateMap> track, IInstrumentTrack definition, StateTimelineMap common,
-        ImmutableArray<double> changes, Func<double, Place> placeOf) =>
-        Struck(role, Merged(track, definition, common), track.EventTimeline, changes, placeOf);
+    internal static EventTimeline<StateMap> Struck(EventStateTimelineMap<StateMap> track, IInstrumentTrack definition, StateTimelineMap common, Func<double, Place> placeOf) =>
+        Struck(definition.Role, Striking(track, definition, common), placeOf);
 
-    /// <param name="merged">The track's state over its definition's and the song's, merged.</param>
-    /// <param name="events">The track's own notes.</param>
-    private static EventTimeline<StateMap> Struck(TrackRole role, EventStateTimelineMap<StateMap> merged, EventTimeline<StateMap> events,
-        ImmutableArray<double> changes, Func<double, Place> placeOf)
+    /// <summary>
+    ///     A track's notes over its own state, its definition's and the song's as the realizer reads them, its render state,
+    ///     which <see cref="Struck(TrackRole, EventStateTimelineMap{StateMap}, Func{double, Place})" /> strikes from.
+    /// </summary>
+    internal static EventStateTimelineMap<StateMap> Striking(EventStateTimelineMap<StateMap> track, IInstrumentTrack definition, StateTimelineMap common) =>
+        Merged(track, definition, common.OfScope(StateScope.Render));
+
+    /// <summary>Where the song's chords change, in order, an inner line's steps among them.</summary>
+    internal static ImmutableArray<double> ChangesOf(StateTimelineMap common) => [..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position)];
+
+    /// <param name="merged">The track's notes over its state, its definition's and the song's, merged (<see cref="Striking" />).</param>
+    internal static EventTimeline<StateMap> Struck(TrackRole role, EventStateTimelineMap<StateMap> merged, Func<double, Place> placeOf)
     {
+        var events = merged.EventTimeline;
         if (!(role.PlaysChords() || role == TrackRole.Bass))
             return events;
 
+        var changes = ChangesOf(merged.StateTimelineMap);
+        // whether a change is an inner line's step, which holds its chord
+        bool IsStep(double change) => merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.InnerStep) > 0;
         // where the chord changed to is held to, its inner line's steps, which hold its root, part of it
         double HeldUntil(double change) =>
-            changes.FirstOrDefault(x => x > change + 1e-9 && merged.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0, double.PositiveInfinity);
+            changes.FirstOrDefault(x => x > change + 1e-9 && !IsStep(x), double.PositiveInfinity);
         // struck at the change at the accent its own rhythm gives the place (BeatAccent.RestrikeAt)
         TimelineItem<StateMap> At(StateMap note, double change) =>
             BeatAccent.RestrikeAt(note, placeOf(change).Meter, placeOf(change).Beat).ToTimelineItem(change);
@@ -242,7 +253,7 @@ internal static class Realizer
                 // and where the change is an inner line's step, the chord it holds with its root voice fallen a semitone or its
                 // third suspended, each step sounding, cut by the next and struck again there, in the shape its bar plays the
                 // held chord in: its next note's, where that comes in the bar before the line ends, or its own, where it is the bar's
-                else if (merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.InnerStep) > 0)
+                else if (IsStep(change))
                 {
                     var place = placeOf(change);
                     bool InBar(double position) => position > change - place.Beat - 1e-9 && position < change - place.Beat + place.Meter.BarDuration - 1e-9;
@@ -261,8 +272,8 @@ internal static class Realizer
 
     /// <summary>
     ///     The notes, by their index, that would sound across a change of chord with no note on it, and the change, which
-    ///     they stop at: by their own length (<see cref="Unclipped" />), none for a held note nor a bass's pedal, which hold
-    ///     across the change.
+    ///     they stop at: by their own length (<see cref="Length" />), none for a held note nor a bass's pedal, which hold
+    ///     across the change and are not struck again.
     /// </summary>
     /// <param name="notes">Every note's state, as a note reads it.</param>
     private static IEnumerable<(int Index, double Change)> Crossings(TrackRole role, EventTimeline<StateMap> notes, ImmutableArray<double> changes, Func<double, Place> placeOf)
@@ -272,7 +283,7 @@ internal static class Realizer
             var (position, state) = (notes[i].Position, notes[i].Value);
             var next = i + 1 < notes.Count ? notes[i + 1].Position : notes.Duration;
             var pedals = role == TrackRole.Bass && state.GetStateValue(CompositionStateKinds.BassPedal) > 0;
-            var unclipped = pedals ? 0 : Unclipped(state, next - position, placeOf(position).Meter.BarDuration);
+            var unclipped = pedals || state.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : Length(state, next - position, placeOf(position).Meter.BarDuration);
             var change = position + UntilChange(changes, position);
             if (position + unclipped > change + 1e-9 && (i + 1 < notes.Count ? next : double.PositiveInfinity) > change + 1e-9)
                 yield return (i, change);
@@ -430,66 +441,27 @@ internal static class Realizer
     }
 
     /// <summary>
-    ///     How long a note of the chords sounds before a change of chord cuts it and strikes it again there, as a pass of
-    ///     <see cref="RealizeStruck" /> finds a note sounding across a change: its own length, none for a held note, which
-    ///     holds across the change and is not struck again.
+    ///     Where a bass's own notes sound the chords' roots, from each note's start to its end, as the realizer plays them:
+    ///     each note it strikes, those it strikes again at a change among them (<see cref="Struck" />), a held note for its
+    ///     hold and any other by its own length, ending by its next note and where the chord changes; a note of another part's
+    ///     line it plays, a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), and a pedal's, which holds one note
+    ///     under chords of other roots, left out, as they sound no roots.
     /// </summary>
-    /// <param name="gap">How far its track's next note is, in beats.</param>
-    internal static double Unclipped(StateMap stateMap, double gap, double bar) => stateMap.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : Length(stateMap, gap, bar);
-
-    /// <summary>
-    ///     Where a bass's own notes sound the chords' roots, from each note's start to its end, as <see cref="RealizeStruck" />
-    ///     plays them: a held note for its hold, any other ending by its next note and where the chord changes, but struck
-    ///     again there where the bass plays on within a bar, its own line and not into another's, sounding towards that note
-    ///     as towards its next, and on from there, but its last; a note of another part's line it plays, a solo's or a riff it doubles (<see cref="PlaysAnothersLine" />), and
-    ///     a pedal's, which holds one note under chords of other roots, left out, as they sound no roots.
-    /// </summary>
-    /// <param name="track">The bass's notes and state, as the realizer reads them over its definition's and the song's.</param>
-    /// <param name="changes">Where the song's chords change, in order, an inner line's steps among them.</param>
-    /// <param name="barAt">How long the bar at a position is, in beats.</param>
+    /// <param name="track">The bass's notes and state, read over its definition's and the song's as the realizer reads them.</param>
+    /// <param name="placeOf">Where a position is in the song's bars, its bar's meter and its beat in it.</param>
     internal static IEnumerable<(double From, double To)> BassSounding(EventStateTimelineMap<StateMap> track, IInstrumentTrack definition, StateTimelineMap common,
-        ImmutableArray<double> changes, Func<double, double> barAt)
+        Func<double, Place> placeOf)
     {
-        var merged = Merged(track, definition, common);
-        var items = track.EventTimeline;
-        // a note's state at a place, its own over the track's there, as a note struck again there reads it
-        StateMap At(StateMap note, double position) => StateMap.Aggregate([note, merged.GetEffectiveStateMapAt(position)]);
-        for (var i = 0; i < items.Count; i++)
+        var merged = Striking(track, definition, common);
+        var changes = ChangesOf(merged.StateTimelineMap);
+        foreach (var note in NoteStates(merged.WithEvents(Struck(definition.Role, merged, placeOf))).WithDurations())
         {
-            var (position, own) = (items[i].Position, items[i].Value);
-            var state = At(own, position);
+            var (position, (gap, state)) = (note.Position, note.Value);
             if (PlaysAnothersLine(state) || state.GetStateValue(CompositionStateKinds.BassPedal) > 0)
                 continue;
-            var next = i + 1 < items.Count ? items[i + 1].Position : track.EventTimeline.Duration;
-            // never struck again into another part's line, a solo's or a riff's, which the bass goes on to
-            var intoAnothers = i + 1 < items.Count && PlaysAnothersLine(items[i + 1].Value);
             var held = state.GetStateValue(StateKinds.HeldDuration);
-            if (held > 0)
-            {
-                yield return (position, position + held);
-                continue;
-            }
-
-            for (var from = position;;)
-            {
-                var length = Length(state, next - from, barAt(from));
-                var end = from + Math.Min(length, Math.Min(next - from, barAt(from)));
-                var change = from + UntilChange(changes, from);
-                if (change >= end - 1e-9 && from + length <= change + 1e-9)
-                {
-                    yield return (from, end);
-                    break;
-                }
-
-                // cut at the change, and struck again there where it would sound on past it and the bass plays on within a bar,
-                // the note then sounding towards the note struck again as towards its next, as the realizer plays it
-                var restruck = !intoAnothers && i + 1 < items.Count && from + length > change + 1e-9 && next > change + 1e-9 && next < change + barAt(change) - 1e-9;
-                yield return (from, restruck ? from + Math.Min(Length(state, change - from, barAt(from)), change - from) : Math.Min(end, change));
-                if (!restruck)
-                    break;
-                from = change;
-                state = At(own, change);
-            }
+            var bar = placeOf(position).Meter.BarDuration;
+            yield return (position, position + (held > 0 ? held : Math.Min(Math.Min(Length(state, gap, bar), Math.Min(gap, bar)), UntilChange(changes, position))));
         }
     }
 
@@ -668,33 +640,38 @@ internal static class Realizer
         GetChord(StateAt(note, position, track, definition, common)).Chord;
 
     /// <summary>
-    ///     The chords part's chord at a place as it strikes it there, for a line to keep to (<see cref="ChordStateAt" />): a
-    ///     chord held through an inner line's steps read through them, as the chord struck before a step sounds on into it
-    ///     moved, its third suspended or its root fallen, rather than as none.
+    ///     The chords part's chord at a place as it strikes it there, for a line to keep to: the state of its note struck at or
+    ///     before it since the chord changed, those it strikes again at a change among them (<see cref="Struck" />), read as a
+    ///     note there reads it, over the chords' own track and definition; none where it strikes no shaped chord since.
     /// </summary>
-    internal static Func<double, StateMap?> BandAt(EventStateTimelineMap<StateMap> chords, IInstrumentTrack definition, StateTimelineMap common)
+    /// <param name="placeOf">Where a position is in the song's bars, its bar's meter and its beat in it.</param>
+    internal static Func<double, StateMap?> BandAt(EventStateTimelineMap<StateMap> chords, IInstrumentTrack definition, StateTimelineMap common, Func<double, Place> placeOf)
     {
-        var held = HeldChanges(common);
-        return position => ChordStateAt(chords, definition, common, held, position);
+        var struck = new Lazy<EventTimeline<StateMap>>(() => Struck(chords, definition, common, placeOf));
+        return BandAt(() => struck.Value, chords, definition, common);
     }
 
-    /// <summary>Where the song's chords change, in order, but at an inner line's steps, which hold their chord.</summary>
-    internal static double[] HeldChanges(StateTimelineMap common) =>
-        [..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => common.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0)];
+    /// <param name="struck">The chords part's notes with those it strikes again (<see cref="Struck" />).</param>
+    internal static Func<double, StateMap?> BandAt(Func<EventTimeline<StateMap>> struck, EventStateTimelineMap<StateMap> chords, IInstrumentTrack definition, StateTimelineMap common)
+    {
+        var held = HeldChanges(common.OfScope(StateScope.Render));
+        return position =>
+        {
+            var since = held.LastOrDefault(x => x <= position + 1e-9);
+            if (struck().LastOrDefault(x => x.Position <= position + 1e-9) is not { Value: { } note } at || at.Position < since - 1e-9)
+                return null;
+            var state = StateAt(note, position, chords, definition, common);
+            return state.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty ? null : state;
+        };
+    }
 
     /// <summary>
-    ///     The state of the chords part's note sounding at a place, struck at or before it since the chord changed, read as
-    ///     a note there reads it, over the chords' own track and definition; none where it strikes no shaped chord since.
+    ///     Where the song's chords change, in order, but at an inner line's steps: a step is no new chord, so that the note
+    ///     struck since the chord changed names the band's chord through its steps, read in the step's state, its third
+    ///     suspended or its root fallen.
     /// </summary>
-    /// <param name="changes">Where the song's chords change, in order.</param>
-    internal static StateMap? ChordStateAt(EventStateTimelineMap<StateMap> chords, IInstrumentTrack definition, StateTimelineMap common, IReadOnlyList<double> changes, double position)
-    {
-        var since = changes.LastOrDefault(x => x <= position + 1e-9);
-        if (chords.EventTimeline.LastOrDefault(x => x.Position <= position + 1e-9) is not { Value: { } struck } note || note.Position < since - 1e-9)
-            return null;
-        var state = StateAt(struck, position, chords, definition, common);
-        return state.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty ? null : state;
-    }
+    internal static double[] HeldChanges(StateTimelineMap common) =>
+        [..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => common.GetEffectiveStateMapAt(x).GetStateValue(CompositionStateKinds.InnerStep) == 0)];
 
     /// <summary>A pitch moved by whole octaves into a range, the fewest it takes, up past its low end or down past its high.</summary>
     internal static int IntoRange(int pitch, int low, int high) =>

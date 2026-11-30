@@ -89,6 +89,8 @@ internal static class InnerLines
         private readonly HashSet<double> _kept;
         private readonly KeyValuePair<int, IInstrumentTrack> _chordsTrack;
         private readonly EventStateTimelineMap<StateMap>? _chordsMap;
+        // the chords' notes over their state and the song's as the realizer reads them (Realizer.Striking)
+        private readonly EventStateTimelineMap<StateMap>? _striking;
         private readonly EventTimeline<StateMap>? _chords;
         private readonly EventTimeline<StateMap>[] _pitched;
 
@@ -102,6 +104,7 @@ internal static class InnerLines
             _chordsTrack = song.Track(TrackRole.Chords);
             _chordsMap = draft.Timeline.TrackTimelineMap.GetValueOrDefault(_chordsTrack.Key);
             _chords = _chordsMap?.EventTimeline;
+            _striking = _chordsMap is null ? null : Realizer.Striking(_chordsMap, _chordsTrack.Value, _common);
             _pitched = [..draft.Timeline.TrackTimelineMap.Where(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).Select(x => x.Value.EventTimeline)];
         }
 
@@ -149,35 +152,48 @@ internal static class InnerLines
         }
 
         /// <summary>
-        ///     The notes the chords strike from a place to another, and the one struck before it that rings into it, within a bar
-        ///     of it, where they strike another in the chord within a bar of it and its own length carries it past the place,
-        ///     which strikes it again there (Realizer), each in its state there.
+        ///     The notes the chords strike in each of a held chord's steps about to be placed, from one to the next, as the
+        ///     realizer strikes them with the steps in the song's state, as <see cref="With" /> writes them (<see cref="Realizer.Struck" />):
+        ///     those they strike again at a step among them, each in its state there. Read over the chords' notes from a bar
+        ///     before the chord to the first at or after its end, as a note struck again is struck within a bar of the one it
+        ///     goes on from.
         /// </summary>
-        public StateMap[] Sounding(double from, double to, double end, double bar) => _chords is not { } chords ? [] :
-        [
-            ..chords.Where(x => x.Position < to - 1e-9
-                                && (x.Position >= from - 1e-9
-                                    || x.Position > from - bar + 1e-9 && chords.LastOrDefault(n => n.Position <= from + 1e-9) is { } last && last.Position == x.Position
-                                    && chords.FirstOrDefault(n => n.Position > from + 1e-9) is { Value: not null } next && next.Position < Math.Min(end, from + bar) - 1e-9
-                                    && x.Position + Realizer.Unclipped(Realizer.StateAt(x.Value, x.Position, _chordsMap!, _chordsTrack.Value, _common), next.Position - x.Position, bar) > from + 1e-9))
-                .Select(x => Realizer.StateAt(x.Value, Math.Max(x.Position, from), _chordsMap!, _chordsTrack.Value, _common))
-        ];
+        /// <param name="steps">The chord's steps, as the stage would write them.</param>
+        /// <param name="positions">Where the steps start, the chord's start first.</param>
+        /// <param name="end">Where the chord ends.</param>
+        /// <param name="bar">How long the chord's bars are.</param>
+        public StateMap[][] Sounding(Steps steps, double[] positions, double end, double bar)
+        {
+            if (_striking is null)
+                return [..positions.Skip(1).Select(_ => Array.Empty<StateMap>())];
+            var chords = _striking.EventTimeline;
+            var after = chords.FirstOrDefault(x => x.Position >= end - 1e-9, new TimelineItem<StateMap>(double.PositiveInfinity, StateMap.Default)).Position;
+            var near = EventTimeline.Create(chords.Duration, chords.Where(x => x.Position > positions[0] - bar + 1e-9 && x.Position < after + 1e-9));
+            var striking = _striking.WithEvents(near).MergeStateTimelineMap(Timelines(steps, CompositionStateKinds.Suspension, "Suspension").OfScope(StateScope.Render));
+            var struck = Realizer.Struck(_chordsTrack.Value.Role, striking, _song.Form.Map.PlaceOf);
+            return
+            [
+                ..Enumerable.Range(0, positions.Length - 1).Select(k => struck.Where(x => x.Position > positions[k] - 1e-9 && x.Position < positions[k + 1] - 1e-9)
+                    .Select(x => Realizer.StateAt(x.Value, x.Position, _chordsMap!, _chordsTrack.Value, _common)).ToArray())
+            ];
+        }
 
         /// <summary>The draft with an inner line's steps as its state, what each moves the chord by as the kind given, in a layer of its own.</summary>
-        public SongDraft With(Steps steps, StateKind<int> moves, string layer)
+        public SongDraft With(Steps steps, StateKind<int> moves, string layer) =>
+            _draft with { Timeline = _draft.Timeline.MergeStateTimelineMap(Timelines(steps, moves, layer)) };
+
+        /// <summary>An inner line's steps as the song's state, what each moves the chord by as the kind given, in a layer of its own.</summary>
+        private StateTimelineMap Timelines(Steps steps, StateKind<int> moves, string layer)
         {
             static IEnumerable<TimelineItem<T>> Once<T>(IEnumerable<TimelineItem<T>> items) => items.GroupBy(x => x.Position).Select(x => x.Last()).OrderBy(x => x.Position);
             var duration = _common.Duration;
-            return _draft with
-            {
-                Timeline = _draft.Timeline.MergeStateTimelineMap(StateTimelineMap.Create(duration,
-                [
-                    StateTimeline.Create(duration, moves, Once(steps.Falls)).WithLayer(layer),
-                    StateTimeline.Create(duration, CompositionStateKinds.InnerStep, Once(steps.Numbers)).WithLayer(layer),
-                    StateTimeline.Create(duration, StateKinds.ChordChange, Once(steps.Marks)).WithLayer(layer),
-                    StateTimeline.Create(duration, StateKinds.ScaleAlterations, Once(steps.Scales)).WithLayer(layer)
-                ]))
-            };
+            return StateTimelineMap.Create(duration,
+            [
+                StateTimeline.Create(duration, moves, Once(steps.Falls)).WithLayer(layer),
+                StateTimeline.Create(duration, CompositionStateKinds.InnerStep, Once(steps.Numbers)).WithLayer(layer),
+                StateTimeline.Create(duration, StateKinds.ChordChange, Once(steps.Marks)).WithLayer(layer),
+                StateTimeline.Create(duration, StateKinds.ScaleAlterations, Once(steps.Scales)).WithLayer(layer)
+            ]);
         }
     }
 
@@ -189,6 +205,15 @@ internal static class InnerLines
     {
         public Steps() : this([], [], [], [])
         {
+        }
+
+        /// <summary>Another's steps added to these.</summary>
+        public void Add(Steps other)
+        {
+            Falls.AddRange(other.Falls);
+            Numbers.AddRange(other.Numbers);
+            Marks.AddRange(other.Marks);
+            Scales.AddRange(other.Scales);
         }
     }
 
@@ -266,7 +291,7 @@ internal static class InnerLines
     ///     step, or where the chords sound no note in a step or one that would not sound it. None where no chord is suspended.
     /// </summary>
     private static Steps? Suspend(SongDecisions song, IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
-        Func<double, double, StateMap[]> shapedIn, Func<double, StateMap> trackAt, Func<double, double, double, double, StateMap[]> sounding)
+        Func<double, double, StateMap[]> shapedIn, Func<double, StateMap> trackAt, Func<Steps, double[], double, double, StateMap[][]> sounding)
     {
         var steps = new Steps();
         foreach (var (start, end, meter, origin, span) in candidates)
@@ -288,7 +313,7 @@ internal static class InnerLines
                 positions[k] = origin + meter.NearestGroupStart(start + k * (end - start) / positions.Length - origin);
             if (Enumerable.Range(1, targets.Length).Any(k => positions[k] <= positions[k - 1] + 1e-9) || positions[^1] >= end - 1e-9)
                 continue;
-            var lines = new List<StepAlterations>();
+            var (lines, thirds) = (new List<StepAlterations>(), new List<int>());
             for (var k = 0; k < targets.Length; k++)
             {
                 var state = trackAt(positions[k]);
@@ -299,30 +324,33 @@ internal static class InnerLines
                 if (offsets.Length != Scales.StepCount || third is not (3 or 4)
                     || Altered(state, offsets, root, chord, targets[k] == 5 ? 3 : 1, chord.Root + targets[k]) is not { } line)
                     break;
-                // and the chords sounding the step, every note of theirs in it the note moved to in place of the third
-                var target = targets[k];
-                var heard = sounding(positions[k], positions[k + 1], end, meter.BarDuration);
-                if (heard.Length == 0 || heard.Any(x => Realizer.GetChordNotes(x.With(CompositionStateKinds.Suspension, target)
-                        .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, line))) is var (sounded, _, classes)
-                    && (!classes.Contains((sounded.Root + target).Mod(Realizer.OctaveNoteCount)) || classes.Contains((sounded.Root + third).Mod(Realizer.OctaveNoteCount)))))
-                    break;
                 lines.Add(line);
+                thirds.Add(third);
             }
 
             if (lines.Count < targets.Length)
                 continue;
+            var suspension = new Steps();
             for (var k = 0; k < positions.Length; k++)
             {
-                steps.Falls.Add((k < targets.Length ? targets[k] : 0).ToTimelineItem(positions[k]));
-                steps.Scales.Add((k < targets.Length ? new LayerValue<StepAlterations>(StateDepths.Note, lines[k]) : LayerValue<StepAlterations>.Unset).ToTimelineItem(positions[k]));
+                suspension.Falls.Add((k < targets.Length ? targets[k] : 0).ToTimelineItem(positions[k]));
+                suspension.Scales.Add((k < targets.Length ? new LayerValue<StepAlterations>(StateDepths.Note, lines[k]) : LayerValue<StepAlterations>.Unset).ToTimelineItem(positions[k]));
                 if (k == 0)
                     continue;
-                steps.Numbers.Add(k.ToTimelineItem(positions[k]));
-                steps.Marks.Add((Change * (SuspensionMark + k)).ToTimelineItem(positions[k]));
+                suspension.Numbers.Add(k.ToTimelineItem(positions[k]));
+                suspension.Marks.Add((Change * (SuspensionMark + k)).ToTimelineItem(positions[k]));
             }
 
-            steps.Numbers.Add(0.ToTimelineItem(end));
-            steps.Marks.Add(0.ToTimelineItem(end));
+            suspension.Numbers.Add(0.ToTimelineItem(end));
+            suspension.Marks.Add(0.ToTimelineItem(end));
+            // and the chords sounding each step as they would strike it with the steps placed, every note of theirs in it the
+            // note moved to in place of the third
+            var heard = sounding(suspension, positions, end, meter.BarDuration);
+            if (Enumerable.Range(0, targets.Length).Any(k => heard[k].Length == 0 || heard[k].Any(x => Realizer.GetChordNotes(x.With(CompositionStateKinds.Suspension, targets[k])
+                    .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, lines[k]))) is var (chordOf, _, classes)
+                && (!classes.Contains((chordOf.Root + targets[k]).Mod(Realizer.OctaveNoteCount)) || classes.Contains((chordOf.Root + thirds[k]).Mod(Realizer.OctaveNoteCount))))))
+                continue;
+            steps.Add(suspension);
         }
 
         return steps.Falls.Count == 0 ? null : steps;

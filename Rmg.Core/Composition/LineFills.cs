@@ -74,7 +74,7 @@ internal static class LineFills
     {
         var track = song.TrackTimelineMap[lineTrack];
         var common = song.CommonStateTimelineMap;
-        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, common);
+        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, common, map.PlaceOf);
         var (low, high) = Realizer.GetRange(definition);
         var walkedInto = new HashSet<double>();
         var events = track.EventTimeline.ToList();

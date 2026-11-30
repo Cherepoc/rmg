@@ -323,14 +323,15 @@ internal static class LineDoubling
         ImmutableArray<DoubledLine> plan,
         IReadOnlyDictionary<int, TrackRole> roles,
         int twinRaise,
-        IReadOnlyDictionary<int, IInstrumentTrack> definitions
+        IReadOnlyDictionary<int, IInstrumentTrack> definitions,
+        Func<double, Place> placeOf
     )
     {
         var trackOf = roles.TrackOf();
         // the steps of the chords part's shape at a position, from the chord's root, as its note there reads them (Realizer.BandAt);
         // none where it strikes no chord since the change; read only as the steps are, where a note may need them
         var chords = definitions.Single(x => x.Value.Role == TrackRole.Chords);
-        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, song.CommonStateTimelineMap);
+        var bandAt = Realizer.BandAt(song.TrackTimelineMap[chords.Key], chords.Value, song.CommonStateTimelineMap, placeOf);
         IEnumerable<int> ShapeAt(double position)
         {
             if (bandAt(position) is { } state)

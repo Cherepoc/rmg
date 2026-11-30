@@ -759,7 +759,7 @@ public sealed class SoloTest
     {
         var stateMaps = song.Song.TrackEventStateTimelineMap;
         var chordsTrack = song.Track(TrackRole.Chords);
-        if (Realizer.BandAt(stateMaps.TrackTimelineMap[chordsTrack], song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap)(position) is not { } band)
+        if (Realizer.BandAt(stateMaps.TrackTimelineMap[chordsTrack], song.Song.TrackDefinitions[chordsTrack], stateMaps.CommonStateTimelineMap, song.Song.PlaceOf)(position) is not { } band)
             return null;
         var (chord, steps, classes) = Realizer.GetChordNotes(band);
         return (chord.Root, classes.Select(x => (x - chord.Root).Mod(12)).ToHashSet(), steps.Select(x => x.Mod(Rmg.Core.Composition.Scales.StepCount)).ToHashSet());

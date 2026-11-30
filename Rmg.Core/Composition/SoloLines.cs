@@ -260,7 +260,7 @@ internal static class SoloLines
     /// </param>
     /// <param name="rolls">Whether a solo on the melody rolls 8ths of its chords round the tune, a picker's break, rather than playing it as sung.</param>
     /// <param name="band">The chords' notes in the solo, the band's chord a stacked note stacks; the melody's where they rest.</param>
-    /// <param name="chordAt">The chords part's state at a place, as it strikes its chord there (<see cref="Realizer.ChordStateAt" />), the chord's own notes; none where it strikes none.</param>
+    /// <param name="chordAt">The chords part's state at a place, as it strikes its chord there (<see cref="Realizer.BandAt" />, its restrikes among them), the chord's own notes; none where it strikes none.</param>
     /// <param name="groove">Where the band strikes in the solo, the rhythm part's onsets or, where it has none, the chords', which a riff strikes on.</param>
     /// <param name="turn">How long a soloist's turn is where several trade, which no phrase runs over; the span's length where none do.</param>
     /// <param name="section">The section whose bars the span plays in, which its beats are counted in (<see cref="Plan" />).</param>

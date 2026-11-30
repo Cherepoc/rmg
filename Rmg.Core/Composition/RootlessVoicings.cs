@@ -20,9 +20,6 @@ internal static class RootlessVoicings
     {
         var common = draft.Timeline.CommonStateTimelineMap;
         var duration = common.Duration;
-        var render = common.OfScope(StateScope.Render);
-        var changes = render.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToImmutableArray();
-        double BarAt(double position) => song.Form.Map.MeterAt(position).BarDuration;
         var kickedOut = SongStages.BassKickOuts(song, draft);
         var sounding = new List<(double From, double To)>();
         foreach (var (track, _) in song.Roles.Where(x => x.Value == TrackRole.Bass))
@@ -31,7 +28,7 @@ internal static class RootlessVoicings
                 continue;
             var cuts = song.Form.Edits.CutsOf(track).Order().ToArray();
             ImmutableArray<(double From, double To)> silent = [..kickedOut, ..song.Form.Edits.StopsOf(track)];
-            foreach (var (from, to) in Realizer.BassSounding(map, song.Tracks.Definitions[track], render, changes, BarAt))
+            foreach (var (from, to) in Realizer.BassSounding(map, song.Tracks.Definitions[track], common, song.Form.Map.PlaceOf))
                 sounding.AddRange(Without((from, cuts.FirstOrDefault(x => x > from + 1e-9 && x < to - 1e-9, to)), silent));
         }
 
