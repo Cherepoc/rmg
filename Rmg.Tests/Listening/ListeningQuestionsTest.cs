@@ -132,8 +132,17 @@ public sealed class ListeningQuestionsTest
             "Whether Jazz, Soul and Ska back a solo's later passes (solos.backgrounds, 20-40-50 each, the songs' own 0-10-20: Solos.Backgrounds, the riff or the counter-melody resting through the solo's first pass and coming in after it, its guide tones held at the plain end and its own line at the wild, quieter; some 12% of Jazz's later passes), here every solo of two passes or more against none; heard worse, the genres' chances lowered or taken out.", "jazz", [],
             new() { ["solos"] = new() { ["backgrounds"] = 0 } },
             x => Backgrounds(x) is { Length: > 0 } at ? at[0] : null, Places: Backgrounds, Part: "Counter-melody",
-            WithPatch: new() { ["solos"] = new() { ["backgrounds"] = 100 } })
+            WithPatch: new() { ["solos"] = new() { ["backgrounds"] = 100 } }),
+        new("ballad-octave", "A Power ballad's last chorus sung an octave up, every note of its tune over where the earlier choruses sat, against the last chorus where they sat: the climax the song builds to, or a tune pushed too high?",
+            "Whether the ballad and pop genres take the song's last louder return, its last chorus most often, up the octave (louderForms.melody, Power ballad 40-50-60, Pop and Soul and Symphonic metal 20-30-40, Country and Synthwave 15-25-35, Rock 10-20-30, the songs' own none: OctaveUp, the melody raised whole where it has room within a fifth over its part's range and its instrument's top, its unison copies with it), here every song's raised where it has room against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
+            new() { ["louderForms"] = new() { ["melody"] = 0 } },
+            x => OctavesUp(x) is { Length: > 0 } at ? at[0] : null, Places: OctavesUp, Part: "Melody",
+            WithPatch: new() { ["louderForms"] = new() { ["melody"] = 100 } })
     ];
+
+    /// <summary>Where a song's melody goes up the octave, each raised appearance's start, in beats (<see cref="OctaveUp" />).</summary>
+    private static double[] OctavesUp(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.OctaveUp).Select(x => ((int Index, bool Raised))x.Value!).Where(x => x.Raised).Select(x => song.Map.Sections[x.Index].Start).Order()];
 
     /// <summary>Where a song's counter-melody comes in behind a solo, its later passes' first, in beats (<see cref="Core.Composition.Solos.Backgrounds" />).</summary>
     private static double[] Backgrounds(CorpusSong song) =>

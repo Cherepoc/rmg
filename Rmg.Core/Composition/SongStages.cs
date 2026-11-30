@@ -233,6 +233,8 @@ internal static class SongStages
         new("Call and response", Composition.CallAndResponse.Apply, CanSkip: true),
         new("Line chords", LineChordsStage, CanSkip: true),
         new("Chugs", Chugs.Apply, CanSkip: true),
+        new("Instrument plan", InstrumentPlan, CanSkip: false),
+        new("Octave up", OctaveUp.Apply, CanSkip: true),
         new("Doubled lines", DoubledLines, CanSkip: false),
         new("Octave lines", OctaveLines, CanSkip: true),
         new("Pedal", SectionPedals.Apply, CanSkip: true),
@@ -683,24 +685,35 @@ internal static class SongStages
 
     /// <summary>
     ///     The parts' instruments over the song, planned before the notes by every section's sound facet, a twin's as its
-    ///     riff's, and an instrument a part switches to its track's state there with the part's octaves on it, which its
-    ///     notes are realized within, as its own's are within its own (<see cref="Registers.WithinInstrument(PitchInstrumentTrack, int, Genre)" />).
+    ///     riff's, from the sections alone, before the stages that read where a part plays its own, a melody raised only on
+    ///     its own (<see cref="OctaveUp" />); its tracks' state given after them (<see cref="InstrumentChoices" />).
+    /// </summary>
+    internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft) =>
+        draft with
+        {
+            Instruments = InstrumentsOverTime.Plan(
+                song.Tracks.Definitions,
+                song.Form.Map,
+                [..song.Sections.Select(x => x.Facets[Facet.Sound])],
+                [..song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])],
+                // a twin as its riff, drawing from the riff's sequences
+                (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
+                (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),
+                song.Genre,
+                song.Playing.Keys.ToHashSet(),
+                // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
+                index => song.Sections[index].Form.Programs
+            )
+        };
+
+    /// <summary>
+    ///     The parts' instruments as planned (<see cref="InstrumentPlan" />), an instrument a part switches to its track's state
+    ///     there with the part's octaves on it, which its notes are realized within, as its own's are within its own
+    ///     (<see cref="Registers.WithinInstrument(PitchInstrumentTrack, int, Genre)" />).
     /// </summary>
     internal static SongDraft InstrumentChoices(SongDecisions song, SongDraft draft)
     {
-        var plan = InstrumentsOverTime.Plan(
-            song.Tracks.Definitions,
-            song.Form.Map,
-            [..song.Sections.Select(x => x.Facets[Facet.Sound])],
-            [..song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])],
-            // a twin as its riff, drawing from the riff's sequences
-            (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
-            (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),
-            song.Genre,
-            song.Playing.Keys.ToHashSet(),
-            // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
-            index => song.Sections[index].Form.Programs
-        );
+        var plan = draft.Planned;
         var tracks = draft.Timeline.TrackTimelineMap.ToBuilder();
         foreach (var (track, sections) in plan)
             if (tracks.TryGetValue(track, out var map) && sections.Any(x => x.Program != ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))

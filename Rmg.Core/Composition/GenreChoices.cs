@@ -435,12 +435,14 @@ public static class GenreChoices
     ///     The chances a louder section turns heavy, its clean guitars driven, as a band kicks in the distortion for the
     ///     chorus, or its held strings bowed in tremolo, as an orchestra's climax, and a quieter one calm, its driven guitars
     ///     acoustic or clean, breaking the chords, and a calm section's driven lead turned clean with its guitars
-    ///     (<see cref="SectionForm.CalmLeadChance" />) (<see cref="SectionForm" />).
+    ///     (<see cref="SectionForm.CalmLeadChance" />), and the song's last louder return singing its melody an octave up, as
+    ///     a power ballad's last chorus does (<see cref="SectionForm.RaisesMelody" />) (<see cref="SectionForm" />).
     /// </summary>
     public static GenreChoice LouderForms { get; } = Chances("louderForms", "Louder forms",
         [("guitars", "A louder section heavy, its guitars driven", SectionForm.HeavyChance), ("strings", "A louder section's held strings bowed in tremolo", SectionForm.BowedChance),
             ("quieter", "A quieter section calm, its guitars acoustic or clean", SectionForm.CalmChance),
-            ("leads", "A calm section's driven lead turned clean with its guitars", SectionForm.CalmLeadChance)]);
+            ("leads", "A calm section's driven lead turned clean with its guitars", SectionForm.CalmLeadChance),
+            ("melody", "A louder return's melody an octave up, the last chorus's", SectionForm.MelodyChance)]);
 
     /// <summary>
     ///     The interval a line harmonised plays apart from it, the melody's by the counter-melody and the riff's by its twin,

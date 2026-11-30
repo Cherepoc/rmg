@@ -72,6 +72,12 @@ internal sealed record SongDecisions(
     /// <summary>Every section's energy against the song's, its own layers of it, by its id, below 0 the quieter.</summary>
     public required ImmutableDictionary<int, double> SectionEnergies { get; init; }
 
+    /// <summary>
+    ///     Whether each appearance is louder than the song, by its place among the song's sections: where a heavy section plays
+    ///     heavy (<see cref="SectionFormKind.Heavy" />) and the song's last such return may sing its melody up (<see cref="OctaveUp" />).
+    /// </summary>
+    public required ImmutableArray<bool> Louder { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -613,7 +619,8 @@ internal sealed record SongDecisions(
                 tracks.Definitions.Where(x => !absent.Contains(x.Value.Role)).Select(x => x.Key).ToHashSet(),
                 effect => SongGenerator.CreateStream(seed, SongStream.StrongEffects, (int)effect)), mood)
         {
-            StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy))
+            StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy)),
+            Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)]
         };
     }
 

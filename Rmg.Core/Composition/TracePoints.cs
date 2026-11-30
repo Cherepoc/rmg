@@ -110,6 +110,13 @@ internal static class TracePoints
     /// <summary>The appearances whose guitars play a heavy section's form, louder than the song (an <c>ImmutableArray&lt;int&gt;</c> of their indices; <see cref="Composition.SectionForm" />).</summary>
     public const string HeavyAppearances = "Heavy appearances";
 
+    /// <summary>
+    ///     An appearance of the song's last louder return whose section draws its melody raised (<see cref="Composition.OctaveUp" />):
+    ///     its place among the song's sections and whether it is raised, which it is only where the melody has room for the
+    ///     whole return an octave up (a tuple of an <c>int</c> and a <c>bool</c>).
+    /// </summary>
+    public const string OctaveUp = "Melody an octave up";
+
     /// <summary>What the song's drums do, keep time or mark its form (a <see cref="Composition.DrumJob" />).</summary>
     public const string DrumJob = "Drum job";
 

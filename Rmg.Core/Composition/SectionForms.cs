@@ -28,7 +28,8 @@ public enum SectionFormKind
 /// <summary>
 ///     A section's form, decided with the section, before its parts play, so that they play as the form has them: calm in a
 ///     quieter section of a song with a driven guitar, heavy in a louder appearance of one with a clean guitar, the guitars
-///     always together. By the sound facet: never in the plainest songs; a genre's (<see cref="GenreChoices.LouderForms" />).
+///     always together, and its melody an octave up where it is the song's last louder return (<see cref="RaisesMelody" />). By the sound
+///     facet: never in the plainest songs; a genre's (<see cref="GenreChoices.LouderForms" />).
 /// </summary>
 /// <param name="Programs">
 ///     The parts the form turns and the program each plays, by their tracks: a calm section's driven guitars an acoustic or
@@ -40,6 +41,16 @@ public enum SectionFormKind
 internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int, int> Programs, int? Breaker, ImmutableHashSet<TrackRole> Leaves, ImmutableHashSet<TrackRole> Plays)
 {
     public static SectionForm Own { get; } = new(SectionFormKind.Own, ImmutableDictionary<int, int>.Empty, null, [], []);
+
+    /// <summary>
+    ///     Whether the section sings its melody an octave up where it is the song's last return louder than the song, as a
+    ///     singer takes the last chorus up: drawn with the section, and played where the melody has room (<see cref="OctaveUp" />);
+    ///     a calm section never.
+    /// </summary>
+    public bool RaisesMelody { get; init; }
+
+    /// <summary>The chance a section sings its melody an octave up where it is the song's last louder return, a genre's that the songs never play.</summary>
+    public static ByConvention MelodyChance { get; } = new(0, 0, 0);
 
     /// <summary>The chance a louder section's clean guitars turn driven, by the sound facet.</summary>
     public static ByConvention HeavyChance { get; } = new(0, 0.1, 0.25);
@@ -89,7 +100,8 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// <summary>
     ///     A section's form, from a sequence of its own, every draw made whatever the section is: calm where its energy is
     ///     under the song's, unless it breaks down, its own where its parts have no such form, and else, a breakdown too,
-    ///     heavy where it draws its guitars or its strings so, which its appearances louder than the song play.
+    ///     heavy where it draws its guitars or its strings so, which its appearances louder than the song play, and its
+    ///     melody raised where it draws that, its draw the last.
     /// </summary>
     /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
     /// <param name="parts">The pitched parts the song plays, by their tracks, with their roles and programs.</param>
@@ -101,6 +113,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         var drumsRest = context.TestProbability(CalmDrumsRest);
         var bows = context.TestProbability(BowedChance.At(sound, genre.Chance(GenreChoices.LouderForms, "strings")));
         var leads = context.TestProbability(CalmLeadChance.At(sound, genre.Chance(GenreChoices.LouderForms, "leads")));
+        var raises = context.TestProbability(MelodyChance.At(sound, genre.Chance(GenreChoices.LouderForms, "melody")));
         var guitars = parts.Where(x => GuitarParts.Contains(x.Value.Role)).ToArray();
         var driven = guitars.Where(x => InstrumentTraits.Has(x.Value.Program, InstrumentTrait.Driven)).ToArray();
         var clean = guitars.Where(x => Clean.Contains(x.Value.Program)).ToArray();
@@ -119,6 +132,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         var heavy = (heavies ? clean.ToDictionary(x => x.Key, _ => HeavyPrograms[(int)(programDraw * HeavyPrograms.Length)]) : [])
             .Concat(bows ? parts.Where(x => HeldParts.Contains(x.Value.Role) && Bowed.Contains(x.Value.Program)).ToDictionary(x => x.Key, _ => TremoloStrings) : [])
             .ToImmutableDictionary();
-        return heavy.IsEmpty ? Own : new SectionForm(SectionFormKind.Heavy, heavy, null, [], []);
+        // and its melody an octave up where it draws it, with the guitars' form or without
+        return (heavy.IsEmpty ? Own : new SectionForm(SectionFormKind.Heavy, heavy, null, [], [])) with { RaisesMelody = raises };
     }
 }

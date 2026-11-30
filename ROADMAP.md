@@ -1021,11 +1021,11 @@ a solo's tune across a key change.
   counter-melody, whose range leaves no octave below): kept under it by its register, or left out where it cannot be;
   and Jazz's later passes backed in 12%, under the 40% drawn, as only a song with a counter-melody or a resting riff has
   a part to bring in.
-- **The last chorus up the octave** (#284): a `louderForms` option, `melody`, a louder appearance of a section heard
-  before, the last chorus first, its melody an octave up as an edit after assembly, drawn as the heavy return is, only
-  where the instrument has room for the whole appearance; a genre's alone (Power ballad, Pop, Soul, Country, Symphonic
-  metal, Synthwave, Rock). Measured: the share of last choruses raised; rule: no note out of range; question
-  `ballad-octave`.
+- **Left by the last chorus up the octave** (#284, built 30 November 2026 as `louderForms.melody`, `OctaveUp`): the
+  song's last louder return raised whole only where its melody has room within a fifth over its part's range and its
+  instrument's top, which the Power ballad's last choruses have in 16% of its songs but Pop's, Soul's and Rock's, whose
+  melodies sit at their part's top or on a short-ranged sax, hardly ever (0-5%); a tune that went up would need its
+  earlier choruses placed lower in the range, a melody placement of its own, not yet worth it.
 - **A drone with neither bass nor pad** (#291, deferred): a song leaving out both, a quarter of Medieval's, holds no
   pedal (`SectionPedals.Holders`); the chords part, the one left, would drone only by losing its changes, so none is
   held until a part fit to drone, a counter-melody's held note or a drone of its own, is worth it.

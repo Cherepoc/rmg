@@ -476,7 +476,8 @@ internal static class LineDoubling
 
     /// <summary>
     ///     The song with a line in octaves by its own part now and then, each part and section from a sequence of its own, by
-    ///     the part, apart from the pairs', but a part that doubles or is doubled in the appearance (<see cref="Plan" />).
+    ///     the part, apart from the pairs', but a part that doubles or is doubled in the appearance (<see cref="Plan" />) or is
+    ///     raised in it (<see cref="OctaveUp" />).
     /// </summary>
     /// <param name="streams">A part's sequence for a section, by the part's place and the section's.</param>
     /// <param name="sound">The song's sound facet, which the octaves lean by.</param>
@@ -506,7 +507,9 @@ internal static class LineDoubling
                 var context = streams(place, index);
                 var inOctaves = context.TestProbability(SectionEnergy.Tilt(energies[index], OctaveCoupling).Chance(OctaveChance.At(sound, genre.Chance(GenreChoices.Doubling, "octaves")), 1));
                 bool Plays() => song.TrackTimelineMap[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));
-                if (doubling.Contains((track, index)) || !Plays())
+                // nor a line raised there, a melody sung an octave up (OctaveUp), whose octave over it would go shrill
+                bool Raised() => song.TrackTimelineMap[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.LineRaise) > 0);
+                if (doubling.Contains((track, index)) || !Plays() || Raised())
                     continue;
 
                 if (traced.Add((track, index)))
