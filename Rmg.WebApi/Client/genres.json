@@ -338,6 +338,7 @@
       "glide": { "bass": [20, 30, 50] },
       "arpeggio": { "none": 100, "up": [15, 20, 40], "random": [0, 10, 30], "pairs": [0, 0, 20] },
       "texture": { "steady": [100, 70, 50], "build": [40, 60, 60], "thin": [10, 20, 30] },
+      "course": { "flat": [100, 60, 40], "rising": [0, 30, 40], "falling": [0, 10, 20], "risingFalling": [0, 15, 25] },
       "sectionLength": { "bars8": [20, 20, 30], "bars16": 100, "bars32": [100, 100, 80] },
       "phrases": { "eightBars": 100, "fourBars": [20, 20, 30] },
       "pins": { "ground": [100, 100, 90], "time": [80, 80, 60], "chords": [80, 80, 50] },

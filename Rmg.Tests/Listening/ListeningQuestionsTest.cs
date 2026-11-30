@@ -147,8 +147,20 @@ public sealed class ListeningQuestionsTest
             "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it; 35% of Trap's sections and 24% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.", "trap", [],
             new() { ["sung"] = new() { ["triplets"] = 0 } },
             x => TripletBars(x) is { Length: > 0 } at ? at[0] : null, Places: TripletBars, Part: "Melody",
-            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } })
+            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } }),
+        new("techno-gate-course", "A long Techno section whose looping riff, bass and arpeggio open their gate a step each phrase, clipped blips at its start lengthening to full notes by its end, against the same section at the parts' own note lengths throughout: the loop evolving as a producer turns its decay, or a figure that only gets mushier?",
+            "Whether a section's course is heard through its first reader, the loop's gate (course, Techno: flat 100-60-40, rising 0-30-40, falling 0-10-20, risingFalling 0-15-25, the songs' own flat: SectionCourses.Gate, the riff's, its twin's, the bass's and a broken chord part's notes a quarter of the way to their next at the course's lowest to the whole at its highest, a step each phrase, open in a drop's build; half of Techno's sections of two phrases or more, the bass and a broken chord part heard the most, a riff of 16ths little, as no note is cut below a 32nd), here every section rising against none; heard worse, the course taken out and its second reader, the feel (#288), not built; heard better, the feel built on it.", "techno", [],
+            new() { ["course"] = new() { ["flat"] = 100, ["rising"] = 0, ["falling"] = 0, ["risingFalling"] = 0 } },
+            x => Coursed(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Coursed(x).Contains(span), Part: "Bass",
+            WithPatch: new() { ["course"] = new() { ["flat"] = 0, ["rising"] = 100, ["falling"] = 0, ["risingFalling"] = 0 } })
     ];
+
+    /// <summary>A song's sections' own appearances on a course, of two phrases or more, whose looping parts play gated by it, in the song's order (<see cref="SectionCourses.Gate" />).</summary>
+    private static SectionSpan[] Coursed(CorpusSong song)
+    {
+        var coursed = song.Trace.Where(x => x.Point == TracePoints.Course && (SectionCourse)x.Value! != SectionCourse.Flat).Select(x => x.Section).ToHashSet();
+        return [..song.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false } && coursed.Contains(x.Span.SectionId) && x.Span.Phrases.Count() >= 2).Select(x => x.Span)];
+    }
 
     /// <summary>Where a song's melody sings a bar in triplets, the bar's start at every pass of its section's pattern, in beats (<see cref="MelodyLayers.Triplets" />).</summary>
     private static double[] TripletBars(CorpusSong song)

@@ -54,7 +54,8 @@ internal static partial class Articulations
     ///     frame rate, each a genre's or the songs' own by the sound facet, every part from a sequence of its own, and a note
     ///     doubling another's line as its source plays it, a twin's as its riff's; and a riff's, a rhythm part's or a lead's notes tremolo-picked in an appearance
     ///     that picks them, a genre's, at a step of its speed, both leaning by the appearance's energy, each appearance and
-    ///     part from a sequence of its own, never in a calm section.
+    ///     part from a sequence of its own, never in a calm section; and a looping part's notes gated along its section's course
+    ///     (<see cref="SectionCourses.Gate" />).
     /// </summary>
     internal static SongDraft Choose(SongDecisions song, SongDraft draft)
     {
@@ -207,11 +208,12 @@ internal static partial class Articulations
                             ? note.With(CompositionStateKinds.Articulation, new LayerValue<ArticulationChoice>(StateDepths.Note, own.Plain(position)))
                             : note));
 
-        return draft with
+        // and a looping part's notes as long as its section's course has them, its gate (SectionCourses.Gate)
+        return SectionCourses.Gate(song, draft with
         {
             Timeline = TrackEventStateTimelineMap.Create(duration, tracks.ToImmutable(), draft.Timeline.CommonStateTimelineMap)
                 .MergeStateMap(StateMap.FromStates([CompositionStateKinds.Stroke.CreateState(stroke)]))
-        };
+        });
     }
 
     /// <summary>

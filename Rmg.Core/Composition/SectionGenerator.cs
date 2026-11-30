@@ -184,7 +184,7 @@ internal sealed class SectionGenerator
     /// <param name="Chords">Its chords' shapes, its pool and the pick the section's state makes of it (<see cref="ChordKinds" />).</param>
     /// <param name="ChordBars">Its bars' picks of the pool and their roles' chords, and the bass's ways into and onto them (<see cref="ChordBarKinds" />).</param>
     private sealed record LoopSource(int Id, LineDevices Devices,
-        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars);
+        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars, SectionCourse Course);
 
     /// <summary>The kinds of a section's state that pick its chords' shapes, which a loop takes from its source.</summary>
     private static readonly IStateKind[] ChordKinds = [CompositionStateKinds.ChordPool.Collection, CompositionStateKinds.ChordPool.Index];
@@ -306,6 +306,15 @@ internal sealed class SectionGenerator
         var (breakdown, form) = DrawForm(plan, facets, looped);
         StateTrace.RecordSection(TracePoints.Breakdown, SectionTrace, sectionId, $"{breakdown}", breakdown);
         StateTrace.RecordSection(TracePoints.SectionForm, SectionTrace, sectionId, $"{form.Kind}", form.Kind);
+        // its course, a step of its energy each phrase, a genre's, from a sequence of its own, by its form facet: a loop's its
+        // source's, its own drawn all the same, and flat in a breakdown and a section breaking its chords slowly to ring, a calm
+        // or a plucked one (SectionCourses)
+        var course = SectionCourses.Draw(Stream(sectionId, SectionStream.Course), facets[Facet.Form], _genre);
+        if (looped)
+            course = Source.Course;
+        if (breakdown || form.Breaker is not null)
+            course = SectionCourse.Flat;
+        StateTrace.RecordSection(TracePoints.Course, SectionTrace, sectionId, $"{course}", course);
         // the drums in half time now and then, in the quieter sections, or double time, in the louder, from a sequence of its
         // own, drawn in a breakdown too, which plays in half time
         var timeFeel = Groove.DrawTimeFeel(Stream(sectionId, SectionStream.TimeFeel), tilt, sectionRhythm.Facets[Facet.Groove], _genre, _departs, plan.Role);
@@ -399,12 +408,12 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        ) { Voiced = voiced, SixFour = sixFour };
+        ) { Voiced = voiced, SixFour = sixFour, Course = course };
         // the song's first section, as a loop takes it
         if (plan.IsFirst)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
-                feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap);
+                feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap, course);
         // every part, which each appearance leaves out of it what it rests
         return section;
     }
@@ -1266,6 +1275,9 @@ internal sealed record GeneratedSection(
     /// <summary>Its cadential six-four, every pass of its pattern's, none where its cadence plays none (<see cref="Progressions.SixFour" />).</summary>
     public CadentialSixFour? SixFour { get; init; }
 
+    /// <summary>How its energy moves over its phrases (<see cref="SectionCourses" />), which its appearances keep.</summary>
+    public SectionCourse Course { get; init; }
+
     // the sequence an appearance's texture is drawn from, apart from its parts'
     private const int TextureStream = 1000;
 
@@ -1573,5 +1585,6 @@ internal enum SectionStream
     KitCompanion = 74,
     DeceptiveCadence = 75,
     CadentialSixFour = 76,
-    TripletFlow = 77
+    TripletFlow = 77,
+    Course = 78
 }

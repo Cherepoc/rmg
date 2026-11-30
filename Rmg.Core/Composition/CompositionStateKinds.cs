@@ -209,6 +209,10 @@ internal static class CompositionStateKinds
     // the 16ths a trance gate lets a held note sound in, a bar's sixteen as bits from its first, 0 for none (Expression.Gate)
     public static StateKind<int> Gate { get; } = StateKinds.CreateAdditive<int>(Prefix + "Gate", StateScope.Render);
 
+    // the share of the way to its next note a looping part's note sounds, its section's course's, 0 for its own length
+    // (SectionCourses.Gate)
+    public static StateKind<double> GateLength { get; } = StateKinds.CreateAdditive<double>(Prefix + "GateLength", StateScope.Render);
+
     public static StateKind<int> Reverb { get; } = StateKinds.CreateAdditive<int>(Prefix + "Reverb", StateScope.Render);
     public static StateKind<int> Chorus { get; } = StateKinds.CreateAdditive<int>(Prefix + "Chorus", StateScope.Render);
 

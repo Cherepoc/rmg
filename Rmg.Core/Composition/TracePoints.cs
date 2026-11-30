@@ -523,6 +523,9 @@ internal static class TracePoints
     /// </summary>
     public const string TripletFlow = "Triplet flow";
 
+    /// <summary>How a section's energy moves over its phrases, its course (a <see cref="Composition.SectionCourse" />; <see cref="Composition.SectionCourses" />).</summary>
+    public const string Course = "Course";
+
     /// <summary>The song's mood (a <see cref="Composition.Mood" />).</summary>
     public const string Mood = "Mood";
 

@@ -355,6 +355,12 @@ public static class GenreChoices
     public static GenreChoice Texture { get; } = Pool("texture", "Texture", Composition.Texture.Kinds.Select(x => (Name(x.Kind.ToString()), Composition.Texture.LabelOf(x.Kind), x.Weight)));
 
     /// <summary>
+    ///     How a section's energy moves over its phrases, its course: flat, as the songs' always is, rising, falling, or rising
+    ///     and then falling, which its looping parts' notes follow, opening and closing as a gate (<see cref="SectionCourses" />).
+    /// </summary>
+    public static GenreChoice Course { get; } = Pool("course", "Section's course", SectionCourses.Weights.Select(x => (Name(x.Course.ToString()), SectionCourses.LabelOf(x.Course), x.Weight)));
+
+    /// <summary>
     ///     Which parts play a section alone, where its texture leaves them: a part, each as likely in the songs, or a genre's
     ///     riddim, the drums and the bass together (<see cref="Composition.Texture.Alones" />).
     /// </summary>
@@ -970,7 +976,7 @@ public static class GenreChoices
     /// <summary>Every choice, in the order a link writes them.</summary>
     public static ImmutableArray<GenreChoice> All { get; } =
     [
-        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Voicing, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, DeceptiveCadence, CadentialSixFour, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassApproach, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Alone, Dynamics, Phrases, PhraseBars,
+        Tempo, TempoBand, Length, Darkness, Intensity, MoodEnergy, Meter, Feel, FeelChances, TimeChanges, FeelValues, Scale, ChordShape, Voicing, Arpeggio, Colour, RootMotions, RootDegrees, Progression, Strictness, SectionHome, CadenceDegrees, CadenceRaise, DeceptiveCadence, CadentialSixFour, ChordScales, OwnMode, HarmonicRhythm, Turnaround, PassingChords, PassingKinds, Planing, HarmonyDevices, SectionPedal, Loop, LineScale, MelodyRange, Sung, Ornaments, Tension, Appoggiatura, Bass, OctaveBass, AlternatingBass, Glide, GlideRate, BassApproach, BassLanding, Effects, BendTiming, VibratoWidth, GateParts, Articulation, TremoloSpeed, ArticulationModes, LineChords, Levels, Rests, Voice, GrooveHold, Pins, HatRolls, HatRollRate, Ghosts, GhostNotes, Rudiments, Pocket, Fills, KickOut, FillFeet, Rubato, ReharmonisedChords, Drop, DropKind, Mutation, MixFilter, Breakdown, StopTime, Stops, EnsembleHits, Push, KeyChanges, KeyLift, SectionKey, Hook, Sequence, Riff, Solos, SoloCount, SoloShare, Soloists, SoloLanding, SoloStyle, SoloPatterns, SurfDrop, DrumSoloFeet, Stickings, Intro, IntroWindow, OpeningAlone, OpeningPart, Ending, StrongEffect, Echo, Room, Insertion, Pan, FormChances, Form, SectionLength, RoleLength, PhraseScheme, Texture, Course, Alone, Dynamics, Phrases, PhraseBars,
         SectionChanges, Polymeter, PolymeterCell, LineRun, SoloAnswers, CallAndResponse, LastRepeat, RiffSection, Doubling, InstrumentSwitches, Space, DrumJob, Marks, Register, Tuning, DrumSounds, DrumStrokes, DrumRoleMoves, LouderForms, HarmonyInterval, Vamp, RiffScale,
         ..InstrumentPools.Select(x => Instruments[x.Role]),
         Kit,

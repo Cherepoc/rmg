@@ -448,6 +448,10 @@ internal static class Realizer
     /// <param name="gap">How far its track's next note is, in beats.</param>
     private static double Length(StateMap stateMap, double gap, double bar)
     {
+        // a looping part's note as long as its section's course has it, a share of the way to its next, no shorter than a 32nd
+        // or the way itself (SectionCourses.Gate)
+        if (stateMap.GetStateValue(CompositionStateKinds.GateLength) is var gate and > 0)
+            return Math.Max(gate * Math.Min(gap, bar), Math.Min(Math.Min(gap, bar), SectionCourses.Shortest));
         var quarterNoteDuration = stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower).BounceInBounds(-2, 2).Pow2();
         var nextNoteDurationFactor = stateMap.GetStateValue(StateKinds.NextNoteDurationFactor).BounceInBounds(0, 1);
         return Math.Min(Math.Min(gap, bar).WeightedAverage(nextNoteDurationFactor, quarterNoteDuration), bar);

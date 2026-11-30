@@ -1002,15 +1002,13 @@ a solo's tune across a key change.
   track strikes, again at a change, from its state, which the realizer, the bass under a rootless chord, the band's
   chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
   cliché's played chord and its shape's check, still read the chords' own events, not those struck again at a change.
-- **A section's course** (#75, with #268 and #288; an experiment first): a section's energy is one number and its leaned
-  draws are made once, so a long section plays one setting from its first bar to its last (Techno's sections 32 bars in
-  70%). A course drawn once per section from a stream of its own, a step of energy a phrase, flat, rising, falling or
-  rising then falling by `ByConvention`, always flat at the plain end and a genre's to name, kept by its loops. Its first
-  reader the loop's gate opening (#268), tried in Techno: a looping riff's, arpeggio's or bass's note length following
-  the course bar by bar, as a layer of the note-length state; if listening prefers it, the feel as the second (#288), a
-  departing section moving one step of its time feel at the phrase its course turns, the riff the same. The texture's
-  build and thin left as they are. Measured: the share of a section's bars whose note length or feel differs from its
-  first bar's, against the same songs without it; a question for each reader.
+- **A section's course, its second reader** (#288, with #75; built 30 November 2026 as `course`, `SectionCourses`, the
+  loop's gate its first reader, #268): waiting on `techno-gate-course`'s verdict. If listening prefers the gate, the feel
+  as the course's second reader, a departing section moving one step of its time feel at the phrase its course turns, the
+  riff the same, measured as the share of a section's bars whose feel differs from its first bar's against the same
+  songs without it; if not, the course taken out. The gate as built is heard on the bass and a broken chord part, a riff
+  of 16ths little, as no note is cut below a 32nd; the course is Techno's alone, and the texture's build and thin are
+  left as they are.
 - **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): the swing
   chunk and the piano's pump played short, an articulation of the figure's own, as they are as long as the part's own
   notes; Ska's skank on every offbeat 8th struck twice (16ths 2, 3, 6, 7, 10, 11, 14, 15), a pattern of its own at Ska's
