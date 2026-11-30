@@ -339,11 +339,12 @@ internal static partial class Articulations
                 result[track] = Held(timeline, note => Has(note, PartArticulation.Holds) && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0, changes, song.Form.Map.PlaceOf, PhraseEnd,
                     position => SilentFrom(position, track));
 
-        // and a part's notes tremolo-picked where it picks them, until the end of the appearance a note starts in, but a
-        // hit of stop time's
+        // and a part's notes tremolo-picked where it picks them, until the end of the appearance a note starts in or stop time
+        // after it, whichever is first, but a hit of stop time's
         foreach (var (track, timeline) in result.ToArray())
             if (song.Tracks.Definitions[track] is PitchInstrumentTrack line && timeline.Any(x => ChoiceOf(x.Value).TremoloStep > 0))
-                result[track] = Tremolo(timeline, line.InstrumentCode, position => holds.At(PicksOutOf, position, track) ? null : song.Form.Map.PlayingAt(position)?.Span.End,
+                result[track] = Tremolo(timeline, line.InstrumentCode,
+                    position => holds.At(PicksOutOf, position, track) ? null : song.Form.Map.PlayingAt(position)?.Span.End is { } end ? Math.Min(end, holds.NextAfter(PicksOutOf, position, track)) : null,
                     position => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position)), stroke,
                     position => song.Form.Map.PlaceOf(position) is var place ? (int)Math.Floor(place.Beat / (place.Meter.BarDuration / 4) + 1e-9) : 0,
                     to => FormLayers.RollBars(song.Form.Map, to));

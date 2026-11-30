@@ -134,7 +134,7 @@ public static class ChordScales
     ///     Whether every chord keeps its root where its scale is drawn here, a named progression's, whose roots lie the
     ///     semitones above home it names (<see cref="ProgressionTemplate.Semitones" />): a borrowed mode moving a root, as a
     ///     major key's lending a minor one's ♭VII its leading tone, lends that chord nothing. A later reharmonisation may
-    ///     still put another chord in its place.
+    ///     still put another chord in its place. Nor does a chord's own mode move the home the roots are named from.
     /// </param>
     /// <param name="ownContext">The sequence a chord's own scale is drawn from, apart from the rest, so that a song that plays none draws as it did.</param>
     /// <param name="mediantContext">The sequence a chromatic mediant is drawn from, apart from the rest.</param>
@@ -157,11 +157,13 @@ public static class ChordScales
             .ToArray();
         var borrowed = parallels.Length > 0 ? context.Pick([..parallels]) : null;
 
-        // a mode on the chord's root that changes something but keeps its triad, the lines over it taking its colour
+        // a mode on the chord's root that changes something but keeps its triad, the lines over it taking its colour; and,
+        // where the roots keep the semitones above home a named progression names them by, keeps the home they are named
+        // from, as a Phrygian ♭vii's lowered second would give a modal shuttle the leading tone it goes without
         ChordScale? OwnScale(int root)
         {
             var modes = OwnModes.Select(x => (x.Mode, Scale: Toward(scale.Offsets, home + root, x.Mode.Offsets, ChordScaleKind.Own)))
-                .Where(x => x.Scale is not null && !new[] { 0, 2, 4 }.Any(step => x.Scale.Steps.Moves(Mod(home + root + step))))
+                .Where(x => x.Scale is not null && !new[] { 0, 2, 4 }.Any(step => x.Scale.Steps.Moves(Mod(home + root + step))) && !(keepsRoots && x.Scale.Steps.Moves(Mod(home))))
                 .ToDictionary(x => x.Mode, x => x.Scale!);
             return PickMode(ownContext, modes.Keys.ToHashSet(), unconventionality, genre) is { } mode ? modes[mode] : null;
         }

@@ -180,6 +180,12 @@ internal static class InstrumentsOverTime
     ///     The genre whose pools of the roles' instruments a switch keeps to, and an articulation too, a variant, where the
     ///     pool leaves it out; one the role never lists is the instrument's own.
     /// </param>
+    /// <param name="held">
+    ///     The programs an appearance's form holds its parts to, by the appearance's place and the parts' tracks, a heavy
+    ///     section's tremolo strings (<see cref="SectionForm.Programs" />), which its notes keep whatever the plan has
+    ///     (<see cref="Keeps" />): a part keeping apart from one held there keeps apart from the form's program, and a part
+    ///     one held there keeps apart from does too, as the held part cannot move.
+    /// </param>
     public static ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
@@ -188,7 +194,8 @@ internal static class InstrumentsOverTime
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> families,
         Genre genre,
-        IReadOnlySet<int> playing
+        IReadOnlySet<int> playing,
+        Func<int, IReadOnlyDictionary<int, int>> held
     )
     {
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
@@ -211,13 +218,22 @@ internal static class InstrumentsOverTime
             var ends = EndsOf(pitched.Role.Source(), role, genre);
             // but the parts the song leaves out, whose plans no one hears
             int[] apartFrom = [..InstrumentRoles.Apart.GetValueOrDefault(pitched.Role.Source(), []).SelectMany(r => pitchedTracks.Where(x => x.Value.Role == r && playing.Contains(x.Key)).Select(x => x.Key))];
-            var apart = apartFrom.Select(PlanOf).ToArray();
+            var apart = apartFrom.Select(x => (Track: x, Plan: PlanOf(x))).ToArray();
+            // and the parts that keep apart from it, where a form holds them
+            int[] apartTo = [..pitchedTracks.Where(x => playing.Contains(x.Key) && InstrumentRoles.Apart.GetValueOrDefault(x.Value.Role.Source(), []).Contains(pitched.Role.Source())).Select(x => x.Key)];
             return plans[track] = [..map.Sections.Select((span, index) =>
             {
                 var pool = PoolOf(pitched.Role.Source(), sound[index], genre);
                 // but its pool's favourite (InstrumentRole.Apart), and the variant one of them articulates in, a cello's bars in
-                // tremolo, which the part keeps apart from too
-                int[] played = [..apart.Select(x => x[index].Program), ..apart.Where(x => x[index].Mode != ArticulationMode.None && !x[index].Variants.IsEmpty).Select(x => x[index].Variant)];
+                // tremolo, which the part keeps apart from too, or the program its form holds it to there; and the program a
+                // form holds a part keeping apart from it to
+                var holds = held(index);
+                int[] played =
+                [
+                    ..apart.Select(x => holds.TryGetValue(x.Track, out var program) ? program : x.Plan[index].Program),
+                    ..apart.Where(x => !holds.ContainsKey(x.Track) && x.Plan[index].Mode != ArticulationMode.None && !x.Plan[index].Variants.IsEmpty).Select(x => x.Plan[index].Variant),
+                    ..apartTo.Where(holds.ContainsKey).Select(x => holds[x])
+                ];
                 var others = role.Apart(pool, genre.Gives(GenreChoices.Instruments[pitched.Role.Source()]), played);
                 var context = streams(span.SectionId, track);
                 // by the section's energy against the song's, the farther the likelier, as far as its sound follows it, and a part

@@ -42,9 +42,9 @@ internal static class Pushes
         var holds = draft.Holds(song);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord, which the
         // band strikes together where it lands, a cadenza's last chord among it
-        var pushes = song.Form.Map.Plays.Select(x => x.Span).Where(x => pushing[x.SectionId] && !holds.Meets(KeepsOutOf, x.Start, x.End))
-            .SelectMany(span => changes.Where(x => span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
-                .Select(x => (At: x, span.Meter.BarDuration, span.SectionId)))
+        var pushes = song.Form.Map.Plays.Where(x => pushing[x.Span.SectionId] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
+            .SelectMany(play => changes.Where(x => play.Span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
+                .Select(x => (At: x, play.Span.Meter.BarDuration, play.Span.SectionId, play.Index)))
             .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
             .ToArray();
         if (pushes.Length == 0)
@@ -58,15 +58,17 @@ internal static class Pushes
         // mark the form mark it where it moves
         var kicks = DrumGroups.Kick.Tracks.Where(notes.ContainsKey).ToArray();
         var crash = DrumGroups.GetTrackNumber(DrumDefinitions.Cymbal);
-        // a push's drums: the crash, or the kicks and the drums its own section binds to them, not another pushing section's
-        int[] GroupOf(int sectionId, bool lands) => lands
+        // a push's drums: the crash, or the kicks and the drums its own section binds to them, not another pushing section's,
+        // but one a figure of the appearance is laid on, which plays the figure rather than the kick, a timbale's cáscara
+        int[] GroupOf(int sectionId, int index, bool lands) => lands
             ? [crash]
-            : [..kicks, ..song.SectionOf(sectionId).Bindings.Where(x => kicks.Contains(x.Value)).Select(x => x.Key).Distinct().Except(kicks).Where(notes.ContainsKey)];
+            : [..kicks, ..song.SectionOf(sectionId).Bindings.Where(x => kicks.Contains(x.Value)).Select(x => x.Key).Distinct().Except(kicks).Where(notes.ContainsKey)
+                .Where(x => !Figures.PlaysOn(draft.FiguresAt(song.Form.Map, index), x, song.SectionOf(sectionId)))];
         foreach (var lands in song.DrumJob == DrumJob.Groove ? notes.ContainsKey(crash) ? new[] { false, true } : [false] : [])
         {
             // the kicks where they played the bar before, the crash wherever it strikes the change, a fill's landing too, so
             // that the landing goes with the band
-            var own = pushes.Select(x => (x.At, Group: GroupOf(x.SectionId, lands), x.BarDuration))
+            var own = pushes.Select(x => (x.At, Group: GroupOf(x.SectionId, x.Index, lands), x.BarDuration))
                 .Where(x => x.Group.Any(t => lands ? notes[t].Any(n => Math.Abs(n.Position - x.At) < 1e-6) : notes[t].Any(n => n.IsWithin(x.At - x.BarDuration, x.At))))
                 .Select(x => (x.At, x.Group))
                 .ToArray();

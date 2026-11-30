@@ -97,9 +97,12 @@ internal static class Realizer
         var highestOctave = Registers.OctavesOf(program).High;
         var (l, h) = InstrumentRanges.Of(program);
         var (lowest, highest) = (l + tuning, h + tuning + OctaveNoteCount * Math.Max(0, maxOctave - highestOctave));
-        var (from, top) = (Math.Min(Math.Max(low, lowest), high - OctaveNoteCount + 1), Math.Min(high, highest));
-        // an octave's width down from the instrument's top where it cuts the octaves short, as an oboe's line high in its
-        // range keeps below its top note
+        // an octave's width up from the instrument's floor where it cuts the octaves short, as a bass plays the notes below
+        // its low E an octave up, so that a line never leaves the instrument's range below
+        var from = Math.Max(low, lowest);
+        var top = Math.Min(Math.Max(high, from + OctaveNoteCount - 1), highest);
+        // and down from the instrument's top where it cuts them short, as an oboe's line high in its range keeps below its
+        // top note
         return (Math.Min(from, top - OctaveNoteCount + 1), top);
     }
 

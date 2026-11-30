@@ -652,7 +652,9 @@ internal static class SongStages
             (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
             (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),
             song.Genre,
-            song.Playing.Keys.ToHashSet()
+            song.Playing.Keys.ToHashSet(),
+            // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
+            index => song.Sections[index].Form.Programs
         );
         var tracks = draft.Timeline.TrackTimelineMap.ToBuilder();
         foreach (var (track, sections) in plan)
@@ -686,15 +688,25 @@ internal static class SongStages
         }
         // a line's stacked notes (LineChords), and a copy's of them, given up where its part switches to an instrument that
         // plays no chords, as a melody's double stops on a piano are where it plays the flute; but a block harmony's, a soli,
-        // as its horns play it
+        // as its horns play it; and a copy striking its source's, a unison's on a guitar, where its source gives them up, as it
+        // strikes them as its source does (LineDoubling.SourceKinds)
         var blocks = draft.Doublings.Where(x => x.Block).Select(x => (Track: trackOf[x.Target], x.Span)).ToArray();
-        foreach (var track in plan.Keys.Where(tracks.ContainsKey))
+        bool Stacks(int track, double position, StateMap note) =>
+            note.GetStateValue(CompositionStateKinds.LineVoices) > 1 && !blocks.Any(x => x.Track == track && x.Span.IsWithin(position));
+        bool GivesUp(int track, double position, StateMap note) =>
+            Stacks(track, position, note) && StateMap.Aggregate([note, tracks[track].GetEffectiveStateMapAt(position)]) is var state
+            && Realizer.PlaysSwitch(state) && !InstrumentRoles.PlaysChords(state.GetStateValue(CompositionStateKinds.Instrument).Value.Program);
+        var givenUp = plan.Keys.Where(tracks.ContainsKey)
+            .ToDictionary(x => x, x => tracks[x].EventTimeline.Where(n => GivesUp(x, n.Position, n.Value)).Select(n => Math.Round(n.Position, 6)).ToHashSet());
+        bool SourceGivesUp(int track, double position, StateMap note) =>
+            Stacks(track, position, note) && note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0
+            && trackOf.TryGetValue((TrackRole)(source - 1), out var sourceTrack) && givenUp.TryGetValue(sourceTrack, out var sources)
+            && sources.Contains(Math.Round(draft.LaterCopyOf(trackOf, track, position, note) is { } copy ? copy.Copies(position) : position, 6));
+        foreach (var track in plan.Keys.Where(tracks.ContainsKey).ToArray())
         {
             var map = tracks[track];
             tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
-                note.GetStateValue(CompositionStateKinds.LineVoices) > 1 && !blocks.Any(x => x.Track == track && x.Span.IsWithin(position))
-                && StateMap.Aggregate([note, map.GetEffectiveStateMapAt(position)]) is var state
-                && Realizer.PlaysSwitch(state) && !InstrumentRoles.PlaysChords(state.GetStateValue(CompositionStateKinds.Instrument).Value.Program)
+                GivesUp(track, position, note) || SourceGivesUp(track, position, note)
                     ? note.With(CompositionStateKinds.LineVoices, 0)
                     : note));
         }

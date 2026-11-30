@@ -81,7 +81,7 @@ public sealed class SuspensionTest
 
             // every shaped note of a part playing chords over a suspended step, whatever its state, sounding the note moved to and
             // not the third, its pitches the chord's or a broken chord's colour, and every pitched note over it in its chord's
-            // scale, but a note altered off it on purpose or a line's in a scale of its own
+            // scale, but a note altered off it on purpose or a line's in a scale of its own, and a power chord's fifth
             foreach (var (track, definition) in song.Song.TrackDefinitions.Where(x => x.Value.Role != TrackRole.Drum))
             foreach (var note in (song.Song.Notes!.GetValueOrDefault(track)?.ToArray() ?? []).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Suspension) != 0))
             {
@@ -110,7 +110,11 @@ public sealed class SuspensionTest
                 if (state.GetStateValue(StateKinds.Alteration) != 0 || state.GetStateValue(CompositionStateKinds.LineScale) != 0 || definition.Role.PlaysChords())
                     continue;
                 var key = state.GetStateValue(StateKinds.KeyOffset) + state.GetStateValue(StateKinds.ChordShift);
-                await Assert.That(note.Value.Pitches.All(x => offsets.Contains((x - key).Mod(12)))).IsTrue()
+                // a power chord's line note alone, its fifth perfect whatever the scale, as a power chord is never diminished, and a
+                // planed stack's, its shape moved in parallel under the note whatever the scale (Realizer)
+                int[] judged = state.GetStateValue(CompositionStateKinds.PowerChord) > 0 || state.GetStateValue(CompositionStateKinds.LinePlanes) > 0
+                    ? [note.Value.Pitches[0]] : [..note.Value.Pitches];
+                await Assert.That(judged.All(x => offsets.Contains((x - key).Mod(12)))).IsTrue()
                     .Because($"seed {song.Seed} {definition.Role} at {note.Position}: pitches {string.Join(",", note.Value.Pitches)}, scale {string.Join(",", offsets)}");
             }
 
