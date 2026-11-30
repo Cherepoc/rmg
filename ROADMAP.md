@@ -1011,12 +1011,11 @@ a solo's tune across a key change.
   departing section moving one step of its time feel at the phrase its course turns, the riff the same. The texture's
   build and thin left as they are. Measured: the share of a section's bars whose note length or feel differs from its
   first bar's, against the same songs without it; a question for each reader.
-- **Four figures more** (#264, #270, #273, #280), rows of `Figures.All`, no stage: `fourToTheBar` on the chords (the
-  swing guitar's chunk, the blues and Motown piano's pump; Jazz, Soul, Blues, Country), `doubleSkank` on the chords (4,
-  6, 12, 14, leaning to louder sections; Reggae, Dub, Ska), `dembow` a backbeat with a ground of the same name on the
-  four beats, as the d-beat's two rows are (Latin, Reggae, Dub at their wild ends, Hip-hop, Trap), and `strum` on the
-  chords (0, 4, 6, 10, 12, 14, loose; Pop, Power ballad, Folk, Country, Lyrical guitar). Measured: `FiguresTest`'s rows,
-  and each figure's share of the naming genres' sections.
+- **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): the swing
+  chunk and the piano's pump played short, an articulation of the figure's own, as they are as long as the part's own
+  notes; Ska's skank on every offbeat 8th struck twice (16ths 2, 3, 6, 7, 10, 11, 14, 15), a pattern of its own at Ska's
+  count, as the double skank's is Reggae's one drop's; and `FigureChancesReportTest.Report` naming `oneAndThree`, `surf`,
+  `sixEight` and `jazzComp` unmeasured.
 - **Backgrounds behind a solo** (#262, the solo case of *a backing figure that recurs*): a solo of two passes or more
   bringing the riff part in for its later passes, or the counter-melody where no riff plays, holding the chord's guide
   tones a bar or two at the plain end and the section's riff, quieter, at the wild, by a section's chance

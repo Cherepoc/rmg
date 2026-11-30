@@ -93,8 +93,35 @@ public sealed class ListeningQuestionsTest
         new("trance-build-kickout", "A Trance build into its drop played without the kick, and the bass with it, the snare's roll and the riser over no low end for its last bars until the drop's downbeat brings both back, against the same build over the kick's four on the floor: a drop that lands harder, or a build that loses its drive?",
             "Whether a dance genre's drop takes the kick out over its build (kickOut.drops, Trance 50-70-80, Psytrance 40-60-70, the other dropping genres as their lines: GrooveTreatment.KickOut over FormLayers.BuildOf, the bass leaving with it, KickOutBass), here every drop's build whose kick plays against none; heard worse, Trance's and Psytrance's chances lowered to their lines'.", "trance", [],
             new() { ["kickOut"] = new() { ["drops"] = 0 } },
-            x => BuildsKickedOut(x) is { Length: > 0 } at ? at[0] : null, Places: BuildsKickedOut, Part: "Kick", WithPatch: new() { ["kickOut"] = new() { ["drops"] = 100 } })
+            x => BuildsKickedOut(x) is { Length: > 0 } at ? at[0] : null, Places: BuildsKickedOut, Part: "Kick", WithPatch: new() { ["kickOut"] = new() { ["drops"] = 100 } }),
+        new("soul-four-to-the-bar", "A Soul section's piano or organ striking its chord on every beat, four to the bar, as a Motown piano pumps under the backbeat, against the chords playing their own rhythm: a pulse that drives the groove, or chords that plod?",
+            "Whether the swing and soul genres' chords play four to the bar (figure.chords fourToTheBar, Jazz 10-15-20, Soul and Blues 15-20-25, Country 5-10-10: Figures.All, a chord on every beat of any meter), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "soul", [],
+            new() { ["figure.chords"] = new() { ["fourToTheBar"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "fourToTheBar") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "fourToTheBar"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["fourToTheBar"] = 100 } }),
+        new("reggae-double-skank", "A Reggae section's chop struck twice, on 2 and 4 and again the 8th after each, the double skank, against the chords playing their own skank: a busier lift under a chorus, or a chop that crowds the one drop?",
+            "Whether the reggae genres' chords play the double skank (figure.chords doubleSkank, Reggae 10-20-30, Dub 10-15-20: Figures.All, the likelier the louder the section), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "reggae", [],
+            new() { ["figure.chords"] = new() { ["doubleSkank"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "doubleSkank") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "doubleSkank"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["doubleSkank"] = 100 } }),
+        new("latin-dembow", "A Latin section's kit playing the dembow, the kick on every beat under the snare's 3+3+2 on the 16th before 2 and 4 and on the 2-and and 4-and, against the kit's own groove: reggaeton's pulse over the band, or a beat that fights the clave?",
+            "Whether the Latin, reggae and hip-hop genres' drums play the dembow (figure.ground dembow, Latin and Reggae 0-5-15, Dub 0-5-10, Hip-hop and Trap 5-10-15: Figures.All, drawn by the kick and played by the snare, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "latin", [],
+            new() { ["figure.ground"] = new() { ["dembow"] = 0 } },
+            x => Figured(x, FigurePlayer.Ground, "dembow") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Ground, "dembow"), Part: "Acoustic Snare",
+            WithPatch: new() { ["figure.ground"] = new() { ["dembow"] = 100 } }),
+        new("pop-strum", "A Pop section's chords strummed down, down-up, up-down-up, on 1, 2, the 2-and, the 3-and, 4 and the 4-and, against the chords playing their own rhythm: a strummed guitar's lift, or a pattern that sounds canned?",
+            "Whether the songwriter genres' chords strum (figure.chords strum, Pop 10-20-25, Power ballad 10-15-20, Folk 20-30-30, Country 10-20-20, Lyrical guitar 5-10-15: Figures.All, loose as a strummer varies it, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "pop", [],
+            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } })
     ];
+
+    /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
+    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
+    {
+        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
+        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
+    }
 
     /// <summary>Where a song's builds into a drop the kick goes out for start, in beats (<see cref="TracePoints.KickOuts" />).</summary>
     private static double[] BuildsKickedOut(CorpusSong song)

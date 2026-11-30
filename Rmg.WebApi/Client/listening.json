@@ -454,6 +454,15 @@
         ]
       },
       {
+        "seed": "7",
+        "at": 65.8,
+        "from": 62.5,
+        "listen": [
+          "Melody (Electric Guitar (clean))",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
         "seed": "8",
         "at": 74,
         "from": 71.9,
@@ -477,14 +486,6 @@
         "listen": [
           "Bass (Electric Bass (finger))",
           "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 4.2,
-        "from": 0.8,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
         ]
       }
     ]
@@ -563,6 +564,232 @@
         "from": 162.9,
         "listen": [
           "Bass (Synth Bass 1)",
+          "Kick"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "soul-four-to-the-bar",
+    "question": "A Soul section's piano or organ striking its chord on every beat, four to the bar, as a Motown piano pumps under the backbeat, against the chords playing their own rhythm: a pulse that drives the groove, or chords that plod?",
+    "decides": "Whether the swing and soul genres' chords play four to the bar (figure.chords fourToTheBar, Jazz 10-15-20, Soul and Blues 15-20-25, Country 5-10-10: Figures.All, a chord on every beat of any meter), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
+    "genre": "soul",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "fourToTheBar": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "fourToTheBar": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 88,
+        "from": 86,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 202.5,
+        "from": 200.6,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 87.9,
+        "from": 84.8,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 2.8,
+        "from": 0.6,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 0.3,
+        "from": 0.3,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 4.6,
+        "from": 0.9,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reggae-double-skank",
+    "question": "A Reggae section's chop struck twice, on 2 and 4 and again the 8th after each, the double skank, against the chords playing their own skank: a busier lift under a chorus, or a chop that crowds the one drop?",
+    "decides": "Whether the reggae genres' chords play the double skank (figure.chords doubleSkank, Reggae 10-20-30, Dub 10-15-20: Figures.All, the likelier the louder the section), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
+    "genre": "reggae",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "doubleSkank": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "doubleSkank": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 31.2,
+        "from": 29.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 148.2,
+        "from": 146.3,
+        "listen": [
+          "Chords (Percussive Organ)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 7.1,
+        "from": 5.5,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 48.4,
+        "from": 46.5,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 177.2,
+        "from": 175.4,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "latin-dembow",
+    "question": "A Latin section's kit playing the dembow, the kick on every beat under the snare's 3+3+2 on the 16th before 2 and 4 and on the 2-and and 4-and, against the kit's own groove: reggaeton's pulse over the band, or a beat that fights the clave?",
+    "decides": "Whether the Latin, reggae and hip-hop genres' drums play the dembow (figure.ground dembow, Latin and Reggae 0-5-15, Dub 0-5-10, Hip-hop and Trap 5-10-15: Figures.All, drawn by the kick and played by the snare, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
+    "genre": "latin",
+    "with": {
+      "genre": {
+        "figure.ground": {
+          "dembow": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.ground": {
+          "dembow": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "D",
+        "at": 107.2,
+        "from": 104.5,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 42.8,
+        "from": 40.4,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "X",
+        "at": 303.5,
+        "from": 301.4,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "t",
+        "at": 75.3,
+        "from": 73.1,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1Q",
+        "at": 34.4,
+        "from": 32.3,
+        "listen": [
+          "Rhythm part (Acoustic Guitar (nylon))",
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "1V",
+        "at": 220.2,
+        "from": 218,
+        "listen": [
+          "Acoustic Snare",
           "Kick"
         ]
       }

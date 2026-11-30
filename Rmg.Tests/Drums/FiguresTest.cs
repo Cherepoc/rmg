@@ -92,20 +92,21 @@ public sealed class FiguresTest
     {
         var loose = Figures.All.Where(x => x.Loose).Select(x => $"{x.Player} {x.Name}").Order().ToArray();
         await Assert.That(loose).IsEquivalentTo(
-            ["Backbeat breakbeat", "Backbeat dBeat", "Backbeat surf", "Bass bossaBass", "Bass halves", "Bass tresillo", "Bass tumbao", "Chords backbeat", "Chords charleston", "Chords sixEight", "Comp jazzComp", "Ground breakbeat", "Ground dBeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
+            ["Backbeat breakbeat", "Backbeat dBeat", "Backbeat dembow", "Backbeat surf", "Bass bossaBass", "Bass halves", "Bass tresillo", "Bass tumbao", "Chords backbeat", "Chords charleston", "Chords doubleSkank", "Chords sixEight",
+                "Chords strum", "Comp jazzComp", "Ground breakbeat", "Ground dBeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
             CollectionOrdering.Matching);
     }
 
     /// <summary>
     ///     A name two players' figures share is a figure they play together (<see cref="Figures" />: an earlier player's
     ///     figure is a later one's where it has one of the name), so a name is shared only where meant: the blast, the
-    ///     breakbeat, the d-beat and the waltz.
+    ///     breakbeat, the d-beat, the dembow and the waltz.
     /// </summary>
     [Test]
     public async Task AFiguresName_IsSharedByPlayers_OnlyWhereTheyPlayItTogether()
     {
         var shared = Figures.All.GroupBy(x => x.Name).Where(x => x.Select(f => f.Player).Distinct().Count() > 1).Select(x => x.Key).Order().ToArray();
-        await Assert.That(shared).IsEquivalentTo(["blast", "breakbeat", "dBeat", "waltz"], CollectionOrdering.Matching);
+        await Assert.That(shared).IsEquivalentTo(["blast", "breakbeat", "dBeat", "dembow", "waltz"], CollectionOrdering.Matching);
     }
 
     /// <summary>The sections, by their ids, whose player plays the figure named, but a drum solo's, whose drums the solo plays.</summary>
@@ -121,15 +122,19 @@ public sealed class FiguresTest
     ///     it lands, with its section and its bar's start.
     /// </summary>
     /// <param name="window">Whether an intro's window before the first section, which plays its first bars, is walked too.</param>
-    private static IEnumerable<(SectionSpan Span, double Bar, double Position)> Hits(CorpusSong song, IReadOnlySet<int> tracks, IReadOnlySet<int> sections, bool window = false)
+    /// <param name="state">Whether the notes are where the state places them, before a pocket moves them, rather than as played.</param>
+    private static IEnumerable<(SectionSpan Span, double Bar, double Position)> Hits(CorpusSong song, IReadOnlySet<int> tracks, IReadOnlySet<int> sections, bool window = false, bool state = false)
     {
         // the lines the drums mark, an intro's window's end among them, where a fill may take the bar before
         var lines = song.FillLines();
         bool OnLine(double position) => lines.Any(l => Math.Abs(l - position) < 1e-6);
-        return (window ? song.PlayedSpans : [..song.Map.Sections]).Where(x => sections.Contains(x.SectionId)).SelectMany(span => song.Song.Notes!.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value)
-            .Where(x => x.Position > span.Start + 1e-9 && x.Position < span.End - 1e-9
-                        && Math.Abs(Math.IEEERemainder(x.Position - span.Start, span.Meter.PhraseDuration)) > 1e-6 && !OnLine(x.Position))
-            .Select(x => (span, Bar: span.Start + Math.Floor((x.Position - span.Start) / span.Meter.BarDuration + 1e-9) * span.Meter.BarDuration, x.Position))
+        double[] positions = state
+            ? [..song.Song.TrackEventStateTimelineMap.TrackTimelineMap.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value.EventTimeline).Select(x => x.Position)]
+            : [..song.Song.Notes!.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position)];
+        return (window ? song.PlayedSpans : [..song.Map.Sections]).Where(x => sections.Contains(x.SectionId)).SelectMany(span => positions
+            .Where(x => x > span.Start + 1e-9 && x < span.End - 1e-9
+                        && Math.Abs(Math.IEEERemainder(x - span.Start, span.Meter.PhraseDuration)) > 1e-6 && !OnLine(x))
+            .Select(x => (span, Bar: span.Start + Math.Floor((x - span.Start) / span.Meter.BarDuration + 1e-9) * span.Meter.BarDuration, Position: x))
             .Where(x => Math.Abs(Math.IEEERemainder(x.Bar + span.Meter.BarDuration - span.Start, span.Meter.PhraseDuration)) > 1e-6 && !OnLine(x.Bar + span.Meter.BarDuration)));
     }
 
@@ -417,6 +422,57 @@ public sealed class FiguresTest
         // seen 7159 and 7344 kicks, 5394 and 5478 snares, at offsets 0 and a million
         await Assert.That(kickHits).IsGreaterThan(100);
         await Assert.That(snareHits).IsGreaterThan(50);
+    }
+
+    /// <summary>
+    ///     Four to the bar, the double skank, the strum and the dembow at the plain end, played exactly, each only in a bar
+    ///     of four (four to the bar on every beat of any meter, its every pulse), its player's notes as the state places
+    ///     them on the figure's 16ths alone; the dembow's kick on every beat and its snare on the 1-a, the 2-and, the 3-a and
+    ///     the 4-and, never in a bar of another meter, which its snare does not fit; but in a pushing section, whose
+    ///     players anticipate a bar's change.
+    /// </summary>
+    [Test]
+    [Arguments("jazz", FigurePlayer.Chords, "fourToTheBar", new[] { 0, 4, 8, 12 })]
+    [Arguments("reggae", FigurePlayer.Chords, "doubleSkank", new[] { 4, 6, 12, 14 })]
+    [Arguments("pop", FigurePlayer.Chords, "strum", new[] { 0, 4, 6, 10, 12, 14 })]
+    [Arguments("latin", FigurePlayer.Ground, "dembow", new[] { 0, 4, 8, 12 })]
+    [Arguments("latin", FigurePlayer.Backbeat, "dembow", new[] { 3, 6, 11, 14 })]
+    public async Task AFigureOfFour_AtThePlainEnd_StrikesOnlyItsSixteenths_OnlyInABarItFits(string preset, FigurePlayer player, string name, int[] sixteenths)
+    {
+        // the dembow's snare drawn by its kick, and in a bar of four only; four to the bar a pulse, on every beat in a bar of three
+        var drawer = player == FigurePlayer.Backbeat ? FigurePlayer.Ground : player;
+        await Assert.That(Figures.Of(player, name)!.Onsets).IsEquivalentTo(sixteenths, CollectionOrdering.Matching);
+        foreach (var meter in new[] { Meter.ThreeFour, Meter.SixEight, Meter.TwelveEight, Meter.NineEight })
+            await Assert.That(Figures.All.Where(x => x.Name == name).All(x => x.Fits(meter))).IsEqualTo(name == "fourToTheBar").Because($"{meter}");
+        var genre = GenrePresets.With(preset, GenreChoices.Figures[drawer], (name, 1));
+        var tracks = player switch { FigurePlayer.Ground => DrumGroups.Kick.Tracks.ToHashSet(), FigurePlayer.Backbeat => DrumGroups.Snare.Tracks.ToHashSet(), _ => null };
+        var (hits, sections, others) = (0, 0, 0);
+        // the wildest songs too, which change their sections' meters
+        foreach (var (seed, wild) in Enumerable.Range(0, 64).SelectMany(x => new[] { (x, false), (x, true) }))
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre, Base: wild ? 1 : null, Facets: wild ? null : TestCorpus.FacetsOf((Facet.Feel, 0))));
+            var playing = Playing(song, player, name);
+            var meters = song.Map.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
+            foreach (var id in playing.Where(meters.ContainsKey))
+                await Assert.That(Figures.All.Where(x => x.Name == name).All(x => x.Fits(meters[id]))).IsTrue().Because($"seed {song.Seed}, section {id} in {meters[id]}");
+            others += meters.Count(x => !playing.Contains(x.Key) && !x.Value.HasSameBar(Meter.FourFour));
+            if (wild)
+                continue;
+            sections += playing.Count;
+            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            // and an appearance its part solos in, the chords' solo on the chords' track
+            var role = Figures.RoleOf(player);
+            foreach (var (span, bar, position) in Hits(song, tracks ?? [song.Track(role)], playing.Except(pushing), state: true))
+            {
+                if (song.Solos.TryGetValue(song.IndexOf(span), out var solo) && (solo.Soloists.Contains(role) || solo.IsDrumSolo))
+                    continue;
+                hits++;
+                await Assert.That(sixteenths.Any(x => Math.Abs(x - (position - bar) / 0.25) < 0.1)).IsTrue().Because($"seed {song.Seed}, {name} at {position}");
+            }
+        }
+
+        Console.WriteLine($"{player} {name}: {hits} hits in {sections} sections at the plain end; {others} sections of the wildest songs in other meters");
+        await Assert.That(hits).IsGreaterThan(100);
     }
 
     /// <summary>

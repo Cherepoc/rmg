@@ -141,7 +141,7 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
 ///     in clave,
 ///     and the bossa nova's on the snare's stroke, its cross-stick; a trance's chords in 16ths, its arpeggio's steady run, and its bass
 ///     rolling in the 16ths after the kick or on the offbeats, a salsa's tumbao, the bossa nova's bass and the tresillo; four on the floor,
-///     drum and bass's two-step, the surdo's kick, the snare on every beat, the train beat, the skank, the Charleston, a
+///     drum and bass's two-step, the surdo's kick, the snare on every beat, the train beat, the dembow, the skank and the double skank, the Charleston, four to the bar, the strum, a
 ///     bass's pulse in 8ths or 16ths, the boom-chicka, the bass on 1 and 3 and the chords on 2 and 4, and 6/8's chick, the
 ///     chords on the 8ths between its 1 and 4. A section draws each player's, its own rhythm or one of its
 ///     figures, from a sequence of its own, by the feel facet and the genre's pool, leaned by its energy, a figure two
@@ -209,6 +209,10 @@ internal static class Figures
         // under the snare on 2 and 4, drawn by the kick and played by both, leaning less to a loud section than the blast
         new("dBeat", "The d-beat, the kick on 1, the 2-and and 3", FigurePlayer.Ground, [0, 6, 8], 16, null, 0.5, false, Heavy: true),
         new("dBeat", "The d-beat, with the snare on 2 and 4", FigurePlayer.Backbeat, [4, 12], 16, null, 0.5, false),
+        // the dembow, reggaeton's and dancehall's beat, the kick on every beat under the snare's 3+3+2 in each half bar, on
+        // the 16th before 2 and 4 and on the 2-and and the 4-and, drawn by the kick and played by both
+        new("dembow", "The dembow, the kick on every beat", FigurePlayer.Ground, [0, 4, 8, 12], 16, null, 0, false),
+        new("dembow", "The dembow, the snare on the 1-a, the 2-and, the 3-a and the 4-and", FigurePlayer.Backbeat, [3, 6, 11, 14], 16, null, 0, false),
         // the cáscara, the time a timbalero plays on the shell over the clave's side, x.xx.x.x on its 3 and x.x.xx.x on its
         // 2, counted in half notes as the clave is, and in a louder section on the timbale's bell; a drummer's on the
         // hi-hat or the ride, struck with a stick, never on a shaker or a hand drum
@@ -240,6 +244,13 @@ internal static class Figures
         // a ska's or a reggae's chop on the 8ths' offbeats, and a swing band's Charleston comp, on 1 and the 2-and
         new("skank", "The skank, on the 8ths' offbeats", FigurePlayer.Chords, [2, 6, 10, 14], 16, null, 0, false),
         new("charleston", "The Charleston, on 1 and the 2-and", FigurePlayer.Chords, [0, 6], 16, null, 0, false),
+        // four to the bar, a swing rhythm guitar's chunk and a blues or Motown piano's pump, a chord on every beat of any meter
+        new("fourToTheBar", "Four to the bar, a chord on every beat", FigurePlayer.Chords, [0, 4, 8, 12], 16, null, 0, false),
+        // the double skank, a reggae chop struck twice, on 2 and 4 of the one drop's count and the 8th after each, the
+        // likelier the louder the section, the busier skank of a later verse or a chorus
+        new("doubleSkank", "The double skank, on 2, the 2-and, 4 and the 4-and", FigurePlayer.Chords, [4, 6, 12, 14], 16, null, 1, false),
+        // a strummed guitar's down, down-up, up-down-up, its 3 tied over
+        new("strum", "The strum, on 1, 2, the 2-and, the 3-and, 4 and the 4-and", FigurePlayer.Chords, [0, 4, 6, 10, 12, 14], 16, null, 0, false),
         // the comp in clave, a Latin pianist's or guitarist's on the son clave and the bossa nova guitar's batida on its clave
         new("withClave", "With the clave, wherever it strikes", FigurePlayer.Chords, [], 0, FigurePlayer.Claves, 0, false),
         // the boom-chicka's chick, the chords on 2 and 4 over the bass's boom on 1 and 3
@@ -333,9 +344,10 @@ internal static class Figures
 
             foreach (var player in players)
             {
-                // the player's own rhythm where a genre's pool keeps no figure a bar not in four plays
+                // the player's own rhythm where a genre's pool keeps no figure a bar not in four plays, a figure several players
+                // play only where each one's part of it does, the dembow's kick on every beat no more than its snare
                 Weighted<string>[] options = [..ByConvention.Weigh(OptionsOf(player).Select(x => (x.Name, x.Weight)), section.Facets[Facet.Feel],
-                    song.Genre.Pool<string>(GenreChoices.Figures[player], x => x)).Where(x => Of(player, x.Value)?.Fits(meter) ?? true)];
+                    song.Genre.Pool<string>(GenreChoices.Figures[player], x => x)).Where(x => All.Where(f => f.Name == x.Value).All(f => f.Fits(meter)))];
                 if (!options.Any(x => x.Weight > 0))
                     options = [new Weighted<string>(1, Own)];
                 // a bass alternating its chord's root and fifth the likelier on a figure striking the halves of a bar of two like halves, the
