@@ -536,6 +536,8 @@ internal sealed record SongDecisions(
             }
             restedBefore[id] = section.Resting;
             StateTrace.RecordSection(TracePoints.Arrangement, SectionGenerator.SectionTrace, id, string.Join(", ", section.Resting.Order()), section.Resting);
+            if (section.Voiced)
+                StateTrace.RecordSection(TracePoints.Voice, SectionGenerator.SectionTrace, id, $"{index}", index);
             StateTrace.RecordSection(TracePoints.Texture, SectionGenerator.SectionTrace, id, $"{section.TextureKind}", (index, section.TextureKind, section.PhraseSilent, section.AloneParts));
             sections.Add(section);
         }

@@ -65,6 +65,8 @@ internal static class Ghosts
         var (nearChance, farChance) = (many.Chance(NearChance, 1), many.Chance(FarChance, 1));
 
         var result = notes.ToBuilder();
+        // the bars a snare ghosts in, and the ghosts it plays there
+        var (bars, ghosts) = (0, 0);
         foreach (var track in snares)
         {
             var timeline = notes[track];
@@ -82,6 +84,7 @@ internal static class Ghosts
                     var loudest = own.MaxBy(x => x.Value.Velocity);
                     // a ghost weaker than any beat of the bar
                     var weakest = own.Max(x => x.Value.State.GetStateValue(CompositionStateKinds.BeatRank)) + 1;
+                    bars++;
                     for (var k = 0; k < draws.Length; k++)
                     {
                         var at = start + k * Length;
@@ -89,15 +92,17 @@ internal static class Ghosts
                         if (at >= end - 1e-9 || span.Meter.Pulses.Any(x => Math.Abs(x - k * Length) < 1e-9) || own.Any(x => Math.Abs(x.Position - at) < Length - 1e-9))
                             continue;
                         var near = own.Any(x => Math.Abs(x.Position - at) < 2 * Length - 1e-9);
-                        if (draws[k] < (near ? nearChance : farChance))
-                            played.Add((loudest.Value with
-                            {
-                                // on the drum's head, never a cross-stick's click
-                                Pitches = [DrumGroups.GetDrum(track).Sounds[0].Code],
-                                Duration = Math.Min(loudest.Value.Duration, Length),
-                                // as soft as a ghost is, its accent none
-                                State = BeatAccent.Outright(loudest.Value.State.With(CompositionStateKinds.BeatRank, weakest))
-                            }).WithVelocity(Render.ScaleLoudness(loudest.Value.Velocity, Loudness)).ToTimelineItem(at));
+                        if (draws[k] >= (near ? nearChance : farChance))
+                            continue;
+                        played.Add((loudest.Value with
+                        {
+                            // on the drum's head, never a cross-stick's click
+                            Pitches = [DrumGroups.GetDrum(track).Sounds[0].Code],
+                            Duration = Math.Min(loudest.Value.Duration, Length),
+                            // as soft as a ghost is, its accent none
+                            State = BeatAccent.Outright(loudest.Value.State.With(CompositionStateKinds.BeatRank, weakest))
+                        }).WithVelocity(Render.ScaleLoudness(loudest.Value.Velocity, Loudness)).ToTimelineItem(at));
+                        ghosts++;
                     }
                 }
             }
@@ -105,6 +110,7 @@ internal static class Ghosts
             result[track] = EventTimeline.Create(timeline.Duration, played.OrderBy(x => x.Position));
         }
 
+        StateTrace.RecordSong(TracePoints.GhostNotes, $"{ghosts} in {bars} bars", (bars, ghosts));
         return draft with { Notes = result.ToImmutable() };
     }
 }

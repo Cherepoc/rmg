@@ -40,12 +40,15 @@ internal static class Arrangement
     /// <summary>How far a genre leans a part's rests at its most and its least (<see cref="GenreChoices.Rests" />), as the odds of its chance.</summary>
     public const double GenreRestOdds = 6;
 
-    /// <summary>The parts the section leaves out, the song's absent ones among them.</summary>
+    /// <summary>
+    ///     The parts the section leaves out, the song's absent ones among them, and whether the voice's draw left a verse
+    ///     without its melody (<see cref="GenreChoices.Voice" />), as it rests.
+    /// </summary>
     /// <param name="energy">How the section's energy leans the draws: the more, the fewer parts rest.</param>
     /// <param name="absent">The parts the song leaves out (<see cref="SongParts" />), which rest whatever the draws.</param>
     /// <param name="genre">The genre whose parts rest more or less, a dub's drums and bass dropping out, where it names them.</param>
     /// <param name="form">The form facet of the section's unconventionality, which a verse left to a voice leans by.</param>
-    public static ImmutableHashSet<TrackRole> DrawRests(IGenerationContext context, Tilt energy, SectionRole role, ImmutableHashSet<TrackRole> absent, Genre genre, double form)
+    public static (ImmutableHashSet<TrackRole> Resting, bool Voiced) DrawRests(IGenerationContext context, Tilt energy, SectionRole role, ImmutableHashSet<TrackRole> absent, Genre genre, double form)
     {
         Tilt Genre(TrackRole part) => Tilt.Of(GenreRestOdds, genre.Shift(GenreChoices.Rests, GenreChoices.Name(part.ToString())));
         // a tune's roles keeping their melody, and an intro and an outro, mostly the band's, leaving it out the oftener
@@ -63,14 +66,15 @@ internal static class Arrangement
 
         // a verse left to a voice now and then, its melody out, as a rap's verse is over its beat, a genre's; drawn last,
         // so that the draws above stay as they were
-        if (context.TestProbability(VoiceChance.At(form, genre.Chance(GenreChoices.Voice, "verses"))) && role == SectionRole.Verse)
+        var voiced = context.TestProbability(VoiceChance.At(form, genre.Chance(GenreChoices.Voice, "verses"))) && role == SectionRole.Verse;
+        if (voiced)
             resting.Add(TrackRole.Melody);
 
         var kept = KeepingHarmony([..resting], absent).ToHashSet();
         var parts = Rests.Where(x => !absent.Contains(x.Part)).ToArray();
         if (parts.Length > 0 && parts.All(x => kept.Contains(x.Part)))
             kept.Remove(parts.MinBy(x => x.Chance).Part);
-        return kept.ToImmutableHashSet();
+        return (kept.ToImmutableHashSet(), voiced && kept.Contains(TrackRole.Melody));
     }
 
     /// <summary>

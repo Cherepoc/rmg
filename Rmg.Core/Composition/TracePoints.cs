@@ -33,6 +33,12 @@ internal static class TracePoints
     /// </summary>
     public const string Arrangement = "Arrangement";
 
+    /// <summary>
+    ///     A verse the voice's draw leaves without its melody as it plays (an <c>int</c>, the appearance's place;
+    ///     <see cref="GenreChoices.Voice" />), not one a solo takes or plays through.
+    /// </summary>
+    public const string Voice = "Voice";
+
     /// <summary>A line the drums announce a bigger section at, opening the hi-hat and striking the snare's head (a <c>double</c>, the line's place).</summary>
     public const string LiftCue = "Lift cue";
 
@@ -495,6 +501,13 @@ internal static class TracePoints
 
     /// <summary>Whether a section's snare plays ghost notes (a <c>bool</c>; <see cref="Composition.Ghosts" />).</summary>
     public const string Ghosts = "Ghosts";
+
+    /// <summary>
+    ///     The bars the snares ghost in, those a ghosting section plays that keep no ghost out, and the ghost notes they play
+    ///     there (an <c>(int Bars, int Notes)</c>; <see cref="Composition.Ghosts" />), where a section ghosts and the song has
+    ///     a snare keeping the backbeat.
+    /// </summary>
+    public const string GhostNotes = "Ghost notes";
 
     /// <summary>The sections whose last bar is cut short (an <c>ImmutableHashSet&lt;int&gt;</c>; <see cref="Composition.ShortBars" />).</summary>
     public const string ShortBars = "Short bars";

@@ -11,10 +11,10 @@ namespace Rmg.Tests.Genres;
 ///     How often every preset plays each of the engine's devices, beside the songs with no genre: its harmony's colours, its
 ///     form's devices and its parts' expression, and the song as a whole, its solos against its sung sections, its parts'
 ///     instruments and its melody's notes, so that a genre playing a device its style does not use shows; a value
-///     marked * the preset inherits, its choice unnamed, the songs' own. A few choices stay unmeasured, as neither the trace
-///     nor the notes tell what they play: the ghost notes' and the groove hold's amounts, a drum piece's, a drum solo's
-///     feet's pattern, and a twinned solo apart from a shared one: the first three a song made with them and without to
-///     measure, the last two a trace of their own.
+///     marked * the preset inherits, its choice unnamed, the songs' own. The ghost notes are measured by a ghosting bar's,
+///     the groove's hold by the sections whose backbeat keeps the cycle and the phase its role gives it in every bar, at
+///     the section's time feel, which a genre whose backbeat lies elsewhere by design reads low however it holds, and the
+///     drum pieces by how many a song draws and a few of those the genres weigh apart.
 /// </summary>
 public sealed class GenreDevicesReportTest
 {
@@ -162,6 +162,24 @@ public sealed class GenreDevicesReportTest
         var backbeat = song.Song.TrackDefinitions.Where(x => x.Value is PercussionInstrumentTrack d && DrumRoles.Of(d.StateMap) == DrumRole.Backbeat && song.Song.Notes!.ContainsKey(x.Key))
             .SelectMany(x => song.Song.Notes![x.Key]).Select(n => 1000 * n.Value.State.GetStateValue(CompositionStateKinds.TimingOffset)
                                                                   / Meter.BeatsPerSecond(common.GetEffectiveStateMapAt(n.Position).GetStateValue(StateKinds.Tempo))).ToArray();
+        // the ghosting bars and the ghosts they play (Ghosts)
+        var ghosting = song.Trace.SingleOrDefault(x => x.Point == TracePoints.GhostNotes)?.Value is { } ghosted ? ((int Bars, int Notes))ghosted : (Bars: 0, Notes: 0);
+        // every section's bars as it first plays them, the backbeat's drum by its rhythm settings: holding its groove where
+        // every bar not in a tuplet plays its cycle and its phase as given, at the section's time feel (BackbeatReportTest)
+        var timeFeels = song.Trace.Where(x => x.Point == TracePoints.TimeFeel).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (int)x.First().Value!);
+        var backbeatPart = DrumRoles.Parts[DrumRole.Backbeat];
+        var holding = song.Trace.Where(x => x.Point == TracePoints.BarPattern && song.Song.TrackDefinitions[x.Track] is PercussionInstrumentTrack drum && song.Song.Notes!.ContainsKey(x.Track)
+                                         && (((ImmutableDictionary<int, DrumRole>?)song.Trace.FirstOrDefault(e => e.Point == TracePoints.DrumRoles && e.Section == x.Section)?.Value)
+                                             ?.TryGetValue(x.Track, out var moved) == true ? moved : DrumRoles.Of(drum.StateMap)) == DrumRole.Backbeat
+                                         && Feels.Of(x.StateMap) == 0)
+            .GroupBy(x => x.Section)
+            .Select(x => x.All(bar => bar.StateMap.GetStateValue(CompositionStateKinds.Rhythm.Period.Power) + bar.StateMap.GetStateValue(CompositionStateKinds.TimeStep)
+                                      == backbeatPart.PeriodPower + timeFeels.GetValueOrDefault(x.Key)
+                                      && bar.StateMap.GetStateValue(CompositionStateKinds.Rhythm.Phase.Rank) == backbeatPart.PhaseRank)
+                ? 1.0
+                : 0)
+            .ToArray();
+        var pieces = song.Song.Draws!.DrumPieces;
         var melodySpans = sections.Select(span => melodyNotes?.Where(n => span.IsWithin(n.Position)).Select(n => n.Value.Pitches[0]).ToArray() ?? []).Where(x => x.Length > 1).ToArray();
         return new Dictionary<string, double>
         {
@@ -217,11 +235,12 @@ public sealed class GenreDevicesReportTest
             ["sections of 32 bars"] = song.Song.Map!.Sections.Average(x => x.Duration + x.Cut >= 32 * x.Meter.BarDuration - 1e-9 ? 1.0 : 0),
             ["appearances building or thinning"] = song.Trace.Where(x => x.Point == TracePoints.Texture)
                 .Select(x => ((int, TextureKind Kind, ImmutableArray<ImmutableHashSet<TrackRole>>, ImmutableHashSet<TrackRole>))x.Value!).Average(x => x.Kind is TextureKind.Build or TextureKind.Thin ? 1.0 : 0),
-            // of a song that has its melody, which a song leaving it out rests in every verse; an ordinary rest of a verse's
-            // melody, which its tune leans away from, among them, as the trace keeps the voice's draw in the section's rests
+            // of a song that has its melody, which a song leaving it out rests in every verse, the verses the voice's draw leaves
+            // without it as they play, not an ordinary rest of a verse's melody
             ["verses without a melody"] = !song.Absent.Contains(TrackRole.Melody) && song.Trace.Where(x => x.Point == TracePoints.SongForm).Select(x => (SongStructure)x.Value!).Single() is var structure
                 && song.Song.Map!.Sections.Select((span, i) => (span, i)).Where(x => structure.Roles.GetValueOrDefault(x.span.SectionId) == SectionRole.Verse).ToArray() is { Length: > 0 } verses
-                ? verses.Average(x => song.Resting(x.span).Contains(TrackRole.Melody) ? 1.0 : 0)
+                && song.Trace.Where(x => x.Point == TracePoints.Voice).Select(x => (int)x.Value!).ToHashSet() is var voiceless
+                ? verses.Average(x => voiceless.Contains(x.i) ? 1.0 : 0)
                 : double.NaN,
             ["songs with a solo"] = song.Solos.Count > 0 ? 1 : 0,
             ["sections after the first soloed"] = sections.Length > 1 ? song.Solos.Count / (double)(sections.Length - 1) : double.NaN,
@@ -232,6 +251,16 @@ public sealed class GenreDevicesReportTest
             ["songs with a bridge"] = form.Roles.Values.Contains(SectionRole.Bridge) ? 1 : 0,
             ["songs with a chorus"] = form.Roles.Values.Contains(SectionRole.Chorus) ? 1 : 0,
             ["sections ghosting"] = Sections(TracePoints.Ghosts, x => (bool)x!),
+            ["ghost notes a ghosting bar"] = ghosting.Bars > 0 ? ghosting.Notes / (double)ghosting.Bars : double.NaN,
+            // the sections whose backbeat keeps the rank its role gives it, as the genre's hold leans every layer's moves away
+            // from (RhythmicUnconventionality.HoldOf), so that a genre whose backbeat lies elsewhere by design, Reggae's and
+            // Dub's one-drop, Djent's and Trap's half time, reads low however it holds
+            ["sections whose backbeat holds its groove"] = holding.Length > 0 ? holding.Average() : double.NaN,
+            ["drum pieces a song"] = pieces.Length,
+            ["songs with a ride"] = pieces.Contains("ride") ? 1 : 0,
+            ["songs with a tambourine"] = pieces.Contains("tambourine") ? 1 : 0,
+            ["songs with a clap"] = pieces.Contains("clap") ? 1 : 0,
+            ["songs with a conga"] = pieces.Contains("conga") ? 1 : 0,
             ["sections whose groove mutates"] = Sections(TracePoints.Mutations, x => (((int, int Made))x!).Made > 0),
             ["sections with a figure"] = Sections(TracePoints.Figures, x => ((System.Collections.ICollection)x!).Count > 0),
             ["sections in half or double time"] = Sections(TracePoints.TimeFeel, x => (int)x! != 0),
@@ -483,7 +512,9 @@ public sealed class GenreDevicesReportTest
         ["sections of 32 bars"] = "sectionLength", ["appearances building or thinning"] = "texture", ["verses without a melody"] = "voice",
         ["songs with a solo"] = "solos", ["sections after the first soloed"] = "solos", ["songs soloing more than singing"] = "solos",
         ["solos on the melody's instrument"] = "instrument", ["songs of one instrument on 3 parts"] = "instrument", ["melody notes a bar where it plays"] = "rhythm.melody",
-        ["songs with a bridge"] = "form", ["songs with a chorus"] = "form", ["sections ghosting"] = "ghosts", ["sections whose groove mutates"] = "mutation",
+        ["songs with a bridge"] = "form", ["songs with a chorus"] = "form", ["sections ghosting"] = "ghosts", ["ghost notes a ghosting bar"] = "ghostNotes", ["sections whose backbeat holds its groove"] = "grooveHold",
+        ["drum pieces a song"] = "drumPieces", ["songs with a ride"] = "drumPieces", ["songs with a tambourine"] = "drumPieces", ["songs with a clap"] = "drumPieces", ["songs with a conga"] = "drumPieces",
+        ["sections whose groove mutates"] = "mutation",
         ["sections in half or double time"] = "feelChances", ["songs whose drums mark the form"] = "drumJob",
         ["songs swung"] = "feelChances", ["songs swung in 16ths"] = "feelValues", ["songs lilting"] = "feelChances", ["songs waltzing"] = "feelChances",
         ["sections heavy, their clean guitars driven"] = "louderForms", ["sections calm, their driven guitars acoustic"] = "louderForms",
@@ -549,7 +580,7 @@ public sealed class GenreDevicesReportTest
     [
         "reverb sent", "unconventionality", "melody notes a bar where it plays", "pitched parts' pan spread", "drums' loudness over the melody's", "melody's mean pitch",
         "riff's mean lowest pitch", "rhythm part's mean lowest pitch", "bass's mean lowest pitch", "melody's range a section, semitones", "hat rolls' strokes a beat", "polymeters' cells in 16ths", "soloists' chance of a pickup",
-        "soloists' chance of a chromatic approach", "guitars' lowest pitch", "backbeat's lateness, ms"
+        "soloists' chance of a chromatic approach", "guitars' lowest pitch", "backbeat's lateness, ms", "ghost notes a ghosting bar", "drum pieces a song"
     ];
 
     /// <summary>

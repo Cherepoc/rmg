@@ -91,7 +91,7 @@ internal sealed class SectionGenerator
         _generators = ((Func<Meter, (BarStateGenerator, PatternGenerator)>)(meter => (new BarStateGenerator(meter, genre), new PatternGenerator(context, tracks.Definitions, meter, genre))))
             .CacheGeneratedValues();
         _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
-            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, FirstRests, Facets, CreateSectionTrackLayer,
+            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets, CreateSectionTrackLayer,
             meter => _generators(meter).Patterns);
     }
 
@@ -216,9 +216,10 @@ internal sealed class SectionGenerator
 
     /// <summary>
     ///     The parts a section leaves out the first time it plays, from a sequence of its own, the likelier the less energy it
-    ///     has, which its drums are drawn by before it is made; a later appearance draws them again (<see cref="GeneratedSection.Appear(int, double)" />).
+    ///     has, which its drums are drawn by before it is made, and whether the voice's draw left it without its melody; a
+    ///     later appearance draws them again (<see cref="GeneratedSection.Appear(int, double)" />).
     /// </summary>
-    private ImmutableHashSet<TrackRole> FirstRests(int sectionId, SectionRole role, Tilt tilt) =>
+    private (ImmutableHashSet<TrackRole> Resting, bool Voiced) FirstRests(int sectionId, SectionRole role, Tilt tilt) =>
         Arrangement.DrawRests(Stream(sectionId, SectionStream.Arrangement), tilt, role, _absent, _genre, Facets(sectionId)[Facet.Form]);
 
     /// <summary>The section: its pattern played as many times as it plays it, with what the fills need to know of its rhythm.</summary>
@@ -365,7 +366,7 @@ internal sealed class SectionGenerator
             timeline = timeline.MergeStateTimelineMap(deceptive.Roots(meter, timeline.Duration));
         // the parts the section leaves out the first time it plays
         var arrangementSeed = StreamSeed(sectionId, SectionStream.Arrangement);
-        var resting = FirstRests(sectionId, plan.Role, tilt);
+        var (resting, voiced) = FirstRests(sectionId, plan.Role, tilt);
         ImmutableArray<SectionLine> lines = [..pitched.Select(x => x.Line).OfType<SectionLine>()];
         var section = new GeneratedSection(
             timeline,
@@ -398,7 +399,7 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        );
+        ) { Voiced = voiced };
         // the song's first section, as a loop takes it
         if (plan.IsFirst)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
@@ -1207,6 +1208,12 @@ internal sealed record GeneratedSection(
     /// <summary>The appearance's solo, none where it plays as it is.</summary>
     public SoloPlan? Solo { get; init; }
 
+    /// <summary>
+    ///     Whether the voice's draw left the appearance, a verse, without its melody (<see cref="GenreChoices.Voice" />), its
+    ///     melody resting as it plays, not one a solo takes or plays through.
+    /// </summary>
+    public bool Voiced { get; init; }
+
     // the sequence an appearance's texture is drawn from, apart from its parts'
     private const int TextureStream = 1000;
 
@@ -1241,10 +1248,11 @@ internal sealed record GeneratedSection(
             return (this with { Form = SectionForm.Own }).Appear(appearance, improvisation, energyStep, louder, before, keepsTexture, solo, held, entering, breakdownChorus);
         // the appearance's energy, the section's and its step, leaning its rests and its texture
         var tilt = SectionEnergy.Tilt(Energy + energyStep, Rhythm.Coupling);
-        var drawn = appearance == 0
-            ? Resting
-            : Arrangement.DrawRests(new GenerationContext(Seeds.Derive(ArrangementSeed, appearance)), tilt, Role, Absent, Genre, Facets[Facet.Form])
-                .Intersect(before);
+        var (drawn, voiced) = appearance == 0
+            ? (Resting, Voiced)
+            : Arrangement.DrawRests(new GenerationContext(Seeds.Derive(ArrangementSeed, appearance)), tilt, Role, Absent, Genre, Facets[Facet.Form]);
+        if (appearance > 0)
+            drawn = drawn.Intersect(before);
         // a breakdown's lines and pad out every time; and a calm section's guitars but the one breaking its chords, the first
         // section's too, which an intro of entries builds up, a part coming in late coming in at the next appearance, and the
         // guitar it keeps playing whatever it draws
@@ -1275,16 +1283,16 @@ internal sealed record GeneratedSection(
         // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
         // improvised through
         if (solo is { IsDrumSolo: true, HitEvery: 0 })
-            return (this with { Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(appearance, improvisation);
+            return (this with { Voiced = false, Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(appearance, improvisation);
         // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
         // its lines resting
         if (solo is { IsDrumSolo: true })
-            return (this with { Resting = resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, improvisation);
+            return (this with { Voiced = false, Resting = resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, improvisation);
         // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
         // whose line it would harmonise as it was
         if (solo is not null)
-            return (this with { Resting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, 1);
-        return (this with { Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(appearance, improvisation);
+            return (this with { Voiced = false, Resting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, 1);
+        return (this with { Voiced = voiced && resting.Contains(TrackRole.Melody), Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(appearance, improvisation);
     }
 
     /// <summary>
