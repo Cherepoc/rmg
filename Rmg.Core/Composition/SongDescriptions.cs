@@ -58,15 +58,24 @@ public static class SongDescriptions
             .GroupBy(x => x.Value.Role).ToDictionary(x => x.Key, x => x.Select(y => y.Key).ToArray());
 
         // a section's chords: its progression's degrees, each named as the chords' part plays it where the section first
-        // has it play, by its root there and the notes it sounds over the chord's span, and by its scale's triad where the
-        // part does not
+        // has it play, by its root there and the notes it strikes for the chord, over its span or a push's eighth before it,
+        // and by its scale's triad where the part does not
         var progressions = trace.Where(x => x.Point == TracePoints.Progression).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.First().Value!);
         var rhythms = trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (HarmonicRhythm)x.First().Value!);
         // the degrees are steps above the section's home, which a bridge leans away from the tonic, and a planed section's
         // chords its home moved by semitones, which a chord the part does not play is named by
         var homes = trace.Where(x => x.Point == TracePoints.SectionHome).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (int)x.First().Value!);
         var planed = trace.Where(x => x.Point == TracePoints.Planing && x.Value is not null).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.First().Value!);
-        var chordNotes = parts.GetValueOrDefault(TrackRole.Chords, []).SelectMany(x => song.Notes![x]).ToArray();
+        // the chords' notes by their tracks, with the changes each pushes an eighth early, whose push is the change's, not the
+        // chord's before it
+        var pushedChanges = trace.Where(x => x.Point == TracePoints.PushedChanges).ToDictionary(x => x.Track, x => (ImmutableArray<double>)x.Value!);
+        var chordParts = parts.GetValueOrDefault(TrackRole.Chords, []).Select(x => (Notes: song.Notes![x], Pushed: pushedChanges.GetValueOrDefault(x, []))).ToArray();
+        // the notes struck for a chord over its span, from its change to the next, each an eighth earlier where the part pushes it
+        TimelineItem<RealizedNote>[] StruckFor(double start, double end)
+        {
+            double From(ImmutableArray<double> pushed, double at) => pushed.Any(x => Math.Abs(x - at) < 1e-6) ? at - Pushes.Early : at;
+            return [..chordParts.SelectMany(part => part.Notes.Where(n => n.IsWithin(From(part.Pushed, start), From(part.Pushed, end))))];
+        }
         ImmutableArray<ChordDescription> ChordsOf(int id)
         {
             if (!progressions.TryGetValue(id, out var degrees) || !rhythms.TryGetValue(id, out var rhythm))
@@ -81,8 +90,9 @@ public static class SongDescriptions
                     foreach (var span in spans)
                     {
                         var start = span.Start + rhythm.Changes[i];
-                        var end = start + rhythm.LengthOf(i);
-                        var notes = chordNotes.Where(n => n.IsWithin(start, end)).ToArray();
+                        // to the next change, or the section's end where a cut ends it before its last chord does
+                        var end = Math.Min(start + rhythm.LengthOf(i), span.End);
+                        var notes = StruckFor(start, end);
                         if (notes.SelectMany(n => n.Value.Pitches).Select(pitch => pitch.Mod(12)).Distinct().Count() < 2)
                             continue;
 

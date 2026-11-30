@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Songs;
 
 namespace Rmg.Tests.Descriptions;
@@ -37,47 +38,74 @@ public sealed class SongDescriptionsTest
         }
     }
 
+    /// <summary>
+    ///     A section's chords are its progression's, each named wherever the chords part plays two pitch classes or more for
+    ///     it, by the root of a note struck for its change, in a section that pushes its changes as well, whose push an eighth
+    ///     early is the change's, not the chord's before it (<see cref="TracePoints.PushedChanges" />).
+    /// </summary>
     [Test]
     public async Task ASectionsChords_AreItsProgressions_EveryOneNamed_WhereTheChordsPlay()
     {
-        var (named, rooted) = (0, 0);
-        foreach (var song in TestCorpus.Stream(32))
+        var (named, rooted, rootedPushed) = (0, 0, 0);
+        foreach (var song in TestCorpus.Stream(64))
         {
             var description = Describe(song);
             var progressions = song.Trace.Where(x => x.Point == TracePoints.Progression).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => ((System.Collections.Immutable.ImmutableArray<int>)x.First().Value!).Length);
             var rhythms = song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (HarmonicRhythm)x.First().Value!);
-            var chords = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Chords).SelectMany(x => x.Value).ToArray();
+            var pushes = song.Trace.Where(x => x.Point == TracePoints.PushedChanges).ToDictionary(x => x.Track, x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!);
+            var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+            var parts = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Chords)
+                .Select(x => (Notes: x.Value, Pushed: pushes.GetValueOrDefault(x.Key, []))).ToArray();
+            // the notes a part strikes for a chord, from its change, or a push's eighth before it, to the next's, or to its
+            // section's end where a cut ends it first
+            TimelineItem<RealizedNote>[] StruckFor(double start, double end)
+            {
+                double From(System.Collections.Immutable.ImmutableArray<double> pushed, double at) => pushed.Any(x => Math.Abs(x - at) < 1e-6) ? at - Pushes.Early : at;
+                return [..parts.SelectMany(part => part.Notes.Where(n => n.IsWithin(From(part.Pushed, start), From(part.Pushed, end))))];
+            }
+
             foreach (var (section, span) in description.Sections.Zip(song.Map.Sections))
             {
                 await Assert.That(section.Chords.Length).IsEqualTo(progressions.GetValueOrDefault(span.SectionId));
                 named += section.Chords.Count(x => x.Name is not null);
-                // named wherever the chords part plays two pitch classes or more over it in an appearance of its section
+                // named wherever the chords part plays two pitch classes or more for it in an appearance of its section
                 if (!rhythms.TryGetValue(span.SectionId, out var rhythm))
                     continue;
                 for (var i = 0; i < section.Chords.Length; i++)
                 {
                     var (at, length) = (rhythm.Changes[i], rhythm.LengthOf(i));
-                    var played = song.Map.Sections.Where(x => x.SectionId == span.SectionId).Any(x => chords.Where(n => n.IsWithin(x.Start + at, x.Start + at + length))
-                        .SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).Distinct().Count() >= 2);
-                    if (played)
+                    var appearances = song.Map.Sections.Where(x => x.SectionId == span.SectionId).Select(x => (Change: x.Start + at, Notes: StruckFor(x.Start + at, Math.Min(x.Start + at + length, x.End))))
+                        .Where(x => x.Notes.SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).Distinct().Count() >= 2).ToArray();
+                    if (appearances.Length > 0)
                         await Assert.That(section.Chords[i].Name).IsNotNull().Because($"seed {song.Seed}, section {span.SectionId}, chord {i}");
-                    // and its root the chord's the part plays there, in the first appearance it plays it in, its section's home
-                    // and its moves by semitones among it, where it had been named a step of the tonic's
-                    var first = song.Map.Sections.Where(x => x.SectionId == span.SectionId).Select(x => chords.Where(n => n.IsWithin(x.Start + at, x.Start + at + length)).ToArray())
-                        .FirstOrDefault(x => x.SelectMany(n => n.Value.Pitches).Select(p => p.Mod(12)).Distinct().Count() >= 2);
-                    if (first is not null && section.Chords[i].Name is { } name)
-                    {
-                        var root = ChordNames.KeyNames[Rmg.Core.Composition.Realizer.GetChord(first[0].Value.State).Chord.Root.Mod(12)];
-                        rooted++;
-                        await Assert.That(name.StartsWith(root) && (name.Length == root.Length || name[root.Length] is not ('♯' or '♭'))).IsTrue()
-                            .Because($"seed {song.Seed}, section {span.SectionId}, chord {i}: {name}, played on {root}");
-                    }
+                    if (appearances.Length == 0 || section.Chords[i].Name is not { } name)
+                        continue;
+                    // its root the chord's the part plays there, in the first appearance it plays it in, its section's home and
+                    // its moves by semitones among it, where it had been named a step of the tonic's; the note it is read from
+                    // struck for the chord's own change, a pushed one's too, not the next one's push
+                    var (change, first) = appearances[0];
+                    var root = ChordNames.KeyNames[Rmg.Core.Composition.Realizer.GetChord(first[0].Value.State).Chord.Root.Mod(12)];
+                    rooted++;
+                    var pushed = parts.Any(x => x.Pushed.Any(y => Math.Abs(y - change) < 1e-6));
+                    rootedPushed += pushed ? 1 : 0;
+                    await Assert.That(name.StartsWith(root) && (name.Length == root.Length || name[root.Length] is not ('♯' or '♭'))).IsTrue()
+                        .Because($"seed {song.Seed}, section {span.SectionId}, chord {i}: {name}, played on {root}");
+                    // the marks the chord's span holds, its change's and an inner line's steps over it, a cliché's or a
+                    // suspension's, which move the chord it names
+                    var end = Math.Min(change + length, song.Map.Sections.First(x => x.IsWithin(change)).End);
+                    var marks = common.GetStateTimeline(StateKinds.ChordChange).Where(x => x.Position > change + 1e-6 && x.Position < end - 1e-6)
+                        .Select(x => common.GetEffectiveStateMapAt(x.Position).GetStateValue(StateKinds.ChordChange)).Append(common.GetEffectiveStateMapAt(change).GetStateValue(StateKinds.ChordChange)).ToHashSet();
+                    await Assert.That(marks).Contains(first[0].Value.State.GetStateValue(StateKinds.ChordChange))
+                        .Because($"seed {song.Seed}, section {span.SectionId}, chord {i} at {change}{(pushed ? ", pushed" : "")}: {name}");
                 }
             }
         }
 
+        Console.WriteLine($"chords named {named}, by their roots {rooted}, {rootedPushed} of them pushed");
         await Assert.That(named).IsGreaterThan(0);
         await Assert.That(rooted).IsGreaterThan(100);
+        // seen 117, 72 and 115 at offsets 0, a million and 20787000000, of 2636, 2601 and 2752 rooted
+        await Assert.That(rootedPushed).IsGreaterThan(0);
     }
 
     /// <summary>

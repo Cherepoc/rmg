@@ -28,7 +28,8 @@ internal static class Pushes
     ///     bar at most, what they sound over in the eighth before taken out, where the part played the bar before; the kick
     ///     and the crash pushing with it, the other drums keeping time under it and the lines going on; never in a solo, in stop time or in the
     ///     ending's final chord. A section's decision, from a
-    ///     sequence of its own.
+    ///     sequence of its own; the changes each part pushes traced by its track (<see cref="TracePoints.PushedChanges" />),
+    ///     which the song's description names a chord by.
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
@@ -98,6 +99,8 @@ internal static class Pushes
             var pushed = pushes.Where(x => timeline.Any(n => n.IsWithin(x.At - x.BarDuration, x.At))
                                            && timeline.Any(n => Math.Abs(n.Position - x.At) < 1e-6)).ToArray();
             var own = pushed.Select(x => x.At).ToArray();
+            if (own.Length > 0)
+                StateTrace.Record(TracePoints.PushedChanges, track, 0, 0, StateMap.Default, 0, string.Join(", ", own), own.ToImmutableArray());
             // the bar of the push a note strikes, which it is held for at most
             double? BarOf(double position) => pushed.Where(x => Math.Abs(x.At - position) < 1e-6).Select(x => (double?)x.BarDuration).FirstOrDefault();
             bool Before(double position) => own.Any(x => position > x - Early - 1e-6 && position < x - 1e-6);

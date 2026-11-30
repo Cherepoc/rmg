@@ -97,6 +97,13 @@ internal static class TracePoints
     /// <summary>Whether a section pushes its chord changes (a <c>bool</c>).</summary>
     public const string Push = "Push";
 
+    /// <summary>
+    ///     The chord changes a part pushes an eighth early, by its track, where it pushes any (an
+    ///     <c>ImmutableArray&lt;double&gt;</c> of the changes' places, each where the change falls, not where the push strikes it;
+    ///     <see cref="Composition.Pushes.Apply" />).
+    /// </summary>
+    public const string PushedChanges = "Pushed changes";
+
     /// <summary>What a section's guitars play as, calm, heavy or their own (a <see cref="SectionFormKind" />; <see cref="Composition.SectionForm" />).</summary>
     public const string SectionForm = "Section form";
 
