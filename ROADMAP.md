@@ -1016,12 +1016,11 @@ a solo's tune across a key change.
   notes; Ska's skank on every offbeat 8th struck twice (16ths 2, 3, 6, 7, 10, 11, 14, 15), a pattern of its own at Ska's
   count, as the double skank's is Reggae's one drop's; and `FigureChancesReportTest.Report` naming `oneAndThree`, `surf`,
   `sixEight` and `jazzComp` unmeasured.
-- **Backgrounds behind a solo** (#262, the solo case of *a backing figure that recurs*): a solo of two passes or more
-  bringing the riff part in for its later passes, or the counter-melody where no riff plays, holding the chord's guide
-  tones a bar or two at the plain end and the section's riff, quieter, at the wild, by a section's chance
-  (`solos.backgrounds`) from a stream of its own, never on the soloist's track. Songs' own 0-10-20; Jazz, Soul and Ska
-  20-40-50. Measured: the share of later passes with a background; rule: every held background note in its chord;
-  question `jazz-backgrounds`.
+- **Backgrounds behind a solo, left** (built 30 November 2026, `solos.backgrounds`): a counter-melody behind a solo
+  sits over the soloist in some 10% of its backgrounds (5 of 51 over Jazz's, Soul's and Ska's 64 songs, all on the
+  counter-melody, whose range leaves no octave below): kept under it by its register, or left out where it cannot be;
+  and Jazz's later passes backed in 12%, under the 40% drawn, as only a song with a counter-melody or a resting riff has
+  a part to bring in.
 - **The last chorus up the octave** (#284): a `louderForms` option, `melody`, a louder appearance of a section heard
   before, the last chorus first, its melody an octave up as an edit after assembly, drawn as the heavy return is, only
   where the instrument has room for the whole appearance; a genre's alone (Power ballad, Pop, Soul, Country, Symphonic

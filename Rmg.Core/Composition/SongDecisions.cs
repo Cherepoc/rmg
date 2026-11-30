@@ -490,6 +490,10 @@ internal sealed record SongDecisions(
                 twinned.Add(index);
             return twin;
         })];
+        // and a pitched solo's later passes backed now and then, each from a sequence of its own, which part backs it and
+        // whether it plays left to the appearance (GeneratedSection.Appear)
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(SongGenerator.CreateStream(seed, SongStream.SoloBackgrounds, AppearanceKey(played, index)), x,
+            generateSection(played[index]).Facets[Facet.Form], genre))];
         // and a drum solo over the band's hits now and then, from a sequence of its own, drawn all the same where the song
         // plays no stop time to strike them, which leaves the solo as it is
         drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(SongGenerator.CreateStream(seed, SongStream.SoloHits, AppearanceKey(played, index)), x,
@@ -534,6 +538,8 @@ internal sealed record SongDecisions(
                 if (twinned.Contains(index))
                     StateTrace.RecordSection(TracePoints.SoloTwin, SectionGenerator.SectionTrace, id, $"{solo.Soloists[^1]}", (index, solo.Soloists[^1]));
             }
+            if (section.Background is { } background)
+                StateTrace.RecordSection(TracePoints.SoloBackground, SectionGenerator.SectionTrace, id, $"{background.Part} {background.Kind}", (index, background.Part, background.Kind));
             restedBefore[id] = section.Resting;
             StateTrace.RecordSection(TracePoints.Arrangement, SectionGenerator.SectionTrace, id, string.Join(", ", section.Resting.Order()), section.Resting);
             if (section.Voiced)

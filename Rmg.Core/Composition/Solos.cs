@@ -16,6 +16,16 @@ public enum SoloMode
     Together
 }
 
+/// <summary>How a part backs a solo's later passes (<see cref="Solos.Backgrounds" />).</summary>
+public enum SoloBackground
+{
+    /// <summary>Holding its chords' guide tones, their third or seventh, a bar or two each, a line moving by step as they change.</summary>
+    Held,
+
+    /// <summary>Playing its own line of the section, quieter.</summary>
+    Riffed
+}
+
 /// <summary>A section's appearance played as a solo: who solos, and how several share it.</summary>
 /// <param name="Soloists">The parts that solo; the drums alone for a drum solo, and last where a pitched solo trades with them.</param>
 /// <param name="Mode">How several share it.</param>
@@ -25,6 +35,9 @@ public enum SoloMode
 /// <param name="Rolls">Whether a solo on the melody rolls 8ths of its chords round the tune's notes, as a bluegrass picker's break does, rather than playing them as sung.</param>
 public sealed record SoloPlan(ImmutableArray<TrackRole> Soloists, SoloMode Mode, int Step, bool IsOwn, int HitEvery, bool Rolls)
 {
+    /// <summary>How a part backs its later passes where it plays two or more, none for none (<see cref="Solos.WithBackground" />).</summary>
+    public SoloBackground? Background { get; init; }
+
     /// <summary>Whether the drums solo alone, the band resting or striking its hits.</summary>
     public bool IsDrumSolo => Soloists is [TrackRole.Drum];
 
@@ -138,6 +151,34 @@ internal static class Solos
         return TwinParts.Where(x => parts.Contains(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault() is { } second
             ? solo with { Soloists = [..solo.Soloists, second], Mode = SoloMode.Together, Step = step }
             : solo;
+    }
+
+    /// <summary>
+    ///     The chance a pitched solo of two passes or more brings a part in behind its later passes, as a horn section backs a
+    ///     soloist's second chorus, by the form facet: never at the plain end, now and then at the wild; a genre's where it
+    ///     names it, a jazz, a soul or a ska band's.
+    /// </summary>
+    public static ByConvention Backgrounds { get; } = new(0, 0.1, 0.2);
+
+    /// <summary>How a background plays, by the form facet: its chords' guide tones held at the plain end, its own line at the wild.</summary>
+    public static ImmutableArray<(SoloBackground Kind, ByConvention Weight)> BackgroundKinds { get; } =
+        [(SoloBackground.Held, new ByConvention(1, 1, 0)), (SoloBackground.Riffed, new ByConvention(0, 1, 1))];
+
+    /// <summary>The parts that back a solo, the first the section has that does not solo: the riff, or the counter-melody.</summary>
+    public static ImmutableArray<TrackRole> BackgroundParts { get; } = [TrackRole.Riff, TrackRole.CounterMelody];
+
+    /// <summary>How much quieter a background plays than its part otherwise, in the velocity's units, some 10 MIDI steps, under the soloist.</summary>
+    public const double BackgroundDrop = 0.25;
+
+    /// <summary>How many bars a held background's note lasts at most, struck again on a chord that lasts longer.</summary>
+    public const int BackgroundHold = 2;
+
+    /// <summary>A pitched solo backed in its later passes now and then, from a sequence of its own, every draw made whatever the solo; the solo as it is otherwise.</summary>
+    public static SoloPlan? WithBackground(IGenerationContext context, SoloPlan? solo, double form, Genre genre)
+    {
+        var backs = context.TestProbability(Backgrounds.At(form, genre.Chance(GenreChoices.Solos, "backgrounds")));
+        var kind = context.Pick(ByConvention.Weigh(BackgroundKinds, form));
+        return backs && solo is { IsDrumSolo: false } ? solo with { Background = kind } : solo;
     }
 
     /// <summary>The chance a later appearance is a solo, by the form facet.</summary>

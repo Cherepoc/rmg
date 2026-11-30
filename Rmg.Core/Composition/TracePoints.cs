@@ -285,6 +285,13 @@ internal static class TracePoints
     /// <summary>A pitched solo a second part joins as its twin, a third apart (an <c>(int Index, TrackRole Second)</c>, by the appearance's place; <see cref="Composition.Solos.WithTwin" />).</summary>
     public const string SoloTwin = "Solo twin";
 
+    /// <summary>
+    ///     A pitched solo's later passes backed by a part that rested through its first, the riff or the counter-melody, held on
+    ///     its chords' guide tones or playing its own line, quieter (an <c>(int Index, TrackRole Part, SoloBackground Kind)</c>, by
+    ///     the appearance's place; <see cref="Composition.Solos.Backgrounds" />).
+    /// </summary>
+    public const string SoloBackground = "Solo background";
+
     /// <summary>How a section's chords are broken (an <see cref="Composition.ArpeggioPattern" />).</summary>
     public const string Arpeggio = "Arpeggio";
 

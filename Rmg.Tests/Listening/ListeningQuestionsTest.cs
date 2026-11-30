@@ -127,7 +127,19 @@ public sealed class ListeningQuestionsTest
             "Whether Country's and Bluegrass's basses walk into their chords within a section (bassApproach.walk, Country 60-50-40, Bluegrass 70-60-45, chromaticWalk 0-10-25 each: LineFills.WalkUps, on the bar's pulses, where the bass lands on the root a third or a fourth from its note before, some 3% and 5% of their changes), here every approach a walk where it can against none; heard worse, the walk taken out or made rarer.", "country", [],
             new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
             x => WalkUps(x) is { Length: > 0 } at ? at[0] : null, Places: WalkUps, Part: "Bass",
-            WithPatch: new() { ["bassApproach"] = new() { ["scaleStep"] = 0, ["halfStepBelow"] = 0, ["halfStepAbove"] = 0, ["fifth"] = 0, ["anticipation"] = 0, ["walk"] = 100, ["chromaticWalk"] = 0 } })
+            WithPatch: new() { ["bassApproach"] = new() { ["scaleStep"] = 0, ["halfStepBelow"] = 0, ["halfStepAbove"] = 0, ["fifth"] = 0, ["anticipation"] = 0, ["walk"] = 100, ["chromaticWalk"] = 0 } }),
+        new("jazz-backgrounds", "A Jazz solo's second chorus with the counter-melody coming in behind it, softly, holding the chords' thirds and sevenths or playing its own line, against the soloist over the rhythm section alone: a band lifting its soloist, or a part crowding it?",
+            "Whether Jazz, Soul and Ska back a solo's later passes (solos.backgrounds, 20-40-50 each, the songs' own 0-10-20: Solos.Backgrounds, the riff or the counter-melody resting through the solo's first pass and coming in after it, its guide tones held at the plain end and its own line at the wild, quieter; some 12% of Jazz's later passes), here every solo of two passes or more against none; heard worse, the genres' chances lowered or taken out.", "jazz", [],
+            new() { ["solos"] = new() { ["backgrounds"] = 0 } },
+            x => Backgrounds(x) is { Length: > 0 } at ? at[0] : null, Places: Backgrounds, Part: "Counter-melody",
+            WithPatch: new() { ["solos"] = new() { ["backgrounds"] = 100 } })
+    ];
+
+    /// <summary>Where a song's counter-melody comes in behind a solo, its later passes' first, in beats (<see cref="Core.Composition.Solos.Backgrounds" />).</summary>
+    private static double[] Backgrounds(CorpusSong song) =>
+    [
+        ..song.Trace.Where(x => x.Point == TracePoints.SoloBackground).Select(x => ((int Index, TrackRole Part, SoloBackground Kind))x.Value!)
+            .Where(x => x.Part == TrackRole.CounterMelody).Select(x => song.Map.Sections[x.Index]).Select(x => x.Start + x.Meter.PatternDuration).Order()
     ];
 
     /// <summary>Where a song's bass walks up or down into a chord within a section, its walk's first note, in beats (<see cref="LineFills.WalkUps" />).</summary>

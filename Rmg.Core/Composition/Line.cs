@@ -134,18 +134,8 @@ internal sealed class Line
             var below = landing == ChordArrival.StepDown && _landed is { } last
                 ? chordToneClasses.Select(x => last - (last - x).Mod(OctaveNoteCount)).Where(x => last - x is 1 or 2 && x >= _low).Cast<int?>().Max()
                 : null;
-            var landingStep = landing switch
-            {
-                ChordArrival.Root or ChordArrival.StepDown => 0,
-                ChordArrival.Third => 2,
-                ChordArrival.Fifth => 4,
-                _ => throw new ArgumentOutOfRangeException(nameof(landing), landing, null)
-            };
-            var pitchClass = chord.GetPitch(landingStep).Mod(OctaveNoteCount);
-            // an inversion on a note its chord leaves out, a sus chord's third, on its root instead
-            if (chordToneClasses.Count > 0 && !chordToneClasses.Contains(pitchClass))
-                pitchClass = chord.GetPitch(0).Mod(OctaveNoteCount);
-            note = below ?? GetNearest(Enumerable.Range(_low, _high - _low + 1).Where(x => x.Mod(OctaveNoteCount) == pitchClass).ToArray(), _previous ?? _middle + register * _profile.ContourShare);
+            var classes = landing == ChordArrival.Guide ? GuideTones(chord, chordToneClasses) : [Landing(chord, chordToneClasses, landing)];
+            note = below ?? GetNearest(Enumerable.Range(_low, _high - _low + 1).Where(x => classes.Contains(x.Mod(OctaveNoteCount))).ToArray(), _previous ?? _middle + register * _profile.ContourShare);
             _landed = note;
         }
         else if (echo != 0 && _heard.TryGetValue(echo, out var heard))
@@ -190,6 +180,33 @@ internal sealed class Line
             _heading = Math.Sign(_previousMove);
         _previous = note;
         return note;
+    }
+
+    /// <summary>The pitch class a landing asks of a chord: its root, third or fifth, and its root where the chord leaves the note out, an inversion on a sus chord's third.</summary>
+    private static int Landing(ChordContext chord, IReadOnlyCollection<int> chordToneClasses, ChordArrival landing)
+    {
+        var step = landing switch
+        {
+            ChordArrival.Root or ChordArrival.StepDown => 0,
+            ChordArrival.Third => 2,
+            ChordArrival.Fifth => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(landing), landing, null)
+        };
+        var pitchClass = chord.GetPitch(step).Mod(OctaveNoteCount);
+        return chordToneClasses.Count > 0 && !chordToneClasses.Contains(pitchClass) ? chord.GetPitch(0).Mod(OctaveNoteCount) : pitchClass;
+    }
+
+    /// <summary>
+    ///     A chord's guide tones as pitch classes: its third and its seventh, its fifth in the seventh's place where it has
+    ///     none, a triad's, so that a line on them has two to step between; where it sounds no third, a sus chord's or a
+    ///     quartal one's, its notes but its root, else its root (<see cref="ChordArrival.Guide" />).
+    /// </summary>
+    internal static int[] GuideTones(ChordContext chord, IReadOnlyCollection<int> chordToneClasses)
+    {
+        var root = chord.GetPitch(0).Mod(OctaveNoteCount);
+        var seventh = chordToneClasses.Contains(chord.GetPitch(6).Mod(OctaveNoteCount)) ? 6 : 4;
+        int[] guides = [..new[] { 2, seventh }.Select(x => chord.GetPitch(x).Mod(OctaveNoteCount)).Where(chordToneClasses.Contains).Distinct()];
+        return guides.Length > 1 ? guides : chordToneClasses.Any(x => x != root) ? [..chordToneClasses.Where(x => x != root)] : [root];
     }
 
     /// <summary>

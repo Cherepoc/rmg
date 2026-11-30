@@ -204,6 +204,7 @@ internal static class LineDoubling
     /// <param name="twinRests">Whether an appearance, by its place, leaves the riff's twin out, which then plays none of the riff.</param>
     /// <param name="playsAFigure">Whether a part plays a figure in an appearance, by its place, which no doubling into it replaces (<see cref="Figures" />).</param>
     /// <param name="blocks">A section's sequence of whether its harmonised melody plays in a block, by the section's place.</param>
+    /// <param name="backs">Whether a part backs a solo in an appearance, by its place, which neither doubles a line there nor is doubled (<see cref="Solos.Backgrounds" />).</param>
     /// <param name="genre">The genre whose chances of the doublings a section draws (<see cref="GenreChoices.Doubling" />).</param>
     /// <param name="holds">What the song holds: a final chord a solo runs over, a cadenza's, where the melody runs alone and nothing doubles it.</param>
     public static ImmutableArray<DoubledLine> Plan(
@@ -218,6 +219,7 @@ internal static class LineDoubling
         Func<int, bool> twinLeads,
         Func<int, bool> twinRests,
         Func<int, TrackRole, bool> playsAFigure,
+        Func<int, TrackRole, bool> backs,
         Genre genre,
         IReadOnlyDictionary<int, IInstrumentTrack> definitions,
         Holds holds
@@ -261,9 +263,10 @@ internal static class LineDoubling
                 bool Plays(int track) => events[track].EventTimeline.Any(x => x.IsWithin(span.Start, span.End));
                 // a twin in the sections it leads alone, but an appearance that leaves it out, a calm section's
                 // nor into a part playing a figure there, the bass's rolling or offbeat rhythm, which it keeps as a pedal is kept,
-                // nor the bass with a riff the twin leads in, a lead line, under which the bass plays its own
+                // nor the bass with a riff the twin leads in, a lead line, under which the bass plays its own; nor a solo's
+                // background, held under the soloist, nor into it
                 if (!isDoubled || !Plays(sourceTrack) || !isTwin && !Plays(targetTrack) || isTwin && (!twinLeads(index) || twinRests(index)) || playsAFigure(index, target)
-                    || target == TrackRole.Bass && twinLeads(index))
+                    || target == TrackRole.Bass && twinLeads(index) || backs(index, source) || backs(index, target))
                     continue;
 
                 // a section another pair doubles into already, the counter-melody harmonising it, not imitated, echoed nor sung

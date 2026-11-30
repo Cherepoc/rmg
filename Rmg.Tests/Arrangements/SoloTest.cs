@@ -1143,6 +1143,7 @@ public sealed class SoloTest
         await Task.CompletedTask;
     }
 
+    /// <summary>The counter-melody and the pad resting through a pitched solo they do not play, but the part backing its later passes, which rests through its first (<see cref="Solos.Backgrounds" />).</summary>
     [Test]
     public async Task TheCounterMelodyAndThePad_MakeRoomForASolo()
     {
@@ -1152,11 +1153,14 @@ public sealed class SoloTest
         {
             var span = song.Map.Sections[index];
             int NotesOf(TrackRole role, Func<double, bool> where) => song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == role).Sum(x => x.Value.Count(n => where(n.Position)));
+            // a part backing the solo's later passes resting through its first alone (Solos.Backgrounds)
+            var backs = song.Trace.Where(x => x.Point == TracePoints.SoloBackground).Select(x => ((int Index, TrackRole Part, SoloBackground))x.Value!).Where(x => x.Index == index).Select(x => x.Part).ToHashSet();
             bool In(double position) => position >= span.Start - 1e-9 && position < span.End - 1e-9;
+            bool InFirst(double position) => position >= span.Start - 1e-9 && position < Math.Min(span.End, span.Start + span.Meter.PatternDuration) - 1e-9;
             // a part the song plays elsewhere, which rests in the solo
             foreach (var role in checkedSolos.Keys.ToArray().Where(x => !solo.Soloists.Contains(x) && NotesOf(x, p => !In(p)) > 0))
             {
-                await Assert.That(NotesOf(role, In)).IsEqualTo(0).Because($"seed {song.Seed}, {role} in a solo");
+                await Assert.That(NotesOf(role, backs.Contains(role) ? InFirst : In)).IsEqualTo(0).Because($"seed {song.Seed}, {role} in a solo");
                 checkedSolos[role]++;
             }
         }

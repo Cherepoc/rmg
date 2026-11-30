@@ -177,5 +177,12 @@ public enum ChordArrival
     ///     The chord's note a semitone or a whole tone below the last chord's landing, an inversion where it is not the root, so that
     ///     the bass steps down through the chords as a ballad's or a film piano's does; the root where none is.
     /// </summary>
-    StepDown = 4
+    StepDown = 4,
+
+    /// <summary>
+    ///     The chord's guide tone nearest the note before, its third or its seventh, or another of its notes but its root where it
+    ///     has neither, as a solo's held background moves by step as the chords change (<see cref="Solos.Backgrounds" />); a
+    ///     line's every note asks it, not its chord's first alone.
+    /// </summary>
+    Guide = 5
 }

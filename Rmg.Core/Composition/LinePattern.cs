@@ -155,16 +155,18 @@ internal sealed class LinePattern
                     var rank = x.State.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : x.State.GetStateValue(CompositionStateKinds.BeatRank);
                     if (i > 0 && leans[i - 1] && line.Resolve(x.Classes, x.State.GetStateValue(CompositionStateKinds.LineLift)) is { } resolved)
                         return (Note: x, Rank: rank, Pitch: resolved);
+                    // a guide tone, which every note of a held background asks, on its chord's notes, never a tension
+                    var landing = (ChordArrival)x.State.GetStateValue(CompositionStateKinds.LineLanding);
                     var pitch = line.Place(
                         x.Chord,
-                        IsTense(x, rank, profile) || leans[i] ? TensionsOf(x) : x.Classes,
+                        landing != ChordArrival.Guide && (IsTense(x, rank, profile) || leans[i]) ? TensionsOf(x) : x.Classes,
                         rank,
                         x.State.GetStateValue(CompositionStateKinds.LineStep),
                         x.State.GetStateValue(CompositionStateKinds.LineTurn),
                         x.State.GetStateValue(CompositionStateKinds.LineRegister),
                         x.State.GetStateValue(CompositionStateKinds.NoteKey),
                         // a landing its chord asks for, such as the ending's on its root, over a phrase's goal
-                        isFirstOfChord && (ChordArrival)x.State.GetStateValue(CompositionStateKinds.LineLanding) is var landing and not ChordArrival.Free
+                        (isFirstOfChord || landing == ChordArrival.Guide) && landing != ChordArrival.Free
                             ? landing
                             : GoalOf(x) ?? ChordArrival.Free,
                         (PhraseStart)x.State.GetStateValue(CompositionStateKinds.LinePhraseStart),
@@ -183,7 +185,8 @@ internal sealed class LinePattern
         bool Lands(int i) => GoalOf(lineNotes[i]) is not null
                              || i > 0 && leans[i - 1]
                              || (i == 0 || Chord(lineNotes[i - 1]) != Chord(lineNotes[i]))
-                             && (ChordArrival)lineNotes[i].State.GetStateValue(CompositionStateKinds.LineLanding) != ChordArrival.Free;
+                             && (ChordArrival)lineNotes[i].State.GetStateValue(CompositionStateKinds.LineLanding) != ChordArrival.Free
+                             || (ChordArrival)lineNotes[i].State.GetStateValue(CompositionStateKinds.LineLanding) == ChordArrival.Guide;
         Restate(notes, map, profile, Lands);
         Hook(notes, map, profile, Lands);
 

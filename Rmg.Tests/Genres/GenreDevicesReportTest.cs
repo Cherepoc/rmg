@@ -399,6 +399,9 @@ public sealed class GenreDevicesReportTest
             ["solos trading with the drums"] = song.Solos.Count > 0 ? song.Solos.Values.Average(x => x.TradesWithDrums ? 1.0 : 0) : double.NaN,
             ["pitched solos of their own"] = pitchedSolos.Length > 0 ? pitchedSolos.Average(x => x.IsOwn ? 1.0 : 0) : double.NaN,
             ["solos on the melody rolling round it"] = pitchedSolos.Where(x => !x.IsOwn).ToArray() is { Length: > 0 } onMelody ? onMelody.Average(x => x.Rolls ? 1.0 : 0) : double.NaN,
+            ["pitched solos of two passes or more backed"] = song.Solos.Where(x => !x.Value.IsDrumSolo && song.Map.Sections[x.Key] is var span && span.Duration + span.Cut > 1.5 * span.Meter.PatternDuration).Select(x => x.Key).ToArray() is { Length: > 0 } passes
+                ? passes.Average(x => song.Trace.Any(t => t.Point == TracePoints.SoloBackground && (((int Index, TrackRole, SoloBackground))t.Value!).Index == x) ? 1.0 : 0)
+                : double.NaN,
             ["solos played together, twinned or shared"] = song.Solos.Count > 0 ? song.Solos.Values.Average(x => x.Soloists.Length > 1 && x.Mode == SoloMode.Together ? 1.0 : 0) : double.NaN,
             ["pitched solos of several soloists"] = pitchedSolos.Length > 0 ? pitchedSolos.Average(x => x.Soloists.Length > 1 ? 1.0 : 0) : double.NaN,
             ["soloists leaving space"] = Soloists(x => x.Spacious),
@@ -551,7 +554,7 @@ public sealed class GenreDevicesReportTest
         ["drops filtered"] = "dropKind", ["appearances of one part alone"] = "alone", ["songs whose mix is filtered"] = "mixFilter",
         ["songs in a genre's room"] = "room", ["songs with an insertion effect"] = "insertion", ["songs with a drum solo"] = "soloists",
         ["solos trading with the drums"] = "solos", ["solos played together, twinned or shared"] = "solos", ["phrase lines filled"] = "fills",
-        ["pitched solos of their own"] = "solos", ["solos on the melody rolling round it"] = "solos", ["pitched soloists playing their own figures"] = "soloPatterns",
+        ["pitched solos of their own"] = "solos", ["solos on the melody rolling round it"] = "solos", ["pitched solos of two passes or more backed"] = "solos", ["pitched soloists playing their own figures"] = "soloPatterns",
         ["pitched soloists repeating a run's figure"] = "soloPatterns", ["pitched soloists settling after held notes"] = "soloPatterns",
         ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut", ["drops whose last build bar has no kick"] = "kickOut",
         ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling", ["sections singing the melody in unison"] = "doubling",

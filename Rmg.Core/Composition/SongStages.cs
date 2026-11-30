@@ -540,6 +540,7 @@ internal static class SongStages
                 index => song.Sections[index].TwinLead,
                 index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
                 (index, role) => draft.FiguresAt(song.Form.Map, index).Keys.Any(x => Figures.RoleOf(x) == role),
+                (index, role) => song.Sections[index].Background?.Part == role,
                 song.Genre,
                 song.Tracks.Definitions,
                 draft.Holds(song)

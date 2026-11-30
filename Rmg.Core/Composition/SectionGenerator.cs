@@ -1242,6 +1242,9 @@ internal sealed record GeneratedSection(
     /// <summary>The appearance's solo, none where it plays as it is.</summary>
     public SoloPlan? Solo { get; init; }
 
+    /// <summary>The part backing its solo's later passes and how, none where none does (<see cref="Solos.Backgrounds" />).</summary>
+    public (TrackRole Part, SoloBackground Kind)? Background { get; init; }
+
     /// <summary>
     ///     Whether the voice's draw left the appearance, a verse, without its melody (<see cref="GenreChoices.Voice" />), its
     ///     melody resting as it plays, not one a solo takes or plays through.
@@ -1328,7 +1331,23 @@ internal sealed record GeneratedSection(
         // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
         // whose line it would harmonise as it was
         if (solo is not null)
-            return (this with { Voiced = false, Resting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, 1);
+        {
+            var soloResting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody);
+            // its later passes backed, where it plays two or more, by the first of the riff and the counter-melody the section
+            // has that does not solo, where that rests through the solo by the appearance's draws or to make room for it, not
+            // where the song holds it back yet or the section's form leaves it out; none where it plays already
+            var part = solo.Background is not null && Plays >= 2
+                ? Solos.BackgroundParts.Where(x => !Absent.Contains(x) && HasNotes(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault()
+                : null;
+            (TrackRole, SoloBackground)? background = part is { } backing && soloResting.Contains(backing) && !held.Contains(backing) && !Form.Leaves.Contains(backing) && !breakdownRests.Contains(backing)
+                ? (backing, solo.Background!.Value)
+                : null;
+            return (this with
+            {
+                Voiced = false, Resting = background is { } backs ? soloResting.Remove(backs.Item1) : soloResting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo,
+                Background = background
+            }).Appear(appearance, 1);
+        }
         return (this with { Voiced = voiced && resting.Contains(TrackRole.Melody), Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(appearance, improvisation);
     }
 
@@ -1352,15 +1371,17 @@ internal sealed record GeneratedSection(
             // question of one more; a deceiving section's last pass the one before it played again
             var drawn = Deceptive is null ? Plays : Plays - 1;
             var pairs = (drawn + 1) / 2;
+            // a solo's background its own line as the section first played it, unimprovised, as a band's riff behind a solo is
+            var improvised = Background is { } backing && Roles[line.Track] == backing.Part ? 0 : improvisation;
             var bars = drawn == 1
-                ? line.Appear(appearance, improvisation).Trim(Meter.PatternDuration)
-                : Enumerable.Range(0, pairs).Select(pair => line.Appear(pairs * appearance + pair, improvisation)).Unroll().Trim(drawn * Meter.PatternDuration);
+                ? line.Appear(appearance, improvised).Trim(Meter.PatternDuration)
+                : Enumerable.Range(0, pairs).Select(pair => line.Appear(pairs * appearance + pair, improvised)).Unroll().Trim(drawn * Meter.PatternDuration);
             var events = bars.TrackTimelineMap[line.Track].EventTimeline;
             if (Deceptive is not null)
             {
                 // the pass before the last, its pair's question or answer, moved on a pass
                 var (pair, half) = ((drawn - 1) / 2, (drawn - 1) % 2);
-                var again = line.Appear(pairs * appearance + pair, improvisation).TrackTimelineMap[line.Track].EventTimeline
+                var again = line.Appear(pairs * appearance + pair, improvised).TrackTimelineMap[line.Track].EventTimeline
                     .Where(x => x.IsWithin(half * Meter.PatternDuration, (half + 1) * Meter.PatternDuration)).Select(x => x.Shift((drawn - half) * Meter.PatternDuration));
                 events = EventTimeline.Create(Plays * Meter.PatternDuration, [..events, ..again]);
             }
@@ -1393,6 +1414,12 @@ internal sealed record GeneratedSection(
                 : x), timeline.CommonStateTimelineMap);
         }
 
+        // and a solo's background, its part resting through the first pass so that it is heard coming in, and quieter after it
+        if (Background is { } background)
+            timeline = TrackEventStateTimelineMap.Create(timeline.Duration, timeline.TrackTimelineMap.Select(x => Roles[x.Key] == background.Part
+                ? new KeyValuePair<int, EventStateTimelineMap<StateMap>>(x.Key, Backing(x.Value, background.Kind, timeline.CommonStateTimelineMap))
+                : x), timeline.CommonStateTimelineMap);
+
         // and a heavy appearance's parts turned, its guitars driven and its strings bowed in tremolo, their chords struck, over
         // the section's own layer of them
         if (Form.Kind == SectionFormKind.Heavy)
@@ -1405,6 +1432,40 @@ internal sealed record GeneratedSection(
                 : x), timeline.CommonStateTimelineMap);
 
         return this with { Timeline = timeline, Lines = [..Lines.Where(x => !silent.Contains(x.Track))] };
+    }
+
+    /// <summary>
+    ///     A part's notes backing a solo's later passes, none in its first: its own line, or its chords' guide tones held in
+    ///     single notes, one at every change and every two bars of a chord that lasts longer, each held to the next, which the
+    ///     line places nearest the note before (<see cref="ChordArrival.Guide" />), so that they move by step as the chords
+    ///     change; quieter either way.
+    /// </summary>
+    private EventStateTimelineMap<StateMap> Backing(EventStateTimelineMap<StateMap> track, SoloBackground kind, StateTimelineMap common)
+    {
+        var (pass, end, bar) = (Meter.PatternDuration, track.Duration, Meter.BarDuration);
+        TimelineItem<StateMap>[] line = [..track.EventTimeline.Where(x => x.Position >= pass - 1e-9)];
+        TimelineItem<StateMap>[] notes = kind == SoloBackground.Riffed || line.Length == 0 ? line : [..Held()];
+        var state = kind == SoloBackground.Held
+            ? track.StateTimelineMap.Except([CompositionStateKinds.PowerChord, CompositionStateKinds.LinePedal, CompositionStateKinds.LineDrone])
+            : track.StateTimelineMap;
+        return EventStateTimelineMap<StateMap>.Create(track.Duration, EventTimeline.Create(track.EventTimeline.Duration, notes),
+            state.MergeStateMap(StateMap.FromStates([StateKinds.Velocity.CreateState(-Solos.BackgroundDrop)])));
+
+        // each held note in its line's rhythm at its place, its accent the place's, and the line's note before it as it is otherwise
+        IEnumerable<TimelineItem<StateMap>> Held()
+        {
+            double[] changes = [pass, ..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => x > pass + 1e-9 && x < end - 1e-9), end];
+            for (var i = 0; i + 1 < changes.Length; i++)
+                for (var at = changes[i]; at < changes[i + 1] - 1e-9; at += Solos.BackgroundHold * bar)
+                    yield return BeatAccent.RestrikeAt(line.LastOrDefault(x => x.Position <= at + 1e-9, line[0]).Value, Meter, at - Math.Floor(at / bar + 1e-9) * bar)
+                        .With(StateKinds.HeldDuration, Math.Min(Solos.BackgroundHold * bar, changes[i + 1] - at))
+                        .With(StateKinds.Alteration, 0)
+                        .With(CompositionStateKinds.LineLanding, (int)ChordArrival.Guide)
+                        .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None)
+                        .With(CompositionStateKinds.LinePickup, 0)
+                        .With(CompositionStateKinds.NoteKey, 0L)
+                        .ToTimelineItem(at);
+        }
     }
 }
 
