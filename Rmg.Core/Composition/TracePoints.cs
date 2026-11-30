@@ -517,6 +517,12 @@ internal static class TracePoints
     /// <summary>Whether a section's melody is sung in 8ths, no note of it shorter (a <c>bool</c>; <see cref="Composition.MelodyLayers.SungEighths" />).</summary>
     public const string SungEighths = "Sung eighths";
 
+    /// <summary>
+    ///     The bar of a section's pattern, from 0, its melody sings in triplets (an <c>int</c>), none where it sings none
+    ///     (<see cref="Composition.MelodyLayers.Triplets" />).
+    /// </summary>
+    public const string TripletFlow = "Triplet flow";
+
     /// <summary>The song's mood (a <see cref="Composition.Mood" />).</summary>
     public const string Mood = "Mood";
 

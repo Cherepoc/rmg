@@ -1029,10 +1029,11 @@ a solo's tune across a key change.
 - **A drone with neither bass nor pad** (#291, deferred): a song leaving out both, a quarter of Medieval's, holds no
   pedal (`SectionPedals.Holders`); the chords part, the one left, would drone only by losing its changes, so none is
   held until a part fit to drone, a counter-melody's held note or a drone of its own, is worth it.
-- **The triplet flow** (#299): a `sung` option, `triplets`, a section's chance from a stream of its own, one sung bar,
-  a phrase's second or fourth by preference, its notes placed three to a beat, written as state so that a copy plays
-  it as its source does. Songs' own 0; Trap 20-35-50, Hip-hop 10-20-30. Rules: no triplet note across its bar, copies as
-  their source.
+- **Left by the triplet flow** (#299, built 30 November 2026 as `sung.triplets`, `MelodyLayers.Triplets`): a triplet
+  bar is drawn afresh on its own rhythm, a cycle of a beat and a third down to its thirds, the line's pitches placed
+  anew on it along the bar's contour rather than the straight bar's own pitches re-spaced; it plays only in bars as long
+  as whole cycles of it (4/4), not 3/4, a compound or an odd bar; a walk into the next section (`LineFills`) still takes
+  its bar's last beats in straight 8ths; and its flow is not pulled toward one repeated pitch, as a trap flow often is.
 - **Left by the bass's walk-up** (#306, built 30 November 2026 as `ChordApproach.Walk` and `ChromaticWalk`, a
   `bassApproach` pool, `LineFills.WalkUps`): it walks only where the bass's notes as placed lie a third or a fourth apart,
   so that a bass leaping a fifth the other way into the IV never walks, a third of the changes asked to walk and landing

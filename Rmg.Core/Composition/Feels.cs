@@ -36,6 +36,9 @@ internal static class Feels
         (-5, new ByConvention(0, 0.0005, 1))
     ];
 
+    /// <summary>Triplets, three notes to a beat where straight time plays two or four (<see cref="RhythmPeriod.ToTuplet" />).</summary>
+    public const int Triplets = 1;
+
     /// <summary>The chance a section changes the song's feel, for every track.</summary>
     public static ByConvention SectionChange { get; } = new(0, 0.12, 1);
 

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 
 namespace Rmg.Core.Composition;
@@ -136,6 +137,44 @@ internal static class MelodyLayers
     ///     it names it, a rapper's or a synth lead's lines the less (<see cref="GenreChoices.Sung" />).
     /// </summary>
     public static ByConvention SungEighths { get; } = new(1, 0.5, 0);
+
+    /// <summary>
+    ///     The chance a section's melody sings one bar of its pattern in triplets, three notes to a beat over the band's
+    ///     straight beat, as a trap rapper's flow rides the hi-hats: the songs' never, a genre's where it names it
+    ///     (<see cref="GenreChoices.Sung" />, <see cref="TripletBarOdds" />).
+    /// </summary>
+    public static ByConvention Triplets { get; } = new(0, 0, 0);
+
+    /// <summary>How much likelier a triplet bar is a phrase's second or fourth, where a line answers its first, than another bar.</summary>
+    public const double TripletBarOdds = 4;
+
+    /// <summary>How much fuller a bar in triplets is than the melody's others, a flow running on where a tune would leave room.</summary>
+    public const double TripletFullness = 0.3;
+
+    /// <summary>The rhythm's states a bar in triplets plays its own of, in place of the melody's (<see cref="TripletRhythm" />).</summary>
+    public static ImmutableArray<IStateKind> TripletKinds { get; } =
+        [CompositionStateKinds.Rhythm.Feel, CompositionStateKinds.Rhythm.Period.Power, CompositionStateKinds.Rhythm.MaxRank, CompositionStateKinds.ShortestNote];
+
+    /// <summary>
+    ///     A bar in triplets' rhythm: a cycle of a beat and a third (<see cref="TripletCycle" />) in triplets, down to its
+    ///     thirds, three notes to a beat, an 8th's triplets whatever the melody's own finest note, and fuller than its others
+    ///     (<see cref="TripletFullness" />).
+    /// </summary>
+    public static StateMap TripletRhythm { get; } = Feels.At(StateDepths.BarPattern, Feels.Triplets).MergeWith(StateMap.FromStates([
+        CompositionStateKinds.Rhythm.Period.Power.CreateState(-2),
+        CompositionStateKinds.Rhythm.MaxRank.CreateState(ResolvedRhythm.MaxRankLimit),
+        CompositionStateKinds.Rhythm.Fullness.CreateState(TripletFullness)
+    ]));
+
+    /// <summary>The cycle a bar's triplets play in, in beats: a beat and a third, three of them a bar of four.</summary>
+    public const double TripletCycle = 4.0 / 3;
+
+    /// <summary>
+    ///     Whether a section's bar sings triplets: a bar of whole beats, every group of it beats split in two, not a compound
+    ///     bar's, whose beat is three already, nor an odd one's, and as long as whole cycles of them, as 4/4 is three.
+    /// </summary>
+    public static bool HoldsTriplets(Meter meter) =>
+        meter.Pairs(1) && meter.BarDuration / TripletCycle is var cycles && Math.Abs(cycles - Math.Round(cycles)) < 1e-9;
 
     /// <summary>The shortest note a sung section's melody plays, in beats: an 8th.</summary>
     public const double SungShortest = 0.5;

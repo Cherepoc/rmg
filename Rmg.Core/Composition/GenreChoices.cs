@@ -492,10 +492,12 @@ public static class GenreChoices
 
     /// <summary>
     ///     The chance a section's melody is sung in lines, resting at half its phrase as at its end; the songs' every
-    ///     section's at the plain end and none at the wild (<see cref="MelodyLayers.HalfRests" />).
+    ///     section's at the plain end and none at the wild (<see cref="MelodyLayers.HalfRests" />); and a bar of it in
+    ///     triplets, a rapper's flow, the songs' never (<see cref="MelodyLayers.Triplets" />).
     /// </summary>
     public static GenreChoice Sung { get; } = Chances("sung", "Sung lines",
-        [("halves", "Resting at half a phrase", MelodyLayers.HalfRests), ("eighths", "In 8ths, no note shorter", MelodyLayers.SungEighths)]);
+        [("halves", "Resting at half a phrase", MelodyLayers.HalfRests), ("eighths", "In 8ths, no note shorter", MelodyLayers.SungEighths),
+            ("triplets", "A bar in triplets", MelodyLayers.Triplets)]);
 
     /// <summary>How long a section's chords last (<see cref="Composition.HarmonicRhythm.Spans" />): half a bar, a bar or two bars, the faster the more energy.</summary>
     public static GenreChoice HarmonicRhythm { get; } = Pool("harmonicRhythm", "Chords' pace",

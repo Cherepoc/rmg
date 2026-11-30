@@ -74,7 +74,7 @@ public static class GenreChoiceDescriptions
         ["fillFeet"] = "What a fill keeps on the kick under its run: nothing, the kick given up to the fill, a double kick in 16ths, as a metal drummer's feet keep the drive through a fill, or the groove's own kick.",
         ["levels"] = "How loud each part plays against the others: above the middle louder, below quieter, as a beat's drums lead it or a dub's bass does.",
         ["rests"] = "How often each part sits out a section: above the middle the oftener, as a dub's drums and bass drop out.",
-        ["sung"] = "How often a section's melody is sung in lines, resting halfway through its phrase as well as at its end, and in 8ths, no note of it shorter, as a voice phrases; below the middle its phrases run on and run in 16ths, as a played tune's or a rapper's do.",
+        ["sung"] = "How often a section's melody is sung in lines, resting halfway through its phrase as well as at its end, and in 8ths, no note of it shorter, as a voice phrases; below the middle its phrases run on and run in 16ths, as a played tune's or a rapper's do; and how often a bar of a section's melody is in triplets, three notes to a beat over the straight beat, as a trap rapper's flow.",
         ["voice"] = "How often a verse leaves its melody out, the room a rapper's voice takes over the beat.",
         ["grooveHold"] = "How steady the groove stays from section to section: above the middle the backbeat holds to 2 and 4 and the patterns barely move.",
         ["pins"] = "How often each part keeps one figure every bar, unchanging, as a four-on-the-floor kick or a reggae skank does.",

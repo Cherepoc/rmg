@@ -236,6 +236,9 @@ internal sealed class PatternGenerator
         var feelPool = part is { } own && _genre.Names(GenreChoices.PartFeels[own]) ? GenreChoices.PartFeels[own] : GenreChoices.Feel;
         if (!pinned && Feels.DrawChange(new GenerationContext(Seeds.Derive(seed, FeelStream)), Feels.Of(stateMap), Feels.BarChange, feelUnconventionality, _genre, feelPool) is { } barFeel)
             stateMap = stateMap.MergeWith(Feels.At(StateDepths.BarPattern, barFeel));
+        // a melody's bar sung in triplets, a rapper's flow, its notes three to a beat in place of the cycle and the feel it came to
+        if (_trackDefinitions[trackNumber].Role == TrackRole.Melody && stateMap.GetStateValue(CompositionStateKinds.LineTripletBar) == barIndex % _meter.PatternBarCount + 1)
+            stateMap = stateMap.Except(MelodyLayers.TripletKinds).MergeWith(MelodyLayers.TripletRhythm);
         // a pinned part, a drum or a pitched one, plays its rhythm as its song gives it, every layer's moves of it let go of
         if (pinned)
             stateMap = stateMap.Except(DrumRoles.PinnedKinds).MergeWith(_trackDefinitions[trackNumber].StateMap.Subset(DrumRoles.PinnedKinds));

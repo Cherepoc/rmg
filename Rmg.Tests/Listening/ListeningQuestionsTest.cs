@@ -142,8 +142,25 @@ public sealed class ListeningQuestionsTest
             "Whether the orchestral genres pluck their quieter sections (louderForms.pizzicato, Orchestral, Cinematic piano and Chamber 20-40-50, the songs' own none: SectionFormKind.Plucked, the chords' string ensembles on the pizzicato strings breaking the chords in 8ths or slower and let ring, a cello bass on them and a contrabass on the acoustic bass, the pad bowed on; some 27% of Orchestral's quieter sections), here every quieter section with strings to pluck against none; heard worse, the genres' chances lowered or taken out.", "orchestral", [],
             new() { ["louderForms"] = new() { ["pizzicato"] = 0 } },
             x => Pizzicati(x) is { Length: > 0 } at ? at[0] : null, Places: Pizzicati, Part: "Chords",
-            WithPatch: new() { ["louderForms"] = new() { ["pizzicato"] = 100 } })
+            WithPatch: new() { ["louderForms"] = new() { ["pizzicato"] = 100 } }),
+        new("trap-triplet-flow", "A Trap melody's bar sung in triplets, three notes to a beat running against the straight hi-hats, a phrase's second or fourth bar most often, against the same bar in the melody's straight rhythm: the rapper's flow that rides the beat, or a bar that stumbles?",
+            "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it; 35% of Trap's sections and 24% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.", "trap", [],
+            new() { ["sung"] = new() { ["triplets"] = 0 } },
+            x => TripletBars(x) is { Length: > 0 } at ? at[0] : null, Places: TripletBars, Part: "Melody",
+            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } })
     ];
+
+    /// <summary>Where a song's melody sings a bar in triplets, the bar's start at every pass of its section's pattern, in beats (<see cref="MelodyLayers.Triplets" />).</summary>
+    private static double[] TripletBars(CorpusSong song)
+    {
+        var bars = song.Trace.Where(x => x.Point == TracePoints.TripletFlow && x.Value is not null).ToDictionary(x => x.Section, x => (int)x.Value!);
+        return
+        [
+            ..song.PlayedSpans.Where(x => bars.ContainsKey(x.SectionId))
+                .SelectMany(x => Enumerable.Range(0, (int)Math.Ceiling(x.Duration / x.Meter.PatternDuration - 1e-9)).Select(i => x.Start + i * x.Meter.PatternDuration + bars[x.SectionId] * x.Meter.BarDuration).Where(x.IsWithin))
+                .Order()
+        ];
+    }
 
     /// <summary>Where a song's strings are plucked, each plucked section's appearance's start, in beats (<see cref="SectionFormKind.Plucked" />).</summary>
     private static double[] Pizzicati(CorpusSong song) =>

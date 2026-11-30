@@ -1,0 +1,75 @@
+using Rmg.Core;
+using Rmg.Core.Composition;
+using Rmg.Core.Songs;
+
+namespace Rmg.Tests.MelodyRhythms;
+
+/// <summary>
+///     The triplet flow (<see cref="MelodyLayers.Triplets" />): a section's melody singing one bar of its pattern in
+///     triplets, three notes to a beat, a rapper's flow; the rule that its notes keep to the bar's triplets, none across its
+///     bar, and that a copy of the melody plays them as the melody does.
+/// </summary>
+public sealed class TripletFlowTest
+{
+    private const int SongCount = 64;
+
+    /// <summary>
+    ///     In every pass of a section whose melody sings a bar in triplets, the hook intro's among them, the melody's own
+    ///     notes starting in the bar, not an ornament's, a solo's nor a walk's into the next section, which takes the bar's
+    ///     last beats after the line is made (<see cref="LineFills" />), start on a third of a beat counted from the bar's
+    ///     own start, so that no triplet runs across the bar into the next; and a part doubling the melody there, not an
+    ///     echo, plays its notes where the melody does. In middling songs and the plainest, every section in triplets (measured
+    ///     over 64 and 16: 1574 bars, two thirds of their notes off the straight 8ths, 896 doubled).
+    /// </summary>
+    [Test]
+    public async Task EveryTripletBar_KeepsToItsTriplets_AndItsCopiesWithIt()
+    {
+        var always = TestCorpus.Always(GenreChoices.Sung, "triplets");
+        var (bars, notes, offStraight, doubled) = (0, 0, 0, 0);
+        foreach (var (slice, overrides) in new[] { ("middling", new SongOverrides(Genre: always)), ("plainest", new SongOverrides(Base: 0, Genre: always)) })
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, slice == "plainest" ? SongCount / 4 : SongCount), seed => TestCorpus.Get(seed, overrides)))
+        {
+            var tripletBars = song.Trace.Where(x => x.Point == TracePoints.TripletFlow && x.Value is not null).ToDictionary(x => x.Section, x => (int)x.Value!);
+            if (song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody)) is not { } melodyTrack)
+                continue;
+            var melody = melodyTrack.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                                                && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).ToArray();
+            // the parts doubling the melody note for note, not those echoing it later, by section
+            var echoes = song.Trace.Where(x => x.Point == TracePoints.LineEcho).Select(x => (x.Track, x.Section)).ToHashSet();
+            var copies = song.Song.Notes!.Where(x => x.Key != song.Track(TrackRole.Melody))
+                .SelectMany(x => x.Value.Where(n => n.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(n => (Track: x.Key, Note: n))).ToArray();
+            foreach (var span in song.PlayedSpans.Where(x => tripletBars.ContainsKey(x.SectionId)))
+            for (var pattern = span.Start; pattern < span.End - 1e-9; pattern += span.Meter.PatternDuration)
+            {
+                var start = pattern + tripletBars[span.SectionId] * span.Meter.BarDuration;
+                var end = Math.Min(start + span.Meter.BarDuration, span.End);
+                if (start >= span.End - 1e-9)
+                    continue;
+                var because = $"{slice} seed {song.Seed}, section {span.SectionId}, bar at {start}";
+                var played = melody.Where(x => x.Position >= start - 1e-6 && x.Position < end - 1e-6).ToArray();
+                bars++;
+                if (bars == 1)
+                    Console.WriteLine($"{because}: {string.Join(" ", played.Select(x => $"{x.Position - start:F2}"))}");
+                foreach (var note in played)
+                {
+                    notes++;
+                    var thirds = (note.Position - start) * 3;
+                    await Assert.That(Math.Abs(thirds - Math.Round(thirds))).IsLessThan(1e-4).Because($"{because}: a note at {note.Position}");
+                    if (Math.Abs((note.Position - start) * 2 - Math.Round((note.Position - start) * 2)) > 1e-4)
+                        offStraight++;
+                }
+                // the melody's every note there, an ornamented one's too, which its copy plays plain
+                var onsets = melodyTrack.Where(x => x.Position >= start - 1e-6 && x.Position < end - 1e-6).Select(x => Math.Round(x.Position, 4)).ToHashSet();
+                foreach (var (track, copy) in copies.Where(x => x.Note.Position >= start - 1e-6 && x.Note.Position < end - 1e-6 && !echoes.Contains((x.Track, span.SectionId))))
+                {
+                    doubled++;
+                    await Assert.That(onsets).Contains(Math.Round(copy.Position, 4)).Because($"{because}: track {track}'s copy at {copy.Position}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{bars} triplet bars, {notes} notes, {offStraight} off the straight 8ths, {doubled} doubled");
+        await Assert.That(bars).IsGreaterThan(SongCount);
+        await Assert.That(offStraight).IsGreaterThan(notes / 4);
+    }
+}

@@ -54,6 +54,10 @@ internal static class CompositionStateKinds
     // 1 where a hooked line's repeats over another chord sing its first bar's notes moved along the scale (LinePattern.Hook)
     public static StateKind<int> LineHookMoves { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineHookMoves", StateScope.Render);
 
+    // the bar of its pattern, from 1, a melody sings in triplets, a rapper's flow, its notes three to a beat; 0 for none
+    // (MelodyLayers.Triplets)
+    public static StateKind<int> LineTripletBar { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineTripletBar");
+
     // how far a section moves a line's range up or down its instrument's, with where it aims, in semitones, such as a
     // chorus's melody over its verse's (MelodyLayers.EnergyRegister)
     public static StateKind<double> LineLift { get; } = StateKinds.CreateAdditive<double>(Prefix + "LineLift", StateScope.Render);

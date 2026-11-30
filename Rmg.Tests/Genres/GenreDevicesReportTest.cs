@@ -446,6 +446,7 @@ public sealed class GenreDevicesReportTest
                   / (double)(song.Song.Map!.Sections.Length - 1)
                 : double.NaN,
             ["sections sung in 8ths"] = Sections(TracePoints.SungEighths, x => (bool)x!),
+            ["sections with a bar in triplets"] = Sections(TracePoints.TripletFlow, x => x is not null),
             ["sections whose bass walks a boogie"] = Sections(TracePoints.Boogie, x => (bool)x!),
             ["sections whose riff is a hook"] = Sections(TracePoints.RiffHook, x => (bool)x!),
             ["riff restarts turned round into"] = restarts > 0 ? song.Trace.Count(x => x.Point == TracePoints.LineFill && x.Track == song.Track(TrackRole.Riff)) / (double)restarts : double.NaN,
@@ -562,7 +563,7 @@ public sealed class GenreDevicesReportTest
         ["pitched soloists repeating a run's figure"] = "soloPatterns", ["pitched soloists settling after held notes"] = "soloPatterns",
         ["sections with a figure"] = "figure", ["sections struck in ensemble hits"] = "ensembleHits", ["phrase lines kicked out"] = "kickOut", ["drops whose last build bar has no kick"] = "kickOut",
         ["bars with a hat roll"] = "hatRolls", ["sections the twin leads"] = "doubling", ["sections the counter-melody imitates"] = "doubling", ["sections the counter-melody echoes"] = "doubling", ["sections singing the melody in unison"] = "doubling",
-        ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
+        ["changes of section run into"] = "lineRun", ["sections sung in 8ths"] = "sung", ["sections with a bar in triplets"] = "sung", ["sections whose bass walks a boogie"] = "alternatingBass",
         ["songs building their last chorus"] = "lastRepeat", ["songs pinning a part to its figure"] = "pins",
         ["appearances a part tremolo-picks"] = "articulation", ["tremolos faster than 16ths"] = "tremoloSpeed", ["appearances a part picks faster into"] = "articulation",
         ["songs ending on a cadenza"] = "ending", ["intros of entries over bars of their own"] = "introWindow", ["appearances whose bass walks"] = "figure",
