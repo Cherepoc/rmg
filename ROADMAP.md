@@ -998,10 +998,6 @@ The review's report (`rmg-reviews/2026-11-27/report.md`), no high finding; its f
 worked (29 November 2026): the tests failing at its two offsets, the ensemble hits, the rootless chord over a pedal and
 a solo's tune across a key change.
 
-- **A fill into a bar of ensemble hits** (#99): the hits are the ground's notes after the fills, so a fill on the feet
-  or a stop decides where the band strikes. Reading them outside the fill's span struck a third to a half fewer bars in
-  the kit genres (Funk 6.7% of sections to 4.5%, Ska 4.4% to 2.7%), the fill covering the bar; the fix is Fills keeping
-  the groove's feet under a fill into a drawn bar of hits, as it weighs a stop-time phrase's end.
 - **The cliché's chords as struck** (left by #66, built 30 November 2026 as `Realizer.Struck`, the notes a chords or bass
   track strikes, again at a change, from its state, which the realizer, the bass under a rootless chord, the band's
   chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
@@ -1059,11 +1055,6 @@ a solo's tune across a key change.
   ballad and Soul lower), songs' own 0; then `bassLanding.fifth` to 0 at those presets' plain ends. Measured: the share
   of Chamber's closing cadences with one; rule: every six-four resolves to V over the same bass; question
   `chamber-six-four`.
-- **A chord named in a pushing section** (#88): the song's descriptions read a chord from the notes struck in its span,
-  so a section that pushes its changes names a chord from the next one's anticipation. Inferring the pushed changes
-  from the notes guessed (a syncopated comp read as pushed) and was undone; Pushes recording the changes it pushes, as
-  a typed trace or state the descriptions read, is the fix, `SongDescriptionsTest` then checking pushing sections too.
-
 ### Genre conventions (the listening review of 19 October 2026)
 
 The review of 16 October's unasked questions and every earlier verdict judged against the genres' conventions (19

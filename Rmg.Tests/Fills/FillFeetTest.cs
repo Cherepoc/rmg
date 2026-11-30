@@ -9,7 +9,8 @@ public sealed class FillFeetTest
 {
     /// <summary>
     ///     A fill keeping a double kick under its run strikes the kick on every 16th from its start to its line, and one
-    ///     keeping the groove's kick strikes it there as the groove does; the songs' own fills keep no feet.
+    ///     keeping the groove's kick strikes it there as the groove does; the songs' own fills keep no feet but the groove's
+    ///     into a bar of ensemble hits.
     /// </summary>
     [Test]
     public async Task AFillsFeet_KeepTheKickUnderItsRun()
@@ -60,7 +61,12 @@ public sealed class FillFeetTest
         Console.WriteLine($"{doubles} fills over a double kick, {grooves} over the groove's kick, in 64 Thrash songs");
         await Assert.That(doubles).IsGreaterThan(10);
         await Assert.That(grooves).IsGreaterThan(0);
+        // but the groove's kick under a fill into a bar of ensemble hits, which the band strikes on the kick's notes
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed)))
-            await Assert.That(song.Trace.Any(x => x.Point == TracePoints.FillFeet)).IsFalse().Because($"seed {song.Seed}");
+        {
+            var hitBars = SongDecisions.Draw(song.SongSeed, SongOverrides.None, false, CancellationToken.None).EnsembleHits;
+            foreach (var (from, line, feet) in song.Trace.Where(x => x.Point == TracePoints.FillFeet).Select(x => ((double, double, FillFeet))x.Value!))
+                await Assert.That(feet == FillFeet.Groove && hitBars.Any(x => from < x.End - 1e-6 && line > x.Start + 1e-6)).IsTrue().Because($"seed {song.Seed}, the fill's feet at {from}");
+        }
     }
 }

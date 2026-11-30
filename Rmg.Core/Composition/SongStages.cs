@@ -411,7 +411,8 @@ internal static class SongStages
         // the runs handed on to the lines' walks and the drums' touches, none where the drums mark the form, which plays none
         // a drum heard only where the groove is taken out, in stop time or a drum solo, which clears it, landed elsewhere
         var drumSolos = song.Solos.Where(x => x.Value.IsDrumSolo || x.Value.TradesWithDrums).Select(x => song.Form.Map.Sections[x.Key]).Select(x => (x.Start, x.End, x.Meter.BarDuration));
-        var timeline = fills.Generate(draft.Timeline, lines, song.Form.Map, [..stops, ..hits, ..drumSolos]);
+        // and a fill into a bar of ensemble hits keeping the ground the band strikes them on
+        var timeline = fills.Generate(draft.Timeline, lines, song.Form.Map, [..stops, ..hits, ..drumSolos], hits);
         StateTrace.RecordSong(TracePoints.KickOuts, string.Join(", ", fills.KickOuts.Select(x => $"{x.From}-{x.To}")), fills.KickOuts.ToImmutableArray());
         return draft with
         {

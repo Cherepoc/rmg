@@ -65,6 +65,53 @@ public sealed class EnsembleHitsTest
         await Assert.That(bars).IsGreaterThan(3);
     }
 
+    /// <summary>
+    ///     A fill into a bar of ensemble hits keeps the ground as its groove plays it, a kit's kick or a percussion band's
+    ///     conga, the run, a stop and the feet leaving it, so that the band strikes the groove's notes there and not the
+    ///     fill's, nor an early landing on it: the ground's onsets in every bar of hits the song draws the same after the fills
+    ///     as before them, but on the bar's first beat, where a line before it may land.
+    /// </summary>
+    [Test]
+    [Arguments("funk")]
+    [Arguments("metal")]
+    [Arguments("latin")]
+    public async Task AFillIntoABarOfHits_KeepsTheGround(string genre)
+    {
+        var bars = 0;
+        var overrides = new SongOverrides(Genre: GenrePresets.With(genre, GenreChoices.Stops, ("songs", 1)));
+        foreach (var seed in Enumerable.Range(0, 64))
+        {
+            var songSeed = TestCorpus.SongSeed(seed);
+            var hitBars = SongDecisions.Draw(songSeed, overrides, false, CancellationToken.None).EnsembleHits;
+            if (hitBars.IsEmpty)
+                continue;
+            var (before, after) = (new Dictionary<int, double[]>(), new Dictionary<int, double[]>());
+            var previous = new Dictionary<int, double[]>();
+            var made = SongGenerator.GenerateSong(songSeed, overrides, ImmutableHashSet<string>.Empty, (stage, draft) =>
+            {
+                Dictionary<int, double[]> Onsets() => draft.Timeline.TrackTimelineMap.ToDictionary(x => x.Key, x => x.Value.EventTimeline.Select(n => Math.Round(n.Position, 6)).ToArray());
+                if (stage == "Fills")
+                    (before, after) = (previous, Onsets());
+                else if (draft.Notes is null)
+                    previous = Onsets();
+            }, CancellationToken.None);
+            var grounds = made.TrackDefinitions.Where(x => x.Value is PercussionInstrumentTrack drum && DrumRoles.Of(drum.StateMap) == DrumRole.Ground).Select(x => x.Key).ToArray();
+            foreach (var (start, end, _) in hitBars)
+            {
+                bars++;
+                foreach (var track in grounds)
+                {
+                    double[] In(Dictionary<int, double[]> onsets) => [..onsets.GetValueOrDefault(track, []).Where(x => x > start + 1e-6 && x < end - 1e-9)];
+                    await Assert.That(In(after)).IsEquivalentTo(In(before), CollectionOrdering.Matching).Because($"seed {seed}, the ground {track} in the bar of hits at {start}: {string.Join(",", In(before))} before the fills, {string.Join(",", In(after))} after");
+                }
+            }
+        }
+
+        Console.WriteLine($"{genre}: {bars} bars of hits drawn");
+        // seen 54 and 44 in Funk, 58 and 61 in Latin, 57 and 34 in Metal, at offsets 0 and a million
+        await Assert.That(bars).IsGreaterThan(3);
+    }
+
     /// <summary>The plainest of the songs strike no bar of hits, the songs' chance of them none at the plain end.</summary>
     [Test]
     public async Task ThePlainestSongs_StrikeNoBar()

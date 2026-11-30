@@ -40,6 +40,12 @@ internal sealed class FillGenerator
     private readonly RhythmicUnconventionality _songRhythm;
     private readonly ImmutableArray<int> _drumTracks;
 
+    // the ground's drums, a kit's kick or a percussion band's conga, whose notes a bar of ensemble hits strikes
+    private readonly ImmutableHashSet<int> _grounds;
+
+    // the bars of ensemble hits, whose ground a fill into them keeps as its groove plays it (Generate)
+    private IReadOnlyList<(double Start, double End, double BarDuration)> _hitBars = [];
+
     // every sound of the song's drums a run or a landing may play
     private readonly FillSounds _sounds;
 
@@ -81,6 +87,7 @@ internal sealed class FillGenerator
         (_line, _landing, _kickOut) = (context, context, context);
         _songRhythm = songRhythm;
         _drumTracks = [..tracks.SongDrums.Select(DrumGroups.GetTrackNumber)];
+        _grounds = [..tracks.DrumsOf(DrumRole.Ground)];
         _sounds = new FillSounds(tracks.SongDrums, DrumSounds.OddsOf(genre, GenreChoices.DrumSounds));
         _songDrums = new FillGrooves(
             ResolvedRhythm.DefaultState,
@@ -95,13 +102,19 @@ internal sealed class FillGenerator
     /// <param name="lines">Every line the drums mark, in the song's order.</param>
     /// <param name="map">Where the song's parts are.</param>
     /// <param name="stops">Where the song takes the drums' groove out, its stop time and its drum solos, so that a drum heard only there is not.</param>
+    /// <param name="hitBars">
+    ///     The bars of ensemble hits, which the band strikes on the ground's notes, so that a fill into one keeps the ground
+    ///     as its groove plays it, the band's hits the groove's and not the fill's (<see cref="StopTime.HitBars" />).
+    /// </param>
     public TrackEventStateTimelineMap<StateMap> Generate(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyList<FillLine> lines,
         SongMap map,
-        IReadOnlyList<(double Start, double End, double BarDuration)> stops
+        IReadOnlyList<(double Start, double End, double BarDuration)> stops,
+        IReadOnlyList<(double Start, double End, double BarDuration)> hitBars
     )
     {
+        _hitBars = hitBars;
         // a fast section's runs play coarser notes, which finer ones would blur, at the tempo the section the fill ends
         // starts at, before any slowing into the ending
         var tempo = song.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
@@ -246,6 +259,9 @@ internal sealed class FillGenerator
         // or counts in and lands on the line together
         var isEarly = _landing.TestProbability(GetChance(drummer, FillRarity.EarlyLanding, fills)) && line.HasFill && span > 0 && !line.IsLandingForced;
         var landingPosition = isEarly ? line.Position - rhythm.Push : line.Position;
+        // but on the ground where it lands early in a bar of ensemble hits, which the fill into it keeps as its groove plays it
+        var inHits = _hitBars.Any(x => landingPosition > x.Start + 1e-6 && landingPosition < x.End - 1e-6);
+        landing = inHits ? [..landing.Where(x => !_grounds.Contains(x.Track))] : landing;
         Land(song, edits, landingPosition, line.Next.SectionId, landing);
         _lines.Add((line.Position, line.Next.SectionId, line.Next.IsPercussionOnly));
         if (!landing.IsEmpty)
@@ -452,7 +468,10 @@ internal sealed class FillGenerator
         var kick = DrumGroups.GetTrackNumber(DrumDefinitions.Kick);
         bool Strikes(int track) => song.TrackTimelineMap.TryGetValue(track, out var timeline)
                                    && timeline.EventTimeline.Any(x => x.IsWithin(from, line) && edits.Strikes(song, track, x.Position));
-        if (play.Treatment == GrooveTreatment.KickOut && (!Strikes(kick) || !_drumTracks.Any(x => x != kick && Strikes(x))))
+        // a fill into a bar of ensemble hits keeps the ground as its groove plays it, whose notes the band strikes there, the
+        // run and the feet leaving it, as a drummer fills over the kick the band hits with
+        var ground = _hitBars.Any(x => from < x.End - 1e-6 && line > x.Start + 1e-6) ? _grounds : [];
+        if (play.Treatment == GrooveTreatment.KickOut && (!Strikes(kick) || !_drumTracks.Any(x => x != kick && Strikes(x)) || ground.Contains(kick)))
             play = play with { Treatment = GrooveTreatment.Keep };
 
         var cleared = play.Treatment switch
@@ -463,9 +482,9 @@ internal sealed class FillGenerator
             _ => []
         };
         // the kick kept under a run or a stop where the section's fills keep their feet, its groove's or a double kick's
-        // 16ths, where the groove plays the kick
-        var feet = play.Treatment is GrooveTreatment.Played or GrooveTreatment.Stop && Strikes(kick) ? _feet(sectionId) : FillFeet.None;
-        foreach (var track in cleared.Where(x => x != kick || feet != FillFeet.Groove))
+        // 16ths, where the groove plays the kick, and the groove's where the fill keeps the ground
+        var feet = play.Treatment is GrooveTreatment.Played or GrooveTreatment.Stop && Strikes(kick) ? ground.Contains(kick) ? FillFeet.Groove : _feet(sectionId) : FillFeet.None;
+        foreach (var track in cleared.Where(x => !ground.Contains(x) && (x != kick || feet != FillFeet.Groove)))
             edits.Clear(track, from, line);
         if (feet != FillFeet.None)
             StateTrace.RecordSection(TracePoints.FillFeet, DrumsTrace, sectionId, $"{feet} {from}-{line}", (from, line, feet));
@@ -479,7 +498,7 @@ internal sealed class FillGenerator
         if (play.Treatment == GrooveTreatment.KickOut)
             KickOuts.Add((from, line));
 
-        PlayRun(edits, play, from, line, groove, rhythm, minNote, sectionId, meter);
+        PlayRun(edits, play, from, line, groove, rhythm, minNote, sectionId, meter, ground);
         // a fill where it plays a run or stops the groove, a break whose run rests among them, which the stages that play
         // around a fill keep out of; a kick-out alone, its groove playing on, is a kick-out's
         if (play.Treatment == GrooveTreatment.Stop || !_lastRun.IsEmpty)
@@ -503,7 +522,8 @@ internal sealed class FillGenerator
         FillRhythm rhythm,
         double minNote,
         int sectionId,
-        Meter meter
+        Meter meter,
+        ImmutableHashSet<int> kept
     )
     {
         var run = play.Run;
@@ -542,7 +562,8 @@ internal sealed class FillGenerator
                            + FillLayers.AccentWeight * BeatAccent.CreateVariationGenerator(1, VelocityLayers.SpreadOf(_genre))(_line);
             // its rank its own, which no stage after reads of a drum's hit but its accent
             var accent = BeatAccent.StateOf(FillLayers.AccentWeight, maxRank, rhythm.Period, rhythm.Phase).With(CompositionStateKinds.BeatRank, rank);
-            foreach (var sound in FillSounds.GetNoteSounds(run, places[k], x => drums[x].Has(position, line)))
+            // but on a drum the fill keeps as its groove plays it
+            foreach (var sound in FillSounds.GetNoteSounds(run, places[k], x => drums[x].Has(position, line)).Where(x => !kept.Contains(x.Track)))
             {
                 edits.Hit(sound.Track, position, loudness, accent, sound.Articulation, sectionId, HitKind.Fill);
                 _filled.Add((sound.Track, position));
