@@ -50,7 +50,7 @@ internal static partial class Articulations
     ///     notes are realized (<see cref="CompositionStateKinds.Articulation" />), and the song's stroke across a guitar's
     ///     strings (<see cref="CompositionStateKinds.Stroke" />): a piano's held chords rolled, a bass's, a
     ///     riff's or a rhythm part's 16th chains muted between the 8ths, the chords struck short, a line's steps slurred, but
-    ///     the bass's, broken chords let ring, and in a calm section always (SectionForm), and whole chords cycled at the
+    ///     the bass's, broken chords let ring, and in a calm or a plucked section always (SectionForm), and whole chords cycled at the
     ///     frame rate, each a genre's or the songs' own by the sound facet, every part from a sequence of its own, and a note
     ///     doubling another's line as its source plays it, a twin's as its riff's; and a riff's, a rhythm part's or a lead's notes tremolo-picked in an appearance
     ///     that picks them, a genre's, at a step of its speed, both leaning by the appearance's energy, each appearance and
@@ -63,6 +63,8 @@ internal static partial class Articulations
         var stroke = StrokeFrom + (StrokeTo - StrokeFrom) * song.Stream(SongStream.Strum).GenerateDouble();
         Play[] plays = [..song.Form.Map.Plays];
         bool Calm(SectionSpan span) => song.SectionOf(span.SectionId).Form.Kind == SectionFormKind.Calm;
+        // a section whose form breaks its chords slowly, a calm one's guitar or a plucked one's strings, which ring
+        bool Breaks(SectionSpan span) => song.SectionOf(span.SectionId).Form.Breaker is not null;
         bool Draws(SongStream stream, long key, ByConvention chance, string option) =>
             song.Stream(stream, key).TestProbability(chance.At(song.Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, option)));
         // the steps the song's tremolo picks at, a measured picker's 8th and 16th or a fast one's 16th, sextuplet and 32nd
@@ -150,7 +152,7 @@ internal static partial class Articulations
             if (tracks.ContainsKey(track))
                 foreach (var (index, step) in picking.Where(x => x.Value > 0))
                     StateTrace.RecordSection(TracePoints.Tremolo, track, song.Form.Map.Sections[index].SectionId, $"{step:F3}", (index, step));
-            // the chords' broken chords let ring in a calm section whatever the part draws, as the part's own, which a note's
+            // the chords' broken chords let ring in a calm or a plucked section whatever the part draws, as the part's own, which a note's
             // own choice is over
             var ringing = articulates | PartArticulation.LetsRing;
             // and a line it picks held through its rests, where the song carries its tremolo through them; but none in an
@@ -158,7 +160,7 @@ internal static partial class Articulations
             ArticulationChoice In(Play? play)
             {
                 var step = play is { Index: var index, IsEnding: var ending } && !(ending && FormLayers.HasFinalChord(song.Form.Map.Ending.Kind)) ? picking.GetValueOrDefault(index) : 0;
-                var own = rings || play is { Span: var played } && role.PlaysChords() && Calm(played) ? ringing : articulates;
+                var own = rings || play is { Span: var played } && role.PlaysChords() && Breaks(played) ? ringing : articulates;
                 return new ArticulationChoice(through && step > 0 ? own | PartArticulation.Holds : own, step, 0, 0);
             }
             // a section's own stretch's last bar where the part builds out of it, held through and picked from the step it

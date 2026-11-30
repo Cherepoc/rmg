@@ -137,7 +137,19 @@ public sealed class ListeningQuestionsTest
             "Whether the ballad and pop genres take the song's last louder return, its last chorus most often, up the octave (louderForms.melody, Power ballad 40-50-60, Pop and Soul and Symphonic metal 20-30-40, Country and Synthwave 15-25-35, Rock 10-20-30, the songs' own none: OctaveUp, the melody raised whole where it has room within a fifth over its part's range and its instrument's top, its unison copies with it), here every song's raised where it has room against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
             new() { ["louderForms"] = new() { ["melody"] = 0 } },
             x => OctavesUp(x) is { Length: > 0 } at ? at[0] : null, Places: OctavesUp, Part: "Melody",
-            WithPatch: new() { ["louderForms"] = new() { ["melody"] = 100 } })
+            WithPatch: new() { ["louderForms"] = new() { ["melody"] = 100 } }),
+        new("orchestral-pizzicato", "An Orchestral quieter section with its strings plucked, the string chords broken pizzicato and let ring and the contrabass plucked, against the same section bowed: an orchestra lightening its verse, or the strings gone thin?",
+            "Whether the orchestral genres pluck their quieter sections (louderForms.pizzicato, Orchestral, Cinematic piano and Chamber 20-40-50, the songs' own none: SectionFormKind.Plucked, the chords' string ensembles on the pizzicato strings breaking the chords in 8ths or slower and let ring, a cello bass on them and a contrabass on the acoustic bass, the pad bowed on; some 27% of Orchestral's quieter sections), here every quieter section with strings to pluck against none; heard worse, the genres' chances lowered or taken out.", "orchestral", [],
+            new() { ["louderForms"] = new() { ["pizzicato"] = 0 } },
+            x => Pizzicati(x) is { Length: > 0 } at ? at[0] : null, Places: Pizzicati, Part: "Chords",
+            WithPatch: new() { ["louderForms"] = new() { ["pizzicato"] = 100 } })
+    ];
+
+    /// <summary>Where a song's strings are plucked, each plucked section's appearance's start, in beats (<see cref="SectionFormKind.Plucked" />).</summary>
+    private static double[] Pizzicati(CorpusSong song) =>
+    [
+        ..song.Trace.Where(x => x.Point == TracePoints.SectionForm && (SectionFormKind)x.Value! == SectionFormKind.Plucked).Select(x => x.Section)
+            .SelectMany(id => song.Map.Sections.Where(x => x.SectionId == id)).Select(x => x.Start).Order()
     ];
 
     /// <summary>Where a song's melody goes up the octave, each raised appearance's start, in beats (<see cref="OctaveUp" />).</summary>

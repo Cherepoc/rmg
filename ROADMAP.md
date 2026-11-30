@@ -1042,10 +1042,12 @@ a solo's tune across a key change.
   A walk into a section, the melody's lead-in and the riff's turnaround still read their scale at the note before
   rather than where they walk, and may hold a note where a sus chord's missing third is taken out of their way, both of
   which a walk-up does not (`LineFills.Way.Exact`, 30 of 256 songs were it every walk's).
-- **A quieter appearance plucked** (#309): a `louderForms` option, `pizzicato`, the calm mirror of `strings`: in a
-  quieter section the held strings on the chords or pad and a cello or contrabass bass on pizzicato, the chords taking
-  a slow broken figure so the plucks ring. Songs' own 0; Orchestral, Cinematic piano, Chamber 20-40-50. Measured: the
-  share of quieter Orchestral sections plucked; question `orchestral-pizzicato`.
+- **Left by a quieter section plucked** (#309, built 30 November 2026 as `louderForms.pizzicato`,
+  `SectionFormKind.Plucked`, 27% of Orchestral's quieter sections, Chamber's 30%, Cinematic piano's 14%): the pad's
+  strings are left bowed, as a pad holds one chord a change with no figure to strike it again, so that Cinematic
+  piano, whose only strings are its pad's, plucks its cello or contrabass bass alone; a plucked bass strikes its notes as
+  the bass plays them, a held one once and left to die; and the other presets with strings (Symphonic metal, Power
+  ballad, Post-rock, Ambient) name none yet.
 - **Left by the cadential six-four** (#311, built 30 November 2026 as `Progressions.SixFour`, the bass holding the V's
   root as a pedal, `SectionPedals`): a bass figure's note struck from the bass's own note before it takes that note's
   landing, so that the bass's landings (`bassLanding`) are lost in a figure's bars, a chord's first note landing as the

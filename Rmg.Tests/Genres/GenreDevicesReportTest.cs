@@ -278,6 +278,7 @@ public sealed class GenreDevicesReportTest
             ["songs waltzing"] = song.Swing.Waltz > 0 ? 1 : 0,
             ["sections heavy, their clean guitars driven"] = Sections(TracePoints.SectionForm, x => (SectionFormKind)x! == SectionFormKind.Heavy),
             ["sections calm, their driven guitars acoustic"] = Sections(TracePoints.SectionForm, x => (SectionFormKind)x! == SectionFormKind.Calm),
+            ["sections plucked, their strings pizzicato"] = Sections(TracePoints.SectionForm, x => (SectionFormKind)x! == SectionFormKind.Plucked),
             ["calm sections' driven leads turned clean"] = calmLeads.Length > 0 ? calmLeads.Average(x => x.All(SectionForm.CalmPrograms.Contains) ? 1.0 : 0) : double.NaN,
             ["last choruses up the octave"] = Enumerable.Range(0, song.Map.Sections.Length).LastOrDefault(x => form.Roles.GetValueOrDefault(song.Map.Sections[x].SectionId) == SectionRole.Chorus, -1) is var lastChorus and >= 0
                 ? song.Trace.Any(x => x.Point == TracePoints.OctaveUp && ((int Index, bool Raised))x.Value! == (lastChorus, true)) ? 1 : 0
@@ -508,7 +509,7 @@ public sealed class GenreDevicesReportTest
         ["sections in a key of their own"] = "keyChanges", ["broken notes with an added ninth"] = "colour", ["broken notes with held tones"] = "colour",
         ["broken notes let ring"] = "articulation", ["chords parts' notes struck as stabs"] = "articulation", ["chords parts' notes cycled"] = "articulation",
         ["riff, rhythm and bass notes muting their 16ths"] = "articulation", ["parts' sections in an articulation variant"] = "articulationModes",
-        ["songs drawn to stop"] = "stops", ["calm sections' driven leads turned clean"] = "louderForms", ["last choruses up the octave"] = "louderForms", ["hooked sections moving their repeats"] = "hook",
+        ["songs drawn to stop"] = "stops", ["calm sections' driven leads turned clean"] = "louderForms", ["last choruses up the octave"] = "louderForms", ["sections plucked, their strings pizzicato"] = "louderForms", ["hooked sections moving their repeats"] = "hook",
         ["echoing parts' notes echoing clear"] = "echo", ["riff's mean lowest pitch"] = "register", ["rhythm part's mean lowest pitch"] = "register",
         ["bass's mean lowest pitch"] = "register", ["melody's range a section, semitones"] = "melodyRange", ["bass's changes led into by a step"] = "bass", ["bass's changes led into by a half step"] = "bass",
         ["bass's changes walked into"] = "bassApproach", ["bass's changes landing on the root"] = "bassLanding", ["choruses shorter than their verse"] = "roleLength",

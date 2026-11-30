@@ -983,8 +983,9 @@ internal sealed class SectionGenerator
         AddLine(CompositionStateKinds.LineAppoggiatura, LinePattern.Appoggiaturas, GenreChoices.Appoggiatura);
         // its phrases ending on a goal, the genres' as the songs'
         AddLine(CompositionStateKinds.LineGoal, LinePattern.Goals, null);
-        // a guitar a calm section turns, played on the form's program, and a heavy one's parts turned by its louder appearances
-        int? calm = form.Kind == SectionFormKind.Calm && form.Programs.TryGetValue(trackNumber, out var turned) ? turned : null;
+        // a guitar a calm section turns and the strings a plucked one plucks, played on the form's program, and a heavy one's
+        // parts turned by its louder appearances
+        int? calm = form.Kind is SectionFormKind.Calm or SectionFormKind.Plucked && form.Programs.TryGetValue(trackNumber, out var turned) ? turned : null;
         if (calm is { } calmProgram)
             sectionTrackLayer.Add(CompositionStateKinds.Program, InstrumentsOverTime.Stated(calmProgram));
         // the chords broken now and then, in the song's patterns of the part's, each part that plays them from a sequence of its
@@ -993,8 +994,8 @@ internal sealed class SectionGenerator
         {
             var stream = _tracks.Definitions[trackNumber].Role == TrackRole.Chords ? SectionStream.Arpeggio : SectionStream.RhythmArpeggio;
             var figure = Arpeggios.Draw(Stream(sectionId, stream), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
-            // a calm section's guitar breaking them, 8ths or slower, in a figure of the song's where the section's drew none,
-            // as its genre allows
+            // a calm section's guitar or a plucked one's strings breaking them, 8ths or slower, in a figure of the song's where the
+            // section's drew none, as its genre allows
             if (form.Breaker == trackNumber)
             {
                 if (figure.Pattern == ArpeggioPattern.None)

@@ -22,20 +22,31 @@ public enum SectionFormKind
     ///     tremolo for the climax: its clean guitars driven, its held strings bowed in tremolo, their broken chords struck, in
     ///     each appearance louder than the song, so that a section heard plain comes back heavy.
     /// </summary>
-    Heavy
+    Heavy,
+
+    /// <summary>
+    ///     A quieter section plucked, as an orchestra lightens a verse or a return: its string ensembles on the chords
+    ///     pizzicato, breaking the chords slowly and letting them ring, and a cello or a contrabass on the bass plucked; the
+    ///     pad's strings, which hold one chord a change with no figure to strike it again, bowed on under them.
+    /// </summary>
+    Plucked
 }
 
 /// <summary>
 ///     A section's form, decided with the section, before its parts play, so that they play as the form has them: calm in a
-///     quieter section of a song with a driven guitar, heavy in a louder appearance of one with a clean guitar, the guitars
-///     always together, and its melody an octave up where it is the song's last louder return (<see cref="RaisesMelody" />). By the sound
+///     quieter section of a song with a driven guitar, plucked in one of a song with strings, heavy in a louder appearance
+///     of one with a clean guitar, the guitars always together, and its melody an octave up where it is the song's last louder return (<see cref="RaisesMelody" />). By the sound
 ///     facet: never in the plainest songs; a genre's (<see cref="GenreChoices.LouderForms" />).
 /// </summary>
 /// <param name="Programs">
 ///     The parts the form turns and the program each plays, by their tracks: a calm section's driven guitars an acoustic or
-///     clean one, a heavy one's clean guitars a driven one and its held strings the tremolo strings.
+///     clean one, a heavy one's clean guitars a driven one and its held strings the tremolo strings, and a plucked one's
+///     strings the pizzicato strings and its contrabass the acoustic bass.
 /// </param>
-/// <param name="Breaker">The calm section's part that breaks its chords, the chords' or the rhythm part's that a guitar plays; none but in a calm section.</param>
+/// <param name="Breaker">
+///     The part that breaks a calm or a plucked section's chords, the chords' or the rhythm part's that a guitar plays, or
+///     the chords' strings plucked; none in another section.
+/// </param>
 /// <param name="Leaves">The parts the section leaves out wherever it plays: a calm section's guitars but the one breaking its chords.</param>
 /// <param name="Plays">The part a calm section keeps playing whatever its appearance draws, its guitar breaking the chords.</param>
 internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int, int> Programs, int? Breaker, ImmutableHashSet<TrackRole> Leaves, ImmutableHashSet<TrackRole> Plays)
@@ -76,6 +87,23 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// </summary>
     public static ByConvention CalmLeadChance { get; } = new(0, 0, 0);
 
+    /// <summary>The chance a quieter section's strings are plucked, a genre's that the songs never play.</summary>
+    public static ByConvention PizzicatoChance { get; } = new(0, 0, 0);
+
+    /// <summary>
+    ///     The parts a plucked section plucks, by their role, and the program each of their strings plays: the chords'
+    ///     ensembles the pizzicato strings, and the bass's cello those too and its contrabass the acoustic bass, a plucked
+    ///     double bass, which reaches its low notes.
+    /// </summary>
+    public static ImmutableDictionary<(TrackRole Role, int Program), int> Plucks { get; } = new Dictionary<(TrackRole Role, int Program), int>
+    {
+        [(TrackRole.Chords, 48)] = PizzicatoStrings, [(TrackRole.Chords, 49)] = PizzicatoStrings,
+        [(TrackRole.Bass, 42)] = PizzicatoStrings, [(TrackRole.Bass, 43)] = 32
+    }.ToImmutableDictionary();
+
+    /// <summary>The program strings are plucked on, General MIDI's pizzicato strings.</summary>
+    public const int PizzicatoStrings = 45;
+
     /// <summary>The lines a calm section may turn clean with the guitars: the melody and the counter-melody.</summary>
     private static readonly ImmutableArray<TrackRole> LeadParts = [TrackRole.Melody, TrackRole.CounterMelody];
 
@@ -91,7 +119,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     /// <summary>The chance a calm section's drums rest, the guitar alone with the bass and the lines, rather than playing on in half time.</summary>
     public const double CalmDrumsRest = 0.5;
 
-    /// <summary>The shortest note a calm section's chords are broken in, in beats: an 8th, slow enough to ring.</summary>
+    /// <summary>The shortest note a calm or a plucked section's chords are broken in, in beats: an 8th, slow enough to ring.</summary>
     public const double CalmShortest = 0.5;
 
     /// <summary>The accompanying parts a guitar plays: the chords, the rhythm part, the riff and its twin; the melody and counter-melody on a guitar keep their own sound but where a calm section turns its leads.</summary>
@@ -101,7 +129,8 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
     ///     A section's form, from a sequence of its own, every draw made whatever the section is: calm where its energy is
     ///     under the song's, unless it breaks down, its own where its parts have no such form, and else, a breakdown too,
     ///     heavy where it draws its guitars or its strings so, which its appearances louder than the song play, and its
-    ///     melody raised where it draws that, its draw the last.
+    ///     melody raised where it draws that; a quieter section neither calm nor a breakdown plucked where it draws it and
+    ///     plays strings to pluck, its draw the last.
     /// </summary>
     /// <param name="energy">The section's energy against the song's, below 0 the quieter.</param>
     /// <param name="parts">The pitched parts the song plays, by their tracks, with their roles and programs.</param>
@@ -114,6 +143,7 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         var bows = context.TestProbability(BowedChance.At(sound, genre.Chance(GenreChoices.LouderForms, "strings")));
         var leads = context.TestProbability(CalmLeadChance.At(sound, genre.Chance(GenreChoices.LouderForms, "leads")));
         var raises = context.TestProbability(MelodyChance.At(sound, genre.Chance(GenreChoices.LouderForms, "melody")));
+        var plucks = context.TestProbability(PizzicatoChance.At(sound, genre.Chance(GenreChoices.LouderForms, "pizzicato")));
         var guitars = parts.Where(x => GuitarParts.Contains(x.Value.Role)).ToArray();
         var driven = guitars.Where(x => InstrumentTraits.Has(x.Value.Program, InstrumentTrait.Driven)).ToArray();
         var clean = guitars.Where(x => Clean.Contains(x.Value.Program)).ToArray();
@@ -127,6 +157,11 @@ internal sealed record SectionForm(SectionFormKind Kind, ImmutableDictionary<int
         if (!breakdown && energy < -1e-9 && calms && driven.Length > 0 && breaker is { } broken)
             return new SectionForm(SectionFormKind.Calm, driven.Concat(drivenLeads).ToImmutableDictionary(x => x.Key, _ => CalmPrograms[(int)(programDraw * CalmPrograms.Length)]), broken,
                 [..strung.Where(x => x.Key != broken).Select(x => x.Value.Role), ..drumsRest ? [TrackRole.Drum] : Array.Empty<TrackRole>()], [parts[broken].Role]);
+
+        // the strings plucked in a quieter section, the chords' breaking them
+        var plucked = parts.Where(x => Plucks.ContainsKey(x.Value)).ToImmutableDictionary(x => x.Key, x => Plucks[x.Value]);
+        if (!breakdown && energy < -1e-9 && plucks && !plucked.IsEmpty)
+            return new SectionForm(SectionFormKind.Plucked, plucked, plucked.Keys.Where(x => parts[x].Role == TrackRole.Chords).Select(x => (int?)x).FirstOrDefault(), [], []);
 
         // the clean guitars driven and the held strings bowed, together where the section draws both
         var heavy = (heavies ? clean.ToDictionary(x => x.Key, _ => HeavyPrograms[(int)(programDraw * HeavyPrograms.Length)]) : [])
