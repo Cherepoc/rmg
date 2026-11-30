@@ -19,7 +19,9 @@ internal static class GatedChords
     /// <summary>
     ///     A part's notes as held chords: for every chord of the song, from the first beat of the bar the part plays at or
     ///     after, every note it plays over the chord as one, the notes it sounds longest there struck as they are on the
-    ///     first's beat, at the rank their own rhythm gives the place, held until the next chord, the section's end or the
+    ///     first's beat, at the rank their own rhythm gives the place, but those voiced rootless only where the bass sounds
+    ///     from that beat, so that a chord held from before the bass enters keeps its root, and a chord voiced rootless
+    ///     alone there played as it is, held until the next chord, the section's end or the
     ///     band's next stop, whichever comes first; a note pushed ahead of a chord,
     ///     as it reaches the chord's beat, the chord's, and a chord the same as the one before it part of it. Stop time's
     ///     notes as they are, its hits, an arpeggio's, a broken chord being a rhythm of its own, which the gate chops as it
@@ -33,13 +35,17 @@ internal static class GatedChords
     ///     none in a drums' turn, and which a held chord ends by rather than being held, or pushed on its beat, into.
     /// </param>
     /// <param name="decays">Whether a note's instrument dies away as it rings (<see cref="InstrumentTrait.Decays" />).</param>
+    /// <param name="role">The gated part's role, whose chord may leave its root to the bass (<see cref="Realizer.LeavesRoot" />).</param>
+    /// <param name="bassSounds">Whether a bass sounds at a position, which a rootless chord leaves its root to (<see cref="CompositionStateKinds.BassSounds" />).</param>
     public static EventTimeline<RealizedNote> Hold(
         EventTimeline<RealizedNote> timeline,
         SongMap map,
         IReadOnlyList<double> changes,
         IReadOnlyList<double> cuts,
         IReadOnlyList<(double Start, double End)> stopTime,
-        Func<RealizedNote, bool> decays
+        Func<RealizedNote, bool> decays,
+        TrackRole role,
+        Func<double, bool> bassSounds
     )
     {
         bool InStopTime(double position) => stopTime.Any(x => Span.Within(position, x.Start, x.End));
@@ -69,14 +75,25 @@ internal static class GatedChords
             // over a chord, the notes before a stop apart from those after it
             foreach (var group in timeline
                          .Where(x => section.IsWithin(x.Position) && !InStopTime(x.Position) && !HoldsNoChord(x.Value))
-                         .Select(x => (Beat: Beat(x.Position), x.Value, Stop: NextStop(x.Position)))
+                         .Select(x => (Beat: Beat(x.Position), x.Value, Stop: NextStop(x.Position), x.Position))
                          .Where(x => x.Beat < Math.Min(section.End, x.Stop) - Epsilon)
                          .GroupBy(x => (Chord: starts.Last(s => s <= x.Beat + Epsilon), x.Stop)))
             {
                 var start = group.First().Beat;
                 // the notes it sounds longest over it, their chord with them, a stab pushed ahead of it or a passing note left
-                // out, as they are, their velocity and their state from the same note
-                var longest = group.GroupBy(x => string.Join(",", x.Value.Pitches)).MaxBy(x => x.Sum(y => y.Value.Duration))!.First().Value;
+                // out, as they are, their velocity and their state from the same note; a chord leaving its root to the bass
+                // only where the bass sounds from its start, so that a shorter voicing keeping its root may be held over the
+                // one sounded longest, and where every one leaves it and the bass is silent there, the notes as they are, not
+                // held from before the bass
+                var voicings = group.GroupBy(x => string.Join(",", x.Value.Pitches)).ToArray();
+                var holding = voicings.Where(x => !Realizer.LeavesRoot(role, x.First().Value.State) || bassSounds(start)).ToArray();
+                if (holding.Length == 0)
+                {
+                    held.AddRange(group.Select(x => x.Value.ToTimelineItem(x.Position)));
+                    continue;
+                }
+
+                var longest = holding.MaxBy(x => x.Sum(y => y.Value.Duration))!.First().Value;
                 var end = Math.Min(Math.Min(starts.FirstOrDefault(s => s > group.Key.Chord + Epsilon, section.End), section.End), group.Key.Stop);
                 if (chords.Count > 0 && chords[^1].Note.Pitches.SequenceEqual(longest.Pitches) && Math.Abs(chords[^1].End - start) < Epsilon)
                     chords[^1] = chords[^1] with { End = end };

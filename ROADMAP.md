@@ -1002,20 +1002,10 @@ a solo's tune across a key change.
   or a stop decides where the band strikes. Reading them outside the fill's span struck a third to a half fewer bars in
   the kit genres (Funk 6.7% of sections to 4.5%, Ska 4.4% to 2.7%), the fill covering the bar; the fix is Fills keeping
   the groove's feet under a fill into a drawn bar of hits, as it weighs a stop-time phrase's end.
-- **A gated part's held chord voiced rootless before the bass enters** (#154, Soul seed 52 at 153000000): the rootless
-  voicing is judged at each note (`RootlessVoicings`), and the gate then holds the voicing sounded longest over the
-  chord from the chord's first beat (`GatedChords.Hold`), here the rootless chord struck at 2.5 held from 1, the bass
-  entering at 2. A stage after the decision changing what it judged, the class of the restrike-as-state proposal (#66),
-  to be decided with it: the gate's held span read where the voicing is decided, or the gate keeping a rooted voicing
-  where the bass enters later.
-- **The restrike as state** (#66, with #154 above; before the next listening round, as it moves what three devices
-  judge): whether a chords or bass note is struck again at a change of chord is decided inside `Realizer.RealizeStruck`,
-  which realizes a track two or three times, and three readers before the notes copy the rule and drift from it
-  (`Realizer.BassSounding` for the rootless voicing, the suspension's `Sounding`, `Realizer.ChordStateAt` for the solos
-  and the doubling). Steps: one function giving a track's struck notes from its state (the bass's root by its octave,
-  the chords' next shape until the change is held, an inner line's step); a stage writing them before "Rootless
-  voicings", the Realizer then realizing each track once (0 of 256 songs changed, checked by the fingerprint); the
-  earlier readers calling it (songs counted and traced to the three readers); #154 decided with it.
+- **The cliché's chords as struck** (left by #66, built 30 November 2026 as `Realizer.Struck`, the notes a chords or bass
+  track strikes, again at a change, from its state, which the realizer, the bass under a rootless chord, the band's
+  chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
+  cliché's played chord and its shape's check, still read the chords' own events, not those struck again at a change.
 - **A section's course** (#75, with #268 and #288; an experiment first): a section's energy is one number and its leaned
   draws are made once, so a long section plays one setting from its first bar to its last (Techno's sections 32 bars in
   70%). A course drawn once per section from a stream of its own, a step of energy a phrase, flat, rising, falling or

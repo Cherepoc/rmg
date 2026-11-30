@@ -823,7 +823,8 @@ internal static class SongStages
                 draft.Holds(song),
                 song.IntroSource,
                 song.DrawsAs,
-                song.LiftsInto
+                song.LiftsInto,
+                position => draft.Timeline.CommonStateTimelineMap.GetStateTimeline(CompositionStateKinds.BassSounds).GetEffectiveValueAt(position) > 0
             )
         };
 

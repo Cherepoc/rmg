@@ -94,27 +94,8 @@ public sealed class RootlessVoicingTest
         var (notes, kept) = (0, 0);
         foreach (var song in Songs(70, kickingOut ? 1 : null))
         {
-            // the bass's own notes as they sound, a line of another part's it plays aside, and a pedal's, held under chords of
-            // other roots, which sounds none of theirs
-            var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).SelectMany(x => song.Song.Notes!.GetValueOrDefault(x.Key)?.ToArray() ?? [])
-                .Where(x => !Realizer.PlaysAnothersLine(x.Value.State) && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0).ToArray();
-            var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
-            foreach (var note in ChordsNotes(song.Song).Where(x => IsPlainChord(x.Value.State) && x.Value.State.GetStateValue(StateKinds.ChordRootless) > 0
-                                                                  && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
-            {
-                var root = Realizer.GetChordNotes(note.Value.State).Chord.Root.Mod(12);
-                if (note.Value.Pitches.Any(x => x.Mod(12) == root))
-                {
-                    kept += kickOuts.Any(k => note.Position >= k.From - 1e-6 && note.Position < k.To - 1e-6) ? 1 : 0;
-                    continue;
-                }
-
-                // a chord leaving its root to a bass note sounding as it strikes, or struck within an eighth after, as the chords
-                // push a change an eighth early
-                notes++;
-                await Assert.That(bass.Any(x => x.Position <= note.Position + 0.5 + 1e-6 && x.Position + x.Value.Duration > note.Position + 1e-6)).IsTrue()
-                    .Because($"seed {song.Seed} at {note.Position}: no bass sounding under it");
-            }
+            var (left, keeping) = await BassUnder(song);
+            (notes, kept) = (notes + left, kept + keeping);
         }
 
         Console.WriteLine($"{notes} chords notes leaving their root, {kept} rootless ones keeping it where the kick takes the bass out");
@@ -123,6 +104,64 @@ public sealed class RootlessVoicingTest
         await Assert.That(notes).IsGreaterThan(500);
         if (kickingOut)
             await Assert.That(kept).IsGreaterThan(10);
+    }
+
+    /// <summary>
+    ///     A gated part's held chord (<see cref="GatedChords.Hold" />), held from its chord's first beat, leaving its root only
+    ///     where the bass sounds from there: Soul's song 153000052, whose chord voiced rootless at 2.5 was held from 1 with the
+    ///     bass entering at 2 (review #154), its situation asserted, so that a change redrawing the song fails here rather than
+    ///     skipping it.
+    /// </summary>
+    [Test]
+    public async Task AGatedChordHeldFromBeforeTheBass_KeepsItsRoot()
+    {
+        var song = TestCorpus.OfSongSeed(153000052, new SongOverrides(Genre: Voiced("soul", 1)));
+        // the situation: the gated chord at 1 of a chord voiced rootless, and no bass sounding from 1 to the eighth after it,
+        // which the rule allows the chords to push
+        var held = ChordsNotes(song.Song).Single(x => Math.Abs(x.Position - 1) < 1e-6);
+        await Assert.That(held.Value.State.GetStateValue(CompositionStateKinds.Gate)).IsNotEqualTo(0);
+        await Assert.That(held.Value.State.GetStateValue(StateKinds.ChordRootless)).IsGreaterThan(0);
+        var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).SelectMany(x => song.Song.Notes![x.Key]).ToArray();
+        await Assert.That(bass.Any(x => x.Position < 1.5 + 1e-6 && x.Position + x.Value.Duration > 1 + 1e-6)).IsFalse();
+        // held keeping its root, and every chord of the song leaving it with a bass under it, some of them
+        var root = Realizer.GetChordNotes(held.Value.State).Chord.Root.Mod(12);
+        await Assert.That(held.Value.Pitches.Any(x => x.Mod(12) == root)).IsTrue().Because($"pitches {string.Join(",", held.Value.Pitches)}, root {root}");
+        var (notes, _) = await BassUnder(song);
+        Console.WriteLine($"{notes} chords notes leaving their root over a bass");
+        // 22 at the commit that pinned it
+        await Assert.That(notes).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     That every chords note leaving its root has a bass note sounding under it; the notes leaving it, and those voiced
+    ///     rootless keeping it where the kick takes the bass out.
+    /// </summary>
+    private static async Task<(int Notes, int Kept)> BassUnder(CorpusSong song)
+    {
+        var (notes, kept) = (0, 0);
+        // the bass's own notes as they sound, a line of another part's it plays aside, and a pedal's, held under chords of
+        // other roots, which sounds none of theirs
+        var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).SelectMany(x => song.Song.Notes!.GetValueOrDefault(x.Key)?.ToArray() ?? [])
+            .Where(x => !Realizer.PlaysAnothersLine(x.Value.State) && x.Value.State.GetStateValue(CompositionStateKinds.BassPedal) == 0).ToArray();
+        var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
+        foreach (var note in ChordsNotes(song.Song).Where(x => IsPlainChord(x.Value.State) && x.Value.State.GetStateValue(StateKinds.ChordRootless) > 0
+                                                              && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
+        {
+            var root = Realizer.GetChordNotes(note.Value.State).Chord.Root.Mod(12);
+            if (note.Value.Pitches.Any(x => x.Mod(12) == root))
+            {
+                kept += kickOuts.Any(k => note.Position >= k.From - 1e-6 && note.Position < k.To - 1e-6) ? 1 : 0;
+                continue;
+            }
+
+            // a chord leaving its root to a bass note sounding as it strikes, or struck within an eighth after, as the chords
+            // push a change an eighth early
+            notes++;
+            await Assert.That(bass.Any(x => x.Position <= note.Position + 0.5 + 1e-6 && x.Position + x.Value.Duration > note.Position + 1e-6)).IsTrue()
+                .Because($"seed {song.Seed} at {note.Position}: no bass sounding under it");
+        }
+
+        return (notes, kept);
     }
 
     [Test]

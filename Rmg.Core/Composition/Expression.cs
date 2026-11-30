@@ -873,6 +873,7 @@ internal static class Expression
     /// <param name="holds">What the song holds: its stop time, whose hits a gated part plays as they are and the riff's dive keeps out of.</param>
     /// <param name="drawsAs">The track a part draws as, the riff's for its twin, whose bends, vibrato, pinches, tone and dive are the riff's as it plays the riff's line.</param>
     /// <param name="liftsInto">Whether a section, by its place, lifts into the next, louder as far as its rhythm follows its energy, which the riff's dive dives into (<see cref="SongDecisions.LiftsInto" />).</param>
+    /// <param name="bassSounds">Whether a bass sounds at a position (<see cref="CompositionStateKinds.BassSounds" />), which a gated part's held chord leaves its root to only from where it sounds.</param>
     public static ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> Apply(
         ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> notes,
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
@@ -890,7 +891,8 @@ internal static class Expression
         Holds holds,
         SectionSpan introSource,
         Func<int, int> drawsAs,
-        Func<int, bool> liftsInto
+        Func<int, bool> liftsInto,
+        Func<double, bool> bassSounds
     )
     {
         var ((songVibrato, songChorus, songSwell, songBends, _, _), carriers) = songEffects;
@@ -898,7 +900,7 @@ internal static class Expression
         if (carriers.TryGetValue(StrongEffect.Gate, out var gateCarrier))
             foreach (var gated in notes.Keys.Where(x => drawsAs(x) == gateCarrier).ToArray())
                 notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop | Hold.DrumSolo).Select(x => (x.Start, x.End))],
-                    note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays)));
+                    note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays), definitions[gated].Role, bassSounds));
 
         // the snares, which echo with a comping part's echo, at its delay
         var backbeat = DrumGroups.Snare.Tracks.ToHashSet();
