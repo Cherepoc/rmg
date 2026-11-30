@@ -9,14 +9,19 @@ namespace Rmg.Tests.Chords;
 /// <summary>A pedal under a section: the bass holding one note, its home or its dominant, under the changing chords of its first phrase, of its last for the dominant, or of the whole for a drone, none under chords that never change.</summary>
 public sealed class SectionPedalTest
 {
-    /// <param name="genre">The songs' genre, Medieval's droning under whole sections; none for the songs' own.</param>
+    /// <summary>
+    ///     A rule: every bass note a pedalled phrase strikes from its start on the pedal's note, a note held into it and struck
+    ///     again at a change among them, but a push of the next phrase, a key change's own pedal and its push, and a solo.
+    /// </summary>
+    /// <param name="genre">The songs' genre, Medieval's droning under whole sections; none for the songs' own, 256 of them, as a held note struck again at a pedal's start is rare (8 notes off it without, 30 November 2026).</param>
     [Test]
     [Arguments(null)]
     [Arguments("medieval")]
     public async Task APedalledPhrase_HoldsOneNoteInTheBass_UnderChangingChords(string? genre)
     {
-        int phrases = 0, held = 0, drones = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed,
+        int phrases = 0, drones = 0;
+        var wrong = new List<string>();
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed,
                      new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Progression, 0.9)), Genre: genre is null ? null : Rmg.Tests.Genres.GenrePresets.Genre(genre)))))
         {
             var pedalling = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
@@ -24,28 +29,32 @@ public sealed class SectionPedalTest
             if (!song.Song.Notes!.TryGetValue(song.Song.Track(TrackRole.Bass), out var bass))
                 continue;
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+            // a key change's own pedal, on the new key's dominant over the bar before it, which holds its own note there
+            var keyPedals = ((ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)song.Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!)
+                .Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (From: x.Chords[0], To: x.Change)).ToArray();
             foreach (var span in song.Song.Map!.Sections.Where(x => pedalling.ContainsKey(x.SectionId)))
             {
                 var (start, end) = Span(span, pedalling[span.SectionId]);
                 if (!ChordsChange(common, start, end))
                     continue;
-                var classes = bass.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9).Select(x => x.Value.Pitches[0].Mod(12)).ToArray();
-                if (classes.Length == 0)
+                // every note struck from its start, a note struck again at a change among them, but where the band pushes into
+                // the next phrase, a key change's pedal holds its own, pushed into an 8th early, or the bass solos
+                var notes = bass.Where(x => x.Position >= start - 1e-9 && x.Position < end - Pushes.Early - 1e-9 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                                            && !keyPedals.Any(k => x.Position >= k.From - Pushes.Early - 1e-9 && x.Position < k.To - 1e-9)).ToArray();
+                if (notes.FirstOrDefault(x => x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0) is not { Value: { } pedal })
                     continue;
                 phrases++;
                 drones += pedalling[span.SectionId] == PedalPlace.Drone ? 1 : 0;
-                // one note held, but where the band pushes into the next phrase
-                if (classes.GroupBy(x => x).Max(x => x.Count()) >= 0.9 * classes.Length)
-                    held++;
+                foreach (var note in notes.Where(x => x.Value.Pitches[0].Mod(12) != pedal.Pitches[0].Mod(12)))
+                    wrong.Add($"seed {song.Seed}, section {span.SectionId} at {note.Position}: {note.Value.Pitches[0]} off the pedal's {pedal.Pitches[0]}");
             }
         }
 
+        Console.WriteLine($"{phrases} pedalled phrases, {drones} of them drones, {wrong.Count} notes off the pedal");
+        Console.WriteLine(string.Join("\n", wrong.Take(10)));
         await Assert.That(phrases).IsGreaterThan(5);
         await Assert.That(drones > 0).IsEqualTo(genre is not null);
-        Console.WriteLine($"{held} of {phrases} pedalled phrases holding one note, {drones} of them drones");
-        // against the mechanism breaking, as the phrases' bass follows their changing chords without it (measured 94% to
-        // 100% of 49 to 50 phrases, at offsets 0 and a million)
-        await Assert.That(held / (double)phrases).IsGreaterThan(0.6);
+        await Assert.That(wrong).IsEmpty();
     }
 
     /// <summary>

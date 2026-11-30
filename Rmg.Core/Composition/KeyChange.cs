@@ -355,7 +355,8 @@ public sealed record KeyChange(double Position, int Semitones)
     ///     The song with the bass holding every pedal's note, a chord's root as a place has it (a key change's, the new key's
     ///     dominant; a section's, its home or its dominant), in the octave nearest each of its notes there, its rhythm as it
     ///     was; made once the bass's line and walks are placed. A part that plays no line, the pad, holds it so in place of
-    ///     its chords, its open fifth, in its range's lowest octave as a line's note is placed (<see cref="Realizer" />).
+    ///     its chords, its open fifth, in its range's lowest octave as a line's note is placed (<see cref="Realizer" />). Where
+    ///     each holds is the part's state too, so that a note held into a pedal is struck again on its note.
     /// </summary>
     /// <param name="pedals">Every pedal: where it starts and ends, the place whose scale and key it is in, and its root there, in the scale's steps above the key's tonic.</param>
     internal static TrackEventStateTimelineMap<StateMap> Pedal(TrackEventStateTimelineMap<StateMap> song, int heldTrack, PitchInstrumentTrack definition,
@@ -368,10 +369,12 @@ public sealed record KeyChange(double Position, int Semitones)
 
         var common = song.CommonStateTimelineMap;
         var events = track.EventTimeline.ToArray();
+        var holds = new List<(double From, double To, int Note)>();
         foreach (var (from, change, at, root) in pedals)
         {
             // the root, as the chord on its step there has it
             var dominant = Realizer.GetChord(common.GetEffectiveStateMapAt(at).With(StateKinds.ChordRoot, root)).Chord.GetPitch(0).Mod(12);
+            holds.Add((from, change, dominant));
             for (var i = 0; i < events.Length; i++)
             {
                 var (position, note) = (events[i].Position, events[i].Value);
@@ -388,7 +391,13 @@ public sealed record KeyChange(double Position, int Semitones)
             }
         }
 
-        return song.MapTrackEvents(new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>> { [heldTrack] = _ => EventTimeline.Create(track.EventTimeline.Duration, events) });
+        // and the note each holds where it holds, the part's state, the later pedal's where two do, as over the events, so that
+        // a note held into a pedal is struck again on its note (Realizer.Struck)
+        var spans = holds.ToArray();
+        var holding = StateTimeline.Create(track.Duration, CompositionStateKinds.PedalNote, spans.SelectMany(x => new[] { x.From, x.To }).Distinct().Order()
+            .Select(at => (spans.LastOrDefault(x => at >= x.From - 1e-9 && at < x.To - 1e-9) is { To: > 0 } pedal ? pedal.Note + 1 : 0).ToTimelineItem(at))).WithLayer("Pedal");
+        return TrackEventStateTimelineMap.Create(song.Duration, song.TrackTimelineMap.SetItem(heldTrack, EventStateTimelineMap.Create(track.Duration, EventTimeline.Create(track.EventTimeline.Duration, events),
+            StateTimelineMap.Merge([track.StateTimelineMap, StateTimelineMap.Create(track.Duration, [holding])]))), song.CommonStateTimelineMap);
     }
 
     /// <summary>The key's step from the song's own, from each change on; none for a song that keeps its key.</summary>

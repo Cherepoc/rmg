@@ -256,6 +256,10 @@ internal static class CompositionStateKinds
     // the chord changes, or the pad's, held as a line where the song has no bass (SectionPedals)
     public static StateKind<int> Pedal { get; } = StateKinds.CreateAdditive<int>(Prefix + "Pedal", StateScope.Render);
 
+    // the pitch class a part's pedal holds where it holds one, plus one, 0 for none, the part's state, on which a note it holds
+    // into the pedal is struck again (KeyChange.Pedal, Realizer.Struck)
+    public static StateKind<int> PedalNote { get; } = StateKinds.CreateAdditive<int>(Prefix + "PedalNote", StateScope.Render);
+
     // how many notes a line's note stacks, its own on top and the chord's below, as a solo's or a riff's landing may, 0 or 1 for the note alone
     public static StateKind<int> LineVoices { get; } = StateKinds.CreateAdditive<int>(Prefix + "LineVoices", StateScope.Render);
 

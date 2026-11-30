@@ -181,9 +181,9 @@ internal static class Realizer
     /// <summary>
     ///     A track's notes with those it strikes again at a change of chord, from its state alone: a note of the chords or the
     ///     bass that would sound across a change of chord stops there and is struck again on the change, over the new chord,
-    ///     as a player strikes a new chord where it comes: the bass's on the new root, as the bass lands most often, and the
-    ///     chords' in the shape of their next note, which their pool picked for the new chord, and over its figure's slots,
-    ///     voiced from the chord before; and the chords' at an inner line's step, their chord held with its root voice fallen
+    ///     as a player strikes a new chord where it comes: the bass's on the new root, as the bass lands most often, or on the
+    ///     pedal held from it, and the chords' in the shape of their next note, which their pool picked for the new chord,
+    ///     and over its figure's slots, voiced from the chord before; and the chords' at an inner line's step, their chord held with its root voice fallen
     ///     or its third suspended, in the shape their bar plays it in. Only where the track plays on within a bar of the
     ///     change, and for the chords where their next note is of the chord changed to or the change a step of their line: a
     ///     part that stops, for a rest or a section it sits out, only stops. Again until no note sounds across a change, as a
@@ -233,6 +233,19 @@ internal static class Realizer
                 if (index + 1 >= events.Count || events[index + 1].Position >= change + placeOf(change).Meter.BarDuration - 1e-9
                     || PlaysAnothersLine(events[index].Value) || PlaysAnothersLine(events[index + 1].Value))
                     continue;
+
+                // the bass's note sounding into a pedal struck again on the pedal's note, in the octave nearest it, as the pedal
+                // holds from the change
+                if (role == TrackRole.Bass && merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.PedalNote) is > 0 and var pedalled)
+                {
+                    ChordContext ChordOf(StateMap state, double at) => GetChord(StateMap.Aggregate([state, merged.GetEffectiveStateMapAt(at)])).Chord;
+                    var (sounding, chord) = (events[index], ChordOf(events[index].Value, change));
+                    var pitch = LinePlacement.PitchOf(ChordOf(sounding.Value, sounding.Position), sounding.Value);
+                    var pedal = pitch + ((pedalled - 1 - pitch).Mod(12) is var up && up > 6 ? up - 12 : up);
+                    var step = LinePlacement.GetScaleStep(chord, pedal);
+                    struck.Add(At(sounding.Value.With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, pedal - chord.GetPitch(step)).With(CompositionStateKinds.Pedal, 1), change));
+                    continue;
+                }
 
                 var (note, next) = (events[index].Value, events[index + 1]);
                 // the new root in the octave nearest the note it goes on from, by how far the root moved, read over the track's
