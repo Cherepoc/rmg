@@ -192,6 +192,66 @@ public sealed class FiguresTest
         await Assert.That(on / (double)hits).IsGreaterThan(0.5);
     }
 
+    /// <summary>The chords' figures, by their names.</summary>
+    public static IEnumerable<string> ChordsFigures() => Figures.All.Where(x => x.Player == FigurePlayer.Chords).Select(x => x.Name);
+
+    /// <summary>
+    ///     A chords' figure strikes the whole chord at its every onset, a broken chord's in a section that breaks them, but
+    ///     one that breaks them, an arpeggio's run, which plays the section's broken chord (<see cref="Figure.Broken" />).
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(ChordsFigures))]
+    public async Task AChordsFigure_StrikesTheWholeChord_ButOneThatBreaksIt(string name)
+    {
+        var figure = Figures.Of(FigurePlayer.Chords, name)!;
+        var genre = GenrePresets.With(figure.Follows is null ? "pop" : "latin", GenreChoices.Figures[FigurePlayer.Chords], (name, 1));
+        genre = genre with
+        {
+            Choices = genre.Choices.SetItem(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(MeterName(figure.In), new(1, 1, 1)))
+        };
+        var (notes, broken, brokenElsewhere) = (0, 0, 0);
+        // the wildest chords, which break the most
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1))))))
+        {
+            var playing = Playing(song, FigurePlayer.Chords, name);
+            // but an appearance under a solo that plays another apart
+            var apart = song.Trace.Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
+                .Where(x => x.Figures.GetValueOrDefault(FigurePlayer.Chords) != name).Select(x => x.Index).ToHashSet();
+            var spans = song.Map.Sections.Where((x, i) => playing.Contains(x.SectionId) && !apart.Contains(i)).ToArray();
+            var claves = song.Song.Notes!.GetValueOrDefault(DrumGroups.GetTrackNumber(DrumDefinitions.Claves))?.Select(x => x.Position).ToArray() ?? [];
+            // one in clave where a fill may take the drums and the claves with them aside, as it plays the part's own rhythm in
+            // a bar the claves rest in
+            var track = song.Track(TrackRole.Chords);
+            var hits = Hits(song, new HashSet<int> { track }, playing).Select(x => x.Position).ToHashSet();
+            foreach (var note in song.Song.Notes!.GetValueOrDefault(track)?.ToArray() ?? [])
+            {
+                // the sections the figure is not in, whose broken chords break still
+                if (!song.Map.Sections.Any(x => playing.Contains(x.SectionId) && note.Position > x.Start - 1e-9 && note.Position < x.End - 1e-9))
+                {
+                    brokenElsewhere += Arpeggios.PatternOf(note.Value.State) != ArpeggioPattern.None ? 1 : 0;
+                    continue;
+                }
+                // in its sections, one in clave with the claves' strokes, which it follows, but in a solo of the chords' own
+                if (note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1
+                    || !spans.Any(x => note.Position > x.Start - 1e-9 && note.Position < x.End - 1e-9)
+                    || figure.Follows is not null && (!hits.Contains(note.Position) || !claves.Any(x => Math.Abs(x - note.Position) < 1e-6)))
+                    continue;
+                notes++;
+                if (Arpeggios.PatternOf(note.Value.State) != ArpeggioPattern.None)
+                {
+                    broken++;
+                    if (!figure.Broken)
+                        Console.WriteLine($"seed {song.Seed} at {note.Position}: {Arpeggios.PatternOf(note.Value.State)}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{name}: {broken} of {notes} chords' notes in its sections broken, {brokenElsewhere} elsewhere");
+        await Assert.That(notes).IsGreaterThan(0);
+        await Assert.That(brokenElsewhere).IsGreaterThan(0);
+        await Assert.That(broken > 0).IsEqualTo(figure.Broken);
+    }
+
     /// <summary>
     ///     A calibration: the kick follows the riff's pattern before the lines are placed, which leave a few of the riff's
     ///     notes out after it, so that nearly all its hits are on the riff's notes as they end up.

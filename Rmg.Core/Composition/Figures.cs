@@ -58,8 +58,12 @@ public enum FigurePlayer
 ///     the sounds' loudness, as the cáscara's on the timbale's shell or its bell, the drum's own stroke elsewhere; none for
 ///     the drums' own strokes.
 /// </param>
+/// <param name="Broken">
+///     Whether a part that breaks its chords plays them broken in it, as an arpeggio's run does, rather than striking the
+///     whole chord at its every onset, as a comping figure, a pump, a skank or a strum, does (<see cref="Figures.StruckWhole" />).
+/// </param>
 public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0, string? Over = null,
-    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default)
+    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false)
 {
     /// <summary>
     ///     The clave whose side it plays, by the claves' figure's name: a clave's its own, one played over a clave's that
@@ -240,7 +244,7 @@ internal static class Figures
         new("breakbeat", "A breakbeat, with the kick broken around 1 and 3", FigurePlayer.Backbeat, [4, 7, 9, 12, 15], 16, null, 0, false),
         new("gallop", "A gallop, an 8th and two 16ths a beat", FigurePlayer.Riff, [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], 16, null, 0, false),
         new("reverseGallop", "A reverse gallop, two 16ths and an 8th a beat", FigurePlayer.Riff, [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], 16, null, 0, false),
-        new("arpeggio16", "Every 16th, an arpeggio's steady run or stabs", FigurePlayer.Chords, [..Enumerable.Range(0, 16)], 16, null, 1, false),
+        new("arpeggio16", "Every 16th, an arpeggio's steady run or stabs", FigurePlayer.Chords, [..Enumerable.Range(0, 16)], 16, null, 1, false, Broken: true),
         // a ska's or a reggae's chop on the 8ths' offbeats, and a swing band's Charleston comp, on 1 and the 2-and
         new("skank", "The skank, on the 8ths' offbeats", FigurePlayer.Chords, [2, 6, 10, 14], 16, null, 0, false),
         new("charleston", "The Charleston, on 1 and the 2-and", FigurePlayer.Chords, [0, 6], 16, null, 0, false),
@@ -453,6 +457,8 @@ internal static class Figures
 
         // the parts the form stops, a stop ending's silence, which no figure strikes into
         var holds = draft.Holds(song);
+        // the bars, by their tracks, where a figure strikes the chords whole
+        var whole = new List<(int Track, double Start, double End)>();
         // the players in turn by what they follow: the kick with the riff as its figure plays it, the bass around the kick
         // as its figure plays it
         foreach (var turn in Turns)
@@ -532,6 +538,9 @@ internal static class Figures
                                     : Math.Abs(source.Position - at) < 1e-9 ? source
                                     : BeatAccent.RestrikeAt(source.Value, place.Meter, place.Beat).ToTimelineItem(at))
                                 .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x));
+                            // the chords struck whole in the bar, the section's broken chord too, but in a figure that breaks them
+                            if (player == FigurePlayer.Chords && !figure.Broken)
+                                whole.Add((track, bar, end));
                         }
                     }
 
@@ -540,7 +549,30 @@ internal static class Figures
             draft = draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
         }
 
-        return Laid(song, draft, drawn, laid, underSolos, laidApart);
+        return Laid(song, StruckWhole(draft, whole), drawn, laid, underSolos, laidApart);
+    }
+
+    /// <summary>
+    ///     The draft with its chords struck whole in the bars given, as a comping figure strikes them (<see cref="Figure.Broken" />):
+    ///     over the section's broken chord, a bar's choice over its section's, so that every note the part sounds there is
+    ///     whole, one the realizer strikes again at a change among them.
+    /// </summary>
+    private static readonly LayerValue<int> Whole = new(StateDepths.BarPattern, (int)ArpeggioPattern.None);
+
+    private static SongDraft StruckWhole(SongDraft draft, List<(int Track, double Start, double End)> bars)
+    {
+        if (bars.Count == 0)
+            return draft;
+        var duration = draft.Timeline.Duration;
+        var timelines = draft.Timeline.TrackTimelineMap.ToBuilder();
+        foreach (var track in bars.GroupBy(x => x.Track))
+        {
+            // each bar whole from its start, the section's own again from its end, a bar after it whole from there still
+            var items = track.SelectMany(x => new[] { Whole.ToTimelineItem(x.Start), LayerValue<int>.Unset.ToTimelineItem(x.End) });
+            timelines[track.Key] = timelines[track.Key].MergeStateTimelineMap(StateTimelineMap.Create(duration, [StateTimeline.Create(duration, CompositionStateKinds.Arpeggio, items)]));
+        }
+
+        return draft with { Timeline = TrackEventStateTimelineMap.Create(duration, timelines, draft.Timeline.CommonStateTimelineMap) };
     }
 
     /// <summary>

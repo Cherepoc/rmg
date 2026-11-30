@@ -198,6 +198,16 @@
         ]
       },
       {
+        "seed": "3",
+        "at": 267.3,
+        "from": 264.8,
+        "listen": [
+          "Melody (Violin)",
+          "Bass (Cello)",
+          "Counter-melody (Clarinet)"
+        ]
+      },
+      {
         "seed": "6",
         "at": 7.4,
         "from": 5.6,
@@ -235,16 +245,6 @@
           "Melody (Clarinet)",
           "Bass (Cello)",
           "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "Q",
-        "at": 64.2,
-        "from": 62.2,
-        "listen": [
-          "Chords (Harpsichord)",
-          "Melody (Oboe)",
-          "Bass (Cello)"
         ]
       }
     ]
@@ -601,32 +601,32 @@
       },
       {
         "seed": "6",
-        "at": 202.5,
-        "from": 200.6,
+        "at": 202.3,
+        "from": 200.4,
         "listen": [
           "Chords (Drawbar Organ)"
         ]
       },
       {
         "seed": "8",
-        "at": 87.9,
-        "from": 84.8,
+        "at": 87.7,
+        "from": 84.7,
         "listen": [
           "Chords (Drawbar Organ)"
         ]
       },
       {
         "seed": "B",
-        "at": 2.8,
-        "from": 0.6,
+        "at": 2.2,
+        "from": 0,
         "listen": [
           "Chords (Drawbar Organ)"
         ]
       },
       {
         "seed": "C",
-        "at": 0.3,
-        "from": 0.3,
+        "at": 0,
+        "from": 0,
         "listen": [
           "Chords (Drawbar Organ)"
         ]
