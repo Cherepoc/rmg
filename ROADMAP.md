@@ -1292,6 +1292,13 @@ ground having led it with the kick left out by the companion's chance of #71 (c7
 never struck again into its solo (bc08b74e); two tests reading what their rule is not about, a deceptive cadence's push
 of the next chord and its inner line's chromatic step (a22536a8), and a calibration over 128 songs (d3aafcc3).
 
+Run at 20789000000 on 2 December 2026, the day's songs before a deploy (6 failing of 2105, each failing the same at
+8c0099bd, before that day's commits, none yet traced; the round deployed with the tests skipped): a restruck chord's
+and a hit's accent compared at too few places (67 of over 100, 47 of over 50, `RestruckAccentTest`); a part taken out
+first differing a second after its first note (`HeardDifferenceTest`); seed 19's harmony naming A♭m(maj7) at 130 where F
+is struck (`SongHarmonyTest`); plain sections' cymbals 26% other than crashes over a bound of 25%
+(`FillSoundsByConventionTest`); and seed 6's run into 544 not sweeping one way, 50 51 51 55 56 56 58 (`LineRunTest`).
+
 ### Put off, with their reasons
 
 Each taken up when its reason no longer holds or listening asks:
