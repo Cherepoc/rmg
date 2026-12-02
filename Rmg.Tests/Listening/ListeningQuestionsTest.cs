@@ -65,50 +65,11 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("trance-build-stutter", "A Trance build's chords, pad or lead struck again and again over the bars before the drop, in 8ths, then 16ths, then 32nds with the snare's roll, against the same build played as written: the build winding up into the drop, or a part stuttering over it?",
-            "Whether a dance genre's parts stutter over a drop's build on the snare roll's grid (articulation.tremoloBuild, Trance and Psytrance 10-20-30, House 5-10-15, Techno 5-10-20, Drum and bass 5-15-25: Articulations.Tremolo over FormLayers.BuildOf, a synth struck at the roll's step, a hand no quicker than it plays), here every part that may building into every drop against none; heard worse, the genres' chances lowered or taken out.", "trance", [],
-            new() { ["articulation"] = new() { ["tremoloBuild"] = 0 } },
-            x => Stuttered(x) is { Length: > 0 } at ? at[0] : null, Places: Stuttered, WithPatch: new() { ["articulation"] = new() { ["tremoloBuild"] = 100 } }),
-        new("fmgame-channel-echo", "A 16-bit game's lead played again by the counter-melody on a second channel, an 8th or a dotted 8th later, quieter, in the lead's own sound, as an FM composer echoed it by hand, against the counter-melody playing a line of its own: a lead with width, or a smear?",
-            "Whether a game genre's counter-melody echoes its melody (doubling.channelEcho, 16-bit game 50-60-70, Chiptune 30-40-50: LineDoubling.EchoChance, the delay the song's, an 8th at the plain end, a dotted 8th or a quarter wilder), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves, which an echoed melody leaves out; heard worse, the genres' chances lowered or taken out.", "fmGame", [],
-            new() { ["doubling"] = new() { ["channelEcho"] = 0, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } },
-            x => Echoed(x) is { Length: > 0 } at ? at[0] : null, Places: Echoed, WithPatch: new() { ["doubling"] = new() { ["channelEcho"] = 100, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } }),
-        new("chamber-deceptive-cadence", "A Chamber piece's phrase cadencing on V and moving to vi where home was expected, then played again to close home, against the phrase closing home the first time: a period drawn out, or one that loses its way?",
-            "Whether the concert and ballad genres' cadences deceive (deceptiveCadence.sections, Chamber 20-25-25, Orchestral 20-25-25, Cinematic piano 15-25-30, Symphonic 10-15-20, Power ballad 10-15-15, Pop and Soul 5-10-10: Progressions.DeceptiveRun, the section's last pass from vi, ♭VI in minor, and that pass played again from home), here every section that cadences home deceiving against none; heard worse, the genres' chances lowered or taken out.", "chamber", [],
-            new() { ["deceptiveCadence"] = new() { ["sections"] = 0 } },
-            x => Deceived(x) is { Length: > 0 } at ? at[0] : null, Places: Deceived, WithPatch: new() { ["deceptiveCadence"] = new() { ["sections"] = 100 } }),
-        new("jazzmetal-closing-cycle", "A Jazz metal riff of odd groups, the piano and the bass in unison, closing on the bar, 3+3+3+3+4 or 5+5+6 in a bar of 4/4 over a backbeat that keeps it, against the same riff's cycle drifting across the bar lines until its pattern starts it afresh: a folk dance's lilt over the groove, or a riff that only stumbles?",
-            "Whether a genre's polymeter closes on the bar (polymeter.closes, Jazz metal 70-60-40: Polymeter.Closing, the cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell the rest), here every polymetric section closing against drifting; heard worse, Jazz metal's cycles drifting as the songs' do.", "jazzMetal", [],
-            new() { ["polymeter"] = new() { ["closes"] = 0 } },
-            x => Closed(x) is { Length: > 0 } at ? at[0] : null, Places: Closed, WithPatch: new() { ["polymeter"] = new() { ["closes"] = 100 } }),
-        new("jazzmetal-voice-unison", "A Jazz metal melody on the piano sung with it in unison by a wordless voice, note for note in the piano's register, against the voice singing a counter-melody of its own: a tune carried by the voice, or a doubling that blurs the piano?",
-            "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.", "jazzMetal", [],
-            new() { ["doubling"] = new() { ["unison"] = 0, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } },
-            x => Sung(x) is { Length: > 0 } at ? at[0] : null, Places: Sung, Part: "Counter-melody",
-            WithPatch: new() { ["doubling"] = new() { ["unison"] = 100, ["octaves"] = 0 }, ["parts"] = new() { ["counterMelody"] = 100 } }),
-        new("ballad-suspension", "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
-            "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
-            new() { ["harmonyDevices"] = new() { ["suspension"] = 0 } },
-            x => Suspended(x) is { Length: > 0 } at ? at[0] : null, Places: Suspended, WithPatch: new() { ["harmonyDevices"] = new() { ["suspension"] = 100 } }),
-        new("trance-build-kickout", "A Trance build into its drop played without the kick, and the bass with it, the snare's roll and the riser over no low end for its last bars until the drop's downbeat brings both back, against the same build over the kick's four on the floor: a drop that lands harder, or a build that loses its drive?",
-            "Whether a dance genre's drop takes the kick out over its build (kickOut.drops, Trance 50-70-80, Psytrance 40-60-70, the other dropping genres as their lines: GrooveTreatment.KickOut over FormLayers.BuildOf, the bass leaving with it, KickOutBass), here every drop's build whose kick plays against none; heard worse, Trance's and Psytrance's chances lowered to their lines'.", "trance", [],
-            new() { ["kickOut"] = new() { ["drops"] = 0 } },
-            x => BuildsKickedOut(x) is { Length: > 0 } at ? at[0] : null, Places: BuildsKickedOut, Part: "Kick", WithPatch: new() { ["kickOut"] = new() { ["drops"] = 100 } }),
         new("soul-four-to-the-bar", "A Soul section's piano or organ striking its chord on every beat, four to the bar, as a Motown piano pumps under the backbeat, against the chords playing their own rhythm: a pulse that drives the groove, or chords that plod?",
             "Whether the swing and soul genres' chords play four to the bar (figure.chords fourToTheBar, Jazz 10-15-20, Soul and Blues 15-20-25, Country 5-10-10: Figures.All, a chord on every beat of any meter), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "soul", [],
             new() { ["figure.chords"] = new() { ["fourToTheBar"] = 0 } },
             x => Figured(x, FigurePlayer.Chords, "fourToTheBar") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "fourToTheBar"), Part: "Chords",
             WithPatch: new() { ["figure.chords"] = new() { ["fourToTheBar"] = 100 } }),
-        new("reggae-double-skank", "A Reggae section's chop struck twice, on 2 and 4 and again the 8th after each, the double skank, against the chords playing their own skank: a busier lift under a chorus, or a chop that crowds the one drop?",
-            "Whether the reggae genres' chords play the double skank (figure.chords doubleSkank, Reggae 10-20-30, Dub 10-15-20: Figures.All, the likelier the louder the section), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "reggae", [],
-            new() { ["figure.chords"] = new() { ["doubleSkank"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "doubleSkank") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "doubleSkank"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["doubleSkank"] = 100 } }),
-        new("latin-dembow", "A Latin section's kit playing the dembow, the kick on every beat under the snare's 3+3+2 on the 16th before 2 and 4 and on the 2-and and 4-and, against the kit's own groove: reggaeton's pulse over the band, or a beat that fights the clave?",
-            "Whether the Latin, reggae and hip-hop genres' drums play the dembow (figure.ground dembow, Latin and Reggae 0-5-15, Dub 0-5-10, Hip-hop and Trap 5-10-15: Figures.All, drawn by the kick and played by the snare, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "latin", [],
-            new() { ["figure.ground"] = new() { ["dembow"] = 0 } },
-            x => Figured(x, FigurePlayer.Ground, "dembow") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Ground, "dembow"), Part: "Acoustic Snare",
-            WithPatch: new() { ["figure.ground"] = new() { ["dembow"] = 100 } }),
         new("pop-strum", "A Pop section's chords strummed down, down-up, up-down-up, on 1, 2, the 2-and, the 3-and, 4 and the 4-and, against the chords playing their own rhythm: a strummed guitar's lift, or a pattern that sounds canned?",
             "Whether the songwriter genres' chords strum (figure.chords strum, Pop 10-20-25, Power ballad 10-15-20, Folk 20-30-30, Country 10-20-20, Lyrical guitar 5-10-15: Figures.All, loose as a strummer varies it, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "pop", [],
             new() { ["figure.chords"] = new() { ["strum"] = 0 } },
@@ -221,70 +182,8 @@ public sealed class ListeningQuestionsTest
         return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
     }
 
-    /// <summary>Where a song's builds into a drop the kick goes out for start, in beats (<see cref="TracePoints.KickOuts" />).</summary>
-    private static double[] BuildsKickedOut(CorpusSong song)
-    {
-        var drops = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).Select(x => (double)x.Value!).ToArray();
-        return [..((ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!).Where(x => drops.Any(d => Math.Abs(d - x.To) < 1e-6)).Select(x => x.From).Order()];
-    }
-
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
-
-    /// <summary>Where a song's builds into a drop are first struck on the roll's grid, in beats (<see cref="ArticulationChoice.BuildTo" />).</summary>
-    private static double[] Stuttered(CorpusSong song) =>
-    [
-        ..song.Song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0)
-            .GroupBy(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildTo).Select(x => x.Min(n => n.Position)).Order()
-    ];
-
-    /// <summary>Where a song's counter-melody first echoes the melody in each stretch it echoes, in beats (<see cref="LineDoubling.EchoChance" />).</summary>
-    private static double[] Echoed(CorpusSong song)
-    {
-        var echoed = song.Trace.Where(x => x.Point == TracePoints.LineEcho).Select(x => (((int Index, TrackRole, double))x.Value!).Index).ToHashSet();
-        if (echoed.Count == 0)
-            return [];
-        var counter = song.Song.Notes![song.Track(TrackRole.CounterMelody)];
-        return
-        [
-            ..song.Map.Plays.Where(x => echoed.Contains(x.Index) && !x.IsEnding).Select(x => x.Span)
-                .Select(span => counter.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(x => (double?)x.Position).FirstOrDefault())
-                .OfType<double>().Order()
-        ];
-    }
-
-    /// <summary>Where a song's sections' cycles closing on the bar start, in beats, in every appearance (<see cref="Polymeter.CloseChance" />).</summary>
-    private static double[] Closed(CorpusSong song) =>
-    [
-        ..song.Map.Plays.Where(x => !x.IsEnding && song.PolymeterPlans.TryGetValue(x.Span.SectionId, out var plan) && plan.Sixteenths % x.Span.Meter.Groups.Sum() == 0)
-            .Select(x => x.Span.Start).Order()
-    ];
-
-    /// <summary>Where the counter-melody first sings the melody in unison in every appearance it does, in beats (<see cref="LineDoubling.UnisonChance" />).</summary>
-    private static double[] Sung(CorpusSong song)
-    {
-        var sung = song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int Index, TrackRole Source, TrackRole Target, int Step))x.Value!)
-            .Where(x => x is { Source: TrackRole.Melody, Target: TrackRole.CounterMelody, Step: 0 }).Select(x => x.Index).ToHashSet();
-        if (sung.Count == 0)
-            return [];
-        var counter = song.Song.Notes![song.Track(TrackRole.CounterMelody)];
-        return
-        [
-            ..song.Map.Plays.Where(x => sung.Contains(x.Index) && !x.IsEnding).Select(x => x.Span)
-                .Select(span => counter.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(x => (double?)x.Position).FirstOrDefault())
-                .OfType<double>().Order()
-        ];
-    }
-
-    /// <summary>Where a song's deceptive cadences turn to the sixth, in beats, in every appearance of their sections (<see cref="Core.Composition.Progressions.DeceptiveRun" />).</summary>
-    private static double[] Deceived(CorpusSong song)
-    {
-        var deceptive = song.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence && x.Value is not null).ToDictionary(x => x.Section, x => (DeceptiveCadence)x.Value!);
-        return [..song.PlayedSpans.Where(x => deceptive.ContainsKey(x.SectionId)).Select(x => x.Start + deceptive[x.SectionId].Pass * x.Meter.PatternDuration).Order()];
-    }
-
-    /// <summary>Where a song's suspended chords start, in beats (<see cref="InnerLines.Apply" />).</summary>
-    private static double[] Suspended(CorpusSong song) => [..Chords.SuspensionTest.Figures(song.Song).Select(x => x.Steps[0].At)];
 
     /// <summary>Whether a song's parts to listen to name the part a question's device plays, any for a question naming none.</summary>
     private static bool Names(Question question, string[] listen) => question.Part is not { } part || listen.Any(x => x.Split(" (")[0] == part);

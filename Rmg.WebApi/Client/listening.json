@@ -1,574 +1,5 @@
 [
   {
-    "id": "trance-build-stutter",
-    "question": "A Trance build's chords, pad or lead struck again and again over the bars before the drop, in 8ths, then 16ths, then 32nds with the snare's roll, against the same build played as written: the build winding up into the drop, or a part stuttering over it?",
-    "decides": "Whether a dance genre's parts stutter over a drop's build on the snare roll's grid (articulation.tremoloBuild, Trance and Psytrance 10-20-30, House 5-10-15, Techno 5-10-20, Drum and bass 5-15-25: Articulations.Tremolo over FormLayers.BuildOf, a synth struck at the roll's step, a hand no quicker than it plays), here every part that may building into every drop against none; heard worse, the genres' chances lowered or taken out.",
-    "genre": "trance",
-    "with": {
-      "genre": {
-        "articulation": {
-          "tremoloBuild": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "articulation": {
-          "tremoloBuild": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 137.4,
-        "from": 135.6,
-        "listen": [
-          "Riff (Lead 2 (sawtooth))",
-          "Melody (Lead 1 (square))",
-          "Chords (Pad 3 (polysynth))"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 120,
-        "from": 118.2,
-        "listen": [
-          "Pad (Pad 7 (halo))",
-          "Bass (Synth Bass 2)",
-          "Chords (Pad 3 (polysynth))"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 135.3,
-        "from": 133.6,
-        "listen": [
-          "Melody (Lead 2 (sawtooth))",
-          "Chords (Pad 3 (polysynth))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 76.7,
-        "from": 75,
-        "listen": [
-          "Melody (Lead 2 (sawtooth))",
-          "Riff (Lead 2 (sawtooth))",
-          "Chords (Synth Strings 1)"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 209.6,
-        "from": 207.9,
-        "listen": [
-          "Pad (Pad 8 (sweep))",
-          "Chords (Synth Strings 1)",
-          "Melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 190.6,
-        "from": 188.8,
-        "listen": [
-          "Pad (Pad 7 (halo))",
-          "Melody (Lead 2 (sawtooth))",
-          "Riff (Lead 2 (sawtooth))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "fmgame-channel-echo",
-    "question": "A 16-bit game's lead played again by the counter-melody on a second channel, an 8th or a dotted 8th later, quieter, in the lead's own sound, as an FM composer echoed it by hand, against the counter-melody playing a line of its own: a lead with width, or a smear?",
-    "decides": "Whether a game genre's counter-melody echoes its melody (doubling.channelEcho, 16-bit game 50-60-70, Chiptune 30-40-50: LineDoubling.EchoChance, the delay the song's, an 8th at the plain end, a dotted 8th or a quarter wilder), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves, which an echoed melody leaves out; heard worse, the genres' chances lowered or taken out.",
-    "genre": "fmGame",
-    "with": {
-      "genre": {
-        "doubling": {
-          "channelEcho": 100,
-          "octaves": 0
-        },
-        "parts": {
-          "counterMelody": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "doubling": {
-          "channelEcho": 0,
-          "octaves": 0
-        },
-        "parts": {
-          "counterMelody": 100
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "0",
-        "at": 13.9,
-        "from": 12.2,
-        "listen": [
-          "Counter-melody (Glockenspiel)"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 52.8,
-        "from": 50.5,
-        "listen": [
-          "Counter-melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 28.7,
-        "from": 26.9,
-        "listen": [
-          "Counter-melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 65.7,
-        "from": 63.4,
-        "listen": [
-          "Counter-melody (Electric Piano 2)"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 29.5,
-        "from": 27.7,
-        "listen": [
-          "Counter-melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 71.8,
-        "from": 70.2,
-        "listen": [
-          "Counter-melody (Synth Brass 2)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "chamber-deceptive-cadence",
-    "question": "A Chamber piece's phrase cadencing on V and moving to vi where home was expected, then played again to close home, against the phrase closing home the first time: a period drawn out, or one that loses its way?",
-    "decides": "Whether the concert and ballad genres' cadences deceive (deceptiveCadence.sections, Chamber 20-25-25, Orchestral 20-25-25, Cinematic piano 15-25-30, Symphonic 10-15-20, Power ballad 10-15-15, Pop and Soul 5-10-10: Progressions.DeceptiveRun, the section's last pass from vi, ♭VI in minor, and that pass played again from home), here every section that cadences home deceiving against none; heard worse, the genres' chances lowered or taken out.",
-    "genre": "chamber",
-    "with": {
-      "genre": {
-        "deceptiveCadence": {
-          "sections": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "deceptiveCadence": {
-          "sections": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 19.1,
-        "from": 17.5,
-        "listen": [
-          "Chords (Harpsichord)",
-          "Melody (Clarinet)",
-          "Bass (Cello)"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 267.3,
-        "from": 264.8,
-        "listen": [
-          "Melody (Violin)",
-          "Bass (Cello)",
-          "Counter-melody (Clarinet)"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 7.4,
-        "from": 5.6,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Cello)",
-          "Melody (Violin)"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 91.4,
-        "from": 89.2,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Cello)",
-          "Melody (Oboe)"
-        ]
-      },
-      {
-        "seed": "B",
-        "at": 115.6,
-        "from": 113.7,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Cello)",
-          "Melody (Violin)"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 90,
-        "from": 88.1,
-        "listen": [
-          "Melody (Clarinet)",
-          "Bass (Cello)",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "jazzmetal-closing-cycle",
-    "question": "A Jazz metal riff of odd groups, the piano and the bass in unison, closing on the bar, 3+3+3+3+4 or 5+5+6 in a bar of 4/4 over a backbeat that keeps it, against the same riff's cycle drifting across the bar lines until its pattern starts it afresh: a folk dance's lilt over the groove, or a riff that only stumbles?",
-    "decides": "Whether a genre's polymeter closes on the bar (polymeter.closes, Jazz metal 70-60-40: Polymeter.Closing, the cell as often as the fewest bars dividing its pattern's hold it twice and a closing cell the rest), here every polymetric section closing against drifting; heard worse, Jazz metal's cycles drifting as the songs' do.",
-    "genre": "jazzMetal",
-    "with": {
-      "genre": {
-        "polymeter": {
-          "closes": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "polymeter": {
-          "closes": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "4",
-        "at": 3.4,
-        "from": 3.4,
-        "listen": [
-          "Kick"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 59.9,
-        "from": 58.1,
-        "listen": [
-          "Riff (Acoustic Grand Piano)",
-          "Chords (Acoustic Grand Piano)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 0.8,
-        "from": 0.8,
-        "listen": [
-          "Riff (Acoustic Grand Piano)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 242.3,
-        "from": 240.9,
-        "listen": [
-          "Riff (Acoustic Grand Piano)",
-          "Bass (Synth Bass 1)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 63.6,
-        "from": 61.4,
-        "listen": [
-          "Bass (Electric Bass (finger))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 292.4,
-        "from": 290.7,
-        "listen": [
-          "Melody (Acoustic Grand Piano)",
-          "Chords (Acoustic Grand Piano)",
-          "Riff (Acoustic Grand Piano)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "jazzmetal-voice-unison",
-    "question": "A Jazz metal melody on the piano sung with it in unison by a wordless voice, note for note in the piano's register, against the voice singing a counter-melody of its own: a tune carried by the voice, or a doubling that blurs the piano?",
-    "decides": "Whether a genre's counter-melody sings the melody in unison (doubling.unison, Jazz metal 60-70-70: LineDoubling.UnisonChance, a voice on the line's note alone where the piano stacks a chord), here every section its counter-melody plays in against none, every song given a counter-melody and its lines in no octaves; heard worse, Jazz metal's unison lowered or taken out.",
-    "genre": "jazzMetal",
-    "with": {
-      "genre": {
-        "doubling": {
-          "unison": 100,
-          "octaves": 0
-        },
-        "parts": {
-          "counterMelody": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "doubling": {
-          "unison": 0,
-          "octaves": 0
-        },
-        "parts": {
-          "counterMelody": 100
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 122.4,
-        "from": 120.4,
-        "listen": [
-          "Counter-melody (Choir Aahs)"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 168.7,
-        "from": 165.1,
-        "listen": [
-          "Counter-melody (Voice Oohs)"
-        ]
-      },
-      {
-        "seed": "A",
-        "at": 148.3,
-        "from": 145.1,
-        "listen": [
-          "Counter-melody (Voice Oohs)"
-        ]
-      },
-      {
-        "seed": "G",
-        "at": 55.2,
-        "from": 53.5,
-        "listen": [
-          "Counter-melody (Voice Oohs)"
-        ]
-      },
-      {
-        "seed": "H",
-        "at": 198.4,
-        "from": 196.8,
-        "listen": [
-          "Counter-melody (Voice Oohs)"
-        ]
-      },
-      {
-        "seed": "O",
-        "at": 152.6,
-        "from": 151.2,
-        "listen": [
-          "Counter-melody (Voice Oohs)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "ballad-suspension",
-    "question": "A Power ballad's held chords suspended, the third lifted to the fourth or lowered to the second and back, its cadence's chord a sus4 falling to the third, against the same chords held plain: a cadence that leans home, or one that dithers?",
-    "decides": "Whether the seven genres naming it suspend a held chord (harmonyDevices.suspension, Power ballad 20-40-40: InnerLines.Suspend, the cadence's chord sus4 then the third at the plain end, any held chord sus2 then sus4 then the third at the wild), here every section suspending against none; heard worse, the genres' chances lowered or taken out.",
-    "genre": "ballad",
-    "with": {
-      "genre": {
-        "harmonyDevices": {
-          "suspension": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "harmonyDevices": {
-          "suspension": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "4",
-        "at": 55.8,
-        "from": 50.2,
-        "listen": [
-          "Melody (Electric Guitar (clean))",
-          "Chords (Acoustic Guitar (steel))"
-        ]
-      },
-      {
-        "seed": "5",
-        "at": 41.8,
-        "from": 38.2,
-        "listen": [
-          "Chords (Electric Guitar (clean))",
-          "Melody (Acoustic Grand Piano)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 74,
-        "from": 71.9,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 129.6,
-        "from": 124.8,
-        "listen": [
-          "Chords (Acoustic Guitar (steel))",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 27.8,
-        "from": 24.3,
-        "listen": [
-          "Bass (Electric Bass (finger))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "N",
-        "at": 4.2,
-        "from": 0.8,
-        "listen": [
-          "Chords (Electric Guitar (clean))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "trance-build-kickout",
-    "question": "A Trance build into its drop played without the kick, and the bass with it, the snare's roll and the riser over no low end for its last bars until the drop's downbeat brings both back, against the same build over the kick's four on the floor: a drop that lands harder, or a build that loses its drive?",
-    "decides": "Whether a dance genre's drop takes the kick out over its build (kickOut.drops, Trance 50-70-80, Psytrance 40-60-70, the other dropping genres as their lines: GrooveTreatment.KickOut over FormLayers.BuildOf, the bass leaving with it, KickOutBass), here every drop's build whose kick plays against none; heard worse, Trance's and Psytrance's chances lowered to their lines'.",
-    "genre": "trance",
-    "with": {
-      "genre": {
-        "kickOut": {
-          "drops": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "kickOut": {
-          "drops": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "5",
-        "at": 190.6,
-        "from": 188.8,
-        "listen": [
-          "Bass (Synth Bass 2)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 49.4,
-        "from": 47.6,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "7",
-        "at": 77.1,
-        "from": 75.3,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 241.7,
-        "from": 240,
-        "listen": [
-          "Kick",
-          "Melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "9",
-        "at": 135.1,
-        "from": 133.3,
-        "listen": [
-          "Bass (Synth Bass 2)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "A",
-        "at": 164.7,
-        "from": 162.9,
-        "listen": [
-          "Bass (Synth Bass 1)",
-          "Kick"
-        ]
-      }
-    ]
-  },
-  {
     "id": "soul-four-to-the-bar",
     "question": "A Soul section's piano or organ striking its chord on every beat, four to the bar, as a Motown piano pumps under the backbeat, against the chords playing their own rhythm: a pulse that drives the groove, or chords that plod?",
     "decides": "Whether the swing and soul genres' chords play four to the bar (figure.chords fourToTheBar, Jazz 10-15-20, Soul and Blues 15-20-25, Country 5-10-10: Figures.All, a chord on every beat of any meter), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
@@ -642,14 +73,14 @@
     ]
   },
   {
-    "id": "reggae-double-skank",
-    "question": "A Reggae section's chop struck twice, on 2 and 4 and again the 8th after each, the double skank, against the chords playing their own skank: a busier lift under a chorus, or a chop that crowds the one drop?",
-    "decides": "Whether the reggae genres' chords play the double skank (figure.chords doubleSkank, Reggae 10-20-30, Dub 10-15-20: Figures.All, the likelier the louder the section), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
-    "genre": "reggae",
+    "id": "pop-strum",
+    "question": "A Pop section's chords strummed down, down-up, up-down-up, on 1, 2, the 2-and, the 3-and, 4 and the 4-and, against the chords playing their own rhythm: a strummed guitar's lift, or a pattern that sounds canned?",
+    "decides": "Whether the songwriter genres' chords strum (figure.chords strum, Pop 10-20-25, Power ballad 10-15-20, Folk 20-30-30, Country 10-20-20, Lyrical guitar 5-10-15: Figures.All, loose as a strummer varies it, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
+    "genre": "pop",
     "with": {
       "genre": {
         "figure.chords": {
-          "doubleSkank": 100
+          "strum": 100
         }
       },
       "settings": {}
@@ -658,7 +89,253 @@
       "skip": [],
       "genre": {
         "figure.chords": {
-          "doubleSkank": 0
+          "strum": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "8",
+        "at": 8,
+        "from": 6.1,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 115.9,
+        "from": 113.8,
+        "listen": [
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 161.3,
+        "from": 159.3,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "V",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 3 (polysynth))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "medieval-drone",
+    "question": "A Medieval song with no bass, its pad holding the home's root and fifth under a whole section as a hurdy-gurdy's or a bagpipe's drone while the chords move over it, against the pad holding the chords: the drone the genre promises, or a fifth that muddies the changes?",
+    "decides": "Whether a song with no bass holds its sections' pedals in the pad, an open fifth on the pedal's note at the bottom of its range (SectionPedals.Holders, the genres' pedals as they are: harmonyDevices.pedal and sectionPedal, Medieval's drones 60 of 100 places, Dungeon synth's 100), here every section droning against none, every song given a pad and no bass; heard worse, the pad left to its chords, the pedal the bass's alone.",
+    "genre": "medieval",
+    "with": {
+      "genre": {
+        "harmonyDevices": {
+          "pedal": 100
+        },
+        "sectionPedal": {
+          "home": 0,
+          "dominant": 0,
+          "drone": 100
+        },
+        "parts": {
+          "bass": 0,
+          "pad": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "harmonyDevices": {
+          "pedal": 0
+        },
+        "parts": {
+          "bass": 0,
+          "pad": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 19.3,
+        "from": 17.7,
+        "listen": [
+          "Pad (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 171.5,
+        "from": 168.8,
+        "listen": [
+          "Pad (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 81.3,
+        "from": 78.4,
+        "listen": [
+          "Pad (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 150.4,
+        "from": 147.5,
+        "listen": [
+          "Pad (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 65.1,
+        "from": 63.2,
+        "listen": [
+          "Pad (Choir Aahs)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 44.3,
+        "from": 41.5,
+        "listen": [
+          "Pad (Drawbar Organ)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chamber-six-four",
+    "question": "A Chamber phrase's last bar of V opening on the home chord over the V's bass, the cadential six-four, the upper parts falling onto V's chord over the note the bass holds before home, against the bar on V alone: a cadence that arrives, or a bar that stalls?",
+    "decides": "Whether the concert and ballad genres' cadences open on the six-four (cadentialSixFour.sections, Chamber 60-50-30, Orchestral 50-45-30, Cinematic piano 40-40-30, Symphonic 40-35-25, Power ballad 20-20-15, Soul 10-15-10: Progressions.SixFour, a pattern's last V a bar long or longer halved, the home chord's shape first, the bass holding the V's root under both halves, SectionPedals), here every such cadence against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "chamber",
+    "with": {
+      "genre": {
+        "cadentialSixFour": {
+          "sections": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "cadentialSixFour": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 18.8,
+        "from": 17.5,
+        "listen": [
+          "Melody (Clarinet)",
+          "Chords (Harpsichord)",
+          "Bass (Cello)"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 91.8,
+        "from": 88.9,
+        "listen": [
+          "Chords (Harpsichord)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 64.3,
+        "from": 61.8,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Bass (Cello)",
+          "Melody (Violin)"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 89.6,
+        "from": 87.1,
+        "listen": [
+          "Bass (Pizzicato Strings)",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 59.6,
+        "from": 57.9,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 4.3,
+        "from": 2.9,
+        "listen": [
+          "Melody (Violin)",
+          "Chords (Acoustic Grand Piano)",
+          "Counter-melody (Viola)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "country-walkup",
+    "question": "A Country bass walking up or down the scale on the bar's last beats into the next chord's root a third or a fourth away, G–A–B into C, against the bass leading in by one note or none: the walk-up that ties the changes together, or a run that crowds the tune?",
+    "decides": "Whether Country's and Bluegrass's basses walk into their chords within a section (bassApproach.walk, Country 60-50-40, Bluegrass 70-60-45, chromaticWalk 0-10-25 each: LineFills.WalkUps, on the bar's pulses, where the bass lands on the root a third or a fourth from its note before, some 3% and 5% of their changes), here every approach a walk where it can against none; heard worse, the walk taken out or made rarer.",
+    "genre": "country",
+    "with": {
+      "genre": {
+        "bassApproach": {
+          "scaleStep": 0,
+          "halfStepBelow": 0,
+          "halfStepAbove": 0,
+          "fifth": 0,
+          "anticipation": 0,
+          "walk": 100,
+          "chromaticWalk": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "bassApproach": {
+          "walk": 0,
+          "chromaticWalk": 0
         }
       },
       "settings": {}
@@ -666,63 +343,63 @@
     "seeds": [
       {
         "seed": "5",
-        "at": 31.2,
-        "from": 29.3,
+        "at": 18,
+        "from": 15.6,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Acoustic Bass)"
         ]
       },
       {
-        "seed": "6",
-        "at": 148.2,
-        "from": 146.3,
+        "seed": "G",
+        "at": 97.9,
+        "from": 95.9,
         "listen": [
-          "Chords (Percussive Organ)"
+          "Bass (Acoustic Bass)"
         ]
       },
       {
-        "seed": "8",
-        "at": 7.1,
-        "from": 5.5,
+        "seed": "I",
+        "at": 81.7,
+        "from": 80.4,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Electric Bass (finger))"
         ]
       },
       {
-        "seed": "F",
-        "at": 48.4,
-        "from": 46.5,
+        "seed": "N",
+        "at": 88.1,
+        "from": 86,
         "listen": [
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "J",
-        "at": 177.2,
-        "from": 175.4,
-        "listen": [
-          "Chords (Acoustic Grand Piano)"
+          "Bass (Electric Bass (finger))"
         ]
       },
       {
         "seed": "P",
-        "at": 0,
-        "from": 0,
+        "at": 17.3,
+        "from": 15.7,
         "listen": [
-          "Chords (Electric Guitar (clean))"
+          "Bass (Electric Bass (finger))"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 102.2,
+        "from": 99.8,
+        "listen": [
+          "Bass (Acoustic Bass)"
         ]
       }
     ]
   },
   {
-    "id": "latin-dembow",
-    "question": "A Latin section's kit playing the dembow, the kick on every beat under the snare's 3+3+2 on the 16th before 2 and 4 and on the 2-and and 4-and, against the kit's own groove: reggaeton's pulse over the band, or a beat that fights the clave?",
-    "decides": "Whether the Latin, reggae and hip-hop genres' drums play the dembow (figure.ground dembow, Latin and Reggae 0-5-15, Dub 0-5-10, Hip-hop and Trap 5-10-15: Figures.All, drawn by the kick and played by the snare, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.",
-    "genre": "latin",
+    "id": "jazz-backgrounds",
+    "question": "A Jazz solo's second chorus with the counter-melody coming in behind it, softly, holding the chords' thirds and sevenths or playing its own line, against the soloist over the rhythm section alone: a band lifting its soloist, or a part crowding it?",
+    "decides": "Whether Jazz, Soul and Ska back a solo's later passes (solos.backgrounds, 20-40-50 each, the songs' own 0-10-20: Solos.Backgrounds, the riff or the counter-melody resting through the solo's first pass and coming in after it, its guide tones held at the plain end and its own line at the wild, quieter; some 12% of Jazz's later passes), here every solo of two passes or more against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "jazz",
     "with": {
       "genre": {
-        "figure.ground": {
-          "dembow": 100
+        "solos": {
+          "backgrounds": 100
         }
       },
       "settings": {}
@@ -730,66 +407,368 @@
     "without": {
       "skip": [],
       "genre": {
-        "figure.ground": {
-          "dembow": 0
+        "solos": {
+          "backgrounds": 0
         }
       },
       "settings": {}
     },
     "seeds": [
       {
-        "seed": "D",
-        "at": 107.2,
-        "from": 104.5,
+        "seed": "5",
+        "at": 26.7,
+        "from": 25.3,
         "listen": [
-          "Acoustic Snare",
-          "Kick"
+          "Counter-melody (French Horn)"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 357.8,
+        "from": 356.4,
+        "listen": [
+          "Chords (Electric Guitar (jazz))",
+          "Bass (Drawbar Organ)",
+          "Counter-melody (Trombone)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 72.5,
+        "from": 71.1,
+        "listen": [
+          "Counter-melody (French Horn)"
+        ]
+      },
+      {
+        "seed": "Z",
+        "at": 82.6,
+        "from": 80.7,
+        "listen": [
+          "Chords (Electric Guitar (jazz))",
+          "Bass (Acoustic Bass)",
+          "Counter-melody (Trombone)"
+        ]
+      },
+      {
+        "seed": "17",
+        "at": 404,
+        "from": 403,
+        "listen": [
+          "Counter-melody (Clarinet)",
+          "Melody (Alto Sax)"
+        ]
+      },
+      {
+        "seed": "1C",
+        "at": 48.9,
+        "from": 47.3,
+        "listen": [
+          "Bass (Contrabass)",
+          "Counter-melody (Clarinet)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ballad-octave",
+    "question": "A Power ballad's last chorus sung an octave up, every note of its tune over where the earlier choruses sat, against the last chorus where they sat: the climax the song builds to, or a tune pushed too high?",
+    "decides": "Whether the ballad and pop genres take the song's last louder return, its last chorus most often, up the octave (louderForms.melody, Power ballad 40-50-60, Pop and Soul and Symphonic metal 20-30-40, Country and Synthwave 15-25-35, Rock 10-20-30, the songs' own none: OctaveUp, the melody raised whole where it has room within a fifth over its part's range and its instrument's top, its unison copies with it), here every song's raised where it has room against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "ballad",
+    "with": {
+      "genre": {
+        "louderForms": {
+          "melody": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "louderForms": {
+          "melody": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 210.9,
+        "from": 208.5,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 243.5,
+        "from": 240.6,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 186.3,
+        "from": 183.1,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "c",
+        "at": 247.8,
+        "from": 245,
+        "listen": [
+          "Melody (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "e",
+        "at": 247.5,
+        "from": 245.6,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "l",
+        "at": 229.7,
+        "from": 226.1,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "orchestral-pizzicato",
+    "question": "An Orchestral quieter section with its strings plucked, the string chords broken pizzicato and let ring and the contrabass plucked, against the same section bowed: an orchestra lightening its verse, or the strings gone thin?",
+    "decides": "Whether the orchestral genres pluck their quieter sections (louderForms.pizzicato, Orchestral, Cinematic piano and Chamber 20-40-50, the songs' own none: SectionFormKind.Plucked, the chords' string ensembles on the pizzicato strings breaking the chords in 8ths or slower and let ring, a cello bass on them and a contrabass on the acoustic bass, the pad bowed on; some 27% of Orchestral's quieter sections), here every quieter section with strings to pluck against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "orchestral",
+    "with": {
+      "genre": {
+        "louderForms": {
+          "pizzicato": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "louderForms": {
+          "pizzicato": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "6",
+        "at": 195.5,
+        "from": 193.4,
+        "listen": [
+          "Chords (String Ensemble 2)",
+          "Bass (Contrabass)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pizzicato Strings)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 26.3,
+        "from": 24.4,
+        "listen": [
+          "Chords (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 33,
+        "from": 30,
+        "listen": [
+          "Bass (Acoustic Bass)",
+          "Chords (Pizzicato Strings)"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 187.4,
+        "from": 185.5,
+        "listen": [
+          "Chords (Tremolo Strings)"
+        ]
+      },
+      {
+        "seed": "R",
+        "at": 3.8,
+        "from": 1.9,
+        "listen": [
+          "Chords (Pizzicato Strings)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trap-triplet-flow",
+    "question": "A Trap melody's bar sung in triplets, three notes to a beat running against the straight hi-hats, a phrase's second or fourth bar most often, against the same bar in the melody's straight rhythm: the rapper's flow that rides the beat, or a bar that stumbles?",
+    "decides": "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it; 35% of Trap's sections and 24% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.",
+    "genre": "trap",
+    "with": {
+      "genre": {
+        "sung": {
+          "triplets": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "sung": {
+          "triplets": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 136.9,
+        "from": 135.2,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 9.1,
+        "from": 7.3,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 82.5,
+        "from": 80.7,
+        "listen": [
+          "Melody (Flute)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 41.7,
+        "from": 40,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 6.5,
+        "from": 4.9,
+        "listen": [
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 113.4,
+        "from": 111.7,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "techno-gate-course",
+    "question": "A long Techno section whose looping riff, bass and arpeggio open their gate a step each phrase, clipped blips at its start lengthening to full notes by its end, against the same section at the parts' own note lengths throughout: the loop evolving as a producer turns its decay, or a figure that only gets mushier?",
+    "decides": "Whether a section's course is heard through its first reader, the loop's gate (course, Techno: flat 100-60-40, rising 0-30-40, falling 0-10-20, risingFalling 0-15-25, the songs' own flat: SectionCourses.Gate, the riff's, its twin's, the bass's and a broken chord part's notes a quarter of the way to their next at the course's lowest to the whole at its highest, a step each phrase, open in a drop's build; half of Techno's sections of two phrases or more, the bass and a broken chord part heard the most, a riff of 16ths little, as no note is cut below a 32nd), here every section rising against none; heard worse, the course taken out and its second reader, the feel (#288), not built; heard better, the feel built on it.",
+    "genre": "techno",
+    "with": {
+      "genre": {
+        "course": {
+          "flat": 0,
+          "rising": 100,
+          "falling": 0,
+          "risingFalling": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "course": {
+          "flat": 100,
+          "rising": 0,
+          "falling": 0,
+          "risingFalling": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 54.1,
+        "from": 52.4,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 337.9,
+        "from": 336,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Synth Bass 2)"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 225.9,
+        "from": 224.1,
+        "listen": [
+          "Bass (Synth Bass 1)"
         ]
       },
       {
         "seed": "M",
-        "at": 42.8,
-        "from": 40.4,
+        "at": 101.1,
+        "from": 99.2,
         "listen": [
-          "Acoustic Snare",
-          "Kick"
+          "Bass (Synth Bass 1)"
         ]
       },
       {
-        "seed": "X",
-        "at": 303.5,
-        "from": 301.4,
+        "seed": "N",
+        "at": 71.1,
+        "from": 69.3,
         "listen": [
-          "Acoustic Snare",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "t",
-        "at": 75.3,
-        "from": 73.1,
-        "listen": [
-          "Acoustic Snare",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "1Q",
-        "at": 34.4,
-        "from": 32.3,
-        "listen": [
-          "Rhythm part (Acoustic Guitar (nylon))",
-          "Acoustic Snare",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "1V",
-        "at": 220.2,
-        "from": 218,
-        "listen": [
-          "Acoustic Snare",
-          "Kick"
+          "Bass (Synth Bass 1)",
+          "Chords (Pad 3 (polysynth))"
         ]
       }
     ]

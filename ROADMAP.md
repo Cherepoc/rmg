@@ -43,7 +43,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026) is the six it holds. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026) is its first ten. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -257,7 +257,15 @@ drums moved by a section's energy (`rock-ride-chorus`), the club presets' quiete
 (`club-breakdown-lead`), Celtic's lilt (`celtic-jig-lilt`), Orchestral's waltz (`orchestral-waltz`), the rootless voicing
 (`jazz-rootless`), the bass walking under a solo (`country-solo-walk`), Dub's riddim (`dub-riddim`), the cáscara
 (`latin-cascara`) and the modal shuttle (`celtic-modal-shuttle`), each 6 to none and kept as built; the Power ballad's
-suspension (`ballad-suspension`) 2 to none, four unsure, kept and put back on the queue's end to be heard again.
+suspension (`ballad-suspension`) 2 to none, four unsure, kept and put back on the queue's end to be heard again. The
+twenty-sixth round (29 November 2026), answered by 2 December 2026: a Trance build's stutter and its kick-out
+(`trance-build-stutter`, `trance-build-kickout`), the 16-bit game's channel echo (`fmgame-channel-echo`), Jazz metal's
+closing cycle and its voice in unison (`jazzmetal-closing-cycle`, `jazzmetal-voice-unison`) and the dembow
+(`latin-dembow`), each 6 to none, and the double skank (`reggae-double-skank`) 9 to none, each kept as built; the
+deceptive cadence (`chamber-deceptive-cadence`) unanswered and the suspension unanswered again, kept by the owner's
+word that a fine harmonic difference they cannot tell apart is a yes (2 December 2026); four to the bar
+(`soul-four-to-the-bar`) unanswered, its first song's chords heard broken rather than pumped, fixed (f8128c47) and
+asked again.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -330,7 +338,12 @@ suspension (`ballad-suspension`) 2 to none, four unsure, kept and put back on th
   drums and instruments moved by its energy in Rock and the club presets (`rock-ride-chorus`, `club-breakdown-lead`),
   Celtic's lilt and Orchestral's waltz (`celtic-jig-lilt`, `orchestral-waltz`), the rootless voicing (`jazz-rootless`),
   the walk under a solo (`country-solo-walk`), the riddim (`dub-riddim`), the cáscara (`latin-cascara`) and the modal
-  shuttle (`celtic-modal-shuttle`), each 6 to none.
+  shuttle (`celtic-modal-shuttle`), each 6 to none; and of the twenty-sixth (2 December 2026), a Trance build's stutter
+  and kick-out (`trance-build-stutter`, `trance-build-kickout`), the channel echo (`fmgame-channel-echo`), Jazz metal's
+  closing cycle and voice in unison (`jazzmetal-closing-cycle`, `jazzmetal-voice-unison`), the dembow (`latin-dembow`)
+  and the double skank (`reggae-double-skank`), each 6 to none or more, and the deceptive cadence and the suspension
+  (`chamber-deceptive-cadence`, `ballad-suspension`) kept unanswered, by the owner's word that a fine harmonic
+  difference they cannot hear is a yes.
 - **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -508,7 +521,7 @@ it; the guitars' choices off. Over 32 songs (`GenreIdiomsReportTest`): 51% of se
 closing on the bar, 52% on one chord, 30% over a pedal, 15% sung in unison, the snare on 2 and 4 in 42% of bars as a
 third of the sections play in half time, the tempo 135 on the average; the riff chugging in 12% of sections, though the
 preset names none, as a fierce mood leans it. Asked as `jazzmetal-closing-cycle` (heard 0.59 apart in the songs it
-would ask) and `jazzmetal-voice-unison` (0.19), queued.
+would ask) and `jazzmetal-voice-unison` (0.19), each kept 6 to none (2 December 2026).
 
 Later, should listening ask (P3): a cycle shrinking in a later appearance, 5 to 4 and 3 to 2, the climax's, as
 `Polymeter.GrowChance` grows one; a section's last bar lengthened, seven bars of 5/8 and one of 7/8, as
