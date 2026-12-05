@@ -791,11 +791,13 @@ internal sealed class SectionGenerator
             if (hooks && hookMoves && _tracks.Definitions[trackNumber].Role == TrackRole.Melody)
                 trackStateMap = trackStateMap.With(CompositionStateKinds.LineHookMoves, 1);
             // and a bar of its pattern sung in triplets now and then, a rapper's flow, a phrase's second or fourth the likelier,
-            // from a sequence of its own, in a bar that holds them (MelodyLayers.HoldsTriplets)
+            // from a sequence of its own, in a bar that holds them (MelodyLayers.HoldsTriplets), and in a straight feel, as a
+            // melody in triplets or another tuplet already sings across the beat, a bar of triplets nothing heard apart
             if (_tracks.Definitions[trackNumber].Role == TrackRole.Melody)
             {
                 var flow = Stream(sectionId, SectionStream.TripletFlow);
-                var triplets = flow.TestProbability(MelodyLayers.Triplets.At(sectionRhythm.Facets[Facet.Melody], _genre.Chance(GenreChoices.Sung, "triplets"))) && MelodyLayers.HoldsTriplets(meter);
+                var triplets = flow.TestProbability(MelodyLayers.Triplets.At(sectionRhythm.Facets[Facet.Melody], _genre.Chance(GenreChoices.Sung, "triplets"))) && MelodyLayers.HoldsTriplets(meter)
+                               && Feels.Of(trackStateMap) == Feels.Straight;
                 var bar = flow.Pick([..Enumerable.Range(0, meter.PatternBarCount).Select(x => new Weighted<int>(x % meter.PhraseBars % 2 == 1 ? MelodyLayers.TripletBarOdds : 1, x))]);
                 StateTrace.RecordSection(TracePoints.TripletFlow, SectionTrace, sectionId, triplets ? $"bar {bar + 1}" : "none", triplets ? bar : null);
                 if (triplets)

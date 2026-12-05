@@ -642,22 +642,6 @@
     },
     "seeds": [
       {
-        "seed": "2",
-        "at": 136.9,
-        "from": 135.2,
-        "listen": [
-          "Melody (Lead 1 (square))"
-        ]
-      },
-      {
-        "seed": "3",
-        "at": 9.1,
-        "from": 7.3,
-        "listen": [
-          "Melody (Acoustic Grand Piano)"
-        ]
-      },
-      {
         "seed": "4",
         "at": 82.5,
         "from": 80.7,
@@ -687,6 +671,22 @@
         "from": 111.7,
         "listen": [
           "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 25,
+        "from": 23.3,
+        "listen": [
+          "Melody (Glockenspiel)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 29.1,
+        "from": 27.3,
+        "listen": [
+          "Melody (Flute)"
         ]
       }
     ]

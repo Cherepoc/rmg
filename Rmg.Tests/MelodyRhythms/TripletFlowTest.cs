@@ -1,5 +1,6 @@
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Songs;
 
 namespace Rmg.Tests.MelodyRhythms;
@@ -71,5 +72,38 @@ public sealed class TripletFlowTest
         Console.WriteLine($"{bars} triplet bars, {notes} notes, {offStraight} off the straight 8ths, {doubled} doubled");
         await Assert.That(bars).IsGreaterThan(SongCount);
         await Assert.That(offStraight).IsGreaterThan(notes / 4);
+    }
+
+    /// <summary>
+    ///     No section sings a bar in triplets in a feel other than straight, its own or the song's, as a melody in triplets or
+    ///     another tuplet already sings across the beat and a bar of triplets is not heard apart (Trap's seed 2 in round 27, its
+    ///     every section in triplets); in wild songs, where the feel changes often and the meter still holds triplets, so that
+    ///     sections in another feel that could sing them are met and drawn none.
+    /// </summary>
+    [Test]
+    public async Task ABarInTriplets_IsSungOnlyInAStraightFeel()
+    {
+        var overrides = new SongOverrides(Base: 0.8, Genre: TestCorpus.Always(GenreChoices.Sung, "triplets"));
+        var (straight, other) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, overrides)))
+        {
+            var songFeel = (int)song.Trace.First(x => x.Point == TracePoints.Feel && x.Track == StateTrace.SongTrack).Value!;
+            var feels = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (int)x.First().Value!);
+            var meters = song.Map.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
+            foreach (var flow in song.Trace.Where(x => x.Point == TracePoints.TripletFlow && MelodyLayers.HoldsTriplets(meters[x.Section])))
+            {
+                var feel = feels.GetValueOrDefault(flow.Section, songFeel);
+                if (feel == Feels.Straight)
+                    straight++;
+                else
+                {
+                    other++;
+                    await Assert.That(flow.Value).IsNull().Because($"seed {song.Seed}, section {flow.Section} in feel {feel}");
+                }
+            }
+        }
+
+        Console.WriteLine($"{straight} sections holding triplets in a straight feel, {other} in another");
+        await Assert.That(other).IsGreaterThan(0);
     }
 }
