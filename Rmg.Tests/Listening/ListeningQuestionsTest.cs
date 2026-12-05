@@ -65,63 +65,17 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("soul-four-to-the-bar", "A Soul section's piano or organ striking its chord on every beat, four to the bar, as a Motown piano pumps under the backbeat, against the chords playing their own rhythm: a pulse that drives the groove, or chords that plod?",
-            "Whether the swing and soul genres' chords play four to the bar (figure.chords fourToTheBar, Jazz 10-15-20, Soul and Blues 15-20-25, Country 5-10-10: Figures.All, a chord on every beat of any meter), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "soul", [],
-            new() { ["figure.chords"] = new() { ["fourToTheBar"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "fourToTheBar") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "fourToTheBar"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["fourToTheBar"] = 100 } }),
-        new("pop-strum", "A Pop section's chords strummed down, down-up, up-down-up, on 1, 2, the 2-and, the 3-and, 4 and the 4-and, against the chords playing their own rhythm: a strummed guitar's lift, or a pattern that sounds canned?",
-            "Whether the songwriter genres' chords strum (figure.chords strum, Pop 10-20-25, Power ballad 10-15-20, Folk 20-30-30, Country 10-20-20, Lyrical guitar 5-10-15: Figures.All, loose as a strummer varies it, in a bar of four alone), here as likely as the part's own rhythm in every section against never; heard worse, the genres' weights lowered or taken out.", "pop", [],
-            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
-        new("medieval-drone", "A Medieval song with no bass, its pad holding the home's root and fifth under a whole section as a hurdy-gurdy's or a bagpipe's drone while the chords move over it, against the pad holding the chords: the drone the genre promises, or a fifth that muddies the changes?",
-            "Whether a song with no bass holds its sections' pedals in the pad, an open fifth on the pedal's note at the bottom of its range (SectionPedals.Holders, the genres' pedals as they are: harmonyDevices.pedal and sectionPedal, Medieval's drones 60 of 100 places, Dungeon synth's 100), here every section droning against none, every song given a pad and no bass; heard worse, the pad left to its chords, the pedal the bass's alone.", "medieval", [],
-            new() { ["harmonyDevices"] = new() { ["pedal"] = 0 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } },
-            x => PadPedals(x) is { Length: > 0 } at ? at[0] : null, Places: PadPedals, Part: "Pad",
-            WithPatch: new() { ["harmonyDevices"] = new() { ["pedal"] = 100 }, ["sectionPedal"] = new() { ["home"] = 0, ["dominant"] = 0, ["drone"] = 100 }, ["parts"] = new() { ["bass"] = 0, ["pad"] = 100 } }),
-        new("chamber-six-four", "A Chamber phrase's last bar of V opening on the home chord over the V's bass, the cadential six-four, the upper parts falling onto V's chord over the note the bass holds before home, against the bar on V alone: a cadence that arrives, or a bar that stalls?",
-            "Whether the concert and ballad genres' cadences open on the six-four (cadentialSixFour.sections, Chamber 60-50-30, Orchestral 50-45-30, Cinematic piano 40-40-30, Symphonic 40-35-25, Power ballad 20-20-15, Soul 10-15-10: Progressions.SixFour, a pattern's last V a bar long or longer halved, the home chord's shape first, the bass holding the V's root under both halves, SectionPedals), here every such cadence against none; heard worse, the genres' chances lowered or taken out.", "chamber", [],
-            new() { ["cadentialSixFour"] = new() { ["sections"] = 0 } },
-            x => SixFours(x) is { Length: > 0 } at ? at[0] : null, Places: SixFours, Part: "Chords", WithPatch: new() { ["cadentialSixFour"] = new() { ["sections"] = 100 } }),
-        new("country-walkup", "A Country bass walking up or down the scale on the bar's last beats into the next chord's root a third or a fourth away, G–A–B into C, against the bass leading in by one note or none: the walk-up that ties the changes together, or a run that crowds the tune?",
-            "Whether Country's and Bluegrass's basses walk into their chords within a section (bassApproach.walk, Country 60-50-40, Bluegrass 70-60-45, chromaticWalk 0-10-25 each: LineFills.WalkUps, on the bar's pulses, where the bass lands on the root a third or a fourth from its note before, some 3% and 5% of their changes), here every approach a walk where it can against none; heard worse, the walk taken out or made rarer.", "country", [],
-            new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
-            x => WalkUps(x) is { Length: > 0 } at ? at[0] : null, Places: WalkUps, Part: "Bass",
-            WithPatch: new() { ["bassApproach"] = new() { ["scaleStep"] = 0, ["halfStepBelow"] = 0, ["halfStepAbove"] = 0, ["fifth"] = 0, ["anticipation"] = 0, ["walk"] = 100, ["chromaticWalk"] = 0 } }),
-        new("jazz-backgrounds", "A Jazz solo's second chorus with the counter-melody coming in behind it, softly, holding the chords' thirds and sevenths or playing its own line, against the soloist over the rhythm section alone: a band lifting its soloist, or a part crowding it?",
-            "Whether Jazz, Soul and Ska back a solo's later passes (solos.backgrounds, 20-40-50 each, the songs' own 0-10-20: Solos.Backgrounds, the riff or the counter-melody resting through the solo's first pass and coming in after it, its guide tones held at the plain end and its own line at the wild, quieter; some 12% of Jazz's later passes), here every solo of two passes or more against none; heard worse, the genres' chances lowered or taken out.", "jazz", [],
-            new() { ["solos"] = new() { ["backgrounds"] = 0 } },
-            x => Backgrounds(x) is { Length: > 0 } at ? at[0] : null, Places: Backgrounds, Part: "Counter-melody",
-            WithPatch: new() { ["solos"] = new() { ["backgrounds"] = 100 } }),
         new("ballad-octave", "A Power ballad's last chorus sung an octave up, every note of its tune over where the earlier choruses sat, against the last chorus where they sat: the climax the song builds to, or a tune pushed too high?",
-            "Whether the ballad and pop genres take the song's last louder return, its last chorus most often, up the octave (louderForms.melody, Power ballad 40-50-60, Pop and Soul and Symphonic metal 20-30-40, Country and Synthwave 15-25-35, Rock 10-20-30, the songs' own none: OctaveUp, the melody raised whole where it has room within a fifth over its part's range and its instrument's top, its unison copies with it), here every song's raised where it has room against none; heard worse, the genres' chances lowered or taken out.", "ballad", [],
-            new() { ["louderForms"] = new() { ["melody"] = 0 } },
+            "Whether the ballad and pop genres take the song's last louder return, its last chorus most often, up the octave (louderForms.melody, Power ballad 40-50-60, Pop and Soul and Symphonic metal 20-30-40, Country and Synthwave 15-25-35, Rock 10-20-30, the songs' own none: OctaveUp, the melody raised whole where it has room within a fifth over its part's range and its instrument's top, its unison copies with it), here every song's raised where it has room against none, its last chorus asked, and the melody in octaves in neither, as a line doubled an octave down sounds its raised top already (round 27, three of six heard the same); heard worse, the genres' chances lowered or taken out.", "ballad", [],
+            new() { ["louderForms"] = new() { ["melody"] = 0 }, ["doubling"] = new() { ["octaves"] = 0 } },
             x => OctavesUp(x) is { Length: > 0 } at ? at[0] : null, Places: OctavesUp, Part: "Melody",
-            WithPatch: new() { ["louderForms"] = new() { ["melody"] = 100 } }),
-        new("orchestral-pizzicato", "An Orchestral quieter section with its strings plucked, the string chords broken pizzicato and let ring and the contrabass plucked, against the same section bowed: an orchestra lightening its verse, or the strings gone thin?",
-            "Whether the orchestral genres pluck their quieter sections (louderForms.pizzicato, Orchestral, Cinematic piano and Chamber 20-40-50, the songs' own none: SectionFormKind.Plucked, the chords' string ensembles on the pizzicato strings breaking the chords in 8ths or slower and let ring, a cello bass on them and a contrabass on the acoustic bass, the pad bowed on; some 27% of Orchestral's quieter sections), here every quieter section with strings to pluck against none; heard worse, the genres' chances lowered or taken out.", "orchestral", [],
-            new() { ["louderForms"] = new() { ["pizzicato"] = 0 } },
-            x => Pizzicati(x) is { Length: > 0 } at ? at[0] : null, Places: Pizzicati, Part: "Chords",
-            WithPatch: new() { ["louderForms"] = new() { ["pizzicato"] = 100 } }),
+            WithPatch: new() { ["louderForms"] = new() { ["melody"] = 100 }, ["doubling"] = new() { ["octaves"] = 0 } }),
         new("trap-triplet-flow", "A Trap melody's bar sung in triplets, three notes to a beat running against the straight hi-hats, a phrase's second or fourth bar most often, against the same bar in the melody's straight rhythm: the rapper's flow that rides the beat, or a bar that stumbles?",
-            "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it; 35% of Trap's sections and 24% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.", "trap", [],
+            "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it, in a straight feel, a melody already in triplets heard the same with it (round 27); 23% of Trap's sections and 17% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.", "trap", [],
             new() { ["sung"] = new() { ["triplets"] = 0 } },
             x => TripletBars(x) is { Length: > 0 } at ? at[0] : null, Places: TripletBars, Part: "Melody",
-            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } }),
-        new("techno-gate-course", "A long Techno section whose looping riff, bass and arpeggio open their gate a step each phrase, clipped blips at its start lengthening to full notes by its end, against the same section at the parts' own note lengths throughout: the loop evolving as a producer turns its decay, or a figure that only gets mushier?",
-            "Whether a section's course is heard through its first reader, the loop's gate (course, Techno: flat 100-60-40, rising 0-30-40, falling 0-10-20, risingFalling 0-15-25, the songs' own flat: SectionCourses.Gate, the riff's, its twin's, the bass's and a broken chord part's notes a quarter of the way to their next at the course's lowest to the whole at its highest, a step each phrase, open in a drop's build; half of Techno's sections of two phrases or more, the bass and a broken chord part heard the most, a riff of 16ths little, as no note is cut below a 32nd), here every section rising against none; heard worse, the course taken out and its second reader, the feel (#288), not built; heard better, the feel built on it.", "techno", [],
-            new() { ["course"] = new() { ["flat"] = 100, ["rising"] = 0, ["falling"] = 0, ["risingFalling"] = 0 } },
-            x => Coursed(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Coursed(x).Contains(span), Part: "Bass",
-            WithPatch: new() { ["course"] = new() { ["flat"] = 0, ["rising"] = 100, ["falling"] = 0, ["risingFalling"] = 0 } })
+            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } })
     ];
-
-    /// <summary>A song's sections' own appearances on a course, of two phrases or more, whose looping parts play gated by it, in the song's order (<see cref="SectionCourses.Gate" />).</summary>
-    private static SectionSpan[] Coursed(CorpusSong song)
-    {
-        var coursed = song.Trace.Where(x => x.Point == TracePoints.Course && (SectionCourse)x.Value! != SectionCourse.Flat).Select(x => x.Section).ToHashSet();
-        return [..song.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false } && coursed.Contains(x.Span.SectionId) && x.Span.Phrases.Count() >= 2).Select(x => x.Span)];
-    }
 
     /// <summary>Where a song's melody sings a bar in triplets, the bar's start at every pass of its section's pattern, in beats (<see cref="MelodyLayers.Triplets" />).</summary>
     private static double[] TripletBars(CorpusSong song)
@@ -135,51 +89,19 @@ public sealed class ListeningQuestionsTest
         ];
     }
 
-    /// <summary>Where a song's strings are plucked, each plucked section's appearance's start, in beats (<see cref="SectionFormKind.Plucked" />).</summary>
-    private static double[] Pizzicati(CorpusSong song) =>
-    [
-        ..song.Trace.Where(x => x.Point == TracePoints.SectionForm && (SectionFormKind)x.Value! == SectionFormKind.Plucked).Select(x => x.Section)
-            .SelectMany(id => song.Map.Sections.Where(x => x.SectionId == id)).Select(x => x.Start).Order()
-    ];
-
-    /// <summary>Where a song's melody goes up the octave, each raised appearance's start, in beats (<see cref="OctaveUp" />).</summary>
-    private static double[] OctavesUp(CorpusSong song) =>
-        [..song.Trace.Where(x => x.Point == TracePoints.OctaveUp).Select(x => ((int Index, bool Raised))x.Value!).Where(x => x.Raised).Select(x => song.Map.Sections[x.Index].Start).Order()];
-
-    /// <summary>Where a song's counter-melody comes in behind a solo, its later passes' first, in beats (<see cref="Core.Composition.Solos.Backgrounds" />).</summary>
-    private static double[] Backgrounds(CorpusSong song) =>
-    [
-        ..song.Trace.Where(x => x.Point == TracePoints.SoloBackground).Select(x => ((int Index, TrackRole Part, SoloBackground Kind))x.Value!)
-            .Where(x => x.Part == TrackRole.CounterMelody).Select(x => song.Map.Sections[x.Index]).Select(x => x.Start + x.Meter.PatternDuration).Order()
-    ];
-
-    /// <summary>Where a song's bass walks up or down into a chord within a section, its walk's first note, in beats (<see cref="LineFills.WalkUps" />).</summary>
-    private static double[] WalkUps(CorpusSong song) =>
-        [..song.Trace.Where(x => x.Point == TracePoints.WalkUp).Select(x => ((double Line, double[] Positions))x.Value!).Select(x => x.Positions[0]).Order()];
-
-    /// <summary>Where a song's cadential six-fours start, in beats, at every pass of their sections' patterns (<see cref="Core.Composition.Progressions.SixFour" />).</summary>
-    private static double[] SixFours(CorpusSong song)
+    /// <summary>
+    ///     Where a song's melody goes up the octave in a chorus, each raised appearance's start, in beats (<see cref="OctaveUp" />):
+    ///     a chorus's, as the question asks of the last chorus, not a verse's coming back last, which a listener takes for no
+    ///     chorus (round 27's third song).
+    /// </summary>
+    private static double[] OctavesUp(CorpusSong song)
     {
-        var sixFours = song.Trace.Where(x => x.Point == TracePoints.CadentialSixFour && x.Value is not null).ToDictionary(x => x.Section, x => (CadentialSixFour)x.Value!);
-        return [..song.PlayedSpans.Where(x => sixFours.ContainsKey(x.SectionId)).SelectMany(x => sixFours[x.SectionId].In(x)).Select(x => x.Start).Order()];
-    }
-
-    /// <summary>Where the pad first holds a pedal in every section's appearance it holds one in, in beats (<see cref="SectionPedals" />).</summary>
-    private static double[] PadPedals(CorpusSong song) =>
-        song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Pad)) is { } pad
-            ?
-            [
-                ..song.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span)
-                    .Select(span => pad.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0).Select(x => (double?)x.Position).FirstOrDefault())
-                    .OfType<double>().Order()
-            ]
-            : [];
-
-    /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
-    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
-    {
-        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
-        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
+        var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+        return
+        [
+            ..song.Trace.Where(x => x.Point == TracePoints.OctaveUp).Select(x => ((int Index, bool Raised))x.Value!).Where(x => x.Raised).Select(x => song.Map.Sections[x.Index])
+                .Where(x => structure.Roles[x.SectionId] == SectionRole.Chorus).Select(x => x.Start).Order()
+        ];
     }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>

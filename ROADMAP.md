@@ -43,7 +43,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026) is its first ten. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026), its first ten, answered by 6 December and taken off it but `ballad-octave` and `trap-triplet-flow`, heard the same in three and two songs for faults found in their songs (fixed) and asked again as the twenty-eighth round (6 December 2026), the queue's two. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -265,7 +265,20 @@ closing cycle and its voice in unison (`jazzmetal-closing-cycle`, `jazzmetal-voi
 deceptive cadence (`chamber-deceptive-cadence`) unanswered and the suspension unanswered again, kept by the owner's
 word that a fine harmonic difference they cannot tell apart is a yes (2 December 2026); four to the bar
 (`soul-four-to-the-bar`) unanswered, its first song's chords heard broken rather than pumped, fixed (f8128c47) and
-asked again.
+asked again. The twenty-seventh round (2 December 2026), answered by 6 December 2026: four to the bar
+(`soul-four-to-the-bar`), Medieval's drone (`medieval-drone`), the cadential six-four (`chamber-six-four`), Country's
+walk-up (`country-walkup`), Orchestral's pizzicato (`orchestral-pizzicato`) and Techno's gate by its course
+(`techno-gate-course`), each 6 to none, the strum (`pop-strum`) and the solo's backgrounds (`jazz-backgrounds`) 5 to
+none, each kept as built. The walk-up checked closer at the owner's word, that a walk stops sounding as one where other
+rhythmic devices meet it: two of its six songs walked into a change the band pushed an eighth early, the walk's last
+note cut under the pushed root, which now no walk-up leads into (`Pushes.Changes`), Country's changes walked into 2.8% to
+2.7%, Bluegrass's 4.7% to 3.6%. The Power ballad's octave up (`ballad-octave`) 3 to none, three the same: its song
+without the device sang the last chorus in octaves, the raised line's top in both (seeds 2 and L), and in its third song
+the raised return was a verse, no chorus; asked again with the melody in octaves in neither and from a raised chorus
+alone. Trap's triplet flow (`trap-triplet-flow`) 3 to none, two the same, one unsure: two of its songs sang every section
+in triplets already, a section's feel changed, a bar of triplets nothing heard apart; the flow now drawn only in a
+straight feel (Trap's sections with a bar in triplets 36% to 23%, Hip-hop's 26% to 17%, the genres' chances as they
+are), and asked again.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -343,7 +356,10 @@ asked again.
   closing cycle and voice in unison (`jazzmetal-closing-cycle`, `jazzmetal-voice-unison`), the dembow (`latin-dembow`)
   and the double skank (`reggae-double-skank`), each 6 to none or more, and the deceptive cadence and the suspension
   (`chamber-deceptive-cadence`, `ballad-suspension`) kept unanswered, by the owner's word that a fine harmonic
-  difference they cannot hear is a yes.
+  difference they cannot hear is a yes; and of the twenty-seventh (6 December 2026), four to the bar, the strum, Medieval's
+  drone, the cadential six-four, the walk-up, the solo's backgrounds, Orchestral's pizzicato and Techno's gate by its
+  course (`soul-four-to-the-bar`, `pop-strum`, `medieval-drone`, `chamber-six-four`, `country-walkup`,
+  `jazz-backgrounds`, `orchestral-pizzicato`, `techno-gate-course`), each 6 to none or 5 to none.
 - **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
@@ -1016,10 +1032,10 @@ a solo's tune across a key change.
   chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
   cliché's played chord and its shape's check, still read the chords' own events, not those struck again at a change.
 - **A section's course, its second reader** (#288, with #75; built 30 November 2026 as `course`, `SectionCourses`, the
-  loop's gate its first reader, #268): waiting on `techno-gate-course`'s verdict. If listening prefers the gate, the feel
+  loop's gate its first reader, #268): `techno-gate-course` kept 6 to none (6 December 2026), so next the feel
   as the course's second reader, a departing section moving one step of its time feel at the phrase its course turns, the
   riff the same, measured as the share of a section's bars whose feel differs from its first bar's against the same
-  songs without it; if not, the course taken out. The gate as built is heard on the bass and a broken chord part, a riff
+  songs without it. The gate as built is heard on the bass and a broken chord part, a riff
   of 16ths little, as no note is cut below a 32nd; the course is Techno's alone, and the texture's build and thin are
   left as they are.
 - **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): the swing
@@ -1298,6 +1314,12 @@ and a hit's accent compared at too few places (67 of over 100, 47 of over 50, `R
 first differing a second after its first note (`HeardDifferenceTest`); seed 19's harmony naming A♭m(maj7) at 130 where F
 is struck (`SongHarmonyTest`); plain sections' cymbals 26% other than crashes over a bound of 25%
 (`FillSoundsByConventionTest`); and seed 6's run into 544 not sweeping one way, 50 51 51 55 56 56 58 (`LineRunTest`).
+
+Run at 20792000000 on 6 December 2026 (5 failing of 2107 but the listening round's, each failing the same at
+6de6a7e1, none yet traced): Doom's seed 17 playing its riff in a calm section at 0 (`CalmTest`); sections' changes
+landing on another crash 16% over a bound of 15% (`FillTest`); seed 28's pitched parts in two chord shapes at 304
+(`SongGeneratorChordProgressionTest`); seed 65's triangle doubling the cymbal at 414 and 426 where the lead does not
+play (`DoublingTest`); and seed 2's fill at 1039.33 keeping none of the groove's kick under its run (`FillFeetTest`).
 
 ### Put off, with their reasons
 
