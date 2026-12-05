@@ -500,17 +500,20 @@ internal static class SongStages
     /// <summary>
     ///     The bass walking up or down into a chord within a section where its approach asks, diatonic or chromatic
     ///     (<see cref="LineFills.WalkUps" />), with no drums' run, so that a band without drums walks too, before the
-    ///     doublings and the pedals that take the bass's notes as they are.
+    ///     doublings and the pedals that take the bass's notes as they are; never into a change the band pushes, which lands
+    ///     an eighth before the beat the walk leads to (<see cref="Composition.Pushes.Changes" />).
     /// </summary>
     internal static SongDraft WalkUps(SongDecisions song, SongDraft draft)
     {
         var (bass, chords) = (song.Track(TrackRole.Bass), song.Track(TrackRole.Chords));
         var definition = (PitchInstrumentTrack)bass.Value;
         var holds = draft.Holds(song);
+        var pushed = Composition.Pushes.Changes(song, draft).Select(x => x.At).ToArray();
         var timeline = draft.Timeline;
         foreach (var chromatic in new[] { false, true })
         {
-            var runs = LineFills.WalkUps(timeline, bass.Key, definition, song.Form.Map, chromatic, (from, to) => holds.Meets(LineFills.KeepsOutOf, from, to, bass.Key));
+            var runs = LineFills.WalkUps(timeline, bass.Key, definition, song.Form.Map, chromatic,
+                (from, to) => holds.Meets(LineFills.KeepsOutOf, from, to, bass.Key) || pushed.Any(x => x > from + 1e-9 && x < to + 1e-6));
             (timeline, _) = LineFills.Apply(timeline, bass.Key, definition, chords, runs, place => song.Stream(SongStream.WalkUps, place), song.Form.Map,
                 LineFills.WalkUp with { Chromatic = chromatic }, ImmutableHashSet<double>.Empty);
         }

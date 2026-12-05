@@ -31,11 +31,14 @@ internal static class Pushes
     ///     sequence of its own; the changes each part pushes traced by its track (<see cref="TracePoints.PushedChanges" />),
     ///     which the song's description names a chord by.
     /// </summary>
-    internal static SongDraft Apply(SongDecisions song, SongDraft draft)
+    /// <summary>
+    ///     The changes the band pushes: in a pushing section, every chord change on a bar's first beat but the section's
+    ///     first, each with its bar's length, its section and its play; which a walk-up keeps out of, as the bass would walk
+    ///     on into a beat the band has left (<see cref="SongStages.WalkUps" />).
+    /// </summary>
+    internal static (double At, double BarDuration, int SectionId, int Index)[] Changes(SongDecisions song, SongDraft draft)
     {
         var pushing = song.Pushing;
-        foreach (var id in song.SectionIds.Distinct())
-            StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, id, $"{pushing[id]}", pushing[id]);
         // but in a solo, in a polymeter, whose cycle runs across the changes, and in stop time and out of it, whose hits stay
         // on the bar
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
@@ -43,11 +46,21 @@ internal static class Pushes
         var holds = draft.Holds(song);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord, which the
         // band strikes together where it lands, a cadenza's last chord among it
-        var pushes = song.Form.Map.Plays.Where(x => pushing[x.Span.SectionId] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
-            .SelectMany(play => changes.Where(x => play.Span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
-                .Select(x => (At: x, play.Span.Meter.BarDuration, play.Span.SectionId, play.Index)))
-            .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
-            .ToArray();
+        return
+        [
+            ..song.Form.Map.Plays.Where(x => pushing[x.Span.SectionId] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
+                .SelectMany(play => changes.Where(x => play.Span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
+                    .Select(x => (At: x, play.Span.Meter.BarDuration, play.Span.SectionId, play.Index)))
+                .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
+        ];
+    }
+
+    internal static SongDraft Apply(SongDecisions song, SongDraft draft)
+    {
+        var pushing = song.Pushing;
+        foreach (var id in song.SectionIds.Distinct())
+            StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, id, $"{pushing[id]}", pushing[id]);
+        var pushes = Changes(song, draft);
         if (pushes.Length == 0)
             return draft;
 

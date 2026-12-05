@@ -133,6 +133,36 @@ public sealed class WalkUpTest
     }
 
     /// <summary>
+    ///     No walk-up leads into a change the band pushes, which lands an eighth before the beat the walk leads to, the walk's
+    ///     last note cut short under it (Country's seeds I and P in round 27); and every walk's root sounds where it walks
+    ///     into it. In Country songs whose every section pushes, which still walk elsewhere.
+    /// </summary>
+    [Test]
+    public async Task NoWalkUp_LeadsIntoAPushedChange_AndEveryWalkLandsOnItsBeat()
+    {
+        var genre = GenrePresets.With("country", GenreChoices.Push, ("sections", 1));
+        var (walks, pushed) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var bass = song.Song.Track(TrackRole.Bass);
+            var pushes = song.Trace.Where(x => x.Point == TracePoints.PushedChanges && x.Track == bass).SelectMany(x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!).ToHashSet();
+            pushed += pushes.Count;
+            var played = song.Song.Notes!.GetValueOrDefault(bass)?.ToArray() ?? [];
+            foreach (var (line, positions) in song.Trace.Where(x => x.Point == TracePoints.WalkUp).Select(x => ((double Line, double[] Positions))x.Value!))
+            {
+                walks++;
+                var because = $"seed {song.Seed}, the walk into {line} on {string.Join(", ", positions)}";
+                await Assert.That(pushes.Any(x => Math.Abs(x - line) < 1e-6)).IsFalse().Because($"{because}: a pushed change");
+                await Assert.That(played.Any(x => Math.Abs(x.Position - line) < 1e-6)).IsTrue().Because($"{because}: no root on its beat");
+            }
+        }
+
+        Console.WriteLine($"{walks} walks, {pushed} changes the bass pushes");
+        await Assert.That(walks).IsGreaterThan(SongCount / 4);
+        await Assert.That(pushed).IsGreaterThan(SongCount);
+    }
+
+    /// <summary>
     ///     A calibration: Country's and Bluegrass's basses walk into some of their changes, more often than the same songs with
     ///     the songs' own approaches (the targets in <see cref="Report" />).
     /// </summary>
