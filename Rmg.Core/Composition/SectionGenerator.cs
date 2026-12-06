@@ -1330,10 +1330,13 @@ internal sealed record GeneratedSection(
         // a section keeps its harmony, as its rests alone do
         resting = Arrangement.KeepingHarmony(resting, Absent);
         // never silent: the parts held back playing where nothing else would, and every part the song has where its rests
-        // alone leave none
+        // alone leave none, but those its form leaves out, a calm section's guitars, where another part plays, so that a calm
+        // section whose breaking guitar has no note plays none of the riff it rests
         bool Silent() => !Roles.Values.Distinct().Any(x => !resting.Contains(x) && HasNotes(x));
         if (Silent())
             resting = resting.Except(held);
+        if (Silent())
+            resting = resting.Intersect(Absent.Union(Form.Leaves));
         if (Silent())
             resting = resting.Intersect(Absent);
         // how the parts come in over its phrases, from a sequence of its own, by the form facet
