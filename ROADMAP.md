@@ -521,6 +521,44 @@ plain or wild the songs are.
 
 Each item with its plan, and what it waits for.
 
+### Strumming, the figures left, the walk-up and the course (the plan of 7 December 2026)
+
+Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
+
+1. **The older failures of 2 and 6 December traced** (*Older rule failures*), before any step redraws the songs: each
+   rerun at its offset and against the commit before it in a worktree, a rule that fails fixed, a calibration over its
+   bound by a point (`FillSoundsByConventionTest` 26/25, `FillTest` 16/15) given a wider sample. The day's suite runs a
+   new offset each day, so no other offset is run apart.
+2. **A strum drawn per section** (the owner's ask), in place of the one fixed `strum` (`[0, 4, 6, 10, 12, 14]`): the hand
+   on a grid of 8ths, or 16ths by a section's energy where its genre names them; each beat's down stroke struck, its
+   up stroke by a chance leaned by energy, and a down stroke left out where the up before it struck, the tie, never
+   the bar's first nor across its line, so that down, down-up, up-down-up is the up on 2-and tied over 3; both chances
+   by the feel facet, their plain ends near the kept pattern (`pop-strum` 5 to none). One bar's pattern a section, from
+   a stream of its own, its appearances keeping it; a figure whose onsets its section draws, not a player or a stage of
+   its own. The grid the meter's own, so that 3/4 and 6/8 strum (down-up-down down-up-down) as 4/4 does. Played only on
+   a part whose instrument strums (`InstrumentTrait.Strums`), as a piano or an organ comping in a strum's pattern is
+   busy, not strummed; whether the instruments are known where the figures are drawn is to be read first. Measured
+   on and off over the same songs: the share of chord bars strummed by genre, the strokes a bar, the ups' share, the
+   ties'; rules: every stroke on its hand's grid, the bar's first struck, no tie across a bar line. Not folded into it:
+   the skank, the double skank, the chick and four to the bar, idioms kept exact by listening.
+3. **The strum in more genres**: Folk, Pop, Power ballad, Lyrical guitar and Country as now, and Celtic (its jigs in
+   6/8), Rock (its acoustic and clean guitars) and Blues (a guitar strumming its shuffle); then, a step of its own,
+   Disco's and Funk's 16th scratch, its dead strokes on the funk mute. Not Bluegrass (its boom-chick), Punk (every
+   stroke down, another hand), Reggae and Ska (the skank) nor Surf rock. A listening question each.
+4. **A figure's own articulation** (`Figure.Short`, its notes stabbed): four to the bar's swing chunk and the piano's
+   pump; and `FigureChancesReportTest` naming `oneAndThree`, `surf`, `sixEight` and `jazzComp`.
+5. **The walk-up's leftovers** (#306): the walk choosing its landing's octave, so that a bass leaping a fifth the other
+   way walks too, kept to its range and measured by the bass's leaps after a walk; a step up (IV to V) walked
+   chromatically alone; and `bassApproach` named by Blues, Soul, Ska, Folk and a little Rock, not Reggae (the one drop
+   walks no change), Pop, Power ballad nor Surf rock.
+6. **The course's readers a genre's to name** (the owner's word, 7 December 2026): the course is Techno's alone, whose
+   sections leave their time 5% each way, so that the feel turning with it would play about once in a hundred songs;
+   a genre names which of the course's readers it plays, the gate and the feel, Techno both and Post-rock the feel
+   alone (its rising course from half time to the song's and double time), the gate a techno producer's and wrong on
+   Post-rock's tremolo. The feel per bar (`TimeStep` a state already), its readers per section now reading it by bar
+   (`Figures`, `DrumOrnaments`, `Meter.BackbeatsIn`); measured as the share of a section's bars whose feel differs from
+   its first's, on and off over the same songs. The texture's build a later reader.
+
 ### Jazz metal (the owner's ask of 22 November 2026)
 
 A preset after Tigran Hamasyan's trio, named for the style and no country (`jazzMetal`): a piano's left hand in octaves
@@ -1049,17 +1087,16 @@ a solo's tune across a key change.
   chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
   cliché's played chord and its shape's check, still read the chords' own events, not those struck again at a change.
 - **A section's course, its second reader** (#288, with #75; built 30 November 2026 as `course`, `SectionCourses`, the
-  loop's gate its first reader, #268): `techno-gate-course` kept 6 to none (6 December 2026), so next the feel
+  loop's gate its first reader, #268; planned with its readers a genre's on 7 December 2026, *Strumming, the figures
+  left, the walk-up and the course*): `techno-gate-course` kept 6 to none (6 December 2026), so next the feel
   as the course's second reader, a departing section moving one step of its time feel at the phrase its course turns, the
   riff the same, measured as the share of a section's bars whose feel differs from its first bar's against the same
   songs without it. The gate as built is heard on the bass and a broken chord part, a riff
   of 16ths little, as no note is cut below a 32nd; the course is Techno's alone, and the texture's build and thin are
   left as they are.
-- **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): the swing
-  chunk and the piano's pump played short, an articulation of the figure's own, as they are as long as the part's own
-  notes; Ska's skank on every offbeat 8th struck twice (16ths 2, 3, 6, 7, 10, 11, 14, 15), a pattern of its own at Ska's
-  count, as the double skank's is Reggae's one drop's; and `FigureChancesReportTest.Report` naming `oneAndThree`, `surf`,
-  `sixEight` and `jazzComp` unmeasured.
+- **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): planned
+  under *Strumming, the figures left, the walk-up and the course*; Ska's skank struck twice on every offbeat 8th dropped
+  (7 December 2026), too quick at Ska's tempos and no idiom found for it.
 - **Backgrounds behind a solo, left** (built 30 November 2026, `solos.backgrounds`): a counter-melody behind a solo
   sits over the soloist in some 10% of its backgrounds (5 of 51 over Jazz's, Soul's and Ska's 64 songs, all on the
   counter-melody, whose range leaves no octave below): kept under it by its register, or left out where it cannot be;
