@@ -174,5 +174,155 @@
         ]
       }
     ]
+  },
+  {
+    "id": "trap-hat-rolls",
+    "question": "A Trap hi-hat rolling the bar's last beat in 32nds or 16th triplets, growing louder into the next bar, against the hi-hat keeping its time there: the trap's own hat, or a clatter?",
+    "decides": "Whether Trap's hi-hat rolls a bar's last beat (hatRolls.bars, Trap 35-50-60, Nu metal 0-3-8, IDM 0-10-40, Hip-hop 0-0-10, the songs' own none: HatRolls, the time drum's last beat in 32nds or 16th triplets, crescendo, none where the drums mark the form or a fill or stop time keeps it out), against none.",
+    "genre": "trap",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "hatRolls": {
+          "bars": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 210,
+        "from": 208.2,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 243.1,
+        "from": 241.3,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 38.4,
+        "from": 36.8,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 104.2,
+        "from": 102.5,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 163.8,
+        "from": 162.1,
+        "listen": [
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 110.4,
+        "from": 108.7,
+        "listen": [
+          "Hi-Hat"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hiphop-loop",
+    "question": "A Hip-hop song's later sections on its first section's chords, one progression looping through the track, against each section on chords of its own: the beat's loop, or sections all alike?",
+    "decides": "Whether Hip-hop's sections play the song's first section's chords again (loop.sections, Hip-hop, Trap and Techno 90-90-70, Electronic and the Blues 80-80-60, Dub 80-90-80, down to Nu metal's 10-25-30, the songs' own none: SectionGenerator.Loop, its riff and bass as the first made them), against every section's chords drawn.",
+    "genre": "hipHop",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "loop": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "E",
+        "at": 42.7,
+        "from": 40,
+        "listen": [
+          "Chords (Electric Piano 2)",
+          "Acoustic Snare",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 21.3,
+        "from": 18.7,
+        "listen": [
+          "Cymbal",
+          "Hi-Hat",
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "K",
+        "at": 43.2,
+        "from": 40.8,
+        "listen": [
+          "Hi-Hat",
+          "Solo (Lead 2 (sawtooth))",
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 47.4,
+        "from": 44.4,
+        "listen": [
+          "Melody (Vibraphone)",
+          "Rhythm part (Electric Piano 1)",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "V",
+        "at": 115.2,
+        "from": 112.8,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Bass (Synth Bass 1)",
+          "Melody (Flute)"
+        ]
+      },
+      {
+        "seed": "X",
+        "at": 40,
+        "from": 37.5,
+        "listen": [
+          "Hi-Hat",
+          "Electric Snare",
+          "Bass (Electric Bass (finger))"
+        ]
+      }
+    ]
   }
 ]

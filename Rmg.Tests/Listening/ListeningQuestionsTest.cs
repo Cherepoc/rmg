@@ -74,8 +74,28 @@ public sealed class ListeningQuestionsTest
             "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it, in a straight feel, a melody already in triplets heard the same with it (round 27); 23% of Trap's sections and 17% of Hip-hop's), here every section's against none; heard worse, the genres' chances lowered or taken out.", "trap", [],
             new() { ["sung"] = new() { ["triplets"] = 0 } },
             x => TripletBars(x) is { Length: > 0 } at ? at[0] : null, Places: TripletBars, Part: "Melody",
-            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } })
+            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 } }),
+        new("trap-hat-rolls", "A Trap hi-hat rolling the bar's last beat in 32nds or 16th triplets, growing louder into the next bar, against the hi-hat keeping its time there: the trap's own hat, or a clatter?",
+            "Whether Trap's hi-hat rolls a bar's last beat (hatRolls.bars, Trap 35-50-60, Nu metal 0-3-8, IDM 0-10-40, Hip-hop 0-0-10, the songs' own none: HatRolls, the time drum's last beat in 32nds or 16th triplets, crescendo, none where the drums mark the form or a fill or stop time keeps it out), against none.", "trap", [],
+            new() { ["hatRolls"] = new() { ["bars"] = 0 } },
+            x => HatRollsAt(x) is { Length: > 0 } at ? at[0] : null, Places: HatRollsAt),
+        new("hiphop-loop", "A Hip-hop song's later sections on its first section's chords, one progression looping through the track, against each section on chords of its own: the beat's loop, or sections all alike?",
+            "Whether Hip-hop's sections play the song's first section's chords again (loop.sections, Hip-hop, Trap and Techno 90-90-70, Electronic and the Blues 80-80-60, Dub 80-90-80, down to Nu metal's 10-25-30, the songs' own none: SectionGenerator.Loop, its riff and bass as the first made them), against every section's chords drawn.", "hipHop", [],
+            new() { ["loop"] = new() { ["sections"] = 0 } },
+            x => Looped(x) is { Length: > 0 } at ? at[0] : null, Places: Looped)
     ];
+
+    /// <summary>Where a song's hi-hat rolls, each roll's start, in beats (<see cref="Rmg.Core.Composition.HatRolls" />).</summary>
+    private static double[] HatRollsAt(CorpusSong song) =>
+        [..song.Trace.Where(e => e.Point == TracePoints.HatRolls).SelectMany(e => (ImmutableArray<(double From, double To, int Rate)>)e.Value!).Select(r => r.From).Order()];
+
+    /// <summary>Where a song's sections play its first section's chords again, each such appearance's start but the first section's own, in beats (<see cref="SectionGenerator.Loop" />).</summary>
+    private static double[] Looped(CorpusSong song)
+    {
+        var looped = song.Trace.Where(x => x.Point == TracePoints.Loop && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+        var first = song.Map.Sections[0].SectionId;
+        return [..song.Map.Sections.Where(x => x.SectionId != first && looped.Contains(x.SectionId)).Select(x => x.Start).Order()];
+    }
 
     /// <summary>Where a song's melody sings a bar in triplets, the bar's start at every pass of its section's pattern, in beats (<see cref="MelodyLayers.Triplets" />).</summary>
     private static double[] TripletBars(CorpusSong song)
