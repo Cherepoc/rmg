@@ -1,6 +1,6 @@
 /**
  *     The page's listening mode, `?listen=` a question's id, on a server that listens (a test instance): a device heard
- *     with and without over a few songs, A and B swapped from song to song so that neither is always the one with, and a
+ *     with and without over a few songs, each side named and in its place, the owner hearing what they compare (round 29), and a
  *     verdict on each. The questions are written by the tests (`ListeningQuestionsTest`), each its songs, where in each
  *     the device plays and where to start, the bar before, the genre they are made in, the choices of it the song with
  *     adds, what the song without leaves out, stages of it and choices of its genre, and the settings each side gives its
@@ -79,14 +79,14 @@ const clock = minutesAndSeconds;
 
 /** What a verdict says, as the server keeps it, by the button's choice. */
 const CHOICES = [
-    ["A", "A is better"],
-    ["B", "B is better"],
+    ["with", "With device is better"],
+    ["without", "Without device is better"],
     ["same", "The same"],
     ["unsure", "Can't tell"],
 ];
 
 /**
- *     The strip asking the question: a song at a time, the parts to listen to named, A and B played on asking, an answer chosen, shown pressed and
+ *     The strip asking the question: a song at a time, the parts to listen to named, the song with the device and the one without played on asking, an answer chosen, shown pressed and
  *     changed at will, and Next, which tells it and goes on to the next song, each started a moment before where its device
  *     plays; and back to the song before, its answer pressed, to change it, which the server counts in place of the
  *     first. `play` is given the song's seed, whether it is the one without and the second it starts at; `verdict` the
@@ -121,11 +121,10 @@ export function createListeningStrip(question, { play, verdict }) {
         element.addEventListener("click", action);
         return element;
     };
-    // A is the song with the device on even songs and without it on odd ones
-    const isWithout = (letter) => (letter === "B") === (at % 2 === 0);
-    const plays = ["A", "B"].map((letter) => button(`Play ${letter}`, () => {
-        heard.textContent = `Playing ${letter}`;
-        play(question.seeds[at].seed, isWithout(letter), question.seeds[at].from);
+    // the song with the device first and the one without second, on every song
+    const plays = ["with", "without"].map((side) => button(`Play ${side} device`, () => {
+        heard.textContent = `Playing ${side} device`;
+        play(question.seeds[at].seed, side === "without", question.seeds[at].from);
     }, "primary"));
     const answers = CHOICES.map(([choice, text]) => {
         const element = button(text, () => {
@@ -143,7 +142,7 @@ export function createListeningStrip(question, { play, verdict }) {
         const choice = chosen[at];
         // told once, and again only where it was changed
         if (told[at] !== choice) {
-            verdict(question.seeds[at].seed, choice === "A" || choice === "B" ? (isWithout(choice) ? "without" : "with") : choice);
+            verdict(question.seeds[at].seed, choice);
             told[at] = choice;
         }
         at++;
@@ -165,7 +164,7 @@ export function createListeningStrip(question, { play, verdict }) {
         const done = at >= question.seeds.length;
         where.textContent = done
             ? `Done: ${question.seeds.length} songs heard. Thank you.`
-            : `Song ${at + 1} of ${question.seeds.length} · listen at ${clock(question.seeds[at].at)}, A and B starting a bar before`;
+            : `Song ${at + 1} of ${question.seeds.length} · listen at ${clock(question.seeds[at].at)}, both starting a bar before`;
         focus.textContent = done || !question.seeds[at].listen?.length ? "" : `Listen to: ${question.seeds[at].listen.join(", ")}`;
         heard.textContent = "";
         for (const element of [...plays, ...answers]) element.disabled = done;

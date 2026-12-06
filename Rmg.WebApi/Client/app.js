@@ -213,7 +213,7 @@ let songsComing = 0;
 let isSongRandom = false;
 let playRequest = 0;
 let isListening = false;
-// whether the page asks a listening question, whose songs, A and B and the next, keep the mutes and solos pressed
+// whether the page asks a listening question, whose songs, with and without the device and the next, keep the mutes and solos pressed
 let asksQuestion = false;
 let downloadUrl = null;
 let exportUrl = null;
@@ -3030,7 +3030,7 @@ function askQuestion(questions, asked) {
             skipped = isWithout ? question.without.skip : [];
             const choices = patchedChoices(genre.choices, (isWithout ? question.without : question.with).genre);
             // the song as the question picked it, of the settings as by default but its genre and those its side gives, the
-            // volume as heard; read as the song is asked for, before generate waits on anything, and its own, as A and B of a
+            // volume as heard; read as the song is asked for, before generate waits on anything, and its own, as the two sides of a
             // question start at the same place
             const place = { from };
             startAt = place;

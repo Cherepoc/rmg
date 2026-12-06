@@ -126,7 +126,7 @@ header h1 {
     padding: 18px 20px;
 }
 
-/* the listening mode's question, above the song, its songs heard A and B and a verdict on each */
+/* the listening mode's question, above the song, its songs heard with and without the device and a verdict on each */
 .listening p {
     margin: 0 0 8px;
 }
