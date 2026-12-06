@@ -43,7 +43,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026), its first ten, answered by 6 December and taken off it but `ballad-octave` and `trap-triplet-flow`, heard the same in three and two songs for faults found in their songs (fixed) and asked again as the twenty-eighth round (6 December 2026), with the two devices no question had asked, Trap's hi-hat rolls (`trap-hat-rolls`, 0.15, a device of few places) and Hip-hop's sections looping the first's chords (`hiphop-loop`, 0.91), and six whose choice no question had switched by name, asked on the owner's word (6 December 2026): Symphonic metal's soloists together (`symphonic-solo-together`, 0.46), Trance's intro entering over the whole first section (`trance-intro-section`, 0.94), Medieval's fourths (`medieval-fourths`, 0.33), Fusion's own Lydian (`fusion-lydian`, 0.22, from 0.09), Metal's fills over a double kick (`metal-fill-double-kick`, 0.05, a device of few places) and Post-rock's measured tremolo (`postrock-measured-tremolo`, 0.54), the queue's ten. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026), its first ten, answered by 6 December and taken off it but `ballad-octave` and `trap-triplet-flow`, heard the same in three and two songs for faults found in their songs (fixed) and asked again as the twenty-eighth round (6 December 2026), with the two devices no question had asked, Trap's hi-hat rolls (`trap-hat-rolls`, 0.15, a device of few places) and Hip-hop's sections looping the first's chords (`hiphop-loop`, 0.91), and six whose choice no question had switched by name, asked on the owner's word (6 December 2026): Symphonic metal's soloists together (`symphonic-solo-together`, 0.46), Trance's intro entering over the whole first section (`trance-intro-section`, 0.94), Medieval's fourths (`medieval-fourths`, 0.33), Fusion's own Lydian (`fusion-lydian`, 0.22, from 0.09), Metal's fills over a double kick (`metal-fill-double-kick`, 0.05, a device of few places) and Post-rock's measured tremolo (`postrock-measured-tremolo`, 0.54), the queue's ten, answered by 6 December and taken off it but `trap-triplet-flow`, its triplets not heard under Trap's drums and bass, asked again with the melody at 70 in both (0.32, from 0.22), the queue's one. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -278,7 +278,17 @@ the raised return was a verse, no chorus; asked again with the melody in octaves
 alone. Trap's triplet flow (`trap-triplet-flow`) 3 to none, two the same, one unsure: two of its songs sang every section
 in triplets already, a section's feel changed, a bar of triplets nothing heard apart; the flow now drawn only in a
 straight feel (Trap's sections with a bar in triplets 36% to 23%, Hip-hop's 26% to 17%, the genres' chances as they
-are), and asked again.
+are), and asked again. The twenty-eighth round (6 December 2026), answered the same day: Trap's
+hi-hat rolls (`trap-hat-rolls`), Hip-hop's loop (`hiphop-loop`), Medieval's fourths (`medieval-fourths`), Fusion's own
+Lydian (`fusion-lydian`) and Metal's fills over a double kick (`metal-fill-double-kick`), each 6 to none, Post-rock's
+measured tremolo (`postrock-measured-tremolo`) 5 to none, one the same, Trance's intro over the whole first section
+(`trance-intro-section`) accepted, and the Power ballad's octave up (`ballad-octave`) accepted once heard at its
+place (its first song closes on two choruses, and the second-last was listened past), each kept as built. Symphonic metal's soloists together
+(`symphonic-solo-together`) taken off as asked twice: the shared solo kept on 19 October (#136), and its text wrongly
+had the two play each its own line, as no song does (together is one line, in unison or a third or sixth apart).
+Trap's triplet flow (`trap-triplet-flow`) heard alike in its first three songs: its songs differ there, but Trap's melody
+is mixed at 30 under drums at 90 and bass at 80, and the triplets heard in both of the first song were its hi-hat
+rolls'; asked again with the melody at 70 in both.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -359,7 +369,11 @@ are), and asked again.
   difference they cannot hear is a yes; and of the twenty-seventh (6 December 2026), four to the bar, the strum, Medieval's
   drone, the cadential six-four, the walk-up, the solo's backgrounds, Orchestral's pizzicato and Techno's gate by its
   course (`soul-four-to-the-bar`, `pop-strum`, `medieval-drone`, `chamber-six-four`, `country-walkup`,
-  `jazz-backgrounds`, `orchestral-pizzicato`, `techno-gate-course`), each 6 to none or 5 to none.
+  `jazz-backgrounds`, `orchestral-pizzicato`, `techno-gate-course`), each 6 to none or 5 to none; and of the
+  twenty-eighth (6 December 2026), the Power ballad's octave up, Trap's hi-hat rolls, Hip-hop's loop, Trance's intro over
+  the whole first section, Medieval's fourths, Fusion's own Lydian, Metal's fills over a double kick and Post-rock's
+  measured tremolo (`ballad-octave`, `trap-hat-rolls`, `hiphop-loop`, `trance-intro-section`, `medieval-fourths`,
+  `fusion-lydian`, `metal-fill-double-kick`, `postrock-measured-tremolo`), each 6 to none, 5 to none or accepted.
 - **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
