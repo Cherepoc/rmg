@@ -324,5 +324,468 @@
         ]
       }
     ]
+  },
+  {
+    "id": "symphonic-solo-together",
+    "question": "A Symphonic metal solo's two soloists playing at once, each its own line over the band, against the two trading phrases, one after the other: a duel's climax, or a tangle?",
+    "decides": "Whether a shared solo's soloists play together (soloShare.together, Symphonic metal 40-50-60, Thrash 20-30-40, Jazz 5-10-20, trading 100 in each: Solos, a solo of two soloists or more), against trading phrases alone.",
+    "genre": "symphonic",
+    "with": {
+      "genre": {
+        "soloShare": {
+          "together": 100,
+          "trading": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "soloShare": {
+          "together": 0,
+          "trading": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "7",
+        "at": 160,
+        "from": 158.3,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Church Organ)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 12.3,
+        "from": 11.1,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 276.9,
+        "from": 275.2,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 405.5,
+        "from": 403.4,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 101.7,
+        "from": 100,
+        "listen": [
+          "Riff (Overdriven Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "d",
+        "at": 185.5,
+        "from": 183.5,
+        "listen": [
+          "Riff (Distortion Guitar)",
+          "Chords (Distortion Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trance-intro-section",
+    "question": "A Trance intro bringing its parts in one by one over the whole first section, a part a pattern, against bringing them in over its first phrase: the club track's long build-in, or a wait?",
+    "decides": "Whether the club genres' intro entries span the first section whole (introWindow.section, Electronic, Techno, Trance, Psytrance and Drum and bass 100-70-50, against the phrase's 0-30-40, four bars' 0-10-20 and two bars' 0-5-10: FormLayers.IntroWindows), against over its first phrase.",
+    "genre": "trance",
+    "with": {
+      "genre": {
+        "introWindow": {
+          "section": 100,
+          "phrase": 0,
+          "fourBars": 0,
+          "twoBars": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "introWindow": {
+          "section": 0,
+          "phrase": 100,
+          "fourBars": 0,
+          "twoBars": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "5",
+        "at": 1.8,
+        "from": 1.8,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Melody (Lead 1 (square))",
+          "Chords (Pad 3 (polysynth))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 1.8,
+        "from": 1.8,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 1.7,
+        "from": 1.7,
+        "listen": [
+          "Bass (Synth Bass 1)",
+          "Melody (Lead 2 (sawtooth))",
+          "Pad (Synth Strings 1)"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Bass (Synth Bass 2)",
+          "Pad (Synth Strings 1)"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Synth Strings 1)",
+          "Melody (Lead 2 (sawtooth))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 1.8,
+        "from": 1.8,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Melody (Lead 2 (sawtooth))",
+          "Riff (Lead 1 (square))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "medieval-fourths",
+    "question": "A Medieval line harmonised in parallel fourths and fifths, open and hollow as organum, against the same line in thirds and sixths: the old sound, or bare?",
+    "decides": "Whether Medieval's harmonised lines move in fourths and fifths (harmonyInterval.fourths, Medieval 100 against thirds 30-40-60, Fusion 20-40-60 against thirds 100, the songs' own 0-5-40: LineDoubling), against thirds and sixths alone.",
+    "genre": "medieval",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "harmonyInterval": {
+          "fourths": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "8",
+        "at": 72.7,
+        "from": 71,
+        "listen": [
+          "Counter-melody (English Horn)"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 56,
+        "from": 54.3,
+        "listen": [
+          "Counter-melody (Pan Flute)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 97.9,
+        "from": 96.1,
+        "listen": [
+          "Counter-melody (Viola)"
+        ]
+      },
+      {
+        "seed": "Y",
+        "at": 21.6,
+        "from": 19.8,
+        "listen": [
+          "Counter-melody (Trombone)"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 10.9,
+        "from": 8.2,
+        "listen": [
+          "Counter-melody (Bagpipe)"
+        ]
+      },
+      {
+        "seed": "l",
+        "at": 145.8,
+        "from": 143.6,
+        "listen": [
+          "Counter-melody (Pan Flute)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fusion-lydian",
+    "question": "A Fusion chord sounding its own Lydian, the raised fourth over a major chord, against the chord's other modes there: fusion's bright colour, or a wrong note?",
+    "decides": "Whether Fusion's chords in a mode of their own take Lydian over a major chord (ownMode.lydian, Fusion 100 beside Dorian 100, melodic minor 80, Mixolydian 50 and Phrygian 0-10-20; the songs' own 100-30-20: ChordScales, an own mode keeping the chord's triad), against its other modes.",
+    "genre": "fusion",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "ownMode": {
+          "lydian": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 122.9,
+        "from": 120.5,
+        "listen": [
+          "Chords (Electric Piano 1)",
+          "Melody (Voice Oohs)"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 81.3,
+        "from": 79.4,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))",
+          "Chords (Electric Piano 2)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 203,
+        "from": 200.5,
+        "listen": [
+          "Chords (Electric Piano 2)",
+          "Bass (Fretless Bass)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 223.1,
+        "from": 220.9,
+        "listen": [
+          "Chords (Pad 3 (polysynth))",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 64.6,
+        "from": 62.6,
+        "listen": [
+          "Melody (Tenor Sax)",
+          "Chords (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 10.7,
+        "from": 9.1,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))",
+          "Chords (Electric Piano 1)",
+          "Melody (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "metal-fill-double-kick",
+    "question": "A Metal drum fill run over a double kick in 16ths, the feet rolling under the toms, against the fill over no feet: the genre's thunder, or clutter?",
+    "decides": "Whether the metal genres' fills keep a double kick under them (fillFeet.doubleKick, Thrash and Black metal 0-50-60, Metal and Symphonic metal 0-40-50, Djent 0-20-30, Doom and Nu metal 0-5-10: FillLayers.Feet), against no feet.",
+    "genre": "metal",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "fillFeet": {
+          "doubleKick": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 209.5,
+        "from": 208,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 109.8,
+        "from": 107.2,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 194.2,
+        "from": 191.7,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 161.6,
+        "from": 160,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "O",
+        "at": 272.5,
+        "from": 270.9,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "Q",
+        "at": 6.2,
+        "from": 4.1,
+        "listen": [
+          "Kick"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "postrock-measured-tremolo",
+    "question": "A Post-rock guitar tremolo-picking in measured 16ths, the strokes counted in time, against picking as fast as the hand goes: a pulse you feel, or less of a shimmer?",
+    "decides": "Whether Post-rock's tremolo picks in measured 16ths (tremoloSpeed.measured, Post-rock 30 against fast 100, Surf and Black metal none: Articulations.Tremolo), against as fast as the hand plays alone.",
+    "genre": "postRock",
+    "with": {
+      "genre": {
+        "tremoloSpeed": {
+          "measured": 100,
+          "fast": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "tremoloSpeed": {
+          "measured": 0,
+          "fast": 100
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "4",
+        "at": 327.4,
+        "from": 324,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 358.9,
+        "from": 356.1,
+        "listen": [
+          "Rhythm part (Distortion Guitar)",
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 213.4,
+        "from": 211.2,
+        "listen": [
+          "Rhythm part (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "H",
+        "at": 115.1,
+        "from": 113.3,
+        "listen": [
+          "Rhythm part (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 261.9,
+        "from": 260.5,
+        "listen": [
+          "Rhythm part (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 531.8,
+        "from": 529.5,
+        "listen": [
+          "Rhythm part (Overdriven Guitar)",
+          "Melody (Electric Guitar (clean))",
+          "Riff (Overdriven Guitar)"
+        ]
+      }
+    ]
   }
 ]

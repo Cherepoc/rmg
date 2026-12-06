@@ -82,8 +82,59 @@ public sealed class ListeningQuestionsTest
         new("hiphop-loop", "A Hip-hop song's later sections on its first section's chords, one progression looping through the track, against each section on chords of its own: the beat's loop, or sections all alike?",
             "Whether Hip-hop's sections play the song's first section's chords again (loop.sections, Hip-hop, Trap and Techno 90-90-70, Electronic and the Blues 80-80-60, Dub 80-90-80, down to Nu metal's 10-25-30, the songs' own none: SectionGenerator.Loop, its riff and bass as the first made them), against every section's chords drawn.", "hipHop", [],
             new() { ["loop"] = new() { ["sections"] = 0 } },
-            x => Looped(x) is { Length: > 0 } at ? at[0] : null, Places: Looped)
+            x => Looped(x) is { Length: > 0 } at ? at[0] : null, Places: Looped),
+        new("symphonic-solo-together", "A Symphonic metal solo's two soloists playing at once, each its own line over the band, against the two trading phrases, one after the other: a duel's climax, or a tangle?",
+            "Whether a shared solo's soloists play together (soloShare.together, Symphonic metal 40-50-60, Thrash 20-30-40, Jazz 5-10-20, trading 100 in each: Solos, a solo of two soloists or more), against trading phrases alone.", "symphonic", [],
+            new() { ["soloShare"] = new() { ["together"] = 0, ["trading"] = 100 } },
+            x => SharedSolos(x) is { Length: > 0 } at ? at[0] : null, Places: SharedSolos,
+            WithPatch: new() { ["soloShare"] = new() { ["together"] = 100, ["trading"] = 0 } }),
+        new("trance-intro-section", "A Trance intro bringing its parts in one by one over the whole first section, a part a pattern, against bringing them in over its first phrase: the club track's long build-in, or a wait?",
+            "Whether the club genres' intro entries span the first section whole (introWindow.section, Electronic, Techno, Trance, Psytrance and Drum and bass 100-70-50, against the phrase's 0-30-40, four bars' 0-10-20 and two bars' 0-5-10: FormLayers.IntroWindows), against over its first phrase.", "trance", [],
+            new() { ["introWindow"] = new() { ["section"] = 0, ["phrase"] = 100, ["fourBars"] = 0, ["twoBars"] = 0 } },
+            x => x.Map.Intro.Kind == IntroKind.Entries ? 0 : null, Places: x => x.Map.Intro.Kind == IntroKind.Entries ? [0] : [],
+            WithPatch: new() { ["introWindow"] = new() { ["section"] = 100, ["phrase"] = 0, ["fourBars"] = 0, ["twoBars"] = 0 } }),
+        new("medieval-fourths", "A Medieval line harmonised in parallel fourths and fifths, open and hollow as organum, against the same line in thirds and sixths: the old sound, or bare?",
+            "Whether Medieval's harmonised lines move in fourths and fifths (harmonyInterval.fourths, Medieval 100 against thirds 30-40-60, Fusion 20-40-60 against thirds 100, the songs' own 0-5-40: LineDoubling), against thirds and sixths alone.", "medieval", [],
+            new() { ["harmonyInterval"] = new() { ["fourths"] = 0 } },
+            x => InFourths(x) is { Length: > 0 } at ? at[0] : null, Places: InFourths),
+        new("fusion-lydian", "A Fusion chord sounding its own Lydian, the raised fourth over a major chord, against the chord's other modes there: fusion's bright colour, or a wrong note?",
+            "Whether Fusion's chords in a mode of their own take Lydian over a major chord (ownMode.lydian, Fusion 100 beside Dorian 100, melodic minor 80, Mixolydian 50 and Phrygian 0-10-20; the songs' own 100-30-20: ChordScales, an own mode keeping the chord's triad), against its other modes.", "fusion", [],
+            new() { ["ownMode"] = new() { ["lydian"] = 0 } },
+            x => OwnModes(x) is { Length: > 0 } at ? at[0] : null, Places: OwnModes, Part: "Chords"),
+        new("metal-fill-double-kick", "A Metal drum fill run over a double kick in 16ths, the feet rolling under the toms, against the fill over no feet: the genre's thunder, or clutter?",
+            "Whether the metal genres' fills keep a double kick under them (fillFeet.doubleKick, Thrash and Black metal 0-50-60, Metal and Symphonic metal 0-40-50, Djent 0-20-30, Doom and Nu metal 0-5-10: FillLayers.Feet), against no feet.", "metal", [],
+            new() { ["fillFeet"] = new() { ["doubleKick"] = 0 } },
+            x => DoubleKickFills(x) is { Length: > 0 } at ? at[0] : null, Places: DoubleKickFills, Part: "Kick"),
+        new("postrock-measured-tremolo", "A Post-rock guitar tremolo-picking in measured 16ths, the strokes counted in time, against picking as fast as the hand goes: a pulse you feel, or less of a shimmer?",
+            "Whether Post-rock's tremolo picks in measured 16ths (tremoloSpeed.measured, Post-rock 30 against fast 100, Surf and Black metal none: Articulations.Tremolo), against as fast as the hand plays alone.", "postRock", [],
+            new() { ["tremoloSpeed"] = new() { ["measured"] = 0, ["fast"] = 100 } },
+            x => Tremolos(x) is { Length: > 0 } at ? at[0] : null, Places: Tremolos,
+            WithPatch: new() { ["tremoloSpeed"] = new() { ["measured"] = 100, ["fast"] = 0 } })
     ];
+
+    /// <summary>Where a solo of two soloists or more plays, each appearance's start, in beats (<see cref="Solos" />).</summary>
+    private static double[] SharedSolos(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.Solo).Select(x => ((int Index, SoloPlan Plan))x.Value!).Where(x => x.Plan.Soloists.Length > 1).Select(x => song.Map.Sections[x.Index].Start).Order()];
+
+    /// <summary>Where a line is harmonised in fourths or fifths, each appearance's start, in beats (<see cref="LineDoubling" />).</summary>
+    private static double[] InFourths(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.LineDoubling).Select(x => ((int Index, TrackRole Source, TrackRole Target, int Step))x.Value!)
+            .Where(x => x.Step != 0 && LineDoubling.IntervalOf(x.Step) == "fourths").Select(x => song.Map.Sections[x.Index].Start).Distinct().Order()];
+
+    /// <summary>Where a section's chords take a mode of their own, each appearance's start, in beats (<see cref="ChordScaleKind.Own" />).</summary>
+    private static double[] OwnModes(CorpusSong song)
+    {
+        var own = song.Trace.Where(x => x.Point == TracePoints.ChordScales && ((ImmutableArray<ChordScale>)x.Value!).Any(s => s.Kind == ChordScaleKind.Own)).Select(x => x.Section).ToHashSet();
+        return [..song.Map.Sections.Where(x => own.Contains(x.SectionId)).Select(x => x.Start).Order()];
+    }
+
+    /// <summary>Where a fill runs over a double kick, each fill's start, in beats (<see cref="FillLayers.Feet" />).</summary>
+    private static double[] DoubleKickFills(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.FillFeet).Select(x => ((double From, double To, FillFeet Feet))x.Value!).Where(x => x.Feet == FillFeet.DoubleKick).Select(x => x.From).Order()];
+
+    /// <summary>Where a part tremolo-picks, each appearance's start, in beats (<see cref="Articulations.Tremolo" />).</summary>
+    private static double[] Tremolos(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.Tremolo).Select(x => ((int Index, double Step))x.Value!).Select(x => song.Map.Sections[x.Index].Start).Distinct().Order()];
 
     /// <summary>Where a song's hi-hat rolls, each roll's start, in beats (<see cref="Rmg.Core.Composition.HatRolls" />).</summary>
     private static double[] HatRollsAt(CorpusSong song) =>
