@@ -53,11 +53,14 @@ public static class SongHarmony
         {
             var (start, end) = (changes[i], i + 1 < changes.Length ? changes[i + 1] : double.MaxValue);
             // the first note of a part that plays the chord, of the first part that does, a broken chord's one note too, its
-            // state the chord's: one struck in the chord's span, or one held into it that was struck for it, as a push is; or
-            // where no part strikes the chord, the one held over it, which is what sounds
+            // state the chord's: one struck in the chord's span, or one held into it that was struck for it, as a push is,
+            // since the change before, as a section's changes are marked again from its first and a note held from an earlier
+            // chord of the same mark was struck for that one; or where no part strikes the chord, the one held over it, which
+            // is what sounds
             var mark = common.GetEffectiveStateMapAt(start).GetStateValue(StateKinds.ChordChange);
-            var note = parts.Select(x => NoteAt(x.Notes, x.Starts, start, end, mark)).FirstOrDefault(x => x is not null)
-                       ?? parts.Select(x => NoteAt(x.Notes, x.Starts, start, end, null)).FirstOrDefault(x => x is not null);
+            var since = i > 0 ? changes[i - 1] : double.MinValue;
+            var note = parts.Select(x => NoteAt(x.Notes, x.Starts, start, end, mark, since)).FirstOrDefault(x => x is not null)
+                       ?? parts.Select(x => NoteAt(x.Notes, x.Starts, start, end, null, since)).FirstOrDefault(x => x is not null);
             var name = NoChord;
             if (note is not null)
             {
@@ -81,10 +84,10 @@ public static class SongHarmony
 
     /// <summary>
     ///     A part's first note of a span's chord, its change's mark the span's: the first struck in the span, a push for the
-    ///     next chord struck in it passed over, or else one held into it that was struck for it, as a push is; where no mark
-    ///     is asked, the first struck in it, or else the one held into it; none for none.
+    ///     next chord struck in it passed over, or else one held into it that was struck for it, as a push is, since the
+    ///     change before; where no mark is asked, the first struck in it, or else the one held into it; none for none.
     /// </summary>
-    private static RealizedNote? NoteAt(TimelineItem<RealizedNote>[] notes, double[] starts, double start, double end, int? mark)
+    private static RealizedNote? NoteAt(TimelineItem<RealizedNote>[] notes, double[] starts, double start, double end, int? mark, double since)
     {
         var found = Array.BinarySearch(starts, start - 1e-9);
         var index = found >= 0 ? found : ~found;
@@ -95,7 +98,7 @@ public static class SongHarmony
             for (var i = index; i < notes.Length && notes[i].Position < end - 1e-9; i++)
                 if (Marked(i))
                     return notes[i].Value;
-            return heldInto && Marked(index - 1) ? notes[index - 1].Value : null;
+            return heldInto && Marked(index - 1) && notes[index - 1].Position >= since - 1e-9 ? notes[index - 1].Value : null;
         }
 
         if (index < notes.Length && notes[index].Position < end - 1e-9)
