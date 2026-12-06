@@ -65,24 +65,7 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("trap-triplet-flow", "A Trap melody's bar sung in triplets, three notes to a beat running against the straight hi-hats, a phrase's second or fourth bar most often, against the same bar in the melody's straight rhythm: the rapper's flow that rides the beat, or a bar that stumbles?",
-            "Whether the rap genres sing a bar of a section's melody in triplets (sung.triplets, Trap 20-35-50, Hip-hop 10-20-30, the songs' own none: MelodyLayers.Triplets, one bar of the pattern a phrase's second or fourth by preference, a cycle of a beat and a third down to its thirds and fuller than the melody's other bars, in 4/4 and bars as long as whole cycles of it, in a straight feel, a melody already in triplets heard the same with it (round 27); 23% of Trap's sections and 17% of Hip-hop's), here every section's against none, the melody at 70 in both rather than Trap's 30, as its triplets were not heard under the drums and bass (round 28, songs 1 to 3 heard alike); heard worse, the genres' chances lowered or taken out.", "trap", [],
-            new() { ["sung"] = new() { ["triplets"] = 0 }, ["levels"] = new() { ["melody"] = 70 } },
-            x => TripletBars(x) is { Length: > 0 } at ? at[0] : null, Places: TripletBars, Part: "Melody",
-            WithPatch: new() { ["sung"] = new() { ["triplets"] = 100 }, ["levels"] = new() { ["melody"] = 70 } })
     ];
-
-    /// <summary>Where a song's melody sings a bar in triplets, the bar's start at every pass of its section's pattern, in beats (<see cref="MelodyLayers.Triplets" />).</summary>
-    private static double[] TripletBars(CorpusSong song)
-    {
-        var bars = song.Trace.Where(x => x.Point == TracePoints.TripletFlow && x.Value is not null).ToDictionary(x => x.Section, x => (int)x.Value!);
-        return
-        [
-            ..song.PlayedSpans.Where(x => bars.ContainsKey(x.SectionId))
-                .SelectMany(x => Enumerable.Range(0, (int)Math.Ceiling(x.Duration / x.Meter.PatternDuration - 1e-9)).Select(i => x.Start + i * x.Meter.PatternDuration + bars[x.SectionId] * x.Meter.BarDuration).Where(x.IsWithin))
-                .Order()
-        ];
-    }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
