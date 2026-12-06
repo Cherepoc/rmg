@@ -13,7 +13,7 @@ public sealed class FillSoundsByConventionTest
     /// </summary>
     private static (double Fills, double Song) ChinaAndSplash(double fills)
     {
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Fills, fills))))).Where(x => x.PlaysDrums).ToArray();
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Fills, fills))))).Where(x => x.PlaysDrums).ToArray();
         static bool Cymbal(int x) => x is 49 or 52 or 55 or 57;
         static double Share(int[] hits) => hits.Length > 0 ? hits.Count(x => x is 52 or 55) / (double)hits.Length : double.NaN;
         var all = songs.SelectMany(x => x.Rendered.Tracks.Where(t => t.IsPercussionInstrument).SelectMany(t => t.NoteTimeline)).Select(x => x.Value.Offset).Where(Cymbal).ToArray();
@@ -36,10 +36,12 @@ public sealed class FillSoundsByConventionTest
     {
         var (plain, middle, wild) = (ChinaAndSplash(0), ChinaAndSplash(0.5), ChinaAndSplash(1));
         // a plain fill and its landing crash, the china and the splash no weight in them (FillSounds), but where the groove's
-        // own cymbal strokes on a china fall in the window: seen 0.7% to 2.5% over three corpora's 64 songs, 29% to 30% wild
+        // own cymbal strokes on a china fall in the window, over 256 songs as a section grooving on its china decides 64 or 128
+        // (seed 97 at 20789000000, 8.8% of 128): seen 1.7% to 7.0% at offsets 0, a million, 20789000000 and 20792000000,
+        // 27% to 30% wild
         await Assert.That(plain.Fills).IsLessThan(0.08);
         await Assert.That(wild.Fills).IsGreaterThan(middle.Fills);
-        // the songs' cymbals at large, the groove's strokes among them: seen 2.0% to 10.6% over three corpora's 64 songs
+        // the songs' cymbals at large, the groove's strokes among them: seen 3.4% to 12.2% at the same offsets
         await Assert.That(plain.Song).IsLessThan(0.25);
     }
 }

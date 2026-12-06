@@ -52,7 +52,8 @@ public sealed class FillFeetTest
                 // kick the groove struck there before the fills still struck after them
                 grooves++;
                 var (before, after) = grooveKicks.GetOrAdd(song.Seed, KicksAroundTheFills);
-                var kept = before.Where(x => x >= from - 1e-9 && x < line - 1e-9).ToArray();
+                // within the rounding of the onsets kept, a millionth, as a fill may start on a triplet's note
+                var kept = before.Where(x => x >= from - 1e-6 && x < line - 1e-6).ToArray();
                 await Assert.That(kept).IsNotEmpty().Because($"seed {song.Seed}, the groove's kick under the fill at {from}");
                 await Assert.That(kept.All(after.Contains)).IsTrue().Because($"seed {song.Seed}, the groove's kick under the fill at {from}: {string.Join(", ", kept.Where(x => !after.Contains(x)))} cleared");
             }

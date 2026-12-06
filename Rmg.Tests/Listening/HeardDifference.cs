@@ -171,12 +171,14 @@ internal sealed class HeardDifference
                 var sounding = new List<(double From, double To)>();
                 foreach (var note in track.NoteTimeline)
                 {
-                    // where it is heard, its part's pocket moving it off its place, and on which instrument
-                    var seconds = song.SecondsAt(note.Position + note.Value.Shift);
+                    // where it is heard, its part's pocket moving it off its place, but not before the song's start, where Midi
+                    // writes a note moved before it, and on which instrument
+                    var start = Math.Max(0, note.Position + note.Value.Shift);
+                    var seconds = song.SecondsAt(start);
                     var program = track.ProgramChanges.LastOrDefault(x => x.Position <= note.Position + 1e-9, (0, track.PitchInstrumentCode)).Program;
                     notes.Add(($"{name} {note.Value.Offset} {program}",
                         NameOf(track.Role, track.IsPercussionInstrument, track.IsPercussionInstrument ? note.Value.Offset : program), seconds, note.Value.Velocity * track.Volume));
-                    sounding.Add((seconds, song.SecondsAt(note.Position + note.Value.Shift + note.Value.Duration)));
+                    sounding.Add((seconds, song.SecondsAt(start + note.Value.Duration)));
                 }
 
                 // where it sounds, every moment a note sounds in, a note shorter than a moment's among them

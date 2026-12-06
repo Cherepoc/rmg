@@ -163,7 +163,7 @@ public sealed class FillTest
     public async Task SectionChanges_MostlyLandOnACrashAndAKick()
     {
         int changes = 0, crashes = 0, kicks = 0, downbeats = 0, otherCrashes = 0;
-        for (var seed = 0; seed < 128; seed++)
+        for (var seed = 0; seed < 256; seed++)
         {
             var corpusSong = TestCorpus.Get(seed);
             if (!corpusSong.PlaysDrums)
@@ -203,7 +203,8 @@ public sealed class FillTest
         }
 
         Console.WriteLine($"changes on a crash {crashes / (double)changes:P1}, on a kick {kicks / (double)changes:P1}; other downbeats on a crash {otherCrashes / (double)downbeats:P1}");
-        // measured 66% to 68% on a crash, 95% to 96% on a kick, 8% to 10% of the other downbeats on a crash, at offsets 0 and a million
+        // over 256 songs, as 128 gave 16% of the other downbeats on a crash at 20792000000: measured 68.6% to 69.8% on a crash,
+        // 94.3% to 95.6% on a kick, 10.6% to 13.2% of the other downbeats on a crash, at offsets 0, 20789000000 and 20792000000
         await Assert.That(crashes / (double)changes).IsBetween(0.5, 0.8);
         // the wildest songs' changes into a meter of their own land on a kick a little less often
         await Assert.That(kicks / (double)changes).IsGreaterThan(0.88);

@@ -136,6 +136,6 @@ public sealed class HeardDifferenceTest
         await Assert.That(parts.Keys.All(x => x.StartsWith("Bass"))).IsTrue();
         await Assert.That(parts.Values.Sum()).IsEqualTo(heard.Between(0, song.Seconds)).Within(1e-9);
         await Assert.That(heard.Between(0, song.Seconds)).IsGreaterThan(0).And.IsLessThan(1);
-        await Assert.That(heard.FirstDifference(0, song.Seconds)!.Value).IsEqualTo(bass.Min(x => song.SecondsAt(x.Position + x.Value.Shift))).Within(0.01);
+        await Assert.That(heard.FirstDifference(0, song.Seconds)!.Value).IsEqualTo(bass.Min(x => song.SecondsAt(Math.Max(0, x.Position + x.Value.Shift)))).Within(0.01);
     }
 }

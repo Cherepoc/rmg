@@ -93,7 +93,7 @@ public sealed class RestruckAccentTest
     [Test]
     public async Task ARestruckChord_PlaysTheAccentItsOwnRhythmPlaysThere()
     {
-        var results = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
+        var results = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
         {
             var song = TestCorpus.Get(seed);
             var pulsed = song.Trace.Where(x => x.Point == TracePoints.BrokenPulse).ToArray();
@@ -103,7 +103,9 @@ public sealed class RestruckAccentTest
                     pulsed.GroupBy(x => x.Track).ToDictionary(x => x.Key, x => (IReadOnlySet<int>)x.Select(t => t.Section).ToHashSet()));
         });
 
-        Console.WriteLine($"{results.Sum(x => x.Struck)} chords struck again in {results.Count(x => x.Struck > 0)} of 64 songs, {results.Sum(x => x.Compared)} at a place the part's own chords play");
+        Console.WriteLine($"{results.Sum(x => x.Struck)} chords struck again in {results.Count(x => x.Struck > 0)} of 128 songs, {results.Sum(x => x.Compared)} at a place the part's own chords play");
+        // a floor against the mechanism breaking, over 128 songs as 64 gave 67 at 20789000000 (measured: 296 to 470 at offsets
+        // 0, 20789000000 and 20792000000)
         await Assert.That(results.Sum(x => x.Compared)).IsGreaterThan(100);
         await Assert.That(results.SelectMany(x => x.Wrong).Take(5).ToArray()).IsEmpty();
     }
@@ -148,7 +150,7 @@ public sealed class RestruckAccentTest
         // Funk's songs, which strike most where their parts' own notes do not start, Blues', Rock's, Soul's and Jazz Funk's
         // a few each in 64 songs
         var overrides = new SongOverrides(Genre: GenrePresets.Genre("funk"));
-        var results = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+        var results = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
         {
             var song = TestCorpus.Get(seed, overrides);
             // the struck bars: stop time's phrase but its last bar, where the band leads back in, and a bar of ensemble hits,
@@ -198,7 +200,9 @@ public sealed class RestruckAccentTest
             return (hits, compared, wrong);
         });
 
-        Console.WriteLine($"{results.Sum(x => x.hits)} hits struck where the part's own notes do not start in {results.Count(x => x.hits > 0)} of 128 songs, {results.Sum(x => x.compared)} at a place its own rhythm plays");
+        Console.WriteLine($"{results.Sum(x => x.hits)} hits struck where the part's own notes do not start in {results.Count(x => x.hits > 0)} of 256 songs, {results.Sum(x => x.compared)} at a place its own rhythm plays");
+        // a floor against the mechanism breaking, over 256 songs as 128 gave 47 at 20789000000 (measured: 122 to 148 at offsets
+        // 0, 20789000000 and 20792000000)
         await Assert.That(results.Sum(x => x.compared)).IsGreaterThan(50);
         await Assert.That(results.SelectMany(x => x.wrong).Take(5).ToArray()).IsEmpty();
     }
