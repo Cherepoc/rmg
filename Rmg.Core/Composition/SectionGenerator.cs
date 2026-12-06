@@ -1480,21 +1480,34 @@ internal sealed record GeneratedSection(
         return EventStateTimelineMap<StateMap>.Create(track.Duration, EventTimeline.Create(track.EventTimeline.Duration, notes),
             state.MergeStateMap(StateMap.FromStates([StateKinds.Velocity.CreateState(-Solos.BackgroundDrop)])));
 
-        // each held note in its line's rhythm at its place, its accent the place's, and the line's note before it as it is otherwise
+        // each held note in its line's rhythm at its place, its accent the place's, and the line's note before it as it is
+        // otherwise, but on the shape of the chord it is held over, as the section's first note struck under it has it, the
+        // line's own or else another part's, as the line's note before may be another chord's
         IEnumerable<TimelineItem<StateMap>> Held()
         {
             double[] changes = [pass, ..common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).Where(x => x > pass + 1e-9 && x < end - 1e-9), end];
             for (var i = 0; i + 1 < changes.Length; i++)
                 for (var at = changes[i]; at < changes[i + 1] - 1e-9; at += Solos.BackgroundHold * bar)
-                    yield return BeatAccent.RestrikeAt(line.LastOrDefault(x => x.Position <= at + 1e-9, line[0]).Value, Meter, at - Math.Floor(at / bar + 1e-9) * bar)
-                        .With(StateKinds.HeldDuration, Math.Min(Solos.BackgroundHold * bar, changes[i + 1] - at))
+                {
+                    var held = Math.Min(Solos.BackgroundHold * bar, changes[i + 1] - at);
+                    var note = line.LastOrDefault(x => x.Position <= at + 1e-9, line[0]).Value;
+                    if (ShapeIn(at, at + held) is { } shape && !note.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty)
+                        note = note.OnShapeOf(shape);
+                    yield return BeatAccent.RestrikeAt(note, Meter, at - Math.Floor(at / bar + 1e-9) * bar)
+                        .With(StateKinds.HeldDuration, held)
                         .With(StateKinds.Alteration, 0)
                         .With(CompositionStateKinds.LineLanding, (int)ChordArrival.Guide)
                         .With(CompositionStateKinds.LinePhraseStart, (int)PhraseStart.None)
                         .With(CompositionStateKinds.LinePickup, 0)
                         .With(CompositionStateKinds.NoteKey, 0L)
                         .ToTimelineItem(at);
+                }
         }
+
+        // the first note with a chord's shape struck from one place to another, the line's own or else another part's
+        StateMap? ShapeIn(double from, double to) => line.Concat(Timeline.TrackTimelineMap.OrderBy(x => x.Key).SelectMany(x => x.Value.EventTimeline))
+            .Where(x => x.Position >= from - 1e-9 && x.Position < to - 1e-9 && !x.Value.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty)
+            .Select(x => x.Value).FirstOrDefault();
     }
 }
 
