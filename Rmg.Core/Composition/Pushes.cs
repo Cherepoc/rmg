@@ -66,18 +66,20 @@ internal static class Pushes
 
         var notes = SongStages.NotesOf(draft);
         var result = notes.ToBuilder();
-        // the kicks together, and the drums doubling them in a pushing section, and the crash push with the band where they
-        // played the bar before, their notes on a pushed change struck an eighth early, the kick as its notes in that bar
-        // sound, the others as themselves, where none strikes there already; only drums keeping time, as drums that only
-        // mark the form mark it where it moves
+        // the kicks together, and the crash, each with the drums doubling or accenting it in a pushing section, push with the
+        // band where they played the bar before, their notes on a pushed change struck an eighth early, the kick as its notes
+        // in that bar sound, the others as themselves, where none strikes there already; only drums keeping time, as drums
+        // that only mark the form mark it where it moves
         var kicks = DrumGroups.Kick.Tracks.Where(notes.ContainsKey).ToArray();
         var crash = DrumGroups.GetTrackNumber(DrumDefinitions.Cymbal);
-        // a push's drums: the crash, or the kicks and the drums its own section binds to them, not another pushing section's,
-        // but one a figure of the appearance is laid on, which plays the figure rather than the kick, a timbale's cáscara
-        int[] GroupOf(int sectionId, int index, bool lands) => lands
-            ? [crash]
-            : [..kicks, ..song.SectionOf(sectionId).Bindings.Where(x => kicks.Contains(x.Value)).Select(x => x.Key).Distinct().Except(kicks).Where(notes.ContainsKey)
+        // a push's drums: the crash, or the kicks, and the drums its own section binds to them, not another pushing section's,
+        // but one a figure of the appearance is laid on, which plays the figure rather than its lead, a timbale's cáscara
+        int[] GroupOf(int sectionId, int index, bool lands)
+        {
+            int[] leads = lands ? [crash] : kicks;
+            return [..leads, ..song.SectionOf(sectionId).Bindings.Where(x => leads.Contains(x.Value)).Select(x => x.Key).Distinct().Except(leads).Where(notes.ContainsKey)
                 .Where(x => !Figures.PlaysOn(draft.FiguresAt(song.Form.Map, index), x, song.SectionOf(sectionId)))];
+        }
         foreach (var lands in song.DrumJob == DrumJob.Groove ? notes.ContainsKey(crash) ? new[] { false, true } : [false] : [])
         {
             // the kicks where they played the bar before, the crash wherever it strikes the change, a fill's landing too, so

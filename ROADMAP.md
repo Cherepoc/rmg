@@ -525,10 +525,6 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-1. **The older failures of 2 and 6 December traced** (*Older rule failures*), before any step redraws the songs: each
-   rerun at its offset and against the commit before it in a worktree, a rule that fails fixed, a calibration over its
-   bound by a point (`FillSoundsByConventionTest` 26/25, `FillTest` 16/15) given a wider sample. The day's suite runs a
-   new offset each day, so no other offset is run apart.
 2. **A strum drawn per section** (the owner's ask), in place of the one fixed `strum` (`[0, 4, 6, 10, 12, 14]`): the hand
    on a grid of 8ths, or 16ths by a section's energy where its genre names them; each beat's down stroke struck, its
    up stroke by a chance leaned by energy, and a down stroke left out where the up before it struck, the tie, never
@@ -1362,18 +1358,18 @@ ground having led it with the kick left out by the companion's chance of #71 (c7
 never struck again into its solo (bc08b74e); two tests reading what their rule is not about, a deceptive cadence's push
 of the next chord and its inner line's chromatic step (a22536a8), and a calibration over 128 songs (d3aafcc3).
 
-Run at 20789000000 on 2 December 2026, the day's songs before a deploy (6 failing of 2105, each failing the same at
-8c0099bd, before that day's commits, none yet traced; the round deployed with the tests skipped): a restruck chord's
-and a hit's accent compared at too few places (67 of over 100, 47 of over 50, `RestruckAccentTest`); a part taken out
-first differing a second after its first note (`HeardDifferenceTest`); seed 19's harmony naming A♭m(maj7) at 130 where F
-is struck (`SongHarmonyTest`); plain sections' cymbals 26% other than crashes over a bound of 25%
-(`FillSoundsByConventionTest`); and seed 6's run into 544 not sweeping one way, 50 51 51 55 56 56 58 (`LineRunTest`).
+Run at 20789000000 on 2 December 2026 and at 20792000000 on 6 December (11 failing, each older than those days'
+commits), traced on 7 December 2026: four calibrations given a wider sample (the restruck accents over 128 and 256
+songs, the fill sounds and the changes' crashes over 256), two tests reading what their rule is not about (a note moved
+before the song's start, which MIDI writes at 0; a fill's onsets compared finer than their rounding), a chord named
+from a note held from an earlier change of the same mark, a run into a section where its range had no room to sweep,
+a calm section left silent playing the riff it rests, a solo's held backgrounds on the shape of the chord before, and
+the crash pushed without the drums bound to it (a triangle accenting it, seed 65).
 
-Run at 20792000000 on 6 December 2026 (5 failing of 2107 but the listening round's, each failing the same at
-6de6a7e1, none yet traced): Doom's seed 17 playing its riff in a calm section at 0 (`CalmTest`); sections' changes
-landing on another crash 16% over a bound of 15% (`FillTest`); seed 28's pitched parts in two chord shapes at 304
-(`SongGeneratorChordProgressionTest`); seed 65's triangle doubling the cymbal at 414 and 426 where the lead does not
-play (`DoublingTest`); and seed 2's fill at 1039.33 keeping none of the groove's kick under its run (`FillFeetTest`).
+Run at 20793000000 on 7 December 2026 (2 failing of 2107, each failing the same at 9b1ba2e3, before that day's
+commits, not yet traced): Djent's seed 78's bass under a driven riff missing a phrase at 349 (`DrivenRiffBassTest`);
+and seed 33's inner line at 130 not falling from its chord's root a semitone a quarter, root 3, falls 2
+(`InnerLineTest`).
 
 ### Put off, with their reasons
 
