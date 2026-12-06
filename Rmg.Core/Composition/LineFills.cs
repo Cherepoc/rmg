@@ -148,7 +148,8 @@ internal static class LineFills
 
             // a run the scale's notes nearest under the note it lands on, rising into it, or over it, falling, where the
             // line's range has too few under it, each the next of the scale at its own place, as a chord changing under the
-            // run changes it, passing a missing third on a pulse; a walk from the note before
+            // run changes it, passing a missing third on a pulse, and no run where the range has too few on either side, as a
+            // walk there would hold notes rather than sweep; a walk from the note before
             int[]? Swept(int direction)
             {
                 var swept = new int[positions.Length];
@@ -164,7 +165,8 @@ internal static class LineFills
                 return swept;
             }
 
-            var walk = !sweeps ? Walked(Pitch(events[before])) : Swept(1) ?? Swept(-1) ?? Walked(target - 12);
+            if ((!sweeps ? Walked(Pitch(events[before])) : Swept(1) ?? Swept(-1)) is not { } walk)
+                continue;
             // an exact walk, a walk-up, not played where it would hold a note, a step struck on a pulse on the band's missing
             // third taken out of its way
             if (way.Exact && walk.Prepend(Pitch(events[before])).Zip(walk, (a, b) => a == b).Any(x => x))
