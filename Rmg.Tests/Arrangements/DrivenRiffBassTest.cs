@@ -22,6 +22,10 @@ public sealed class DrivenRiffBassTest
     private static Rmg.Core.Events.TimelineItem<RealizedNote>[] Played(CorpusSong song, TrackRole role) =>
         song.Song.Notes!.GetValueOrDefault(song.Track(role))?.Where(x => !Risers.IsRiser(x.Value.State)).ToArray() ?? [];
 
+    /// <summary>The riff's own line, not a solo's on its part, the soloist's line and not the riff's, under which the bass plays its own.</summary>
+    private static Rmg.Core.Events.TimelineItem<RealizedNote>[] OwnLine(CorpusSong song) =>
+        [..Played(song, TrackRole.Riff).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0)];
+
     /// <summary>Whether a note the part plays sounds in the span.</summary>
     private static bool Sounds(CorpusSong song, TrackRole role, double start, double end) =>
         Played(song, role).Any(x => x.Position < end - 1e-9 && x.Position + x.Value.Duration > start + 1e-6);
@@ -47,7 +51,7 @@ public sealed class DrivenRiffBassTest
     /// <summary>
     ///     The bass plays every phrase the riff plays, but in the opening, a section it sits out, a section the twin leads,
     ///     whose lead line the bass plays its own under, and a phrase its texture leaves it out of, as the riff opening a
-    ///     section alone; a riser the bass carries is none of its playing.
+    ///     section alone; a riser the bass carries is none of its playing, and a solo on the riff's part none of the riff's.
     /// </summary>
     [Test]
     public async Task UnderADrivenRiff_TheBass_PlaysEveryPhraseItPlays_ButInTheOpening_AndInASectionItSitsOut()
@@ -57,7 +61,8 @@ public sealed class DrivenRiffBassTest
         {
             if (!song.Song.Notes!.ContainsKey(song.Track(TrackRole.Bass)))
                 continue;
-            var lines = new Dictionary<TrackRole, Rmg.Core.Events.TimelineItem<RealizedNote>[]> { [TrackRole.Bass] = Played(song, TrackRole.Bass), [TrackRole.Riff] = Played(song, TrackRole.Riff) };
+            // the riff's own line, not a solo's on its part, the soloist's line under which the bass plays its own
+            var lines = new Dictionary<TrackRole, Rmg.Core.Events.TimelineItem<RealizedNote>[]> { [TrackRole.Bass] = Played(song, TrackRole.Bass), [TrackRole.Riff] = OwnLine(song) };
             bool Plays(TrackRole role, double start, double end) => lines[role].Any(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9);
             var twinLed = song.Trace.Where(x => x.Point == TracePoints.TwinLead && (bool)x.Value!).Select(x => x.Section).ToHashSet();
             foreach (var span in song.Map.Sections.Skip(1).Where(x => Plays(TrackRole.Bass, x.Start, x.End) && !twinLed.Contains(x.SectionId)))
@@ -90,7 +95,7 @@ public sealed class DrivenRiffBassTest
         var overrides = (string genre) => new SongOverrides(Genre: GenrePresets.Genre(genre), Facets: ImmutableDictionary<Facet, double>.Empty.Add(Facet.Sound, 0.9));
         foreach (var (genre, song) in Genres.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, overrides(genre))).Select(song => (genre, song))))
         {
-            var (riff, bass) = (Played(song, TrackRole.Riff), Played(song, TrackRole.Bass));
+            var (riff, bass) = (OwnLine(song), Played(song, TrackRole.Bass));
             if (riff.Length == 0 || bass.Length == 0)
                 continue;
             var own = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Track(TrackRole.Riff)]).InstrumentCode;

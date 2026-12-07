@@ -244,8 +244,9 @@ internal static class TracePoints
     public const string DrumSoloFeet = "Drum solo feet";
 
     /// <summary>
-    ///     A solo's run or lick: its start, its shape and the sizes of its cells in turn (a tuple of a <c>double</c>, a
-    ///     <see cref="Composition.SoloShape" /> and an array of <c>int</c>s).
+    ///     A solo's run or lick: its start, its shape, the sizes of the cells it starts in turn, and how many of its notes come
+    ///     before its first, the rest of a cell a run going on from the gesture before plays (a tuple of a <c>double</c>, a
+    ///     <see cref="Composition.SoloShape" />, an array of <c>int</c>s and an <c>int</c>).
     /// </summary>
     public const string SoloCells = "Solo cells";
 

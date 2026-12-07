@@ -47,10 +47,13 @@ public sealed class WalkUpTest
                     wrong.Add($"{because}: not within a section, or too long");
                 // the line as played from the note it walks from through the walk into the root, each step on the way to it, none held, three
                 // semitones at most, harmonic minor's augmented second, where every walk note is as it placed them and no pedal holds any
-                if (played?.LastOrDefault(x => x.Position < positions[0] - 0.1) is { Value: { } from }
+                // the note it walks from the last before its first as played, however near it, a short note just before the walk
+                // among them, which a margin would pass over for the note before
+                if (played is not null
+                    && positions.Select(p => WalkNoteAt(played, p)).ToArray() is var walked && walked.All(x => x.Value is not null)
+                    && played.LastOrDefault(x => x.Position < walked[0].Position - 1e-9) is { Value: { } from }
                     && played.FirstOrDefault(x => Math.Abs(x.Position - line) < 0.1) is { Value: { } into }
-                    && positions.Select(p => WalkNoteAt(played, p)).ToArray() is var walked
-                    && walked.All(x => x.Value is not null) && new[] { from }.Concat(walked.Select(x => x.Value)).Append(into).All(x => x.State.GetStateValue(CompositionStateKinds.Pedal) == 0))
+                    && new[] { from }.Concat(walked.Select(x => x.Value)).Append(into).All(x => x.State.GetStateValue(CompositionStateKinds.Pedal) == 0))
                 {
                     heardWalks++;
                     int[] heard = [from.Pitches.Min(), ..walked.Select(x => x.Value.Pitches.Min()), into.Pitches.Min()];

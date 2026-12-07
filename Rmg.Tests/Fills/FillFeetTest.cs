@@ -38,6 +38,9 @@ public sealed class FillFeetTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         foreach (var (from, line, feet) in song.Trace.Where(x => x.Point == TracePoints.FillFeet).Select(x => ((double, double, FillFeet))x.Value!))
         {
+            // but a fill a drum solo's build plays over in its place, its own run into the section after (DrumSolos)
+            if (song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => ((DrumSolo)x.Value!).Build).Any(x => x is var (start, end) && start < line - 1e-6 && end > from + 1e-6))
+                continue;
             var kicks = song.Song.TrackEventStateTimelineMap.TrackTimelineMap[kick].EventTimeline.Where(x => x.Position >= from - 1e-9 && x.Position < line - 1e-9).Select(x => Math.Round(x.Position * 4)).ToHashSet();
             if (feet == FillFeet.DoubleKick)
             {

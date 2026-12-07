@@ -696,7 +696,7 @@ public sealed class SoloTest
                 continue;
 
             var notes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == solo.Soloists[0]).Value;
-            var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[] Sizes))x.Value!).ToDictionary(x => Math.Round(x.Start, 6));
+            var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[] Sizes, int Lead))x.Value!).ToDictionary(x => Math.Round(x.Start, 6));
             foreach (var (start, end, _, gesture) in segments)
             {
                 var played = notes.Where(x => x.Position >= start - 1e-9 && x.Position < end - 1e-9).ToArray();
@@ -707,8 +707,9 @@ public sealed class SoloTest
                 // the next
                 if (gesture == SoloGesture.Run && cells.TryGetValue(Math.Round(start, 6), out var run) && run.Shape == SoloShape.Scale && scaleRuns++ >= 0)
                 {
-                    // where each of the run's cells starts, among its notes
-                    var starts = run.Sizes.Select((_, k) => run.Sizes.Take(k).Sum()).ToHashSet();
+                    // where each of the run's cells starts, among its notes, after the rest of a cell a run going on from the
+                    // gesture before plays
+                    var starts = run.Sizes.Select((_, k) => run.Lead + run.Sizes.Take(k).Sum()).ToHashSet();
                     for (var i = 1; i < played.Length; i++)
                     {
                         var (a, b) = (played[i - 1], played[i]);
@@ -833,7 +834,7 @@ public sealed class SoloTest
     private static (Soloist Soloist, double Start, double End, SoloShape Shape, int[] Cells, TimelineItem<RealizedNote>[] Notes)[] Runs(CorpusSong song)
     {
         var soloists = song.Soloists;
-        var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[] Cells))x.Value!).ToDictionary(x => Math.Round(x.Start, 6));
+        var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape Shape, int[] Cells, int))x.Value!).ToDictionary(x => Math.Round(x.Start, 6));
         return
         [
             ..Gestures(song).Where(x => song.Solos[x.Index].Soloists.Length == 1).SelectMany(solo =>
@@ -1422,7 +1423,7 @@ public sealed class SoloTest
     private static (int Answering, int Phrases) Motifs(CorpusSong song)
     {
         var (answering, phrases) = (0, 0);
-        var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape, int[] Cells))x.Value!).ToDictionary(x => Math.Round(x.Start, 6), x => x.Cells);
+        var cells = song.Trace.Where(x => x.Point == TracePoints.SoloCells).Select(x => ((double Start, SoloShape, int[] Cells, int))x.Value!).ToDictionary(x => Math.Round(x.Start, 6), x => x.Cells);
         foreach (var (index, _, plan) in Plans(song).Where(x => song.Solos[x.Index].Soloists.Length == 1))
         {
             var notes = song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == song.Solos[index].Soloists[0]).Value;

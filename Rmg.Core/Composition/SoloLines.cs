@@ -551,7 +551,8 @@ internal static class SoloLines
                     for (var i = 0; i < positions.Length; i++)
                         Add(positions[i], pitches[i], level, accented: accents[i], stacked: stacks && accents[i], octave: gesture == SoloGesture.Lick, ghosts: ghosting && !accents[i],
                             run: gesture == SoloGesture.Run, lick: gesture == SoloGesture.Lick);
-                    StateTrace.RecordSection(TracePoints.SoloCells, SectionGenerator.SectionTrace, span.SectionId, $"{gesture} {shape} {string.Join("+", cells)}", (start, shape, cells));
+                    StateTrace.RecordSection(TracePoints.SoloCells, SectionGenerator.SectionTrace, span.SectionId, $"{gesture} {shape} {string.Join("+", cells)}",
+                        (start, shape, cells, accents.Contains(true) ? Array.IndexOf(accents, true) : accents.Length));
                     if (pitches.Length > 0)
                         current = pitches[^1];
                     // a run whose figure has played out holding the chord's note nearest where it got to to the gesture's
