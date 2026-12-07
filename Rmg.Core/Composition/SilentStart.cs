@@ -39,11 +39,17 @@ internal static class SilentStart
             .OrderBy(x => Array.IndexOf(Holders, song.Tracks.Definitions[x.Key].Role) is var i and >= 0 && !Realizer.LeavesRoot(song.Tracks.Definitions[x.Key].Role, x.Value[0].Value.State) ? i : Holders.Length).ThenBy(x => x.Value[0].Position).First();
         var opening = timeline[0];
         StateTrace.RecordSong(TracePoints.SilentStart, $"{song.Tracks.Definitions[track].Role}", song.Tracks.Definitions[track].Role);
+        // held from the start to a place; a part the gate chops struck again, softer, on every bar line of a section it holds
+        // across, where it dies away, as the gate holds its chords (GatedChords), so that the gate has a sound to chop
+        var gated = song.Sound.Carriers.TryGetValue(StrongEffect.Gate, out var carrier) && song.DrawsAs(track) == carrier;
+        var decays = InstrumentTraits.Has(InstrumentsOverTime.ProgramOf(opening.Value.State, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode), InstrumentTrait.Decays);
+        IEnumerable<TimelineItem<RealizedNote>> Held(double end) => gated
+            ? GatedChords.Strokes(opening.Value, 0, end, decays, song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => x.Span.Bars.Select(b => b.Start)), song.Form.Map)
+            : [(opening.Value with { Duration = end }).ToTimelineItem(0)];
         // held into where it was; a holder coming in after the earliest part held only until that part comes in, so that
         // it sounds over no other chord
         if (opening.Position > earliest + 1e-9)
-            return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, timeline.Prepend((opening.Value with { Duration = earliest }).ToTimelineItem(0)))) };
-        var held = (opening.Value with { Duration = opening.Position + opening.Value.Duration }).ToTimelineItem(0);
-        return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, timeline.Skip(1).Prepend(held))) };
+            return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, Held(earliest).Concat(timeline))) };
+        return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, Held(opening.Position + opening.Value.Duration).Concat(timeline.Skip(1)))) };
     }
 }

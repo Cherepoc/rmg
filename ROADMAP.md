@@ -1371,6 +1371,15 @@ bass note held into a pedal not struck again on the pedal's note (the six-four's
 section it rested after taken for one into the next, and an inner line falling where a later shape of the chord snaps
 its fallen note back onto the root.
 
+Run at 20800000000 on 7 December 2026 (15 failing of 2115, each failing the same at 27384267, before that day's
+commits, but one the questions' own, written under a build mid-edit), traced the same day: a calibration given 128
+songs (a kick-out's bass solo sounding); two tests reading what their rule is not about (a silent start's note held
+from the first beat, struck for a later chord, and pushes an eighth before a lift's window); and six rules broken,
+Soul's reharmonisation trying its substitutes over a suspension's marks (a crash, six tests), a pushed kick taking a
+fill's sound for the bar's, a silent start holding a gated piano's stroke across four bar lines, a hook intro's first
+note waiting its vibrato for the slide it no longer has, a kick only in sections of percussion alone never landed, and
+an early landing traced under the next section.
+
 ### Put off, with their reasons
 
 Each taken up when its reason no longer holds or listening asks:

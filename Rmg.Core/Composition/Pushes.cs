@@ -86,18 +86,22 @@ internal static class Pushes
             // that the landing goes with the band
             var own = pushes.Select(x => (x.At, Group: GroupOf(x.SectionId, x.Index, lands), x.BarDuration))
                 .Where(x => x.Group.Any(t => lands ? notes[t].Any(n => Math.Abs(n.Position - x.At) < 1e-6) : notes[t].Any(n => n.IsWithin(x.At - x.BarDuration, x.At))))
-                .Select(x => (x.At, x.Group))
                 .ToArray();
-            (double At, int[] Group)? On(int track, double position) => own.Where(x => Math.Abs(x.At - position) < 1e-6 && x.Group.Contains(track)).Select(x => ((double, int[])?)x).FirstOrDefault();
-            bool Early((double At, int[] Group) push) => push.Group.Any(t => notes[t].Any(n => Math.Abs(n.Position - (push.At - Pushes.Early)) < 1e-6));
+            (double At, int[] Group, double BarDuration)? On(int track, double position) =>
+                own.Where(x => Math.Abs(x.At - position) < 1e-6 && x.Group.Contains(track)).Select(x => ((double, int[], double)?)x).FirstOrDefault();
+            bool Early((double At, int[] Group, double BarDuration) push) => push.Group.Any(t => notes[t].Any(n => Math.Abs(n.Position - (push.At - Pushes.Early)) < 1e-6));
+            // the bar's own sound, a groove's note's, not a fill's or an accent's, which name their own
+            static bool Grooves(RealizedNote note) => note.State.GetStateValue(StateKinds.ArticulationIndex) == 0 && note.State.GetStateValue(StateKinds.DrumStroke).Depth < StateDepths.Note;
             foreach (var track in own.SelectMany(x => x.Group).Distinct())
             {
                 var timeline = notes[track];
                 var isKick = kicks.Contains(track);
                 result[track] = EventTimeline.Create(timeline.Duration, timeline
                     .Where(note => !(On(track, note.Position) is { } push && Early(push)))
-                    .Select(note => On(track, note.Position) is not null
-                        ? (isKick && timeline.LastOrDefault(n => n.Position < note.Position - 1e-6).Value is { } before ? note.Value with { Pitches = before.Pitches } : note.Value)
+                    .Select(note => On(track, note.Position) is { } push
+                        ? (isKick && timeline.LastOrDefault(n => n.IsWithin(push.At - push.BarDuration, push.At) && Grooves(n.Value)).Value is { } before
+                                ? note.Value with { Pitches = before.Pitches }
+                                : note.Value)
                             .ToTimelineItem(note.Position - Pushes.Early)
                         : note)
                     .OrderBy(x => x.Position));

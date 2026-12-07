@@ -102,20 +102,25 @@ internal static class GatedChords
             }
 
             foreach (var (start, end, note) in chords)
-            {
-                // struck again on every bar line it holds across, where it dies away, each stroke at the rank its own rhythm
-                // gives its place in its bar's own meter (BeatAccent.RestrikeAt)
-                var strokes = decays(note)
-                    ? section.Bars.Select(x => x.Start).Where(x => x > start + Epsilon && x < end - Epsilon).Prepend(start).ToArray()
-                    : [start];
-                held.AddRange(strokes.Select((x, i) =>
-                {
-                    var struck = BeatAccent.RestrikeAt(note with { Duration = (i + 1 < strokes.Length ? strokes[i + 1] : end) - x }, map.PlaceOf(x).Meter, map.PlaceOf(x).Beat);
-                    return struck.WithVelocity(i == 0 ? struck.Velocity : Render.ScaleLoudness(struck.Velocity, RestrikeVelocity)).ToTimelineItem(x);
-                }));
-            }
+                held.AddRange(Strokes(note, start, end, decays(note), section.Bars.Select(x => x.Start), map));
         }
 
         return EventTimeline.Create(timeline.Duration, held.OrderBy(x => x.Position));
+    }
+
+    /// <summary>
+    ///     A held chord's strokes from where it starts to where it ends: struck again, softer, on every bar line it holds
+    ///     across, where it dies away, each stroke at the rank its own rhythm gives its place in its bar's own meter
+    ///     (<see cref="BeatAccent.RestrikeAt(RealizedNote, Meter, double)" />); one stroke held where it sustains.
+    /// </summary>
+    /// <param name="barLines">Where the bars it may hold across start.</param>
+    public static IEnumerable<TimelineItem<RealizedNote>> Strokes(RealizedNote note, double start, double end, bool decays, IEnumerable<double> barLines, SongMap map)
+    {
+        var strokes = decays ? barLines.Where(x => x > start + Epsilon && x < end - Epsilon).Prepend(start).ToArray() : [start];
+        return strokes.Select((x, i) =>
+        {
+            var struck = BeatAccent.RestrikeAt(note with { Duration = (i + 1 < strokes.Length ? strokes[i + 1] : end) - x }, map.PlaceOf(x).Meter, map.PlaceOf(x).Beat);
+            return struck.WithVelocity(i == 0 ? struck.Velocity : Render.ScaleLoudness(struck.Velocity, RestrikeVelocity)).ToTimelineItem(x);
+        });
     }
 }

@@ -461,6 +461,22 @@ internal static class Expression
                 sings ? MostSungWaitCycles : MostWaitCycles)
             : 0;
 
+    /// <summary>
+    ///     A note's state bent no way, its bend taken off and its vibrato, where it sings one, waiting its share of the whole
+    ///     note, which its pitch now holds (<see cref="VibratoWait" />), as a pinch's squeal or an instrument that sings it
+    ///     soon waits the less.
+    /// </summary>
+    /// <param name="seconds">How long the note lasts, in seconds.</param>
+    /// <param name="program">The instrument the note plays on.</param>
+    public static StateMap Unbent(StateMap state, double seconds, int program)
+    {
+        var plain = state.With(CompositionStateKinds.Bend, 0).With(CompositionStateKinds.BendDepth, 0).With(CompositionStateKinds.BendRise, 0);
+        var sings = InstrumentTraits.Has(program, InstrumentTrait.SingsVibrato) || state.GetStateValue(CompositionStateKinds.Pinch) == 1;
+        return state.GetStateValue(CompositionStateKinds.VibratoRate) is var rate and > 0
+            ? plain.With(CompositionStateKinds.VibratoDelay, (int)Math.Round(10 * VibratoWait(BendKind.None, 0, seconds, 0, rate / 10.0, sings)))
+            : plain;
+    }
+
     /// <summary>Whether a note holds long enough for a vibrato of a rate, its wait, its growth and its heard cycles, where its pitch is held.</summary>
     public static bool HoldsVibrato(BendKind kind, double rise, double seconds, double eighth, double rate, bool sings) =>
         Held(kind, rise, seconds, eighth) is var (from, to)

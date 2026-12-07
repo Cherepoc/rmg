@@ -145,8 +145,8 @@ internal sealed class FillGenerator
     ///     out of every section that had it (<see cref="DrumCoverage" />). It lands on its loudest sound, so that the one
     ///     note tells, as an open hi-hat or a ride's bell, with a landing of its role, as a vibraslap with a crash, or with
     ///     any where none is, into a section it fits, a drum of the kit not into one of percussion only, or on any line
-    ///     into such a section where no landing fits it, drawn from a sequence of its own, so that a drum the song has is
-    ///     heard.
+    ///     into such a section where no landing fits it, or on any line where none does, drawn from a sequence of its own,
+    ///     so that a drum the song has is heard.
     /// </summary>
     private void LandTheUnheard(TrackEventStateTimelineMap<StateMap> song, TimelineEdits edits, IReadOnlyList<(double Start, double End, double BarDuration)> stops)
     {
@@ -163,9 +163,12 @@ internal sealed class FillGenerator
             bool Fits(double position, bool isPercussionOnly) => (!isPercussionOnly || drum.Family.HasFlag(DrumFamily.Percussion)) && !Stopped(position);
             var fits = _landings.Where(x => Fits(x.Position, x.IsPercussionOnly)).ToArray();
             var withRole = fits.Where(x => x.Sounds.Any(y => y.Role == sound.Role)).ToArray();
-            // or any line it fits, a drum of the kit where every landing was the percussion's
+            // or any line it fits, a drum of the kit where every landing was the percussion's, or any line at all where it
+            // fits none, a drum of the kit where the drums play into sections of percussion only alone
+            var lines = _lines.Where(x => !Stopped(x.Position)).ToArray();
+            var fitting = lines.Where(x => Fits(x.Position, x.IsPercussionOnly)).ToArray();
             var landings = withRole.Length > 0 ? withRole : fits.Length > 0 ? fits
-                : [.._lines.Where(x => Fits(x.Position, x.IsPercussionOnly)).Select(x => (x.Position, x.SectionId, x.IsPercussionOnly, ImmutableArray<RunSound>.Empty))];
+                : [..(fitting.Length > 0 ? fitting : lines).Select(x => (x.Position, x.SectionId, x.IsPercussionOnly, ImmutableArray<RunSound>.Empty))];
             if (landings.Length == 0)
                 continue;
 
@@ -264,11 +267,13 @@ internal sealed class FillGenerator
         // but on the ground where it lands early in a bar of ensemble hits, which the fill into it keeps as its groove plays it
         var inHits = _hitBars.Any(x => landingPosition > x.Start + 1e-6 && landingPosition < x.End - 1e-6);
         landing = inHits ? [..landing.Where(x => !_grounds.Contains(x.Track))] : landing;
-        Land(song, edits, landingPosition, line.Next.SectionId, landing);
+        // traced in the section it sounds in, an early one's in the bar before the line, of the section it ends
+        var landingSection = isEarly ? ending.SectionId : line.Next.SectionId;
+        Land(song, edits, landingPosition, landingSection, landing);
         _lines.Add((line.Position, line.Next.SectionId, line.Next.IsPercussionOnly));
         if (!landing.IsEmpty)
         {
-            _landings.Add((landingPosition, line.Next.SectionId, line.Next.IsPercussionOnly, landing));
+            _landings.Add((landingPosition, landingSection, line.Next.IsPercussionOnly, landing));
             _filled.UnionWith(landing.Select(x => (x.Track, landingPosition)));
         }
         // the bar of the pattern the fill plays in, the last before the line

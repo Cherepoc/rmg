@@ -844,6 +844,7 @@ internal static class SongStages
         if (!Alike(StateKinds.KeyOffset) || !Alike(StateKinds.Tempo))
             return draft;
 
+        var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         // a part whose chorus anticipates the change at its phrase's last bar, a note struck an eighth before it and held over
         // it, which the quote plays, leaving its own strike on that bar out, as its chorus does
         bool Anticipates(EventTimeline<RealizedNote> notes) => notes.Any(n => Math.Abs(n.Position - (chorus.Start + lead - Pushes.Early)) < 1e-6 && n.Position + n.Value.Duration > chorus.Start + lead + 1e-6)
@@ -853,9 +854,14 @@ internal static class SongStages
             Notes = NotesOf(draft).ToImmutableSortedDictionary(x => x.Key, x =>
             {
                 var anticipates = Anticipates(x.Value);
-                // the quote's first note sliding in from the chorus's note before it, which the quote leaves out, struck plain
+                // the quote's first note sliding in from the chorus's note before it, which the quote leaves out, struck plain,
+                // its vibrato waiting its share of the whole note
                 var quoted = x.Value.Where(n => n.IsWithin(chorus.Start, chorus.Start + lead)).Select((n, i) => (i == 0 && n.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Slide
-                    ? n.Value with { State = n.Value.State.With(CompositionStateKinds.Bend, 0).With(CompositionStateKinds.BendDepth, 0).With(CompositionStateKinds.BendRise, 0) }
+                    ? n.Value with
+                    {
+                        State = Expression.Unbent(n.Value.State, n.Value.Duration * Meter.SecondsPerBeat(tempo.GetEffectiveValueAt(n.Position)),
+                            InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)song.Tracks.Definitions[x.Key]).InstrumentCode))
+                    }
                     : n.Value).ToTimelineItem(n.Position - chorus.Start));
                 return EventTimeline.Create(x.Value.Duration,
                     x.Value.Where(n => !n.IsWithin(0, lead) && !(anticipates && Math.Abs(n.Position - lead) < 1e-6)).Concat(quoted).OrderBy(n => n.Position));

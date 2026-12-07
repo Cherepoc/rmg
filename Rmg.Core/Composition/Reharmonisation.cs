@@ -181,10 +181,12 @@ internal static class Reharmonisation
         (double At, double Next, int Step, StepAlterations? Scale)[] kept = [];
         if (plan is not null)
         {
-            // the melody's notes over every substitute at once, each substitute judged by its own chord's
-            var substituted = song.MergeStateTimelineMap(RootsOf(plan.Substitutes, common.Duration)).CommonStateTimelineMap;
-            var under = LinePlacement.GetNotes(track, melody.Value, substituted);
+            // a chord an inner line or a suspension moves inside keeps its own, whose steps set its scale as a substitute's
+            // would; the melody's notes over every other substitute at once, each judged by its own chord's
             var lines = common.GetStateTimeline(CompositionStateKinds.InnerStep).Where(x => x.Value != 0).Select(x => x.Position).ToArray();
+            var free = plan.Substitutes.Where(x => !lines.Any(at => Span.Within(at, x.At, x.Next))).ToImmutableArray();
+            var substituted = song.MergeStateTimelineMap(RootsOf(free, common.Duration)).CommonStateTimelineMap;
+            var under = LinePlacement.GetNotes(track, melody.Value, substituted);
             bool IsStrong(LineNote note) => (note.State.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : note.State.GetStateValue(CompositionStateKinds.BeatRank)) <= profile.StrongestWeakRank;
             bool Fits(IReadOnlySet<int> classes, int pitch) => classes.Count == 0 || classes.Contains(pitch.Mod(12)) || !classes.Any(x => (x - pitch).Mod(12) is 1 or 11);
             // a note struck before a substitute and sounding on into it, held or until the next, heard over the substitute's
@@ -195,10 +197,9 @@ internal static class Reharmonisation
                 substituted)[0].Classes, pitches[i]);
             kept =
             [
-                ..plan.Substitutes.Where(x => !lines.Any(at => Span.Within(at, x.At, x.Next))
-                                              && Enumerable.Range(0, placed.Length).All(i => placed[i].Position < x.At - 1e-9 || placed[i].Position >= x.Next - 1e-9 || !IsStrong(placed[i])
-                                                                                           || Fits(under[i].Classes, pitches[i]))
-                                              && Enumerable.Range(0, placed.Length).All(i => placed[i].Position >= x.At - 1e-9 || EndOf(i) <= x.At + 1e-9 || FitsAcross(i, x.At)))
+                ..free.Where(x => Enumerable.Range(0, placed.Length).All(i => placed[i].Position < x.At - 1e-9 || placed[i].Position >= x.Next - 1e-9 || !IsStrong(placed[i])
+                                                                             || Fits(under[i].Classes, pitches[i]))
+                                  && Enumerable.Range(0, placed.Length).All(i => placed[i].Position >= x.At - 1e-9 || EndOf(i) <= x.At + 1e-9 || FitsAcross(i, x.At)))
             ];
         }
 
