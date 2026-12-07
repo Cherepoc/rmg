@@ -65,52 +65,7 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("jazzmetal-13-8", "A Jazz metal song in 13/8, two 8ths twice and three thrice in an order drawn, against the same song in 4/4: the trio's long odd bar, or a groove that never settles?",
-            "Whether a genre's 13/8 is worth its weight (Meter.Options, Jazz metal's meter 13/8 0-5-15, a genre's alone as 9/8 is), here 13/8 alone against 4/4 alone; heard worse, Jazz metal's 13/8 lowered or taken out.", "jazzMetal", [],
-            new() { ["meter"] = new() { ["3/4"] = 0, ["6/8"] = 0, ["12/8"] = 0, ["5/8"] = 0, ["7/8"] = 0, ["2+2+2+3/8"] = 0, ["11/8"] = 0, ["13/8"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["meter"] = new() { ["4/4"] = 0, ["3/4"] = 0, ["6/8"] = 0, ["12/8"] = 0, ["5/8"] = 0, ["7/8"] = 0, ["2+2+2+3/8"] = 0, ["11/8"] = 0, ["13/8"] = 100 } }),
-        new("jazzmetal-both-sevenths", "A Jazz metal melody on a scale holding both sevenths, the minor and the major on the key's tonic, now and then a passing note on the seventh the section's scale lacks, against the same melody on the section's scale alone: the trio's folk-like colour, or a wrong note?",
-            "Whether a genre's line scale of both sevenths is heard (lineScale.bothSevenths, Jazz metal 40-50-50: LineScale.BothSevenths, faint, as a line's scale reaches its passing notes alone, 0.6% of the melody's notes on the seventh its scale lacks against 0.1%), here every section's melody on it against none; heard not told apart, taken to the line's own notes; heard worse, Jazz metal's both sevenths taken out.", "jazzMetal", [],
-            new() { ["lineScale"] = new() { ["bothSevenths"] = 0 } },
-            x => Sevenths(x) is { Length: > 0 } at ? at[0] : null, Places: Sevenths, Part: "Melody",
-            WithPatch: new() { ["lineScale"] = new() { ["section"] = 0, ["bothSevenths"] = 100, ["pentatonic"] = 0, ["chromatic"] = 0 } }),
-        new("rock-drum-roles", "A Rock section moving its drums with its energy, a loud chorus keeping time on the ride or a crash with the hi-hat left out, a quiet verse back on the hi-hat, against every section keeping the song's drums in their roles: a band that lifts and settles, or a kit that wanders?",
-            "Whether a section's drum roles move by its energy against the song's (drumRoleMoves, Rock and the heavy presets louder 15-20-100, quieter 10-20-100: DrumRoles.DrawSection, its plain end a kit drum taking or leaving a lead role the energy's way), here every section away from the song's energy moving against none; heard worse, the genres' moves lowered.", "rock", [],
-            new() { ["drumRoleMoves"] = new() { ["louder"] = 0, ["quieter"] = 0 } },
-            x => Moved(x) is { Length: > 0 } at ? at[0] : null, Places: Moved,
-            WithPatch: new() { ["drumRoleMoves"] = new() { ["louder"] = 100, ["quieter"] = 100 } })
     ];
-
-    /// <summary>Where a song's melody first sounds a note off its section's scale in each appearance of a section it sings on both sevenths, in beats (<see cref="LineScale.BothSevenths" />).</summary>
-    private static double[] Sevenths(CorpusSong song)
-    {
-        var both = song.Trace.Where(x => x.Point == TracePoints.LineScale && x.Track == song.Track(TrackRole.Melody) && (LineScale)x.Value! == LineScale.BothSevenths).Select(x => x.Section).ToHashSet();
-        if (both.Count == 0)
-            return [];
-        var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
-        bool OffScale(TimelineItem<Rmg.Core.Rendering.RenderedNote> note)
-        {
-            var key = common.GetStateTimeline(StateKinds.KeyOffset).GetEffectiveValueAt(note.Position);
-            var altered = common.GetStateTimeline(StateKinds.ScaleAlterations).GetEffectiveValueAt(note.Position);
-            var by = altered.IsSet ? altered.Value : StepAlterations.None;
-            return !common.GetStateTimeline(StateKinds.ScaleOffsets).GetEffectiveValueAt(note.Position).Select((o, i) => (o + key + by.By(i)).Mod(12)).Contains(note.Value.Offset.Mod(12));
-        }
-        var melody = song.Notes(song.Track(TrackRole.Melody));
-        return
-        [
-            ..song.Map.Plays.Where(x => both.Contains(x.Span.SectionId) && !x.IsEnding)
-                .Select(x => melody.Where(n => x.Span.IsWithin(n.Position) && OffScale(n)).Select(n => (double?)n.Position).FirstOrDefault())
-                .OfType<double>().Order()
-        ];
-    }
-
-    /// <summary>Where a song's sections moving a drum's role by their energy start, in beats, in every appearance (<see cref="TracePoints.DrumRoles" />).</summary>
-    private static double[] Moved(CorpusSong song)
-    {
-        var moved = song.Trace.Where(x => x.Point == TracePoints.DrumRoles && ((ImmutableDictionary<int, DrumRole>)x.Value!).Count > 0).Select(x => x.Section).ToHashSet();
-        return [..song.Map.Plays.Where(x => moved.Contains(x.Span.SectionId) && !x.IsEnding).Select(x => x.Span.Start).Distinct().Order()];
-    }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
