@@ -69,6 +69,21 @@ public sealed class ListeningQuestionsTest
             "Whether a strum's pattern is drawn per section (figure.chords strum, Figures.Strummed: an up stroke 70-65-60% by the feel facet, leaned by energy, a beat tied over 40-50-60%), played only on a guitar; heard worse, the up and tie chances retuned or the fixed pattern restored.", "pop", [],
             new() { ["figure.chords"] = new() { ["strum"] = 0 } },
             x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
+        new("celtic-strum", "A Celtic section's guitar strumming its jig, each beat's three 8ths down-up-down, against the guitar playing its own rhythm: a session's lift, or a strum the tune does not want?",
+            "Whether Celtic's chords strum (figure.chords strum 20-30-30, as Folk's); heard worse, its weight lowered or taken out.", "celtic", [],
+            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
+        new("rock-strum", "A Rock section's guitar strumming 8ths, down on the beats and up between, an acoustic, a clean or a driven one, against the guitar playing its own rhythm: a rhythm guitar's drive, or a songwriter's strum out of place?",
+            "Whether Rock's chords strum (figure.chords strum 10-15-20), on its guitars alone; heard worse, its weight lowered or taken out.", "rock", [],
+            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
+        new("blues-strum", "A Blues section's clean guitar strumming its shuffle, down on the beats and up on the swung 8ths, against the guitar comping in its own rhythm: a shuffle's chug, or a strum the blues does not play?",
+            "Whether Blues's chords strum (figure.chords strum 10-15-15), on its clean guitar alone; heard worse, its weight lowered or taken out.", "blues", [],
+            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
             WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } })
     ];
 

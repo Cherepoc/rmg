@@ -525,10 +525,9 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-3. **The strum in more genres**: Folk, Pop, Power ballad, Lyrical guitar and Country as now, and Celtic (its jigs in
-   6/8), Rock (its acoustic and clean guitars) and Blues (a guitar strumming its shuffle); then, a step of its own,
-   Disco's and Funk's 16th scratch, its dead strokes on the funk mute. Not Bluegrass (its boom-chick), Punk (every
-   stroke down, another hand), Reggae and Ska (the skank) nor Surf rock. A listening question each.
+3. **The 16th scratch in Disco and Funk** (the strum named by Celtic, Rock and Blues on 7 December 2026): a strum on a
+   hand of 16ths, its dead strokes on the funk mute. Not Bluegrass (its boom-chick), Punk (every stroke down, another
+   hand), Reggae and Ska (the skank) nor Surf rock. A listening question.
 4. **A figure's own articulation** (`Figure.Short`, its notes stabbed): four to the bar's swing chunk and the piano's
    pump; and `FigureChancesReportTest` naming `oneAndThree`, `surf`, `sixEight` and `jazzComp`.
 5. **The walk-up's leftovers** (#306): the walk choosing its landing's octave, so that a bass leaping a fifth the other

@@ -17,7 +17,7 @@ public sealed class FourFiguresReportTest
         (FigurePlayer.Chords, "fourToTheBar", ["jazz", "soul", "blues", "country"]),
         (FigurePlayer.Chords, "doubleSkank", ["reggae", "dub"]),
         (FigurePlayer.Ground, "dembow", ["latin", "reggae", "dub", "hipHop", "trap"]),
-        (FigurePlayer.Chords, "strum", ["pop", "ballad", "folk", "country", "lyrical"])
+        (FigurePlayer.Chords, "strum", ["pop", "ballad", "folk", "country", "lyrical", "celtic", "rock", "blues"])
     ];
 
     /// <summary>A preset with an option of a choice left out, its others as they are.</summary>

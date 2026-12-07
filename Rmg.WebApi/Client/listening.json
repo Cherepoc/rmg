@@ -71,5 +71,224 @@
         ]
       }
     ]
+  },
+  {
+    "id": "celtic-strum",
+    "question": "A Celtic section's guitar strumming its jig, each beat's three 8ths down-up-down, against the guitar playing its own rhythm: a session's lift, or a strum the tune does not want?",
+    "decides": "Whether Celtic's chords strum (figure.chords strum 20-30-30, as Folk's); heard worse, its weight lowered or taken out.",
+    "genre": "celtic",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "strum": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "strum": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 64.3,
+        "from": 63,
+        "listen": [
+          "Chords (Acoustic Guitar (nylon))"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 22.8,
+        "from": 20.9,
+        "listen": [
+          "Chords (Acoustic Guitar (nylon))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 10.4,
+        "from": 7.8,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Acoustic Guitar (steel))"
+        ]
+      },
+      {
+        "seed": "U",
+        "at": 171.6,
+        "from": 170.5,
+        "listen": [
+          "Chords (Acoustic Guitar (nylon))"
+        ]
+      },
+      {
+        "seed": "a",
+        "at": 75.1,
+        "from": 73.6,
+        "listen": [
+          "Chords (Acoustic Guitar (nylon))"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rock-strum",
+    "question": "A Rock section's guitar strumming 8ths, down on the beats and up between, an acoustic, a clean or a driven one, against the guitar playing its own rhythm: a rhythm guitar's drive, or a songwriter's strum out of place?",
+    "decides": "Whether Rock's chords strum (figure.chords strum 10-15-20), on its guitars alone; heard worse, its weight lowered or taken out.",
+    "genre": "rock",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "strum": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "strum": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 150.5,
+        "from": 149,
+        "listen": [
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 222.1,
+        "from": 220.2,
+        "listen": [
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 1.5,
+        "from": 0,
+        "listen": [
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 83.6,
+        "from": 81.9,
+        "listen": [
+          "Chords (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 19.1,
+        "from": 17.7,
+        "listen": [
+          "Chords (Distortion Guitar)"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Distortion Guitar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "blues-strum",
+    "question": "A Blues section's clean guitar strumming its shuffle, down on the beats and up on the swung 8ths, against the guitar comping in its own rhythm: a shuffle's chug, or a strum the blues does not play?",
+    "decides": "Whether Blues's chords strum (figure.chords strum 10-15-15), on its clean guitar alone; heard worse, its weight lowered or taken out.",
+    "genre": "blues",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "strum": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "strum": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "F",
+        "at": 0.6,
+        "from": 0.6,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 0.3,
+        "from": 0.3,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "g",
+        "at": 127.3,
+        "from": 123.9,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "h",
+        "at": 0.6,
+        "from": 0.6,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "1N",
+        "at": 92.3,
+        "from": 89.8,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "1g",
+        "at": 59.2,
+        "from": 54.7,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
   }
 ]
