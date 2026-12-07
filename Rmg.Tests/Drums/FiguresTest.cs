@@ -211,7 +211,7 @@ public sealed class FiguresTest
         };
         var (notes, broken, brokenElsewhere) = (0, 0, 0);
         // the wildest chords, which break the most
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1))))))
         {
             var playing = Playing(song, FigurePlayer.Chords, name);
             // but an appearance under a solo that plays another apart
@@ -248,6 +248,8 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{name}: {broken} of {notes} chords' notes in its sections broken, {brokenElsewhere} elsewhere");
         await Assert.That(notes).IsGreaterThan(0);
+        // seen 103 to 24024 elsewhere over 64 songs, every figure (offsets 0, 20793000000 and 20794000000), none over 32 at the
+        // last
         await Assert.That(brokenElsewhere).IsGreaterThan(0);
         await Assert.That(broken > 0).IsEqualTo(figure.Broken);
     }

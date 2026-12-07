@@ -47,7 +47,7 @@ public sealed class PassingChordTest
     {
         var wild = new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Progression, 0.9)), Genre: GenrePresets.Genre("jazz"));
         var (above, below) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, wild)))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, wild)))
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
             // a chord as a pitched note struck where it starts has it, its section's home among its state; none where none is
@@ -79,6 +79,8 @@ public sealed class PassingChordTest
         }
 
         Console.WriteLine($"passing a semitone above {above}, below {below}");
+        // seen 457 to 1219 above and 189 to 336 below over 64 songs (offsets 0, 20793000000 and 20794000000, the last 3 below
+        // over 16)
         await Assert.That(above).IsGreaterThan(5);
         await Assert.That(below).IsGreaterThan(5);
     }

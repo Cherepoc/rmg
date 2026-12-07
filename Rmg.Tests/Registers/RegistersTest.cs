@@ -59,7 +59,7 @@ public sealed class RegistersTest
         var djent = Rmg.Tests.Genres.GenrePresets.Genre("djent");
         var standard = djent with { Choices = djent.Choices.SetItem(GenreChoices.Tuning.Name, System.Collections.Immutable.ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty) };
         var tunings = new HashSet<int>();
-        foreach (var seed in Enumerable.Range(0, 16))
+        foreach (var seed in Enumerable.Range(0, 64))
         {
             var (song, plain) = (TestCorpus.Get(seed, new SongOverrides(Genre: djent)), TestCorpus.Get(seed, new SongOverrides(Genre: standard)));
             var riffTuning = ((PitchInstrumentTrack)song.Song.TrackDefinitions[song.Song.Track(TrackRole.Riff)]).StateMap.GetStateValue(CompositionStateKinds.Tuning);
@@ -77,7 +77,9 @@ public sealed class RegistersTest
             await AssertLinesInRange(song);
         }
 
-        // drawn by the song, not one for the genre
+        // drawn by the song, not one for the genre: seen 6 to 9 tunings over 64 songs (offsets 0, 20793000000 and 20794000000,
+        // the last 2 over 16)
+        Console.WriteLine($"tunings: {string.Join(" ", tunings.Order())}");
         await Assert.That(tunings.Count).IsGreaterThan(2);
     }
 
