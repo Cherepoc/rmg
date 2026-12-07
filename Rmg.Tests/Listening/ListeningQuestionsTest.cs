@@ -65,59 +65,7 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        new("pop-strum-drawn", "A Pop section's guitar strumming a bar of its own, down on every beat and up between by chance, a beat now and then tied over from the up before, against the guitar playing its own rhythm: a strummer's hand, or a pattern that sounds mechanical?",
-            "Whether a strum's pattern is drawn per section (figure.chords strum, Figures.Strummed: an up stroke 70-65-60% by the feel facet, leaned by energy, a beat tied over 40-50-60%), played only on a guitar; heard worse, the up and tie chances retuned or the fixed pattern restored.", "pop", [],
-            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
-        new("celtic-strum", "A Celtic section's guitar strumming its jig, each beat's three 8ths down-up-down, against the guitar playing its own rhythm: a session's lift, or a strum the tune does not want?",
-            "Whether Celtic's chords strum (figure.chords strum 20-30-30, as Folk's); heard worse, its weight lowered or taken out.", "celtic", [],
-            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
-        new("rock-strum", "A Rock section's guitar strumming 8ths, down on the beats and up between, an acoustic, a clean or a driven one, against the guitar playing its own rhythm: a rhythm guitar's drive, or a songwriter's strum out of place?",
-            "Whether Rock's chords strum (figure.chords strum 10-15-20), on its guitars alone; heard worse, its weight lowered or taken out.", "rock", [],
-            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
-        new("blues-strum", "A Blues section's clean guitar strumming its shuffle, down on the beats and up on the swung 8ths, against the guitar comping in its own rhythm: a shuffle's chug, or a strum the blues does not play?",
-            "Whether Blues's chords strum (figure.chords strum 10-15-15), on its clean guitar alone; heard worse, its weight lowered or taken out.", "blues", [],
-            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
-        new("funk-scratch", "A Funk section's guitar scratching every 16th, about half its strokes dead and the others open, the beats open but now and then struck dead after an open 16th, against the guitar playing its own rhythm: a funk guitarist's scratch, or a busy blur?",
-            "Whether Funk's and Disco's chords scratch (figure.chords scratch, Funk 10-20-25, Disco 10-15-20: a strum on a hand of 16ths that never stops, a stroke between the beats open 25-30-35% by the feel facet, the rest palm-muted); heard worse, the weights lowered, the open chance retuned or the scratch taken out.", "funk", [],
-            new() { ["figure.chords"] = new() { ["scratch"] = 0 } },
-            x => Figured(x, FigurePlayer.Chords, "scratch") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "scratch"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["scratch"] = 100 } }),
-        new("blues-walkup", "A Blues bass walking up or down into a chord by the scale's steps or by semitones on the bar's last beats, against the bass leading into it its own way: a blues bassist's walk-up, or a country move out of place?",
-            "Whether Blues, Folk, Soul, Ska and a little Rock name the walk-up (bassApproach walk, Blues 20-20-15, chromaticWalk 0-10-20; a chromatic walk now fills a whole step too); heard worse, their walks lowered or taken out.", "blues", [],
-            new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
-            x => WalkedInto(x) is { Length: > 0 } at ? at[0] : null, Places: WalkedInto, Part: "Bass"),
-        new("postrock-feel-course", "A Post-rock section in half time rising into the song's time at its top, or the song's time into double time, its drums turning with its course, against the section keeping one time throughout: a crescendo's lift, or a lurch?",
-            "Whether a section's course turns its time feel, its second reader (courseReaders feel, Post-rock 100, Techno 100: SectionCourses.Turn, a departing section's drums a step slower in its course's lowest third, their bar's first half stretched, and quicker in its highest, pressed into each half); heard worse, Post-rock's feel reader taken out.", "postRock", [],
-            new() { ["course"] = new() { ["rising"] = 100, ["flat"] = 0 }, ["timeChanges"] = new() { ["songs"] = 100 }, ["courseReaders"] = new() { ["gate"] = 0, ["feel"] = 0 } },
-            x => FeelTurns(x) is { Length: > 0 } at ? at[0] : null, Places: FeelTurns,
-            WithPatch: new() { ["course"] = new() { ["rising"] = 100, ["flat"] = 0 }, ["timeChanges"] = new() { ["songs"] = 100 } })
     ];
-
-    /// <summary>Where a song's courses turn its drums' time feel, the first bar of each run of bars turned alike, in beats (<see cref="TracePoints.FeelTurns" />).</summary>
-    private static double[] FeelTurns(CorpusSong song)
-    {
-        var turns = (ImmutableArray<(double Start, int Step)>)song.Trace.Single(x => x.Point == TracePoints.FeelTurns).Value!;
-        return [..turns.Where((x, i) => i == 0 || turns[i - 1].Step != x.Step || x.Start - turns[i - 1].Start > song.Map.MeterAt(x.Start).BarDuration + 1e-6).Select(x => x.Start)];
-    }
-
-    /// <summary>Where a song's bass walks up into a chord, its walks' first notes, in beats (<see cref="TracePoints.WalkUp" />).</summary>
-    private static double[] WalkedInto(CorpusSong song) =>
-        [..song.Trace.Where(x => x.Point == TracePoints.WalkUp).Select(x => ((double Line, double[] Positions))x.Value!).Select(x => x.Positions[0]).Order()];
-
-    /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
-    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
-    {
-        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
-        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
-    }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
