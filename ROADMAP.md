@@ -525,8 +525,6 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-4. **A figure's own articulation** (`Figure.Short`, its notes stabbed): four to the bar's swing chunk and the piano's
-   pump; and `FigureChancesReportTest` naming `oneAndThree`, `surf`, `sixEight` and `jazzComp`.
 5. **The walk-up's leftovers** (#306): the walk choosing its landing's octave, so that a bass leaping a fifth the other
    way walks too, kept to its range and measured by the bass's leaps after a walk; a step up (IV to V) walked
    chromatically alone; and `bassApproach` named by Blues, Soul, Ska, Folk and a little Rock, not Reggae (the one drop
@@ -1086,6 +1084,11 @@ a solo's tune across a key change.
   were its weight raised or the rhythm part to play figures. The scratch's dead strokes are palm-muted, short and
   soft, not switched to General MIDI's muted guitar as a part's dead notes are on a clean or a jazz guitar. Not Bluegrass (its boom-chick), Punk (every stroke down,
   another hand), Reggae and Ska (the skank) nor Surf rock.
+- **Left by the figure's gate** (built 7 December 2026, `Figure.Gate`, four to the bar's chords let go of at 0.45 of
+  the way to the next): a gated figure on a pad or strings chops it as on a guitar or a piano, which an instrument's
+  gate would spare; the gate adds to a section's course's (`GateLength`), which no genre naming four to the bar plays.
+  `sixEight` plays exactly in 32% of Folk's bars at the plain end, its notes on the figure 83%, the chords striking a
+  change on 1, which the chick leaves out.
 - **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): planned
   under *Strumming, the figures left, the walk-up and the course*; Ska's skank struck twice on every offbeat 8th dropped
   (7 December 2026), too quick at Ska's tempos and no idiom found for it.

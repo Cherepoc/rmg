@@ -17,27 +17,28 @@ public sealed class FigureChancesReportTest
         (FigurePlayer.Bass, "tumbao", "latin"), (FigurePlayer.Bass, "bossaBass", "bossa"), (FigurePlayer.Bass, "tresillo", "jazzFunk"), (FigurePlayer.Bass, "halves", "country"),
         (FigurePlayer.Chords, "backbeat", "bluegrass"), (FigurePlayer.Chords, "charleston", "jazz"), (FigurePlayer.Ground, "surdo", "bossa"), (FigurePlayer.Ground, "twoStep", "dnb"),
         (FigurePlayer.Ground, "breakbeat", "dnb"), (FigurePlayer.Backbeat, "breakbeat", "dnb"), (FigurePlayer.Ground, "dBeat", "punk"), (FigurePlayer.Backbeat, "dBeat", "punk"),
-        (FigurePlayer.Backbeat, "dembow", "latin"), (FigurePlayer.Chords, "doubleSkank", "reggae"), (FigurePlayer.Chords, "strum", "pop")
+        (FigurePlayer.Backbeat, "dembow", "latin"), (FigurePlayer.Chords, "doubleSkank", "reggae"), (FigurePlayer.Ground, "oneAndThree", "surf"),
+        (FigurePlayer.Backbeat, "surf", "surf"), (FigurePlayer.Chords, "sixEight", "folk"), (FigurePlayer.Comp, "jazzComp", "jazz")
     ];
 
     /// <summary>The player's tracks.</summary>
     private static int[] TracksOf(CorpusSong song, FigurePlayer player) => player switch
     {
         FigurePlayer.Ground => [..DrumGroups.Kick.Tracks],
-        FigurePlayer.Backbeat => [..DrumGroups.Snare.Tracks],
+        FigurePlayer.Backbeat or FigurePlayer.Comp => [..DrumGroups.Snare.Tracks],
         _ => [song.Song.Track(Figures.RoleOf(player))]
     };
 
     /// <summary>The player's notes on the figure's onsets, and its bars playing the figure exactly, over the sections it plays the figure in.</summary>
     private static (int Notes, int On, int Bars, int Exact) Measure(CorpusSong song, FigurePlayer player, string figure)
     {
-        var onsets = Figures.Of(player, figure)!.Onsets.ToHashSet();
+        var (onsets, sixteenths) = (Figures.Of(player, figure)!.Onsets.ToHashSet(), Figures.Of(player, figure)!.Sixteenths);
         var sections = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(player) == figure)
             .Select(t => t.Section).ToHashSet();
         var tracks = TracksOf(song, player);
         var notes = song.Song.Notes!.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position).ToArray();
         var (count, on, bars, exact) = (0, 0, 0, 0);
-        foreach (var span in song.Map.Sections.Where(x => sections.Contains(x.SectionId) && x.Meter.Sixteenths == 16))
+        foreach (var span in song.Map.Sections.Where(x => sections.Contains(x.SectionId) && x.Meter.Sixteenths == sixteenths))
         foreach (var bar in span.Bars.Where(x => x.End - x.Start >= span.Meter.BarDuration - 1e-9))
         {
             var at = notes.Where(x => x >= bar.Start - 1e-9 && x < bar.End - 1e-9).Select(x => (int)Math.Round((x - bar.Start) * 4)).ToHashSet();

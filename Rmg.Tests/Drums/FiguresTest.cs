@@ -572,6 +572,45 @@ public sealed class FiguresTest
     }
 
     /// <summary>
+    ///     A short figure's chords let go of their share of the way to their next note, four to the bar's chunk and pump, as
+    ///     the realizer plays its gate (<see cref="Figure.Gate" />): no note of it longer than its share of a bar, and about
+    ///     half a beat on average.
+    /// </summary>
+    [Test]
+    public async Task AShortFiguresChords_SoundTheirShareOfTheWayToTheNext()
+    {
+        var figure = Figures.Of(FigurePlayer.Chords, "fourToTheBar")!;
+        var genre = GenrePresets.With("soul", GenreChoices.Figures[FigurePlayer.Chords], ("fourToTheBar", 1));
+        var (gated, total, beats, within) = (0, 0.0, 0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var notes = song.Song.Notes![song.Track(TrackRole.Chords)].ToArray();
+            for (var i = 0; i < notes.Length; i++)
+            {
+                // but a band's hit in stop time, as long as the band holds it
+                if (notes[i].Value.State.GetStateValue(CompositionStateKinds.GateLength) is not (var gate and > 0) || song.InStopTimeOrHits(notes[i].Position))
+                    continue;
+                await Assert.That(gate).IsEqualTo(figure.Gate);
+                // its share of the way as the realizer had it, to its next note then, a bar at the most; a note a later stage
+                // adds after it, a push, nearer
+                await Assert.That(notes[i].Value.Duration).IsLessThanOrEqualTo(gate * song.Map.MeterAt(notes[i].Position).BarDuration + 1e-6).Because($"seed {song.Seed} at {notes[i].Position}");
+                // and one a beat before the next, the chunk's own beat, its share of it, but where a later stage, a push, added
+                // the next
+                if (i + 1 < notes.Length && Math.Abs(notes[i + 1].Position - notes[i].Position - 1) < 1e-6)
+                    (beats, within) = (beats + 1, within + (notes[i].Value.Duration <= gate + 1e-6 ? 1 : 0));
+                (gated, total) = (gated + 1, total + notes[i].Value.Duration);
+            }
+        }
+
+        Console.WriteLine($"{gated} chords gated, {total / Math.Max(1, gated):F2} beats long on average, {within} of {beats} a beat before the next within its share");
+        await Assert.That(gated).IsGreaterThan(0);
+        // seen 0.53 and 0.54 beats over 64 songs at offsets 0 and 20794000000, a beat's gap's share 0.45, a note before a
+        // rest's longer; and 99.4% and 99.7% of those a beat before the next within it
+        await Assert.That(total / gated).IsLessThan(0.7);
+        await Assert.That(within / (double)Math.Max(1, beats)).IsGreaterThan(0.9);
+    }
+
+    /// <summary>
     ///     A scratch strikes every 16th of its sections on a guitar, about half of them dead, a beat struck dead only where
     ///     the stroke before it rang open; and a part's chords elsewhere, the scratch's own alone muted.
     /// </summary>

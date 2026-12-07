@@ -69,8 +69,12 @@ public enum FigurePlayer
 /// </param>
 /// <param name="Mutes">Whether a strummer's hand strikes every step, those it leaves open dead, as a funk guitar's scratch does, rather than passing over them.</param>
 /// <param name="Dead">The onsets struck dead, a scratch's its section draws; none for none.</param>
+/// <param name="Gate">
+///     The share of the way to its next note each of its notes sounds, as a swing guitar's chunk or a Motown piano's pump is
+///     let go of short (<see cref="CompositionStateKinds.GateLength" />); 0 for the part's own lengths.
+/// </param>
 public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0, string? Over = null,
-    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false, int Hand = 0, bool Mutes = false, ImmutableArray<int> Dead = default)
+    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false, int Hand = 0, bool Mutes = false, ImmutableArray<int> Dead = default, double Gate = 0)
 {
     /// <summary>
     ///     The clave whose side it plays, by the claves' figure's name: a clave's its own, one played over a clave's that
@@ -258,7 +262,7 @@ internal static class Figures
         new("skank", "The skank, on the 8ths' offbeats", FigurePlayer.Chords, [2, 6, 10, 14], 16, null, 0, false),
         new("charleston", "The Charleston, on 1 and the 2-and", FigurePlayer.Chords, [0, 6], 16, null, 0, false),
         // four to the bar, a swing rhythm guitar's chunk and a blues or Motown piano's pump, a chord on every beat of any meter
-        new("fourToTheBar", "Four to the bar, a chord on every beat", FigurePlayer.Chords, [0, 4, 8, 12], 16, null, 0, false),
+        new("fourToTheBar", "Four to the bar, a chord on every beat, let go of short", FigurePlayer.Chords, [0, 4, 8, 12], 16, null, 0, false, Gate: 0.45),
         // the double skank, a reggae chop struck twice, on 2 and 4 of the one drop's count and the 8th after each, the
         // likelier the louder the section, the busier skank of a later verse or a chorus
         new("doubleSkank", "The double skank, on 2, the 2-and, 4 and the 4-and", FigurePlayer.Chords, [4, 6, 12, 14], 16, null, 1, false),
@@ -558,7 +562,9 @@ internal static class Figures
                                 .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x)
                                 // a scratch's dead strokes muted, its section's draw at the bar's places
                                 .Select(x => !figure.Dead.IsDefaultOrEmpty && figure.Dead.Any(d => Math.Abs(bar + d * 0.25 - x.Position) < 1e-9)
-                                    ? x.Value.With(CompositionStateKinds.PalmMute, 1).ToTimelineItem(x.Position) : x));
+                                    ? x.Value.With(CompositionStateKinds.PalmMute, 1).ToTimelineItem(x.Position) : x)
+                                // a short figure's notes let go of its share of the way to their next
+                                .Select(x => figure.Gate > 0 ? x.Value.With(CompositionStateKinds.GateLength, figure.Gate).ToTimelineItem(x.Position) : x));
                             // the chords struck whole in the bar, the section's broken chord too, but in a figure that breaks them
                             if (player == FigurePlayer.Chords && !figure.Broken)
                                 whole.Add((track, bar, end));
