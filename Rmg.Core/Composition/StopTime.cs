@@ -253,6 +253,9 @@ internal static class StopTime
         var chordChanges = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // the song's loudness at a place, the lift's swell into the next section among it, which a hit struck there carries
         double Loudness(double at) => draft.Timeline.CommonStateTimelineMap.GetEffectiveStateMapAt(at).GetStateValue(StateKinds.Velocity);
+        // whether a bass sounds at a place, which a chord leaves its root to (RootlessVoicings)
+        var bassSounds = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(CompositionStateKinds.BassSounds);
+        bool BassSounds(double at) => bassSounds.GetEffectiveValueAt(at) > 0;
         var result = notes.ToBuilder();
         foreach (var (track, timeline) in notes)
         {
@@ -272,14 +275,17 @@ internal static class StopTime
             // its first within a hit's length after, before the next hit, of the same chord and not one it plays on through
             // (Fills), so that a part whose note starts before the beat or just after it strikes it with the band, a late
             // entry left out; as loud as the song is there, at the accent its own rhythm gives the hit's place, as the drums'
-            // own notes there play theirs (BeatAccent.RestrikeAt)
+            // own notes there play theirs (BeatAccent.RestrikeAt); a chord leaving its root to the bass only where the bass
+            // sounds at the hit, as a held chord's is (GatedChords.Hold), so that a hit the bass sits out, a fill's kick-out
+            // taking it, strikes a voicing keeping its root
             TimelineItem<RealizedNote>? NoteAt(double at, double next, double barStart)
             {
                 var change = chordChanges.LastOrDefault(c => c <= at + 1e-6);
-                var before = timeline.Where(x => x.Position <= at + 1e-6 && x.Position >= change - 1e-9
-                                                 && (x.Position >= barStart - 1e-9 || x.Position + x.Value.Duration > barStart + 1e-6)).Select(x => (TimelineItem<RealizedNote>?)x).LastOrDefault();
-                return before ?? timeline.Where(x => x.Position > at + 1e-6 && x.Position < Math.Min(next, at + Hit) - 1e-6 && !Fills(x.Position)
-                                                     && !chordChanges.Any(c => c > at + 1e-6 && c <= x.Position + 1e-6))
+                var voiced = timeline.Where(x => !Realizer.LeavesRoot(role, x.Value.State) || BassSounds(at));
+                var before = voiced.Where(x => x.Position <= at + 1e-6 && x.Position >= change - 1e-9
+                                               && (x.Position >= barStart - 1e-9 || x.Position + x.Value.Duration > barStart + 1e-6)).Select(x => (TimelineItem<RealizedNote>?)x).LastOrDefault();
+                return before ?? voiced.Where(x => x.Position > at + 1e-6 && x.Position < Math.Min(next, at + Hit) - 1e-6 && !Fills(x.Position)
+                                                   && !chordChanges.Any(c => c > at + 1e-6 && c <= x.Position + 1e-6))
                     .Select(x => (TimelineItem<RealizedNote>?)x).FirstOrDefault();
             }
 

@@ -229,24 +229,30 @@ internal static class Realizer
             var struck = new List<TimelineItem<StateMap>>();
             foreach (var (index, change) in Crossings(role, NoteStates(merged.WithEvents(events)), changes, placeOf))
             {
-                // where the track plays on within a bar, as it played, not another part's line, a solo's or a riff it doubles,
-                // which holds its note as its line does, nor into one
-                if (index + 1 >= events.Count || events[index + 1].Position >= change + placeOf(change).Meter.BarDuration - 1e-9
-                    || PlaysAnothersLine(events[index].Value) || PlaysAnothersLine(events[index + 1].Value))
+                // where the track plays on within a bar, as it played, not into another part's line, a solo's or a riff it
+                // doubles
+                if (index + 1 >= events.Count || events[index + 1].Position >= change + placeOf(change).Meter.BarDuration - 1e-9 || PlaysAnothersLine(events[index + 1].Value))
                     continue;
 
                 // the bass's note sounding into a pedal struck again on the pedal's note, in the octave nearest it, as the pedal
-                // holds from the change
-                if (role == TrackRole.Bass && merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.PedalNote) is > 0 and var pedalled)
+                // holds from the change, a line it doubles among them, which the pedal holds under in place of the doubling
+                // (KeyChange.Pedal), but a solo's
+                if (role == TrackRole.Bass && merged.GetEffectiveStateMapAt(change).GetStateValue(CompositionStateKinds.PedalNote) is > 0 and var pedalled
+                    && events[index].Value.GetStateValue(CompositionStateKinds.LineSolo) == 0)
                 {
                     ChordContext ChordOf(StateMap state, double at) => GetChord(StateMap.Aggregate([state, merged.GetEffectiveStateMapAt(at)])).Chord;
                     var (sounding, chord) = (events[index], ChordOf(events[index].Value, change));
                     var pitch = LinePlacement.PitchOf(ChordOf(sounding.Value, sounding.Position), sounding.Value);
                     var pedal = pitch + ((pedalled - 1 - pitch).Mod(12) is var up && up > 6 ? up - 12 : up);
                     var step = LinePlacement.GetScaleStep(chord, pedal);
-                    struck.Add(At(sounding.Value.With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, pedal - chord.GetPitch(step)).With(CompositionStateKinds.Pedal, 1), change));
+                    struck.Add(At(sounding.Value.Except([CompositionStateKinds.Doubled]).With(StateKinds.ScaleStep, step).With(StateKinds.Alteration, pedal - chord.GetPitch(step))
+                        .With(CompositionStateKinds.Pedal, 1), change));
                     continue;
                 }
+
+                // nor another part's line, which holds its note as its line does
+                if (PlaysAnothersLine(events[index].Value))
+                    continue;
 
                 var (note, next) = (events[index].Value, events[index + 1]);
                 // the new root in the octave nearest the note it goes on from, by how far the root moved, read over the track's

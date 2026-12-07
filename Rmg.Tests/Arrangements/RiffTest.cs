@@ -137,9 +137,11 @@ public sealed class RiffTest
             // a solo plays over a doubling, and stop time's hits the band strikes together, the bass walking out of them
             if (song.IsSolo(span) || song.Trace.Any(x => x.Point == TracePoints.StopTime && x.Section == span.SectionId && ((System.Collections.Immutable.ImmutableArray<double>)x.Value!).Length > 0))
                 continue;
-            // but a part's walk into the next section, which it plays as its own
+            // but a part's walk into the next section, which it plays as its own, and a pedal's notes, which hold under the line in
+            // place of its doubling, a note held into the pedal struck again where it starts (KeyChange.Pedal, Realizer.Struck)
             double[] At(TrackRole role) => [..song.Song.Notes!.Single(x => song.Song.TrackDefinitions[x.Key].Role == role).Value
-                .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).Select(x => x.Position)];
+                .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0
+                            && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0).Select(x => x.Position)];
             var (sourceAt, targetAt) = (At(source), At(target));
             // and the opening a silent start holds in it from the song's first beat (SilentStart)
             if (song.Trace.Any(x => x.Point == TracePoints.SilentStart && x.Value is TrackRole held && held == target))

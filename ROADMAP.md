@@ -1111,9 +1111,7 @@ a solo's tune across a key change.
   of its own, measured by the bass's leaps after a walk. A genre's pool replaces the songs' own approaches, whose wild
   end weighs every approach alike, so that the five presets' wildest basses take the scale step about twice as often
   as the songs' own, as Country's and Bluegrass's do. Reggae (the one drop walks no change), Pop, Power ballad and
-  Surf rock name no walk. A walk reads its start's pitch as the state places it, which the realizer may sound an octave
-  away, so that the walk leaps into its first note (Bluegrass's seed 10 into 476 at 20793000000, 45 34 35, 1 of 653
-  walks).
+  Surf rock name no walk.
   A walk into a section, the melody's lead-in and the riff's turnaround still read their scale at the note before
   rather than where they walk, and may hold a note where a sus chord's missing third is taken out of their way, both of
   which a walk-up does not (`LineFills.Way.Exact`, 30 of 256 songs were it every walk's).
@@ -1363,20 +1361,15 @@ from a note held from an earlier change of the same mark, a run into a section w
 a calm section left silent playing the riff it rests, a solo's held backgrounds on the shape of the chord before, and
 the crash pushed without the drums bound to it (a triangle accenting it, seed 65).
 
-Run at 20793000000 on 7 December 2026 (2 failing of 2107, each failing the same at 9b1ba2e3, before that day's
-commits, not yet traced): Djent's seed 78's bass under a driven riff missing a phrase at 349 (`DrivenRiffBassTest`);
-and seed 33's inner line at 130 not falling from its chord's root a semitone a quarter, root 3, falls 2
-(`InnerLineTest`).
-
-Run at 20794000000 on 7 December 2026, after the drawn strum (18 failing of 2107; three out of memory and one the
-questions unwritten, passing alone; the others failing the same at 392935a9, before the strum, not yet traced): three
-calibrations whose samples ran short, the chords' figures' broken chords elsewhere none over 32 songs
-(`FiguresTest`, every chords' figure), two tunings where more were asked (`RegistersTest`) and three half-diminished
-passing chords below, where more than five were (`PassingChordTest`); and five rules, seed 27's rootless chord at
-266.5 with no bass under it (`RootlessVoicingTest`) and its cadential six-four at 44 and 60 over a bass moving 37 to
-44 (`CadentialSixFourTest`), seed 29's solo scale run at 758.75 leaping (`SoloTest`), seed 19's counter-melody
-doubling the melody at 148 off its notes (`RiffTest`), and seed 39's double kick missing its 16th at 708
-(`FillFeetTest`).
+Run at 20793000000 and 20794000000 on 7 December 2026 (14 failing at the second and 3 at the first, each failing the
+same before that day's commits), traced the same day: three calibrations given 64 songs (the chords' figures' broken
+chords elsewhere, the tunings, the half-diminished passing chords below); four tests reading what their rule is not
+about (a solo's run going on from the cell the gesture before began, a fill a drum solo's build plays in place of, a
+solo on the riff's part taken for the riff, a walk's start a short note just before it, not a leap an octave away);
+and four rules broken, a stop-time hit striking a rootless chord where a fill's kick-out takes the bass out, a doubled
+bass note held into a pedal not struck again on the pedal's note (the six-four's), a part's walk into an earlier
+section it rested after taken for one into the next, and an inner line falling where a later shape of the chord snaps
+its fallen note back onto the root.
 
 ### Put off, with their reasons
 

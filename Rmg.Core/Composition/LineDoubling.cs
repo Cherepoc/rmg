@@ -371,8 +371,11 @@ internal static class LineDoubling
             // but from the doubling part's walk into the next section on, which it plays as its own, as LineFills placed it
             var walk = events[targetTrack].EventTimeline.Where(x => x.IsWithin(span.Start, span.End) && x.Value.GetStateValue(CompositionStateKinds.Walk) > 0)
                 .Select(x => x.Position).DefaultIfEmpty(double.MaxValue).Min();
-            // nor its first note where its walk from the section before leads into it, the note the walk was aimed at
-            var walkedInto = events[targetTrack].EventTimeline.Where(x => x.Position < span.Start - 1e-9).Select(x => x.Value.GetStateValue(CompositionStateKinds.Walk)).LastOrDefault() > 0;
+            // nor its first note where its walk from the section before leads into it, the note the walk was aimed at: its last
+            // note before the section a walk's, in the bar before it, not one into an earlier section the part rested after
+            var barBefore = span.Start - placeOf(span.Start - 1e-9).Meter.BarDuration;
+            var walkedInto = events[targetTrack].EventTimeline.LastOrDefault(x => x.Position < span.Start - 1e-9) is { Value: not null } last
+                             && last.Value.GetStateValue(CompositionStateKinds.Walk) > 0 && last.Position >= barBefore - 1e-9;
             bool Doubles(double position) => Span.Within(position, from, to) && position < walk - 1e-9 && !(walkedInto && Math.Abs(position - from) < 1e-9)
                                              && phrases.Any(p => Span.Within(position, p.Start, p.End));
             var echoes = Echoes(doubling.Pair, doubling.Delay);

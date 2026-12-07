@@ -58,7 +58,7 @@ internal static class InnerLines
             return lines;
         });
         var held = new HeldChords(song, draft);
-        var cliche = Cliche(held.Held(lining, Bars), held.NotesIn, held.At);
+        var cliche = Cliche(held.Held(lining, Bars), held.NotesIn, held.At, held.PlayedFrom);
         return cliche is null ? draft : held.With(cliche, CompositionStateKinds.InnerLine, "Inner line");
     }
 
@@ -152,6 +152,18 @@ internal static class InnerLines
         }
 
         /// <summary>
+        ///     The chords' notes sounding from a place to another, each in its state as the realizer reads it: the one sounding
+        ///     there, and every one they strike after it before the other, whose shape the realizer strikes a note held into a
+        ///     step in (<see cref="Realizer.Struck" />).
+        /// </summary>
+        public StateMap[] PlayedFrom(double from, double end) =>
+            _chords is null ? [] :
+            [
+                .._chords.Where(x => x.Position > from + 1e-9 && x.Position < end - 1e-9).Prepend(_chords.LastOrDefault(x => x.Position <= from + 1e-9))
+                    .Where(x => x.Value is not null).Select(x => Realizer.StateAt(x.Value, Math.Max(x.Position, from), _chordsMap!, _chordsTrack.Value, _common))
+            ];
+
+        /// <summary>
         ///     The notes the chords strike in each of a held chord's steps about to be placed, from one to the next, as the
         ///     realizer strikes them with the steps in the song's state, as <see cref="With" /> writes them (<see cref="Realizer.Struck" />):
         ///     those they strike again at a step among them, each in its state there. Read over the chords' notes from a bar
@@ -226,7 +238,7 @@ internal static class InnerLines
     ///     moves.
     /// </summary>
     private static Steps? Cliche(IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
-        Func<double, double, StateMap[]> notesIn, Func<double, (StateMap? Played, StateMap State)> at)
+        Func<double, double, StateMap[]> notesIn, Func<double, (StateMap? Played, StateMap State)> at, Func<double, double, StateMap[]> playedFrom)
     {
         // a chord the chords play as a triad or a power chord, its root among its notes and none from its sixth up but the
         // root again, which the line passes through: the shape every note of the chords in it has, as every part has it then
@@ -257,11 +269,13 @@ internal static class InnerLines
                 var step = quarter < 3 ? -1 : -2;
                 if (Altered(state, offsets, root, chord, step, target) is not { } line)
                     break;
-                // and where the chords' note there sounds it, the fallen note in place of the root
+                // and where the chords' notes sound it, the one there and every one after it to the chord's end, which holds the
+                // step where the line stops, and whose shape a note held into a step is struck in: the fallen note in place of the
+                // root, as a shape with a note a semitone over its root would snap back onto it
                 if (played is not null
-                    && Realizer.GetChordNotes(state.With(CompositionStateKinds.InnerLine, quarter)
-                        .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, line))) is var (sounding, _, classes)
-                    && (!classes.Contains((sounding.Root - quarter).Mod(Realizer.OctaveNoteCount)) || classes.Contains(sounding.Root.Mod(Realizer.OctaveNoteCount))))
+                    && playedFrom(position, end).Any(note => Realizer.GetChordNotes(note.With(CompositionStateKinds.InnerLine, quarter)
+                            .With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(StateDepths.Note, line))) is var (sounding, _, classes)
+                        && (!classes.Contains((sounding.Root - quarter).Mod(Realizer.OctaveNoteCount)) || classes.Contains(sounding.Root.Mod(Realizer.OctaveNoteCount)))))
                     break;
                 lined.Add(start);
                 steps.Falls.Add(quarter.ToTimelineItem(position));
