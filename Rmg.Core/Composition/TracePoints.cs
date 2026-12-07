@@ -526,6 +526,15 @@ internal static class TracePoints
     /// <summary>How a section's energy moves over its phrases, its course (a <see cref="Composition.SectionCourse" />; <see cref="Composition.SectionCourses" />).</summary>
     public const string Course = "Course";
 
+    /// <summary>Which of a section's course's readers the song plays, the loop's gate and the time feel (a <c>(bool Gate, bool Feel)</c>; <see cref="Composition.SectionCourses" />).</summary>
+    public const string CourseReaders = "Course readers";
+
+    /// <summary>
+    ///     The bars whose drums a section's course turns a step from its time feel, each its start and its step, 1 slower and -1
+    ///     quicker (an <c>ImmutableArray&lt;(double Start, int Step)&gt;</c>; <see cref="Composition.SectionCourses.Turn" />).
+    /// </summary>
+    public const string FeelTurns = "Feel turns";
+
     /// <summary>The song's mood (a <see cref="Composition.Mood" />).</summary>
     public const string Mood = "Mood";
 

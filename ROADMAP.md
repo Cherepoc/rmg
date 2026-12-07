@@ -521,18 +521,6 @@ plain or wild the songs are.
 
 Each item with its plan, and what it waits for.
 
-### Strumming, the figures left, the walk-up and the course (the plan of 7 December 2026)
-
-Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
-
-6. **The course's readers a genre's to name** (the owner's word, 7 December 2026): the course is Techno's alone, whose
-   sections leave their time 5% each way, so that the feel turning with it would play about once in a hundred songs;
-   a genre names which of the course's readers it plays, the gate and the feel, Techno both and Post-rock the feel
-   alone (its rising course from half time to the song's and double time), the gate a techno producer's and wrong on
-   Post-rock's tremolo. The feel per bar (`TimeStep` a state already), its readers per section now reading it by bar
-   (`Figures`, `DrumOrnaments`, `Meter.BackbeatsIn`); measured as the share of a section's bars whose feel differs from
-   its first's, on and off over the same songs. The texture's build a later reader.
-
 ### Jazz metal (the owner's ask of 22 November 2026)
 
 A preset after Tigran Hamasyan's trio, named for the style and no country (`jazzMetal`): a piano's left hand in octaves
@@ -1060,14 +1048,17 @@ a solo's tune across a key change.
   track strikes, again at a change, from its state, which the realizer, the bass under a rootless chord, the band's
   chord a line keeps to, the solos' band and the suspension's steps read): `InnerLines.HeldChords.At` and `NotesIn`, the
   cliché's played chord and its shape's check, still read the chords' own events, not those struck again at a change.
-- **A section's course, its second reader** (#288, with #75; built 30 November 2026 as `course`, `SectionCourses`, the
-  loop's gate its first reader, #268; planned with its readers a genre's on 7 December 2026, *Strumming, the figures
-  left, the walk-up and the course*): `techno-gate-course` kept 6 to none (6 December 2026), so next the feel
-  as the course's second reader, a departing section moving one step of its time feel at the phrase its course turns, the
-  riff the same, measured as the share of a section's bars whose feel differs from its first bar's against the same
-  songs without it. The gate as built is heard on the bass and a broken chord part, a riff
-  of 16ths little, as no note is cut below a 32nd; the course is Techno's alone, and the texture's build and thin are
-  left as they are.
+- **Left by the section's course** (#288, with #75; built 30 November 2026 as `course`, `SectionCourses`, the loop's
+  gate its first reader; the time feel its second, `SectionCourses.Turn`, its readers a genre's, `courseReaders`,
+  7 December 2026, Techno's both and Post-rock's the feel alone): the feel turns only a section that departs from the
+  song's time, a step at a phrase in its course's lowest or highest third, 3.3% of Post-rock's bars and 1.0% of
+  Techno's, but a bar the form wrote into (a build's roll, a cut, a polymeter's cycle) and one whose halves fall off its
+  beats; a section in the song's time stays in it. It turns the drums as generated, a bar's first half stretched
+  over it or the bar pressed into each half, not a groove drawn afresh in the new time; and what reads a section's
+  feel still reads its own, not the bar's: a drum figure kept out of half and double time, a backbeat added, the
+  snare's drags, the fills and the ghosts (`Figures`, `DrumOrnaments`, `Fills`, `Ghosts`); and a bar turned quicker
+  keeps its hats as they were while its kick and snare double, which listening may ask to press too. The gate as built is heard on the bass and a broken chord part, a riff of 16ths little, as no note is cut
+  below a 32nd; the texture's build and thin are left as they are, a later reader.
 - **Left by the drawn strum** (built 7 December 2026, `Figures.Strummed`, `Figure.Hand`): a section repeats its one
   bar exactly, as the strum is no longer loose, its variation the section's draw rather than the bar's; a part's
   instrument is read at its appearance's start, so that a section whose instrument changes within it strums or not
@@ -1085,8 +1076,8 @@ a solo's tune across a key change.
   gate would spare; the gate adds to a section's course's (`GateLength`), which no genre naming four to the bar plays.
   `sixEight` plays exactly in 32% of Folk's bars at the plain end, its notes on the figure 83%, the chords striking a
   change on 1, which the chick leaves out.
-- **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): planned
-  under *Strumming, the figures left, the walk-up and the course*; Ska's skank struck twice on every offbeat 8th dropped
+- **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`; the strum drawn,
+  the scratch and four to the bar's gate 7 December 2026): Ska's skank struck twice on every offbeat 8th dropped
   (7 December 2026), too quick at Ska's tempos and no idiom found for it.
 - **Backgrounds behind a solo, left** (built 30 November 2026, `solos.backgrounds`): a counter-melody behind a solo
   sits over the soloist in some 10% of its backgrounds (5 of 51 over Jazz's, Soul's and Ska's 64 songs, all on the

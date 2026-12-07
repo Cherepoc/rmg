@@ -279,6 +279,11 @@ internal sealed record SongDecisions(
         // own, from a sequence of its own
         var departs = Stream(SongStream.TimeChanges).TestProbability(Groove.DepartChance.At(songUnconventionality[Facet.Groove], genre.Chance(GenreChoices.TimeChanges, "songs")));
         StateTrace.RecordSong(TracePoints.TimeChanges, $"{departs}", departs);
+        // which of its sections' courses' readers it plays, the loop's gate and the time feel, a genre's, from a sequence of its own
+        var readers = Stream(SongStream.CourseReaders);
+        (bool Gate, bool Feel) courseReaders = (readers.TestProbability(SectionCourses.GateChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.CourseReaders, "gate"))),
+            readers.TestProbability(SectionCourses.FeelChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.CourseReaders, "feel"))));
+        StateTrace.RecordSong(TracePoints.CourseReaders, $"{courseReaders}", courseReaders);
         // each part that plays the chords the few figures it breaks them in through the song, from a sequence of its own, by the
         // chords facet
         var arpeggios = tracks.Definitions.Where(x => x.Value.Role.PlaysChords()).ToImmutableDictionary(x => x.Key, x =>
@@ -304,6 +309,7 @@ internal sealed record SongDecisions(
             absent,
             drumJob,
             departs,
+            courseReaders,
             arpeggios,
             genre
         );

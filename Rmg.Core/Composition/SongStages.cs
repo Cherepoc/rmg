@@ -220,6 +220,7 @@ internal static class SongStages
         new("Inner lines", Composition.InnerLines.Apply, CanSkip: true),
         new("Polymeter", Polymeter, CanSkip: true),
         new("Instrument plan", InstrumentPlan, CanSkip: false),
+        new("Feel turns", SectionCourses.Turn, CanSkip: true),
         new("Figures", Figures.Apply, CanSkip: true),
         new("Arpeggio slots", Composition.ArpeggioSlots.Apply, CanSkip: true),
         new("Broken pulse", Composition.BrokenPulse.Apply, CanSkip: true),

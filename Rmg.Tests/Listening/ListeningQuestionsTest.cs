@@ -93,8 +93,20 @@ public sealed class ListeningQuestionsTest
         new("blues-walkup", "A Blues bass walking up or down into a chord by the scale's steps or by semitones on the bar's last beats, against the bass leading into it its own way: a blues bassist's walk-up, or a country move out of place?",
             "Whether Blues, Folk, Soul, Ska and a little Rock name the walk-up (bassApproach walk, Blues 20-20-15, chromaticWalk 0-10-20; a chromatic walk now fills a whole step too); heard worse, their walks lowered or taken out.", "blues", [],
             new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
-            x => WalkedInto(x) is { Length: > 0 } at ? at[0] : null, Places: WalkedInto, Part: "Bass")
+            x => WalkedInto(x) is { Length: > 0 } at ? at[0] : null, Places: WalkedInto, Part: "Bass"),
+        new("postrock-feel-course", "A Post-rock section in half time rising into the song's time at its top, or the song's time into double time, its drums turning with its course, against the section keeping one time throughout: a crescendo's lift, or a lurch?",
+            "Whether a section's course turns its time feel, its second reader (courseReaders feel, Post-rock 100, Techno 100: SectionCourses.Turn, a departing section's drums a step slower in its course's lowest third, their bar's first half stretched, and quicker in its highest, pressed into each half); heard worse, Post-rock's feel reader taken out.", "postRock", [],
+            new() { ["course"] = new() { ["rising"] = 100, ["flat"] = 0 }, ["timeChanges"] = new() { ["songs"] = 100 }, ["courseReaders"] = new() { ["gate"] = 0, ["feel"] = 0 } },
+            x => FeelTurns(x) is { Length: > 0 } at ? at[0] : null, Places: FeelTurns,
+            WithPatch: new() { ["course"] = new() { ["rising"] = 100, ["flat"] = 0 }, ["timeChanges"] = new() { ["songs"] = 100 } })
     ];
+
+    /// <summary>Where a song's courses turn its drums' time feel, the first bar of each run of bars turned alike, in beats (<see cref="TracePoints.FeelTurns" />).</summary>
+    private static double[] FeelTurns(CorpusSong song)
+    {
+        var turns = (ImmutableArray<(double Start, int Step)>)song.Trace.Single(x => x.Point == TracePoints.FeelTurns).Value!;
+        return [..turns.Where((x, i) => i == 0 || turns[i - 1].Step != x.Step || x.Start - turns[i - 1].Start > song.Map.MeterAt(x.Start).BarDuration + 1e-6).Select(x => x.Start)];
+    }
 
     /// <summary>Where a song's bass walks up into a chord, its walks' first notes, in beats (<see cref="TracePoints.WalkUp" />).</summary>
     private static double[] WalkedInto(CorpusSong song) =>

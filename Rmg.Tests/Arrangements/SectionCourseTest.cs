@@ -181,4 +181,107 @@ public sealed class SectionCourseTest
         // bars' own lengths' draws; 63.4% with every section rising (30 November 2026)
         await Assert.That(with).IsGreaterThan(without + 0.05);
     }
+
+    /// <summary>The bars a song's courses turn, their starts and their steps (<see cref="TracePoints.FeelTurns" />).</summary>
+    private static System.Collections.Immutable.ImmutableArray<(double Start, int Step)> Turns(CorpusSong song) =>
+        (System.Collections.Immutable.ImmutableArray<(double Start, int Step)>)song.Trace.Single(x => x.Point == TracePoints.FeelTurns).Value!;
+
+    /// <summary>Post-rock with every section on one course, departing from the song's time in every song.</summary>
+    private static Genre PostRock(SectionCourse course) =>
+        GenrePresets.With("postRock", (GenreChoices.Course, [(GenreChoices.Name(course.ToString()), 1)]), (GenreChoices.TimeChanges, [("songs", 1)]));
+
+    /// <summary>
+    ///     The course's second reader, the time feel: a section departing from the song's time turns its drums a step slower
+    ///     in the phrases of an appearance its course is in the lowest third of and a step quicker in its highest, over the
+    ///     appearance, so that a rising section's steps never come back down, every turned bar of a phrase alike; a bar turned slower
+    ///     plays the kick its first half played, stretched over it, as the same song without the turns has it; and Post-rock's
+    ///     courses, which play the feel alone, gate no note.
+    /// </summary>
+    [Test]
+    public async Task ADepartingSectionsFeel_TurnsAStepWithItsCourse_OverItsAppearance()
+    {
+        var (turned, stretched, kept, gated) = (0, 0, 0, 0);
+        var wrong = new List<string>();
+        foreach (var course in new[] { SectionCourse.Rising, SectionCourse.Falling, SectionCourse.RisingFalling })
+        foreach (var (song, flat) in TestCorpus.Streamed(Enumerable.Range(0, 24), seed => (TestCorpus.Get(seed, new SongOverrides(Genre: PostRock(course))),
+                     TestCorpus.Skipping(seed, new SongOverrides(Genre: PostRock(course)), "Feel turns"))))
+        {
+            gated += GatedNotes(song).Count();
+            var turns = Turns(song).ToDictionary(x => Math.Round(x.Start, 6), x => x.Step);
+            turned += turns.Count;
+            foreach (var play in song.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false }))
+            {
+                // each phrase's step, its turned bars' alike, a bar the form wrote into or an odd one left as it is; a rising one's
+                // never back down, a falling one's never back up, and one rising and falling quicker to its middle and back
+                int[] steps = [..play.Span.Phrases.Select(phrase => play.Span.Bars.Where(x => x.Start >= phrase.Start - 1e-9 && x.Start < phrase.End - 1e-9)
+                    .Select(x => turns.GetValueOrDefault(Math.Round(x.Start, 6))).Where(x => x != 0).Distinct().ToArray() switch { [] => 0, [var one] => one, _ => int.MinValue })];
+                var because = $"{course} seed {song.Seed}, section {play.Span.SectionId} at {play.Span.Start}: steps {string.Join(" ", steps)}";
+                if (steps.Contains(int.MinValue))
+                    wrong.Add($"{because}: a phrase's bars turned unlike");
+                var peak = steps.Length == 0 ? 0 : Array.IndexOf(steps, steps.Min());
+                if (course == SectionCourse.Rising && steps.Zip(steps.Skip(1), (a, b) => b > a).Any(x => x) || course == SectionCourse.Falling && steps.Zip(steps.Skip(1), (a, b) => b < a).Any(x => x)
+                    || course == SectionCourse.RisingFalling && (steps.Take(peak + 1).Zip(steps.Skip(1).Take(peak), (a, b) => b > a).Any(x => x) || steps.Skip(peak).Zip(steps.Skip(peak + 1), (a, b) => b < a).Any(x => x)))
+                    wrong.Add($"{because}: back the other way");
+            }
+
+            // a bar turned slower, but a phrase's last, which a fill may take, its kick its first half's stretched
+            var kicks = DrumGroups.Kick.Tracks.ToHashSet();
+            double[] Kicks(CorpusSong x, double from, double to) =>
+                [..x.Song.Notes!.Where(n => kicks.Contains(n.Key)).SelectMany(n => n.Value).Select(n => n.Position).Where(p => p >= from - 1e-9 && p < to - 1e-9).Distinct().Order()];
+            foreach (var (start, step) in turns.Where(x => x.Value > 0))
+            {
+                var span = song.Map.Plays.First(x => x.Span.IsWithin(start)).Span;
+                var bar = span.BarOf(start);
+                if ((bar + 1) % span.Meter.PhraseBars == 0)
+                    continue;
+                var length = span.Bar(bar).End - start;
+                double[] expected = [..Kicks(flat, start, start + length / 2).Select(x => start + 2 * (x - start))];
+                stretched++;
+                kept += expected.SequenceEqual(Kicks(song, start, start + length), new Tolerant()) ? 1 : 0;
+            }
+        }
+
+        Console.WriteLine($"{turned} bars turned, {kept} of {stretched} turned slower playing their first half's kick stretched, {gated} notes gated; {wrong.Count} wrong");
+        Console.WriteLine(string.Join("\n", wrong.Take(20)));
+        await Assert.That(wrong).IsEmpty();
+        await Assert.That(turned).IsGreaterThan(0);
+        await Assert.That(gated).IsEqualTo(0);
+        // a calibration: a push or a later stage moving a kick in the bar; seen 94.6% over 72 songs at offset 0
+        await Assert.That(kept / (double)Math.Max(1, stretched)).IsGreaterThan(0.8);
+    }
+
+    /// <summary>Positions alike within a hair.</summary>
+    private sealed class Tolerant : IEqualityComparer<double>
+    {
+        public bool Equals(double a, double b) => Math.Abs(a - b) < 1e-6;
+        public int GetHashCode(double x) => 0;
+    }
+
+    /// <summary>Of a genre's sections' own appearances' bars, the share its courses turn (<see cref="TracePoints.FeelTurns" />).</summary>
+    private static double Turned(string label, Genre genre)
+    {
+        var (bars, turned) = (0, 0);
+        foreach (var (b, t) in TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed =>
+                 {
+                     var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+                     return (song.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false }).Sum(x => x.Span.BarCount), Turns(song).Length);
+                 }))
+            (bars, turned) = (bars + b, turned + t);
+        var share = turned / (double)Math.Max(1, bars);
+        Console.WriteLine($"{label}: {share:P1} of {bars} bars of the sections' own appearances turned");
+        return share;
+    }
+
+    [Test]
+    [Explicit]
+    public async Task FeelReport()
+    {
+        foreach (var genre in new[] { "postRock", Named })
+        {
+            Turned(genre, GenrePresets.Genre(genre));
+            Turned($"{genre} without the feel", GenrePresets.With(genre, GenreChoices.CourseReaders, ("gate", genre == Named ? 1 : 0), ("feel", 0)));
+        }
+
+        await Task.CompletedTask;
+    }
 }

@@ -28,7 +28,10 @@ public enum SectionCourse
 ///     and lets them ring, a calm or a plucked one (<see cref="SectionGenerator" />). Its reader the loop's gate
 ///     (<see cref="Gate" />): a looping part's notes as long as the course has it, from a quarter of the way to their next
 ///     note at its lowest to the whole of it at its highest, a step each phrase, as a techno producer turns the decay over
-///     a long section.
+///     a long section; and its second the time feel (<see cref="Turn" />), a departing section's drums a step slower where
+///     its course is low and a step quicker where it is high, as a post-rock band's crescendo comes in from half time. Which
+///     readers a song plays is a genre's to name (<see cref="GenreChoices.CourseReaders" />), Techno's both, Post-rock's
+///     the feel alone, the gate a producer's.
 /// </summary>
 internal static class SectionCourses
 {
@@ -40,6 +43,83 @@ internal static class SectionCourses
         (SectionCourse.Falling, new(0, 0, 0)),
         (SectionCourse.RisingFalling, new(0, 0, 0))
     ];
+
+    /// <summary>The chance a song's sections' courses play the loop's gate (<see cref="Gate" />), every song's that has a course but where a genre names it otherwise.</summary>
+    public static ByConvention GateChance { get; } = new(1, 1, 1);
+
+    /// <summary>The chance a song's sections' courses play the time feel (<see cref="Turn" />), a genre's to name.</summary>
+    public static ByConvention FeelChance { get; } = new(0, 0, 0);
+
+    /// <summary>
+    ///     How a section that turns its feel keeps time in a phrase of an appearance, 1 in half time, -1 in double time and 0
+    ///     in the song's: a step slower than its own in a phrase its course is in the lowest third of, and a step quicker in its
+    ///     highest, kept within half and double time, so that a section in half time rising plays the song's time at its top.
+    /// </summary>
+    public static int FeelIn(SectionCourse course, int timeFeel, int phrase, int phrases) => Level(course, phrase, phrases) is { } level
+        ? Math.Clamp(timeFeel + (level < 1 / 3.0 ? 1 : level > 2 / 3.0 ? -1 : 0), -1, 1)
+        : timeFeel;
+
+    /// <summary>
+    ///     The time feel, the course's second reader: in each of its own appearances of a section that turns (<see cref="GeneratedSection.Turns" />),
+    ///     the drums of a bar in a phrase its course moves a step slower playing the first half of their bar over the whole of
+    ///     it, as half time stretches them, and those of a step quicker their bar in each half, as double time presses them,
+    ///     the drum keeping time on its own, as the drums in double time keep it no finer than they did; an intro's window
+    ///     and a hook intro playing a section's bars as its first appearance turns them; but in a solo, whose drums are their
+    ///     own, the ending, a bar whose halves fall off its beats, an odd bar's, and one the form wrote into, a build's roll,
+    ///     a cut or a polymeter's cycle. A stage of the song put together, before the figures, which follow its kick as
+    ///     turned, and the fills, which play over its bars.
+    /// </summary>
+    internal static SongDraft Turn(SongDecisions song, SongDraft draft)
+    {
+        var holds = draft.Holds(song);
+        var turned = new List<(double Start, double End, int Step, int Section)>();
+        // each own appearance's step at each bar, by its phrases, a section's first's kept for its intros
+        var first = new Dictionary<int, int[]>();
+        foreach (var play in song.Form.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false }))
+        {
+            var (section, phrases) = (song.Sections[play.Index], play.Span.Phrases.ToArray());
+            if (!section.Turns || phrases.Length < 2 || song.Solos.ContainsKey(play.Index))
+                continue;
+            int[] bars = [..Enumerable.Range(0, play.Span.BarCount).Select(bar => FeelIn(section.Course, section.TimeFeel, play.Span.PhraseOf(play.Span.Bar(bar).Start), phrases.Length) - section.TimeFeel)];
+            first.TryAdd(play.Span.SectionId, bars);
+            Add(play.Span, bars);
+        }
+
+        // an intro's window and a hook intro as the section's first appearance, bar for bar
+        foreach (var play in song.Form.Map.Plays.Where(x => x is { IsOwn: false, IsEnding: false } && first.ContainsKey(x.Source.SectionId)))
+            Add(play.Span, first[play.Source.SectionId]);
+
+        void Add(SectionSpan span, int[] bars)
+        {
+            for (var bar = 0; bar < Math.Min(span.BarCount, bars.Length); bar++)
+            {
+                var (start, end) = span.Bar(bar);
+                var half = (end - start) / 2;
+                if (bars[bar] != 0 && span.Meter.Pulses.Any(x => Math.Abs(x - half) < 1e-9) && !holds.Meets(Hold.Build | Hold.Cut | Hold.Polymeter, start, end)
+                    && !turned.Any(x => Math.Abs(x.Start - start) < 1e-9))
+                    turned.Add((start, end, bars[bar], span.SectionId));
+            }
+        }
+
+        StateTrace.RecordSong(TracePoints.FeelTurns, string.Join(", ", turned.Select(x => $"{x.Start:0.##} {x.Step:+0;-0}")), turned.Select(x => (x.Start, x.Step)).ToImmutableArray());
+        if (turned.Count == 0)
+            return draft;
+        var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
+        foreach (var (track, definition) in song.Tracks.Definitions.Where(x => x.Value is PercussionInstrumentTrack))
+            edits[track] = notes => EventTimeline.Create(notes.Duration, notes.SelectMany(note =>
+            {
+                if (turned.FirstOrDefault(x => Span.Within(note.Position, x.Start, x.End)) is not { End: > 0 } bar)
+                    return [note];
+                var (from, half) = (note.Position - bar.Start, (bar.End - bar.Start) / 2);
+                // slower, the bar's first half stretched over it; quicker, the bar pressed into each half, but the drum keeping time
+                return bar.Step > 0
+                    ? from < half - 1e-9 ? [note.Value.ToTimelineItem(bar.Start + 2 * from)] : []
+                    : song.SectionOf(bar.Section).DrumRoles.GetValueOrDefault(track) == DrumRole.Time
+                        ? [note]
+                        : (IEnumerable<TimelineItem<StateMap>>)[note.Value.ToTimelineItem(bar.Start + from / 2), note.Value.ToTimelineItem(bar.Start + half + from / 2)];
+            }).OrderBy(x => x.Position));
+        return draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
+    }
 
     /// <summary>How a course is shown on the page.</summary>
     public static string LabelOf(SectionCourse course) => course switch
@@ -102,7 +182,7 @@ internal static class SectionCourses
             var (span, index) = (play.Span, play.Index);
             var course = song.Sections[index].Course;
             var phrases = span.Phrases.ToArray();
-            if (course == SectionCourse.Flat || phrases.Length < 2 || song.Solos.ContainsKey(index))
+            if (!song.Sections[index].Gated || phrases.Length < 2 || song.Solos.ContainsKey(index))
                 continue;
             foreach (var (track, map) in tracks)
             {

@@ -318,7 +318,8 @@ internal enum SongStream
     DoublingDelay = 161,
     WalkUps = 162,
     SoloBackgrounds = 163,
-    Strums = 164
+    Strums = 164,
+    CourseReaders = 165
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

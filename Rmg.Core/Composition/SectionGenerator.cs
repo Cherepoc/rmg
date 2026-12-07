@@ -40,6 +40,8 @@ internal sealed class SectionGenerator
     // the song's shift of its lines' freedom to change register, before a section's, in spreads (LineProfile.RegisterFreedomSpread)
     private readonly double _songRegisterFreedomShift;
     private readonly bool _departs;
+    // which of a section's course's readers the song plays (SectionCourses)
+    private readonly (bool Gate, bool Feel) _courseReaders;
 
     // each part that plays the chords the figures it breaks them in through the song, by its track
     private readonly ImmutableDictionary<int, ImmutableArray<ArpeggioFigure>> _arpeggios;
@@ -52,6 +54,7 @@ internal sealed class SectionGenerator
     /// <param name="meanDistance">How far the song's sections stray from its energy on the average over its form, which a section's drums move by (<see cref="SectionEnergy.MeanDistance" />).</param>
     /// <param name="songPercussion">How far the song leans to sections of percussion only (<see cref="PercussionSections" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</param>
+    /// <param name="courseReaders">Which of a section's course's readers the song plays, the loop's gate and the time feel (<see cref="SectionCourses" />).</param>
     /// <param name="arpeggios">Each part that plays the chords the figures it breaks them in through the song, by its track (<see cref="Arpeggios.DrawVocabulary" />).</param>
     public SectionGenerator(
         IGenerationContext context,
@@ -68,11 +71,13 @@ internal sealed class SectionGenerator
         ImmutableHashSet<TrackRole> absent,
         DrumJob drumJob,
         bool departs,
+        (bool Gate, bool Feel) courseReaders,
         ImmutableDictionary<int, ImmutableArray<ArpeggioFigure>> arpeggios,
         Genre genre
     )
     {
         _departs = departs;
+        _courseReaders = courseReaders;
         _arpeggios = arpeggios;
         _absent = absent;
         _drumJob = drumJob;
@@ -408,7 +413,8 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        ) { Voiced = voiced, SixFour = sixFour, Course = course };
+        ) { Voiced = voiced, SixFour = sixFour, Course = course, Gated = course != SectionCourse.Flat && _courseReaders.Gate,
+            Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0 };
         // the song's first section, as a loop takes it
         if (plan.IsFirst)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
@@ -1279,6 +1285,12 @@ internal sealed record GeneratedSection(
 
     /// <summary>How its energy moves over its phrases (<see cref="SectionCourses" />), which its appearances keep.</summary>
     public SectionCourse Course { get; init; }
+
+    /// <summary>Whether its course plays the loop's gate, a course that is not flat in a song whose courses play it (<see cref="SectionCourses.Gate" />).</summary>
+    public bool Gated { get; init; }
+
+    /// <summary>Whether its course turns its drums' time feel, a section departing from the song's time on a course that is not flat, in a song whose courses play the feel (<see cref="SectionCourses.Turn" />).</summary>
+    public bool Turns { get; init; }
 
     // the sequence an appearance's texture is drawn from, apart from its parts'
     private const int TextureStream = 1000;

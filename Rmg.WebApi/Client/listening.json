@@ -435,5 +435,97 @@
         ]
       }
     ]
+  },
+  {
+    "id": "postrock-feel-course",
+    "question": "A Post-rock section in half time rising into the song's time at its top, or the song's time into double time, its drums turning with its course, against the section keeping one time throughout: a crescendo's lift, or a lurch?",
+    "decides": "Whether a section's course turns its time feel, its second reader (courseReaders feel, Post-rock 100, Techno 100: SectionCourses.Turn, a departing section's drums a step slower in its course's lowest third, their bar's first half stretched, and quicker in its highest, pressed into each half); heard worse, Post-rock's feel reader taken out.",
+    "genre": "postRock",
+    "with": {
+      "genre": {
+        "course": {
+          "rising": 100,
+          "flat": 0
+        },
+        "timeChanges": {
+          "songs": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "course": {
+          "rising": 100,
+          "flat": 0
+        },
+        "timeChanges": {
+          "songs": 100
+        },
+        "courseReaders": {
+          "gate": 0,
+          "feel": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 309.6,
+        "from": 307.3,
+        "listen": [
+          "Acoustic Snare",
+          "Kick",
+          "Ride"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 48.4,
+        "from": 46,
+        "listen": [
+          "Kick",
+          "Acoustic Snare"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 406.8,
+        "from": 405.3,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 98.1,
+        "from": 95.8,
+        "listen": [
+          "Kick"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 305.4,
+        "from": 302.7,
+        "listen": [
+          "Acoustic Snare",
+          "Ride",
+          "Kick"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 137.3,
+        "from": 134.2,
+        "listen": [
+          "Acoustic Snare",
+          "Kick"
+        ]
+      }
+    ]
   }
 ]
