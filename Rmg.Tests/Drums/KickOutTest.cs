@@ -81,7 +81,7 @@ public sealed class KickOutTest
                 .SetItem(GenreChoices.Solos.Name, genre.Choices[GenreChoices.Solos.Name].SetItem("sections", new(0.5, 0.5, 0.5)))
         };
         var (spans, sounding) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var kickOuts = (ImmutableArray<(double From, double To)>)song.Trace.Single(x => x.Point == TracePoints.KickOuts).Value!;
             var solo = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.Bass).SelectMany(x => x.Value)
@@ -96,6 +96,8 @@ public sealed class KickOutTest
 
         Console.WriteLine($"{spans} kick-outs in a bass solo, the solo sounding in {sounding}");
         await Assert.That(spans).IsGreaterThan(3);
+        // a solo breathing at its phrase's end where a kick-out falls (seen 60% to 66% of 128 songs at offsets 0, a million
+        // and two of December 2026's; 48% of 64 at one of them)
         await Assert.That(sounding).IsGreaterThan(spans / 2);
     }
 

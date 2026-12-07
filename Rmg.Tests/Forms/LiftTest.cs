@@ -21,6 +21,8 @@ public sealed class LiftTest
             // full bars of the section it ends, an intro's counted in the first's
             var starts = own.Map.Sections.Select((x, i) => (x.Start, Last: own.Map.BarBefore(x.Start), own.Map.Sections[Math.Max(0, i - 1)].Meter.BarDuration))
                 .Where(x => x.Start > 1e-9).ToArray();
+            // a silent start's note, held from the song's first beat, struck where it was, louder or not as it was there (SilentStart)
+            var heldOpen = own.Trace.Any(x => x.Point == TracePoints.SilentStart);
             foreach (var (track, notes) in own.Song.Notes!)
             {
                 var other = longer.Song.Notes![track];
@@ -30,7 +32,10 @@ public sealed class LiftTest
                     await Assert.That(b.Position).IsEqualTo(a.Position);
                     if (Math.Abs(a.Value.Velocity - b.Value.Velocity) <= 1e-9)
                         continue;
-                    if (starts.Any(x => a.Position < x.Start - x.Last - 1e-9 && a.Position >= x.Start - x.Last - 3 * x.BarDuration - 1e-9))
+                    if (heldOpen && a.Position < 1e-9)
+                        continue;
+                    // the window's first change among them pushed an eighth before it, as a pushing section strikes it (Pushes)
+                    if (starts.Any(x => a.Position < x.Start - x.Last - 1e-9 && a.Position >= x.Start - x.Last - 3 * x.BarDuration - Pushes.Early - 1e-9))
                     {
                         earlier++;
                         louder += b.Value.Velocity > a.Value.Velocity ? 1 : 0;

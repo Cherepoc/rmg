@@ -91,7 +91,10 @@ public sealed class SongDescriptionsTest
                     await Assert.That(name.StartsWith(root) && (name.Length == root.Length || name[root.Length] is not ('♯' or '♭'))).IsTrue()
                         .Because($"seed {song.Seed}, section {span.SectionId}, chord {i}: {name}, played on {root}");
                     // the marks the chord's span holds, its change's and an inner line's steps over it, a cliché's or a
-                    // suspension's, which move the chord it names
+                    // suspension's, which move the chord it names; but the note a silent start holds from the song's first
+                    // beat, struck for the chord it is held into, later (SilentStart)
+                    if (first[0].Position < 1e-9 && song.Trace.Any(x => x.Point == TracePoints.SilentStart && x.Value is TrackRole.Chords))
+                        continue;
                     var end = Math.Min(change + length, song.Map.Sections.First(x => x.IsWithin(change)).End);
                     var marks = common.GetStateTimeline(StateKinds.ChordChange).Where(x => x.Position > change + 1e-6 && x.Position < end - 1e-6)
                         .Select(x => common.GetEffectiveStateMapAt(x.Position).GetStateValue(StateKinds.ChordChange)).Append(common.GetEffectiveStateMapAt(change).GetStateValue(StateKinds.ChordChange)).ToHashSet();
