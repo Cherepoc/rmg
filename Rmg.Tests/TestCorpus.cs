@@ -33,13 +33,14 @@ internal static class TestCorpus
     /// <summary>
     ///     How many songs the corpus keeps, in what the run's heap may hold (the runtime's limit, a share of the memory cap
     ///     the run is given, or of the machine's memory without one, as test.sh gives it) beyond the tests' own work, a
-    ///     kept song some 3.1 MB with its rendering. The tests' work, four at a time, passed in 3 GB with no song kept and
-    ///     not in 2 (31 October 2026, on 16 cores, the suite 12m 39s): kept songs save making them again, which the cores
-    ///     do cheaply, and are given only memory to spare.
+    ///     kept song some 3.1 MB with its rendering (3.0 on 7 December 2026). The tests' work, four at a time, passed in 3 GB
+    ///     with no song kept and not in 2 (31 October 2026, on 16 cores, the suite 12m 39s), and outgrew 2.75 beside the kept
+    ///     songs by 7 December, three to five tests a run out of memory in 8 GB: kept songs save making them again, which
+    ///     the cores do cheaply, and are given only memory to spare.
     /// </summary>
     private static readonly int SongsKept = (int)(Math.Max(0, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes - TestsWorkBytes) / KeptSongBytes);
 
-    private const long TestsWorkBytes = 2_750_000_000;
+    private const long TestsWorkBytes = 3_250_000_000;
 
     private const double KeptSongBytes = 3.1e6;
 

@@ -53,15 +53,22 @@ public sealed class WaltzTest
     [Test]
     public async Task ASongWithNoChanceToWaltz_PlaysNone()
     {
-        foreach (var song in TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
-            await Assert.That(song.Swing.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
-        foreach (var song in TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Meter: Meter.ThreeFour, Genre: GenrePresets.Genre("jazz")))))
-            await Assert.That(song.Swing.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
+        // each song's waltz and whether it plays in three pulses read as it is made, the songs not held
+        (int Seed, double Waltz, bool Threes)[] Waltzes(int count, SongOverrides overrides) =>
+            TestCorpus.InParallel(Enumerable.Range(0, count), seed =>
+            {
+                var song = TestCorpus.Get(seed, overrides);
+                return (song.Seed, song.Swing.Waltz, InThreePulses(song));
+            });
+        foreach (var song in Waltzes(64, new SongOverrides(Base: 0)))
+            await Assert.That(song.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
+        foreach (var song in Waltzes(32, new SongOverrides(Meter: Meter.ThreeFour, Genre: GenrePresets.Genre("jazz"))))
+            await Assert.That(song.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
 
-        var orchestral = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: GenrePresets.Genre("orchestral"))));
-        await Assert.That(orchestral.Count(x => !InThreePulses(x))).IsGreaterThan(16);
-        foreach (var song in orchestral.Where(x => !InThreePulses(x)))
-            await Assert.That(song.Swing.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
+        var orchestral = Waltzes(64, new SongOverrides(Base: 0, Genre: GenrePresets.Genre("orchestral")));
+        await Assert.That(orchestral.Count(x => !x.Threes)).IsGreaterThan(16);
+        foreach (var song in orchestral.Where(x => !x.Threes))
+            await Assert.That(song.Waltz).IsEqualTo(0).Because($"seed {song.Seed}");
     }
 
     /// <summary>
@@ -122,9 +129,14 @@ public sealed class WaltzTest
     {
         foreach (var @base in new[] { (double?)0, null, 1 })
         {
-            var threes = TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: GenrePresets.Genre("orchestral"))))
-                .Where(InThreePulses).ToArray();
-            var share = threes.Average(x => x.Swing.Waltz > 0 ? 1.0 : 0);
+            // each song's waltz where it plays in three pulses, read as it is made, the songs not held
+            var threes = TestCorpus.InParallel(Enumerable.Range(0, 128), seed =>
+                {
+                    var song = TestCorpus.Get(seed, new SongOverrides(Base: @base, Genre: GenrePresets.Genre("orchestral")));
+                    return (Threes: InThreePulses(song), song.Swing.Waltz);
+                })
+                .Where(x => x.Threes).ToArray();
+            var share = threes.Average(x => x.Waltz > 0 ? 1.0 : 0);
             Console.WriteLine($"Orchestral at base {@base?.ToString() ?? "drawn"}: {threes.Length} of 128 in three pulses, {share:P0} waltzing");
             await Assert.That(threes.Length).IsGreaterThanOrEqualTo(24);
             await Assert.That(share).IsBetween(0.03, 0.7);

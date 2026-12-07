@@ -9,8 +9,12 @@ public sealed class TempoBandTest
 {
     private static double[] Tempos(Genre genre) =>
     [
-        ..TestCorpus.InParallel(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre)))
-            .Select(x => Meter.BeatsPerSecond(x.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(x.Map.Sections[0].Start)) * 60)
+        // each song's tempo read as it is made, the songs not held
+        ..TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
+        {
+            var x = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+            return Meter.BeatsPerSecond(x.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(x.Map.Sections[0].Start)) * 60;
+        })
     ];
 
     /// <summary>
