@@ -294,8 +294,8 @@ internal static class StopTime
                 .Select(x => (x.At, x.Next, Note: NoteAt(x.At, x.Next, x.BarStart)))
                 .Where(x => x.Note is not null)
                 // let go of together, every part's note a hit's length, or to the next hit or the bar's end, never over the next
-                // bar's chord
-                .Select(x => (Note: BeatAccent.RestrikeAt(x.Note!.Value.Value, song.Form.Map.PlaceOf(x.At).Meter, song.Form.Map.PlaceOf(x.At).Beat), x.At, x.Next, From: x.Note.Value.Position))
+                // bar's chord; struck open, a scratch's dead stroke or a soloist's ghost at a hit rung with the band
+                .Select(x => (Note: BeatAccent.RestrikeAt(x.Note!.Value.Value with { State = x.Note!.Value.Value.State.Except([CompositionStateKinds.PalmMute]) }, song.Form.Map.PlaceOf(x.At).Meter, song.Form.Map.PlaceOf(x.At).Beat), x.At, x.Next, From: x.Note.Value.Position))
                 .Select(x => (x.Note with { Duration = Math.Min(Hit, x.Next - x.At) })
                     .WithVelocity(x.Note.Velocity + Loudness(x.At) - Loudness(x.From)).ToTimelineItem(x.At)).ToArray();
             // a note held into a struck phrase, stop time's, a bar of hits or a drum solo's, ending at its first hit

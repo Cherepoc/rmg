@@ -290,5 +290,79 @@
         ]
       }
     ]
+  },
+  {
+    "id": "funk-scratch",
+    "question": "A Funk section's guitar scratching every 16th, about half its strokes dead and the others open, the beats open but now and then struck dead after an open 16th, against the guitar playing its own rhythm: a funk guitarist's scratch, or a busy blur?",
+    "decides": "Whether Funk's and Disco's chords scratch (figure.chords scratch, Funk 10-20-25, Disco 10-15-20: a strum on a hand of 16ths that never stops, a stroke between the beats open 25-30-35% by the feel facet, the rest palm-muted); heard worse, the weights lowered, the open chance retuned or the scratch taken out.",
+    "genre": "funk",
+    "with": {
+      "genre": {
+        "figure.chords": {
+          "scratch": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "figure.chords": {
+          "scratch": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "F",
+        "at": 18,
+        "from": 15.7,
+        "listen": [
+          "Chords (Electric Guitar (clean))",
+          "Bass (Slap Bass 2)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 138.5,
+        "from": 136.2,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "S",
+        "at": 63.5,
+        "from": 60.9,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "Z",
+        "at": 113.6,
+        "from": 111.4,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "h",
+        "at": 0.1,
+        "from": 0.1,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "17",
+        "at": 220.2,
+        "from": 217.7,
+        "listen": [
+          "Chords (Electric Guitar (clean))"
+        ]
+      }
+    ]
   }
 ]

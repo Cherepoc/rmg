@@ -525,9 +525,6 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-3. **The 16th scratch in Disco and Funk** (the strum named by Celtic, Rock and Blues on 7 December 2026): a strum on a
-   hand of 16ths, its dead strokes on the funk mute. Not Bluegrass (its boom-chick), Punk (every stroke down, another
-   hand), Reggae and Ska (the skank) nor Surf rock. A listening question.
 4. **A figure's own articulation** (`Figure.Short`, its notes stabbed): four to the bar's swing chunk and the piano's
    pump; and `FigureChancesReportTest` naming `oneAndThree`, `surf`, `sixEight` and `jazzComp`.
 5. **The walk-up's leftovers** (#306): the walk choosing its landing's octave, so that a bass leaping a fifth the other
@@ -1083,6 +1080,12 @@ a solo's tune across a key change.
   whole; and Country's sections strum in 2.6% (5 of 64 songs), down from 7.7% once its pianos no longer play the
   pattern, which its weight could raise. The strum down on every beat counted from the beat (`Articulations`), a
   compound beat's three 8ths down-up-down, reaches every guitar's chords in 6/8, 9/8 and 12/8, not the strum's alone.
+- **Left by the strum in more genres** (built 7 December 2026, the strum named by Celtic, Rock and Blues, the 16th
+  `scratch` by Funk and Disco): Disco's sections scratch in 1.6% (4 of 64 songs), as its chords' clean guitar is one
+  instrument of six, the electric piano's the most; the guitar its description names scratching would scratch more
+  were its weight raised or the rhythm part to play figures. The scratch's dead strokes are palm-muted, short and
+  soft, not switched to General MIDI's muted guitar as a part's dead notes are on a clean or a jazz guitar. Not Bluegrass (its boom-chick), Punk (every stroke down,
+  another hand), Reggae and Ska (the skank) nor Surf rock.
 - **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): planned
   under *Strumming, the figures left, the walk-up and the course*; Ska's skank struck twice on every offbeat 8th dropped
   (7 December 2026), too quick at Ska's tempos and no idiom found for it.

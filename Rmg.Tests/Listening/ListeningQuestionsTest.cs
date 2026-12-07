@@ -84,7 +84,12 @@ public sealed class ListeningQuestionsTest
             "Whether Blues's chords strum (figure.chords strum 10-15-15), on its clean guitar alone; heard worse, its weight lowered or taken out.", "blues", [],
             new() { ["figure.chords"] = new() { ["strum"] = 0 } },
             x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } })
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } }),
+        new("funk-scratch", "A Funk section's guitar scratching every 16th, about half its strokes dead and the others open, the beats open but now and then struck dead after an open 16th, against the guitar playing its own rhythm: a funk guitarist's scratch, or a busy blur?",
+            "Whether Funk's and Disco's chords scratch (figure.chords scratch, Funk 10-20-25, Disco 10-15-20: a strum on a hand of 16ths that never stops, a stroke between the beats open 25-30-35% by the feel facet, the rest palm-muted); heard worse, the weights lowered, the open chance retuned or the scratch taken out.", "funk", [],
+            new() { ["figure.chords"] = new() { ["scratch"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "scratch") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "scratch"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["scratch"] = 100 } })
     ];
 
     /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>

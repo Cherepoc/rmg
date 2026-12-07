@@ -67,8 +67,10 @@ public enum FigurePlayer
 ///     on them whether it strikes or not, and played only on an instrument that strums (<see cref="Figures.Strummed" />);
 ///     0 for a figure of given onsets.
 /// </param>
+/// <param name="Mutes">Whether a strummer's hand strikes every step, those it leaves open dead, as a funk guitar's scratch does, rather than passing over them.</param>
+/// <param name="Dead">The onsets struck dead, a scratch's its section draws; none for none.</param>
 public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0, string? Over = null,
-    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false, int Hand = 0)
+    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false, int Hand = 0, bool Mutes = false, ImmutableArray<int> Dead = default)
 {
     /// <summary>
     ///     The clave whose side it plays, by the claves' figure's name: a clave's its own, one played over a clave's that
@@ -152,7 +154,7 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
 ///     in clave,
 ///     and the bossa nova's on the snare's stroke, its cross-stick; a trance's chords in 16ths, its arpeggio's steady run, and its bass
 ///     rolling in the 16ths after the kick or on the offbeats, a salsa's tumbao, the bossa nova's bass and the tresillo; four on the floor,
-///     drum and bass's two-step, the surdo's kick, the snare on every beat, the train beat, the dembow, the skank and the double skank, the Charleston, four to the bar, the strum, a
+///     drum and bass's two-step, the surdo's kick, the snare on every beat, the train beat, the dembow, the skank and the double skank, the Charleston, four to the bar, the strum, the scratch, a
 ///     bass's pulse in 8ths or 16ths, the boom-chicka, the bass on 1 and 3 and the chords on 2 and 4, and 6/8's chick, the
 ///     chords on the 8ths between its 1 and 4. A section draws each player's, its own rhythm or one of its
 ///     figures, from a sequence of its own, by the feel facet and the genre's pool, leaned by its energy, a figure two
@@ -262,6 +264,7 @@ internal static class Figures
         new("doubleSkank", "The double skank, on 2, the 2-and, 4 and the 4-and", FigurePlayer.Chords, [4, 6, 12, 14], 16, null, 1, false),
         // a strummed guitar's down, down-up, up-down-up, its 3 tied over
         new("strum", "The strum, its section's own, down on every beat, the hand down and up between in 8ths", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 2),
+        new("scratch", "The 16th scratch, a strum in 16ths, its section's own, the hand never stopping, about half its strokes dead", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 1, Mutes: true),
         // the comp in clave, a Latin pianist's or guitarist's on the son clave and the bossa nova guitar's batida on its clave
         new("withClave", "With the clave, wherever it strikes", FigurePlayer.Chords, [], 0, FigurePlayer.Claves, 0, false),
         // the boom-chicka's chick, the chords on 2 and 4 over the bass's boom on 1 and 3
@@ -552,7 +555,10 @@ internal static class Figures
                                         ? BeatAccent.RestrikeStrongest(source.Value).ToTimelineItem(at)
                                     : Math.Abs(source.Position - at) < 1e-9 ? source
                                     : BeatAccent.RestrikeAt(source.Value, place.Meter, place.Beat).ToTimelineItem(at))
-                                .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x));
+                                .Select(x => stroke is { } struck ? x.Value.Except([StateKinds.DrumStroke]).MergeWith(struck).ToTimelineItem(x.Position) : x)
+                                // a scratch's dead strokes muted, its section's draw at the bar's places
+                                .Select(x => !figure.Dead.IsDefaultOrEmpty && figure.Dead.Any(d => Math.Abs(bar + d * 0.25 - x.Position) < 1e-9)
+                                    ? x.Value.With(CompositionStateKinds.PalmMute, 1).ToTimelineItem(x.Position) : x));
                             // the chords struck whole in the bar, the section's broken chord too, but in a figure that breaks them
                             if (player == FigurePlayer.Chords && !figure.Broken)
                                 whole.Add((track, bar, end));
@@ -593,29 +599,36 @@ internal static class Figures
     /// <summary>How likely a strum strikes a stroke between its beats, by its section's feel facet, a louder section the likelier (<see cref="Strummed" />).</summary>
     public static ByConvention UpChance { get; } = new(0.7, 0.65, 0.6);
 
-    /// <summary>How likely a strum leaves out a beat's down stroke after the stroke before it struck, the stroke tied over, by its section's feel facet (<see cref="Strummed" />).</summary>
+    /// <summary>How likely a scratch strikes a stroke between its beats open rather than dead, by its section's feel facet, a louder section the likelier (<see cref="Strummed" />).</summary>
+    public static ByConvention OpenChance { get; } = new(0.25, 0.3, 0.35);
+
+    /// <summary>How likely a strum leaves out a beat's down stroke after the stroke before it struck open, the stroke tied over, by its section's feel facet (<see cref="Strummed" />).</summary>
     public static ByConvention TieChance { get; } = new(0.4, 0.5, 0.6);
 
     /// <summary>
     ///     A strum's strokes in a bar of the meter, which the section plays in every bar: the hand on its step from the bar's
     ///     start, down on the even steps from each beat and up on the odd (<see cref="Articulations" />); every beat's down
-    ///     stroke struck, but one after the stroke before it struck, tied over by a chance, never the bar's first, and every
-    ///     stroke between the beats by a chance, so that down, down-up, up-down-up is the up on 2-and tied over 3, and a
-    ///     compound beat's down-up-down. A draw for every step all the same.
+    ///     stroke struck, but one after the stroke before it struck open, tied over by a chance, never the bar's first, and
+    ///     every stroke between the beats by a chance, so that down, down-up, up-down-up is the up on 2-and tied over 3, and
+    ///     a compound beat's down-up-down; a scratch's every step struck, those left
+    ///     open dead, a beat tied over struck dead after the open stroke before it. A draw for every step all
+    ///     the same.
     /// </summary>
     internal static Figure Strummed(Figure figure, Meter meter, double feel, Tilt energy, IGenerationContext context)
     {
-        var (up, tie) = (energy.Chance(UpChance.At(feel), 1), TieChance.At(feel));
+        var (up, tie) = (energy.Chance((figure.Mutes ? OpenChance : UpChance).At(feel), 1), TieChance.At(feel));
         var beats = meter.Pulses.Select(x => (int)Math.Round(x * 4)).ToHashSet();
-        var onsets = new List<int>();
+        var (open, dead) = (new List<int>(), new List<int>());
         for (var at = 0; at < meter.Sixteenths; at += figure.Hand)
         {
             var draw = context.GenerateDouble();
-            var tied = onsets.Count > 0 && onsets[^1] == at - figure.Hand && draw < tie;
+            var tied = open.Count > 0 && open[^1] == at - figure.Hand && draw < tie;
             if (beats.Contains(at) ? at == 0 || !tied : draw < up)
-                onsets.Add(at);
+                open.Add(at);
+            else if (figure.Mutes)
+                dead.Add(at);
         }
-        return figure with { Onsets = [..onsets], Sixteenths = meter.Sixteenths };
+        return figure with { Onsets = [..open.Concat(dead).Order()], Dead = [..dead], Sixteenths = meter.Sixteenths };
     }
 
     /// <summary>

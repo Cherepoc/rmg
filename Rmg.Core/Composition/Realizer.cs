@@ -220,9 +220,10 @@ internal static class Realizer
         // where the chord changed to is held to, its inner line's steps, which hold its root, part of it
         double HeldUntil(double change) =>
             changes.FirstOrDefault(x => x > change + 1e-9 && !IsStep(x), double.PositiveInfinity);
-        // struck at the change at the accent its own rhythm gives the place (BeatAccent.RestrikeAt)
+        // struck at the change at the accent its own rhythm gives the place (BeatAccent.RestrikeAt), open, a scratch's dead
+        // stroke held into the change rung on the new chord
         TimelineItem<StateMap> At(StateMap note, double change) =>
-            BeatAccent.RestrikeAt(note, placeOf(change).Meter, placeOf(change).Beat).ToTimelineItem(change);
+            BeatAccent.RestrikeAt(note.Except([CompositionStateKinds.PalmMute]), placeOf(change).Meter, placeOf(change).Beat).ToTimelineItem(change);
         while (true)
         {
             var struck = new List<TimelineItem<StateMap>>();

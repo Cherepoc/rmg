@@ -536,26 +536,32 @@ public sealed class FiguresTest
 
     /// <summary>
     ///     A strum's strokes (<see cref="Figures.Strummed" />) on its hand's steps from the bar's start, the bar's first among
-    ///     them, and every beat's down stroke struck but one tied over from an up stroke struck before it, in every meter its
-    ///     hand fits, at every end.
+    ///     them, and every beat's down stroke struck but one tied over from a stroke struck before it, in every meter its
+    ///     hand fits, at every end: the strum's in 8ths and the scratch's in 16ths, whose every step is struck, open or dead.
     /// </summary>
     [Test]
     public async Task AStrum_StrikesOnItsHandsSteps_EveryBeatButOneTiedOver()
     {
-        var strum = Figures.Of(FigurePlayer.Chords, "strum")!;
         var (strokes, tied) = (0, 0);
-        foreach (var meter in new[] { Meter.FourFour, Meter.ThreeFour, Meter.SixEight, Meter.TwelveEight, Meter.NineEight })
+        foreach (var strum in Figures.All.Where(x => x.Hand > 0))
+        foreach (var meter in new[] { Meter.FourFour, Meter.ThreeFour, Meter.SixEight, Meter.TwelveEight, Meter.NineEight }.Where(strum.Fits))
         foreach (var feel in new[] { 0, 0.5, 1 })
         foreach (var seed in Enumerable.Range(0, 64))
         {
-            var onsets = Figures.Strummed(strum, meter, feel, Tilt.Of(2, 0), new GenerationContext((ulong)seed)).Onsets;
-            var because = $"{meter} at {feel}, seed {seed}: {string.Join(" ", onsets)}";
-            await Assert.That(strum.Fits(meter)).IsTrue().Because(because);
-            await Assert.That(onsets.FirstOrDefault(-1)).IsEqualTo(0).Because(because);
+            var drawn = Figures.Strummed(strum, meter, feel, Tilt.Of(2, 0), new GenerationContext((ulong)seed));
+            var (onsets, dead) = (drawn.Onsets, drawn.Dead.IsDefault ? [] : drawn.Dead);
+            var open = onsets.Except(dead).ToArray();
+            var because = $"{strum.Name} in {meter} at {feel}, seed {seed}: {string.Join(" ", onsets)}, dead {string.Join(" ", dead)}";
+            await Assert.That(open.FirstOrDefault(-1)).IsEqualTo(0).Because(because);
             await Assert.That(onsets.All(x => x % strum.Hand == 0 && x < meter.Sixteenths)).IsTrue().Because(because);
-            foreach (var beat in meter.Pulses.Select(x => (int)Math.Round(x * 4)).Where(x => !onsets.Contains(x)))
+            await Assert.That(dead.All(onsets.Contains)).IsTrue().Because(because);
+            if (strum.Mutes)
+                await Assert.That(onsets.Length).IsEqualTo(meter.Sixteenths / strum.Hand).Because(because);
+            else
+                await Assert.That(dead).IsEmpty().Because(because);
+            foreach (var beat in meter.Pulses.Select(x => (int)Math.Round(x * 4)).Where(x => !open.Contains(x)))
             {
-                await Assert.That(onsets.Contains(beat - strum.Hand)).IsTrue().Because($"{because}, the beat at {beat}");
+                await Assert.That(open.Contains(beat - strum.Hand)).IsTrue().Because($"{because}, the beat at {beat}");
                 tied++;
             }
             strokes += onsets.Length;
@@ -563,6 +569,53 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{strokes} strokes, {tied} beats tied over");
         await Assert.That(tied).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A scratch strikes every 16th of its sections on a guitar, about half of them dead, a beat struck dead only where
+    ///     the stroke before it rang open; and a part's chords elsewhere, the scratch's own alone muted.
+    /// </summary>
+    [Test]
+    public async Task AScratch_StrikesEvery16th_HalfDead_ABeatDeadOnlyAfterAnOpenStroke()
+    {
+        var genre = GenrePresets.With("funk", (GenreChoices.Figures[FigurePlayer.Chords], [("scratch", 1)]),
+            (GenreChoices.Instruments[TrackRole.Chords], [("electricGuitarClean", 1)]));
+        var (strokes, dead, sections) = (0, 0, 0);
+        foreach (var seed in Enumerable.Range(0, 64))
+        {
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
+            // a drum solo's section too, the band under it scratching
+            var playing = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(FigurePlayer.Chords) == "scratch")
+                .Select(t => t.Section).ToHashSet();
+            sections += playing.Count;
+            // as the song plays them, an intro's window, a hook intro and an ending as their sources
+            var spans = song.Map.Plays.Where(x => playing.Contains(x.Source.SectionId)).Select(x => x.Span).ToArray();
+            var notes = song.Song.Notes![song.Track(TrackRole.Chords)].ToArray();
+            for (var i = 0; i < notes.Length; i++)
+            {
+                var note = notes[i];
+                // but a solo's notes, the chords part soloing, whose ghosts are its soloist's
+                if (note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1)
+                    continue;
+                var muted = note.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0;
+                if (!spans.Any(s => note.IsWithin(s.Start, s.End)))
+                {
+                    await Assert.That(muted).IsFalse().Because($"seed {seed}, a chord outside the scratch at {note.Position}");
+                    continue;
+                }
+                strokes++;
+                dead += muted ? 1 : 0;
+                var inBar = song.Map.BeatInBar(note.Position);
+                if (muted && song.Map.MeterAt(note.Position).Pulses.Any(x => Math.Abs(x - inBar) < 1e-6))
+                    await Assert.That(i > 0 && Math.Abs(notes[i - 1].Position - note.Position + 0.25) < 1e-6 && notes[i - 1].Value.State.GetStateValue(CompositionStateKinds.PalmMute) == 0)
+                        .IsTrue().Because($"seed {seed}, a beat struck dead at {note.Position}");
+            }
+        }
+
+        Console.WriteLine($"{sections} sections scratched, {dead} of {strokes} strokes dead");
+        await Assert.That(sections).IsGreaterThan(16);
+        // seen 46% dead over 64 songs at offset 0
+        await Assert.That(dead / (double)Math.Max(1, strokes)).IsBetween(0.3, 0.9);
     }
 
     /// <summary>
