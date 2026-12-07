@@ -296,6 +296,14 @@ Blues' strum, Funk's 16th scratch, the Blues' bass walking up and Post-rock's fe
 as built, 6 to none but the scratch, 5 to none and one unsure (seed P). The thirty-first round (7 December 2026),
 answered by 7 December 2026: Jazz metal's 13/8, its scale of both sevenths and a Rock section's drum roles moving by
 its energy, each kept as built, 6 to none.
+The thirty-second round (8 December 2026), ten devices a genre names that no question had asked, found by
+setting every choice in `genres.json` against every patch the questions ever laid: Punk's d-beat (`punk-dbeat`, 0.09,
+faint, the kick and snare alone moving), Trap's 808 gliding (`trap-808-glide`, 0.12), Surf's Phrygian dominant and
+double harmonic scales (`surf-eastern-scales`, 0.90), Celtic's slip jig in 9/8 (`celtic-slip-jig`, 1.82), Trap's two-chord
+loops (`trap-two-chords`, 0.40), Metal's aeolian climb (`metal-aeolian-climb`, 0.72), Soul's fifties and circle
+(`soul-fifties-circle`, 0.69), Country's train beat (`country-train-beat`, 0.19), Thrash's reverse gallop
+(`thrash-reverse-gallop`, 0.59) and Surf's toms keeping time (`surf-tom-time`, 0.28). Left for a later round: Trance's
+hook moved along the scale, Jazz's Charleston comp and its snare comping.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 

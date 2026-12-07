@@ -65,6 +65,76 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
+        new("punk-dbeat", "A Punk section's drums on the d-beat, the kick on one, the and of two and three, the snare on two and four, against its drums' own groove: a hardcore band's charge, or a beat that stumbles?",
+            "Whether Punk's d-beat is worth its weight (figure.ground dBeat 30-40-40, Figures.cs, Black metal's and Thrash's too); heard worse, its weight lowered or taken out.", "punk", [],
+            new() { ["figure.ground"] = new() { ["dBeat"] = 0 } },
+            x => Figured(x, FigurePlayer.Ground, "dBeat") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Ground, "dBeat"), Part: "Kick",
+            WithPatch: new() { ["figure.ground"] = new() { ["dBeat"] = 100 } }),
+        new("trap-808-glide", "A Trap bass gliding into its notes from the note before, as an 808 slides, against the bass striking each note: the 808's slide, or a bass that smears?",
+            "Whether Trap's bass glides (glide.bass 40-60-70, Expression: half the notes it may slid into, on a bass that bends; Hip-hop 5-10-20); heard not told apart, as Chiptune's lead glide measured faint, kept; heard worse, lowered.", "trap", [],
+            new() { ["glide"] = new() { ["bass"] = 0 } },
+            x => Glided(x) is { Length: > 0 } at ? at[0] : null, Places: Glided, Part: "Bass",
+            WithPatch: new() { ["glide"] = new() { ["bass"] = 100 } }),
+        new("surf-eastern-scales", "A Surf song on a Middle Eastern scale, the Phrygian dominant or the double harmonic, the second a semitone over the tonic and the third major, against the same song on its other scales: Misirlou's colour, or a melody that sounds wrong?",
+            "Whether Surf's Phrygian dominant and double harmonic scales are worth their weight (scale phrygianDominant 20-50-60, doubleHarmonicMajor 5-30-40), here the two alone against the others; heard worse, lowered.", "surf", [],
+            new() { ["scale"] = new() { ["phrygianDominant"] = 0, ["doubleHarmonicMajor"] = 0 } },
+            x => x.Map.Sections[0].Start, Part: "Melody",
+            WithPatch: new() { ["scale"] = new() { ["naturalMinor"] = 0, ["major"] = 0, ["harmonicMinor"] = 0, ["mixolydian"] = 0, ["phrygianDominant"] = 100, ["doubleHarmonicMajor"] = 100 } }),
+        new("celtic-slip-jig", "A Celtic song in 9/8, a slip jig's three groups of three 8ths, against the same song in 6/8: a slip jig's lilt, or a bar a beat too long?",
+            "Whether Celtic's 9/8 is worth its weight (meter 9/8 10-10-15, Meter.Options; Medieval's 0-10-30), here 9/8 alone against 6/8 alone; heard worse, lowered or taken out.", "celtic", [],
+            new() { ["meter"] = new() { ["4/4"] = 0, ["3/4"] = 0, ["12/8"] = 0, ["9/8"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["meter"] = new() { ["6/8"] = 0, ["4/4"] = 0, ["3/4"] = 0, ["12/8"] = 0, ["9/8"] = 100 } }),
+        new("trap-two-chords", "A Trap section looping two chords, the tonic and the flat sixth or the flat second, against the section's own chords: Trap's dark loop, or chords that go nowhere?",
+            "Whether Trap's two-chord loops are worth their weight (progression minorTwo 40-30-20, phrygianTwo 30-25-15, Progressions.Templates), here every section on them against none; heard worse, lowered.", "trap", [],
+            new() { ["progression"] = new() { ["minorTwo"] = 0, ["phrygianTwo"] = 0 } },
+            x => Named(x, "minorTwo", "phrygianTwo") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "minorTwo", "phrygianTwo"), Part: "Chords",
+            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["minorTwo"] = 100, ["phrygianTwo"] = 100 } }),
+        new("metal-aeolian-climb", "A Metal section climbing i, flat VI, flat VII, i, against the section's own chords: metal's anthem climb, or a cliché?",
+            "Whether Metal's aeolian climb is worth its weight (progression aeolianClimb 40-30-20; Symphonic metal's and Trance's too), here every section on it against none; heard worse, lowered.", "metal", [],
+            new() { ["progression"] = new() { ["aeolianClimb"] = 0 } },
+            x => Named(x, "aeolianClimb") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "aeolianClimb"), Part: "Chords",
+            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["andalusian"] = 0, ["modalShuttle"] = 0, ["aeolianClimb"] = 100 } }),
+        new("soul-fifties-circle", "A Soul section on the fifties' I, vi, IV, V or a circle of fifths, against the section's own chords: a soul standard's turn, or chords too plain?",
+            "Whether Soul's fifties and circle progressions are worth their weight (progression fifties 30-25-15, circle 20-20-10; Jazz's circle too), here every section on them against none; heard worse, lowered.", "soul", [],
+            new() { ["progression"] = new() { ["fifties"] = 0, ["circle"] = 0 } },
+            x => Named(x, "fifties", "circle") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "fifties", "circle"), Part: "Chords",
+            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["fifties"] = 100, ["circle"] = 100 } }),
+        new("country-train-beat", "A Country section's snare in even 8ths, the train beat, against its drums' own backbeat: a train's chug, or a snare that never rests?",
+            "Whether Country's train beat is worth its weight (figure.backbeat trainBeat 10-20-30, Figures.cs; Surf's the same); heard worse, lowered or taken out.", "country", [],
+            new() { ["figure.backbeat"] = new() { ["trainBeat"] = 0 } },
+            x => Figured(x, FigurePlayer.Backbeat, "trainBeat") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Backbeat, "trainBeat"), Part: "Acoustic Snare",
+            WithPatch: new() { ["figure.backbeat"] = new() { ["trainBeat"] = 100 } }),
+        new("thrash-reverse-gallop", "A Thrash riff in a reverse gallop, two 16ths and an 8th each beat, against the riff's own rhythm: a thrash riff's drive, or a stumble?",
+            "Whether Thrash's reverse gallop is worth its weight (figure.riff reverseGallop 10-15-20, Figures.cs; Metal 5-10-15), the gallop asked before but never the reverse; heard worse, lowered.", "thrash", [],
+            new() { ["figure.riff"] = new() { ["reverseGallop"] = 0 } },
+            x => Figured(x, FigurePlayer.Riff, "reverseGallop") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Riff, "reverseGallop"),
+            WithPatch: new() { ["figure.riff"] = new() { ["reverseGallop"] = 100 } }),
+        new("surf-tom-time", "A Surf song keeping time on its toms, the tom-tom beat, against the hi-hat keeping it: surf's jungle drums, or a kit too busy?",
+            "Whether Surf's toms keeping time are worth their weight (drumRole.time tom 30-50-60 against the hi-hat 100; Nu metal, Doom and Symphonic metal lower), here the toms alone against the hi-hat alone; heard worse, lowered.", "surf", [],
+            new() { ["drumRole.time"] = new() { ["tom"] = 0, ["ride"] = 0 } },
+            x => x.Map.Sections[0].Start,
+            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } })
+    ];
+
+    /// <summary>Where a song's sections a player plays a figure in start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
+    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
+    {
+        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
+        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
+    }
+
+    /// <summary>Where a song's sections playing one of a genre's named progressions start, in beats, in every appearance (<see cref="TracePoints.NamedProgression" />).</summary>
+    private static double[] Named(CorpusSong song, params string[] names)
+    {
+        var sections = song.Trace.Where(x => x.Point == TracePoints.NamedProgression && x.Value is string name && names.Contains(name)).Select(x => x.Section).ToHashSet();
+        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
+    }
+
+    /// <summary>Where the bass slides into a note (<see cref="BendKind.Slide" />), in beats.</summary>
+    private static double[] Glided(CorpusSong song) =>
+    [
+        ..song.Song.Notes![song.Track(TrackRole.Bass)].Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Slide).Select(x => Math.Round(x.Position, 6)).Distinct().Order()
     ];
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
