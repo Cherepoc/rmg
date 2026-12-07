@@ -89,8 +89,16 @@ public sealed class ListeningQuestionsTest
             "Whether Funk's and Disco's chords scratch (figure.chords scratch, Funk 10-20-25, Disco 10-15-20: a strum on a hand of 16ths that never stops, a stroke between the beats open 25-30-35% by the feel facet, the rest palm-muted); heard worse, the weights lowered, the open chance retuned or the scratch taken out.", "funk", [],
             new() { ["figure.chords"] = new() { ["scratch"] = 0 } },
             x => Figured(x, FigurePlayer.Chords, "scratch") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "scratch"), Part: "Chords",
-            WithPatch: new() { ["figure.chords"] = new() { ["scratch"] = 100 } })
+            WithPatch: new() { ["figure.chords"] = new() { ["scratch"] = 100 } }),
+        new("blues-walkup", "A Blues bass walking up or down into a chord by the scale's steps or by semitones on the bar's last beats, against the bass leading into it its own way: a blues bassist's walk-up, or a country move out of place?",
+            "Whether Blues, Folk, Soul, Ska and a little Rock name the walk-up (bassApproach walk, Blues 20-20-15, chromaticWalk 0-10-20; a chromatic walk now fills a whole step too); heard worse, their walks lowered or taken out.", "blues", [],
+            new() { ["bassApproach"] = new() { ["walk"] = 0, ["chromaticWalk"] = 0 } },
+            x => WalkedInto(x) is { Length: > 0 } at ? at[0] : null, Places: WalkedInto, Part: "Bass")
     ];
+
+    /// <summary>Where a song's bass walks up into a chord, its walks' first notes, in beats (<see cref="TracePoints.WalkUp" />).</summary>
+    private static double[] WalkedInto(CorpusSong song) =>
+        [..song.Trace.Where(x => x.Point == TracePoints.WalkUp).Select(x => ((double Line, double[] Positions))x.Value!).Select(x => x.Positions[0]).Order()];
 
     /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
     private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)

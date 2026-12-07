@@ -525,10 +525,6 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-5. **The walk-up's leftovers** (#306): the walk choosing its landing's octave, so that a bass leaping a fifth the other
-   way walks too, kept to its range and measured by the bass's leaps after a walk; a step up (IV to V) walked
-   chromatically alone; and `bassApproach` named by Blues, Soul, Ska, Folk and a little Rock, not Reggae (the one drop
-   walks no change), Pop, Power ballad nor Surf rock.
 6. **The course's readers a genre's to name** (the owner's word, 7 December 2026): the course is Techno's alone, whose
    sections leave their time 5% each way, so that the feel turning with it would play about once in a hundred songs;
    a genre names which of the course's readers it plays, the gate and the feel, Techno both and Post-rock the feel
@@ -1111,11 +1107,16 @@ a solo's tune across a key change.
   as whole cycles of it (4/4), not 3/4, a compound or an odd bar; a walk into the next section (`LineFills`) still takes
   its bar's last beats in straight 8ths; and its flow is not pulled toward one repeated pitch, as a trap flow often is.
 - **Left by the bass's walk-up** (#306, built 30 November 2026 as `ChordApproach.Walk` and `ChromaticWalk`, a
-  `bassApproach` pool, `LineFills.WalkUps`): it walks only where the bass's notes as placed lie a third or a fourth apart,
-  so that a bass leaping a fifth the other way into the IV never walks, a third of the changes asked to walk and landing
-  on the root (2.8% of Country's changes, 3.9% of Bluegrass's), which the walk choosing its landing's octave could
-  raise; a step up (IV to V), which a diatonic walk has nothing to fill, walks never; and the other presets that would
-  walk (Folk, Blues, Soul, Rock, Ska, Reggae, Pop, Power ballad, Surf rock) name no walk yet.
+  `bassApproach` pool, `LineFills.WalkUps`; a chromatic walk over a whole step and the pool named by Folk, Blues, Soul,
+  Ska and a little Rock on 7 December 2026): it walks only where the bass's notes as placed lie a third or a fourth
+  apart, a chromatic walk a whole step too, so that a bass leaping a fifth the other way into the IV never walks; the
+  walk choosing its landing's octave would raise it, but moves the landing note and so the line after it, a placement
+  of its own, measured by the bass's leaps after a walk. A genre's pool replaces the songs' own approaches, whose wild
+  end weighs every approach alike, so that the five presets' wildest basses take the scale step about twice as often
+  as the songs' own, as Country's and Bluegrass's do. Reggae (the one drop walks no change), Pop, Power ballad and
+  Surf rock name no walk. A walk reads its start's pitch as the state places it, which the realizer may sound an octave
+  away, so that the walk leaps into its first note (Bluegrass's seed 10 into 476 at 20793000000, 45 34 35, 1 of 653
+  walks).
   A walk into a section, the melody's lead-in and the riff's turnaround still read their scale at the note before
   rather than where they walk, and may hold a note where a sus chord's missing third is taken out of their way, both of
   which a walk-up does not (`LineFills.Way.Exact`, 30 of 256 songs were it every walk's).

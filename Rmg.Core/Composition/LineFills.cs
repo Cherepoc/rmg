@@ -61,8 +61,12 @@ internal static class LineFills
     /// <summary>What a walk-up keeps out of: the drums' fills and solos, stop time, a cut, a kick-out, a build, a polymeter's cycle and the ending's last chord.</summary>
     internal const Hold KeepsOutOf = Hold.Fill | Hold.Stop | Hold.Stopping | Hold.DrumSolo | Hold.Cut | Hold.KickOut | Hold.Build | Hold.Polymeter | Hold.Final | Hold.Cadenza;
 
-    /// <summary>The widest a walk-up fills, in semitones between its note before and the root it walks into: a fourth; the narrowest a minor third.</summary>
-    private const int WidestWalkUp = 5, NarrowestWalkUp = 3;
+    /// <summary>
+    ///     The widest a walk-up fills, in semitones between its note before and the root it walks into: a fourth; the narrowest
+    ///     a minor third, and a chromatic one's a whole step, filled by the semitone between, which the scale has no note for,
+    ///     as the IV's root walks into the V's or the flat VII's into the I.
+    /// </summary>
+    private const int WidestWalkUp = 5, NarrowestWalkUp = 3, NarrowestChromaticWalkUp = 2;
 
     /// <summary>The shortest a walk's note is, in beats: an 8th.</summary>
     public const double ShortestNote = 0.5;
@@ -232,9 +236,10 @@ internal static class LineFills
     /// <summary>
     ///     Where the bass walks up or down into a chord within a section (<see cref="ChordApproach.Walk" />): at a change its
     ///     approach asks to walk, diatonic or chromatic, where it lands on the new chord's root, from its note before in the chord
-    ///     it leaves a third or a fourth away, so that the walk fills the step between them rather than running, on the bar's
-    ///     last pulses, as many as the scale's notes between them, or the semitones up to three; not into a section, which
-    ///     the bass walks into with the drums, and never in a stretch the song holds that a walk-up keeps out of.
+    ///     it leaves a third or a fourth away, a chromatic one's a whole step too, so that the walk fills the step between them
+    ///     rather than running, on the bar's last pulses, as many as the scale's notes between them, or the semitones up to
+    ///     three; not into a section, which the bass walks into with the drums, and never in a stretch the song holds that a
+    ///     walk-up keeps out of.
     /// </summary>
     /// <param name="held">Whether a stretch, from and to, meets one a walk-up keeps out of (<see cref="KeepsOutOf" />).</param>
     internal static PlayedRun[] WalkUps(TrackEventStateTimelineMap<StateMap> song, int bassTrack, PitchInstrumentTrack definition, SongMap map, bool chromatic, Func<double, double, bool> held)
@@ -273,7 +278,7 @@ internal static class LineFills
                     continue;
                 var start = Pitch(events[before]);
                 var width = Math.Abs(target - start);
-                if (width is < NarrowestWalkUp or > WidestWalkUp)
+                if (width < (chromatic ? NarrowestChromaticWalkUp : NarrowestWalkUp) || width > WidestWalkUp)
                     continue;
                 var chord = Chord(events[before].Value.ToTimelineItem(positions[0]));
                 var between = chromatic

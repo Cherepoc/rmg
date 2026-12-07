@@ -364,5 +364,76 @@
         ]
       }
     ]
+  },
+  {
+    "id": "blues-walkup",
+    "question": "A Blues bass walking up or down into a chord by the scale's steps or by semitones on the bar's last beats, against the bass leading into it its own way: a blues bassist's walk-up, or a country move out of place?",
+    "decides": "Whether Blues, Folk, Soul, Ska and a little Rock name the walk-up (bassApproach walk, Blues 20-20-15, chromaticWalk 0-10-20; a chromatic walk now fills a whole step too); heard worse, their walks lowered or taken out.",
+    "genre": "blues",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "bassApproach": {
+          "walk": 0,
+          "chromaticWalk": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 136.7,
+        "from": 133.3,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 190.3,
+        "from": 188,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 222,
+        "from": 219.3,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "N",
+        "at": 131.2,
+        "from": 128.7,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Solo (Overdriven Guitar)"
+        ]
+      },
+      {
+        "seed": "W",
+        "at": 188.6,
+        "from": 186.4,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      },
+      {
+        "seed": "s",
+        "at": 257.4,
+        "from": 255.3,
+        "listen": [
+          "Bass (Acoustic Bass)"
+        ]
+      }
+    ]
   }
 ]
