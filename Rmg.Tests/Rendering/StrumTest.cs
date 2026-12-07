@@ -4,7 +4,7 @@ using Rmg.Core.Songs;
 namespace Rmg.Tests.Rendering;
 
 /// <summary>
-///     A guitar's strum: its chords' strings struck one after another, down on the beat and up off it, in a stroke's time,
+///     A guitar's strum: its chords' strings struck one after another, down on every beat and up off it, in a stroke's time,
 ///     a full chord's up stroke missing its lowest string; and a piano's roll, upward.
 /// </summary>
 public sealed class StrumTest
@@ -39,9 +39,10 @@ public sealed class StrumTest
                 var strum = note.Value.State.GetStateValue(CompositionStateKinds.Strum);
                 strummed++;
                 down += strum > 0 ? 1 : 0;
-                // down on the bar's first beat, counted from the bar, and down and up in turn on the strumming grid within the bar:
-                // a chord a step after another the other way
-                var beat = song.Map.BeatInBar(note.Position);
+                // down on every beat, a compound one's too, counted from the beat, and down and up in turn on the strumming grid
+                // within the beat: a chord a step after another the other way
+                var inBar = song.Map.BeatInBar(note.Position);
+                var beat = inBar - song.Map.MeterAt(note.Position).Pulses.Last(x => x <= inBar + 1e-9);
                 if (beat < 1e-6)
                     await Assert.That(strum).IsGreaterThan(0).Because($"seed {song.Seed}, {part.Role} at {note.Position}");
                 else if (previous is { } last && Math.Abs(note.Position - last.Position - grid) < 1e-6 && last.Position >= note.Position - beat - 1e-6)

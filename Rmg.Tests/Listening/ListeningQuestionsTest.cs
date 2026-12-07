@@ -65,7 +65,19 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
+        new("pop-strum-drawn", "A Pop section's guitar strumming a bar of its own, down on every beat and up between by chance, a beat now and then tied over from the up before, against the guitar playing its own rhythm: a strummer's hand, or a pattern that sounds mechanical?",
+            "Whether a strum's pattern is drawn per section (figure.chords strum, Figures.Strummed: an up stroke 70-65-60% by the feel facet, leaned by energy, a beat tied over 40-50-60%), played only on a guitar; heard worse, the up and tie chances retuned or the fixed pattern restored.", "pop", [],
+            new() { ["figure.chords"] = new() { ["strum"] = 0 } },
+            x => Figured(x, FigurePlayer.Chords, "strum") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Chords, "strum"), Part: "Chords",
+            WithPatch: new() { ["figure.chords"] = new() { ["strum"] = 100 } })
     ];
+
+    /// <summary>Where a song's sections whose player plays a figure start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
+    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
+    {
+        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
+        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
+    }
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];

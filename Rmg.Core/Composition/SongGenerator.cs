@@ -317,7 +317,8 @@ internal enum SongStream
     FigureSounds = 160,
     DoublingDelay = 161,
     WalkUps = 162,
-    SoloBackgrounds = 163
+    SoloBackgrounds = 163,
+    Strums = 164
 }
 
 /// <summary>A third of a genre's tempo range (<see cref="SongGenerator.TempoBands" />).</summary>

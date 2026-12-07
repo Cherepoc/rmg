@@ -525,18 +525,6 @@ Each item with its plan, and what it waits for.
 
 Planned and reviewed on 7 December 2026, the listening queue empty, in this order:
 
-2. **A strum drawn per section** (the owner's ask), in place of the one fixed `strum` (`[0, 4, 6, 10, 12, 14]`): the hand
-   on a grid of 8ths, or 16ths by a section's energy where its genre names them; each beat's down stroke struck, its
-   up stroke by a chance leaned by energy, and a down stroke left out where the up before it struck, the tie, never
-   the bar's first nor across its line, so that down, down-up, up-down-up is the up on 2-and tied over 3; both chances
-   by the feel facet, their plain ends near the kept pattern (`pop-strum` 5 to none). One bar's pattern a section, from
-   a stream of its own, its appearances keeping it; a figure whose onsets its section draws, not a player or a stage of
-   its own. The grid the meter's own, so that 3/4 and 6/8 strum (down-up-down down-up-down) as 4/4 does. Played only on
-   a part whose instrument strums (`InstrumentTrait.Strums`), as a piano or an organ comping in a strum's pattern is
-   busy, not strummed; whether the instruments are known where the figures are drawn is to be read first. Measured
-   on and off over the same songs: the share of chord bars strummed by genre, the strokes a bar, the ups' share, the
-   ties'; rules: every stroke on its hand's grid, the bar's first struck, no tie across a bar line. Not folded into it:
-   the skank, the double skank, the chick and four to the bar, idioms kept exact by listening.
 3. **The strum in more genres**: Folk, Pop, Power ballad, Lyrical guitar and Country as now, and Celtic (its jigs in
    6/8), Rock (its acoustic and clean guitars) and Blues (a guitar strumming its shuffle); then, a step of its own,
    Disco's and Funk's 16th scratch, its dead strokes on the funk mute. Not Bluegrass (its boom-chick), Punk (every
@@ -1090,6 +1078,12 @@ a solo's tune across a key change.
   songs without it. The gate as built is heard on the bass and a broken chord part, a riff
   of 16ths little, as no note is cut below a 32nd; the course is Techno's alone, and the texture's build and thin are
   left as they are.
+- **Left by the drawn strum** (built 7 December 2026, `Figures.Strummed`, `Figure.Hand`): a section repeats its one
+  bar exactly, as the strum is no longer loose, its variation the section's draw rather than the bar's; a part's
+  instrument is read at its appearance's start, so that a section whose instrument changes within it strums or not
+  whole; and Country's sections strum in 2.6% (5 of 64 songs), down from 7.7% once its pianos no longer play the
+  pattern, which its weight could raise. The strum down on every beat counted from the beat (`Articulations`), a
+  compound beat's three 8ths down-up-down, reaches every guitar's chords in 6/8, 9/8 and 12/8, not the strum's alone.
 - **Four figures more, left** (built 30 November 2026, `fourToTheBar`, `doubleSkank`, `dembow`, `strum`): planned
   under *Strumming, the figures left, the walk-up and the course*; Ska's skank struck twice on every offbeat 8th dropped
   (7 December 2026), too quick at Ska's tempos and no idiom found for it.
@@ -1370,6 +1364,16 @@ Run at 20793000000 on 7 December 2026 (2 failing of 2107, each failing the same 
 commits, not yet traced): Djent's seed 78's bass under a driven riff missing a phrase at 349 (`DrivenRiffBassTest`);
 and seed 33's inner line at 130 not falling from its chord's root a semitone a quarter, root 3, falls 2
 (`InnerLineTest`).
+
+Run at 20794000000 on 7 December 2026, after the drawn strum (18 failing of 2107; three out of memory and one the
+questions unwritten, passing alone; the others failing the same at 392935a9, before the strum, not yet traced): three
+calibrations whose samples ran short, the chords' figures' broken chords elsewhere none over 32 songs
+(`FiguresTest`, every chords' figure), two tunings where more were asked (`RegistersTest`) and three half-diminished
+passing chords below, where more than five were (`PassingChordTest`); and five rules, seed 27's rootless chord at
+266.5 with no bass under it (`RootlessVoicingTest`) and its cadential six-four at 44 and 60 over a bass moving 37 to
+44 (`CadentialSixFourTest`), seed 29's solo scale run at 758.75 leaping (`SoloTest`), seed 19's counter-melody
+doubling the melody at 148 off its notes (`RiffTest`), and seed 39's double kick missing its 16th at 708
+(`FillFeetTest`).
 
 ### Put off, with their reasons
 

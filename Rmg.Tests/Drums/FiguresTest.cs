@@ -93,7 +93,7 @@ public sealed class FiguresTest
         var loose = Figures.All.Where(x => x.Loose).Select(x => $"{x.Player} {x.Name}").Order().ToArray();
         await Assert.That(loose).IsEquivalentTo(
             ["Backbeat breakbeat", "Backbeat dBeat", "Backbeat dembow", "Backbeat surf", "Bass bossaBass", "Bass halves", "Bass tresillo", "Bass tumbao", "Chords backbeat", "Chords charleston", "Chords doubleSkank", "Chords sixEight",
-                "Chords strum", "Comp jazzComp", "Ground breakbeat", "Ground dBeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
+                "Comp jazzComp", "Ground breakbeat", "Ground dBeat", "Ground oneAndThree", "Ground surdo", "Ground twoStep"],
             CollectionOrdering.Matching);
     }
 
@@ -139,11 +139,11 @@ public sealed class FiguresTest
     }
 
     /// <summary>
-    ///     Every figure of fixed onsets a bar long, by its player and its name, but the claves: a figure of two bars, the
+    ///     Every figure of fixed onsets a bar long, by its player and its name, but the claves and a strum, whose section draws its onsets: a figure of two bars, the
     ///     claves' and the bossa nova's, has its sides, which a test of their own checks (<see cref="AClave_StrikesOnlyOnItsThreeAndTwo" />).
     /// </summary>
     public static IEnumerable<(FigurePlayer Player, string Name)> Fixed() =>
-        Figures.All.Where(x => x.Follows is null && x.Player != FigurePlayer.Claves && x.Sixteenths <= 16).Select(x => (x.Player, x.Name));
+        Figures.All.Where(x => x.Follows is null && x.Player != FigurePlayer.Claves && x.Sixteenths <= 16 && x.Hand == 0).Select(x => (x.Player, x.Name));
 
     /// <summary>A figure's meter as a genre names it, four's where it has none.</summary>
     private static string MeterName(Meter? meter) => meter == Meter.ThreeFour ? "3/4" : meter == Meter.SixEight ? "6/8" : "4/4";
@@ -485,7 +485,7 @@ public sealed class FiguresTest
     }
 
     /// <summary>
-    ///     Four to the bar, the double skank, the strum and the dembow at the plain end, played exactly, each only in a bar
+    ///     Four to the bar, the double skank and the dembow at the plain end, played exactly, each only in a bar
     ///     of four (four to the bar on every beat of any meter, its every pulse), its player's notes as the state places
     ///     them on the figure's 16ths alone; the dembow's kick on every beat and its snare on the 1-a, the 2-and, the 3-a and
     ///     the 4-and, never in a bar of another meter, which its snare does not fit; but in a pushing section, whose
@@ -494,7 +494,6 @@ public sealed class FiguresTest
     [Test]
     [Arguments("jazz", FigurePlayer.Chords, "fourToTheBar", new[] { 0, 4, 8, 12 })]
     [Arguments("reggae", FigurePlayer.Chords, "doubleSkank", new[] { 4, 6, 12, 14 })]
-    [Arguments("pop", FigurePlayer.Chords, "strum", new[] { 0, 4, 6, 10, 12, 14 })]
     [Arguments("latin", FigurePlayer.Ground, "dembow", new[] { 0, 4, 8, 12 })]
     [Arguments("latin", FigurePlayer.Backbeat, "dembow", new[] { 3, 6, 11, 14 })]
     public async Task AFigureOfFour_AtThePlainEnd_StrikesOnlyItsSixteenths_OnlyInABarItFits(string preset, FigurePlayer player, string name, int[] sixteenths)
@@ -533,6 +532,74 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{player} {name}: {hits} hits in {sections} sections at the plain end; {others} sections of the wildest songs in other meters");
         await Assert.That(hits).IsGreaterThan(100);
+    }
+
+    /// <summary>
+    ///     A strum's strokes (<see cref="Figures.Strummed" />) on its hand's steps from the bar's start, the bar's first among
+    ///     them, and every beat's down stroke struck but one tied over from an up stroke struck before it, in every meter its
+    ///     hand fits, at every end.
+    /// </summary>
+    [Test]
+    public async Task AStrum_StrikesOnItsHandsSteps_EveryBeatButOneTiedOver()
+    {
+        var strum = Figures.Of(FigurePlayer.Chords, "strum")!;
+        var (strokes, tied) = (0, 0);
+        foreach (var meter in new[] { Meter.FourFour, Meter.ThreeFour, Meter.SixEight, Meter.TwelveEight, Meter.NineEight })
+        foreach (var feel in new[] { 0, 0.5, 1 })
+        foreach (var seed in Enumerable.Range(0, 64))
+        {
+            var onsets = Figures.Strummed(strum, meter, feel, Tilt.Of(2, 0), new GenerationContext((ulong)seed)).Onsets;
+            var because = $"{meter} at {feel}, seed {seed}: {string.Join(" ", onsets)}";
+            await Assert.That(strum.Fits(meter)).IsTrue().Because(because);
+            await Assert.That(onsets.FirstOrDefault(-1)).IsEqualTo(0).Because(because);
+            await Assert.That(onsets.All(x => x % strum.Hand == 0 && x < meter.Sixteenths)).IsTrue().Because(because);
+            foreach (var beat in meter.Pulses.Select(x => (int)Math.Round(x * 4)).Where(x => !onsets.Contains(x)))
+            {
+                await Assert.That(onsets.Contains(beat - strum.Hand)).IsTrue().Because($"{because}, the beat at {beat}");
+                tied++;
+            }
+            strokes += onsets.Length;
+        }
+
+        Console.WriteLine($"{strokes} strokes, {tied} beats tied over");
+        await Assert.That(tied).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A strum is played only where the chords' instrument strums: on a guitar, its chords' notes there struck on its
+    ///     hand's steps where the state places them, but in a pushing section, whose chords anticipate a bar's change; on a
+    ///     piano, which comps in a strum's pattern busily rather than strums it, never, its own rhythm kept; and in Folk's
+    ///     bars of three and six as in its bars of four.
+    /// </summary>
+    [Test]
+    public async Task AStrum_IsPlayedOnlyOnAnInstrumentThatStrums_OnItsHandsSteps()
+    {
+        Genre On(string instrument) => GenrePresets.With("folk", (GenreChoices.Figures[FigurePlayer.Chords], [("strum", 1)]),
+            (GenreChoices.Instruments[TrackRole.Chords], [(instrument, 1)]));
+        var (guitar, piano) = (On("acousticGuitarSteel"), On("acousticGrandPiano"));
+        var hand = Figures.Of(FigurePlayer.Chords, "strum")!.Hand * 0.25;
+        var (sections, hits, otherMeters) = (0, 0, 0);
+        foreach (var seed in Enumerable.Range(0, 64))
+        {
+            var onPiano = TestCorpus.Get(seed, new SongOverrides(Genre: piano));
+            await Assert.That(Playing(onPiano, FigurePlayer.Chords, "strum")).IsEmpty().Because($"seed {seed} on the piano");
+            var song = TestCorpus.Get(seed, new SongOverrides(Genre: guitar));
+            var playing = Playing(song, FigurePlayer.Chords, "strum");
+            sections += playing.Count;
+            otherMeters += song.Map.Sections.Where(x => playing.Contains(x.SectionId)).DistinctBy(x => x.SectionId).Count(x => song.Map.MeterAt(x.Start).Sixteenths != 16);
+            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            foreach (var (span, bar, position) in Hits(song, new HashSet<int> { song.Song.Track(TrackRole.Chords) }, playing.Except(pushing), state: true))
+            {
+                if (song.Solos.TryGetValue(song.IndexOf(span), out var solo) && solo.Soloists.Contains(TrackRole.Chords))
+                    continue;
+                hits++;
+                await Assert.That(Math.Abs(Math.IEEERemainder(position - bar, hand))).IsLessThan(1e-6).Because($"seed {seed}, a strum at {position}");
+            }
+        }
+
+        Console.WriteLine($"{sections} sections strummed on the guitar, {otherMeters} in a bar other than four, {hits} strokes");
+        await Assert.That(sections).IsGreaterThan(64);
+        await Assert.That(otherMeters).IsGreaterThan(0);
     }
 
     /// <summary>

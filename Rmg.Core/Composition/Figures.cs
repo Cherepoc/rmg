@@ -62,8 +62,13 @@ public enum FigurePlayer
 ///     Whether a part that breaks its chords plays them broken in it, as an arpeggio's run does, rather than striking the
 ///     whole chord at its every onset, as a comping figure, a pump, a skank or a strum, does (<see cref="Figures.StruckWhole" />).
 /// </param>
+/// <param name="Hand">
+///     The 16ths between a strummer's strokes where its section draws its onsets, as a strum is, its hand going down and up
+///     on them whether it strikes or not, and played only on an instrument that strums (<see cref="Figures.Strummed" />);
+///     0 for a figure of given onsets.
+/// </param>
 public sealed record Figure(string Name, string Label, FigurePlayer Player, ImmutableArray<int> Onsets, int Sixteenths, FigurePlayer? Follows, double EnergyLean, bool AnswersKick, Meter? In = null, bool Exact = false, bool Heavy = false, bool Walks = false, bool Strong = false, double SoloLean = 0, string? Over = null,
-    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false)
+    ImmutableArray<PercussionInstrumentDefinition> Drums = default, ImmutableArray<int> Sounds = default, bool Broken = false, int Hand = 0)
 {
     /// <summary>
     ///     The clave whose side it plays, by the claves' figure's name: a clave's its own, one played over a clave's that
@@ -83,14 +88,16 @@ public sealed record Figure(string Name, string Label, FigurePlayer Player, Immu
     private bool Pulse => Onsets.Length > 0 && Sixteenths % 4 == 0 && Onsets.All(x => Onsets.Contains((x + 4) % Sixteenths));
 
     /// <summary>
-    ///     Whether it plays in a bar of the meter: one that follows in any; one at a steady step in any whose bar it divides
-    ///     evenly (<see cref="StepsIn" />); one of its own shape in a meter whose bars' groups its own bars' are, a waltz's
-    ///     in three, a figure of four's in four.
+    ///     Whether it plays in a bar of the meter: one that follows in any; one its section draws in any its hand's step
+    ///     divides; one at a steady step in any whose bar it divides evenly (<see cref="StepsIn" />); one of its own shape in
+    ///     a meter whose bars' groups its own bars' are, a waltz's in three, a figure of four's in four.
     /// </summary>
     public bool Fits(Meter meter)
     {
         if (Follows is not null)
             return true;
+        if (Hand > 0)
+            return meter.Sixteenths % Hand == 0;
         if (Step > 0)
             return Divides(meter);
         var bar = In ?? Meter.FourFour;
@@ -254,7 +261,7 @@ internal static class Figures
         // likelier the louder the section, the busier skank of a later verse or a chorus
         new("doubleSkank", "The double skank, on 2, the 2-and, 4 and the 4-and", FigurePlayer.Chords, [4, 6, 12, 14], 16, null, 1, false),
         // a strummed guitar's down, down-up, up-down-up, its 3 tied over
-        new("strum", "The strum, on 1, 2, the 2-and, the 3-and, 4 and the 4-and", FigurePlayer.Chords, [0, 4, 6, 10, 12, 14], 16, null, 0, false),
+        new("strum", "The strum, its section's own, down on every beat, the hand down and up between in 8ths", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 2),
         // the comp in clave, a Latin pianist's or guitarist's on the son clave and the bossa nova guitar's batida on its clave
         new("withClave", "With the clave, wherever it strikes", FigurePlayer.Chords, [], 0, FigurePlayer.Claves, 0, false),
         // the boom-chicka's chick, the chords on 2 and 4 over the bass's boom on 1 and 3
@@ -343,6 +350,9 @@ internal static class Figures
                 var figure = shared is not null && shared.Fits(meter) ? Of(player, shared.Name) : Of(player, name);
                 if (player == FigurePlayer.Ground && section.Breakdown)
                     figure = Of(player, "withRiff");
+                // a strum's strokes the section's own, from a sequence of their own
+                if (figure is { Hand: > 0 })
+                    figure = Strummed(figure, meter, section.Facets[Facet.Feel], energy, song.Stream(SongStream.Strums, id));
                 return section.Form.Kind == SectionFormKind.Calm ? null : figure;
             }
 
@@ -457,6 +467,8 @@ internal static class Figures
 
         // the parts the form stops, a stop ending's silence, which no figure strikes into
         var holds = draft.Holds(song);
+        // the instruments as planned, which a strum is played on
+        var planned = draft;
         // the bars, by their tracks, where a figure strikes the chords whole
         var whole = new List<(int Track, double Start, double End)>();
         // the players in turn by what they follow: the kick with the riff as its figure plays it, the bass around the kick
@@ -485,6 +497,9 @@ internal static class Figures
                             continue;
                         // one that follows where the song plays what it follows, the riff's where it has a riff or a bass
                         if (figure.Follows is { } followed && Followed(followed, play).Length == 0)
+                            continue;
+                        // a strum only where the part's instrument strums, a piano or an organ keeping its own rhythm
+                        if (figure.Hand > 0 && !InstrumentTraits.Has(planned.ProgramAt(track, play.Index, span.Start).Program, InstrumentTrait.Strums))
                             continue;
                         // every bar, a short last one's figure cut at the section's end
                         for (var index = 0; index < span.BarCount; index++)
@@ -573,6 +588,34 @@ internal static class Figures
         }
 
         return draft with { Timeline = TrackEventStateTimelineMap.Create(duration, timelines, draft.Timeline.CommonStateTimelineMap) };
+    }
+
+    /// <summary>How likely a strum strikes a stroke between its beats, by its section's feel facet, a louder section the likelier (<see cref="Strummed" />).</summary>
+    public static ByConvention UpChance { get; } = new(0.7, 0.65, 0.6);
+
+    /// <summary>How likely a strum leaves out a beat's down stroke after the stroke before it struck, the stroke tied over, by its section's feel facet (<see cref="Strummed" />).</summary>
+    public static ByConvention TieChance { get; } = new(0.4, 0.5, 0.6);
+
+    /// <summary>
+    ///     A strum's strokes in a bar of the meter, which the section plays in every bar: the hand on its step from the bar's
+    ///     start, down on the even steps from each beat and up on the odd (<see cref="Articulations" />); every beat's down
+    ///     stroke struck, but one after the stroke before it struck, tied over by a chance, never the bar's first, and every
+    ///     stroke between the beats by a chance, so that down, down-up, up-down-up is the up on 2-and tied over 3, and a
+    ///     compound beat's down-up-down. A draw for every step all the same.
+    /// </summary>
+    internal static Figure Strummed(Figure figure, Meter meter, double feel, Tilt energy, IGenerationContext context)
+    {
+        var (up, tie) = (energy.Chance(UpChance.At(feel), 1), TieChance.At(feel));
+        var beats = meter.Pulses.Select(x => (int)Math.Round(x * 4)).ToHashSet();
+        var onsets = new List<int>();
+        for (var at = 0; at < meter.Sixteenths; at += figure.Hand)
+        {
+            var draw = context.GenerateDouble();
+            var tied = onsets.Count > 0 && onsets[^1] == at - figure.Hand && draw < tie;
+            if (beats.Contains(at) ? at == 0 || !tied : draw < up)
+                onsets.Add(at);
+        }
+        return figure with { Onsets = [..onsets], Sixteenths = meter.Sixteenths };
     }
 
     /// <summary>
