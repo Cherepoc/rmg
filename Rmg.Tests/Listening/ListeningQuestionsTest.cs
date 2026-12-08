@@ -114,8 +114,40 @@ public sealed class ListeningQuestionsTest
             "Whether Surf's toms keeping time are worth their weight (drumRole.time tom 30-50-60 against the hi-hat 100; Nu metal, Doom and Symphonic metal lower), here the toms alone against the hi-hat alone; heard worse, lowered.", "surf", [],
             new() { ["drumRole.time"] = new() { ["tom"] = 0, ["ride"] = 0 } },
             x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } })
+            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } }),
+        // the owner heard Hip-hop's and Trap's pitched parts "too musical" (8 December 2026), though they loop as a beat
+        // does (LoopnessReportTest: 93% of their chords' bars played again exactly, 1.4 chords in 8 bars): which of a
+        // band's ways they keep, its tune, its full chords or its horns, makes them so; their pad, held
+        // quietly under the band, measured faint (0.05 to 0.07) and not asked
+        new("hiphop-no-tune", "Hip-hop's verses with no melody at all, the beat alone for a rapper, against its verses as they are, a tune in some: a rap beat, or a beat with nothing on top?",
+            "Whether a Hip-hop verse should never carry a tune (voice.verses 60-70-70; resting them kept as hiphop-verses in round 2, here every verse against some); heard better, raised to 100.", "hipHop", [],
+            null, x => Verses(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Verses(x).Contains(span), Part: "Melody",
+            WithPatch: new() { ["voice"] = new() { ["verses"] = 100 } }),
+        new("hiphop-bare-chords", "Hip-hop's chords as bare triads and fifths, no sevenths or ninths, against its own jazz chords: a sample's dark loop, or chords too plain?",
+            "Whether Hip-hop's sevenths and ninths make it lounge rather than rap (chordShape seventh 100-100-60, ninth 60-65-60, add9 30-30-20, shell 20-25-25; 3.1 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, the jazz shapes lowered.", "hipHop", [],
+            null, x => x.Map.Sections[0].Start, Part: "Chords",
+            WithPatch: new() { ["chordShape"] = new() { ["seventh"] = 0, ["ninth"] = 0, ["add9"] = 0, ["shell"] = 0, ["minorMajorSeventh"] = 0, ["triad"] = 100, ["powerChord"] = 40 } }),
+        new("hiphop-plain-leads", "A Hip-hop melody with no saxophone or trumpet, no vibrato, swell or chorus, and no solo, against its own: a beat's plain loop, or a tune with its colour taken away?",
+            "Whether Hip-hop's horns and their expression make it jazz rather than rap (instrument.melody tenorSax 20-25-30, altoSax 10-15-20, mutedTrumpet 20-25-30; effects vibrato 0-20-40, swell 0-30-50, chorus 0-30-50; solos 0-1-4); heard better, lowered.", "hipHop", [],
+            null, x => x.Map.Sections[0].Start, Part: "Melody",
+            WithPatch: new()
+            {
+                ["instrument.melody"] = new() { ["tenorSax"] = 0, ["altoSax"] = 0, ["mutedTrumpet"] = 0 },
+                ["effects"] = new() { ["vibrato"] = 0, ["swell"] = 0, ["chorus"] = 0 },
+                ["solos"] = new() { ["sections"] = 0 }
+            }),
+        new("trap-bare-chords", "Trap's chords as bare triads and fifths, no sevenths, against its own: a dark loop, or chords too plain?",
+            "Whether Trap's sevenths and suspensions make it too lush (chordShape seventh 50, sus2 20, minorMajorSeventh 0-10-20; 3.3 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, lowered.", "trap", [],
+            null, x => x.Map.Sections[0].Start, Part: "Chords",
+            WithPatch: new() { ["chordShape"] = new() { ["seventh"] = 0, ["sus2"] = 0, ["minorMajorSeventh"] = 0, ["triad"] = 100, ["powerChord"] = 40 } })
     ];
+
+    /// <summary>A song's verses where it plays them, in every appearance, by its form's roles (<see cref="TracePoints.SongForm" />).</summary>
+    private static SectionSpan[] Verses(CorpusSong song)
+    {
+        var roles = song.Trace.Where(x => x.Point == TracePoints.SongForm).Select(x => (SongStructure)x.Value!).Single().Roles;
+        return [..song.Map.Sections.Where(x => roles.GetValueOrDefault(x.SectionId) == SectionRole.Verse)];
+    }
 
     /// <summary>Where a song's sections a player plays a figure in start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
     private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
