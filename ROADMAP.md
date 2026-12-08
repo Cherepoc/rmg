@@ -296,20 +296,20 @@ Blues' strum, Funk's 16th scratch, the Blues' bass walking up and Post-rock's fe
 as built, 6 to none but the scratch, 5 to none and one unsure (seed P). The thirty-first round (7 December 2026),
 answered by 7 December 2026: Jazz metal's 13/8, its scale of both sevenths and a Rock section's drum roles moving by
 its energy, each kept as built, 6 to none.
-The thirty-second round (8 December 2026), ten devices a genre names that no question had asked, found by
-setting every choice in `genres.json` against every patch the questions ever laid: Punk's d-beat (`punk-dbeat`, 0.09,
-faint, the kick and snare alone moving), Trap's 808 gliding (`trap-808-glide`, 0.12), Surf's Phrygian dominant and
-double harmonic scales (`surf-eastern-scales`, 0.90), Celtic's slip jig in 9/8 (`celtic-slip-jig`, 1.82), Trap's two-chord
-loops (`trap-two-chords`, 0.40), Metal's aeolian climb (`metal-aeolian-climb`, 0.72), Soul's fifties and circle
-(`soul-fifties-circle`, 0.69), Country's train beat (`country-train-beat`, 0.19), Thrash's reverse gallop
-(`thrash-reverse-gallop`, 0.59) and Surf's toms keeping time (`surf-tom-time`, 0.28). Left for a later round: Trance's
-hook moved along the scale, Jazz's Charleston comp and its snare comping.
-The thirty-third round, queued behind it (8 December 2026), which of a band's ways makes Hip-hop and Trap "too
-musical" (*Rap as a beat*): Hip-hop's every verse without a tune (`hiphop-no-tune`, 0.35), its chords bare triads and
-fifths (`hiphop-bare-chords`, 0.66), its melody without horns, their expression and solos (`hiphop-plain-leads`, 0.40),
-and Trap's chords bare (`trap-bare-chords`, 0.57). Not asked: either genre's pad, held quietly under the band and
-measured faint (0.05 to 0.07), nor Hip-hop's other extra parts, whose leaving out redrew the parts' instruments, a
-song's difference then its chords' sound or its bass's rather than a layer gone.
+The thirty-second round (8 December 2026), which of a band's ways makes Hip-hop and Trap "too musical" (*Rap as a
+beat*), put at the queue's head on the owner's word: Hip-hop's every verse without a tune (`hiphop-no-tune`, 0.35), its
+chords bare triads and fifths (`hiphop-bare-chords`, 0.66), its melody without horns, their expression and solos
+(`hiphop-plain-leads`, 0.40), and Trap's chords bare (`trap-bare-chords`, 0.57); not asked, either genre's pad, held
+quietly under the band and measured faint (0.05 to 0.07), nor Hip-hop's other extra parts, whose leaving out redrew
+the parts' instruments, a song's difference then its chords' sound or its bass's rather than a layer gone. With them,
+six of ten devices a genre names that no question had asked, found by setting every choice in `genres.json` against
+every patch the questions ever laid: Punk's d-beat (`punk-dbeat`, 0.09, faint, the kick and snare alone moving),
+Trap's 808 gliding (`trap-808-glide`, 0.12), Surf's Phrygian dominant and double harmonic scales
+(`surf-eastern-scales`, 0.90), Celtic's slip jig in 9/8 (`celtic-slip-jig`, 1.82), Trap's two-chord loops
+(`trap-two-chords`, 0.40) and Metal's aeolian climb (`metal-aeolian-climb`, 0.72); the other four wait for the
+thirty-third: Soul's fifties and circle (`soul-fifties-circle`, 0.69), Country's train beat (`country-train-beat`,
+0.19), Thrash's reverse gallop (`thrash-reverse-gallop`, 0.59) and Surf's toms keeping time (`surf-tom-time`, 0.28).
+Left for a later round: Trance's hook moved along the scale, Jazz's Charleston comp and its snare comping.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -679,7 +679,7 @@ Hip-hop and Trap already loop so: their chords' bars played again exactly 93% an
 rhythm and sound of its own where a sample is one. IDM, by contrast, plays a song: 3.2 chords in 8 bars, its melody's
 bars repeated 45%, its range 13 semitones.
 
-1. **Ask which** (the thirty-third round, queued): every verse without a tune, bare chords, plain leads, each Hip-hop's,
+1. **Ask which** (the thirty-second round): every verse without a tune, bare chords, plain leads, each Hip-hop's,
    and Trap's bare chords.
 2. **The presets retuned by the answers**, data only, each change asked against the preset as it was. IDM's beside them,
    taken from the same research: its sections on the first's chords (`loop`), its harmonic rhythm longer, the one- and

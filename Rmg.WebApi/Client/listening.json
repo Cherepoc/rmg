@@ -1,5 +1,312 @@
 [
   {
+    "id": "hiphop-no-tune",
+    "question": "Hip-hop's verses with no melody at all, the beat alone for a rapper, against its verses as they are, a tune in some: a rap beat, or a beat with nothing on top?",
+    "decides": "Whether a Hip-hop verse should never carry a tune (voice.verses 60-70-70; resting them kept as hiphop-verses in round 2, here every verse against some); heard better, raised to 100.",
+    "genre": "hipHop",
+    "with": {
+      "genre": {
+        "voice": {
+          "verses": 100
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "2",
+        "at": 84.4,
+        "from": 81.8,
+        "listen": [
+          "Melody (Tenor Sax)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 21.8,
+        "from": 19.1,
+        "listen": [
+          "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Vibraphone)"
+        ]
+      },
+      {
+        "seed": "9",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Melody (Vibraphone)"
+        ]
+      },
+      {
+        "seed": "P",
+        "at": 2.7,
+        "from": 0,
+        "listen": [
+          "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "T",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Melody (Electric Piano 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hiphop-bare-chords",
+    "question": "Hip-hop's chords as bare triads and fifths, no sevenths or ninths, against its own jazz chords: a sample's dark loop, or chords too plain?",
+    "decides": "Whether Hip-hop's sevenths and ninths make it lounge rather than rap (chordShape seventh 100-100-60, ninth 60-65-60, add9 30-30-20, shell 20-25-25; 3.1 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, the jazz shapes lowered.",
+    "genre": "hipHop",
+    "with": {
+      "genre": {
+        "chordShape": {
+          "seventh": 0,
+          "ninth": 0,
+          "add9": 0,
+          "shell": 0,
+          "minorMajorSeventh": 0,
+          "triad": 100,
+          "powerChord": 40
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 69.3,
+        "from": 66.7,
+        "listen": [
+          "Bass (Synth Bass 2)",
+          "Chords (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "3",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Drawbar Organ)"
+        ]
+      },
+      {
+        "seed": "5",
+        "at": 11.2,
+        "from": 8.4,
+        "listen": [
+          "Chords (Pad 2 (warm))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 218.2,
+        "from": 215.5,
+        "listen": [
+          "Chords (Electric Piano 2)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Electric Guitar (jazz))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 26.4,
+        "from": 23.7,
+        "listen": [
+          "Chords (String Ensemble 1)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hiphop-plain-leads",
+    "question": "A Hip-hop melody with no saxophone or trumpet, no vibrato, swell or chorus, and no solo, against its own: a beat's plain loop, or a tune with its colour taken away?",
+    "decides": "Whether Hip-hop's horns and their expression make it jazz rather than rap (instrument.melody tenorSax 20-25-30, altoSax 10-15-20, mutedTrumpet 20-25-30; effects vibrato 0-20-40, swell 0-30-50, chorus 0-30-50; solos 0-1-4); heard better, lowered.",
+    "genre": "hipHop",
+    "with": {
+      "genre": {
+        "instrument.melody": {
+          "tenorSax": 0,
+          "altoSax": 0,
+          "mutedTrumpet": 0
+        },
+        "effects": {
+          "vibrato": 0,
+          "swell": 0,
+          "chorus": 0
+        },
+        "solos": {
+          "sections": 0
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "1",
+        "at": 30,
+        "from": 27.5,
+        "listen": [
+          "Pad (Pad 2 (warm))",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 116,
+        "from": 113.4,
+        "listen": [
+          "Chords (Acoustic Grand Piano)",
+          "Melody (Flute)"
+        ]
+      },
+      {
+        "seed": "8",
+        "at": 90.9,
+        "from": 88.4,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Pad (String Ensemble 1)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 41.7,
+        "from": 39.1,
+        "listen": [
+          "Melody (Electric Piano 1)"
+        ]
+      },
+      {
+        "seed": "G",
+        "at": 208.7,
+        "from": 206.1,
+        "listen": [
+          "Pad (Pad 2 (warm))",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 41.3,
+        "from": 38.7,
+        "listen": [
+          "Melody (Vibraphone)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trap-bare-chords",
+    "question": "Trap's chords as bare triads and fifths, no sevenths, against its own: a dark loop, or chords too plain?",
+    "decides": "Whether Trap's sevenths and suspensions make it too lush (chordShape seventh 50, sus2 20, minorMajorSeventh 0-10-20; 3.3 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, lowered.",
+    "genre": "trap",
+    "with": {
+      "genre": {
+        "chordShape": {
+          "seventh": 0,
+          "sus2": 0,
+          "minorMajorSeventh": 0,
+          "triad": 100,
+          "powerChord": 40
+        }
+      },
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {},
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Melody (Acoustic Grand Piano)"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 13.7,
+        "from": 12,
+        "listen": [
+          "Melody (Acoustic Grand Piano)",
+          "Chords (Choir Aahs)"
+        ]
+      },
+      {
+        "seed": "A",
+        "at": 27,
+        "from": 25.4,
+        "listen": [
+          "Chords (String Ensemble 1)",
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "B",
+        "at": 6.7,
+        "from": 5,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 0,
+        "from": 0,
+        "listen": [
+          "Chords (Pad 2 (warm))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 110,
+        "from": 108.3,
+        "listen": [
+          "Chords (Pad 2 (warm))",
+          "Melody (Flute)"
+        ]
+      }
+    ]
+  },
+  {
     "id": "punk-dbeat",
     "question": "A Punk section's drums on the d-beat, the kick on one, the and of two and three, the snare on two and four, against its drums' own groove: a hardcore band's charge, or a beat that stumbles?",
     "decides": "Whether Punk's d-beat is worth its weight (figure.ground dBeat 30-40-40, Figures.cs, Black metal's and Thrash's too); heard worse, its weight lowered or taken out.",
@@ -504,330 +811,6 @@
           "Rhythm part (Distortion Guitar)",
           "Bass (Electric Bass (pick))",
           "Chords (Overdriven Guitar)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "soul-fifties-circle",
-    "question": "A Soul section on the fifties' I, vi, IV, V or a circle of fifths, against the section's own chords: a soul standard's turn, or chords too plain?",
-    "decides": "Whether Soul's fifties and circle progressions are worth their weight (progression fifties 30-25-15, circle 20-20-10; Jazz's circle too), here every section on them against none; heard worse, lowered.",
-    "genre": "soul",
-    "with": {
-      "genre": {
-        "progression": {
-          "drawn": 0,
-          "fifties": 100,
-          "circle": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "progression": {
-          "fifties": 0,
-          "circle": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "2",
-        "at": 14.3,
-        "from": 13.4,
-        "listen": [
-          "Chords (Acoustic Grand Piano)",
-          "Riff (Baritone Sax)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "8",
-        "at": 17.4,
-        "from": 14.4,
-        "listen": [
-          "Chords (Drawbar Organ)",
-          "Bass (Acoustic Bass)"
-        ]
-      },
-      {
-        "seed": "B",
-        "at": 11.1,
-        "from": 8.9,
-        "listen": [
-          "Chords (Drawbar Organ)",
-          "Rhythm part (Electric Guitar (clean))",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "I",
-        "at": 65.1,
-        "from": 61.9,
-        "listen": [
-          "Chords (Drawbar Organ)",
-          "Rhythm part (Electric Guitar (clean))",
-          "Melody (Trumpet)"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 2,
-        "from": 0,
-        "listen": [
-          "Rhythm part (Electric Guitar (clean))",
-          "Bass (Electric Bass (finger))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 170.7,
-        "from": 168,
-        "listen": [
-          "Rhythm part (Electric Guitar (clean))",
-          "Chords (Acoustic Grand Piano)"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "country-train-beat",
-    "question": "A Country section's snare in even 8ths, the train beat, against its drums' own backbeat: a train's chug, or a snare that never rests?",
-    "decides": "Whether Country's train beat is worth its weight (figure.backbeat trainBeat 10-20-30, Figures.cs; Surf's the same); heard worse, lowered or taken out.",
-    "genre": "country",
-    "with": {
-      "genre": {
-        "figure.backbeat": {
-          "trainBeat": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "figure.backbeat": {
-          "trainBeat": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 64.4,
-        "from": 62.2,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "4",
-        "at": 46,
-        "from": 44.1,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "C",
-        "at": 117.3,
-        "from": 115.4,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "D",
-        "at": 78.9,
-        "from": 75.6,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 18.4,
-        "from": 16.8,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      },
-      {
-        "seed": "S",
-        "at": 72.9,
-        "from": 69.9,
-        "listen": [
-          "Acoustic Snare"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "thrash-reverse-gallop",
-    "question": "A Thrash riff in a reverse gallop, two 16ths and an 8th each beat, against the riff's own rhythm: a thrash riff's drive, or a stumble?",
-    "decides": "Whether Thrash's reverse gallop is worth its weight (figure.riff reverseGallop 10-15-20, Figures.cs; Metal 5-10-15), the gallop asked before but never the reverse; heard worse, lowered.",
-    "genre": "thrash",
-    "with": {
-      "genre": {
-        "figure.riff": {
-          "reverseGallop": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "figure.riff": {
-          "reverseGallop": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "3",
-        "at": 0.1,
-        "from": 0.1,
-        "listen": [
-          "Riff (Overdriven Guitar)",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "6",
-        "at": 0.1,
-        "from": 0.1,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))"
-        ]
-      },
-      {
-        "seed": "B",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))",
-          "Rhythm part (Overdriven Guitar)"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 70.4,
-        "from": 68.9,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (finger))",
-          "Kick"
-        ]
-      },
-      {
-        "seed": "K",
-        "at": 2.2,
-        "from": 1.1,
-        "listen": [
-          "Riff (Distortion Guitar)",
-          "Rhythm part (Distortion Guitar)",
-          "Bass (Electric Bass (finger))"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 160.3,
-        "from": 159.1,
-        "listen": [
-          "Rhythm part (Distortion Guitar)",
-          "Riff (Distortion Guitar)",
-          "Bass (Electric Bass (pick))"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "surf-tom-time",
-    "question": "A Surf song keeping time on its toms, the tom-tom beat, against the hi-hat keeping it: surf's jungle drums, or a kit too busy?",
-    "decides": "Whether Surf's toms keeping time are worth their weight (drumRole.time tom 30-50-60 against the hi-hat 100; Nu metal, Doom and Symphonic metal lower), here the toms alone against the hi-hat alone; heard worse, lowered.",
-    "genre": "surf",
-    "with": {
-      "genre": {
-        "drumRole.time": {
-          "hiHat": 0,
-          "ride": 0,
-          "tom": 100
-        }
-      },
-      "settings": {}
-    },
-    "without": {
-      "skip": [],
-      "genre": {
-        "drumRole.time": {
-          "tom": 0,
-          "ride": 0
-        }
-      },
-      "settings": {}
-    },
-    "seeds": [
-      {
-        "seed": "0",
-        "at": 89.3,
-        "from": 87.8,
-        "listen": [
-          "Tom",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "1",
-        "at": 40,
-        "from": 38.6,
-        "listen": [
-          "Hi-Hat",
-          "Tom"
-        ]
-      },
-      {
-        "seed": "E",
-        "at": 48.3,
-        "from": 46.8,
-        "listen": [
-          "Hi-Hat",
-          "Tom"
-        ]
-      },
-      {
-        "seed": "F",
-        "at": 2.9,
-        "from": 1.5,
-        "listen": [
-          "Hi-Hat",
-          "Tom"
-        ]
-      },
-      {
-        "seed": "L",
-        "at": 0,
-        "from": 0,
-        "listen": [
-          "Tom",
-          "Hi-Hat"
-        ]
-      },
-      {
-        "seed": "M",
-        "at": 3,
-        "from": 1.5,
-        "listen": [
-          "Hi-Hat",
-          "Tom"
         ]
       }
     ]
