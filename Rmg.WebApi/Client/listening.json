@@ -322,5 +322,75 @@
         ]
       }
     ]
+  },
+  {
+    "id": "surf-tremolo-through",
+    "question": "A Surf line's fast picking carried through its rests, each picked note held on to the next, against the picking stopping at each rest: one unbroken shimmer, or a line that never breathes?",
+    "decides": "Whether Surf carries its tremolo through its rests (articulation.tremoloThrough 100, from none, as Black metal's), the owner hearing its picking interrupted (12 December 2026; TremoloBreaksReportTest, rests inside a picked run 14.1 a minute to 0.4); heard worse, lowered.",
+    "genre": "surf",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "articulation": {
+          "tremoloThrough": 0
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "0",
+        "at": 118.5,
+        "from": 117.1,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "2",
+        "at": 34.4,
+        "from": 32.9,
+        "listen": [
+          "Riff (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 90.2,
+        "from": 88.7,
+        "listen": [
+          "Riff (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "I",
+        "at": 56.8,
+        "from": 55.4,
+        "listen": [
+          "Riff (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 69.8,
+        "from": 68.4,
+        "listen": [
+          "Melody (Electric Guitar (clean))"
+        ]
+      },
+      {
+        "seed": "M",
+        "at": 100.3,
+        "from": 98.7,
+        "listen": [
+          "Rhythm part (Electric Guitar (clean))",
+          "Riff (Electric Guitar (clean))"
+        ]
+      }
+    ]
   }
 ]

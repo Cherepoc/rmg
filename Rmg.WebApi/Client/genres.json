@@ -2815,7 +2815,7 @@
       "drumRoleMoves": { "louder": [15, 20, 100], "quieter": [10, 20, 100] },
       "drumRole": { "time": { "hiHat": 100, "ride": [30, 30, 30], "tom": [30, 50, 60] } },
       "tremoloSpeed": { "measured": 0, "fast": 100 },
-      "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [31, 46, 60], "tremoloBuild": [10, 20, 30] },
+      "articulation": { "legato": [0, 40, 60], "roll": 0, "stabs": 0, "letRing": 0, "frames": 0, "deadNotes": 0, "soloGhosts": [0, 15, 30], "tremolo": [31, 46, 60], "tremoloThrough": 100, "tremoloBuild": [10, 20, 30] },
       "tempo": { "from": [140, 140, 130], "to": [175, 180, 200] },
       "length": { "from": [110, 110, 100], "to": [180, 180, 210] },
       "meter": { "4/4": 100 },

@@ -84,8 +84,19 @@ public sealed class ListeningQuestionsTest
             "Whether Surf's toms keeping time are worth their weight (drumRole.time tom 30-50-60 against the hi-hat 100; Nu metal, Doom and Symphonic metal lower), here the toms alone against the hi-hat alone; heard worse, lowered.", "surf", [],
             new() { ["drumRole.time"] = new() { ["tom"] = 0, ["ride"] = 0 } },
             x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } })
+            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } }),
+        new("surf-tremolo-through", "A Surf line's fast picking carried through its rests, each picked note held on to the next, against the picking stopping at each rest: one unbroken shimmer, or a line that never breathes?",
+            "Whether Surf carries its tremolo through its rests (articulation.tremoloThrough 100, from none, as Black metal's), the owner hearing its picking interrupted (12 December 2026; TremoloBreaksReportTest, rests inside a picked run 14.1 a minute to 0.4); heard worse, lowered.", "surf", [],
+            new() { ["articulation"] = new() { ["tremoloThrough"] = 0 } },
+            x => PickedSections(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => PickedSections(x).Contains(span))
     ];
+
+    /// <summary>A song's sections where a part tremolo-picks, in every appearance (<see cref="CompositionStateKinds.Picked" />).</summary>
+    private static SectionSpan[] PickedSections(CorpusSong song)
+    {
+        var picked = song.Song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0).Select(x => x.Position).ToArray();
+        return [..song.Map.Sections.Where(s => picked.Any(p => p >= s.Start - 1e-9 && p < s.End - 1e-9))];
+    }
 
     /// <summary>Where a song's sections a player plays a figure in start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
     private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
