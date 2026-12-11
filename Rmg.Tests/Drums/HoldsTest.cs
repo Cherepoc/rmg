@@ -85,8 +85,11 @@ public sealed class HoldsTest
                 foreach (var (track, timeline) in now.Where(x => was.ContainsKey(x.Key)))
                 {
                     var ends = was[track].GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.Max(n => n.Position + n.Value.Duration));
+                    // a note joined to the next by its slur, which may close its gap over stop time's hits, as the line sings
+                    var slurredInto = timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Legato) > 0).Select(x => Math.Round(x.Position, 6)).ToHashSet();
                     foreach (var note in timeline.Where(x => ends.ContainsKey(Math.Round(x.Position, 6)) && Rings(x.Value)))
                         if (ends[Math.Round(note.Position, 6)] is var end && note.Position + note.Value.Duration > end + 1e-6
+                            && !slurredInto.Contains(Math.Round(note.Position + note.Value.Duration, 6))
                             && holds.Meets(Articulations.RingsOutOf, end, note.Position + note.Value.Duration, track))
                             within.Add($"{genre} seed {seed}, Articulation held the note at {note.Position} on track {track} from {end} to {note.Position + note.Value.Duration} into a stretch held silent");
                 }
