@@ -65,61 +65,6 @@ public sealed class ListeningQuestionsTest
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
     private static readonly Question[] Queue =
     [
-        // the owner heard Hip-hop's and Trap's pitched parts "too musical" (8 December 2026), though they loop as a beat
-        // does (LoopnessReportTest: 93% of their chords' bars played again exactly, 1.4 chords in 8 bars): which of a
-        // band's ways they keep, its tune, its full chords or its horns, makes them so; their pad, held
-        // quietly under the band, measured faint (0.05 to 0.07) and not asked
-        new("hiphop-no-tune", "Hip-hop's verses with no melody at all, the beat alone for a rapper, against its verses as they are, a tune in some: a rap beat, or a beat with nothing on top?",
-            "Whether a Hip-hop verse should never carry a tune (voice.verses 60-70-70; resting them kept as hiphop-verses in round 2, here every verse against some); heard better, raised to 100.", "hipHop", [],
-            null, x => Verses(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Verses(x).Contains(span), Part: "Melody",
-            WithPatch: new() { ["voice"] = new() { ["verses"] = 100 } }),
-        new("hiphop-bare-chords", "Hip-hop's chords as bare triads and fifths, no sevenths or ninths, against its own jazz chords: a sample's dark loop, or chords too plain?",
-            "Whether Hip-hop's sevenths and ninths make it lounge rather than rap (chordShape seventh 100-100-60, ninth 60-65-60, add9 30-30-20, shell 20-25-25; 3.1 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, the jazz shapes lowered.", "hipHop", [],
-            null, x => x.Map.Sections[0].Start, Part: "Chords",
-            WithPatch: new() { ["chordShape"] = new() { ["seventh"] = 0, ["ninth"] = 0, ["add9"] = 0, ["shell"] = 0, ["minorMajorSeventh"] = 0, ["triad"] = 100, ["powerChord"] = 40 } }),
-        new("hiphop-plain-leads", "A Hip-hop melody with no saxophone or trumpet, no vibrato, swell or chorus, and no solo, against its own: a beat's plain loop, or a tune with its colour taken away?",
-            "Whether Hip-hop's horns and their expression make it jazz rather than rap (instrument.melody tenorSax 20-25-30, altoSax 10-15-20, mutedTrumpet 20-25-30; effects vibrato 0-20-40, swell 0-30-50, chorus 0-30-50; solos 0-1-4); heard better, lowered.", "hipHop", [],
-            null, x => x.Map.Sections[0].Start, Part: "Melody",
-            WithPatch: new()
-            {
-                ["instrument.melody"] = new() { ["tenorSax"] = 0, ["altoSax"] = 0, ["mutedTrumpet"] = 0 },
-                ["effects"] = new() { ["vibrato"] = 0, ["swell"] = 0, ["chorus"] = 0 },
-                ["solos"] = new() { ["sections"] = 0 }
-            }),
-        new("trap-bare-chords", "Trap's chords as bare triads and fifths, no sevenths, against its own: a dark loop, or chords too plain?",
-            "Whether Trap's sevenths and suspensions make it too lush (chordShape seventh 50, sus2 20, minorMajorSeventh 0-10-20; 3.3 notes a chord against Pop's 2.3), here triads and fifths alone; heard better, lowered.", "trap", [],
-            null, x => x.Map.Sections[0].Start, Part: "Chords",
-            WithPatch: new() { ["chordShape"] = new() { ["seventh"] = 0, ["sus2"] = 0, ["minorMajorSeventh"] = 0, ["triad"] = 100, ["powerChord"] = 40 } }),
-        new("punk-dbeat", "A Punk section's drums on the d-beat, the kick on one, the and of two and three, the snare on two and four, against its drums' own groove: a hardcore band's charge, or a beat that stumbles?",
-            "Whether Punk's d-beat is worth its weight (figure.ground dBeat 30-40-40, Figures.cs, Black metal's and Thrash's too); heard worse, its weight lowered or taken out.", "punk", [],
-            new() { ["figure.ground"] = new() { ["dBeat"] = 0 } },
-            x => Figured(x, FigurePlayer.Ground, "dBeat") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Ground, "dBeat"), Part: "Kick",
-            WithPatch: new() { ["figure.ground"] = new() { ["dBeat"] = 100 } }),
-        new("trap-808-glide", "A Trap bass gliding into its notes from the note before, as an 808 slides, against the bass striking each note: the 808's slide, or a bass that smears?",
-            "Whether Trap's bass glides (glide.bass 40-60-70, Expression: half the notes it may slid into, on a bass that bends; Hip-hop 5-10-20); heard not told apart, as Chiptune's lead glide measured faint, kept; heard worse, lowered.", "trap", [],
-            new() { ["glide"] = new() { ["bass"] = 0 } },
-            x => Glided(x) is { Length: > 0 } at ? at[0] : null, Places: Glided, Part: "Bass",
-            WithPatch: new() { ["glide"] = new() { ["bass"] = 100 } }),
-        new("surf-eastern-scales", "A Surf song on a Middle Eastern scale, the Phrygian dominant or the double harmonic, the second a semitone over the tonic and the third major, against the same song on its other scales: Misirlou's colour, or a melody that sounds wrong?",
-            "Whether Surf's Phrygian dominant and double harmonic scales are worth their weight (scale phrygianDominant 20-50-60, doubleHarmonicMajor 5-30-40), here the two alone against the others; heard worse, lowered.", "surf", [],
-            new() { ["scale"] = new() { ["phrygianDominant"] = 0, ["doubleHarmonicMajor"] = 0 } },
-            x => x.Map.Sections[0].Start, Part: "Melody",
-            WithPatch: new() { ["scale"] = new() { ["naturalMinor"] = 0, ["major"] = 0, ["harmonicMinor"] = 0, ["mixolydian"] = 0, ["phrygianDominant"] = 100, ["doubleHarmonicMajor"] = 100 } }),
-        new("celtic-slip-jig", "A Celtic song in 9/8, a slip jig's three groups of three 8ths, against the same song in 6/8: a slip jig's lilt, or a bar a beat too long?",
-            "Whether Celtic's 9/8 is worth its weight (meter 9/8 10-10-15, Meter.Options; Medieval's 0-10-30), here 9/8 alone against 6/8 alone; heard worse, lowered or taken out.", "celtic", [],
-            new() { ["meter"] = new() { ["4/4"] = 0, ["3/4"] = 0, ["12/8"] = 0, ["9/8"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["meter"] = new() { ["6/8"] = 0, ["4/4"] = 0, ["3/4"] = 0, ["12/8"] = 0, ["9/8"] = 100 } }),
-        new("trap-two-chords", "A Trap section looping two chords, the tonic and the flat sixth or the flat second, against the section's own chords: Trap's dark loop, or chords that go nowhere?",
-            "Whether Trap's two-chord loops are worth their weight (progression minorTwo 40-30-20, phrygianTwo 30-25-15, Progressions.Templates), here every section on them against none; heard worse, lowered.", "trap", [],
-            new() { ["progression"] = new() { ["minorTwo"] = 0, ["phrygianTwo"] = 0 } },
-            x => Named(x, "minorTwo", "phrygianTwo") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "minorTwo", "phrygianTwo"), Part: "Chords",
-            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["minorTwo"] = 100, ["phrygianTwo"] = 100 } }),
-        new("metal-aeolian-climb", "A Metal section climbing i, flat VI, flat VII, i, against the section's own chords: metal's anthem climb, or a cliché?",
-            "Whether Metal's aeolian climb is worth its weight (progression aeolianClimb 40-30-20; Symphonic metal's and Trance's too), here every section on it against none; heard worse, lowered.", "metal", [],
-            new() { ["progression"] = new() { ["aeolianClimb"] = 0 } },
-            x => Named(x, "aeolianClimb") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "aeolianClimb"), Part: "Chords",
-            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["andalusian"] = 0, ["modalShuttle"] = 0, ["aeolianClimb"] = 100 } }),
         new("soul-fifties-circle", "A Soul section on the fifties' I, vi, IV, V or a circle of fifths, against the section's own chords: a soul standard's turn, or chords too plain?",
             "Whether Soul's fifties and circle progressions are worth their weight (progression fifties 30-25-15, circle 20-20-10; Jazz's circle too), here every section on them against none; heard worse, lowered.", "soul", [],
             new() { ["progression"] = new() { ["fifties"] = 0, ["circle"] = 0 } },
@@ -142,13 +87,6 @@ public sealed class ListeningQuestionsTest
             WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } })
     ];
 
-    /// <summary>A song's verses where it plays them, in every appearance, by its form's roles (<see cref="TracePoints.SongForm" />).</summary>
-    private static SectionSpan[] Verses(CorpusSong song)
-    {
-        var roles = song.Trace.Where(x => x.Point == TracePoints.SongForm).Select(x => (SongStructure)x.Value!).Single().Roles;
-        return [..song.Map.Sections.Where(x => roles.GetValueOrDefault(x.SectionId) == SectionRole.Verse)];
-    }
-
     /// <summary>Where a song's sections a player plays a figure in start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
     private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
     {
@@ -162,12 +100,6 @@ public sealed class ListeningQuestionsTest
         var sections = song.Trace.Where(x => x.Point == TracePoints.NamedProgression && x.Value is string name && names.Contains(name)).Select(x => x.Section).ToHashSet();
         return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
     }
-
-    /// <summary>Where the bass slides into a note (<see cref="BendKind.Slide" />), in beats.</summary>
-    private static double[] Glided(CorpusSong song) =>
-    [
-        ..song.Song.Notes![song.Track(TrackRole.Bass)].Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Slide).Select(x => Math.Round(x.Position, 6)).Distinct().Order()
-    ];
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];

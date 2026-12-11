@@ -43,7 +43,7 @@ What listening is to settle: each a question, its measure, what it decides, and 
 it, `?listen=` its id on the test instance (`ListeningQuestionsTest` writes them, the dashboard tables the verdicts, by
 song too). The questions not yet asked wait in one queue (`ListeningQuestionsTest.Queue`, 22 November 2026), a new one
 put on its end; the round is its first ten (`Round`), the rest unwritten, and Chiptune's four, asked in the
-twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026), its first ten, answered by 6 December and taken off it but `ballad-octave` and `trap-triplet-flow`, heard the same in three and two songs for faults found in their songs (fixed) and asked again as the twenty-eighth round (6 December 2026), with the two devices no question had asked, Trap's hi-hat rolls (`trap-hat-rolls`, 0.15, a device of few places) and Hip-hop's sections looping the first's chords (`hiphop-loop`, 0.91), and six whose choice no question had switched by name, asked on the owner's word (6 December 2026): Symphonic metal's soloists together (`symphonic-solo-together`, 0.46), Trance's intro entering over the whole first section (`trance-intro-section`, 0.94), Medieval's fourths (`medieval-fourths`, 0.33), Fusion's own Lydian (`fusion-lydian`, 0.22, from 0.09), Metal's fills over a double kick (`metal-fill-double-kick`, 0.05, a device of few places) and Post-rock's measured tremolo (`postrock-measured-tremolo`, 0.54), the queue's ten, answered by 6 December and taken off it but `trap-triplet-flow`, its triplets not heard under Trap's drums and bass, asked again with the melody at 70 in both (0.32, from 0.22) as the twenty-ninth round (6 December 2026), answered by 7 December and taken off it; the thirtieth round (7 December 2026), the seven questions the day's devices queued, answered by 7 December and taken off it; the thirty-first round (7 December 2026), three devices no question had asked: Jazz metal's 13/8 (`jazzmetal-13-8`, 1.51), its scale of both sevenths (`jazzmetal-both-sevenths`, 0.15, faint) and a Rock section's drum roles moving by its energy (`rock-drum-roles`, 0.33; 58 places of its trace's with nothing differing a bar either side, traced the same day to sections whose drums play nothing and to moves the kit makes anyway, a time role it would fill with the hi-hat whose own it is, the device as built, its songs those heard), answered by 7 December and taken off it, the queue empty. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
+twenty-fourth round, taken off it; the twenty-fifth round (22 November 2026), its first ten, answered by 29 November and taken off it, `ballad-suspension` put back on its end to be heard again; the twenty-sixth round (29 November 2026), ten by its deploy, answered by 2 December and taken off it but `soul-four-to-the-bar`, unanswered as its chords were heard broken (fixed, f8128c47) and left at the queue's head; the twenty-seventh round (2 December 2026), its first ten, answered by 6 December and taken off it but `ballad-octave` and `trap-triplet-flow`, heard the same in three and two songs for faults found in their songs (fixed) and asked again as the twenty-eighth round (6 December 2026), with the two devices no question had asked, Trap's hi-hat rolls (`trap-hat-rolls`, 0.15, a device of few places) and Hip-hop's sections looping the first's chords (`hiphop-loop`, 0.91), and six whose choice no question had switched by name, asked on the owner's word (6 December 2026): Symphonic metal's soloists together (`symphonic-solo-together`, 0.46), Trance's intro entering over the whole first section (`trance-intro-section`, 0.94), Medieval's fourths (`medieval-fourths`, 0.33), Fusion's own Lydian (`fusion-lydian`, 0.22, from 0.09), Metal's fills over a double kick (`metal-fill-double-kick`, 0.05, a device of few places) and Post-rock's measured tremolo (`postrock-measured-tremolo`, 0.54), the queue's ten, answered by 6 December and taken off it but `trap-triplet-flow`, its triplets not heard under Trap's drums and bass, asked again with the melody at 70 in both (0.32, from 0.22) as the twenty-ninth round (6 December 2026), answered by 7 December and taken off it; the thirtieth round (7 December 2026), the seven questions the day's devices queued, answered by 7 December and taken off it; the thirty-first round (7 December 2026), three devices no question had asked: Jazz metal's 13/8 (`jazzmetal-13-8`, 1.51), its scale of both sevenths (`jazzmetal-both-sevenths`, 0.15, faint) and a Rock section's drum roles moving by its energy (`rock-drum-roles`, 0.33; 58 places of its trace's with nothing differing a bar either side, traced the same day to sections whose drums play nothing and to moves the kit makes anyway, a time role it would fill with the hi-hat whose own it is, the device as built, its songs those heard), answered by 7 December and taken off it, the queue empty; the thirty-second round (8 December 2026), Hip-hop's and Trap's four questions put at the queue's head with six devices no question had asked, deployed 9 December, accepted whole on the owner's word by 12 December and taken off it, the queue the four left. Punk's band rushing ahead of the beat (`punk-rush`, pocket.laidBack 10 against 33) measured too faint to ask
 (0.00), a timing of a few milliseconds the measure does not hear, to be heard by hand. A question's songs are those of the corpus's first 24 that play its device where it is heard
 the most, by how much its song with the device and without differ as heard (`HeardDifference`), from a pattern's start
 in the sections its device plays in; its song without lays its patch over the genre's options. Done for a version when
@@ -309,7 +309,11 @@ Trap's 808 gliding (`trap-808-glide`, 0.12), Surf's Phrygian dominant and double
 (`trap-two-chords`, 0.40) and Metal's aeolian climb (`metal-aeolian-climb`, 0.72); the other four wait for the
 thirty-third: Soul's fifties and circle (`soul-fifties-circle`, 0.69), Country's train beat (`country-train-beat`,
 0.19), Thrash's reverse gallop (`thrash-reverse-gallop`, 0.59) and Surf's toms keeping time (`surf-tom-time`, 0.28).
-Left for a later round: Trance's hook moved along the scale, Jazz's Charleston comp and its snare comping.
+Left for a later round: Trance's hook moved along the scale, Jazz's Charleston comp and its snare comping. Answered
+by 12 December 2026, every question accepted on the owner's word, those answered on the page all for the side heard
+with (Hip-hop's three 6 to none; Trap's 808 glide, its two-chord loops 1 to none, Surf's scales 2 to none): Hip-hop's
+verses all without a tune, its chords and Trap's bare triads and fifths and Hip-hop's leads plain, each its patch as
+heard laid in the presets; the six devices kept as built.
 
 **Settled by listening**, so that no plan or review asks again unless the code it heard has changed:
 
@@ -400,13 +404,20 @@ Left for a later round: Trance's hook moved along the scale, Jazz's Charleston c
   Blues' walk-up and Post-rock's feel by its course (`pop-strum-drawn`, `celtic-strum`, `rock-strum`, `blues-strum`,
   `funk-scratch`, `blues-walkup`, `postrock-feel-course`), each 6 to none or 5 to none; and of the thirty-first
   (7 December 2026), Jazz metal's 13/8 and its scale of both sevenths and a Rock section's drum roles by its energy
-  (`jazzmetal-13-8`, `jazzmetal-both-sevenths`, `rock-drum-roles`), each 6 to none.
+  (`jazzmetal-13-8`, `jazzmetal-both-sevenths`, `rock-drum-roles`), each 6 to none; and of the thirty-second
+  (12 December 2026, on the owner's word), Punk's d-beat, Trap's 808 glide and its two-chord loops, Surf's eastern
+  scales, Celtic's slip jig and Metal's aeolian climb (`punk-dbeat`, `trap-808-glide`, `trap-two-chords`,
+  `surf-eastern-scales`, `celtic-slip-jig`, `metal-aeolian-climb`).
 - **Taken out or lowered:** Chiptune's chords on the saw (`chiptune-saw-chords`, 0 to 6, 18 November 2026), Disco's pump, Metal's turnaround, Trap's reharmonised last hook, Funk's swung 16ths and
   Folk's (their swing the songs' own, an 8ths' shuffle above about 107), Fusion's AABA, Ambient's swing,
   the riff's twin a third over a lowered riff (now an octave up), Techno's rolling 16ths bass (its offbeat figure
   alone), the songs' double time halved (a scramble), Doom's blues scale reduced, Rock's key lift halved, the melody's
   inversion, the pinch's squeal; and of 18 October, Celtic's harmonica solo, and by the owner's ear the wah of the metal
-  genres and of the acoustic guitars, and Djent's snare rolled into a drop (`drop.rolls`, Nu metal's kept).
+  genres and of the acoustic guitars, and Djent's snare rolled into a drop (`drop.rolls`, Nu metal's kept); and of
+  12 December 2026 (*Rap as a beat*), Hip-hop's verses with a tune (`voice.verses` 60-70-70 to 100,
+  `hiphop-no-tune`), its sevenths, ninths, add9s and shells and Trap's sevenths and suspensions (triads and power
+  chords alone, `hiphop-bare-chords`, `trap-bare-chords`), and Hip-hop's saxophones and muted trumpet, its vibrato,
+  swell and chorus and its solos (`hiphop-plain-leads`), 6 to none or on the owner's word.
 - **Let go of, not told apart or too faint to ask** (as they are): Djent's polymeter frames, `pop-melody-chords`,
   `trance-raise`, `pop-eighths`, IDM's 64th rolls (0.05 again on 23 October 2026, kept to be asked, a device of few
   places), Dark jazz's and Black metal's darker moods
@@ -680,9 +691,9 @@ rhythm and sound of its own where a sample is one. IDM, by contrast, plays a son
 bars repeated 45%, its range 13 semitones.
 
 1. **Ask which** (the thirty-second round): every verse without a tune, bare chords, plain leads, each Hip-hop's,
-   and Trap's bare chords.
-2. **The presets retuned by the answers**, data only, each change asked against the preset as it was. IDM's beside them,
-   taken from the same research: its sections on the first's chords (`loop`), its harmonic rhythm longer, the one- and
+   and Trap's bare chords; every one taken, its patch laid in the presets (12 December 2026).
+2. **The presets retuned by the answers**, data only, each change asked against the preset as it was: Hip-hop's and
+   Trap's by step 1's patches. Left, IDM's, taken from the same research: its sections on the first's chords (`loop`), its harmonic rhythm longer, the one- and
    two-chord templates, `phraseScheme` leaning to AAAA; measured by the report against 2 chords in 8 bars and 70% of the
    melody's bars repeated.
 3. **A sample's texture**, should the bare chords be kept and the parts still be heard as a band: a section's chords
