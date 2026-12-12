@@ -63,71 +63,7 @@ public sealed class ListeningQuestionsTest
     private const int RoundSize = 10;
 
     /// <summary>The questions not yet asked, in the order they are to be asked, a round from the head at a time.</summary>
-    private static readonly Question[] Queue =
-    [
-        new("soul-fifties-circle", "A Soul section on the fifties' I, vi, IV, V or a circle of fifths, against the section's own chords: a soul standard's turn, or chords too plain?",
-            "Whether Soul's fifties and circle progressions are worth their weight (progression fifties 30-25-15, circle 20-20-10; Jazz's circle too), here every section on them against none; heard worse, lowered.", "soul", [],
-            new() { ["progression"] = new() { ["fifties"] = 0, ["circle"] = 0 } },
-            x => Named(x, "fifties", "circle") is { Length: > 0 } at ? at[0] : null, Places: x => Named(x, "fifties", "circle"), Part: "Chords",
-            WithPatch: new() { ["progression"] = new() { ["drawn"] = 0, ["fifties"] = 100, ["circle"] = 100 } }),
-        new("country-train-beat", "A Country section's snare in even 8ths, the train beat, against its drums' own backbeat: a train's chug, or a snare that never rests?",
-            "Whether Country's train beat is worth its weight (figure.backbeat trainBeat 10-20-30, Figures.cs; Surf's the same); heard worse, lowered or taken out.", "country", [],
-            new() { ["figure.backbeat"] = new() { ["trainBeat"] = 0 } },
-            x => Figured(x, FigurePlayer.Backbeat, "trainBeat") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Backbeat, "trainBeat"), Part: "Acoustic Snare",
-            WithPatch: new() { ["figure.backbeat"] = new() { ["trainBeat"] = 100 } }),
-        new("thrash-reverse-gallop", "A Thrash riff in a reverse gallop, two 16ths and an 8th each beat, against the riff's own rhythm: a thrash riff's drive, or a stumble?",
-            "Whether Thrash's reverse gallop is worth its weight (figure.riff reverseGallop 10-15-20, Figures.cs; Metal 5-10-15), the gallop asked before but never the reverse; heard worse, lowered.", "thrash", [],
-            new() { ["figure.riff"] = new() { ["reverseGallop"] = 0 } },
-            x => Figured(x, FigurePlayer.Riff, "reverseGallop") is { Length: > 0 } at ? at[0] : null, Places: x => Figured(x, FigurePlayer.Riff, "reverseGallop"),
-            WithPatch: new() { ["figure.riff"] = new() { ["reverseGallop"] = 100 } }),
-        new("surf-tom-time", "A Surf song keeping time on its toms, the tom-tom beat, against the hi-hat keeping it: surf's jungle drums, or a kit too busy?",
-            "Whether Surf's toms keeping time are worth their weight (drumRole.time tom 30-50-60 against the hi-hat 100; Nu metal, Doom and Symphonic metal lower), here the toms alone against the hi-hat alone; heard worse, lowered.", "surf", [],
-            new() { ["drumRole.time"] = new() { ["tom"] = 0, ["ride"] = 0 } },
-            x => x.Map.Sections[0].Start,
-            WithPatch: new() { ["drumRole.time"] = new() { ["hiHat"] = 0, ["ride"] = 0, ["tom"] = 100 } }),
-        new("surf-tremolo-through", "A Surf line's fast picking carried through its rests, each picked note held on to the next, against the picking stopping at each rest: one unbroken shimmer, or a line that never breathes?",
-            "Whether Surf carries its tremolo through its rests (articulation.tremoloThrough 100, from none, as Black metal's), the owner hearing its picking interrupted (12 December 2026; TremoloBreaksReportTest, rests inside a picked run 14.1 a minute to 0.4); heard worse, lowered.", "surf", [],
-            new() { ["articulation"] = new() { ["tremoloThrough"] = 0 } },
-            x => PickedSections(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => PickedSections(x).Contains(span)),
-        // the owner heard IDM's pitched parts "too musical" (8 December 2026), a song's where a beat's loop: IDM retuned as
-        // Hip-hop's and Trap's loops are made (LoopnessReportTest, 12 December 2026), each asked against the preset as it was
-        new("idm-loop", "IDM's chords looping, every section on the first's chords, now and then on one chord, changing every two bars, against its chords moving on as a song's: a hypnotic loop, or chords going nowhere?",
-            "Whether IDM's chords loop as a beat's (loop.sections 60-60-40, vamp.sections 10-20-30, harmonicRhythm.oneBar 50 to 5-10-30; 3.2 chords in 8 bars to 2.7); heard worse, lowered.", "idm", [],
-            new() { ["loop"] = new() { ["sections"] = 0 }, ["vamp"] = new() { ["sections"] = 0 }, ["harmonicRhythm"] = new() { ["oneBar"] = 50 } },
-            x => x.Map.Sections[0].Start, Part: "Chords"),
-        new("idm-hook", "An IDM melody on a hook, one figure played again over the chords in most sections, against a tune going on as a song's: a loop's motif, or a tune stuck in place?",
-            "Whether IDM's melody plays a hook as a beat's sample does (hook choruses 80-80-60, sections 60-60-50, moves 0-20-60, from the songs' choruses alone; the melody's bars played again 45% to 59%); heard worse, lowered.", "idm", [],
-            new() { ["hook"] = new() { ["choruses"] = new[] { 100, 60, 0 }, ["sections"] = 0, ["moves"] = new[] { 0, 25, 100 } } },
-            x => Hooked(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Hooked(x).Contains(span), Part: "Melody")
-    ];
-
-    /// <summary>A song's sections whose melody plays a hook, in every appearance (<see cref="TracePoints.MelodyHook" />).</summary>
-    private static SectionSpan[] Hooked(CorpusSong song)
-    {
-        var hooked = song.Trace.Where(x => x.Point == TracePoints.MelodyHook && (bool)x.Value!).Select(x => x.Section).ToHashSet();
-        return [..song.Map.Sections.Where(x => hooked.Contains(x.SectionId))];
-    }
-
-    /// <summary>A song's sections where a part tremolo-picks, in every appearance (<see cref="CompositionStateKinds.Picked" />).</summary>
-    private static SectionSpan[] PickedSections(CorpusSong song)
-    {
-        var picked = song.Song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Picked) > 0).Select(x => x.Position).ToArray();
-        return [..song.Map.Sections.Where(s => picked.Any(p => p >= s.Start - 1e-9 && p < s.End - 1e-9))];
-    }
-
-    /// <summary>Where a song's sections a player plays a figure in start, in beats, in every appearance (<see cref="TracePoints.Figures" />).</summary>
-    private static double[] Figured(CorpusSong song, FigurePlayer player, string figure)
-    {
-        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)x.Value!).GetValueOrDefault(player) == figure).Select(x => x.Section).ToHashSet();
-        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
-    }
-
-    /// <summary>Where a song's sections playing one of a genre's named progressions start, in beats, in every appearance (<see cref="TracePoints.NamedProgression" />).</summary>
-    private static double[] Named(CorpusSong song, params string[] names)
-    {
-        var sections = song.Trace.Where(x => x.Point == TracePoints.NamedProgression && x.Value is string name && names.Contains(name)).Select(x => x.Section).ToHashSet();
-        return [..song.PlayedSpans.Where(x => sections.Contains(x.SectionId)).Select(x => x.Start).Distinct().Order()];
-    }
+    private static readonly Question[] Queue = [];
 
     /// <summary>The round asked, the queue's first ten, which <c>Client/listening.json</c> holds.</summary>
     private static Question[] Round => [..Queue.Take(RoundSize)];
