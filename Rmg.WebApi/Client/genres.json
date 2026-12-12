@@ -3530,7 +3530,7 @@
   {
     "id": "idm",
     "name": "IDM",
-    "description": "Warm and warped at its plainest, a slow swung breakbeat under detuned pads, an electric piano and a music box, sevenths and Dorian; wilder, an acid bass squelching and gliding, odd meters, tuplets and polymeters, and drums splintering into rolls.",
+    "description": "Warm and warped at its plainest, a slow swung breakbeat under detuned pads, an electric piano and a music box looping two chords and a hook, sevenths and Dorian; wilder, an acid bass squelching and gliding, odd meters, tuplets and polymeters, and drums splintering into rolls.",
     "choices": {
       "drumSounds": { "china": 0 },
       "drumStrokes": { "china": 0 },
@@ -3558,7 +3558,10 @@
       "scale": { "naturalMinor": 100, "dorian": 70, "major": [40, 45, 40], "lydian": [0, 10, 20] },
       "chordShape": { "seventh": 100, "ninth": 80, "add9": 60, "triad": 50, "sus2": 40, "quartalTriad": [0, 10, 30], "minorMajorSeventh": [0, 5, 20] },
       "rootMotion": { "stepUp": 65, "thirdDown": 60 },
-      "harmonicRhythm": { "twoBars": 100, "oneBar": 50 },
+      "harmonicRhythm": { "twoBars": 100, "oneBar": [5, 10, 30] },
+      "loop": { "sections": [60, 60, 40] },
+      "vamp": { "sections": [10, 20, 30] },
+      "hook": { "choruses": [80, 80, 60], "sections": [60, 60, 50], "moves": [0, 20, 60] },
       "chordScales": { "borrowed": [10, 20, 30], "applied": 0, "own": 0, "mediant": [0, 10, 20] },
       "arpeggio": { "none": 100, "up": [30, 40, 50], "upDown": [20, 30, 40], "random": [0, 10, 40] },
       "figure": { "ground": { "own": [40, 80, 100], "breakbeat": [100, 70, 40] } },

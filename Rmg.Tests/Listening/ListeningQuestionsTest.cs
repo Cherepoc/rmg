@@ -88,8 +88,25 @@ public sealed class ListeningQuestionsTest
         new("surf-tremolo-through", "A Surf line's fast picking carried through its rests, each picked note held on to the next, against the picking stopping at each rest: one unbroken shimmer, or a line that never breathes?",
             "Whether Surf carries its tremolo through its rests (articulation.tremoloThrough 100, from none, as Black metal's), the owner hearing its picking interrupted (12 December 2026; TremoloBreaksReportTest, rests inside a picked run 14.1 a minute to 0.4); heard worse, lowered.", "surf", [],
             new() { ["articulation"] = new() { ["tremoloThrough"] = 0 } },
-            x => PickedSections(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => PickedSections(x).Contains(span))
+            x => PickedSections(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => PickedSections(x).Contains(span)),
+        // the owner heard IDM's pitched parts "too musical" (8 December 2026), a song's where a beat's loop: IDM retuned as
+        // Hip-hop's and Trap's loops are made (LoopnessReportTest, 12 December 2026), each asked against the preset as it was
+        new("idm-loop", "IDM's chords looping, every section on the first's chords, now and then on one chord, changing every two bars, against its chords moving on as a song's: a hypnotic loop, or chords going nowhere?",
+            "Whether IDM's chords loop as a beat's (loop.sections 60-60-40, vamp.sections 10-20-30, harmonicRhythm.oneBar 50 to 5-10-30; 3.2 chords in 8 bars to 2.7); heard worse, lowered.", "idm", [],
+            new() { ["loop"] = new() { ["sections"] = 0 }, ["vamp"] = new() { ["sections"] = 0 }, ["harmonicRhythm"] = new() { ["oneBar"] = 50 } },
+            x => x.Map.Sections[0].Start, Part: "Chords"),
+        new("idm-hook", "An IDM melody on a hook, one figure played again over the chords in most sections, against a tune going on as a song's: a loop's motif, or a tune stuck in place?",
+            "Whether IDM's melody plays a hook as a beat's sample does (hook choruses 80-80-60, sections 60-60-50, moves 0-20-60, from the songs' choruses alone; the melody's bars played again 45% to 59%); heard worse, lowered.", "idm", [],
+            new() { ["hook"] = new() { ["choruses"] = new[] { 100, 60, 0 }, ["sections"] = 0, ["moves"] = new[] { 0, 25, 100 } } },
+            x => Hooked(x) is { Length: > 0 } at ? at[0].Start : null, In: (x, span) => Hooked(x).Contains(span), Part: "Melody")
     ];
+
+    /// <summary>A song's sections whose melody plays a hook, in every appearance (<see cref="TracePoints.MelodyHook" />).</summary>
+    private static SectionSpan[] Hooked(CorpusSong song)
+    {
+        var hooked = song.Trace.Where(x => x.Point == TracePoints.MelodyHook && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+        return [..song.Map.Sections.Where(x => hooked.Contains(x.SectionId))];
+    }
 
     /// <summary>A song's sections where a part tremolo-picks, in every appearance (<see cref="CompositionStateKinds.Picked" />).</summary>
     private static SectionSpan[] PickedSections(CorpusSong song)

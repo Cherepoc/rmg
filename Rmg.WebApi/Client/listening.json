@@ -392,5 +392,166 @@
         ]
       }
     ]
+  },
+  {
+    "id": "idm-loop",
+    "question": "IDM's chords looping, every section on the first's chords, now and then on one chord, changing every two bars, against its chords moving on as a song's: a hypnotic loop, or chords going nowhere?",
+    "decides": "Whether IDM's chords loop as a beat's (loop.sections 60-60-40, vamp.sections 10-20-30, harmonicRhythm.oneBar 50 to 5-10-30; 3.2 chords in 8 bars to 2.7); heard worse, lowered.",
+    "genre": "idm",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "loop": {
+          "sections": 0
+        },
+        "vamp": {
+          "sections": 0
+        },
+        "harmonicRhythm": {
+          "oneBar": 50
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "9",
+        "at": 240,
+        "from": 237.5,
+        "listen": [
+          "Bass (Electric Bass (finger))",
+          "Chords (Pad 1 (new age))",
+          "Counter-melody (Lead 6 (voice))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 17.3,
+        "from": 15.1,
+        "listen": [
+          "Chords (Pad 1 (new age))"
+        ]
+      },
+      {
+        "seed": "E",
+        "at": 17.8,
+        "from": 15.6,
+        "listen": [
+          "Chords (Electric Piano 1)",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "F",
+        "at": 18.1,
+        "from": 16.3,
+        "listen": [
+          "Chords (Pad 1 (new age))",
+          "Bass (Synth Bass 1)"
+        ]
+      },
+      {
+        "seed": "J",
+        "at": 198.9,
+        "from": 197.1,
+        "listen": [
+          "Bass (Fretless Bass)",
+          "Chords (Electric Piano 1)",
+          "Hi-Hat"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 32.5,
+        "from": 30.5,
+        "listen": [
+          "Chords (Acoustic Grand Piano)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "idm-hook",
+    "question": "An IDM melody on a hook, one figure played again over the chords in most sections, against a tune going on as a song's: a loop's motif, or a tune stuck in place?",
+    "decides": "Whether IDM's melody plays a hook as a beat's sample does (hook choruses 80-80-60, sections 60-60-50, moves 0-20-60, from the songs' choruses alone; the melody's bars played again 45% to 59%); heard worse, lowered.",
+    "genre": "idm",
+    "with": {
+      "genre": {},
+      "settings": {}
+    },
+    "without": {
+      "skip": [],
+      "genre": {
+        "hook": {
+          "choruses": [
+            100,
+            60,
+            0
+          ],
+          "sections": 0,
+          "moves": [
+            0,
+            25,
+            100
+          ]
+        }
+      },
+      "settings": {}
+    },
+    "seeds": [
+      {
+        "seed": "3",
+        "at": 102.5,
+        "from": 101.1,
+        "listen": [
+          "Melody (Glockenspiel)"
+        ]
+      },
+      {
+        "seed": "4",
+        "at": 52.5,
+        "from": 50.3,
+        "listen": [
+          "Melody (Lead 2 (sawtooth))"
+        ]
+      },
+      {
+        "seed": "6",
+        "at": 149.4,
+        "from": 147.6,
+        "listen": [
+          "Melody (Glockenspiel)"
+        ]
+      },
+      {
+        "seed": "7",
+        "at": 36.6,
+        "from": 34.3,
+        "listen": [
+          "Melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "C",
+        "at": 138.4,
+        "from": 136.2,
+        "listen": [
+          "Melody (Lead 1 (square))",
+          "Counter-melody (Lead 1 (square))"
+        ]
+      },
+      {
+        "seed": "L",
+        "at": 16.3,
+        "from": 14.2,
+        "listen": [
+          "Melody (Music Box)"
+        ]
+      }
+    ]
   }
 ]
