@@ -103,7 +103,8 @@ public sealed class StateTraceTest
         var kind = CompositionStateKinds.Rhythm.Phase.Rank;
         // a snare-group drum playing the backbeat there, as a clap may play the ground or a colour, its rank one the layers
         // add up to past 0, the default, which a map does not keep, nor its parts
-        var explained = SnareBarPatterns(x => (DrumRole)x.StateMap.GetStateValue(CompositionStateKinds.DrumRole).Value == DrumRole.Backbeat && x.StateMap.GetStateValue(kind) != 0);
+        bool Backbeat(StateTraceEntry x) => (DrumRole)x.StateMap.GetStateValue(CompositionStateKinds.DrumRole).Value == DrumRole.Backbeat && x.StateMap.GetStateValue(kind) != 0;
+        var explained = SnareBarPatterns(Backbeat);
         await Assert.That(explained.Length).IsGreaterThan(0);
         foreach (var entry in explained)
         {
@@ -115,8 +116,9 @@ public sealed class StateTraceTest
         }
 
         // and the backbeat's +1 is there, from the snare's role, in the bars whose layers above them keep it, as a section
-        // moving the phase back to 0 drops it with its parts and a bar's move is then its alone
-        await Assert.That(explained.Any(x => x.StateMap.Explain(kind).Contains(new StateContribution(DrumRoles.Layer, 1)))).IsTrue();
+        // moving the phase back to 0 drops it with its parts and a bar's move is then its alone, so that the first song may
+        // have none: a song's
+        await Assert.That(SnareBarPatterns(x => Backbeat(x) && x.StateMap.Explain(kind).Contains(new StateContribution(DrumRoles.Layer, 1)))).IsNotEmpty();
     }
 
     [Test]

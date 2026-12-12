@@ -1434,6 +1434,18 @@ fill's sound for the bar's, a silent start holding a gated piano's stroke across
 note waiting its vibrato for the slide it no longer has, a kick only in sections of percussion alone never landed, and
 an early landing traced under the next section.
 
+Run at 20795000000 on 9 December 2026 (3 failing, each older than that day's commits), traced on 12 December: a test
+reading what its rule is not about (a rhythm part whose patterns came out empty in the one section that lets it play,
+seed 26), a rule's sample of one song (the backbeat's +1 from the snare's role looked for in the first song alone, which
+a section moving its phase back leaves without it), and a rule broken, a polymeter's snare cells taking a clap of the
+snare's group bound to the kick off the kick's cycle (seed 105).
+
+Run at 20799000000 on 12 December 2026 (7 failing of 2115, each failing the same at ebb48969), not traced yet: a lone
+soloist quieter than its band (seed 58), a deceptive cadence's chords off its scale (seed 38, section 2 at 112), a short
+figure's chord held past its gate (seed 58 at 0), a drop's kick-out leaving a kick in its build (seed 1, the drop at
+264), a genre's rhythm not moving a part's notes (`GenreTest`), a quieter section's tune on no softer sound
+(`InstrumentSwitchByEnergyTest`), and a bass note off its section's scale (seed 39 at 240).
+
 ### Put off, with their reasons
 
 Each taken up when its reason no longer holds or listening asks:

@@ -8,7 +8,8 @@ namespace Rmg.Tests.Arrangements;
 
 public sealed class RhythmPartTest
 {
-    private static bool Plays(CorpusSong song) => !song.Absent.Contains(TrackRole.Rhythm);
+    // the songs with a rhythm part that plays: one whose patterns came out empty where its sections let it play has no notes
+    private static bool Plays(CorpusSong song) => !song.Absent.Contains(TrackRole.Rhythm) && song.Song.Notes!.ContainsKey(song.Song.Track(TrackRole.Rhythm));
 
     [Test]
     public async Task TheRhythmPart_PlaysTheChordsInASoundOfItsOwn_AsTheChordsPlayThem()

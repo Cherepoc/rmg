@@ -335,10 +335,11 @@ internal static class Polymeter
             })));
 
             // the snare on every cell's start, as its first note there plays, in the bars it plays, and the drums bound to it
-            // with it
+            // with it, but a drum of its group bound to another, a clap doubling the kick, which plays its lead's
             var onSnare = bindings(span.SectionId).Where(x => snares.Contains(x.Value)).Select(x => x.Key);
+            var elsewhere = bindings(span.SectionId).Where(x => !snares.Contains(x.Value)).Select(x => x.Key).ToHashSet();
             if (plan.Snare)
-                song = song.MapTrackEvents(snares.Concat(onSnare).Distinct().Where(song.TrackTimelineMap.ContainsKey).ToDictionary(x => x, track => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes =>
+                song = song.MapTrackEvents(snares.Where(x => !elsewhere.Contains(x)).Concat(onSnare).Distinct().Where(song.TrackTimelineMap.ContainsKey).ToDictionary(x => x, track => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes =>
                 {
                     var inSpan = notes.Where(x => x.IsWithin(span.Start, span.End)).ToArray();
                     if (inSpan.Length == 0)
