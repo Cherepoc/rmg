@@ -327,6 +327,12 @@ function listen(player) {
         if (!player.paused) showMedia(player, from);
     });
     player.onSongEnded(() => {
+        // the map's loop of the last section, which the song's end comes before the section's does
+        const loop = map.loop;
+        if (loop !== null && loopedFrom !== null && loopedFrom >= loop.start && loopedFrom <= loop.end) {
+            playFrom(loop.start);
+            return;
+        }
         setPlayIcon(false);
         reportListening();
         render(player);
@@ -1097,15 +1103,20 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // the settings it is asked with, which name it when it comes, whatever is changed on the page meanwhile, a copy, as
         // a slider writes the page's in place
         const requested = structuredClone(settings);
-        const response = await requestSong(withSkip(requestFor(seed, requested), skip), signal, map.isOpen);
-        if (!response.ok) {
-            if (signal?.aborted) return false;
-            setStatus(`Could not generate a song: ${await describeFailure(response, true)}`, true);
-            track("song_failed", { detail: `http ${response.status}` });
-            return false;
+        const request = withSkip(requestFor(seed, requested), skip);
+        // a song the map was shown before, as one gone back to on the list, taken as it was answered; another asked for
+        let answer = map.isOpen && seed !== null ? keptView(request) : null;
+        if (answer === null) {
+            const response = await requestSong(request, signal, map.isOpen);
+            if (!response.ok) {
+                if (signal?.aborted) return false;
+                setStatus(`Could not generate a song: ${await describeFailure(response, true)}`, true);
+                track("song_failed", { detail: `http ${response.status}` });
+                return false;
+            }
+            answer = await readAnswer(response, seed);
+            if (answer.view !== null && seed !== null) keepView(request, answer);
         }
-
-        const answer = await readAnswer(response, seed);
         // let go of once it was all here, which the reading no longer notices
         if (signal?.aborted) return false;
 
@@ -1151,6 +1162,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         songVersion = answer.version;
         elements.seed.value = songSeed;
         showSections(report);
+        // kept too as the map asks for the song on the page, which a random song's request does not name
+        if (answer.view !== null) keepView(withSkip(requestFor(songSeed, songSettings), songSkipped), answer);
         // the map shows the song that came, its view with it, or asked for again with one, as a song asked for before
         // the map opened comes without
         if (map.isOpen) {
@@ -2934,6 +2947,29 @@ elements.seek.addEventListener("pointermove", (event) => {
 // the song on the page asked for again with its view, for the map opened on it, which a newer ask or song lets go of
 let viewAsk = null;
 
+// the map's answers, by the request they answer as it is sent, the latest few, so that a song shown again, the map
+// opened on it again or the song gone back to on the list, is shown without asking for it again
+const VIEWS_KEPT = 8;
+const viewAnswers = new Map();
+
+/** Keeps an answer with its view, a copy of its file, as the player may take the one it plays. */
+function keepView(request, answer) {
+    const key = JSON.stringify(request);
+    viewAnswers.delete(key);
+    viewAnswers.set(key, { ...answer, song: answer.song.slice(0) });
+    while (viewAnswers.size > VIEWS_KEPT) viewAnswers.delete(viewAnswers.keys().next().value);
+}
+
+/** The answer kept for a request, a copy of its file, the latest used kept longest; null for none. */
+function keptView(request) {
+    const key = JSON.stringify(request);
+    const answer = viewAnswers.get(key);
+    if (answer === undefined) return null;
+    viewAnswers.delete(key);
+    viewAnswers.set(key, answer);
+    return { ...answer, song: answer.song.slice(0) };
+}
+
 elements.map.addEventListener("click", () => {
     if (map.isOpen) {
         viewAsk?.abort();
@@ -2960,10 +2996,16 @@ new MutationObserver(() => {
  */
 async function askForView() {
     viewAsk?.abort();
+    const request = withSkip(requestFor(songSeed, songSettings), songSkipped);
+    const kept = keptView(request);
+    if (kept !== null) {
+        showMap(kept);
+        return;
+    }
     const ask = new AbortController();
     viewAsk = ask;
     try {
-        const response = await requestSong(withSkip(requestFor(songSeed, songSettings), songSkipped), ask.signal, true);
+        const response = await requestSong(request, ask.signal, true);
         if (ask.signal.aborted) return;
         if (!response.ok) {
             setStatus(`Could not show the map: ${await describeFailure(response, true)}`, true);
@@ -2971,6 +3013,7 @@ async function askForView() {
         }
         const answer = await readAnswer(response, songSeed);
         if (ask.signal.aborted || answer.view === null) return;
+        keepView(request, answer);
         showMap(answer);
     } catch (error) {
         if (!ask.signal.aborted) setStatus(`Could not show the map: ${error.message}`, true);
@@ -2995,7 +3038,7 @@ function showMap({ song, report, view }) {
     ];
     // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
     const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
-    map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments });
+    map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName() });
 }
 
 /** Plays the song from a time in it, as the map's Play from here asks: the player moved there, and playing. */
@@ -3023,7 +3066,17 @@ function render(player, given = null) {
     const duration = player.duration;
     if (duration > 0) playedSeconds = duration;
     elements.total.textContent = minutesAndSeconds(duration > 0 ? duration : songSeconds);
-    const time = given ?? player.currentTime;
+    let time = given ?? player.currentTime;
+
+    // the map's loop: the song gone on past the end of the section looped, from before it, back to its start
+    const loop = map.loop;
+    const isSettled = performance.now() >= settlesAt;
+    if (given === null && isSettled && loop !== null && !player.paused && loopedFrom !== null && loopedFrom < loop.end && time >= loop.end) {
+        player.currentTime = loop.start;
+        settlesAt = performance.now() + SETTLE_MS;
+        given = time = loop.start;
+    }
+    if (given !== null || isSettled) loopedFrom = time;
 
     // the bar and the time under it are the seek's own while it lasts, and a moment after, while the player gets there,
     // but a position given, which is the player's now
@@ -3059,6 +3112,9 @@ const METER_FLOOR = -60;
 const METER_TOP = -18;
 const METER_FALL = 24;
 let lastRendered = performance.now();
+
+// where the song was last seen, by the ticks or put by a seek, which tells the loop it went past the end of its section
+let loopedFrom = null;
 
 function startTicking(player) {
     if (frame !== null) return;

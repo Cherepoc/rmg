@@ -2783,6 +2783,163 @@ canvas.pulse {
     outline: none;
 }
 
+/* the loop, pressed in while it plays the section selected again and again */
+.map-loop[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 25%, var(--panel));
+    border-color: var(--accent);
+}
+
+/* the detail of what is selected, under the grid at the lanes' width: its bars by their patterns, and its notes larger */
+.map-detail {
+    display: grid;
+    grid-template-columns: var(--head) minmax(0, 1fr);
+    height: 180px;
+    margin-top: 6px;
+}
+
+.map-detail-head {
+    align-self: start;
+    padding-top: 4px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 13px;
+}
+
+.map-detail-track {
+    position: relative;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+}
+
+.map-detail-track > .map-playhead {
+    left: calc(100% * var(--at, 0));
+}
+
+.map-bar-strip {
+    position: relative;
+    flex: 0 0 22px;
+    border-bottom: 1px solid var(--border);
+}
+
+.map-detail-notes {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+/* a bar, by its pattern's letter, every bar of a letter in its colour; selected, filled and a bar under it */
+.map-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    font-size: 11px;
+    line-height: 21px;
+    padding-left: 3px;
+    border-left: 1px solid var(--border);
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.map-bar.lettered {
+    color: var(--text);
+    font-weight: 600;
+    background: color-mix(in srgb, hsl(var(--letter-hue) 60% 55%) 22%, transparent);
+}
+
+.map-bar.is-selected {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+    box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.map-bar:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+    z-index: 1;
+}
+
+.map-bar:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* what is selected, in words, under the detail until the inspector docks beside the map */
+.map-inspector {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+}
+
+.map-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.map-tab {
+    font-weight: 600;
+    border-bottom: 2px solid var(--accent);
+}
+
+.map-selected {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.map-crumbs {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.map-selected-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.map-selected-name {
+    margin: 0;
+    font-size: 15px;
+}
+
+.map-selected-row h4 {
+    margin: 0 0 2px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.map-letters {
+    margin: 0;
+    font-family: ui-monospace, monospace;
+    letter-spacing: 0.1em;
+}
+
+.map-values {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 12px;
+    margin: 0;
+}
+
+.map-values dt {
+    color: var(--muted);
+}
+
+.map-values dd {
+    margin: 0;
+}
+
+.map-export {
+    align-self: start;
+}
+
 /* too narrow for a map before the parts' list (interaction §7): neither it nor its button */
 @media (max-width: 759px) {
     #map,

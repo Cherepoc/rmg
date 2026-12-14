@@ -1,4 +1,5 @@
 import { DRUM_KITS, INSTRUMENT_FAMILIES } from "./instruments.js";
+import { keepChannels } from "./midi-filter.js";
 import { PARTS } from "./settings.js";
 import { minutesAndSeconds } from "./text.js";
 
@@ -6,8 +7,10 @@ import { minutesAndSeconds } from "./text.js";
  *     The song as a map, under the song panel at the window's width: a header that plays it, the song's values as a bar of
  *     chips, the whole song as a thin strip, its sections on a lane in the order they play, their energy and their chords
  *     under them, and a grid of the parts that play in it, a row each, a cell for each part in each section, its notes
- *     drawn in it and none where it rests. It only shows the song the page has (app.js), from its view and its notes, and
- *     plays it through the page's player; nothing in it changes the song.
+ *     drawn in it and none where it rests; under them the detail of what is selected, its notes larger and its bars by
+ *     their patterns, and what is selected said in words, with its part's export. It only shows the song the page has
+ *     (app.js), from its view and its notes, and plays it through the page's player, looping a section where asked;
+ *     nothing in it changes the song.
  */
 
 /** The parts a row is shown for, in the mixer's order, the riff's twin beside the riff. */
@@ -49,6 +52,12 @@ const ENERGY_REACH = 2.5;
 const PLAY_ICON = "M8 5v14l11-7z";
 const PAUSE_ICON = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z";
 const STOP_ICON = "M6 6h12v12H6z";
+
+/** A part played with another as one, whose export takes the other's channels too: the riff and its twin. */
+const PARTNERS = { riff: "riffTwin", riffTwin: "riff" };
+
+/** How far the detail's notes keep from its edges, and each part's band from the next where it shows several. */
+const DETAIL_INSET = 4;
 
 /** The page's side of the window: what it leaves free of the map either side, as its body does. */
 const GUTTER = 16;
@@ -108,10 +117,16 @@ export function createMap({ playOrPause, stop, playFrom }) {
     fromHere.title = "Play from the start of the section selected";
     fromHere.addEventListener("click", () => playFromHere());
     const stopping = iconButton("Stop", STOP_ICON, () => stop());
+    // the section selected played again and again while it is pressed in, the page's alone: the song is as it was
+    const looping = html("button", "map-loop", "Loop");
+    looping.type = "button";
+    looping.title = "Loop the section selected (L)";
+    looping.setAttribute("aria-pressed", "false");
+    looping.addEventListener("click", () => toggleLoop());
     // what the status line says, while the map is open, which may be scrolled out of sight above it; only said there
     const message = html("p", "map-message");
     const header = html("div", "map-header");
-    header.append(play, fromHere, stopping, message);
+    header.append(play, fromHere, stopping, looping, message);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -156,10 +171,43 @@ export function createMap({ playOrPause, stop, playFrom }) {
     grid.setAttribute("aria-label", "Parts in each section");
 
     lanes.append(sectionLane, energyLane, chordsLane, grid, playhead);
-    region.append(header, songBar, overview, lanes);
+
+    // --- the detail of what is selected, and what it is in words ---------------------------------------------------------
+
+    const detailHead = html("div", "map-lane-head map-detail-head");
+    const barStrip = html("div", "map-bar-strip");
+    barStrip.setAttribute("role", "listbox");
+    barStrip.setAttribute("aria-label", "Bars");
+    barStrip.setAttribute("aria-orientation", "horizontal");
+    const detailCanvas = html("canvas", "map-detail-notes");
+    detailCanvas.setAttribute("aria-hidden", "true");
+    const detailHeadPlay = html("div", "map-playhead");
+    const detailTrack = html("div", "map-detail-track");
+    detailTrack.append(barStrip, detailCanvas, detailHeadPlay);
+    const detail = html("div", "map-detail");
+    detail.append(detailHead, detailTrack);
+
+    const inspector = html("section", "map-inspector");
+    const tabs = html("div", "map-tabs");
+    tabs.setAttribute("role", "tablist");
+    const selectedTab = html("button", "map-tab", "Selected");
+    selectedTab.type = "button";
+    selectedTab.id = "map-selected-tab";
+    selectedTab.setAttribute("role", "tab");
+    selectedTab.setAttribute("aria-selected", "true");
+    selectedTab.setAttribute("aria-controls", "map-selected");
+    tabs.append(selectedTab);
+    const selectedPanel = html("div", "map-selected");
+    selectedPanel.id = "map-selected";
+    selectedPanel.setAttribute("role", "tabpanel");
+    selectedPanel.setAttribute("aria-labelledby", "map-selected-tab");
+    inspector.append(tabs, selectedPanel);
+
+    region.append(header, songBar, overview, lanes, detail, inspector);
 
     // --- what is shown, and selected ------------------------------------------------------------------------------------
 
+    // the song shown: its view, its file, the name it is downloaded under and the values its bar shows
     let song = null;
     // the blocks of the lane, the grid's column heads, its row heads, its cells by row and column, its corner, and each
     // row's notes, which its canvas draws
@@ -176,14 +224,36 @@ export function createMap({ playOrPause, stop, playFrom }) {
     // section (a cell); its appearance, which Play from here plays from, where it has one
     let selected = null;
     let isReady = false;
+    // the bar of the detail's strip selected, by its place in the section, none until one is; the bar strip's tab stop
+    let bar = null;
+    let barAt = 0;
+    // whether the loop is on, and the section it plays, the last one selected
+    let isLooping = false;
+    let loopAt = null;
+    // the detail's span of the song, which its playhead is placed along
+    let detailSpan = null;
 
     /** The appearance selected, by its place in the song; none for the song or a part across it. */
     const selectedAppearance = () => (selected === null || selected.kind === "corner" || selected.kind === "row" ? null : selected.column);
 
+    /** Where a bar of an appearance starts and ends, in seconds, the last ending where the appearance does. */
+    function barSpan(appearance, index) {
+        const bars = song.view.bars;
+        const start = bars[appearance.firstBar + index];
+        return { start, end: index + 1 < appearance.barCount ? bars[appearance.firstBar + index + 1] : appearance.end };
+    }
+
+    /** Plays from the start of the section selected, or of its bar selected in the detail. */
     function playFromHere() {
         const at = selectedAppearance();
         if (song === null || at === null || !isReady) return;
-        playFrom(song.view.appearances[at].start);
+        const appearance = song.view.appearances[at];
+        playFrom(bar === null ? appearance.start : barSpan(appearance, bar).start);
+    }
+
+    function toggleLoop() {
+        isLooping = !isLooping;
+        looping.setAttribute("aria-pressed", String(isLooping));
     }
 
     function showFromHere() {
@@ -206,7 +276,23 @@ export function createMap({ playOrPause, stop, playFrom }) {
             element.classList.add("is-selected");
             element.setAttribute("aria-selected", "true");
         }
+        // the loop follows the section selected; a bar selected is of the selection it was selected in
+        const at = selectedAppearance();
+        if (at !== null) loopAt = at;
+        bar = null;
+        barAt = 0;
         showFromHere();
+        showDetail();
+        showSelected();
+    }
+
+    /** Brings the first line of what is selected into view where it is below the window, at the widths it sits under the detail, for a selection made by the keys. */
+    function reveal() {
+        if (!window.matchMedia("(max-width: 1039px)").matches) return;
+        const first = selectedPanel.firstElementChild;
+        if (first === null) return;
+        const box = first.getBoundingClientRect();
+        if (box.top < 0 || box.bottom > window.innerHeight) first.scrollIntoView({ block: "nearest" });
     }
 
     /** The grid's element at a row and a column: the corner, a column head, a row head or a cell. */
@@ -228,6 +314,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
         element.tabIndex = 0;
         element.focus();
         select(gridSelection(at));
+        reveal();
     }
 
     /** Moves the lane's focus, its one tab stop, to a block, selecting it. */
@@ -237,11 +324,20 @@ export function createMap({ playOrPause, stop, playFrom }) {
         blocks[index].tabIndex = 0;
         blocks[index].focus();
         select({ kind: "block", column: index });
+        reveal();
     }
 
-    /** The keys both the lane and the grid take: Space plays or pauses, Shift+Space plays from the section selected. */
+    /**
+     *     The keys the lane, the grid and the bar strip take alike: Space plays or pauses, Shift+Space plays from the
+     *     section selected, L loops it, read by where the key is, whatever the keyboard's layout.
+     */
     function playingKey(event) {
-        if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) return false;
+        if (event.ctrlKey || event.metaKey || event.altKey) return false;
+        if (event.code === "KeyL" && !event.shiftKey) {
+            toggleLoop();
+            return true;
+        }
+        if (event.key !== " ") return false;
         if (event.shiftKey) playFromHere();
         else playOrPause();
         return true;
@@ -298,10 +394,67 @@ export function createMap({ playOrPause, stop, playFrom }) {
             // a cell or a head goes back to the song, the corner; the corner stays
             if (row === 0 && column === 0) return;
             next = { row: 0, column: 0 };
+        } else if (event.key === "Enter" && !isControl) {
+            // into the detail's bar strip, where the selection has bars
+            if (barBoxes().length === 0) return;
+            event.preventDefault();
+            focusBar(barAt);
+            return;
         }
         if (next === null) return;
         event.preventDefault();
         focusGrid(next);
+    });
+
+    // the bar strip: the arrows along it, each bar focused selected, Escape back to the grid's place it came from
+    const barBoxes = () => [...barStrip.children];
+
+    function focusBar(index) {
+        const boxes = barBoxes();
+        boxes[barAt].tabIndex = -1;
+        barAt = index;
+        boxes[index].tabIndex = 0;
+        boxes[index].focus();
+        selectBar(index);
+    }
+
+    function selectBar(index) {
+        bar = index;
+        barBoxes().forEach((x, i) => {
+            x.classList.toggle("is-selected", i === index);
+            x.setAttribute("aria-selected", String(i === index));
+        });
+    }
+
+    // a bar reached by Tab is selected as one reached by the arrows is
+    barStrip.addEventListener("focusin", (event) => {
+        const index = barBoxes().indexOf(event.target);
+        if (index < 0 || index === bar) return;
+        barBoxes().forEach((x, i) => (x.tabIndex = i === index ? 0 : -1));
+        barAt = index;
+        selectBar(index);
+    });
+
+    barStrip.addEventListener("keydown", (event) => {
+        const boxes = barBoxes();
+        if (song === null || boxes.length === 0) return;
+        if (playingKey(event)) {
+            event.preventDefault();
+            return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const last = boxes.length - 1;
+        const moves = { ArrowLeft: barAt - 1, ArrowRight: barAt + 1, Home: 0, End: last };
+        if (event.key in moves) {
+            focusBar(Math.min(Math.max(moves[event.key], 0), last));
+        } else if (event.key === "Escape") {
+            // back to what the bars are of: its block on the lane, or its place in the grid
+            if (selected?.kind === "block") blocks[selected.column].focus();
+            else gridElement(gridAt).focus();
+        } else {
+            return;
+        }
+        event.preventDefault();
     });
 
     // --- drawing a song ---------------------------------------------------------------------------------------------------
@@ -409,20 +562,27 @@ export function createMap({ playOrPause, stop, playFrom }) {
         }));
     }
 
-    /** The rows of the grid: a part that plays in the song each, the channels it plays on and its notes. */
+    /**
+     *     The rows of the grid: a part that plays in the song each, its notes, and the channels its export takes, from 0, its
+     *     own and its partner's (PARTNERS).
+     */
     function rowsOf(view, report, notes, instruments) {
         const playing = new Set(view.appearances.flatMap((x) => x.plays));
         const partOf = new Map();
+        const channelsOf = new Map();
         for (const part of ROW_PARTS) {
             const reported = report.parts[part];
             if (reported === undefined) continue;
             // a part's channels, from 1, as the report numbers them: its own, its second take's and its riser's
-            for (const channel of [reported.channel, reported.double, reported.riser]) if (channel != null) partOf.set(channel - 1, part);
+            const channels = [reported.channel, reported.double, reported.riser].filter((x) => x != null).map((x) => x - 1);
+            for (const channel of channels) partOf.set(channel, part);
+            channelsOf.set(part, channels);
         }
         return ROW_PARTS.filter((part) => playing.has(part)).map((part) => ({
             part,
             instrument: instrumentName(part, instruments[part] ?? report.parts[part]?.instrument ?? 0),
             notes: notes.filter((x) => partOf.get(x.channel) === part),
+            channels: [...(channelsOf.get(part) ?? []), ...(channelsOf.get(PARTNERS[part]) ?? [])],
         }));
     }
 
@@ -531,6 +691,202 @@ export function createMap({ playOrPause, stop, playFrom }) {
         }
     }
 
+    // --- the detail of what is selected ------------------------------------------------------------------------------------
+
+    /**
+     *     What the detail shows of the selection: the parts, their span of the song and the appearance it is, if one. A cell
+     *     its part over its section, a section every part that plays in it, a part's row the part over the whole song, and
+     *     the song every part.
+     */
+    function detailOf() {
+        const view = song.view;
+        const whole = { start: 0, end: view.seconds, appearance: null };
+        if (selected.kind === "corner") return { ...whole, parts: rows };
+        if (selected.kind === "row") return { ...whole, parts: [rows[selected.row]] };
+        const appearance = view.appearances[selected.column];
+        const parts = selected.kind === "cell" ? [rows[selected.row]] : rows.filter((x) => appearance.plays.includes(x.part));
+        return { start: appearance.start, end: appearance.end, appearance, parts };
+    }
+
+    /** A bar pattern's letter, A for the first. */
+    const letterOf = (index) => String.fromCharCode(65 + (index % 26));
+
+    /** The bar strip and the head of the detail, for what is selected; its notes drawn (drawDetail). */
+    function showDetail() {
+        if (song === null || selected === null) return;
+        const shown = detailOf();
+        detailSpan = shown;
+        const label = selected.kind === "corner" ? "Song" : selected.kind === "row" ? PART_NAMES[shown.parts[0].part]
+            : selected.kind === "cell" ? `${PART_NAMES[shown.parts[0].part]}, ${roleLabel(shown.appearance.role)}` : roleLabel(shown.appearance.role);
+        detailHead.textContent = label;
+
+        // a box for each bar of the section, by its pattern's letter where a part is selected that has patterns, else by
+        // its number, every bar of a letter looking alike
+        const appearance = shown.appearance;
+        const letters = selected.kind === "cell" ? appearance.letters?.[shown.parts[0].part] : undefined;
+        const boxes = appearance === null ? [] : Array.from({ length: appearance.barCount }, (_, i) => {
+            const letter = letters?.[i];
+            const box = html("div", "map-bar", letter === undefined ? String(i + 1) : letterOf(letter));
+            box.setAttribute("role", "option");
+            box.setAttribute("aria-selected", "false");
+            box.setAttribute("aria-label", letter === undefined ? `Bar ${i + 1}` : `Bar ${i + 1}, pattern ${letterOf(letter)}`);
+            box.tabIndex = i === 0 ? 0 : -1;
+            if (letter !== undefined) {
+                box.dataset.letter = letterOf(letter);
+                box.style.setProperty("--letter-hue", String((200 + letter * 67) % 360));
+                box.classList.add("lettered");
+            }
+            const { start, end } = barSpan(appearance, i);
+            box.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
+            box.style.width = `${(100 * (end - start)) / (appearance.end - appearance.start)}%`;
+            box.addEventListener("click", () => {
+                barBoxes()[barAt].tabIndex = -1;
+                barAt = i;
+                box.tabIndex = 0;
+                selectBar(i);
+            });
+            box.addEventListener("dblclick", () => playFrom(start));
+            return box;
+        });
+        barStrip.replaceChildren(...boxes);
+        barStrip.hidden = boxes.length === 0;
+        detail.classList.toggle("has-bars", boxes.length > 0);
+        drawDetail();
+    }
+
+    /**
+     *     Draws the detail's notes: one part's large, a pitched part's as a piano roll, a row a pitch, the drums' as a grid,
+     *     a row a drum played, a hit a mark; several parts each in a band of its own; the bars ruled under them, a section's
+     *     start more strongly over the whole song.
+     */
+    function drawDetail() {
+        if (song === null || region.hidden || detailSpan === null) return;
+        const scale = window.devicePixelRatio || 1;
+        const { width, height } = detailCanvas.getBoundingClientRect();
+        if (width === 0 || height === 0) return;
+        detailCanvas.width = Math.round(width * scale);
+        detailCanvas.height = Math.round(height * scale);
+        const context = detailCanvas.getContext("2d");
+        context.scale(scale, scale);
+        const { start, end, parts } = detailSpan;
+        const x = (seconds) => (width * (seconds - start)) / (end - start);
+        const ink = getComputedStyle(region).getPropertyValue("--border").trim() || "#888";
+
+        context.fillStyle = ink;
+        context.globalAlpha = 0.6;
+        for (const at of song.view.bars) if (at > start + 1e-6 && at < end - 1e-6) context.fillRect(Math.round(x(at)), 0, 1, height);
+        context.globalAlpha = 1;
+        for (const a of song.view.appearances) if (a.start > start + 1e-6 && a.start < end - 1e-6) context.fillRect(Math.round(x(a.start)) - 1, 0, 2, height);
+
+        let drawn = 0;
+        const band = height / Math.max(parts.length, 1);
+        parts.forEach(({ part, notes }, i) => {
+            const shown = notes.filter((n) => n.start >= start - 1e-6 && n.start < end - 1e-6);
+            drawn += shown.length;
+            const top = i * band + (parts.length > 1 ? 1 : 0);
+            const bottom = (i + 1) * band - (parts.length > 1 ? 1 : 0);
+            if (parts.length > 1 && i > 0) {
+                context.fillStyle = ink;
+                context.fillRect(0, Math.round(i * band), width, 1);
+            }
+            if (shown.length === 0) return;
+            // the rows: every pitch from the lowest to the highest, or the drums each one played
+            const pitches = part === "drum" ? [...new Set(shown.map((n) => n.pitch))].sort((p, q) => q - p) : null;
+            const [low, high] = shown.reduce(([l, h], n) => [Math.min(l, n.pitch), Math.max(h, n.pitch)], [127, 0]);
+            const count = pitches === null ? high - low + 1 : pitches.length;
+            const inset = Math.min(DETAIL_INSET, (bottom - top) / 4);
+            const step = (bottom - top - 2 * inset) / count;
+            const rowOf = (pitch) => (pitches === null ? high - pitch : pitches.indexOf(pitch));
+            const tall = Math.max(Math.min(step - (step > 4 ? 1 : 0), 14), 1);
+            context.fillStyle = `hsl(${hueOf(part)} 65% 48%)`;
+            for (const note of shown) {
+                const left = x(note.start);
+                const wide = part === "drum" ? Math.min(Math.max(tall, 2), 5) : Math.max(x(note.end) - left, 1.5);
+                const y = top + inset + rowOf(note.pitch) * step + (step - tall) / 2;
+                context.globalAlpha = 0.45 + (0.55 * note.velocity) / 127;
+                context.fillRect(left, y, wide, tall);
+            }
+            context.globalAlpha = 1;
+        });
+        // how many notes it shows, which a test reads
+        detail.dataset.notes = String(drawn);
+    }
+
+    // --- what is selected, in words ---------------------------------------------------------------------------------------
+
+    /** A section's role as a label says it, "Chorus", "Pre-chorus". */
+    const roleLabel = (role) => capitalised(ROLE_NAMES[role] ?? role);
+
+    /**
+     *     A section's name for what of it is selected: "every chorus (3 times; from the 2nd)" for a section that plays more
+     *     than once, by the one selected, else "the chorus".
+     */
+    function sectionName(appearance) {
+        const times = song.view.appearances.filter((x) => x.id === appearance.id).length;
+        const role = ROLE_NAMES[appearance.role] ?? appearance.role;
+        return times > 1 ? `every ${role} (${times} times; from the ${ordinal(appearance.ordinal + 1)})` : `the ${role}`;
+    }
+
+    /** The Selected tab's lines for what is selected: where it is, its name, Play from here, its bar pattern, its export, and the song's values at the corner. */
+    function showSelected() {
+        if (song === null || selected === null) return;
+        const view = song.view;
+        const appearance = selectedAppearance() === null ? null : view.appearances[selected.column];
+        const row = selected.kind === "cell" || selected.kind === "row" ? rows[selected.row] : null;
+        const crumbs = ["Song", ...(appearance === null ? [] : [roleLabel(appearance.role)]), ...(row === null ? [] : [PART_NAMES[row.part]])];
+        const name = selected.kind === "corner" ? "The song"
+            : selected.kind === "row" ? `${PART_NAMES[row.part]}, whole song`
+            : selected.kind === "cell" ? `${PART_NAMES[row.part]} in ${sectionName(appearance)}`
+            : capitalised(sectionName(appearance));
+
+        const lines = [];
+        const where = html("nav", "map-crumbs", crumbs.join(" › "));
+        where.setAttribute("aria-label", "Where");
+        lines.push(where);
+        const title = html("div", "map-selected-title");
+        title.append(html("h3", "map-selected-name", name));
+        if (appearance !== null) {
+            const button = html("button", "map-from-here", "▶ Play from here");
+            button.type = "button";
+            button.disabled = !isReady;
+            button.addEventListener("click", () => playFromHere());
+            title.append(button);
+        }
+        lines.push(title);
+
+        const letters = selected.kind === "cell" ? appearance.letters?.[row.part] : undefined;
+        if (letters !== undefined) {
+            const pattern = html("div", "map-selected-row");
+            pattern.append(html("h4", null, "The bar pattern"), html("p", "map-letters", letters.map(letterOf).join(" ")));
+            lines.push(pattern);
+        }
+        if (selected.kind === "corner") {
+            const values = html("dl", "map-values");
+            for (const { name: key, value } of song.values) values.append(html("dt", null, key), html("dd", null, value));
+            lines.push(values);
+        }
+        if (row !== null) {
+            const exporting = html("button", "map-export", `${PART_NAMES[row.part]}, whole song (.mid)`);
+            exporting.type = "button";
+            exporting.title = `Download ${PART_NAMES[row.part].toLowerCase()} alone over the whole song, as a MIDI file`;
+            exporting.addEventListener("click", () => exportPart(row));
+            lines.push(exporting);
+        }
+        selectedPanel.replaceChildren(...lines);
+    }
+
+    /** Downloads a part alone over the whole song: the song's file with its channels and the conductor's track only. */
+    function exportPart({ part, channels }) {
+        const file = keepChannels(song.file, new Set(channels));
+        if (file === null) return;
+        const url = URL.createObjectURL(new Blob([file], { type: "audio/midi" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${song.fileName}-${part.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}.mid`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+
     /** Puts the map at the window's width under whatever is above it, and tells its parent where it starts, so that what sits beside that keeps clear of it. */
     function fit() {
         if (region.hidden) return;
@@ -551,6 +907,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
         if (width !== lastWidth) {
             lastWidth = width;
             drawNotes();
+            drawDetail();
         }
     });
     window.addEventListener("resize", fit);
@@ -566,6 +923,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
             resized.observe(lanes);
             fit();
             drawNotes();
+            drawDetail();
         },
         close() {
             region.hidden = true;
@@ -574,12 +932,15 @@ export function createMap({ playOrPause, stop, playFrom }) {
         },
         /**
          *     Shows a song: its view (the server's), its notes (notes.js), its report (X-Song-Settings), its harmony
-         *     (harmony.js), the values its bar shows, each a name and a value, and each part's instrument, by its program.
-         *     Focus and the selection stay where they were, as far as the song has them.
+         *     (harmony.js), the values its bar shows, each a name and a value, each part's instrument, by its program, and its
+         *     file and the name it is downloaded under, which a part's export is made from and named by. Focus and the
+         *     selection stay where they were, as far as the song has them.
          */
-        show({ view, notes, report, harmony, values, instruments }) {
-            const hadFocus = region.contains(document.activeElement) ? (blocksBox.contains(document.activeElement) ? "lane" : grid.contains(document.activeElement) ? "grid" : null) : null;
-            song = { view };
+        show({ view, notes, report, harmony, values, instruments, file, fileName }) {
+            const hadFocus = region.contains(document.activeElement)
+                ? (blocksBox.contains(document.activeElement) ? "lane" : grid.contains(document.activeElement) ? "grid" : barStrip.contains(document.activeElement) ? "bars" : null)
+                : null;
+            song = { view, file, fileName, values };
             const names = namesOf(view.appearances);
             rows = rowsOf(view, report, notes, instruments);
             showSongBar(values);
@@ -598,8 +959,9 @@ export function createMap({ playOrPause, stop, playFrom }) {
             const was = selected ?? { kind: "corner" };
             const fits = (was.column === undefined || was.column < heads.length) && (was.row === undefined || was.row < rowHeads.length);
             select(fits ? was : { kind: "corner" });
+            if (loopAt !== null && loopAt >= view.appearances.length) loopAt = null;
             if (hadFocus === "lane" && blocks.length > 0) blocks[laneAt].focus();
-            if (hadFocus === "grid") gridElement(gridAt).focus();
+            if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
             lastWidth = 0;
             drawNotes();
         },
@@ -609,6 +971,18 @@ export function createMap({ playOrPause, stop, playFrom }) {
             const share = Math.min(Math.max(seconds / song.view.seconds, 0), 1);
             lanes.style.setProperty("--at", String(share));
             overview.style.setProperty("--at", String(share));
+            // and over the detail, where its span has the time
+            if (detailSpan !== null) {
+                const inside = seconds >= detailSpan.start && seconds <= detailSpan.end;
+                detailHeadPlay.hidden = !inside;
+                detailTrack.style.setProperty("--at", String(inside ? (seconds - detailSpan.start) / (detailSpan.end - detailSpan.start) : 0));
+            }
+        },
+        /** The span the loop plays, in seconds, while it is on and a section has been selected; none otherwise. */
+        get loop() {
+            if (!isLooping || song === null || loopAt === null) return null;
+            const { start, end } = song.view.appearances[loopAt];
+            return { start, end };
         },
         /** What the page's status line says, said again in the header. */
         say(text, isError) {
@@ -626,6 +1000,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
             play.disabled = !ready;
             stopping.disabled = !ready;
             showFromHere();
+            for (const button of selectedPanel.querySelectorAll(".map-from-here")) button.disabled = !ready;
         },
     };
 }
