@@ -903,7 +903,7 @@ internal sealed class SectionGenerator
                         BuildBars = rhythmKeys => PlayedOn(first.Line.BuildBars(rhythmKeys), own, trackNumber)
                     });
                 }
-                yield return (trackNumber, bars with { Timeline = line.Appear(0, 0).Trim(meter.PatternDuration) }, line);
+                yield return (trackNumber, bars with { Timeline = line.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, line);
                 continue;
             }
 
@@ -943,7 +943,7 @@ internal sealed class SectionGenerator
                 hooks
             );
             StateTrace.RecordSection(TracePoints.MelodyAnswer, SectionTrace, sectionId, $"{amount:F2}", amount);
-            yield return (trackNumber, bars with { Timeline = melody.Appear(0, 0).Trim(meter.PatternDuration) }, melody);
+            yield return (trackNumber, bars with { Timeline = melody.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, melody);
         }
     }
 
@@ -1421,14 +1421,14 @@ internal sealed record GeneratedSection(
             // a solo's background its own line as the section first played it, unimprovised, as a band's riff behind a solo is
             var improvised = Background is { } backing && Roles[line.Track] == backing.Part ? 0 : improvisation;
             var bars = drawn == 1
-                ? line.Appear(appearance, improvised).Trim(Meter.PatternDuration)
-                : Enumerable.Range(0, pairs).Select(pair => line.Appear(pairs * appearance + pair, improvised)).Unroll().Trim(drawn * Meter.PatternDuration);
+                ? line.Appear(SectionLine.KeyOf(appearance, 0), appearance > 0, improvised).Trim(Meter.PatternDuration)
+                : Enumerable.Range(0, pairs).Select(pair => line.Appear(SectionLine.KeyOf(appearance, pair), appearance > 0 || pair > 0, improvised)).Unroll().Trim(drawn * Meter.PatternDuration);
             var events = bars.TrackTimelineMap[line.Track].EventTimeline;
             if (Deceptive is not null)
             {
                 // the pass before the last, its pair's question or answer, moved on a pass
                 var (pair, half) = ((drawn - 1) / 2, (drawn - 1) % 2);
-                var again = line.Appear(pairs * appearance + pair, improvised).TrackTimelineMap[line.Track].EventTimeline
+                var again = line.Appear(SectionLine.KeyOf(appearance, pair), appearance > 0 || pair > 0, improvised).TrackTimelineMap[line.Track].EventTimeline
                     .Where(x => x.IsWithin(half * Meter.PatternDuration, (half + 1) * Meter.PatternDuration)).Select(x => x.Shift((drawn - half) * Meter.PatternDuration));
                 events = EventTimeline.Create(Plays * Meter.PatternDuration, [..events, ..again]);
             }

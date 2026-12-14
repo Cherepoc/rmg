@@ -562,20 +562,29 @@ internal sealed record SectionLine(
     private const int ResetStream = 2;
 
     /// <summary>
-    ///     The line's bars as the section plays them the given time, from 0, unplaced: the first time as they were made,
-    ///     and every later time improvised by the amount given (<see cref="MelodyLayers.Improvisation" />), each appearance
+    ///     A line's key at an appearance of its section, by the appearance and its pair of plays in it, a question and its
+    ///     answer, so that what the appearance draws is its own whatever passes the section plays.
+    /// </summary>
+    public static long KeyOf(int appearance, int pair) => Seeds.Key(appearance, pair);
+
+    /// <summary>
+    ///     The line's bars as the section plays them at an appearance, by its key, unplaced: as they were made where it does
+    ///     not improvise, the first time the section plays its question, and every later time improvised by the amount
+    ///     given (<see cref="MelodyLayers.Improvisation" />), each appearance
     ///     from the first, not from the one before, so that the section keeps its tune: the bars of a letter draw their
     ///     rhythm afresh, alike, where a phrase varies (<see cref="MelodyLayers.AnswerShare" />), by the amount times
     ///     <see cref="MelodyLayers.ImprovisedRhythm" />, and its notes are mutated by the amount. Every note carries how its
     ///     chord leads out and lands, and a phrase's first note whether it starts afresh, drawn for every appearance.
     /// </summary>
-    public TrackEventStateTimelineMap<StateMap> Appear(int appearance, double amount)
+    /// <param name="key">The appearance's key, its section's appearance's and its pair of plays' in it, which it draws by.</param>
+    /// <param name="improvises">Whether it improvises: every time but the first question.</param>
+    public TrackEventStateTimelineMap<StateMap> Appear(long key, bool improvises, double amount)
     {
         var bars = Bars;
-        var seed = Seeds.Derive(Seed, appearance);
+        var seed = Seeds.Derive(Seed, key);
         // the line's share of the song's improvisation
         amount *= Profile.ImprovisationShare;
-        if (appearance > 0 && amount > 0)
+        if (improvises && amount > 0)
         {
             var context = new GenerationContext(Seeds.Derive(seed, RhythmStream));
             // a draw per letter, which its bars redraw their rhythm below, the likelier where a phrase varies
@@ -585,7 +594,7 @@ internal sealed record SectionLine(
                 ..Enumerable.Range(0, 2 * Letters.Length).Select(bar =>
                     {
                         var chance = MelodyLayers.AnswerShare(bar, HarmonicRhythm.Meter.PhraseBars) > 0 ? Tilt.Of(MelodyLayers.ImprovisedRhythm, 1).Chance(amount, 1) : 0;
-                        return draws[Letters[bar % Letters.Length]] < chance ? appearance : 0;
+                        return draws[Letters[bar % Letters.Length]] < chance ? key : 0;
                     }
                 )
             ];
