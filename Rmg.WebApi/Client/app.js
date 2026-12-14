@@ -134,6 +134,7 @@ const map = createMap({
     saveCopy: () => saveCopy(),
     undo: () => stepHistory(true),
     redo: () => stepHistory(false),
+    toggleUnedited: () => toggleUnedited(),
     tell: (text) => setStatus(text),
 });
 elements.songPanel.after(map.element);
@@ -195,6 +196,9 @@ let editHistory = { undo: [], redo: [] };
 let songUnused = null;
 // how many of the song's edits the server said it did not apply, as far as its view said
 let songServerNotApplied = 0;
+// whether the song on the page is heard as RMG made it, Hear unedited pressed in: asked for with its settings alone, its
+// edits, its link, its ✎ entry and its changes to undo staying the edited song's
+let isUnedited = false;
 // the song's ✎ entry in So far, by its id, from its first edit on, kept while the song is on the page though D5 takes the
 // entry out; null for a song never edited here
 let songEntryId = null;
@@ -354,6 +358,9 @@ function updateTransport() {
         else button.removeAttribute("aria-describedby");
     }
 }
+
+/** The edits the song on the page is heard with: none while Hear unedited is pressed in, else its own. */
+const heardEdits = () => (isUnedited ? { form: null, takes: [], sets: [] } : { form: songForm, takes: songTakes, sets: songSets });
 
 /** Whether the song on the page has changes of yours, its order, its takes, its set values or what a link held that could not be used. */
 function isEdited() {
@@ -1239,7 +1246,7 @@ async function readAnswer(response, seed) {
  *     which replaces it where it plays, and takes its place on the list, as one gone back to keeps its own
  *     (<paramref name="keepsPlace" />).
  */
-async function generate(seed, { isRolled = seed === null, isRemade = false, keepsPlace = false, signal = undefined, asked = settings, edit = null, edited = null } = {}) {
+async function generate(seed, { isRolled = seed === null, isRemade = false, keepsPlace = false, signal = undefined, asked = settings, edit = null, edited = null, goesOn = false, said = null } = {}) {
     if (isEveryPartOff(asked)) {
         showEveryPartOff();
         return false;
@@ -1286,7 +1293,10 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         let unusedForm = null;
         // an edited link's song asked for with its view, which says whether its order was used
         const isViewed = map.isOpen || edited?.fromLink === true;
-        let request = songRequest(seed, requested, { skip, form, takes, sets });
+        // a remake heard unedited asked for with the settings alone, its edits kept as the song's
+        const isPlain = isRemade && isUnedited;
+        const asking = () => songRequest(seed, requested, isPlain ? { skip, form: null, takes: [], sets: [] } : { skip, form, takes, sets });
+        let request = asking();
         // a song the map was shown before, as one gone back to on the list, taken as it was answered; another asked for
         let answer = map.isOpen && seed !== null ? keptView(request) : null;
         if (answer === null) {
@@ -1295,7 +1305,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             if (response.status === 400 && edited?.fromLink === true && form !== null && !signal?.aborted) {
                 unusedForm = form;
                 form = null;
-                request = songRequest(seed, requested, { skip, form, takes, sets });
+                request = asking();
                 response = await requestSong(request, signal, isViewed);
             }
             if (!response.ok) {
@@ -1312,7 +1322,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             unusedForm = form;
             form = null;
         }
-        const serverNotApplied = form === null && takes.length === 0 && sets.length === 0 ? 0 : answer.view?.edits?.notApplied?.length ?? 0;
+        const serverNotApplied = isPlain ? songServerNotApplied : form === null && takes.length === 0 && sets.length === 0 ? 0 : answer.view?.edits?.notApplied?.length ?? 0;
         // let go of once it was all here, which the reading no longer notices
         if (signal?.aborted) return false;
 
@@ -1359,6 +1369,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             songUnused = unusedForm ?? edited?.unused ?? null;
             songEntryId = edited?.entryId ?? null;
             editHistory = { undo: [], redo: [] };
+            // and is heard edited
+            isUnedited = false;
+            map.setUnedited(false);
         } else if (edit === null && editHistory.undo.length + editHistory.redo.length > 0 && settingsBefore !== null
             && JSON.stringify(requestFor(songSeed, settingsBefore)) !== JSON.stringify(requestFor(songSeed, songSettings))) {
             // a change of the settings on a song changed in the map is one of its changes too, undone with the panel's
@@ -1382,11 +1395,11 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         showName();
         showSections(report);
         // kept too as the map asks for the song on the page, which a random song's request does not name
-        if (answer.view !== null) keepView(songRequest(songSeed, songSettings, { skip: songSkipped, form: songForm, takes: songTakes, sets: songSets }), answer);
+        if (answer.view !== null) keepView(songRequest(songSeed, songSettings, { skip: songSkipped, ...heardEdits() }), answer);
         // the map shows the song that came, its view with it, or asked for again with one, as a song asked for before
         // the map opened comes without
         // a remake by a change of the order going on from the same place in it as the old one was
-        const swapTo = edit !== null && shownView !== null && answer.view !== null ? placeAcross.bind(null, shownView, answer.view) : null;
+        const swapTo = (edit !== null || goesOn) && shownView !== null && answer.view !== null ? placeAcross.bind(null, shownView, answer.view) : null;
         let shown = null;
         if (map.isOpen) {
             if (answer.view !== null) shown = showMap(answer, edit);
@@ -1412,6 +1425,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         offerDownload(song);
         if (edit !== null) {
             sayEdit(edit, shown);
+        } else if (said !== null) {
+            setStatus(said);
         } else if (isRemade) {
             announce("The song is made again with the new settings.");
         } else {
@@ -2143,7 +2158,7 @@ async function exportMp3() {
     showWork(elements.exportMp3, `Exporting ${name}`);
 
     try {
-        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, form: songForm, takes: songTakes, sets: songSets }));
+        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, ...heardEdits() }));
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         const song = await response.arrayBuffer();
@@ -3328,7 +3343,7 @@ async function refreshDownload() {
     const refresh = new AbortController();
     downloadRefresh = refresh;
     try {
-        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, form: songForm, takes: songTakes, sets: songSets }), refresh.signal);
+        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, ...heardEdits() }), refresh.signal);
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         offerDownload(await response.arrayBuffer());
@@ -3430,6 +3445,8 @@ function openView() {
 function closeView() {
     viewAsk?.abort();
     viewAsk = null;
+    // the song page has the edited song, heard unedited no more
+    if (returnToEdited()) remakeHeard("Edited");
     map.close();
     rememberSong();
     document.body.classList.remove("editing");
@@ -3497,7 +3514,7 @@ new MutationObserver(() => {
  */
 async function askForView() {
     viewAsk?.abort();
-    const request = songRequest(songSeed, songSettings, { skip: songSkipped, form: songForm, takes: songTakes, sets: songSets });
+    const request = songRequest(songSeed, songSettings, { skip: songSkipped, ...heardEdits() });
     const kept = keptView(request);
     if (kept !== null) {
         showMap(kept);
@@ -3544,7 +3561,7 @@ function showMap({ song, report, view }, edit = null) {
     // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
     const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
     shownView = view;
-    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), form: songForm, edit });
+    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), form: heardEdits().form, edit });
     showMapButton();
     return shown;
 }
@@ -3559,6 +3576,7 @@ const editState = () => ({ settings: structuredClone(settings), form: structured
  *     takes the page's, and the song made again by them, the message saying what it did once it comes.
  */
 function changeEdits({ form, takes, sets }, edit) {
+    returnToEdited();
     editHistory.undo.push({ state: editState(), label: edit.message.replace(/\.$/, "") });
     editHistory.redo = [];
     pageForm = form;
@@ -3573,6 +3591,7 @@ function stepHistory(isUndo) {
     const to = isUndo ? editHistory.redo : editHistory.undo;
     const step = from.pop();
     if (step === undefined) return;
+    const wasUnedited = returnToEdited();
     to.push({ state: editState(), label: step.label });
     const isSettings = JSON.stringify(step.state.settings) !== JSON.stringify(settings);
     settings = structuredClone(step.state.settings);
@@ -3588,7 +3607,7 @@ function stepHistory(isUndo) {
     const isUnused = JSON.stringify(step.state.unused ?? null) !== JSON.stringify(songUnused);
     songUnused = step.state.unused ?? null;
     if (isUnused && JSON.stringify(pageForm) === JSON.stringify(songForm) && JSON.stringify(pageTakes) === JSON.stringify(songTakes)
-        && JSON.stringify(pageSets) === JSON.stringify(songSets) && !isSettings) {
+        && JSON.stringify(pageSets) === JSON.stringify(songSets) && !isSettings && !wasUnedited) {
         showUnusedChange(message);
         return;
     }
@@ -3644,6 +3663,45 @@ function remakeEdited(edit) {
         pageSets = songSets;
         showHistory();
         map.refresh();
+    }).finally(() => {
+        if (regeneration?.signal === signal) regeneration = null;
+    });
+}
+
+/**
+ *     Hear unedited (interaction §2): the song on the page made again as RMG made it, with its settings alone, going on from
+ *     the same place, your changes kept; pressed again, made with them again. A song with no changes says so.
+ */
+function toggleUnedited() {
+    if (songSeed === null) return;
+    if (!isUnedited && songForm === null && songTakes.length === 0 && songSets.length === 0) {
+        setStatus("No changes: this is the song as RMG made it");
+        return;
+    }
+    isUnedited = !isUnedited;
+    map.setUnedited(isUnedited);
+    remakeHeard(isUnedited ? "Unedited — your changes are kept. U or Hear unedited to go back." : "Edited");
+}
+
+/** Back to the edited song from Hear unedited, as a change or ← Song does first, the remake to come asking with the edits; whether it was unedited. */
+function returnToEdited() {
+    if (!isUnedited) return false;
+    isUnedited = false;
+    map.setUnedited(false);
+    return true;
+}
+
+/** The song on the page made again as Hear unedited has it, going on from the same place, the line saying which it is once it comes; pressed back where it cannot be made. */
+function remakeHeard(said) {
+    cancelRegeneration();
+    cancelDownloadRefresh();
+    regeneration = new AbortController();
+    const signal = regeneration.signal;
+    const wanted = isUnedited;
+    generate(songSeed, { isRemade: true, signal, goesOn: true, said }).then((made) => {
+        if (made || signal.aborted || isUnedited !== wanted) return;
+        isUnedited = !wanted;
+        map.setUnedited(isUnedited);
     }).finally(() => {
         if (regeneration?.signal === signal) regeneration = null;
     });

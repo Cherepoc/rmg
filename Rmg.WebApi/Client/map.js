@@ -9,7 +9,9 @@ import {
 import {
     choicesOf, clamped, drumStep, DRUM_ROLES, firstSentence, isRhythm, kindOf, moveWords, rowOf, setAt, STEP, subjectOf, VARIES, withoutSets, withSet, wordsOf,
 } from "./sets.js";
-import { hasDice, heardAt, nextTake, reachOf, sectionsOf, stateAt, takeAt, takeText, targetName, withoutTake, withTake } from "./takes.js";
+import {
+    hasDice, heardAt, letterOfTake, lettersCovered, nextTake, reachOf, sectionsOf, sectionWord, stateAt, takeAt, takeText, targetName, withoutTake, withTake,
+} from "./takes.js";
 
 /**
  *     The song as a map, the page's editing view, in the whole window: a header that plays it, the song's values as a bar of
@@ -131,7 +133,7 @@ const HOW_PHASE = "RF";
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getChoices, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
+export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getChoices, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, toggleUnedited, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -186,12 +188,19 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     redoing.title = "Redo the change undone (Ctrl+Shift+Z)";
     redoing.disabled = true;
     redoing.addEventListener("click", () => redo());
+    // the song as RMG made it heard while it is pressed in, your changes kept for when it is not
+    const unediting = html("button", "map-unedited", "Hear unedited");
+    unediting.type = "button";
+    unediting.title = "Hear the song as RMG made it, your changes kept (U)";
+    unediting.setAttribute("aria-pressed", "false");
+    unediting.setAttribute("aria-keyshortcuts", "U");
+    unediting.addEventListener("click", () => toggleUnedited());
     // what the status line says, while the map is open, out of sight behind it; only said there, with its buttons
     const message = html("p", "map-message");
     const messageText = html("span", "map-message-text");
     message.append(messageText);
     const header = html("div", "map-header");
-    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, looping, narrower, fitting, wider, message);
+    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, unediting, looping, narrower, fitting, wider, message);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -354,6 +363,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     let isPlaying = false;
     let isFollowing = true;
     let scrolledTo = 0;
+    // whether the song shown is the one RMG made, heard while Hear unedited is pressed in, which a change is not compared with
+    let isUnedited = false;
 
     /** How wide the lanes' heads are. */
     const headWidth = () => parseFloat(getComputedStyle(region).getPropertyValue("--head"));
@@ -545,12 +556,17 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
 
     /**
      *     The keys the lane, the grid and the bar strip take alike: Space plays or pauses, Shift+Space plays from the
-     *     section selected, L loops it, read by where the key is, whatever the keyboard's layout.
+     *     section selected, L loops it, U hears the song unedited or edited again, read by where the key is, whatever the
+     *     keyboard's layout.
      */
     function playingKey(event) {
         if (event.ctrlKey || event.metaKey || event.altKey) return false;
         if (event.code === "KeyL" && !event.shiftKey) {
             toggleLoop();
+            return true;
+        }
+        if (event.code === "KeyU" && !event.shiftKey) {
+            toggleUnedited();
             return true;
         }
         if (event.key !== " ") return false;
@@ -608,13 +624,16 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /**
      *     A change of the song made, its order, its takes or its set values, those not given as they are: the page takes them and remakes the song, which selects
      *     <paramref name="select" />'s appearance when it comes; sections kept settled first but where the change is
-     *     exactly what the user asked of them (Let the sections change, Keep the sections).
+     *     exactly what the user asked of them (Let the sections change, Keep the sections); a note of its own said after
+     *     its message, before sections kept's.
      */
-    function commit({ form, takes, sets = getSets() }, { message, target = null, join = null, select: next = null, section, part, again, offer: offered = null, noteActions = [], isExact = false }) {
+    function commit({ form, takes, sets = getSets() }, { message, target = null, join = null, select: next = null, section, part, again, offer: offered = null, noteActions = [], isExact = false, note: own }) {
         const settled = isExact ? { form, note: null } : settle(form, takes.length + sets.length);
-        const note = settled.note === "added" ? "The song's length now follows its sections."
-            : settled.note === "removed" ? "Its sections are no longer kept: the song's length may change."
-            : undefined;
+        const notes = [
+            own,
+            settled.note === "added" ? "The song's length now follows its sections." : settled.note === "removed" ? "Its sections are no longer kept: the song's length may change." : undefined,
+        ].filter((x) => x !== undefined);
+        const note = notes.length === 0 ? undefined : notes.join(" ");
         const actions = settled.note === "added" ? [{ label: "Let the sections change", action: () => letSectionsChange() }, ...noteActions] : noteActions;
         wanted = { key: next, hadFocus: blocksBox.contains(document.activeElement) };
         offer = offered;
@@ -712,10 +731,14 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return { role: columns.length > 0 ? song.view.appearances[columns[0]].role : null, columns, times: columns.length };
     }
 
-    /** A take's target in words: "Drums in every verse", "Chorus"; by the role the take keeps where the song plays the section nowhere now. */
-    function takeName(section, part, role = null) {
+    /**
+     *     A take's target in words: "Drums in every verse", "Chorus"; by the role the take keeps where the song plays the
+     *     section nowhere now; a bar pattern's with its letter, "Bass in the chorus, bar pattern B".
+     */
+    function takeName(section, part, role = null, letter = null) {
         const known = sectionOf(section);
-        return targetName(known.role ?? role, known.times, part, PART_NAMES[part] ?? part);
+        const name = targetName(known.role ?? role, known.times, part, PART_NAMES[part] ?? part);
+        return letter === null ? name : `${name}, bar pattern ${letterOf(letter)}`;
     }
 
     /** A name as it reads mid-sentence: "drums in every verse". */
@@ -736,6 +759,17 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return null;
     }
 
+    /** Where the bar selected in the detail takes its takes: its part's bar pattern, by its letter, in the cell's section; null where no bar of a part with patterns is. */
+    function letterAddress() {
+        if (song === null || selected?.kind !== "cell" || bar === null) return null;
+        const address = addressOf(selected);
+        const letter = address === null ? undefined : song.view.appearances[selected.column].letters?.[address.part]?.[bar];
+        return letter === undefined ? null : { ...address, letter, bar };
+    }
+
+    /** Where the take keys and Remove act: the pattern of the bar selected, else the selection. */
+    const keyAddress = () => letterAddress() ?? addressOf(selected);
+
     /** The target cells of a take hatched while the song is made again. */
     function markRemaking(section, part) {
         rows.forEach((row, r) => cells[r].forEach((cell, c) => {
@@ -748,23 +782,44 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return song.view.appearances[column]?.section === section && (part === null || rowPart === part || (part === "riff" && rowPart === "riffTwin"));
     }
 
-    /** Takes a take's state at an address, as one change, its message saying it: "Drums in every verse: take 3". */
+    /**
+     *     Takes a take's state at an address, as one change, its message saying it: "Drums in every verse: take 3"; a take of
+     *     a part or of a section taking with it the bar patterns' takes it covers, whose draws it changes, which its note
+     *     says.
+     */
     function changeTake(address, takes, text, again = undefined) {
         const { section, part, column } = address;
-        commit({ form: getForm(), takes }, {
-            message: `${takeName(section, part, address.role)}: ${text}.`,
+        const letter = address.letter ?? null;
+        const covered = letter === null ? lettersCovered(getTakes(), section, part) : [];
+        commit({ form: getForm(), takes: takes.filter((x) => !covered.includes(x)) }, {
+            message: `${takeName(section, part, address.role, letter)}: ${text}.`,
             target: columnKeys[column] ?? null,
             section,
             part,
             again,
+            note: covered.length === 0 ? undefined : coveredNote(covered, address, text.startsWith("take")),
         });
     }
 
-    /** Another take at an address, the highest it has had and one more. */
+    /**
+     *     What a change of a part's or a section's take says of the bar patterns' takes it took with it: "Your take 3 of bar
+     *     5's pattern was removed: another take of the bass replaces it. Undo brings it back."
+     */
+    function coveredNote(covered, { part, role }, isTake) {
+        const by = part === null ? `the ${sectionWord(role)}` : `the ${PART_NAMES[part].toLowerCase()}`;
+        const replacing = `${isTake ? "another take of" : "the change of"} ${by}`;
+        if (covered.length > 1) return `Your takes of ${covered.length} bar patterns were removed: ${replacing} replaces them. Undo brings them back.`;
+        const [x] = covered;
+        const pattern = part === null ? `bar ${x.bar + 1}'s ${PART_NAMES[x.part].toLowerCase()} pattern` : `bar ${x.bar + 1}'s pattern`;
+        return `Your take ${x.take} of ${pattern} was removed: ${replacing} replaces it. Undo brings it back.`;
+    }
+
+    /** Another take at an address, the highest it has had and one more; a bar pattern's kept with the bar it was taken at. */
     function roll(address) {
         const { section, part, role } = address;
-        const take = nextTake(getHeard(), section, part);
-        changeTake(address, withTake(getTakes(), section, part, take, role), `take ${take}`, () => {
+        const letter = address.letter ?? null;
+        const take = nextTake(getHeard(), section, part, letter);
+        changeTake(address, withTake(getTakes(), section, part, take, role, letter, address.bar ?? null), `take ${take}`, () => {
             if (song !== null) roll(address);
         });
     }
@@ -772,8 +827,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /** The take before or after at an address, among those heard (‹ ›), one change; nothing past either end. */
     function stepTake(address, delta) {
         const { section, part, role } = address;
+        const letter = address.letter ?? null;
         const takes = getTakes();
-        const { list, at } = heardAt(takes, getHeard(), section, part);
+        const { list, at } = heardAt(takes, getHeard(), section, part, letter);
         const entry = list[at + delta];
         if (entry === undefined) {
             tell(delta < 0 ? "No take before this one" : "No take after this one: press R for another");
@@ -781,15 +837,15 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         }
         if (entry.kind === "covered") changeTake(address, withoutTake(takes, section, part), `from ${sectionsOf(role)} take ${entry.take}`);
         else if (entry.kind === "original") {
-            const isCovered = part !== null && takeAt(takes, section, null) !== undefined;
-            changeTake(address, isCovered ? withTake(takes, section, part, 0, role) : withoutTake(takes, section, part), isCovered ? "original kept" : "original");
-        } else changeTake(address, withTake(takes, section, part, entry.take, role), `take ${entry.take}`);
+            const isCovered = letter === null && part !== null && takeAt(takes, section, null) !== undefined;
+            changeTake(address, isCovered ? withTake(takes, section, part, 0, role) : withoutTake(takes, section, part, letter), isCovered ? "original kept" : "original");
+        } else changeTake(address, withTake(takes, section, part, entry.take, role, letter, address.bar ?? null), `take ${entry.take}`);
     }
 
-    /** Keep the original: a part's take 0 under its section's take, where one covers it. */
+    /** Keep the original: a part's take 0 under its section's take, where one covers it; nothing covers a bar's pattern. */
     function keepOriginal(address) {
         const { section, part, role } = address;
-        if (part === null || takeAt(getTakes(), section, null) === undefined) {
+        if (part === null || (address.letter ?? null) !== null || takeAt(getTakes(), section, null) === undefined) {
             tell("Nothing covers it: it plays as the song made it");
             return;
         }
@@ -797,37 +853,93 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         changeTake(address, withTake(getTakes(), section, part, 0, role), "original kept");
     }
 
-    /** Remove at a selection: a cell's own take and its set values, or a section's own take, its parts' own staying; said where it has none. */
+    /**
+     *     Remove at a selection: a bar pattern's take; a cell's own take, its set values and its bar patterns' takes; or a
+     *     section's own take, its parts' own staying but their bar patterns' takes, whose draws it changes; said where it has
+     *     none.
+     */
     function removeAt(address) {
+        const letter = address?.letter ?? null;
+        if (letter !== null) {
+            const { section, part } = address;
+            if (takeAt(getTakes(), section, part, letter) === undefined) {
+                tell("No edit of its own here");
+                return;
+            }
+            commit({ form: getForm(), takes: withoutTake(getTakes(), section, part, letter) }, {
+                message: `Removed the take of ${lowered(takeName(section, part, address.role, letter))}.`, target: columnKeys[address.column] ?? null, section, part,
+            });
+            return;
+        }
         const sets = address === null || address.part === null ? [] : getSets().filter((x) => x.section === address.section && rowOf(x.choice) === address.part);
         const take = address === null ? undefined : takeAt(getTakes(), address.section, address.part);
-        if (take === undefined && sets.length === 0) {
+        const covered = address === null || (address.part === null && take === undefined) ? [] : lettersCovered(getTakes(), address.section, address.part);
+        if (take === undefined && sets.length === 0 && covered.length === 0) {
             tell("No edit of its own here");
             return;
         }
         const { section, part } = address;
-        const takes = withoutTake(getTakes(), section, part);
+        const takes = withoutTake(getTakes(), section, part).filter((x) => !covered.includes(x));
         const own = part === null ? takes.filter((x) => x.section === section).length : 0;
         const stays = own > 0 ? `; the parts' own ${own === 1 ? "edit stays" : "edits stay"}` : "";
         const name = part === null ? reachOf(address.role, sectionOf(section).times) : lowered(takeName(section, part, address.role));
-        const what = take === undefined ? `your set ${sets.length === 1 ? "value" : "values"} of ${name}` : `the take of ${name}${sets.length > 0 ? ` and its set ${sets.length === 1 ? "value" : "values"}` : ""}`;
-        commit({ form: getForm(), takes, sets: withoutSets(getSets(), sets) }, { message: `Removed ${what}${stays}.`, target: columnKeys[address.column] ?? null, section, part });
+        const patterns = part !== null && covered.length > 0 ? ` and ${take === undefined && sets.length === 0 ? "the" : "its"} bar ${covered.length === 1 ? "pattern's take" : "patterns' takes"}` : "";
+        const what = take === undefined && sets.length === 0 ? `your takes of ${name}'s bar patterns`
+            : take === undefined ? `your set ${sets.length === 1 ? "value" : "values"} of ${name}${patterns}`
+            : `the take of ${name}${sets.length > 0 ? ` and its set ${sets.length === 1 ? "value" : "values"}` : ""}${patterns}`;
+        commit({ form: getForm(), takes, sets: withoutSets(getSets(), sets) }, {
+            message: `Removed ${what}${stays}.`, target: columnKeys[address.column] ?? null, section, part,
+            note: part === null && covered.length > 0 ? coveredNote(covered, address, false) : undefined,
+        });
     }
 
-    /** One take taken out by its ✕ in Changes. */
+    /** One take taken out by its ✕ in Changes; a part's or a section's taking the bar patterns' takes it covers with it. */
     function removeTake(take) {
-        const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+        const letter = letterOfTake(take);
+        const text = `${takeName(take.section, take.part, take.role, letter)}: ${takeText(take.take)}`;
         const column = sectionOf(take.section).columns[0];
-        commit({ form: getForm(), takes: withoutTake(getTakes(), take.section, take.part) }, { message: `Removed: ${text}.`, target: column === undefined ? null : columnKeys[column], section: take.section, part: take.part });
+        const covered = letter === null ? lettersCovered(getTakes(), take.section, take.part) : [];
+        commit({ form: getForm(), takes: withoutTake(getTakes(), take.section, take.part, letter).filter((x) => !covered.includes(x)) }, {
+            message: `Removed: ${text}.`, target: column === undefined ? null : columnKeys[column], section: take.section, part: take.part,
+            note: covered.length === 0 ? undefined : coveredNote(covered, take, false),
+        });
     }
 
-    /** A take's target selected, from its row in Changes: its section's head, or its part's cell in the section's first column. */
+    /**
+     *     A take's target selected, from its row in Changes: its section's head, or its part's cell in the section's first
+     *     column, and a bar pattern's bar there, the one it was taken at where it still plays that pattern.
+     */
     function selectTake(take) {
         const column = sectionOf(take.section).columns[0];
         if (column === undefined) return;
         const row = take.part === null ? -1 : rows.findIndex((x) => x.part === take.part);
         showTab(false);
         focusGrid(row < 0 ? { row: 0, column: column + 1 } : { row: row + 1, column: column + 1 });
+        const letter = letterOfTake(take);
+        if (letter === null || row < 0) return;
+        const letters = song.view.appearances[column].letters?.[take.part] ?? [];
+        const at = letters[take.bar] === letter ? take.bar : letters.indexOf(letter);
+        if (at >= 0) focusBar(at);
+    }
+
+    /** Where a bar pattern's take is first heard: the start of the first bar of its letter in the first appearance of its section that plays it, in seconds; null where none does. */
+    function patternStart(take) {
+        for (const column of sectionOf(take.section).columns) {
+            const appearance = song.view.appearances[column];
+            const at = appearance.letters?.[take.part]?.indexOf(take.letter) ?? -1;
+            if (at >= 0) return barSpan(appearance, at).start;
+        }
+        return null;
+    }
+
+    /**
+     *     Why the song did not play a bar pattern's take, as its answer says, null where it did or the take is no bar
+     *     pattern's: the server's reason told of its section, its part and its letter.
+     */
+    function letterNotApplied(take) {
+        const letter = letterOfTake(take);
+        if (letter === null) return null;
+        return (song.view.edits?.notApplied ?? []).find((x) => x.edit === "take" && x.section === take.section && x.part === take.part && x.letter === letter)?.reason ?? null;
     }
 
     /** Let the sections change (F5): sections kept taken out, with your order if any, which the message names, the takes staying; Keep the sections offered. */
@@ -1231,7 +1343,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             const said = state.kind === "own" ? `, your take ${state.take}` : state.kind === "covered" ? `, from ${sectionsOf(role)} take ${state.take}` : state.kind === "kept" ? ", original kept" : "";
             // and the set badge after the take's, where the cell has a set of its own
             const isSet = hasSetAt(section, part);
-            cell.setAttribute("aria-label", `${cell.dataset.label}${said}${isSet ? ", set by you" : ""}`);
+            // and a bar pattern's take at its first bar of the cell's, where the part plays it there
+            const appearance = song.view.appearances[c];
+            const patterns = hasDice(part) ? lettersCovered(takes, section, part).filter((x) => appearance.letters?.[part]?.includes(x.letter)) : [];
+            const patternsSaid = patterns.map((x) => `, your take ${x.take} of bar pattern ${letterOf(x.letter)}`).join("");
+            cell.setAttribute("aria-label", `${cell.dataset.label}${said}${isSet ? ", set by you" : ""}${patternsSaid}`);
             cell.classList.toggle("has-set", isSet);
             if (state.kind !== "song") cell.append(badge(state));
             if (isSet) {
@@ -1239,7 +1355,45 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 mark.setAttribute("aria-hidden", "true");
                 cell.append(mark);
             }
+            for (const x of patterns) {
+                const mark = badge({ kind: "own", take: x.take });
+                mark.classList.add("map-bar-badge");
+                const { start } = barSpan(appearance, appearance.letters[part].indexOf(x.letter));
+                mark.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
+                cell.append(mark);
+            }
         }));
+        markBars();
+    }
+
+    /** The detail's bars whose pattern has a take of yours, a cell's, marked ⚄n, every bar of its letter, and said in their names. */
+    function markBars() {
+        if (song === null || selected?.kind !== "cell") return;
+        const appearance = song.view.appearances[selected.column];
+        const part = rows[selected.row].part;
+        const letters = appearance.letters?.[part];
+        barBoxes().forEach((box, i) => {
+            box.querySelector(".map-badge")?.remove();
+            const letter = letters?.[i];
+            const own = letter === undefined || !hasDice(part) ? undefined : takeAt(getTakes(), appearance.section, part, letter);
+            box.classList.toggle("has-take", own !== undefined);
+            box.setAttribute("aria-label", `Bar ${i + 1}${letter === undefined ? "" : `, pattern ${letterOf(letter)}`}${own === undefined ? "" : `, your take ${own.take}`}`);
+            if (own !== undefined) box.append(badge({ kind: "own", take: own.take }));
+        });
+    }
+
+    /** A button of a take line, its keys in its title. */
+    function takeButton(text, className, run, { label = null, keys = null, disabled = false } = {}) {
+        const element = html("button", className, text);
+        element.type = "button";
+        if (label !== null) element.setAttribute("aria-label", label);
+        if (keys !== null) {
+            element.setAttribute("aria-keyshortcuts", keys);
+            element.title = `${label ?? text} (${keys})`;
+        }
+        element.disabled = disabled;
+        element.addEventListener("click", run);
+        return element;
     }
 
     /**
@@ -1263,18 +1417,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
 
         const { list, at } = heardAt(takes, getHeard(), section, part);
         const labelOf = (entry) => (entry.kind === "covered" ? `From ${sectionsOf(role)} take ${entry.take}` : entry.kind === "original" ? "Original" : `Take ${entry.take}`);
-        const button = (text, className, run, { label = null, keys = null, disabled = false } = {}) => {
-            const element = html("button", className, text);
-            element.type = "button";
-            if (label !== null) element.setAttribute("aria-label", label);
-            if (keys !== null) {
-                element.setAttribute("aria-keyshortcuts", keys);
-                element.title = `${label ?? text} (${keys})`;
-            }
-            element.disabled = disabled;
-            element.addEventListener("click", run);
-            return element;
-        };
+        const button = takeButton;
         const controls = html("div", "map-take-controls");
         controls.append(
             button("‹", "map-take-previous", () => stepTake(address, -1), { label: "Previous take", keys: "[", disabled: at <= 0 }),
@@ -1288,6 +1431,49 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (state.kind === "own" || state.kind === "kept") controls.append(button(`Remove · ${isFromLane ? "Delete in the grid" : "Delete"}`, "map-take-remove", () => removeAt(address), { keys: "Delete" }));
         if (state.kind === "covered") controls.append(button("Keep the original", "map-take-keep", () => keepOriginal(address), { keys: "K" }));
         box.append(controls);
+        // the bar patterns' takes another take of it would take with it
+        const covered = lettersCovered(takes, section, part);
+        if (covered.length === 1) box.append(html("p", "map-note", `Another take replaces your take of ${part === null ? `bar ${covered[0].bar + 1}'s ${PART_NAMES[covered[0].part].toLowerCase()} pattern` : `bar ${covered[0].bar + 1}'s pattern`}`));
+        else if (covered.length > 1) box.append(html("p", "map-note", `Another take replaces your takes of ${covered.length} bar patterns`));
+        return box;
+    }
+
+    /**
+     *     The take line of the bar selected's pattern (interaction §4, item 4): its letter and the bars of the appearance that
+     *     play it, every bar of a letter taken together, as a band plays a pattern; ‹ the take ›, ⚄ Another take, Original
+     *     and Remove, which take it out; and its notes.
+     */
+    function letterLine(address) {
+        const { section, part, letter, bar: at, column, role } = address;
+        const takes = getTakes();
+        const state = stateAt(takes, section, part, letter);
+        const name = letterOf(letter);
+        const bars = song.view.appearances[column].letters[part].flatMap((x, i) => (x === letter ? [i + 1] : []));
+        const playing = bars.length === 1 ? `bar ${bars[0]} plays it` : `bars ${bars.slice(0, -1).join(", ")} and ${bars.at(-1)} play it`;
+        const heading = part === "drum" ? `Drums' bar pattern ${name} (every drum)` : `Bar ${at + 1}'s pattern (${name})`;
+        const box = html("div", "map-take map-letter-take");
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", `Takes of ${heading}`);
+        box.append(html("h4", "map-letter-name", `${heading} — ${playing}`), html("p", "map-take-state", state.kind === "own" ? `Take ${state.take}` : "Chosen by the song"));
+        const { list, at: now } = heardAt(takes, getHeard(), section, part, letter);
+        const controls = html("div", "map-take-controls");
+        controls.append(
+            takeButton("‹", "map-take-previous", () => stepTake(address, -1), { label: "Previous take", keys: "[", disabled: now <= 0 }),
+            html("span", "map-take-current", list[now].kind === "original" ? "Original" : `Take ${list[now].take}`),
+            takeButton("›", "map-take-next", () => stepTake(address, 1), { label: "Next take", keys: "]", disabled: now >= list.length - 1 }),
+            takeButton("⚄ Another take", "map-take-roll", () => roll(address), { keys: "R" }),
+        );
+        if (state.kind === "own") {
+            controls.append(
+                takeButton("Original", "map-take-original", () => changeTake(address, withoutTake(getTakes(), section, part, letter), "original")),
+                takeButton("Remove · Delete", "map-take-remove", () => removeAt(address), { keys: "Delete" }),
+            );
+        }
+        box.append(controls);
+        if (part === "drum") box.append(html("p", "map-note", "Keeps where the drums sit out and their strokes."));
+        const reason = state.kind === "own" ? letterNotApplied(takeAt(takes, section, part, letter)) : null;
+        if (reason !== null) box.append(html("p", "map-note", `Not applied: ${reason}`));
+        if (sectionOf(section).times > 1) box.append(html("p", "map-note", `Every ${sectionWord(role)} plays it.`));
         return box;
     }
 
@@ -1399,23 +1585,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             event.preventDefault();
             return;
         }
-        // the take keys: [ and ] by the character, AltGr's among them, or by where they are where that key gives a letter;
-        // R and K by where they are, whatever the keyboard's layout
-        const isLetter = /^\p{L}$/u.test(event.key);
-        const bracket = event.key === "[" || (isLetter && event.code === "BracketLeft") ? -1 : event.key === "]" || (isLetter && event.code === "BracketRight") ? 1 : 0;
-        const isPlain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
-        if (bracket !== 0 || (isPlain && (event.code === "KeyR" || event.code === "KeyK"))) {
-            event.preventDefault();
-            const address = addressOf(selected);
-            if (address === null) {
-                tell("Select a section, or a part in a section, to take another");
-                return;
-            }
-            if (bracket !== 0) stepTake(address, bracket);
-            else if (event.code === "KeyR") roll(address);
-            else keepOriginal(address);
-            return;
-        }
+        if (takeKey(event)) return;
         // Alt and the arrows are the browser's Back and Forward
         if (event.altKey || event.shiftKey) return;
         const [lastRow, lastColumn] = [rowHeads.length, heads.length];
@@ -1442,11 +1612,6 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             // a cell or a head goes back to the song, the corner; the corner stays
             if (row === 0 && column === 0) return;
             next = { row: 0, column: 0 };
-        } else if ((event.key === "Delete" || event.key === "Backspace") && !isControl) {
-            // Remove: the selection's own take; the lane's Delete drops
-            event.preventDefault();
-            removeAt(addressOf(selected));
-            return;
         } else if (event.key === "Enter" && !isControl) {
             // into the detail's bar strip, where the selection has bars
             if (barBoxes().length === 0) return;
@@ -1459,7 +1624,30 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         focusGrid(next);
     });
 
-    // the bar strip: the arrows along it, each bar focused selected, Escape back to the grid's place it came from
+    /**
+     *     The take keys of the grid and the bar strip, at the pattern of the bar selected where one is, else at the
+     *     selection: [ and ] by the character, AltGr's among them, or by where they are where that key gives a letter; R and
+     *     K by where they are, whatever the keyboard's layout; Delete and Backspace Remove (the lane's Delete drops).
+     *     Whether it was one.
+     */
+    function takeKey(event) {
+        const isLetter = /^\p{L}$/u.test(event.key);
+        const bracket = event.key === "[" || (isLetter && event.code === "BracketLeft") ? -1 : event.key === "]" || (isLetter && event.code === "BracketRight") ? 1 : 0;
+        const isPlain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+        const isRemove = isPlain && (event.key === "Delete" || event.key === "Backspace");
+        if (bracket === 0 && !isRemove && !(isPlain && (event.code === "KeyR" || event.code === "KeyK"))) return false;
+        event.preventDefault();
+        const address = keyAddress();
+        if (isRemove) removeAt(address);
+        else if (address === null) tell("Select a section, or a part in a section, to take another");
+        else if (bracket !== 0) stepTake(address, bracket);
+        else if (event.code === "KeyR") roll(address);
+        else keepOriginal(address);
+        return true;
+    }
+
+    // the bar strip: the arrows along it, each bar focused selected, the take keys at its pattern, Escape back to the grid's
+    // place it came from, the bar let go of
     const barBoxes = () => [...barStrip.children];
 
     function focusBar(index) {
@@ -1471,6 +1659,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         selectBar(index);
     }
 
+    /** Selects a bar of the detail, none for null, its pattern's take line shown under the cell's bar pattern. */
     function selectBar(index) {
         bar = index;
         barBoxes().forEach((x, i) => {
@@ -1478,8 +1667,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             x.setAttribute("aria-selected", String(i === index));
         });
         // its place along the lanes in view
-        const { start, end } = barSpan(song.view.appearances[selectedAppearance()], index);
-        revealSpan(start, end);
+        if (index !== null) {
+            const { start, end } = barSpan(song.view.appearances[selectedAppearance()], index);
+            revealSpan(start, end);
+        }
+        showSelected();
     }
 
     // a bar reached by Tab is selected as one reached by the arrows is
@@ -1498,13 +1690,15 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             event.preventDefault();
             return;
         }
+        if (takeKey(event)) return;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const last = boxes.length - 1;
         const moves = { ArrowLeft: barAt - 1, ArrowRight: barAt + 1, Home: 0, End: last };
         if (event.key in moves) {
             focusBar(Math.min(Math.max(moves[event.key], 0), last));
         } else if (event.key === "Escape") {
-            // back to what the bars are of: its block on the lane, or its place in the grid
+            // back to what the bars are of: its block on the lane, or its place in the grid, the take keys its again
+            selectBar(null);
             if (selected?.kind === "block") laneItems[laneIndexOf(selected.column)].element.focus();
             else gridElement(gridAt).focus();
         } else {
@@ -2025,6 +2219,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             return box;
         });
         barStrip.replaceChildren(...boxes);
+        markBars();
         barStrip.hidden = boxes.length === 0;
         detail.classList.toggle("has-bars", boxes.length > 0);
         drawDetail();
@@ -2163,6 +2358,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (letters !== undefined) {
             const pattern = html("div", "map-selected-row");
             pattern.append(html("h4", null, "The bar pattern"), html("p", "map-letters", letters.map(letterOf).join(" ")));
+            const at = letterAddress();
+            if (at !== null) pattern.append(letterLine(at));
+            else if (address !== null) pattern.append(html("p", "map-note", "Select a bar in the detail to take another of its pattern."));
             lines.push(pattern);
         }
         if (selected.kind === "corner") {
@@ -2290,7 +2488,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { lines, notApplied } = linesOf(form);
         // the takes the song plays, by the place their section first plays, and those of a section it plays nowhere now
         const firstOf = (take) => sectionOf(take.section).columns[0] ?? -1;
-        const applied = takes.filter((x) => firstOf(x) >= 0).sort((a, b) => firstOf(a) - firstOf(b) || (a.part === null ? -1 : b.part === null ? 1 : ROW_PARTS.indexOf(a.part) - ROW_PARTS.indexOf(b.part)));
+        // and a bar pattern's the song did not play, with why
+        const lettersSkipped = takes.filter((x) => firstOf(x) >= 0).map((take) => ({ take, reason: letterNotApplied(take) })).filter((x) => x.reason !== null);
+        const applied = takes.filter((x) => firstOf(x) >= 0 && !lettersSkipped.some((y) => y.take === x)).sort((a, b) => firstOf(a) - firstOf(b) || (a.part === null ? -1 : b.part === null ? 1 : ROW_PARTS.indexOf(a.part) - ROW_PARTS.indexOf(b.part)));
         const takesSkipped = takes.filter((x) => firstOf(x) < 0);
         // and your sets, those the song plays by the same places, then their parts, and those it did not apply, with why
         const setsSkipped = sets.map((set) => ({ set, reason: setNotApplied(set) })).filter((x) => x.reason !== null);
@@ -2361,13 +2561,23 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 const list = html("ul", "map-lines");
                 for (const { take, row } of items) {
                     if (take !== undefined) {
-                        const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+                        const name = takeName(take.section, take.part, take.role, letterOfTake(take));
+                        const text = `${name}: ${takeText(take.take)}`;
                         const item = html("li", "map-line map-take-row");
                         const target = html("button", "map-take-target", text);
                         target.type = "button";
-                        target.title = `Select ${lowered(takeName(take.section, take.part, take.role))}`;
+                        target.title = `Select ${lowered(name)}`;
                         target.addEventListener("click", () => selectTake(take));
                         item.append(target, remove(text, () => removeTake(take)));
+                        // a bar pattern's played from its first bar, in the first appearance that plays it
+                        const from = letterOfTake(take) === null ? null : patternStart(take);
+                        if (from !== null) {
+                            const hear = html("button", "map-hear-it", "Hear it");
+                            hear.type = "button";
+                            hear.title = `Play from the first bar of ${lowered(name)}`;
+                            hear.addEventListener("click", () => playFrom(from));
+                            item.append(hear);
+                        }
                         list.append(item);
                         continue;
                     }
@@ -2383,7 +2593,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 inSong.append(list);
                 parts.push(inSong);
             }
-            if (notApplied.length + serverSkipped.length + unused.length + takesSkipped.length + setsSkipped.length > 0) {
+            if (notApplied.length + serverSkipped.length + unused.length + takesSkipped.length + lettersSkipped.length + setsSkipped.length > 0) {
                 const skipped = html("section", "map-not-applied");
                 skipped.append(html("h4", null, "Not applied"));
                 const reasons = new Map();
@@ -2391,7 +2601,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 for (const x of serverSkipped) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
                 for (const take of takesSkipped) {
                     const reason = `the song has no ${ROLE_NAMES[take.role] ?? "such section"} now`;
-                    const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take))}: ${takeText(take.take)}`;
+                    reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
+                }
+                for (const { take, reason } of lettersSkipped) {
+                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take))}: ${takeText(take.take)}`;
                     reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
                 }
                 for (const { set, reason } of setsSkipped) {
@@ -2549,7 +2763,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 } else others.push(`${PART_NAMES[part].toLowerCase()} in ${names[column].name}`);
             }
             const same = isTake && lastHashes !== null && !isTargetChanged;
-            lastHashes = hashes;
+            // the song as RMG made it, heard unedited, is not what the next change is compared with
+            if (!isUnedited) lastHashes = hashes;
             const columnOf = (key) => columnKeys.indexOf(key);
             const lastColumn = laneItems.findLast((x) => !x.isGhost)?.column;
             const hear = edit === null ? null
@@ -2586,10 +2801,19 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             gridElement(gridAt).tabIndex = 0;
             // the map opens with the song selected
             const fits = (next.column === undefined || next.column < heads.length) && (next.row === undefined || next.row < rowHeads.length);
+            const barKept = bar;
             select(fits ? next : { kind: "corner" });
+            // and the bar selected in it, where it is the same place's and the section still has it
+            const isBarKept = barKept !== null && selected.kind === was.kind && selected.kind === "cell" && barKept < barBoxes().length;
+            if (isBarKept) {
+                barBoxes().forEach((x, i) => (x.tabIndex = i === barKept ? 0 : -1));
+                barAt = barKept;
+                selectBar(barKept);
+            }
             if (loopAt !== null && loopAt >= view.appearances.length) loopAt = null;
             if (isLaneFocused && laneItems.length > 0) laneItems[laneAt].element.focus();
-            if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
+            if (hadFocus === "bars" && isBarKept) barBoxes()[barAt].focus();
+            else if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
             showChanges();
             showBadges();
             lastWidth = 0;
@@ -2607,6 +2831,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         setHistory({ canUndo, canRedo }) {
             undoing.disabled = !canUndo;
             redoing.disabled = !canRedo;
+        },
+        /** Whether the song is heard as RMG made it, Hear unedited pressed in, your changes kept for when it is not. */
+        setUnedited(unedited) {
+            isUnedited = unedited;
+            unediting.setAttribute("aria-pressed", String(unedited));
+            region.classList.toggle("is-unedited", unedited);
         },
         /** Shows the Changes tab, as an edited link opens it. */
         openChanges() {

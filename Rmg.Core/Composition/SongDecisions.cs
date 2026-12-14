@@ -516,7 +516,7 @@ internal sealed record SongDecisions(
         string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
             if (!played.Any(id => structure.KeyOf(id) == take.Section))
-                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value });
+                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice });
@@ -728,7 +728,7 @@ internal sealed record SongDecisions(
         foreach (var take in overrides.Takes ?? [])
             if (take is { Part: { } part, Letter: { } letter } && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section).ToArray() is [var first, ..] at
                 && LetterNotPlayed(generateSection(first.id), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
-                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value });
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Letter = letter });
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, generateSection, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,
@@ -744,6 +744,9 @@ internal sealed record SongDecisions(
             Takes = takes
         };
     }
+
+    /// <summary>A take's part by its name as the view gives it, none for its section's every draw, so that whoever edited it can tell which take was not applied.</summary>
+    private static string? PartOf(Take take) => take.Part is { } part ? GenreChoices.Name(part.ToString()) : null;
 
     /// <summary>
     ///     Why a section does not play a part's bar pattern that a take addresses (<see cref="Take.Letter" />), none where it

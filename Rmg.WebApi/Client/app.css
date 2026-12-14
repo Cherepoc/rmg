@@ -2539,10 +2539,17 @@ canvas.pulse {
     z-index: 10;
     background: var(--panel);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: 44px;
     padding: 6px 0;
+}
+
+/* its buttons each on one line, the message taking the room they leave, or a line of its own where they leave too little */
+.map-header > button {
+    flex: none;
+    white-space: nowrap;
 }
 
 .map-name {
@@ -2560,7 +2567,8 @@ canvas.pulse {
     margin: 0 0 0 8px;
     color: var(--muted);
     font-size: 14px;
-    min-width: 0;
+    flex: 1 1 0;
+    min-width: 16em;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2956,8 +2964,9 @@ canvas.pulse {
     outline: none;
 }
 
-/* the loop, pressed in while it plays the section selected again and again */
-.map-loop[aria-pressed="true"] {
+/* the loop, pressed in while it plays the section selected again and again; Hear unedited, while the song RMG made plays */
+.map-loop[aria-pressed="true"],
+.map-unedited[aria-pressed="true"] {
     background: color-mix(in srgb, var(--accent) 25%, var(--panel));
     border-color: var(--accent);
 }
@@ -3366,6 +3375,31 @@ canvas.pulse {
 .map-badge.kept {
     border-color: var(--muted);
     color: var(--text);
+}
+
+/* a bar pattern's take: in its cell at the first bar of its letter, at the cell's foot; on the detail's bars of its letter */
+.map-badge.map-bar-badge {
+    top: auto;
+    right: auto;
+    bottom: 1px;
+}
+
+.map-bar.has-take {
+    box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.map-bar.has-take.is-selected {
+    box-shadow: inset 0 3px 0 var(--accent), inset 0 -3px 0 var(--accent);
+}
+
+/* the bar selected's pattern, its take line under the cell's bar pattern */
+.map-letter-take {
+    margin-top: 6px;
+}
+
+.map-letter-name {
+    margin: 0;
+    font-size: 13px;
 }
 
 /* a take's places being remade */

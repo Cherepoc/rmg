@@ -269,7 +269,7 @@ public sealed class TakeTest
         var song = TestCorpus.Get(0);
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
         var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1, null)] });
-        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => x.Edit)).IsEquivalentTo(["take"]);
+        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (int?)null)]);
         IEnumerable<(int, double, string)> Notes(CorpusSong x) => x.Song.Notes!.SelectMany(t => t.Value.Select(n => (t.Key, n.Position, string.Join(",", n.Value.Pitches))));
         await Assert.That(Notes(taken).SequenceEqual(Notes(song))).IsTrue();
     }
@@ -458,7 +458,9 @@ public sealed class TakeTest
         async Task NotApplied(CorpusSong song, Take take, string reason)
         {
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
-            await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section))).IsEquivalentTo([("take", (long?)take.Section.Value)]).Because($"seed {song.Seed}");
+            // told by its section, its part by the view's name and its letter, which the page finds the take by
+            await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter)))
+                .IsEquivalentTo([("take", (long?)take.Section.Value, (string?)GenreChoices.Name(take.Part!.Value.ToString()), take.Letter)]).Because($"seed {song.Seed}");
             await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains(reason).Because($"seed {song.Seed}, {take}");
             await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
         }

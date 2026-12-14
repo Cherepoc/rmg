@@ -20,6 +20,12 @@ public sealed record NotApplied(string Edit, string Reason)
 
     /// <summary>The choice a set gives, by its name; none for another edit.</summary>
     public string? Choice { get; init; }
+
+    /// <summary>The part a take addresses, by its name as the view gives it (<c>bass</c>, <c>counterMelody</c>); none for a section's every draw or another edit.</summary>
+    public string? Part { get; init; }
+
+    /// <summary>The bar pattern a take addresses, by its letter from 0; none for a take of every draw of its part or another edit.</summary>
+    public int? Letter { get; init; }
 }
 
 /// <summary>A value given that a rule of the song played otherwise, by what it gives (such as <c>lastRepeat</c>), and the rule.</summary>

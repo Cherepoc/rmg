@@ -157,7 +157,15 @@ public sealed class SongEndpointsTest
             await Assert.That(made.View.Edits.NotApplied).IsEmpty();
             await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
             var (_, past) = await Generate(store, Request(letters.Max() + 1), editing: true, asJson: true);
-            await Assert.That(JsonSerializer.Deserialize<SongAnswer>(past, JsonSerializerOptions.Web)!.View.Edits.NotApplied.Select(x => x.Edit)).IsEquivalentTo(["take"]);
+            // told by its section, its part and its letter, as the page finds the take by them
+            await Assert.That(JsonSerializer.Deserialize<SongAnswer>(past, JsonSerializerOptions.Web)!.View.Edits.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter)))
+                .IsEquivalentTo([("take", (long?)appearance.Section, (string?)part, (int?)(letters.Max() + 1))]);
+            using (var document = JsonDocument.Parse(past))
+            {
+                var told = document.RootElement.GetProperty("view").GetProperty("edits").GetProperty("notApplied")[0];
+                await Assert.That(told.GetProperty("part").GetString()).IsEqualTo(part);
+                await Assert.That(told.GetProperty("letter").GetInt32()).IsEqualTo(letters.Max() + 1);
+            }
             var (wrong, _) = await Generate(store, Request(-1), editing: true, asJson: true);
             await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
         }
