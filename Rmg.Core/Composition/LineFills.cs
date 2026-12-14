@@ -137,16 +137,19 @@ internal static class LineFills
             bool OnMissingThird(double position, int pitch) =>
                 map.PlaceOf(position).OnPulse && LinePlacement.GetScaleStep(Chord(events[before].Value.ToTimelineItem(position)), pitch) is var step
                                               && LinePlacement.OffMissingThird(step, BandAt(position)) != step;
-            // a walk by the scale's notes from a note, taken again without a pitch it would strike on a pulse on a missing third
-            int[] Walked(int start)
+            // a walk by the scale's notes from a note, taken again without a pitch it would strike on a pulse on a missing third;
+            // none where it strikes one the scale's notes cannot leave out, as the note it lands on
+            int[]? Walked(int start)
             {
                 var notes = scale.ToList();
                 while (true)
                 {
                     var walk = Walk(notes, start, target, positions.Length);
                     var struck = positions.Zip(walk).Where(x => OnMissingThird(x.First, x.Second)).Select(x => x.Second).ToHashSet();
-                    if (notes.RemoveAll(struck.Contains) == 0)
+                    if (struck.Count == 0)
                         return walk;
+                    if (notes.RemoveAll(struck.Contains) == 0)
+                        return null;
                 }
             }
 
