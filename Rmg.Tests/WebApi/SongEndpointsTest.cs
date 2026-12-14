@@ -110,6 +110,29 @@ public sealed class SongEndpointsTest
         }
     }
 
+    /// <summary>A take of a section, by its key as the view gives it, makes the song otherwise; a take of no part is refused.</summary>
+    [Test]
+    public async Task ATakeOfASection_ByItsKey_MakesTheSongOtherwise()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            var section = answer.View.Appearances[0].Section;
+
+            var (_, taken) = await Generate(store, new GenerateSongRequest("g", Takes: [new TakeRequest(section, null, 1)]), editing: true, asJson: true);
+            await Assert.That(JsonSerializer.Deserialize<SongAnswer>(taken, JsonSerializerOptions.Web)!.Midi).IsNotEqualTo(answer.Midi);
+            var (wrong, _) = await Generate(store, new GenerateSongRequest("g", Takes: [new TakeRequest(section, "kazoo", 1)]), editing: true, asJson: true);
+            await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     private static byte[] Bytes(HttpContext context) => ((MemoryStream)context.Response.Body).ToArray();
 
     /// <summary>A song made through the endpoint's handler as a request makes it, and its file as text.</summary>

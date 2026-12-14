@@ -50,6 +50,7 @@ internal sealed class SectionGenerator
     private readonly SectionDrumGenerator _drums;
 
     // each section's key, its streams' (SongStructure.KeyOf)
+    private readonly SongTakes _takes;
     private readonly Func<int, SectionKey> _keyOf;
 
 
@@ -64,6 +65,7 @@ internal sealed class SectionGenerator
         IGenerationContext context,
         ulong seed,
         Func<int, SectionKey> keyOf,
+        SongTakes takes,
         SongTracks tracks,
         Unconventionality songFacets,
         MelodyBusyness songMelodyBusyness,
@@ -90,6 +92,7 @@ internal sealed class SectionGenerator
         _context = context;
         _seed = seed;
         _keyOf = keyOf;
+        _takes = takes;
         _tracks = tracks;
         _songFacets = songFacets;
         _songMelodyBusyness = songMelodyBusyness;
@@ -216,14 +219,20 @@ internal sealed class SectionGenerator
         return _context.CreateContext(StreamSeed(sectionId, stream));
     }
 
-    /// <summary>A sequence of a section's decision of its own by a place, a track or a facet, so that a change to one leaves the others as they are.</summary>
-    private IGenerationContext Stream(int sectionId, SectionStream stream, int place) => _context.CreateContext(Seeds.Derive(StreamSeed(sectionId, stream), place));
+    /// <summary>
+    ///     A sequence of a section's decision of its own by a place, a track or a facet, so that a change to one leaves the
+    ///     others as they are; one by a track the track's part's, which a take of the part draws again (<see cref="SongTakes" />).
+    /// </summary>
+    private IGenerationContext Stream(int sectionId, SectionStream stream, int place) => _context.CreateContext(SongTakes.IsByTrack(stream)
+        ? _takes.Apply(Seeds.Derive(OwnSeed(sectionId, stream), place), _keyOf(sectionId), _tracks.Definitions.TryGetValue(place, out var track) ? track.Role : null)
+        : Seeds.Derive(StreamSeed(sectionId, stream), place));
 
-    /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it.</summary>
-    private ulong StreamSeed(int sectionId, SectionStream stream)
-    {
-        return Seeds.Derive(Seeds.Derive(_seed, _keyOf(sectionId).Value), (int)stream);
-    }
+    /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it, as a take of its section or its part has it.</summary>
+    private ulong StreamSeed(int sectionId, SectionStream stream) =>
+        SongTakes.IsForm(stream) ? OwnSeed(sectionId, stream) : _takes.Apply(OwnSeed(sectionId, stream), _keyOf(sectionId), SongTakes.PartOf(stream));
+
+    /// <summary>A section's stream's own seed, by what the section is and the stream, before any take.</summary>
+    private ulong OwnSeed(int sectionId, SectionStream stream) => Seeds.Derive(Seeds.Derive(_seed, _keyOf(sectionId).Value), (int)stream);
 
     /// <summary>
     ///     The parts a section leaves out the first time it plays, from a sequence of its own, the likelier the less energy it

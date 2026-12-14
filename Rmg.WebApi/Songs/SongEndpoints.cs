@@ -55,8 +55,8 @@ public static class SongEndpoints
             return Results.BadRequest(new ErrorResponse(error!));
         if (!skipped.IsEmpty && !isListening)
             return Results.BadRequest(new ErrorResponse("This server makes songs whole: stages are left out only where it listens."));
-        if (request.EditsForm && !isEditing)
-            return Results.BadRequest(new ErrorResponse("This server makes songs as they are drawn: a form is given only where it edits."));
+        if (request.IsEdited && !isEditing)
+            return Results.BadRequest(new ErrorResponse("This server makes songs as they are drawn: a song is edited only where it edits."));
 
         var arrived = Stopwatch.GetTimestamp();
         var (running, waiting) = queue.Load;

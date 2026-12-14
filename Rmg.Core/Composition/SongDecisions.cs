@@ -329,6 +329,7 @@ internal sealed record SongDecisions(
             root,
             Seeds.Derive(seed, (int)SongStream.Sections),
             structure.KeyOf,
+            new SongTakes(overrides.Takes ?? []),
             tracks,
             songUnconventionality,
             melodyBusyness,
@@ -472,6 +473,10 @@ internal sealed record SongDecisions(
             ..order.Select(x => (drawn.Take(x.Base).Count(id => id == drawn[x.Base]), x.Copy)),
             ..played.Skip(sectionIds.Length).Select((id, tail) => (drawn.Count(x => x == id) + played.Skip(sectionIds.Length).Take(tail).Count(x => x == id), 0))
         ];
+        // a take of a section the song does not play now not applied, the section named by its role where it has one
+        foreach (var take in overrides.Takes ?? [])
+            if (!played.Any(id => structure.KeyOf(id) == take.Section))
+                notApplied.Add(new NotApplied("take", take.Section.Value < 0 ? $"the song has no {SongDescriptions.RoleName((SectionRole)~take.Section.Value).ToLowerInvariant()} now" : "the song has no such section now"));
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
         StateTrace.RecordSong(TracePoints.LastRepeat, $"{repeats}", repeats);

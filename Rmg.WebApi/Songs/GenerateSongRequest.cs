@@ -62,6 +62,7 @@ namespace Rmg.WebApi.Songs;
 /// <param name="PlaysLean">How a length leans every section's plays, echoed back from the view, so that a form edited keeps its passes.</param>
 /// <param name="Intro">Whether the intro the song draws plays; false starts it with its first section.</param>
 /// <param name="LastRepeat">Whether the last section plays once more, where its rule lets it.</param>
+/// <param name="Takes">Another take of a section's draws or a part's in it, the section by its key as the view gives it (<see cref="Take" />).</param>
 public sealed record GenerateSongRequest(
     string? Seed = null,
     int? Unconventionality = null,
@@ -84,11 +85,12 @@ public sealed record GenerateSongRequest(
     FormRequest? Form = null,
     double? PlaysLean = null,
     bool? Intro = null,
-    bool? LastRepeat = null
+    bool? LastRepeat = null,
+    IReadOnlyList<TakeRequest>? Takes = null
 )
 {
-    /// <summary>Whether the request edits the song's form, which only a server that edits takes.</summary>
-    public bool EditsForm => Form is not null || PlaysLean is not null || Intro is not null || LastRepeat is not null;
+    /// <summary>Whether the request edits the song, its form or its takes, which only a server that edits takes.</summary>
+    public bool IsEdited => Form is not null || PlaysLean is not null || Intro is not null || LastRepeat is not null || Takes is not null;
 
     /// <summary>A pan from -1, left, to 1, right, as its nearest step, the middle step in the middle.</summary>
     public static int ToPanStep(double pan) => StepScale.ToStep((pan + 1) / 2);
@@ -239,6 +241,19 @@ public sealed record GenerateSongRequest(
                 given.Order is null ? null : [..given.Order.Select(x => new FormPlace(x.Base, x.Copy))]);
         }
 
+        var takes = ImmutableArray.CreateBuilder<Take>();
+        foreach (var take in Takes ?? [])
+        {
+            TrackRole? part = null;
+            if (take.Part is { } name)
+            {
+                if (!TryName<TrackRole>(name, out var role))
+                    return Fail($"A take's part {name} is not one of the parts.", out error);
+                part = role;
+            }
+            takes.Add(new Take(new SectionKey(take.Section), part, take.Take));
+        }
+
         overrides = new SongOverrides(
             Base: Unconventionality is { } unconventionality ? StepScale.ToAmount(unconventionality) : null,
             Facets: facets.Count > 0 ? facets.ToImmutable() : null,
@@ -256,7 +271,8 @@ public sealed record GenerateSongRequest(
             Form: form,
             PlaysLean: PlaysLean,
             Intro: Intro,
-            LastRepeat: LastRepeat
+            LastRepeat: LastRepeat,
+            Takes: Takes is null ? null : takes.ToImmutable()
         );
         // the form and the plays' lean as the song checks them, which the steps above cannot
         try
@@ -327,3 +343,6 @@ public sealed record FormRequest(IReadOnlyList<int>? SectionIds, IReadOnlyDictio
 
 /// <summary>An appearance in an order given (<see cref="FormPlace" />): its place in the form drawn, and 0 for itself, more for another of it.</summary>
 public sealed record PlaceRequest(int Base, int Copy);
+
+/// <summary>A take given (<see cref="Take" />): its section by its key as the view gives it, its part by name, none for the section's every draw, and its number from 1.</summary>
+public sealed record TakeRequest(long Section, string? Part, long Take);

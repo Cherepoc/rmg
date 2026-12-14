@@ -287,7 +287,7 @@ public static class SongDescriptions
         return parts.Length == 0 ? "none" : string.Join(", ", parts);
     }
 
-    private static string RoleName(SectionRole role) => role switch { SectionRole.PreChorus => "Pre-chorus", SectionRole.PostChorus => "Post-chorus", _ => role.ToString() };
+    internal static string RoleName(SectionRole role) => role switch { SectionRole.PreChorus => "Pre-chorus", SectionRole.PostChorus => "Post-chorus", _ => role.ToString() };
 
     private static string PartName(TrackRole role) => role switch
     {
