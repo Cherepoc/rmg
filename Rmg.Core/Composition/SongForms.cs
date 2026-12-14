@@ -58,6 +58,37 @@ public sealed record SongStructure(ImmutableArray<int> SectionIds, ImmutableDict
 }
 
 /// <summary>
+///     A form given in place of the song's own (<see cref="SongOverrides.Form" />): its sections as the song drew them, the
+///     base, which every section's own draws read, and, where it is edited, the order its appearances play in, which every
+///     rule about a place reads, an appearance drawing by what it is wherever it plays (<see cref="FormPlace" />).
+/// </summary>
+/// <param name="Base">The form as the song drew it, its ids, roles and pass as they were, which the page echoes.</param>
+/// <param name="Order">The appearances as played, each by its place in the base and its copy; none for the base's own order.</param>
+public sealed record GivenForm(SongStructure Base, ImmutableArray<FormPlace>? Order = null)
+{
+    /// <summary>The sections in the order they play, by their ids.</summary>
+    public ImmutableArray<int> Played => Order is { } order ? [..order.Select(x => Base.SectionIds[x.Base])] : Base.SectionIds;
+
+    /// <summary>Fails where the form is no form: an id with no role or below 0, a role of a convention's twice, a pass below 0, an order empty, out of the base or naming an appearance twice.</summary>
+    public void Check()
+    {
+        if (Base.SectionIds.IsDefaultOrEmpty)
+            throw new ArgumentException("A form has a section at least.", nameof(Base));
+        if (Base.SectionIds.Any(x => x < 0 || !Base.Roles.ContainsKey(x)))
+            throw new ArgumentException("A form's sections each have an id of 0 or more and a role.", nameof(Base));
+        if (Base.Roles.Where(x => x.Value != SectionRole.Free).GroupBy(x => x.Value).Any(x => x.Count() > 1))
+            throw new ArgumentException("A role of a convention's is one section's.", nameof(Base));
+        if (Base.Pass < 0)
+            throw new ArgumentException("A form's pass is 0 or more.", nameof(Base));
+        if (Order is { } order && (order.IsDefaultOrEmpty || order.Any(x => x.Base < 0 || x.Base >= Base.SectionIds.Length || x.Copy < 0) || order.Distinct().Count() < order.Length))
+            throw new ArgumentException("An order plays one appearance at least, each of the base, and none twice.", nameof(Order));
+    }
+}
+
+/// <summary>An appearance in a given form's order (<see cref="GivenForm" />): its place in the base, and 0 for the appearance itself, more for another of it played again.</summary>
+public readonly record struct FormPlace(int Base, int Copy);
+
+/// <summary>
 ///     A section's key, which its streams are keyed by, so that a section draws by what it is, not by where its form
 ///     numbers it (<see cref="SongStructure.KeyOf" />): a role's below 0, apart from a free section's id, which is 0 or
 ///     more.

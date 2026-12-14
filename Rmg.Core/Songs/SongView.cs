@@ -11,13 +11,19 @@ namespace Rmg.Core.Songs;
 /// <param name="Form">The form as it was drawn, its sections' ids, their roles and a cycle's pass.</param>
 /// <param name="Bars">Where every bar of the song starts, in seconds, the intro's, the sections' and the ending's.</param>
 /// <param name="Seconds">How long the song plays, in seconds.</param>
+/// <param name="PlaysLean">How a length leans every section's plays, which a form edited is asked with again, so that its sections keep their passes.</param>
+/// <param name="HasTarget">Whether the song has a length its plays lean to, given or its genre's.</param>
+/// <param name="Edits">What the song's edits came to, those not applied and those a rule played otherwise.</param>
 public sealed record SongView(
     SongStructure Form,
     IntroView Intro,
     ImmutableArray<AppearanceView> Appearances,
     EndingView Ending,
     ImmutableArray<double> Bars,
-    double Seconds
+    double Seconds,
+    double PlaysLean,
+    bool HasTarget,
+    SongEdits Edits
 );
 
 /// <summary>A song's intro before its first section, its kind and where it plays, in seconds; none plays where it ends where it starts.</summary>

@@ -228,7 +228,7 @@ internal sealed class SectionGenerator
     /// <summary>
     ///     The parts a section leaves out the first time it plays, from a sequence of its own, the likelier the less energy it
     ///     has, which its drums are drawn by before it is made, and whether the voice's draw left it without its melody; a
-    ///     later appearance draws them again (<see cref="GeneratedSection.Appear(int, double)" />).
+    ///     later appearance draws them again (<see cref="GeneratedSection.Appear(long, bool, double)" />).
     /// </summary>
     private (ImmutableHashSet<TrackRole> Resting, bool Voiced) FirstRests(int sectionId, SectionRole role, Tilt tilt) =>
         Arrangement.DrawRests(Stream(sectionId, SectionStream.Arrangement), tilt, role, _absent, _genre, Facets(sectionId)[Facet.Form]);
@@ -1306,7 +1306,7 @@ internal sealed record GeneratedSection(
     private const int TextureStream = 1000;
 
     /// <summary>
-    ///     The section as it plays the given time, its parts as <see cref="Appear(int, double)" /> plays them, the first
+    ///     The section as it plays the given time, its parts as <see cref="Appear(long, bool, double)" /> plays them, the first
     ///     time as drawn and a later time drawn again by the appearance's own energy, the section's and its step, from a
     ///     sequence of the appearance's own, a part that played the time before playing on, so that parts only join as a
     ///     section comes back.
@@ -1318,8 +1318,11 @@ internal sealed record GeneratedSection(
     /// <param name="solo">The appearance's solo, whose soloists, and for a pitched solo the melody, play it throughout.</param>
     /// <param name="held">The parts the song holds back yet, which rest whatever the appearance draws, unless it would fall silent.</param>
     /// <param name="entering">The parts the song brings in at the appearance, which play whatever it draws, so that they are heard coming in.</param>
+    /// <param name="identity">What the appearance is, which its draws are keyed by (<see cref="SongDecisions.IdentityOf" />), wherever it plays.</param>
+    /// <param name="isFirst">Whether the song plays the section for the first time in it, where it plays its rests and voice as made.</param>
     public GeneratedSection Appear(
-        int appearance,
+        long identity,
+        bool isFirst,
         double improvisation,
         double energyStep,
         bool louder,
@@ -1333,13 +1336,13 @@ internal sealed record GeneratedSection(
     {
         // a heavy section played as its own where the appearance is no louder than the song, so that it comes back heavy
         if (Form.Kind == SectionFormKind.Heavy && !louder)
-            return (this with { Form = SectionForm.Own }).Appear(appearance, improvisation, energyStep, louder, before, keepsTexture, solo, held, entering, breakdownChorus);
+            return (this with { Form = SectionForm.Own }).Appear(identity, isFirst, improvisation, energyStep, louder, before, keepsTexture, solo, held, entering, breakdownChorus);
         // the appearance's energy, the section's and its step, leaning its rests and its texture
         var tilt = SectionEnergy.Tilt(Energy + energyStep, Rhythm.Coupling);
-        var (drawn, voiced) = appearance == 0
+        var (drawn, voiced) = isFirst
             ? (Resting, Voiced)
-            : Arrangement.DrawRests(new GenerationContext(Seeds.Derive(ArrangementSeed, appearance)), tilt, Role, Absent, Genre, Facets[Facet.Form]);
-        if (appearance > 0)
+            : Arrangement.DrawRests(new GenerationContext(Seeds.Derive(ArrangementSeed, identity)), tilt, Role, Absent, Genre, Facets[Facet.Form]);
+        if (!isFirst)
             drawn = drawn.Intersect(before);
         // a breakdown's lines and pad out every time; and a calm section's guitars but the one breaking its chords, the first
         // section's too, which an intro of entries builds up, a part coming in late coming in at the next appearance, and the
@@ -1365,7 +1368,7 @@ internal sealed record GeneratedSection(
         // of the parts that have notes in the section, so that a part alone is never one that has none
         var playing = Roles.Values.Distinct().Where(x => !resting.Contains(x) && HasNotes(x)).ToArray();
         var phrases = Plays * Meter.Phrases;
-        var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, appearance), TextureStream)), Facets[Facet.Form], phrases, playing, [..playing, ..Lines.Select(x => Roles[x.Track])], Genre,
+        var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, identity), TextureStream)), Facets[Facet.Form], phrases, playing, [..playing, ..Lines.Select(x => Roles[x.Track])], Genre,
             tilt, DrumJob == DrumJob.Marks, Role, breakdownChorus);
         ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
         // a breakdown played steady, its riff through
@@ -1374,11 +1377,11 @@ internal sealed record GeneratedSection(
         // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
         // improvised through
         if (solo is { IsDrumSolo: true, HitEvery: 0 })
-            return (this with { Voiced = false, Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(appearance, improvisation);
+            return (this with { Voiced = false, Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(identity, isFirst, improvisation);
         // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
         // its lines resting
         if (solo is { IsDrumSolo: true })
-            return (this with { Voiced = false, Resting = resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(appearance, improvisation);
+            return (this with { Voiced = false, Resting = resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(identity, isFirst, improvisation);
         // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
         // whose line it would harmonise as it was
         if (solo is not null)
@@ -1397,9 +1400,9 @@ internal sealed record GeneratedSection(
             {
                 Voiced = false, Resting = background is { } backs ? soloResting.Remove(backs.Item1) : soloResting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo,
                 Background = background
-            }).Appear(appearance, 1);
+            }).Appear(identity, isFirst, 1);
         }
-        return (this with { Voiced = voiced && resting.Contains(TrackRole.Melody), Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(appearance, improvisation);
+        return (this with { Voiced = voiced && resting.Contains(TrackRole.Melody), Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(identity, isFirst, improvisation);
     }
 
     /// <summary>
@@ -1408,7 +1411,9 @@ internal sealed record GeneratedSection(
     ///     played once plays its lines' question alone; one played four times plays the question and the answer twice,
     ///     the second time as a further appearance, improvised as far as the song improvises.
     /// </summary>
-    public GeneratedSection Appear(int appearance, double improvisation)
+    /// <param name="identity">What the appearance is, which its lines' draws are keyed by, wherever it plays.</param>
+    /// <param name="isFirst">Whether the song plays the section for the first time in it, where its lines' question plays as made.</param>
+    public GeneratedSection Appear(long identity, bool isFirst, double improvisation)
     {
         // the resting parts' tracks play nothing, and their lines are not placed
         var silent = Timeline.TrackTimelineMap.Keys.Where(x => Resting.Contains(Roles[x])).ToHashSet();
@@ -1425,14 +1430,14 @@ internal sealed record GeneratedSection(
             // a solo's background its own line as the section first played it, unimprovised, as a band's riff behind a solo is
             var improvised = Background is { } backing && Roles[line.Track] == backing.Part ? 0 : improvisation;
             var bars = drawn == 1
-                ? line.Appear(SectionLine.KeyOf(appearance, 0), appearance > 0, improvised).Trim(Meter.PatternDuration)
-                : Enumerable.Range(0, pairs).Select(pair => line.Appear(SectionLine.KeyOf(appearance, pair), appearance > 0 || pair > 0, improvised)).Unroll().Trim(drawn * Meter.PatternDuration);
+                ? line.Appear(SectionLine.KeyOf(identity, 0), !isFirst, improvised).Trim(Meter.PatternDuration)
+                : Enumerable.Range(0, pairs).Select(pair => line.Appear(SectionLine.KeyOf(identity, pair), !isFirst || pair > 0, improvised)).Unroll().Trim(drawn * Meter.PatternDuration);
             var events = bars.TrackTimelineMap[line.Track].EventTimeline;
             if (Deceptive is not null)
             {
                 // the pass before the last, its pair's question or answer, moved on a pass
                 var (pair, half) = ((drawn - 1) / 2, (drawn - 1) % 2);
-                var again = line.Appear(SectionLine.KeyOf(appearance, pair), appearance > 0 || pair > 0, improvised).TrackTimelineMap[line.Track].EventTimeline
+                var again = line.Appear(SectionLine.KeyOf(identity, pair), !isFirst || pair > 0, improvised).TrackTimelineMap[line.Track].EventTimeline
                     .Where(x => x.IsWithin(half * Meter.PatternDuration, (half + 1) * Meter.PatternDuration)).Select(x => x.Shift((drawn - half) * Meter.PatternDuration));
                 events = EventTimeline.Create(Plays * Meter.PatternDuration, [..events, ..again]);
             }

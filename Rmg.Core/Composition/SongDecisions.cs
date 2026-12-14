@@ -78,6 +78,9 @@ internal sealed record SongDecisions(
     /// </summary>
     public required ImmutableArray<bool> Louder { get; init; }
 
+    /// <summary>What the song's edits came to (<see cref="SongEdits" />).</summary>
+    public required SongEdits Edits { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -139,7 +142,7 @@ internal sealed record SongDecisions(
 
     /// <summary>
     ///     A stage's own stream for each appearance, by its place among those played (<see cref="Played" />), keyed by its
-    ///     section and how many times the section played before it, so that an appearance added before it leaves it as it was.
+    ///     section and what the appearance is (<see cref="IdentityOf" />), so that an appearance added or moved before it leaves it as it was.
     /// </summary>
     public IGenerationContext AppearanceStream(SongStream stream, int index) => Stream(stream, Form.Map.Appearances[index]);
 
@@ -265,15 +268,36 @@ internal sealed record SongDecisions(
             ? new SongLength(seconds, (role, lean) => SecondsOf(SectionLength.Expected(songUnconventionality[Facet.Form], role, lean, genre) * meter.PatternDuration))
             : null;
         var structure = SongForms.Generate(Stream(SongStream.SongForm), Stream(SongStream.Structure), Stream(SongStream.SongEnds), songUnconventionality[Facet.Form], length, genre, !absent.Contains(TrackRole.Riff));
+        // or the form given, the drawn made all the same; a riff section's not applied in a song without its riff to play
+        var notApplied = ImmutableArray.CreateBuilder<NotApplied>();
+        var overridden = ImmutableArray.CreateBuilder<Overridden>();
+        var givenForm = overrides.Form;
+        if (givenForm is not null && absent.Contains(TrackRole.Riff) && givenForm.Played.Count(id => givenForm.Base.Roles[id] == SectionRole.Intro) > 1)
+        {
+            notApplied.Add(new NotApplied("form", "the song has no riff for its riff section to play"));
+            givenForm = null;
+        }
+        if (givenForm is not null)
+        {
+            structure = givenForm.Base;
+            if (overrides.Length is not null && overrides.PlaysLean is not null)
+                overridden.Add(new Overridden("length", "the song's sections keep their passes, its length following them"));
+        }
         StateTrace.RecordSong(TracePoints.SongForm, string.Join(" ", structure.SectionIds.Select(x => structure.Roles[x])), structure);
-        var sectionIds = structure.SectionIds.ToArray();
+        // the sections as drawn or given, the base, which every section's own draws read, and in the order they play, which
+        // every rule about a place reads, the same where no order is given
+        var drawn = structure.SectionIds.ToArray();
+        var sectionIds = givenForm?.Played.ToArray() ?? drawn;
+        // each appearance of the order by what it is, wherever it plays: its section's appearance in the base, and another
+        // of it played again
+        FormPlace[] order = givenForm?.Order is { } edited ? [..edited] : [..drawn.Select((_, index) => new FormPlace(index, 0))];
 
         // how loud and busy each section is meant to be, from the song's and where and how often the section plays
         var dynamicsContext = Stream(SongStream.Dynamics);
         songStateMap = songStateMap.MergeWith(SectionEnergy.GenerateSong(dynamicsContext, genre));
         // and moved by its intensity where its energy follows it, from a sequence of its own
         songStateMap = songStateMap.MergeWith(SectionEnergy.GenerateMood(Stream(SongStream.MoodEnergy), genre, songUnconventionality[Facet.Form], mood.Intensity));
-        var sectionEnergies = SectionEnergy.GenerateSections(dynamicsContext, id => SongGenerator.CreateStream(seed, SongStream.Dynamics, structure.KeyOf(id)), sectionIds, SectionEnergy.ContrastOf(genre));
+        var sectionEnergies = SectionEnergy.GenerateSections(dynamicsContext, id => SongGenerator.CreateStream(seed, SongStream.Dynamics, structure.KeyOf(id)), drawn, SectionEnergy.ContrastOf(genre));
         foreach (var (id, layers) in sectionEnergies.OrderBy(x => x.Key))
             StateTrace.RecordSection(TracePoints.SectionEnergyAgainstSong, SectionGenerator.SectionTrace, id, $"{layers.GetStateValue(CompositionStateKinds.Energy):F2}",
                 layers.GetStateValue(CompositionStateKinds.Energy));
@@ -311,7 +335,7 @@ internal sealed record SongDecisions(
             scale,
             songStateMap,
             sectionEnergies,
-            SectionEnergy.MeanDistance(sectionIds.Select(id => sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy))),
+            SectionEnergy.MeanDistance(drawn.Select(id => sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy))),
             PercussionSections.GenerateSong(Stream(SongStream.Percussion)),
             commonStateMap.GetStateValue(StateKinds.KeyOffset),
             absent,
@@ -344,7 +368,8 @@ internal sealed record SongDecisions(
             id => SongGenerator.CreateStream(seed, SongStream.SectionMeter, structure.KeyOf(id)),
             meter,
             id => sectionGenerator.Facets(id)[Facet.Feel],
-            sectionIds,
+            drawn,
+            sectionIds[0],
             structure.Roles,
             genre,
             departs
@@ -363,7 +388,8 @@ internal sealed record SongDecisions(
             PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, structure.KeyOf(x.Key)), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
         });
         StateTrace.RecordSong(TracePoints.SectionMeter, string.Join(", ", sectionMeters.Select(x => $"{x.Key} {x.Value}")), sectionMeters);
-        // how the song swings, which its tempo sets the notes of, every meter it plays in, from a stream of its own
+        // how the song swings, which its tempo sets the notes of, every meter of its sections, the base's, so that an order
+        // edited leaves it as it was, from a stream of its own
         var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, overrides.Swing,
             genre);
         // and whether a bar of three pulses waltzes, a decision of its own from a stream of its own
@@ -373,6 +399,11 @@ internal sealed record SongDecisions(
         var hook = SongFormGenerator.HookOf(sectionIds, structure.Roles, sectionMeters);
         if (plan.Intro == IntroKind.Hook && hook is null)
             plan = formGenerator.WithoutHook(plan);
+        // or none, where it is given off, its draws made all the same; one given on plays where the song draws one
+        if (overrides.Intro == false)
+            plan = plan with { Intro = IntroKind.Cold, HalfCountIn = false, First = null };
+        else if (overrides.Intro == true && plan.Intro == IntroKind.Cold)
+            overridden.Add(new Overridden("intro", "the song starts with its first section"));
         // an intro's entries over the first section's first phrase, as long as its phrase is, one taken in a hook's place too
         if (plan.Intro == IntroKind.Entries && !plan.Window.IsBefore)
             plan = plan with { Window = plan.Window with { Bars = sectionMeters[sectionIds[0]].PhraseBars } };
@@ -382,13 +413,14 @@ internal sealed record SongDecisions(
         // least, from a stream of its own, where the song plays drums
         // a section's place in the form, its drums drawn by it
         SectionPlan PlanOf(int id) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], structure.Roles[id], sectionMeters[id]);
-        var sectionDrums = sectionIds.Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
+        // every section's, the base's, the order's first first, whose harmony a loop's planning reads
+        var sectionDrums = drawn.Prepend(sectionIds[0]).Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
         if (!absent.Contains(TrackRole.Drum))
             sectionDrums = DrumCoverage.Cover(
                 Stream(SongStream.DrumCoverage),
                 tracks.SongDrums,
                 sectionDrums,
-                sectionIds.CountBy(x => x).ToDictionary(),
+                drawn.CountBy(x => x).ToDictionary(),
                 id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false)
             );
         // how many times more a song that fades or strips plays its last section, by how often the section plays its pattern
@@ -397,20 +429,23 @@ internal sealed record SongDecisions(
             drawn && fades == 0 && sectionIds.Take(sectionIds.Length - 1).Contains(sectionIds[^1]) && structure.Roles[sectionIds[^1]] is not (SectionRole.Outro or SectionRole.Intro);
         // a last section that came back before played once more now and then, drawn here, which the length takes in
         var lastRepeatDrawn = Stream(SongStream.LastRepeat).TestProbability(SongForms.LastRepeatChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.LastRepeat, "songs")));
+        // or as given
+        var lastRepeat = overrides.LastRepeat ?? lastRepeatDrawn;
         // a length given leans every section's plays alike, the lean whose song comes nearest it, the ending's plays too
-        var playsLean = length?.NearestLean(lean =>
+        var playsLean = overrides.PlaysLean ?? length?.NearestLean(lean =>
         {
             // a deceiving section's last pass played again, its harmony drawn by its own draws whatever the lean, every
             // section's in the song's order, the first's first, which a loop's takes
-            var plays = sectionIds.Distinct().ToDictionary(id => id, id => sectionGenerator.DrawPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
+            var plays = drawn.Prepend(sectionIds[0]).Distinct().ToDictionary(id => id, id => sectionGenerator.DrawPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
                                                                             && sectionGenerator.Deceives(PlanOf(id)) && drawn >= 2 ? drawn + 1 : drawn);
             var fades = Fading(plan.Ending, plays[sectionIds[^1]]);
-            var appearances = sectionIds.Length + (Repeats(lastRepeatDrawn, fades) ? 1 : 0);
+            var appearances = sectionIds.Length + (Repeats(lastRepeat, fades) ? 1 : 0);
             // and the intro's bars before the first section
             return SecondsOf(sectionIds.Sum(id => plays[id] * sectionMeters[id].PatternDuration)
                              + (appearances - sectionIds.Length + fades) * plays[sectionIds[^1]] * sectionMeters[sectionIds[^1]].PatternDuration
                              + SongFormGenerator.IntroDuration(plan, sectionMeters[sectionIds[0]], hook is { } quoted ? sectionMeters[quoted] : null));
         }) ?? 0;
+        StateTrace.RecordSong(TracePoints.PlaysLean, $"{playsLean:F3}{(length is null ? "" : " for a length")}", (playsLean, length is not null));
         // every section is generated once, where it first plays
         var generateSection = ((Func<int, GeneratedSection>)(id => sectionGenerator.Generate(PlanOf(id), sectionDrums[id], playsLean)))
             .CacheGeneratedValues();
@@ -425,11 +460,20 @@ internal sealed record SongDecisions(
         var fading = Fading(plan.Ending, generateSection(sectionIds[^1]).Plays);
         // and a last section that came back before played once more now and then, as a last chorus is, where it does not
         // fade, from a stream of its own, the last section's lift moving to it
-        var repeats = Repeats(lastRepeatDrawn, fading);
+        var repeats = Repeats(lastRepeat, fading);
+        if (overrides.LastRepeat == true && !repeats)
+            overridden.Add(new Overridden("lastRepeat", fading > 0 ? "the song fades over its last section" : "the last section plays once where it never came back before"));
         int[] played = [..sectionIds, ..(repeats ? [sectionIds[^1]] : Array.Empty<int>()), ..Enumerable.Repeat(sectionIds[^1], fading)];
-        // each appearance's key, by its section's and how many times the section played before it, so that an appearance
-        // added before it leaves it as it was
-        ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, SongMap.TimesBefore(played, index)))];
+        // each appearance by what it is, its identity: the order's by its section's appearance in the base and its copy, the
+        // tail's counted on after the base's, as many times as its section played before it where no order is given; and its
+        // key by its section's and its identity, so that an appearance added or moved before it leaves it as it was
+        ImmutableArray<(int Ordinal, int Copy)> identities =
+        [
+            ..order.Select(x => (drawn.Take(x.Base).Count(id => id == drawn[x.Base]), x.Copy)),
+            ..played.Skip(sectionIds.Length).Select((id, tail) => (drawn.Count(x => x == id) + played.Skip(sectionIds.Length).Take(tail).Count(x => x == id), 0))
+        ];
+        StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
+        ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
         StateTrace.RecordSong(TracePoints.LastRepeat, $"{repeats}", repeats);
         // and its first pass a breakdown now and then, a genre's, from a stream of its own
         var breakdownChorus = Stream(SongStream.BreakdownChorus).TestProbability(SongForms.BreakdownChorusChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.LastRepeat, "breakdown")))
@@ -440,8 +484,8 @@ internal sealed record SongDecisions(
         // its section's arc measured as the section's energy measures it, by the form's places, a last repeat and a fade
         // left out, so that each appearance's energy is its own place's in the played song
         double Place(int index) => played.Length > 1 ? index / (double)(played.Length - 1) : 0.5;
-        double FormPlace(int index) => sectionIds.Length > 1 ? index / (double)(sectionIds.Length - 1) : 0.5;
-        var averagePlaces = sectionIds.Select((id, index) => (id, index)).GroupBy(x => x.id).ToDictionary(x => x.Key, x => x.Average(y => FormPlace(y.index)));
+        double FormPlace(int index) => drawn.Length > 1 ? index / (double)(drawn.Length - 1) : 0.5;
+        var averagePlaces = drawn.Select((id, index) => (id, index)).GroupBy(x => x.id).ToDictionary(x => x.Key, x => x.Average(y => FormPlace(y.index)));
         var restedBefore = new Dictionary<int, ImmutableHashSet<TrackRole>>();
         var solos = new Dictionary<int, SoloPlan>();
         var sections = new List<GeneratedSection>();
@@ -532,7 +576,8 @@ internal sealed record SongDecisions(
             var solo = drawnSolos[index];
             var energyStep = energySteps[index];
             var section = generateSection(id).Appear(
-                SongMap.TimesBefore(played, index),
+                IdentityOf(identities[index]),
+                SongMap.TimesBefore(played, index) == 0,
                 Tilt.Of(MelodyLayers.ImprovisationGrowth, Place(index)).Chance(improvisation, 1),
                 energyStep,
                 energies[index] > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9,
@@ -625,7 +670,7 @@ internal sealed record SongDecisions(
         // the song put together as planned, and the lines the drums mark, then every stage after it in its order
         cancellation.ThrowIfCancellationRequested();
         // a section's last bar cut short before the next now and then, each from a stream of its own, by its own facet
-        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), sectionIds.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
+        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), drawn.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
         var form = formGenerator.Assemble(plan, played, appearances, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
         return new SongDecisions(
@@ -637,9 +682,16 @@ internal sealed record SongDecisions(
                 effect => SongGenerator.CreateStream(seed, SongStream.StrongEffects, (int)effect)), mood)
         {
             StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy)),
-            Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)]
+            Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
+            Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable())
         };
     }
+
+    /// <summary>
+    ///     An appearance's identity as its draws are keyed by: its section's appearance in the base, as many times as the
+    ///     section played before it there, and another of it played again its own by its copy.
+    /// </summary>
+    internal static long IdentityOf((int Ordinal, int Copy) identity) => identity.Copy == 0 ? identity.Ordinal : Seeds.Key(identity.Ordinal, identity.Copy);
 
     /// <summary>
     ///     The song's layer of the generation state, which every section starts from: its rhythm, its note walk, and

@@ -21,7 +21,10 @@ public sealed record SongViewResponse(
     ImmutableArray<AppearanceResponse> Appearances,
     SpanResponse Ending,
     ImmutableArray<double> Bars,
-    double Seconds
+    double Seconds,
+    double PlaysLean,
+    bool HasTarget,
+    SongEdits Edits
 )
 {
     public static SongViewResponse Of(SongView view) => new(
@@ -33,7 +36,10 @@ public sealed record SongViewResponse(
         ],
         new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
         view.Bars,
-        view.Seconds
+        view.Seconds,
+        view.PlaysLean,
+        view.HasTarget,
+        view.Edits
     );
 
     private static string Name<T>(T value) where T : notnull

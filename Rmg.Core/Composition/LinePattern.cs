@@ -565,7 +565,7 @@ internal sealed record SectionLine(
     ///     A line's key at an appearance of its section, by the appearance and its pair of plays in it, a question and its
     ///     answer, so that what the appearance draws is its own whatever passes the section plays.
     /// </summary>
-    public static long KeyOf(int appearance, int pair) => Seeds.Key(appearance, pair);
+    public static long KeyOf(long appearance, int pair) => Seeds.Key(appearance, pair);
 
     /// <summary>
     ///     The line's bars as the section plays them at an appearance, by its key, unplaced: as they were made where it does

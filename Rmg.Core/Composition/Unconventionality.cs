@@ -133,6 +133,13 @@ public sealed record Unconventionality(double Base, ImmutableDictionary<Facet, d
 /// <param name="Length">How long the song is to play, in seconds, which its form leans to (<see cref="SongLength" />), and comes as near as it can.</param>
 /// <param name="Darkness">How dark the song's mood is, from -1 to 1 (<see cref="Mood" />), as given, in place of the drawn.</param>
 /// <param name="Intensity">How intense the song's mood is, from -1 to 1 (<see cref="Mood" />), as given, in place of the drawn.</param>
+/// <param name="Form">
+///     The form as given (<see cref="GivenForm" />), in place of the drawn, its sections' own draws reading its base and its
+///     rules about places its order; a riff section's form, whose riff the song leaves out, not applied (<see cref="SongEdits" />).
+/// </param>
+/// <param name="PlaysLean">How a length leans every section's plays (<see cref="SongLength.NearestLean" />), as given, in place of the lean the length draws, so that the sections keep their passes.</param>
+/// <param name="Intro">Whether the intro the song draws plays, a count-in, entries or a hook; given off, the song starts with its first section.</param>
+/// <param name="LastRepeat">Whether the last section plays once more, as given, in place of the drawn, where its rule lets it (<see cref="SongEdits" />).</param>
 public sealed record SongOverrides(
     Meter? Meter = null,
     double? Base = null,
@@ -148,7 +155,11 @@ public sealed record SongOverrides(
     Genre? Genre = null,
     double? Length = null,
     double? Darkness = null,
-    double? Intensity = null
+    double? Intensity = null,
+    GivenForm? Form = null,
+    double? PlaysLean = null,
+    bool? Intro = null,
+    bool? LastRepeat = null
 )
 {
     public static SongOverrides None { get; } = new();
@@ -182,5 +193,8 @@ public sealed record SongOverrides(
             throw new ArgumentOutOfRangeException(nameof(Intensity), Intensity, "A mood is from -1 to 1.");
         if (DrumSetup is { } setup && !Enum.IsDefined(setup))
             throw new ArgumentOutOfRangeException(nameof(DrumSetup), setup, "A drum setup is one of the setups.");
+        Form?.Check();
+        if (PlaysLean is { } lean && !(lean >= SongLength.Leans[0] && lean <= SongLength.Leans[^1]))
+            throw new ArgumentOutOfRangeException(nameof(PlaysLean), PlaysLean, $"A lean of the plays is from {SongLength.Leans[0]} to {SongLength.Leans[^1]}.");
     }
 }

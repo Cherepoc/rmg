@@ -74,6 +74,42 @@ public sealed class SongEndpointsTest
         }
     }
 
+    /// <summary>
+    ///     A song's form echoed back from its view with its order edited, the first appearance played again after it and the
+    ///     last dropped, is answered in that order, the copy named as one; the form is refused where the server does not edit,
+    ///     and where it is no form.
+    /// </summary>
+    [Test]
+    public async Task AFormEchoedWithItsOrderEdited_IsPlayedInIt_WhereTheServerEdits()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var view = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!.View;
+            var count = view.Form.SectionIds.Length;
+            PlaceRequest[] order = [new(0, 0), new(0, 1), ..Enumerable.Range(1, count - 2).Select(x => new PlaceRequest(x, 0))];
+            var form = new FormRequest(view.Form.SectionIds, view.Form.Roles, view.Form.Pass, order);
+            var request = new GenerateSongRequest("g", Form: form, PlaysLean: view.PlaysLean);
+
+            var (_, edited) = await Generate(store, request, editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(edited, JsonSerializerOptions.Web)!.View;
+            await Assert.That(answer.Appearances.Take(order.Length).Select(x => x.Id)).IsEquivalentTo(order.Select(x => view.Form.SectionIds[x.Base]), TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            await Assert.That(answer.Appearances[1].Copy).IsEqualTo(1);
+            await Assert.That(answer.Edits.NotApplied).IsEmpty();
+
+            var (refused, _) = await Generate(store, request, editing: false);
+            await Assert.That(refused.Response.StatusCode).IsEqualTo(400);
+            var (wrong, _) = await Generate(store, request with { Form = form with { Order = [new(count, 0)] } }, editing: true, asJson: true);
+            await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     private static byte[] Bytes(HttpContext context) => ((MemoryStream)context.Response.Body).ToArray();
 
     /// <summary>A song made through the endpoint's handler as a request makes it, and its file as text.</summary>

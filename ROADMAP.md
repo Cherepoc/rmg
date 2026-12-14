@@ -579,7 +579,7 @@ cite beside them; the owner's answers are in the plan, no question open. Phases,
 | 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed. Built: (a) sections keyed by `SectionKey`, (b) energy steps, (c) places, (d) lines | — | 4-5 |
 | 1a | Map. Built: the song's view (`SongViews`) answered as JSON behind `Editor` (`RMG_EDITOR`), the map (`map.js`: lane, energy, chords, grid, playhead, Play from here, keys) | 0 | 7-9 |
 | 1b | Detail, part export | 1a | 4-6 |
-| 2a | The form, and the edit pipeline | 0, 1b | 13-16 |
+| 2a | The form, and the edit pipeline. Built: the engine (`GivenForm`: the form drawn and its order, appearances by their identity, `PlaysLean`, `Intro`, `LastRepeat`, `Song.Edits`) and the request's `form` | 0, 1b | 13-16 |
 | 2b | First takes, sections kept | 2a | 6-8 |
 | RF | A part's rhythm and feel per section | 2b | 6-8 |
 | 2d | Every stream (engine) | 2b | 6-8 |

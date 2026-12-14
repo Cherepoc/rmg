@@ -388,6 +388,18 @@ internal static class TracePoints
     /// <summary>Whether a hooked section's melody moves its repeats along the scale over another chord (a <c>bool</c>; <see cref="Composition.MelodyLayers.HookMovesChance" />).</summary>
     public const string MelodyHookMoves = "Melody hook moves";
 
+    /// <summary>
+    ///     Every appearance's identity, in the order played, its section's appearance in the base and its copy (an
+    ///     <c>ImmutableArray&lt;(int Ordinal, int Copy)&gt;</c>; <see cref="Composition.GivenForm" />).
+    /// </summary>
+    public const string AppearanceIdentities = "Appearance identities";
+
+    /// <summary>
+    ///     How a length leans every section's plays, and whether the song has a length that leans them (a <c>(double Lean,
+    ///     bool HasTarget)</c>; <see cref="Composition.SongOverrides.PlaysLean" />).
+    /// </summary>
+    public const string PlaysLean = "Plays lean";
+
     /// <summary>A section's phrase scheme, which bars repeat which (a <see cref="Composition.PhraseScheme" />).</summary>
     public const string PhraseScheme = "Phrase scheme";
 

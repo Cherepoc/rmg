@@ -30,6 +30,9 @@ public sealed class Song
     /// <summary>What a generated song drew, or was given in place of drawing; none for a song made otherwise.</summary>
     public SongDraws? Draws { get; }
 
+    /// <summary>What a generated song's edits came to, those not applied and those a rule played otherwise; none for a song made otherwise.</summary>
+    public SongEdits? Edits { get; init; }
+
     /// <summary>
     ///     Every playing track's notes, by its number, as the song's generation decided them from its state; none for a
     ///     song made otherwise, which <c>Render</c> decides them for.

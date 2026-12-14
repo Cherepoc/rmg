@@ -16,6 +16,9 @@ public static class SongViews
     {
         var map = song.Map!;
         var structure = (SongStructure)trace.First(x => x.Point == TracePoints.SongForm).Value!;
+        // each appearance by what it is, its section's appearance in the form drawn and its copy
+        var identities = (ImmutableArray<(int Ordinal, int Copy)>)trace.First(x => x.Point == TracePoints.AppearanceIdentities).Value!;
+        var (lean, hasTarget) = ((double, bool))trace.First(x => x.Point == TracePoints.PlaysLean).Value!;
         var energies = trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
         var roles = song.TrackDefinitions.ToDictionary(x => x.Key, x => x.Value.Role);
         // every part's bar patterns, by its section, the riff's twin playing the riff's, which it draws as
@@ -39,15 +42,14 @@ public static class SongViews
         for (var at = map.Ending.Start; at < map.Ending.Start + map.Ending.Duration - 1e-9; at += last.BarDuration)
             bars.Add(at);
 
-        var played = map.Sections.Select(x => x.SectionId).ToArray();
         ImmutableArray<AppearanceView> appearances =
         [
             ..map.Sections.Select((span, index) => new AppearanceView(
                 structure.KeyOf(span.SectionId).Value,
                 span.SectionId,
                 structure.Roles[span.SectionId],
-                SongMap.TimesBefore(played, index),
-                0,
+                identities[index].Ordinal,
+                identities[index].Copy,
                 rendered.SecondsAt(span.Start),
                 rendered.SecondsAt(span.End),
                 firstBars[index],
@@ -65,7 +67,10 @@ public static class SongViews
             appearances,
             new EndingView(map.Ending.Kind, rendered.SecondsAt(map.Ending.Start), rendered.SecondsAt(map.Ending.Start + map.Ending.Duration)),
             [..bars.Select(rendered.SecondsAt)],
-            rendered.Seconds
+            rendered.Seconds,
+            lean,
+            hasTarget,
+            song.Edits ?? SongEdits.None
         );
     }
 }

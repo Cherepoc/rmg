@@ -55,6 +55,13 @@ namespace Rmg.WebApi.Songs;
 ///     middle and at the wild: a pool's weights, a chance's chances and a value's in percents, a value's 50 as it is, and
 ///     the tempo's ends in beats a minute and its lean.
 /// </param>
+/// <param name="Form">
+///     The form as the song drew it, echoed back from its view (<see cref="FormResponse" />), and the order its appearances
+///     play in where edited; a server that edits (<see cref="ServerSettings.IsEditing" />).
+/// </param>
+/// <param name="PlaysLean">How a length leans every section's plays, echoed back from the view, so that a form edited keeps its passes.</param>
+/// <param name="Intro">Whether the intro the song draws plays; false starts it with its first section.</param>
+/// <param name="LastRepeat">Whether the last section plays once more, where its rule lets it.</param>
 public sealed record GenerateSongRequest(
     string? Seed = null,
     int? Unconventionality = null,
@@ -73,9 +80,16 @@ public sealed record GenerateSongRequest(
     string? GenreName = null,
     IReadOnlyList<string>? Skip = null,
     int? Darkness = null,
-    int? Intensity = null
+    int? Intensity = null,
+    FormRequest? Form = null,
+    double? PlaysLean = null,
+    bool? Intro = null,
+    bool? LastRepeat = null
 )
 {
+    /// <summary>Whether the request edits the song's form, which only a server that edits takes.</summary>
+    public bool EditsForm => Form is not null || PlaysLean is not null || Intro is not null || LastRepeat is not null;
+
     /// <summary>A pan from -1, left, to 1, right, as its nearest step, the middle step in the middle.</summary>
     public static int ToPanStep(double pan) => StepScale.ToStep((pan + 1) / 2);
 
@@ -211,6 +225,20 @@ public sealed record GenerateSongRequest(
                 return false;
         }
 
+        GivenForm? form = null;
+        if (Form is { } given)
+        {
+            var roles = ImmutableDictionary.CreateBuilder<int, SectionRole>();
+            foreach (var (id, name) in given.Roles ?? new Dictionary<string, string>())
+            {
+                if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || !TryName<SectionRole>(name, out var role))
+                    return Fail($"The form's section {id} is not an id with one of the roles.", out error);
+                roles[number] = role;
+            }
+            form = new GivenForm(new SongStructure([..given.SectionIds ?? []], roles.ToImmutable(), given.Pass),
+                given.Order is null ? null : [..given.Order.Select(x => new FormPlace(x.Base, x.Copy))]);
+        }
+
         overrides = new SongOverrides(
             Base: Unconventionality is { } unconventionality ? StepScale.ToAmount(unconventionality) : null,
             Facets: facets.Count > 0 ? facets.ToImmutable() : null,
@@ -224,8 +252,21 @@ public sealed record GenerateSongRequest(
             Genre: genre,
             Length: Length is { } length ? LengthScale.Seconds(length) : null,
             Darkness: Darkness is { } darkness ? Mood.OfAmount(StepScale.ToAmount(darkness)) : null,
-            Intensity: Intensity is { } intensity ? Mood.OfAmount(StepScale.ToAmount(intensity)) : null
+            Intensity: Intensity is { } intensity ? Mood.OfAmount(StepScale.ToAmount(intensity)) : null,
+            Form: form,
+            PlaysLean: PlaysLean,
+            Intro: Intro,
+            LastRepeat: LastRepeat
         );
+        // the form and the plays' lean as the song checks them, which the steps above cannot
+        try
+        {
+            overrides.Check();
+        }
+        catch (ArgumentException ex)
+        {
+            return Fail(ex.Message, out error);
+        }
         mix = new SongMix(StepScale.ToAmount(Volume ?? StepScale.Last), partMixes.ToImmutable(), groups.ToImmutable());
         return true;
     }
@@ -280,3 +321,9 @@ public sealed record PartRequest(bool? Plays = null, int? Instrument = null, int
 
 /// <param name="Volume">How loud its drums play, 61 as they are made; none is 61.</param>
 public sealed record DrumGroupRequest(int? Volume = null);
+
+/// <summary>A form given (<see cref="GivenForm" />): its sections' ids in the order drawn, each id's role by name, a cycle's pass, and the order played, where edited.</summary>
+public sealed record FormRequest(IReadOnlyList<int>? SectionIds, IReadOnlyDictionary<string, string>? Roles, int Pass = 0, IReadOnlyList<PlaceRequest>? Order = null);
+
+/// <summary>An appearance in an order given (<see cref="FormPlace" />): its place in the form drawn, and 0 for itself, more for another of it.</summary>
+public sealed record PlaceRequest(int Base, int Copy);
