@@ -2453,9 +2453,21 @@ canvas.pulse {
     color: var(--muted);
     font-size: 14px;
     min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-message-text {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.map-message-action {
+    flex: none;
+    padding: 2px 8px;
 }
 
 .map-message.error {
@@ -2825,7 +2837,7 @@ canvas.pulse {
 }
 
 .map-detail-notes {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-height: 0;
     width: 100%;
 }
@@ -2938,6 +2950,215 @@ canvas.pulse {
 
 .map-export {
     align-self: start;
+}
+
+/* a section's ⋯, its order's actions, on hover and focus with a mouse and always on touch */
+.map-more {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0 4px;
+    min-height: 0;
+    line-height: 16px;
+    font-size: 12px;
+    opacity: 0;
+}
+
+.map-block:hover .map-more,
+.map-block:focus-within .map-more,
+.map-block.is-selected .map-more,
+.map-ghost:hover .map-more,
+.map-ghost:focus-within .map-more {
+    opacity: 1;
+}
+
+@media (pointer: coarse) {
+    .map-more {
+        opacity: 1;
+    }
+}
+
+.map-block-name {
+    overflow: hidden;
+    text-overflow: clip;
+}
+
+.map-selected[hidden],
+.map-changes[hidden] {
+    display: none;
+}
+
+/* a dropped appearance: thin and unfilled, where it was, and its column narrow and empty */
+.map-ghost {
+    top: 0;
+    height: 40%;
+    width: 10px;
+    border: 1px dashed var(--muted);
+    border-radius: 4px;
+    background: var(--panel);
+    cursor: pointer;
+    z-index: 2;
+}
+
+.map-ghost .map-more {
+    display: none;
+}
+
+.map-ghost.is-selected {
+    border-style: solid;
+    border-color: var(--accent);
+    box-shadow: inset 0 -4px 0 var(--accent);
+}
+
+.map-ghost:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: 2px;
+}
+
+.map-head-ghost {
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    border-left: 1px dashed var(--muted);
+    border-right: 1px dashed var(--muted);
+    background: var(--panel);
+}
+
+.map-block.is-dragged {
+    opacity: 0.5;
+}
+
+.map-drop-at {
+    top: 12px;
+    bottom: -2px;
+    width: 3px;
+    margin-left: -1px;
+    background: var(--accent);
+    z-index: 3;
+}
+
+.map-menu {
+    position: absolute;
+    top: 100%;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+.map-menu button {
+    text-align: left;
+    border: none;
+}
+
+/* being remade */
+.map-sections.is-remaking .map-blocks {
+    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 18%, transparent) 6px 12px);
+}
+
+/* changed by the last change */
+.map-cell.is-changed {
+    box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.map-order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-order-name {
+    font-weight: 600;
+}
+
+.map-key {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.map-switch {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.map-how {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 32px 6px 10px;
+}
+
+.map-how h4 {
+    margin: 0 0 2px;
+    font-size: 12px;
+}
+
+.map-how p {
+    margin: 0;
+    font-size: 13px;
+}
+
+.map-how-dismiss {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    padding: 0 6px;
+}
+
+.map-changes {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 14px;
+}
+
+.map-changes h4 {
+    margin: 0 0 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.map-changes p {
+    margin: 0 0 4px;
+}
+
+.map-lines {
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.map-line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.map-remove {
+    padding: 0 6px;
+}
+
+.map-tab[aria-selected="false"] {
+    font-weight: 400;
+    border-bottom-color: transparent;
 }
 
 /* too narrow for a map before the parts' list (interaction §7): neither it nor its button */

@@ -55,6 +55,7 @@ import { createGenreManager } from "./genre-manager.js";
 import { since, tell, track } from "./tally.js";
 import { harmonyAt, readHarmony } from "./harmony.js";
 import { createMap } from "./map.js";
+import { formRequest, placeAcross } from "./order.js";
 import { readNotes } from "./notes.js";
 import { createListeningIndex, createListeningStrip, givenSettings, listeningQuestion, loadQuestions, patchedChoices } from "./listening.js";
 
@@ -117,6 +118,11 @@ const map = createMap({
     playOrPause: () => playOrPause(),
     stop: () => elements.stop.click(),
     playFrom,
+    getForm: () => pageForm,
+    change: (form, edit) => changeForm(form, edit),
+    undo: () => stepHistory(true),
+    redo: () => stepHistory(false),
+    tell: (text) => setStatus(text),
 });
 elements.songPanel.after(map.element);
 
@@ -156,7 +162,19 @@ const drumHits = new Map();
 // the song asked for again with changed settings, while the one on the page plays on, and where it is to go on from
 let regenerationTimer = null;
 let regeneration = null;
+// how the song swapped in goes on: false for a new song, from its start; true for one remade, from the same share of its
+// length; or, for one remade by a change of its order, a function from where the old one was to where the new one is
 let pendingSwap = false;
+
+// your order (order.js) as the page has it now, which a remake asks with, and as the song on the page was made with,
+// null for the song's own; the changes to the song in the map, the song's stack, each the state before it and its name,
+// and those undone; the view the map shows, which a remake by a change of the order goes on from
+let pageForm = null;
+let songForm = null;
+let editHistory = { undo: [], redo: [] };
+let shownView = null;
+// the buttons the status line's message has where the map says it again, for the line they came with
+let statusActions = { text: null, actions: [] };
 
 // hasSoundFont and hasSong say that the bytes are here, not that the player has them: the page fetches
 // both the moment it opens, and the audio stack cannot exist until the page has been interacted with
@@ -402,6 +420,16 @@ function withSkip(request, skip) {
     return skip.length > 0 ? { ...request, skip } : request;
 }
 
+/**
+ *     The request for a song (interaction §6), every path that asks for the song on the page asking by it: its seed, its
+ *     settings, the stages it leaves out and your order, null for the song's own. It fails where one is missing.
+ */
+function songRequest(seed, songSettings, { skip, form } = {}) {
+    if (songSettings == null || skip === undefined || form === undefined) throw new Error("A song's request wants its settings, the stages it leaves out and its order.");
+    const request = withSkip(requestFor(seed, songSettings), skip);
+    return form === null ? request : { ...request, ...formRequest(form) };
+}
+
 /** What a new song is asked for with, as the request says it, which tells one ask for the same song from another. */
 function wantedOf(seed, songSettings) {
     return JSON.stringify(requestFor(seed, songSettings));
@@ -602,7 +630,7 @@ async function deliverPending() {
     try {
         if (song !== null) {
             // a song made again with changed settings goes on from the same share of its length, playing if it was
-            const swap = pendingSwap ? { share: player.duration > 0 ? player.currentTime / player.duration : 0, wasPlaying: !player.paused } : null;
+            const swap = pendingSwap ? { at: player.currentTime, share: player.duration > 0 ? player.currentTime / player.duration : 0, wasPlaying: !player.paused, to: typeof pendingSwap === "function" ? pendingSwap : null } : null;
             pendingSwap = false;
             // a listening song started where its question says to listen
             const from = startAt?.from ?? null;
@@ -615,7 +643,7 @@ async function deliverPending() {
             loaded.then(() => applyMix(player));
             if (swap !== null) {
                 await loaded;
-                player.currentTime = swap.share * player.duration;
+                player.currentTime = swap.to === null ? swap.share * player.duration : Math.min(Math.max(swap.to(swap.at), 0), player.duration);
                 if (swap.wasPlaying && player.paused) await player.play();
                 else if (!swap.wasPlaying && !player.paused) player.pause();
                 render(player);
@@ -1066,7 +1094,7 @@ async function readAnswer(response, seed) {
  *     which replaces it where it plays, and takes its place on the list, as one gone back to keeps its own
  *     (<paramref name="keepsPlace" />).
  */
-async function generate(seed, { isRolled = seed === null, isRemade = false, keepsPlace = false, signal = undefined, asked = settings } = {}) {
+async function generate(seed, { isRolled = seed === null, isRemade = false, keepsPlace = false, signal = undefined, asked = settings, edit = null } = {}) {
     if (isEveryPartOff(asked)) {
         showEveryPartOff();
         return false;
@@ -1103,7 +1131,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // the settings it is asked with, which name it when it comes, whatever is changed on the page meanwhile, a copy, as
         // a slider writes the page's in place
         const requested = structuredClone(settings);
-        const request = withSkip(requestFor(seed, requested), skip);
+        // a remake's order as the page has it, a new song's its own
+        const form = isRemade ? pageForm : null;
+        const request = songRequest(seed, requested, { skip, form });
         // a song the map was shown before, as one gone back to on the list, taken as it was answered; another asked for
         let answer = map.isOpen && seed !== null ? keptView(request) : null;
         if (answer === null) {
@@ -1146,8 +1176,22 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         drumGroupsPresent = made.drumGroups;
         drumPiecesPlayed = made.drumPieces;
         songSeed = answer.seed;
+        const settingsBefore = songSettings;
+        const formBefore = songForm;
         songSettings = structuredClone(settings);
+        songForm = form;
         isCommitted = true;
+        if (!isRemade) {
+            // a new song starts with its own order and no changes to undo
+            pageForm = null;
+            editHistory = { undo: [], redo: [] };
+        } else if (edit === null && editHistory.undo.length + editHistory.redo.length > 0 && settingsBefore !== null
+            && JSON.stringify(requestFor(songSeed, settingsBefore)) !== JSON.stringify(requestFor(songSeed, songSettings))) {
+            // a change of the settings on a song changed in the map is one of its changes too, undone with the panel's
+            editHistory.undo.push({ state: { settings: settingsBefore, form: formBefore }, label: "the change of the settings" });
+            editHistory.redo = [];
+        }
+        showHistory();
         songHarmony = readHarmony(song);
         playedSeconds = 0;
         pendingPlace = null;
@@ -1163,11 +1207,14 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         elements.seed.value = songSeed;
         showSections(report);
         // kept too as the map asks for the song on the page, which a random song's request does not name
-        if (answer.view !== null) keepView(withSkip(requestFor(songSeed, songSettings), songSkipped), answer);
+        if (answer.view !== null) keepView(songRequest(songSeed, songSettings, { skip: songSkipped, form: songForm }), answer);
         // the map shows the song that came, its view with it, or asked for again with one, as a song asked for before
         // the map opened comes without
+        // a remake by a change of the order going on from the same place in it as the old one was
+        const swapTo = edit !== null && shownView !== null && answer.view !== null ? placeAcross.bind(null, shownView, answer.view) : null;
+        let shown = null;
         if (map.isOpen) {
-            if (answer.view !== null) showMap(answer);
+            if (answer.view !== null) shown = showMap(answer, edit);
             else askForView();
         }
 
@@ -1185,7 +1232,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         }
         // offered for download first, and as a copy, so it stays usable whatever the audio stack does
         offerDownload(song);
-        if (isRemade) {
+        if (edit !== null) {
+            sayEdit(edit, shown);
+        } else if (isRemade) {
             announce("The song is made again with the new settings.");
         } else {
             announce(`Generated song ${songSeed}.`);
@@ -1200,7 +1249,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         }
 
         pendingSong = song;
-        pendingSwap = isRemade;
+        pendingSwap = swapTo ?? isRemade;
         hasSong = true;
         if (!isRemade) isSongRandom = isRolled;
         updateTransport();
@@ -1719,7 +1768,7 @@ async function exportMp3() {
     showWork(elements.exportMp3, `Exporting ${name}`);
 
     try {
-        const response = await requestSong(withSkip(requestFor(songSeed, heardSettings()), songSkipped));
+        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, form: songForm }));
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         const song = await response.arrayBuffer();
@@ -2897,7 +2946,7 @@ async function refreshDownload() {
     const refresh = new AbortController();
     downloadRefresh = refresh;
     try {
-        const response = await requestSong(withSkip(requestFor(songSeed, heardSettings()), songSkipped), refresh.signal);
+        const response = await requestSong(songRequest(songSeed, heardSettings(), { skip: songSkipped, form: songForm }), refresh.signal);
         if (!response.ok) throw new Error(await describeFailure(response, true));
 
         offerDownload(await response.arrayBuffer());
@@ -2977,16 +3026,29 @@ elements.map.addEventListener("click", () => {
         map.close();
     } else {
         map.open();
-        map.say(elements.status.textContent, elements.status.classList.contains("error"));
+        map.say(elements.status.textContent, elements.status.classList.contains("error"), statusActions.text === elements.status.textContent ? statusActions.actions : []);
         if (songSeed !== null) askForView();
     }
-    elements.map.textContent = map.isOpen ? "Close map" : "Map";
-    elements.map.setAttribute("aria-expanded", String(map.isOpen));
+    showMapButton();
 });
 
-// every line the status says, said again in the map's header while it is open, the status staying the one read out
+/** The map's button: Close map while it is open, else Map & edit, marked where the song has changes of yours. */
+function showMapButton() {
+    elements.map.textContent = map.isOpen ? "Close map" : songForm === null ? "Map & edit" : "Map & edit ✎";
+    elements.map.setAttribute("aria-expanded", String(map.isOpen));
+}
+
+/** Says a line on the status line, and with buttons where the map says it again. */
+function sayWith(text, actions) {
+    statusActions = { text, actions };
+    setStatus(text);
+}
+
+// every line the status says, said again in the map's header while it is open, with its buttons, the status staying the
+// one read out
 new MutationObserver(() => {
-    if (map.isOpen) map.say(elements.status.textContent, elements.status.classList.contains("error"));
+    const text = elements.status.textContent;
+    if (map.isOpen) map.say(text, elements.status.classList.contains("error"), statusActions.text === text ? statusActions.actions : []);
 }).observe(elements.status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 
 /**
@@ -2996,7 +3058,7 @@ new MutationObserver(() => {
  */
 async function askForView() {
     viewAsk?.abort();
-    const request = withSkip(requestFor(songSeed, songSettings), songSkipped);
+    const request = songRequest(songSeed, songSettings, { skip: songSkipped, form: songForm });
     const kept = keptView(request);
     if (kept !== null) {
         showMap(kept);
@@ -3022,8 +3084,12 @@ async function askForView() {
     }
 }
 
-/** The map of a song's answer, its view and its notes, with the song's values and its parts' instruments as the page has them. */
-function showMap({ song, report, view }) {
+/**
+ *     The map of a song's answer, its view and its notes, with the song's values and its parts' instruments as the page has
+ *     them, and your order it was made with; for one made by a change of the order, what else it changed and where to
+ *     hear it (map.show).
+ */
+function showMap({ song, report, view }, edit = null) {
     viewAsk?.abort();
     viewAsk = null;
     const option = (key, value) => choiceRows.get(key)?.select.options[value]?.textContent ?? "";
@@ -3034,12 +3100,102 @@ function showMap({ song, report, view }) {
         { name: "Tempo", value: settingText("tempo", songSettings.tempo.value) },
         { name: "Meter", value: option("meter", songSettings.meter.value) },
         { name: "Mood", value: `${percent(songSettings.darkness)} dark, ${percent(songSettings.intensity)} fierce` },
-        { name: "Length", value: minutesAndSeconds(report.seconds) },
+        { name: "Length", value: `${minutesAndSeconds(report.seconds)}${songForm === null ? "" : " · your order"}` },
     ];
     // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
     const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
-    map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName() });
+    shownView = view;
+    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), form: songForm, edit });
+    showMapButton();
+    return shown;
 }
+
+// --- changing the song in the map ---------------------------------------------
+
+/** What the page keeps of a song's changes to undo one: the settings for every song, and your order. */
+const editState = () => ({ settings: structuredClone(settings), form: structuredClone(pageForm) });
+
+/**
+ *     A change of the order made in the map: the state before it kept to undo it, your order the page's, and the song made
+ *     again by it, the message saying what it did once it comes.
+ */
+function changeForm(form, edit) {
+    editHistory.undo.push({ state: editState(), label: edit.message.replace(/\.$/, "") });
+    editHistory.redo = [];
+    pageForm = form;
+    remakeEdited(edit);
+}
+
+/** Undoes the last change of the song, or redoes the last undone, its state the page's again and the song made by it. */
+function stepHistory(isUndo) {
+    const from = isUndo ? editHistory.undo : editHistory.redo;
+    const to = isUndo ? editHistory.redo : editHistory.undo;
+    const step = from.pop();
+    if (step === undefined) return;
+    to.push({ state: editState(), label: step.label });
+    const isSettings = JSON.stringify(step.state.settings) !== JSON.stringify(settings);
+    settings = structuredClone(step.state.settings);
+    if (isSettings) {
+        keepCurrentSettings();
+        showSettings();
+    }
+    pageForm = step.state.form;
+    const label = step.label.charAt(0).toLowerCase() + step.label.slice(1);
+    remakeEdited({ message: `${isUndo ? "Undone" : "Redone"}: ${label}.`, target: null, join: null, isStep: true });
+}
+
+/** The song made again with your order as the page has it, as a remake of the settings is, the one before it let go of. */
+function remakeEdited(edit) {
+    showHistory();
+    map.refresh();
+    if (songSeed === null) return;
+    cancelRegeneration();
+    cancelDownloadRefresh();
+    regeneration = new AbortController();
+    const signal = regeneration.signal;
+    const pushed = editHistory.undo.at(-1);
+    generate(songSeed, { isRemade: true, signal, edit }).then((made) => {
+        if (made || signal.aborted) return;
+        // a change the song could not be made with is taken back, the song's order the page's again
+        if (!edit.isStep && editHistory.undo.at(-1) === pushed) editHistory.undo.pop();
+        pageForm = songForm;
+        showHistory();
+        map.refresh();
+    }).finally(() => {
+        if (regeneration?.signal === signal) regeneration = null;
+    });
+}
+
+/** Undo and Redo, offered while there is a change to take back or to take again. */
+function showHistory() {
+    map.setHistory({ canUndo: editHistory.undo.length > 0, canRedo: editHistory.redo.length > 0 });
+}
+
+/** What a change did, said once the song made by it comes: what else plays otherwise, with Undo and Hear it. */
+function sayEdit(edit, shown) {
+    const others = shown?.others ?? [];
+    const named = others.length === 0 ? "" : others.length <= 3 ? ` ${others.length} other ${others.length === 1 ? "place" : "places"} changed: ${others.join(", ")}.` : ` ${others.length} other places changed.`;
+    const actions = [];
+    if (editHistory.undo.length > 0) actions.push({ label: "Undo", action: () => stepHistory(true) });
+    if (shown?.hear != null) actions.push({ label: "Hear it", action: () => playFrom(shown.hear) });
+    sayWith(`${edit.message}${named}`, actions);
+}
+
+// Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes anywhere on the page while the song has changes to step through, but in
+// a field of text or while a window is open over the page; read by where the key is, whatever the keyboard's layout
+document.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const isUndo = event.code === "KeyZ" && !event.shiftKey;
+    const isRedo = (event.code === "KeyZ" && event.shiftKey) || (event.code === "KeyY" && !event.shiftKey && !event.metaKey);
+    if (!isUndo && !isRedo) return;
+    if (editHistory.undo.length + editHistory.redo.length === 0) return;
+    const target = event.target;
+    const isText = target instanceof HTMLTextAreaElement || target?.isContentEditable
+        || (target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "submit", "color", "file"].includes(target.type));
+    if (isText || document.querySelector("dialog[open]") !== null) return;
+    event.preventDefault();
+    stepHistory(isUndo);
+});
 
 /** Plays the song from a time in it, as the map's Play from here asks: the player moved there, and playing. */
 async function playFrom(seconds) {

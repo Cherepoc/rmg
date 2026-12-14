@@ -19,8 +19,9 @@ public sealed class MapTest(Site site)
         var response = await page.Page.RunAndWaitForResponseAsync(() => button.ClickAsync(),
             x => x.Url.EndsWith("api/songs/generate") && x.Request.Headers.GetValueOrDefault("accept") == "application/json");
         var view = (await response.JsonAsync())!.Value.GetProperty("view").Clone();
-        var appearances = view.GetProperty("appearances").GetArrayLength();
-        await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() == appearances, "the map showing the song's sections");
+        // a block for each appearance of the order, the song's tail in its ending's bracket
+        var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+        await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() == blocks, "the map showing the song's sections");
         return view;
     }
 
@@ -41,7 +42,7 @@ public sealed class MapTest(Site site)
 
         await Assert.That(await button.TextContentAsync()).IsEqualTo("Close map");
         await Assert.That(await button.GetAttributeAsync("aria-expanded")).IsEqualTo("true");
-        await Assert.That(await button.GetAttributeAsync("title")).IsEqualTo("See the song's sections and parts");
+        await Assert.That(await button.GetAttributeAsync("title")).IsEqualTo("See the song's sections and parts, and change their order");
         // under the song panel, and wider than the column the panel is in, within the window
         var boxes = await page.Page.EvaluateAsync<double[]>("""
             () => { const panel = document.querySelector('.song-panel').getBoundingClientRect(), map = document.querySelector('.map').getBoundingClientRect();
@@ -60,7 +61,7 @@ public sealed class MapTest(Site site)
 
         await button.ClickAsync();
         await Assert.That(await map.IsVisibleAsync()).IsFalse();
-        await Assert.That(await button.TextContentAsync()).IsEqualTo("Map");
+        await Assert.That(await button.TextContentAsync()).IsEqualTo("Map & edit");
         await Assert.That(await button.GetAttributeAsync("aria-expanded")).IsEqualTo("false");
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -70,7 +71,8 @@ public sealed class MapTest(Site site)
     {
         await using var page = await SongPage.Open(site);
         var view = await OpenMap(page);
-        var appearances = view.GetProperty("appearances").EnumerateArray().ToArray();
+        // the order's, the song's tail drawn in its ending's bracket
+        var appearances = view.GetProperty("appearances").EnumerateArray().Take(view.GetProperty("form").GetProperty("sectionIds").GetArrayLength()).ToArray();
 
         var roles = await Blocks(page).EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.role)");
         await Assert.That(roles).IsEquivalentTo(appearances.Select(x => x.GetProperty("role").GetString()!), TUnit.Assertions.Enums.CollectionOrdering.Matching);
@@ -123,7 +125,8 @@ public sealed class MapTest(Site site)
         await using var page = await SongPage.Open(site);
         var view = await OpenMap(page);
         await page.Playable();
-        var appearances = view.GetProperty("appearances").EnumerateArray().ToArray();
+        // the order's appearances, a block each
+        var appearances = view.GetProperty("appearances").EnumerateArray().Take(view.GetProperty("form").GetProperty("sectionIds").GetArrayLength()).ToArray();
         // a section past the song's first seconds, so that its start is not where the song is anyway
         var at = Enumerable.Range(0, appearances.Length).First(i => appearances[i].GetProperty("start").GetDouble() > 5 || i == appearances.Length - 1);
         var start = appearances[at].GetProperty("start").GetDouble();
@@ -156,7 +159,7 @@ public sealed class MapTest(Site site)
     {
         await using var page = await SongPage.Open(site);
         var view = await OpenMap(page);
-        var count = view.GetProperty("appearances").GetArrayLength();
+        var count = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
         // the header's buttons enabled, which Tab passes through
         await page.Playable();
         await Assert.That(await page.Page.Locator(".map-blocks [tabindex='0']").CountAsync()).IsEqualTo(1);

@@ -2,6 +2,10 @@ import { DRUM_KITS, INSTRUMENT_FAMILIES } from "./instruments.js";
 import { keepChannels } from "./midi-filter.js";
 import { PARTS } from "./settings.js";
 import { minutesAndSeconds } from "./text.js";
+import {
+    addAnother, capitalised, drop, identityOf, keyOf, laneOf, lineOf, move, nameOf, normalised, ordinal, orderText, putBack, rebuild, removeChange, ROLE_NAMES, roleOf,
+    startForm, barBefore,
+} from "./order.js";
 
 /**
  *     The song as a map, under the song panel at the window's width: a header that plays it, the song's values as a bar of
@@ -24,15 +28,10 @@ const PART_NAMES = {
 /** Every part's colour, the mixer's, the riff's twin the riff's, which it plays the line of. */
 const hueOf = (part) => Math.round((PARTS.indexOf(part === "riffTwin" ? "riff" : part) * 360) / PARTS.length);
 
-/** A section's role in words, as a name says it mid-sentence. */
-const ROLE_NAMES = {
-    free: "section", verse: "verse", preChorus: "pre-chorus", chorus: "chorus", bridge: "bridge", intro: "intro", outro: "outro", postChorus: "post-chorus",
-};
-
 /** Every role a colour of its own, apart from the parts', round the wheel; a free section's grey. */
 const ROLE_HUES = { verse: 205, preChorus: 165, chorus: 25, bridge: 285, intro: 120, outro: 55, postChorus: 335 };
 
-/** The intro before the first section, by its kind, as its bracket names it; none for a cold start. */
+/** The intro before the first section, by its kind, as its bracket and its row name it; none for a cold start. */
 const INTRO_NAMES = { countIn: "The count-in plays", hook: "The hook intro plays", entries: "The parts come in one by one" };
 
 /** The ending after the last section, by its kind, as its bracket names it; none for one that stops where the section does. */
@@ -62,15 +61,6 @@ const DETAIL_INSET = 4;
 /** The page's side of the window: what it leaves free of the map either side, as its body does. */
 const GUTTER = 16;
 
-/** 1st, 2nd, 3rd, 4th…, 11th, 12th, 13th, 21st. */
-function ordinal(n) {
-    const tens = n % 100;
-    const suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
-    return `${n}${suffix}`;
-}
-
-const capitalised = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
-
 /** A General MIDI program's name, the drums' kit's for the drums. */
 function instrumentName(part, program) {
     if (part === "drum") return `${DRUM_KITS.find((x) => x.instrument === program)?.name ?? "Standard"} kit`;
@@ -99,11 +89,19 @@ function place(element, start, end, seconds) {
     element.style.width = `${(100 * Math.max(end - start, 0)) / seconds}%`;
 }
 
+/** Where "How this works" was dismissed, by the phase whose lines it had. */
+const HOW_KEY = "rmg.map.how";
+const HOW_PHASE = "2a";
+
 /**
  *     The map, its element placed by the page under the song panel, hidden until it is opened: <paramref name="playOrPause" />
  *     and <paramref name="stop" /> the song panel's own, and <paramref name="playFrom" /> plays the song from a time in it.
+ *     The order is the page's: <paramref name="getForm" /> gives your order as the page has it now, null for the song's own,
+ *     <paramref name="change" /> takes it changed, with what the change did (its message, the appearance it changed, and
+ *     where a drop joined), <paramref name="undo" /> and <paramref name="redo" /> step through the changes, and
+ *     <paramref name="tell" /> says something on the status line, with buttons.
  */
-export function createMap({ playOrPause, stop, playFrom }) {
+export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, redo, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -123,10 +121,24 @@ export function createMap({ playOrPause, stop, playFrom }) {
     looping.title = "Loop the section selected (L)";
     looping.setAttribute("aria-pressed", "false");
     looping.addEventListener("click", () => toggleLoop());
-    // what the status line says, while the map is open, which may be scrolled out of sight above it; only said there
+    // the last change taken back, and taken again
+    const undoing = html("button", "map-undo", "Undo");
+    undoing.type = "button";
+    undoing.title = "Undo the last change (Ctrl+Z)";
+    undoing.disabled = true;
+    undoing.addEventListener("click", () => undo());
+    const redoing = html("button", "map-redo", "Redo");
+    redoing.type = "button";
+    redoing.title = "Redo the change undone (Ctrl+Shift+Z)";
+    redoing.disabled = true;
+    redoing.addEventListener("click", () => redo());
+    // what the status line says, while the map is open, which may be scrolled out of sight above it; only said there, with
+    // its buttons
     const message = html("p", "map-message");
+    const messageText = html("span", "map-message-text");
+    message.append(messageText);
     const header = html("div", "map-header");
-    header.append(play, fromHere, stopping, looping, message);
+    header.append(play, fromHere, stopping, undoing, redoing, looping, message);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -196,12 +208,43 @@ export function createMap({ playOrPause, stop, playFrom }) {
     selectedTab.setAttribute("role", "tab");
     selectedTab.setAttribute("aria-selected", "true");
     selectedTab.setAttribute("aria-controls", "map-selected");
-    tabs.append(selectedTab);
+    const changesTab = html("button", "map-tab", "Changes (0)");
+    changesTab.type = "button";
+    changesTab.id = "map-changes-tab";
+    changesTab.setAttribute("role", "tab");
+    changesTab.setAttribute("aria-selected", "false");
+    changesTab.setAttribute("aria-controls", "map-changes");
+    changesTab.tabIndex = -1;
+    tabs.append(selectedTab, changesTab);
     const selectedPanel = html("div", "map-selected");
     selectedPanel.id = "map-selected";
     selectedPanel.setAttribute("role", "tabpanel");
     selectedPanel.setAttribute("aria-labelledby", "map-selected-tab");
-    inspector.append(tabs, selectedPanel);
+    const changesPanel = html("div", "map-changes");
+    changesPanel.id = "map-changes";
+    changesPanel.setAttribute("role", "tabpanel");
+    changesPanel.setAttribute("aria-labelledby", "map-changes-tab");
+    changesPanel.hidden = true;
+    inspector.append(tabs, selectedPanel, changesPanel);
+
+    /** Shows one of the inspector's tabs, Selected or Changes, the other hidden. */
+    function showTab(isChanges) {
+        selectedTab.setAttribute("aria-selected", String(!isChanges));
+        changesTab.setAttribute("aria-selected", String(isChanges));
+        selectedTab.tabIndex = isChanges ? -1 : 0;
+        changesTab.tabIndex = isChanges ? 0 : -1;
+        selectedPanel.hidden = isChanges;
+        changesPanel.hidden = !isChanges;
+    }
+    selectedTab.addEventListener("click", () => showTab(false));
+    changesTab.addEventListener("click", () => showTab(true));
+    tabs.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const isChanges = event.target === selectedTab;
+        showTab(isChanges);
+        (isChanges ? changesTab : selectedTab).focus();
+    });
 
     region.append(header, songBar, overview, lanes, detail, inspector);
 
@@ -209,20 +252,30 @@ export function createMap({ playOrPause, stop, playFrom }) {
 
     // the song shown: its view, its file, the name it is downloaded under and the values its bar shows
     let song = null;
-    // the blocks of the lane, the grid's column heads, its row heads, its cells by row and column, its corner, and each
-    // row's notes, which its canvas draws
+    // the blocks of the lane by their column, none for one of the song's tail, which its ending's bracket holds; the lane's
+    // items in its order, each block and each ghost of an appearance dropped, with its identity; the grid's column heads,
+    // its row heads, its cells by row and column, its corner, and each row's notes, which its canvas draws
     let blocks = [];
+    let laneItems = [];
     let heads = [];
     let rowHeads = [];
     let cells = [];
     let corner = null;
     let rows = [];
-    // the block the lane's focus is on, and the grid's place, its row and column, the corner 0 and 0: each one tab stop
+    // the lane's item its focus is on, and the grid's place, its row and column, the corner 0 and 0: each one tab stop
     let laneAt = 0;
     let gridAt = { row: 0, column: 0 };
-    // what is selected: the song (the corner), a section (a block or a column head), a part (a row head), or a part in a
-    // section (a cell); its appearance, which Play from here plays from, where it has one
+    // what is selected: the song (the corner), a section (a block or a column head), a part (a row head), a part in a
+    // section (a cell), or an appearance dropped (a ghost, by its identity); its appearance, which Play from here plays
+    // from, where it has one
     let selected = null;
+    // each column's identity, by its key, "tail" for one of the song's tail; and the identity to select once the song made
+    // by a change of its order comes, with whether the lane had focus
+    let columnKeys = [];
+    let wanted = null;
+    // the cells' notes of the song before, by their part and identity, which the cells of the next are compared with, and
+    // the change the next was made by, which its message names
+    let lastHashes = null;
     let isReady = false;
     // the bar of the detail's strip selected, by its place in the section, none until one is; the bar strip's tab stop
     let bar = null;
@@ -233,8 +286,8 @@ export function createMap({ playOrPause, stop, playFrom }) {
     // the detail's span of the song, which its playhead is placed along
     let detailSpan = null;
 
-    /** The appearance selected, by its place in the song; none for the song or a part across it. */
-    const selectedAppearance = () => (selected === null || selected.kind === "corner" || selected.kind === "row" ? null : selected.column);
+    /** The appearance selected, by its place in the song; none for the song, a part across it or a ghost. */
+    const selectedAppearance = () => (selected === null || selected.kind === "corner" || selected.kind === "row" || selected.kind === "ghost" ? null : selected.column);
 
     /** Where a bar of an appearance starts and ends, in seconds, the last ending where the appearance does. */
     function barSpan(appearance, index) {
@@ -268,6 +321,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
         }
         selected = next;
         const marked = next.kind === "block" ? [blocks[next.column]]
+            : next.kind === "ghost" ? [laneItems.find((x) => x.isGhost && keyOf(x.id) === next.key).element]
             : next.kind === "head" ? [heads[next.column]]
             : next.kind === "cell" ? [cells[next.row][next.column], heads[next.column]]
             : next.kind === "row" ? [rowHeads[next.row]]
@@ -317,14 +371,23 @@ export function createMap({ playOrPause, stop, playFrom }) {
         reveal();
     }
 
-    /** Moves the lane's focus, its one tab stop, to a block, selecting it. */
+    /** What selecting a lane's item selects: its block's appearance, or its ghost. */
+    const laneSelection = (item) => (item.isGhost ? { kind: "ghost", key: keyOf(item.id) } : { kind: "block", column: item.column });
+
+    /** Moves the lane's focus, its one tab stop, to an item, a block or a ghost, selecting it. */
     function focusLane(index) {
-        blocks[laneAt].tabIndex = -1;
+        laneItems[laneAt].element.tabIndex = -1;
         laneAt = index;
-        blocks[index].tabIndex = 0;
-        blocks[index].focus();
-        select({ kind: "block", column: index });
+        laneItems[index].element.tabIndex = 0;
+        laneItems[index].element.focus();
+        select(laneSelection(laneItems[index]));
         reveal();
+    }
+
+    /** The lane's item of a column's block, by its place along the lane; the last block's for one of the tail. */
+    function laneIndexOf(column) {
+        const index = laneItems.findIndex((x) => !x.isGhost && x.column === column);
+        return index >= 0 ? index : laneItems.findLastIndex((x) => !x.isGhost);
     }
 
     /**
@@ -343,19 +406,156 @@ export function createMap({ playOrPause, stop, playFrom }) {
         return true;
     }
 
+    // --- your order ---------------------------------------------------------------------------------------------------------
+
+    /** Your order as the page has it now, or the song's own as a form of yours with no change yet; null before a song. */
+    const formNow = () => getForm() ?? (song === null ? null : startForm(song.view));
+
+    /** An appearance's identity by its key. */
+    const idOf = (key) => {
+        const [base, copy] = key.split(".").map(Number);
+        return { base, copy };
+    };
+
+    /** What the order actions can do to an appearance now: its place among those that play, and how many play. */
+    function placeOf(id) {
+        const { order } = rebuild(formNow());
+        return { index: order.findIndex((x) => keyOf(x) === keyOf(id)), count: order.length, order };
+    }
+
+    /** A change of the order made: the page takes the form and remakes the song, which selects <paramref name="select" />'s appearance when it comes. */
+    function changed(form, { message, target = null, join = null, select: next = null }) {
+        wanted = { key: next, hadFocus: blocksBox.contains(document.activeElement) };
+        sectionLane.classList.add("is-remaking");
+        change(normalised(form), { message, target, join });
+        showChanges();
+        showSelected();
+    }
+
+    function moveBy(id, delta) {
+        const { index, count } = placeOf(id);
+        const place = index + delta;
+        if (index < 0 || place < 0 || place >= count) return;
+        moveTo(id, place);
+    }
+
+    function moveTo(id, place) {
+        const form = formNow();
+        const { index } = placeOf(id);
+        if (index < 0 || index === place) return;
+        const next = move(form, id, place);
+        const after = rebuild(next).order;
+        const following = after[after.findIndex((x) => keyOf(x) === keyOf(id)) + 1];
+        const name = nameOf(form.base, id);
+        changed(next, { message: `Moved ${name}: ${following === undefined ? "now last" : `now before ${nameOf(form.base, following)}`}.`, target: keyOf(id), select: keyOf(id) });
+    }
+
+    function dropIt(id) {
+        const { index, count, order } = placeOf(id);
+        if (index < 0 || count <= 1) return;
+        const form = formNow();
+        const following = order[index + 1] ?? null;
+        const name = nameOf(form.base, id);
+        changed(drop(form, id), {
+            message: id.copy > 0 ? `Took out ${name}.` : `Dropped ${name}.`,
+            join: following === null ? "end" : keyOf(following),
+            select: keyOf(following ?? order[index - 1]),
+        });
+    }
+
+    function addAnotherOf(id) {
+        const form = formNow();
+        const { form: next, id: added } = addAnother(form, id);
+        const role = ROLE_NAMES[roleOf(form.base, id)] ?? "section";
+        const source = nameOf(form.base, { base: id.base, copy: 0 });
+        const after = source === `the ${role}` ? "" : ` after ${source.replace(` ${role}`, "")}`;
+        changed(next, { message: `Added another ${role}${after}, with its own small variations.`, target: keyOf(added), select: keyOf(added) });
+    }
+
+    function putBackIt(id) {
+        const form = formNow();
+        changed(putBack(form, id), { message: `Put back ${nameOf(form.base, id)}.`, target: keyOf(id), select: keyOf(id) });
+    }
+
+    /** The intro or the last repeat switched off, or back to the song's. */
+    function switchOff(what, isOff, name) {
+        const form = formNow();
+        const next = { ...form };
+        if (isOff) next[what] = false;
+        else delete next[what];
+        const role = name;
+        const message = what === "intro" ? (isOff ? "No intro." : "The intro plays again.") : isOff ? `The last ${role} plays once.` : `The last ${role} plays twice again.`;
+        changed(next, { message, select: selected?.kind === "block" ? columnKeys[selected.column] : null });
+    }
+
+    function restoreOrder() {
+        changed(null, { message: "Restored the song's order." });
+    }
+
+    /** One change taken out, by its place among the changes, or the intro or the last repeat back to the song's. */
+    function removeLine(line) {
+        const form = formNow();
+        if (line.what !== undefined) {
+            const next = { ...form };
+            delete next[line.what];
+            changed(next, { message: `Removed: ${line.text}.` });
+            return;
+        }
+        const { form: next, removed } = removeChange(form, line.index);
+        changed(next, { message: `Removed: ${line.text}${removed.length > 0 ? `, and with it: ${removed.join(", ")}` : ""}.` });
+    }
+
+    /** The last block's role, as the last repeat's row names it. */
+    const lastRole = (form) => ROLE_NAMES[roleOf(form.base, rebuild(form).order.at(-1))] ?? "section";
+
+    /**
+     *     What the Order row and Not applied list: each change applied in words, the intro and the last repeat where off; and
+     *     each not applied, by its reason, the server's among them.
+     */
+    function linesOf(form) {
+        if (form === null) return { lines: [], notApplied: [] };
+        const { notApplied } = rebuild(form);
+        const skipped = new Map(notApplied.map((x) => [x.index, x.reason]));
+        const lines = form.changes.map((x, index) => ({ index, text: lineOf(form.base, x) })).filter((x) => !skipped.has(x.index));
+        if (form.intro === false) lines.push({ what: "intro", text: "no intro" });
+        if (form.lastRepeat === false) lines.push({ what: "lastRepeat", text: `the last ${lastRole(form)} plays once` });
+        return { lines, notApplied: notApplied.map((x) => ({ index: x.index, text: lineOf(form.base, form.changes[x.index]), reason: x.reason })) };
+    }
+
+    // the lane: the arrows along it, ghosts among the blocks; Shift and an arrow, N and Delete the order's actions; Enter
+    // a ghost's Put back or the inspector's first row; the take keys only said to be the grid's
     blocksBox.addEventListener("keydown", (event) => {
-        if (song === null || blocks.length === 0) return;
-        const last = blocks.length - 1;
+        if (song === null || laneItems.length === 0) return;
+        const last = laneItems.length - 1;
+        const item = laneItems[laneAt];
         const moves = { ArrowLeft: laneAt - 1, ArrowRight: laneAt + 1, Home: 0, End: last };
         if (playingKey(event)) {
             event.preventDefault();
             return;
         }
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.shiftKey) {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            if (!item.isGhost) moveBy(item.id, event.key === "ArrowLeft" ? -1 : 1);
+            return;
+        }
         if (event.key in moves) {
             focusLane(Math.min(Math.max(moves[event.key], 0), last));
         } else if (event.key === "ArrowDown") {
-            focusGrid({ row: 0, column: laneAt + 1 });
+            if (!item.isGhost) focusGrid({ row: 0, column: item.column + 1 });
+        } else if (event.key === "Delete" || event.key === "Backspace") {
+            if (!item.isGhost) dropIt(item.id);
+        } else if (event.code === "KeyN") {
+            if (!item.isGhost) addAnotherOf(item.id);
+        } else if (event.key === "Enter") {
+            if (item.isGhost) putBackIt(item.id);
+            else {
+                showTab(false);
+                selectedPanel.querySelector(".map-order button:not(:disabled), .map-order input:not(:disabled)")?.focus();
+            }
+        } else if (["KeyR", "KeyK", "KeyA"].includes(event.code) || event.key === "[" || event.key === "]") {
+            tell("Takes are on the grid: press ↓");
         } else {
             return;
         }
@@ -387,13 +587,18 @@ export function createMap({ playOrPause, stop, playFrom }) {
             if (row > 0) next = { row: row - 1, column };
             else if (column > 0) {
                 event.preventDefault();
-                focusLane(column - 1);
+                focusLane(laneIndexOf(column - 1));
                 return;
             } else next = gridAt;
         } else if (event.key === "Escape") {
             // a cell or a head goes back to the song, the corner; the corner stays
             if (row === 0 && column === 0) return;
             next = { row: 0, column: 0 };
+        } else if ((event.key === "Delete" || event.key === "Backspace") && !isControl) {
+            // Remove: in this phase nothing of the grid's is an edit of its own; the lane's Delete drops
+            event.preventDefault();
+            tell("No edit of its own here");
+            return;
         } else if (event.key === "Enter" && !isControl) {
             // into the detail's bar strip, where the selection has bars
             if (barBoxes().length === 0) return;
@@ -449,7 +654,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
             focusBar(Math.min(Math.max(moves[event.key], 0), last));
         } else if (event.key === "Escape") {
             // back to what the bars are of: its block on the lane, or its place in the grid
-            if (selected?.kind === "block") blocks[selected.column].focus();
+            if (selected?.kind === "block") laneItems[laneIndexOf(selected.column)].element.focus();
             else gridElement(gridAt).focus();
         } else {
             return;
@@ -460,16 +665,16 @@ export function createMap({ playOrPause, stop, playFrom }) {
     // --- drawing a song ---------------------------------------------------------------------------------------------------
 
     /** Each appearance's name as the song made it, "the 2nd chorus", or "the bridge" for a role it plays once. */
-    function namesOf(appearances) {
-        const counts = new Map();
-        for (const x of appearances) counts.set(x.role, (counts.get(x.role) ?? 0) + 1);
-        const seen = new Map();
-        return appearances.map((x) => {
-            const n = (seen.get(x.role) ?? 0) + 1;
-            seen.set(x.role, n);
+    function namesOf(view) {
+        const base = view.form;
+        return view.appearances.map((x) => {
+            const id = identityOf(base, x);
             const role = ROLE_NAMES[x.role] ?? x.role;
-            const isOnce = counts.get(x.role) === 1;
-            return { name: isOnce ? `the ${role}` : `the ${ordinal(n)} ${role}`, label: isOnce ? capitalised(role) : `${capitalised(role)} ${n}` };
+            if (id === null) return { name: `the ${role} played again`, label: capitalised(role), key: "tail", id };
+            const isOnce = base.sectionIds.filter((y) => base.roles[String(y)] === x.role).length === 1;
+            const n = base.sectionIds.slice(0, id.base + 1).filter((y) => base.roles[String(y)] === x.role).length;
+            const label = isOnce ? capitalised(role) : `${capitalised(role)} ${n}`;
+            return { name: nameOf(base, id), label: id.copy > 0 ? `Another ${label.toLowerCase()}` : label, key: keyOf(id), id };
         });
     }
 
@@ -497,45 +702,253 @@ export function createMap({ playOrPause, stop, playFrom }) {
         place(window_, 0, view.seconds, view.seconds);
     }
 
-    function showSections(view, names) {
+    /**
+     *     The lane: a block for each appearance of the order, in its role's colour, and a ghost, thin, after the one each
+     *     appearance dropped followed; the intro and the ending, the song's tail inside it, as brackets at its ends.
+     */
+    function showSections(view, names, form) {
+        const order = view.appearances.map((x, i) => i).filter((i) => names[i].id !== null);
+        // where a role's appearance plays now, by its place among the role's that play, which a live label adds where it differs
+        const seen = new Map();
+        const now = new Map(order.map((i) => {
+            const role = view.appearances[i].role;
+            seen.set(role, (seen.get(role) ?? 0) + 1);
+            return [i, seen.get(role)];
+        }));
         blocks = view.appearances.map((x, i) => {
-            const block = html("div", "map-block", names[i].label);
+            if (names[i].id === null) return null;
+            const block = html("div", "map-block");
+            block.append(html("span", "map-block-name", names[i].label));
             block.setAttribute("role", "option");
             block.setAttribute("aria-selected", "false");
             block.tabIndex = -1;
             block.dataset.role = x.role;
             block.dataset.start = String(x.start);
-            const name = `${capitalised(names[i].name)}, ${minutesAndSeconds(x.start)} to ${minutesAndSeconds(x.end)}`;
+            block.dataset.key = names[i].key;
+            const isOnce = seen.get(x.role) === 1 && view.form.sectionIds.filter((y) => view.form.roles[String(y)] === x.role).length === 1;
+            const moved = names[i].id.copy === 0 && !isOnce && names[i].name !== `the ${ordinal(now.get(i))} ${ROLE_NAMES[x.role] ?? x.role}` ? ` (now ${ordinal(now.get(i))})` : "";
+            const name = `${capitalised(names[i].name)}${moved}, ${minutesAndSeconds(x.start)} to ${minutesAndSeconds(x.end)}`;
             block.setAttribute("aria-label", name);
             block.title = `${name}, bars ${x.firstBar + 1} to ${x.firstBar + x.barCount}; energy ${x.energy >= 0 ? "+" : "−"}${Math.abs(x.energy).toFixed(1)} on the song's`;
             place(block, x.start, x.end, view.seconds);
             roleHue(block, x.role);
-            block.addEventListener("click", () => {
-                laneAt = i;
-                rove(blocks, i);
-                select({ kind: "block", column: i });
+            const more = html("button", "map-more", "⋯");
+            more.type = "button";
+            more.tabIndex = -1;
+            more.setAttribute("aria-label", `More for ${names[i].name}`);
+            more.setAttribute("aria-haspopup", "menu");
+            more.addEventListener("click", (event) => {
+                event.stopPropagation();
+                selectLaneItem(block);
+                openMenu(block, laneItems.find((y) => y.element === block));
             });
-            block.addEventListener("dblclick", () => playFrom(x.start));
+            block.append(more);
+            block.addEventListener("click", () => selectLaneItem(block));
+            block.addEventListener("dblclick", (event) => {
+                if (!more.contains(event.target)) playFrom(x.start);
+            });
+            block.addEventListener("pointerdown", (event) => startDrag(event, block));
             return block;
         });
-        blocksBox.replaceChildren(...blocks);
 
-        // the intro before the first section and the ending after the last, a bracket each, at the lane's ends, by its kind;
-        // a click selects the block nearest it and a double-click plays from its start
+        // the lane's items: the blocks in their order, each ghost after the one it followed, as your order has them where it
+        // is the song's, else the blocks alone
+        const byKey = new Map(order.map((i) => [names[i].key, i]));
+        const items = form === null ? null : laneOf(form);
+        const fits = items !== null && items.filter((x) => !x.isGhost).length === order.length && items.every((x) => x.isGhost || byKey.has(keyOf(x.id)));
+        laneItems = fits
+            ? items.map((x) => (x.isGhost ? { id: x.id, isGhost: true, column: null } : { id: x.id, isGhost: false, column: byKey.get(keyOf(x.id)) }))
+            : order.map((i) => ({ id: names[i].id, isGhost: false, column: i }));
+        // a ghost where the one before it ends, or the first starts, side by side where several are
+        let at = order.length > 0 ? view.appearances[order[0]].start : 0;
+        let row = 0;
+        for (const item of laneItems) {
+            if (!item.isGhost) {
+                item.element = blocks[item.column];
+                at = view.appearances[item.column].end;
+                row = 0;
+                continue;
+            }
+            const name = `${capitalised(nameOf(view.form, item.id))} (dropped)`;
+            const ghost = html("div", "map-ghost");
+            ghost.setAttribute("role", "option");
+            ghost.setAttribute("aria-selected", "false");
+            ghost.setAttribute("aria-label", name);
+            ghost.title = `${name}: Put back (Enter)`;
+            ghost.tabIndex = -1;
+            ghost.dataset.key = keyOf(item.id);
+            ghost.style.left = `calc(${(100 * at) / view.seconds}% + ${row * 12 - 5}px)`;
+            const more = html("button", "map-more", "⋯");
+            more.type = "button";
+            more.tabIndex = -1;
+            more.setAttribute("aria-label", `More for ${name}`);
+            more.setAttribute("aria-haspopup", "menu");
+            more.addEventListener("click", (event) => {
+                event.stopPropagation();
+                selectLaneItem(ghost);
+                openMenu(ghost, item);
+            });
+            ghost.append(more);
+            ghost.addEventListener("click", () => selectLaneItem(ghost));
+            item.element = ghost;
+            item.at = at;
+            item.row = row++;
+        }
+        blocksBox.replaceChildren(...laneItems.map((x) => x.element));
+
+        // the intro before the first section and the ending after the last, the song's tail in it, a bracket each, at the
+        // lane's ends, by its kind; a click selects the block nearest it and a double-click plays from its start
+        const tail = view.appearances.filter((_, i) => names[i].id === null);
+        const lastRole = ROLE_NAMES[view.appearances[order.at(-1)]?.role] ?? "section";
+        const ending = tail.length === 0 ? view.ending : { kind: view.ending.kind, start: tail[0].start, end: Math.max(view.ending.end, tail.at(-1).end) };
+        const endingName = ENDING_NAMES[view.ending.kind] ?? (tail.length > 0 ? `The last ${lastRole} plays twice` : undefined);
+        const firstBlock = laneItems.findIndex((x) => !x.isGhost);
+        const lastBlock = laneItems.findLastIndex((x) => !x.isGhost);
         const spans = [
-            { span: view.intro, name: INTRO_NAMES[view.intro.kind], kind: "intro", nearest: 0 },
-            { span: view.ending, name: ENDING_NAMES[view.ending.kind], kind: "ending", nearest: blocks.length - 1 },
-        ].filter((x) => x.name !== undefined && x.span.end > x.span.start && blocks.length > 0);
+            { span: view.intro, name: INTRO_NAMES[view.intro.kind], kind: "intro", nearest: firstBlock },
+            { span: ending, name: endingName, kind: "ending", nearest: lastBlock },
+        ].filter((x) => x.name !== undefined && x.span.end > x.span.start && firstBlock >= 0);
         brackets.replaceChildren(...spans.map(({ span, name, kind, nearest }) => {
             const bracket = html("div", `map-bracket ${kind}`, name);
             bracket.dataset.kind = span.kind;
             bracket.title = `${name}, ${minutesAndSeconds(span.start)} to ${minutesAndSeconds(span.end)}`;
             place(bracket, span.start, span.end, view.seconds);
-            bracket.addEventListener("click", () => blocks[nearest].click());
+            bracket.addEventListener("click", () => laneItems[nearest].element.click());
             bracket.addEventListener("dblclick", () => playFrom(span.start));
             return bracket;
         }));
     }
+
+    /** Selects a lane's item clicked, its block or its ghost, which becomes the lane's tab stop. */
+    function selectLaneItem(element) {
+        if (justDragged) return;
+        const index = laneItems.findIndex((x) => x.element === element);
+        if (index < 0) return;
+        laneAt = index;
+        rove(laneItems.map((x) => x.element), index);
+        select(laneSelection(laneItems[index]));
+    }
+
+    // --- the ⋯ of a block or a ghost, and dragging a block ------------------------------------------------------------------
+
+    let menu = null;
+
+    function closeMenu() {
+        menu?.remove();
+        menu = null;
+        document.removeEventListener("pointerdown", outside, true);
+    }
+
+    function outside(event) {
+        if (menu !== null && !menu.contains(event.target)) closeMenu();
+    }
+
+    /** A block's ⋯: Play from here, the moves, Add another and Drop; a ghost's: Put back. */
+    function openMenu(element, item) {
+        closeMenu();
+        if (item === undefined) return;
+        menu = html("div", "map-menu");
+        menu.setAttribute("role", "menu");
+        const entry = (text, action, disabled = false) => {
+            const button = html("button", null, text);
+            button.type = "button";
+            button.setAttribute("role", "menuitem");
+            button.disabled = disabled;
+            button.addEventListener("click", () => {
+                closeMenu();
+                action();
+            });
+            return button;
+        };
+        if (item.isGhost) menu.append(entry("Put back", () => putBackIt(item.id)));
+        else {
+            const { index, count } = placeOf(item.id);
+            const role = ROLE_NAMES[song.view.appearances[item.column].role] ?? "section";
+            menu.append(
+                entry("Play from here", () => playFrom(song.view.appearances[item.column].start), !isReady),
+                entry("Move earlier", () => moveBy(item.id, -1), index <= 0),
+                entry("Move later", () => moveBy(item.id, 1), index < 0 || index >= count - 1),
+                entry(`Add another ${role}`, () => addAnotherOf(item.id)),
+                entry("Drop", () => dropIt(item.id), count <= 1),
+            );
+        }
+        menu.addEventListener("keydown", (event) => {
+            const items = [...menu.querySelectorAll("button:not(:disabled)")];
+            const at = items.indexOf(document.activeElement);
+            if (event.key === "Escape") {
+                closeMenu();
+                element.focus();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+            } else return;
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        const box = element.getBoundingClientRect();
+        const lane = sectionTrack.getBoundingClientRect();
+        menu.style.left = `${Math.max(box.left - lane.left, 0)}px`;
+        sectionTrack.append(menu);
+        document.addEventListener("pointerdown", outside, true);
+        menu.querySelector("button:not(:disabled)")?.focus();
+    }
+
+    // a block dragged by a mouse to a place between the others, its place marked as it goes; let go off the lane, nothing
+    let drag = null;
+    let justDragged = false;
+    const dropMark = html("div", "map-drop-at");
+    dropMark.hidden = true;
+
+    function startDrag(event, block) {
+        if (event.button !== 0 || event.pointerType === "touch" || event.target.closest(".map-more")) return;
+        const item = laneItems.find((x) => x.element === block);
+        if (item === undefined || item.isGhost) return;
+        drag = { item, x: event.clientX, isMoving: false, place: null };
+        block.setPointerCapture(event.pointerId);
+    }
+
+    /** The place a block dragged would go, among the blocks that play but it, nearest the pointer, and where its mark is drawn. */
+    function dropPlace(clientX) {
+        const others = laneItems.filter((x) => !x.isGhost && x !== drag.item).map((x) => song.view.appearances[x.column]);
+        const box = sectionTrack.getBoundingClientRect();
+        const seconds = ((clientX - box.left) / box.width) * song.view.seconds;
+        const joins = [...others.map((x) => x.start), others.at(-1)?.end ?? 0];
+        let place = 0;
+        for (let i = 1; i < joins.length; i++) if (Math.abs(joins[i] - seconds) < Math.abs(joins[place] - seconds)) place = i;
+        return { place, at: joins[place] };
+    }
+
+    blocksBox.addEventListener("pointermove", (event) => {
+        if (drag === null) return;
+        if (!drag.isMoving && Math.abs(event.clientX - drag.x) < 6) return;
+        drag.isMoving = true;
+        drag.item.element.classList.add("is-dragged");
+        const { place, at } = dropPlace(event.clientX);
+        drag.place = place;
+        dropMark.hidden = false;
+        dropMark.style.left = `${(100 * at) / song.view.seconds}%`;
+        if (dropMark.parentElement !== sectionTrack) sectionTrack.append(dropMark);
+    });
+
+    function endDrag(event, isCancelled) {
+        if (drag === null) return;
+        const { item, isMoving, place } = drag;
+        drag = null;
+        dropMark.hidden = true;
+        item.element.classList.remove("is-dragged");
+        if (!isMoving) return;
+        // the click a drag ends with selects nothing more
+        justDragged = true;
+        setTimeout(() => (justDragged = false), 0);
+        const box = sectionLane.getBoundingClientRect();
+        const isOnLane = event !== null && event.clientY >= box.top && event.clientY <= box.bottom && event.clientX >= box.left && event.clientX <= box.right;
+        if (!isCancelled && isOnLane && place !== null) moveTo(item.id, place);
+    }
+
+    blocksBox.addEventListener("pointerup", (event) => endDrag(event, false));
+    blocksBox.addEventListener("pointercancel", () => endDrag(null, true));
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && drag?.isMoving) endDrag(null, true);
+    });
 
     function showEnergy(view) {
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -601,6 +1014,13 @@ export function createMap({ playOrPause, stop, playFrom }) {
         });
         const headTrack = html("div", "map-track");
         headTrack.append(...heads);
+        // a dropped appearance's column, narrow and empty, where its ghost is
+        for (const item of laneItems.filter((x) => x.isGhost)) {
+            const column = html("div", "map-head-ghost");
+            column.setAttribute("aria-hidden", "true");
+            column.style.left = `calc(${(100 * item.at) / view.seconds}% + ${item.row * 12 - 5}px)`;
+            headTrack.append(column);
+        }
         const headRow = html("div", "map-row map-heads");
         headRow.setAttribute("role", "row");
         headRow.append(corner, headTrack);
@@ -701,7 +1121,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
     function detailOf() {
         const view = song.view;
         const whole = { start: 0, end: view.seconds, appearance: null };
-        if (selected.kind === "corner") return { ...whole, parts: rows };
+        if (selected.kind === "corner" || selected.kind === "ghost") return { ...whole, parts: rows };
         if (selected.kind === "row") return { ...whole, parts: [rows[selected.row]] };
         const appearance = view.appearances[selected.column];
         const parts = selected.kind === "cell" ? [rows[selected.row]] : rows.filter((x) => appearance.plays.includes(x.part));
@@ -716,7 +1136,7 @@ export function createMap({ playOrPause, stop, playFrom }) {
         if (song === null || selected === null) return;
         const shown = detailOf();
         detailSpan = shown;
-        const label = selected.kind === "corner" ? "Song" : selected.kind === "row" ? PART_NAMES[shown.parts[0].part]
+        const label = selected.kind === "corner" || selected.kind === "ghost" ? "Song" : selected.kind === "row" ? PART_NAMES[shown.parts[0].part]
             : selected.kind === "cell" ? `${PART_NAMES[shown.parts[0].part]}, ${roleLabel(shown.appearance.role)}` : roleLabel(shown.appearance.role);
         detailHead.textContent = label;
 
@@ -812,6 +1232,18 @@ export function createMap({ playOrPause, stop, playFrom }) {
         detail.dataset.notes = String(drawn);
     }
 
+    /** Each cell's notes as one text, by its part and its appearance's identity, the tail's by its place in it, times from the appearance's start. */
+    function hashesOf(view) {
+        const hashes = new Map();
+        for (const { part, notes } of rows) {
+            view.appearances.forEach((x, c) => {
+                const inside = notes.filter((n) => n.start >= x.start - 1e-6 && n.start < x.end - 1e-6);
+                hashes.set(`${part}|${columnKeys[c]}`, inside.map((n) => `${n.pitch},${(n.start - x.start).toFixed(2)},${(n.end - n.start).toFixed(2)},${n.velocity}`).join(";"));
+            });
+        }
+        return hashes;
+    }
+
     // --- what is selected, in words ---------------------------------------------------------------------------------------
 
     /** A section's role as a label says it, "Chorus", "Pre-chorus". */
@@ -832,14 +1264,19 @@ export function createMap({ playOrPause, stop, playFrom }) {
         if (song === null || selected === null) return;
         const view = song.view;
         const appearance = selectedAppearance() === null ? null : view.appearances[selected.column];
+        const ghost = selected.kind === "ghost" ? idOf(selected.key) : null;
         const row = selected.kind === "cell" || selected.kind === "row" ? rows[selected.row] : null;
-        const crumbs = ["Song", ...(appearance === null ? [] : [roleLabel(appearance.role)]), ...(row === null ? [] : [PART_NAMES[row.part]])];
+        const role = appearance?.role ?? (ghost === null ? null : roleOf(view.form, ghost));
+        const crumbs = ["Song", ...(role === null ? [] : [roleLabel(role)]), ...(row === null ? [] : [PART_NAMES[row.part]])];
         const name = selected.kind === "corner" ? "The song"
+            : selected.kind === "ghost" ? `${capitalised(nameOf(view.form, ghost))} (dropped)`
             : selected.kind === "row" ? `${PART_NAMES[row.part]}, whole song`
             : selected.kind === "cell" ? `${PART_NAMES[row.part]} in ${sectionName(appearance)}`
             : capitalised(sectionName(appearance));
 
         const lines = [];
+        const how = howItWorks();
+        if (how !== null) lines.push(how);
         const where = html("nav", "map-crumbs", crumbs.join(" › "));
         where.setAttribute("aria-label", "Where");
         lines.push(where);
@@ -852,7 +1289,14 @@ export function createMap({ playOrPause, stop, playFrom }) {
             button.addEventListener("click", () => playFromHere());
             title.append(button);
         }
+        if (ghost !== null) {
+            const button = html("button", "map-put-back", "Put back");
+            button.type = "button";
+            button.addEventListener("click", () => putBackIt(ghost));
+            title.append(button);
+        }
         lines.push(title);
+        if (selected.kind === "block") lines.push(orderActions(idOf(columnKeys[selected.column])));
 
         const letters = selected.kind === "cell" ? appearance.letters?.[row.part] : undefined;
         if (letters !== undefined) {
@@ -873,6 +1317,157 @@ export function createMap({ playOrPause, stop, playFrom }) {
             lines.push(exporting);
         }
         selectedPanel.replaceChildren(...lines);
+    }
+
+    /** "How this works", at the top of Selected until it is dismissed, which is remembered for the lines it had. */
+    function howItWorks() {
+        try {
+            if (localStorage.getItem(HOW_KEY) === HOW_PHASE) return null;
+        } catch {
+            // a browser that keeps nothing shows it every time
+        }
+        const box = html("div", "map-how");
+        const coarse = window.matchMedia("(pointer: coarse)").matches;
+        box.append(
+            html("h4", null, "How this works"),
+            html("p", null, `${coarse ? "Use a section's ⋯ to move it" : "Drag a section to move it, or use its ⋯"}. On the lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs.`),
+        );
+        const dismiss = html("button", "map-how-dismiss", "✕");
+        dismiss.type = "button";
+        dismiss.setAttribute("aria-label", "Dismiss How this works");
+        dismiss.addEventListener("click", () => {
+            try {
+                localStorage.setItem(HOW_KEY, HOW_PHASE);
+            } catch {
+                // kept for this view only
+            }
+            box.remove();
+        });
+        box.append(dismiss);
+        return box;
+    }
+
+    /** A rule the song played a value of yours otherwise by, where it applies: the intro's, the last repeat's, the length's. */
+    const overriddenOf = (what) => (song?.view.edits?.overridden ?? []).filter((x) => x.what === what).map((x) => x.rule);
+
+    /** Whether the song plays its last section twice, a tail past its order that is no fade. */
+    const playsTwice = (view) => view.appearances.some((x) => identityOf(view.form, x) === null) && !["fade", "strip"].includes(view.ending.kind);
+
+    /**
+     *     The order's actions on a block: "The 2nd chorus: [Move earlier · Shift+←] [Move later · Shift+→] [Add another
+     *     chorus · N] [Drop · Delete]", the moves disabled at the ends and Drop on the only block that plays; the first's The
+     *     intro plays, the last's The last chorus plays twice.
+     */
+    function orderActions(id) {
+        const form = formNow();
+        const view = song.view;
+        const { index, count } = placeOf(id);
+        const group = html("div", "map-order");
+        group.setAttribute("role", "group");
+        const label = `${capitalised(nameOf(form.base, id))}:`;
+        group.setAttribute("aria-label", `${label} its place in the order`);
+        group.append(html("span", "map-order-name", label));
+        const action = (text, keys, shortcut, run, disabled, why = "") => {
+            const button = html("button", "map-order-action", text);
+            button.type = "button";
+            button.append(html("span", "map-key", ` · ${keys}`));
+            button.lastChild.setAttribute("aria-hidden", "true");
+            button.setAttribute("aria-keyshortcuts", shortcut);
+            button.disabled = disabled;
+            if (why !== "") button.title = why;
+            button.addEventListener("click", run);
+            return button;
+        };
+        const role = ROLE_NAMES[roleOf(form.base, id)] ?? "section";
+        group.append(
+            action("Move earlier", "Shift+←", "Shift+ArrowLeft", () => moveBy(id, -1), index <= 0),
+            action("Move later", "Shift+→", "Shift+ArrowRight", () => moveBy(id, 1), index < 0 || index >= count - 1),
+            action(`Add another ${role}`, "N", "N", () => addAnotherOf(id), index < 0),
+            action("Drop", "Delete", "Delete", () => dropIt(id), index < 0 || count <= 1, count <= 1 ? "A song needs one section" : ""),
+        );
+        if (count <= 1) {
+            const why = html("p", "map-note", "A song needs one section");
+            group.append(why);
+        }
+        const toggle = (text, isOn, onChange, notes) => {
+            const line = html("label", "map-switch");
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.checked = isOn;
+            box.addEventListener("change", () => onChange(box.checked));
+            line.append(box, ` ${text}`);
+            group.append(line);
+            for (const note of notes) group.append(html("p", "map-note", note));
+        };
+        const introKind = form.intro === false ? form.base.intro : view.intro.kind;
+        if (index === 0 && INTRO_NAMES[introKind] !== undefined) toggle(INTRO_NAMES[introKind], form.intro !== false, (isOn) => switchOff("intro", !isOn), overriddenOf("intro"));
+        if (index === count - 1 && index >= 0 && (form.lastRepeat === false || playsTwice(view))) {
+            const last = lastRole(form);
+            toggle(`The last ${last} plays twice`, form.lastRepeat !== false, (isOn) => switchOff("lastRepeat", !isOn, last), overriddenOf("lastRepeat"));
+        }
+        return group;
+    }
+
+    /**
+     *     The Changes tab: Your order, its lines each with its ✕, and Restore the song's order; what was not applied, by its
+     *     reason, each with its ✕; none, the song as RMG made it. Its count in its tab.
+     */
+    function showChanges() {
+        if (song === null) return;
+        const form = getForm();
+        const { lines, notApplied } = linesOf(form);
+        const fromServer = song.view.edits?.notApplied ?? [];
+        const count = lines.length + notApplied.length + (form === null ? 0 : fromServer.length);
+        changesTab.textContent = `Changes (${count})`;
+        const parts = [];
+        const remove = (text, run) => {
+            const button = html("button", "map-remove", "✕");
+            button.type = "button";
+            button.setAttribute("aria-label", `Remove ${text}`);
+            button.title = `Remove ${text}`;
+            button.addEventListener("click", run);
+            return button;
+        };
+        if (form === null) {
+            parts.push(html("p", "map-no-changes", "No changes: this is the song as RMG made it"));
+        } else {
+            if (lines.length > 0) {
+                const order = html("section", "map-order-row");
+                order.append(html("h4", null, "Your order"), html("p", "map-order-text", `Order: yours. ${orderText(form)}`));
+                const list = html("ul", "map-lines");
+                for (const line of lines) {
+                    const item = html("li", "map-line");
+                    item.append(html("span", null, line.text), remove(line.text, () => removeLine(line)));
+                    list.append(item);
+                }
+                order.append(list);
+                for (const rule of overriddenOf("length")) order.append(html("p", "map-note", rule));
+                const restore = html("button", "map-restore", "Restore the song's order");
+                restore.type = "button";
+                restore.addEventListener("click", () => restoreOrder());
+                order.append(restore);
+                parts.push(order);
+            }
+            if (notApplied.length + fromServer.length > 0) {
+                const skipped = html("section", "map-not-applied");
+                skipped.append(html("h4", null, "Not applied"));
+                const reasons = new Map();
+                for (const x of notApplied) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.text, run: () => removeLine(x) }]);
+                for (const x of fromServer) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
+                for (const [reason, items] of reasons) {
+                    skipped.append(html("p", "map-reason", capitalised(reason)));
+                    const list = html("ul", "map-lines");
+                    for (const { text, run } of items) {
+                        const item = html("li", "map-line");
+                        item.append(html("span", null, text), remove(text, run));
+                        list.append(item);
+                    }
+                    skipped.append(list);
+                }
+                parts.push(skipped);
+            }
+        }
+        changesPanel.replaceChildren(...parts);
     }
 
     /** Downloads a part alone over the whole song: the song's file with its channels and the conductor's track only. */
@@ -936,34 +1531,98 @@ export function createMap({ playOrPause, stop, playFrom }) {
          *     file and the name it is downloaded under, which a part's export is made from and named by. Focus and the
          *     selection stay where they were, as far as the song has them.
          */
-        show({ view, notes, report, harmony, values, instruments, file, fileName }) {
+        show({ view, notes, report, harmony, values, instruments, file, fileName, form = null, edit = null }) {
             const hadFocus = region.contains(document.activeElement)
                 ? (blocksBox.contains(document.activeElement) ? "lane" : grid.contains(document.activeElement) ? "grid" : barStrip.contains(document.activeElement) ? "bars" : null)
                 : null;
-            song = { view, file, fileName, values };
-            const names = namesOf(view.appearances);
+            closeMenu();
+            sectionLane.classList.remove("is-remaking");
+            // how many songs it has shown, which a test waits on
+            region.dataset.shown = String(Number(region.dataset.shown ?? 0) + 1);
+            const keysBefore = columnKeys;
+            song = { view, file, fileName, values, form };
+            const names = namesOf(view);
+            let tails = 0;
+            columnKeys = names.map((x) => (x.id === null ? `tail.${tails++}` : x.key));
             rows = rowsOf(view, report, notes, instruments);
             showSongBar(values);
             showOverview(view);
-            showSections(view, names);
+            showSections(view, names, form);
             showEnergy(view);
             showChords(view, harmony);
             showGrid(view, names);
 
-            // the same places as before, as far as this song has them
-            laneAt = Math.min(laneAt, Math.max(blocks.length - 1, 0));
-            if (blocks.length > 0) rove(blocks, laneAt);
+            // the places that play otherwise than before the change, by their part and appearance, their top edges marked,
+            // those but the one the change was made to named; and where Hear it plays from
+            const hashes = hashesOf(view);
+            const others = [];
+            if (edit !== null && lastHashes !== null) {
+                rows.forEach(({ part }, r) => columnKeys.forEach((key, c) => {
+                    if (hashes.get(`${part}|${key}`) === lastHashes.get(`${part}|${key}`)) return;
+                    cells[r][c].classList.add("is-changed");
+                    if (key !== edit.target && cells[r][c].dataset.plays === "true") others.push(`${PART_NAMES[part].toLowerCase()} in ${names[c].name}`);
+                }));
+            }
+            lastHashes = hashes;
+            const columnOf = (key) => columnKeys.indexOf(key);
+            const lastColumn = laneItems.findLast((x) => !x.isGhost)?.column;
+            const hear = edit === null ? null
+                : edit.join === "end" && lastColumn !== undefined ? barBefore(view, view.appearances[lastColumn].end)
+                : edit.join !== null && columnOf(edit.join) >= 0 ? barBefore(view, view.appearances[columnOf(edit.join)].start)
+                : edit.target !== null && columnOf(edit.target) >= 0 ? view.appearances[columnOf(edit.target)].start
+                : null;
+
+            // the same places as before, by what they are where the song has them, else by where they were; the one a change
+            // of the order asked for, where it has it
+            const was = selected ?? { kind: "corner" };
+            const keyBefore = was.column === undefined ? null : keysBefore[was.column];
+            const sameColumn = keyBefore === null ? -1 : columnOf(keyBefore);
+            const lanes_ = laneItems.map((x) => x.element);
+            let next = was;
+            if (wanted !== null && wanted.key !== null && laneItems.some((x) => keyOf(x.id) === wanted.key)) {
+                const index = laneItems.findIndex((x) => keyOf(x.id) === wanted.key);
+                laneAt = index;
+                next = laneSelection(laneItems[index]);
+            } else if (was.kind === "ghost") {
+                const index = laneItems.findIndex((x) => x.isGhost && keyOf(x.id) === was.key);
+                next = index >= 0 ? was : { kind: "corner" };
+                if (index >= 0) laneAt = index;
+            } else if (was.column !== undefined) {
+                next = { ...was, column: sameColumn >= 0 ? sameColumn : was.column };
+                if (was.kind === "block" && blocks[next.column] == null) next = { kind: "corner" };
+                if (next.kind === "block") laneAt = laneIndexOf(next.column);
+            }
+            const isLaneFocused = hadFocus === "lane" || (wanted?.hadFocus ?? false);
+            wanted = null;
+            laneAt = Math.min(laneAt, Math.max(laneItems.length - 1, 0));
+            if (laneItems.length > 0) rove(lanes_, laneAt);
             gridAt = { row: Math.min(gridAt.row, rowHeads.length), column: Math.min(gridAt.column, heads.length) };
             gridElement(gridAt).tabIndex = 0;
             // the map opens with the song selected
-            const was = selected ?? { kind: "corner" };
-            const fits = (was.column === undefined || was.column < heads.length) && (was.row === undefined || was.row < rowHeads.length);
-            select(fits ? was : { kind: "corner" });
+            const fits = (next.column === undefined || next.column < heads.length) && (next.row === undefined || next.row < rowHeads.length);
+            select(fits ? next : { kind: "corner" });
             if (loopAt !== null && loopAt >= view.appearances.length) loopAt = null;
-            if (hadFocus === "lane" && blocks.length > 0) blocks[laneAt].focus();
+            if (isLaneFocused && laneItems.length > 0) laneItems[laneAt].element.focus();
             if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
+            showChanges();
             lastWidth = 0;
             drawNotes();
+            return { others, hear };
+        },
+        /** Shows your order as the page has it now, in Changes and Selected, before the song made by it comes. */
+        refresh() {
+            if (song === null) return;
+            showChanges();
+            showSelected();
+        },
+        /** Whether a change can be taken back, and one taken back taken again. */
+        setHistory({ canUndo, canRedo }) {
+            undoing.disabled = !canUndo;
+            redoing.disabled = !canRedo;
+        },
+        /** Shows the Changes tab, as an edited link opens it. */
+        openChanges() {
+            showTab(true);
         },
         /** Moves the playhead, over the lanes and the strip, to a time in the song. */
         tick(seconds) {
@@ -985,8 +1644,14 @@ export function createMap({ playOrPause, stop, playFrom }) {
             return { start, end };
         },
         /** What the page's status line says, said again in the header. */
-        say(text, isError) {
-            message.textContent = text;
+        say(text, isError, actions = []) {
+            messageText.textContent = text;
+            message.replaceChildren(messageText, ...actions.map(({ label, action }) => {
+                const button = html("button", "map-message-action", label);
+                button.type = "button";
+                button.addEventListener("click", action);
+                return button;
+            }));
             message.classList.toggle("error", isError);
         },
         /** Whether the song plays, which Play shows as Pause. */

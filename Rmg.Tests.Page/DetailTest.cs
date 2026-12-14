@@ -20,8 +20,8 @@ public sealed class DetailTest(Site site)
             x => x.Url.EndsWith("api/songs/generate") && x.Request.Headers.GetValueOrDefault("accept") == "application/json");
         var answer = (await response.JsonAsync())!.Value;
         var view = answer.GetProperty("view").Clone();
-        var appearances = view.GetProperty("appearances").GetArrayLength();
-        await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() == appearances, "the map showing the song's sections");
+        var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+        await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() == blocks, "the map showing the song's sections");
         return (view, answer.GetProperty("report").Clone());
     }
 
@@ -226,7 +226,7 @@ public sealed class DetailTest(Site site)
 
         await Cell(page, part, column).ClickAsync();
         var selected = page.Page.Locator(".map-inspector");
-        await Assert.That(await selected.Locator("[role=tab]").TextContentAsync()).IsEqualTo("Selected");
+        await Assert.That(await selected.Locator("[role=tab]").First.TextContentAsync()).IsEqualTo("Selected");
         await Assert.That(await selected.Locator(".map-crumbs").TextContentAsync()).IsEqualTo($"Song › {char.ToUpper(word[0])}{word[1..]} › {name}");
         await Assert.That(await selected.Locator(".map-selected-name").TextContentAsync())
             .IsEqualTo(count > 1 ? $"{name} in every {word} ({count} times; from the {ordinal})" : $"{name} in the {word}");
