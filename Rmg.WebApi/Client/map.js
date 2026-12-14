@@ -52,6 +52,9 @@ const PLAY_ICON = "M8 5v14l11-7z";
 const PAUSE_ICON = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z";
 const STOP_ICON = "M6 6h12v12H6z";
 
+/** The reason Not applied groups what a link held and this version could not use under. */
+const FROM_THE_LINK = "from the link, not used";
+
 /** A part played with another as one, whose export takes the other's channels too: the riff and its twin. */
 const PARTNERS = { riff: "riffTwin", riffTwin: "riff" };
 
@@ -101,7 +104,7 @@ const HOW_PHASE = "2a";
  *     where a drop joined), <paramref name="undo" /> and <paramref name="redo" /> step through the changes, and
  *     <paramref name="tell" /> says something on the status line, with buttons.
  */
-export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, redo, tell }) {
+export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -520,6 +523,15 @@ export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, 
         if (form.intro === false) lines.push({ what: "intro", text: "no intro" });
         if (form.lastRepeat === false) lines.push({ what: "lastRepeat", text: `the last ${lastRole(form)} plays once` });
         return { lines, notApplied: notApplied.map((x) => ({ index: x.index, text: lineOf(form.base, form.changes[x.index]), reason: x.reason })) };
+    }
+
+    /** What an order a link held that could not be used lists, under From the link, not used: each change, the intro and the last repeat where off. */
+    function unusedLinesOf(unused) {
+        if (unused === null) return [];
+        const lines = unused.changes.map((x, index) => ({ index, text: lineOf(unused.base, x) }));
+        if (unused.intro === false) lines.push({ what: "intro", text: "no intro" });
+        if (unused.lastRepeat === false) lines.push({ what: "lastRepeat", text: `the last ${lastRole(unused)} plays once` });
+        return lines;
     }
 
     // the lane: the arrows along it, ghosts among the blocks; Shift and an arrow, N and Delete the order's actions; Enter
@@ -1415,9 +1427,10 @@ export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, 
     function showChanges() {
         if (song === null) return;
         const form = getForm();
+        const unused = unusedLinesOf(getUnused());
         const { lines, notApplied } = linesOf(form);
         const fromServer = song.view.edits?.notApplied ?? [];
-        const count = lines.length + notApplied.length + (form === null ? 0 : fromServer.length);
+        const count = lines.length + notApplied.length + (form === null ? 0 : fromServer.length) + unused.length;
         changesTab.textContent = `Changes (${count})`;
         const parts = [];
         const remove = (text, run) => {
@@ -1428,7 +1441,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, 
             button.addEventListener("click", run);
             return button;
         };
-        if (form === null) {
+        if (form === null && unused.length === 0) {
             parts.push(html("p", "map-no-changes", "No changes: this is the song as RMG made it"));
         } else {
             if (lines.length > 0) {
@@ -1448,12 +1461,15 @@ export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, 
                 order.append(restore);
                 parts.push(order);
             }
-            if (notApplied.length + fromServer.length > 0) {
+            const serverSkipped = form === null ? [] : fromServer;
+            if (notApplied.length + serverSkipped.length + unused.length > 0) {
                 const skipped = html("section", "map-not-applied");
                 skipped.append(html("h4", null, "Not applied"));
                 const reasons = new Map();
                 for (const x of notApplied) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.text, run: () => removeLine(x) }]);
-                for (const x of fromServer) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
+                for (const x of serverSkipped) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
+                // what a link held that this version could not use, kept in the song's edits until taken out
+                if (unused.length > 0) reasons.set(FROM_THE_LINK, unused.map((x) => ({ text: x.text, run: () => removeUnused(x) })));
                 for (const [reason, items] of reasons) {
                     skipped.append(html("p", "map-reason", capitalised(reason)));
                     const list = html("ul", "map-lines");
@@ -1466,6 +1482,11 @@ export function createMap({ playOrPause, stop, playFrom, getForm, change, undo, 
                 }
                 parts.push(skipped);
             }
+            // the song as it is now kept in So far beside the one changes go on in
+            const copy = html("button", "map-save-copy", "Save a copy in So far");
+            copy.type = "button";
+            copy.addEventListener("click", () => saveCopy());
+            parts.push(copy);
         }
         changesPanel.replaceChildren(...parts);
     }

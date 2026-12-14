@@ -47,9 +47,10 @@ function writeFlag(key, isOn) {
  *     A song of the list as the page keeps it: its seed and the settings it was asked for with, in letters and digits,
  *     and the genre it was made in, where it was, the server's key of it or a preset's id, "12Ab:6…:Xy3…" or
  *     "12Ab:6…:rock", which is what asking for it again takes; whether its settings are of a format the page reads is the
- *     page's to say (settings.js), as the format changes.
+ *     page's to say (settings.js), as the format changes. An edited song's ✎ entry adds its edits in base64url after its
+ *     genre's key, empty for none, and a copy when it was saved, in base 36: "12Ab:6…::eyJm…" or "12Ab:6…:rock:eyJm…:m3x1".
  */
-export const IS_SONG = /^[0-9A-Za-z_-]{1,11}:[0-9A-Za-z_-]+(:[0-9A-Za-z_-]{1,32})?$/;
+export const IS_SONG = /^[0-9A-Za-z_-]{1,11}:[0-9A-Za-z_-]+(:[0-9A-Za-z_-]{1,32}|:[0-9A-Za-z_-]{0,32}:[0-9A-Za-z_-]+(:[0-9a-z]{1,12})?)?$/;
 
 /** The settings the next songs are asked for with (settings.js), as this browser last left them; null for none yet. */
 export function recallSettings() {

@@ -579,7 +579,7 @@ cite beside them; the owner's answers are in the plan, no question open. Phases,
 | 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed. Built: (a) sections keyed by `SectionKey`, (b) energy steps, (c) places, (d) lines | — | 4-5 |
 | 1a | Map. Built: the song's view (`SongViews`) answered as JSON behind `Editor` (`RMG_EDITOR`), the map (`map.js`: lane, energy, chords, grid, playhead, Play from here, keys) | 0 | 7-9 |
 | 1b | Detail, part export. Built: the bar letters in the view, the detail view and its bar strip, Loop, the answers kept, Selected, the part export (`midi-filter.js`) | 1a | 4-6 |
-| 2a | The form, and the edit pipeline. Built: the engine (`GivenForm`: the form drawn and its order, appearances by their identity, `PlaysLean`, `Intro`, `LastRepeat`, `Song.Edits`) and the request's `form`; the page's order (`order.js`: drop, move, another, put back, the intro and the last repeat off, Changes, Undo and Redo, one request builder); the edited songs (`FormEdits`, the suite on them with `RMG_CORPUS_EDITED=1`, 64 counted beside the 256), their suite at 0 and 20801000000 traced on 14 December: tests making their own songs unedited, one place rule exempted (a cycle's head out where a drop leaves fewer than three passes), a walk-up striking a missing third fixed; run on alternate days | 0, 1b | 13-16 |
+| 2a | The form, and the edit pipeline. Built: the engine (`GivenForm`: the form drawn and its order, appearances by their identity, `PlaysLean`, `Intro`, `LastRepeat`, `Song.Edits`) and the request's `form`; the page's order (`order.js`: drop, move, another, put back, the intro and the last repeat off, Changes, Undo and Redo, one request builder); the edited songs (`FormEdits`, the suite on them with `RMG_CORPUS_EDITED=1`, 64 counted beside the 256), their suite at 0 and 20801000000 traced on 14 December: tests making their own songs unedited, one place rule exempted (a cycle's head out where a drop leaves fewer than three passes), a walk-up striking a missing third fixed; run on alternate days; an edited song kept and shared (the ✎ entry in So far, Back to your edited song, Save a copy, the link's `edits=`, an edited link opened, ratings off). Left: the edited songs' own fingerprint in `v=` (F7's "its takes may sound different"), F7's line on a ✎ entry opened after an update, the ⋯ on touch as a full menu | 0, 1b | 13-16 |
 | 2b | First takes, sections kept | 2a | 6-8 |
 | RF | A part's rhythm and feel per section | 2b | 6-8 |
 | 2d | Every stream (engine) | 2b | 6-8 |
@@ -1498,6 +1498,8 @@ broken chords, Hip-hop's hook), and one rule broken, not fixed yet: a melody's n
 reharmonisation as ending at the melody's next note, which the solo then rests, so that it rings into a substitute
 (`ANoteHeldIntoASubstitute_FitsIt`, seed 8 at 353.6, offset 0); the fix, a melody's last note before a solo ended at the
 solo's start, changes songs.
+
+A page test failing now and then by its random song (14 December 2026): `HarmonyTest.TheKeyChordTempoAndMeter_AreShown_AndFollowASeek` needs three places away from a chord change and some songs have two; it wants a song of its own seed.
 
 ### Put off, with their reasons
 

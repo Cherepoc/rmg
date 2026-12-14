@@ -572,6 +572,81 @@ button.icon[aria-pressed="true"],
     font-weight: 600;
 }
 
+/* an edited song's ✎ entry: the song, its ⋯ on a touch screen and its ✕, shown on hover and focus */
+.history-edited {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    border-radius: 6px;
+}
+
+.history-edited .history-open {
+    flex: 1 1 auto;
+    text-align: left;
+}
+
+.history-edited .history-remove,
+.history-edited .history-more {
+    flex: none;
+    padding: 5px 8px;
+}
+
+.history-edited .history-more {
+    display: none;
+}
+
+.history-edited .history-remove {
+    visibility: hidden;
+}
+
+.history-edited:hover .history-remove,
+.history-edited:focus-within .history-remove,
+.history-edited.is-open .history-remove {
+    visibility: visible;
+}
+
+.history-edited[aria-current="true"] {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.history-edited[aria-current="true"] .history-open,
+.history-edited[aria-current="true"] .history-open:hover:not(:disabled) {
+    background: none;
+    color: var(--text);
+    font-weight: 600;
+}
+
+@media (pointer: coarse) {
+    .history-edited .history-more {
+        display: block;
+    }
+
+    .history-edited:not(.is-open) .history-remove {
+        display: none;
+    }
+}
+
+/* why an edited song's Like and Dislike are disabled, under them */
+.ratings-note {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: right;
+}
+
+/* the status line's buttons, as Back to your edited song, beside it */
+.status-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.status-actions[hidden] {
+    display: none;
+}
+
 /* being rid of the list is not one of the songs on it, so it does not look like one */
 .history-panel .clear {
     padding: 2px 6px;
@@ -2468,6 +2543,12 @@ canvas.pulse {
 .map-message-action {
     flex: none;
     padding: 2px 8px;
+}
+
+/* Changes' last item, the song kept as it is now beside the one changes go on in */
+.map-save-copy {
+    align-self: flex-start;
+    margin-top: 12px;
 }
 
 .map-message.error {
