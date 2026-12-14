@@ -576,7 +576,7 @@ cite beside them; the owner's answers are in the plan, no question open. Phases,
 
 | # | Phase | Needs | Steps |
 |---|---|---|---|
-| 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed | — | 4-5 |
+| 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed. Built: (a) sections keyed by `SectionKey` | — | 4-5 |
 | 1a | Map | 0 | 7-9 |
 | 1b | Detail, part export | 1a | 4-6 |
 | 2a | The form, and the edit pipeline | 0, 1b | 13-16 |

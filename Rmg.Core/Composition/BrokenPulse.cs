@@ -107,7 +107,7 @@ internal static class BrokenPulse
                     if (fits.Length > 0)
                     {
                         pulses[id] = reaching.Length > 0
-                            ? song.Stream(SongStream.BrokenPulse, id, track).Pick(song.SectionOf(id).EnergyTilt.Weigh(reaching.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats
+                            ? song.Stream(SongStream.BrokenPulse, song.KeyOf(id), track).Pick(song.SectionOf(id).EnergyTilt.Weigh(reaching.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats
                             : fits.Max(x => x.Beats);
                         passes[id] = rhythm;
                         continue;
@@ -121,7 +121,7 @@ internal static class BrokenPulse
                     continue;
                 var whole = allowed.Where(x => chord / x.Beats >= cycle - 1e-9).ToArray();
                 if (whole.Length > 0)
-                    pulses[id] = song.Stream(SongStream.BrokenPulse, id, track).Pick(song.SectionOf(id).EnergyTilt.Weigh(whole.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats;
+                    pulses[id] = song.Stream(SongStream.BrokenPulse, song.KeyOf(id), track).Pick(song.SectionOf(id).EnergyTilt.Weigh(whole.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats;
                 // where none shows the pattern whole, the densest, where it is denser than its own
                 else if (allowed.Length > 0 && chord / allowed.Min(x => x.Beats) > ownPerChord)
                     pulses[id] = allowed.Min(x => x.Beats);

@@ -49,8 +49,12 @@ internal sealed class SectionGenerator
     // the drum half of making a section
     private readonly SectionDrumGenerator _drums;
 
+    // each section's key, its streams' (SongStructure.KeyOf)
+    private readonly Func<int, SectionKey> _keyOf;
 
-    /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its id.</param>
+
+    /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its key.</param>
+    /// <param name="keyOf">Each section's key, by its id (<see cref="SongStructure.KeyOf" />).</param>
     /// <param name="meanDistance">How far the song's sections stray from its energy on the average over its form, which a section's drums move by (<see cref="SectionEnergy.MeanDistance" />).</param>
     /// <param name="songPercussion">How far the song leans to sections of percussion only (<see cref="PercussionSections" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, its sections then drawing half or double time (<see cref="Groove.DepartChance" />).</param>
@@ -59,6 +63,7 @@ internal sealed class SectionGenerator
     public SectionGenerator(
         IGenerationContext context,
         ulong seed,
+        Func<int, SectionKey> keyOf,
         SongTracks tracks,
         Unconventionality songFacets,
         MelodyBusyness songMelodyBusyness,
@@ -84,6 +89,7 @@ internal sealed class SectionGenerator
         _genre = genre;
         _context = context;
         _seed = seed;
+        _keyOf = keyOf;
         _tracks = tracks;
         _songFacets = songFacets;
         _songMelodyBusyness = songMelodyBusyness;
@@ -216,7 +222,7 @@ internal sealed class SectionGenerator
     /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it.</summary>
     private ulong StreamSeed(int sectionId, SectionStream stream)
     {
-        return Seeds.Derive(Seeds.Derive(_seed, sectionId), (int)stream);
+        return Seeds.Derive(Seeds.Derive(_seed, _keyOf(sectionId).Value), (int)stream);
     }
 
     /// <summary>

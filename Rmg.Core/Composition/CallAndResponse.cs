@@ -22,7 +22,7 @@ internal static class CallAndResponse
     {
         var calling = song.SectionIds.Distinct().ToDictionary(id => id, id =>
         {
-            var calls = song.Stream(SongStream.CallAndResponse, id).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Melody], song.Genre.Chance(GenreChoices.CallAndResponse, "sections")))
+            var calls = song.Stream(SongStream.CallAndResponse, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Melody], song.Genre.Chance(GenreChoices.CallAndResponse, "sections")))
                         && song.Structure.Roles[id] == SectionRole.Verse && song.SectionMeters[id].PhraseBars % 2 == 0;
             StateTrace.RecordSection(TracePoints.CallAndResponse, SectionGenerator.SectionTrace, id, $"{calls}", calls);
             return calls;

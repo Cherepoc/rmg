@@ -7,20 +7,20 @@ namespace Rmg.Core.Composition;
 public enum SectionRole
 {
     /// <summary>A section of a song whose form is its own, with no role of a convention's.</summary>
-    Free,
-    Verse,
-    PreChorus,
-    Chorus,
-    Bridge,
+    Free = 0,
+    Verse = 1,
+    PreChorus = 2,
+    Chorus = 3,
+    Bridge = 4,
 
     /// <summary>A section of its own material that opens the song, played once, or a riff section coming back between the others and closing the song (<see cref="SongForms.RiffSectionChance" />).</summary>
-    Intro,
+    Intro = 5,
 
     /// <summary>A section of its own material that closes the song, played once.</summary>
-    Outro,
+    Outro = 6,
 
     /// <summary>A short section after the chorus on a hook of its own, the full band's, a pop song's bonus hook.</summary>
-    PostChorus
+    PostChorus = 7
 }
 
 /// <summary>
@@ -44,7 +44,25 @@ public sealed record WrittenForm(ImmutableArray<SectionRole> Roles, bool Repeats
 }
 
 /// <summary>A song's sections in its order, the role each plays, and how many sections a pass of its form plays where the form is a cycle, 0 where not.</summary>
-public sealed record SongStructure(ImmutableArray<int> SectionIds, ImmutableDictionary<int, SectionRole> Roles, int Pass = 0);
+public sealed record SongStructure(ImmutableArray<int> SectionIds, ImmutableDictionary<int, SectionRole> Roles, int Pass = 0)
+{
+    /// <summary>
+    ///     A section's key, by what it is (<see cref="SectionKey" />): its role where it has one, which a conventional form
+    ///     plays one section of, and its id in a free form, whose ids are its own stream's; an error for an id the song
+    ///     has not.
+    /// </summary>
+    public SectionKey KeyOf(int sectionId) =>
+        Roles.TryGetValue(sectionId, out var role)
+            ? role == SectionRole.Free ? new SectionKey(sectionId) : new SectionKey(~(long)role)
+            : throw new ArgumentException($"The song has no section {sectionId}.", nameof(sectionId));
+}
+
+/// <summary>
+///     A section's key, which its streams are keyed by, so that a section draws by what it is, not by where its form
+///     numbers it (<see cref="SongStructure.KeyOf" />): a role's below 0, apart from a free section's id, which is 0 or
+///     more.
+/// </summary>
+public readonly record struct SectionKey(long Value);
 
 internal static class SectionContrast
 {

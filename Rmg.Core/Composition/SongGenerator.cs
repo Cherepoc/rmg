@@ -112,6 +112,9 @@ public static class SongGenerator
         return new GenerationContext(Seeds.Derive(Seeds.Derive(seed, (int)stream), place));
     }
 
+    /// <summary>A stream's own sequence for a section, by its key (<see cref="SongStructure.KeyOf" />), never its id.</summary>
+    internal static IGenerationContext CreateStream(ulong seed, SongStream stream, SectionKey section) => CreateStream(seed, stream, section.Value);
+
     /// <summary>The tempos a song may play at, as multiples of <see cref="Meter.BaseTempo" />, slowest first: every one the draw can land on.</summary>
     public static ImmutableArray<double> TempoOptions { get; } =
     [

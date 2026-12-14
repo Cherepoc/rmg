@@ -69,7 +69,7 @@ internal static class StopTime
             var section = song.SectionOf(id);
             var chance = section.EnergyTilt
                 .Chance(Chance.At(section.Facets[Facet.Form], song.Genre.Chance(GenreChoices.StopTime, "sections")), EnergyLean);
-            return song.Stream(SongStream.StopTime, id).TestProbability(chance) && stops;
+            return song.Stream(SongStream.StopTime, song.KeyOf(id)).TestProbability(chance) && stops;
         });
         // but the first section where an intro brings the band in part by part over it, whose parts not in yet would leave
         // its hits to none
@@ -114,7 +114,7 @@ internal static class StopTime
     {
         // in a song that stops at all, every section drawn all the same
         var stops = Stops(song);
-        var hits = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.EnsembleHits, id)
+        var hits = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.EnsembleHits, song.KeyOf(id))
             .TestProbability(HitsChance.At(song.SectionOf(id).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops);
         var sections = song.Form.Map.Sections;
         // nor the first section where an intro brings the band in part by part over it, as stop time leaves it

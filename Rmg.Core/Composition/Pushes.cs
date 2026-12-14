@@ -17,7 +17,7 @@ internal static class Pushes
     /// <summary>Which sections push their changes, each a section's decision from a sequence of its own, by its groove facet, a genre's (<see cref="SongDecisions.Pushing" />).</summary>
     internal static ImmutableDictionary<int, bool> Pushing(SongDecisions song) =>
         song.SectionIds.Distinct().ToImmutableDictionary(id => id,
-            id => song.Stream(SongStream.Pushes, id).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections"))));
+            id => song.Stream(SongStream.Pushes, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections"))));
 
     /// <summary>What a pushing section's stretch keeps out of: a solo, a polymeter, whose cycle runs across the changes, and the ending's final chord.</summary>
     internal const Hold KeepsOutOf = Hold.Solo | Hold.Polymeter | Hold.Final;

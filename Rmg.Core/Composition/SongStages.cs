@@ -283,7 +283,7 @@ internal static class SongStages
         var keyChanges = KeyChange.Generate(
             song.Stream(SongStream.KeyChange),
             (index, pattern) => song.AppearanceStream(SongStream.KeyChange, index, pattern),
-            id => song.Stream(SongStream.SectionKey, id),
+            id => song.Stream(SongStream.SectionKey, song.KeyOf(id)),
             song.Facets[Facet.Scale],
             form.Map,
             [..ids],
@@ -384,8 +384,8 @@ internal static class SongStages
         var holds = draft.Holds(song);
         var stopped = song.Form.Map.Sections.Where(s => holds.Meets(Hold.Stopping, s.Start, s.End)).Select(s => s.SectionId).ToHashSet();
         var drawn = Composition.Polymeter.Generate(
-            id => song.Stream(SongStream.Polymeter, id),
-            id => song.Stream(SongStream.Polymeter, id, Composition.Polymeter.ClosingPlace),
+            id => song.Stream(SongStream.Polymeter, song.KeyOf(id)),
+            id => song.Stream(SongStream.Polymeter, song.KeyOf(id), Composition.Polymeter.ClosingPlace),
             id => song.SectionOf(id).Facets[Facet.Feel],
             song.SectionMeters,
             [..song.SectionIds],
@@ -424,7 +424,7 @@ internal static class SongStages
     internal static SongDraft Fills(SongDecisions song, SongDraft draft)
     {
         // what each section's fills keep on the kick, from a sequence of its own, by its fills facet and the genre's pool
-        var feet = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.FillFeet, id)
+        var feet = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.FillFeet, song.KeyOf(id))
             .Pick(ByConvention.Weigh(FillLayers.Feet, song.SectionOf(id).Facets[Facet.Fills], song.Genre.Pool<FillFeet>(GenreChoices.FillFeet))));
         var fills = new FillGenerator(song.Stream(SongStream.Fills), song.Tracks, song.Of(Facet.Fills), song.Meter, track => song.Stream(SongStream.UnheardLandings, track), song.Genre,
             id => feet[id]);
@@ -653,7 +653,7 @@ internal static class SongStages
                 [..song.Sections.Select(x => x.Facets[Facet.Sound])],
                 song.Energies,
                 track => song.Stream(SongStream.PartSound, song.DrawsAs(track)),
-                (section, track) => song.Stream(SongStream.Expression, section, song.DrawsAs(track)),
+                (section, track) => song.Stream(SongStream.Expression, song.KeyOf(section), song.DrawsAs(track)),
                 song.Stream(SongStream.Tone),
                 song.Stream(SongStream.Tape),
                 song.Stream(SongStream.Pinch),
@@ -701,8 +701,8 @@ internal static class SongStages
                 [..song.Sections.Select(x => x.Facets[Facet.Sound])],
                 [..song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])],
                 // a twin as its riff, drawing from the riff's sequences
-                (section, track) => song.Stream(SongStream.InstrumentsOverTime, section, song.DrawsAs(track)),
-                (section, track) => song.Stream(SongStream.InstrumentFamilies, section, song.DrawsAs(track)),
+                (section, track) => song.Stream(SongStream.InstrumentsOverTime, song.KeyOf(section), song.DrawsAs(track)),
+                (section, track) => song.Stream(SongStream.InstrumentFamilies, song.KeyOf(section), song.DrawsAs(track)),
                 song.Genre,
                 song.Playing.Keys.ToHashSet(),
                 // the programs each appearance's form holds its parts to, a heavy one's tremolo strings

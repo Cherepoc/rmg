@@ -54,7 +54,7 @@ internal static class InnerLines
     {
         var lining = song.SectionIds.Distinct().ToDictionary(id => id, id =>
         {
-            var lines = song.Stream(SongStream.InnerLines, id).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "innerLine")));
+            var lines = song.Stream(SongStream.InnerLines, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "innerLine")));
             return lines;
         });
         var held = new HeldChords(song, draft);
@@ -71,7 +71,7 @@ internal static class InnerLines
     /// </summary>
     internal static SongDraft ApplySuspensions(SongDecisions song, SongDraft draft)
     {
-        var suspending = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.Suspensions, id)
+        var suspending = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.Suspensions, song.KeyOf(id))
             .TestProbability(SuspensionChance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "suspension"))));
         var held = new HeldChords(song, draft);
         var suspended = Suspend(song, held.Held(suspending, SuspensionBars).Where(x => !held.Lined(x.Start, x.End) && !song.StopTime.Any(p => p.Start < x.End - 1e-9 && p.End > x.Start + 1e-9)),
@@ -312,7 +312,7 @@ internal static class InnerLines
         {
             // drawn by the chord's place in its pattern, whether it suspends or not, so that its draws are as many
             var facet = song.SectionOf(span.SectionId).Facets[Facet.Chords];
-            var context = song.Stream(SongStream.Suspensions, span.SectionId, song.Form.Map.PatternPlaceKey(start));
+            var context = song.Stream(SongStream.Suspensions, song.KeyOf(span.SectionId), song.Form.Map.PatternPlaceKey(start));
             var elsewhere = context.TestProbability(Elsewhere.At(facet));
             var targets = context.Pick(ByConvention.Weigh(Suspensions.Select(x => (x.Steps, x.Weight)), facet));
             var bar = span.BarOf(end - 1e-6);

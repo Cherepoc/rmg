@@ -125,6 +125,15 @@ internal sealed record SongDecisions(
     /// <summary>A stage's own stream for each place, such as an appearance or a section.</summary>
     public IGenerationContext Stream(SongStream stream, long place) => SongGenerator.CreateStream(Seed, stream, place);
 
+    /// <summary>A section's key, which a stream of the section is keyed by (<see cref="SongStructure.KeyOf" />).</summary>
+    public SectionKey KeyOf(int sectionId) => Structure.KeyOf(sectionId);
+
+    /// <summary>A stage's own stream for each section, by its key.</summary>
+    public IGenerationContext Stream(SongStream stream, SectionKey section) => Stream(stream, section.Value);
+
+    /// <summary>A stage's own stream for each section, by its key, and a place in it, such as a track.</summary>
+    public IGenerationContext Stream(SongStream stream, SectionKey section, long other) => Stream(stream, section.Value, other);
+
     /// <summary>A stage's own stream for each pair of places, such as a section and a track.</summary>
     public IGenerationContext Stream(SongStream stream, long place, long other) => new GenerationContext(Seeds.Derive(Seeds.Derive(Seeds.Derive(Seed, (int)stream), place), other));
 
@@ -132,13 +141,13 @@ internal sealed record SongDecisions(
     ///     A stage's own stream for each appearance, by its place among those played (<see cref="Played" />), keyed by its
     ///     section and how many times the section played before it, so that an appearance added before it leaves it as it was.
     /// </summary>
-    public IGenerationContext AppearanceStream(SongStream stream, int index) => Stream(stream, AppearanceKey(Played, index));
+    public IGenerationContext AppearanceStream(SongStream stream, int index) => Stream(stream, AppearanceKey(Structure, Played, index));
 
     /// <summary>A stage's own stream for each appearance (<see cref="AppearanceStream(SongStream, int)" />) and another place in it.</summary>
-    public IGenerationContext AppearanceStream(SongStream stream, int index, int other) => Stream(stream, AppearanceKey(Played, index), other);
+    public IGenerationContext AppearanceStream(SongStream stream, int index, int other) => Stream(stream, AppearanceKey(Structure, Played, index), other);
 
-    /// <summary>An appearance's key, by its section and how many times the section played before it.</summary>
-    internal static long AppearanceKey(IReadOnlyList<int> played, int index) => Seeds.Key(played[index], SongMap.TimesBefore(played, index));
+    /// <summary>An appearance's key, by its section's key and how many times the section played before it.</summary>
+    internal static long AppearanceKey(SongStructure structure, IReadOnlyList<int> played, int index) => Seeds.Key(structure.KeyOf(played[index]).Value, SongMap.TimesBefore(played, index));
 
     /// <summary>A facet's value as the rhythm's unconventionality, for a choice that leans by it.</summary>
     public RhythmicUnconventionality Of(Facet facet) => new(Facets[facet]);
@@ -297,6 +306,7 @@ internal sealed record SongDecisions(
         var sectionGenerator = new SectionGenerator(
             root,
             Seeds.Derive(seed, (int)SongStream.Sections),
+            structure.KeyOf,
             tracks,
             songUnconventionality,
             melodyBusyness,
@@ -333,7 +343,7 @@ internal sealed record SongDecisions(
         var plan = formGenerator.Plan(sectionIds);
         // a section in a meter of its own now and then, a chorus the likelier, each drawing from a stream of its own
         var sectionMeters = SectionMeter.Generate(
-            id => SongGenerator.CreateStream(seed, SongStream.SectionMeter, id),
+            id => SongGenerator.CreateStream(seed, SongStream.SectionMeter, structure.KeyOf(id)),
             meter,
             id => sectionGenerator.Facets(id)[Facet.Feel],
             sectionIds,
@@ -346,13 +356,13 @@ internal sealed record SongDecisions(
         if (genre.Pool<int>(GenreChoices.Phrases, GenreChoices.PhrasesName) is { } phrasePool)
             sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
             {
-                Phrases = SongGenerator.CreateStream(seed, SongStream.SectionPhrases, x.Key)
+                Phrases = SongGenerator.CreateStream(seed, SongStream.SectionPhrases, structure.KeyOf(x.Key))
                     .Pick(ByConvention.Weigh(GenreChoices.PhraseWeights, sectionGenerator.Facets(x.Key)[Facet.Form], phrasePool))
             });
         // a section's phrase of three bars or of four and two now and then, each from a stream of its own
         sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
         {
-            PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, x.Key), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
+            PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, structure.KeyOf(x.Key)), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
         });
         StateTrace.RecordSong(TracePoints.SectionMeter, string.Join(", ", sectionMeters.Select(x => $"{x.Key} {x.Value}")), sectionMeters);
         // how the song swings, which its tempo sets the notes of, every meter it plays in, from a stream of its own
@@ -476,7 +486,7 @@ internal sealed record SongDecisions(
         // one the soloist's where the song has it, in an appearance that plays one
         var drawnSolos = Composition.Solos.WithSoloist(
             Stream(SongStream.SoloistSolo),
-            [..played.Select((id, index) => Composition.Solos.Draw(SongGenerator.CreateStream(seed, SongStream.Solos, AppearanceKey(played, index)), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))],
+            [..played.Select((id, index) => Composition.Solos.Draw(SongGenerator.CreateStream(seed, SongStream.Solos, AppearanceKey(structure, played, index)), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))],
             [..played.Select(id => structure.Roles[id])],
             [..played.Select(id => generateSection(id).Facets[Facet.Melody])],
             [..SongParts.All.Except(absent)],
@@ -486,17 +496,17 @@ internal sealed record SongDecisions(
         // and none drawn where it plays none, the appearance played as it is, its draws made all the same
         drawnSolos = [..drawnSolos.Select((x, index) => PlaysNoSolo(index) ? null : x)];
         // a pitched solo trading with the drums now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithTrade(SongGenerator.CreateStream(seed, SongStream.SoloTrades, AppearanceKey(played, index)), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithTrade(SongGenerator.CreateStream(seed, SongStream.SoloTrades, AppearanceKey(structure, played, index)), x,
             generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre))];
         // and a solo on the melody rolling round the tune now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithRolls(SongGenerator.CreateStream(seed, SongStream.SoloRolls, AppearanceKey(played, index)), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithRolls(SongGenerator.CreateStream(seed, SongStream.SoloRolls, AppearanceKey(structure, played, index)), x,
             generateSection(played[index]).Facets[Facet.Melody], genre))];
         // and played by two parts together a third apart now and then, each from a sequence of its own
         // the appearances a twin joins, which the trace records
         var twinned = new HashSet<int>();
         drawnSolos = [..drawnSolos.Select((x, index) =>
         {
-            var twin = Composition.Solos.WithTwin(SongGenerator.CreateStream(seed, SongStream.SoloTwins, AppearanceKey(played, index)), x,
+            var twin = Composition.Solos.WithTwin(SongGenerator.CreateStream(seed, SongStream.SoloTwins, AppearanceKey(structure, played, index)), x,
                 generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre);
             if (!ReferenceEquals(twin, x))
                 twinned.Add(index);
@@ -504,11 +514,11 @@ internal sealed record SongDecisions(
         })];
         // and a pitched solo's later passes backed now and then, each from a sequence of its own, which part backs it and
         // whether it plays left to the appearance (GeneratedSection.Appear)
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(SongGenerator.CreateStream(seed, SongStream.SoloBackgrounds, AppearanceKey(played, index)), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(SongGenerator.CreateStream(seed, SongStream.SoloBackgrounds, AppearanceKey(structure, played, index)), x,
             generateSection(played[index]).Facets[Facet.Form], genre))];
         // and a drum solo over the band's hits now and then, from a sequence of its own, drawn all the same where the song
         // plays no stop time to strike them, which leaves the solo as it is
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(SongGenerator.CreateStream(seed, SongStream.SoloHits, AppearanceKey(played, index)), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(SongGenerator.CreateStream(seed, SongStream.SoloHits, AppearanceKey(structure, played, index)), x,
             generateSection(played[index]).Facets[Facet.Groove], genre) is var hit && stopTimeSkipped ? x : hit)];
         // drums that only mark the form neither solo nor trade, as they play no groove to solo from, the appearance played as
         // it is, or by its pitched soloists alone
@@ -614,7 +624,7 @@ internal sealed record SongDecisions(
         // the song put together as planned, and the lines the drums mark, then every stage after it in its order
         cancellation.ThrowIfCancellationRequested();
         // a section's last bar cut short before the next now and then, each from a stream of its own, by its own facet
-        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, id), sectionIds.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
+        var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), sectionIds.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
         var form = formGenerator.Assemble(plan, played, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
         return new SongDecisions(

@@ -97,7 +97,7 @@ internal static class Mutations
         {
             var section = song.SectionOf(id);
             var chance = section.EnergyTilt.Chance(SectionChance.At(section.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Mutation, "sections")), EnergyLean);
-            return song.Stream(SongStream.MutatingSections, id).TestProbability(chance) && mutates;
+            return song.Stream(SongStream.MutatingSections, song.KeyOf(id)).TestProbability(chance) && mutates;
         });
         StateTrace.RecordSong(TracePoints.MutatingSong, $"{mutates}", mutates);
         foreach (var (id, mutated) in mutating)

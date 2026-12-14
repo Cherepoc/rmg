@@ -340,9 +340,9 @@ internal static class Figures
         var drawn = song.SectionIds.Distinct().ToDictionary(id => id, id =>
         {
             var section = song.SectionOf(id);
-            var context = song.Stream(SongStream.Figures, id);
+            var context = song.Stream(SongStream.Figures, song.KeyOf(id));
             // the figures under a solo from a sequence of their own, a draw for every player whatever its pool
-            var apart = song.Stream(SongStream.FiguresUnderSolos, id);
+            var apart = song.Stream(SongStream.FiguresUnderSolos, song.KeyOf(id));
             // a figure of its own shape in a bar of its meter alone, a steady one in any
             var meter = song.SectionMeters[id];
             var energy = section.EnergyTilt;
@@ -359,7 +359,7 @@ internal static class Figures
                     figure = Of(player, "withRiff");
                 // a strum's strokes the section's own, from a sequence of their own
                 if (figure is { Hand: > 0 })
-                    figure = Strummed(figure, meter, section.Facets[Facet.Feel], energy, song.Stream(SongStream.Strums, id));
+                    figure = Strummed(figure, meter, section.Facets[Facet.Feel], energy, song.Stream(SongStream.Strums, song.KeyOf(id)));
                 return section.Form.Kind == SectionFormKind.Calm ? null : figure;
             }
 
@@ -686,7 +686,7 @@ internal static class Figures
         var drum = DrumGroups.GetDrum(track);
         ImmutableArray<Weighted<int>> sounds = [..drum.Sounds.Select((x, i) => (Sound: x, Index: i)).Where(x => figure.Sounds.Contains(x.Sound.Code))
             .Select(x => new Weighted<int>(song.SectionOf(section).EnergyTilt.Weigh(1, x.Sound.Loudness), x.Index))];
-        return sounds.Length == 0 ? null : DrumStrokes.At(StateDepths.Note, song.Stream(SongStream.FigureSounds, section, track).Pick(sounds));
+        return sounds.Length == 0 ? null : DrumStrokes.At(StateDepths.Note, song.Stream(SongStream.FigureSounds, song.KeyOf(section), track).Pick(sounds));
     }
 
     /// <summary>A drum player's own drums' tracks, the kick's, the snares', the timekeepers' or the claves'.</summary>

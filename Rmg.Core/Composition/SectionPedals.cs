@@ -30,7 +30,7 @@ internal static class SectionPedals
         // appearances' first phrase, its dominant under their last, building into what follows, or a drone under the whole
         var pedalling = song.SectionIds.Distinct().ToDictionary(id => id, id =>
         {
-            var context = song.Stream(SongStream.SectionPedal, id);
+            var context = song.Stream(SongStream.SectionPedal, song.KeyOf(id));
             var progression = song.SectionOf(id).Facets[Facet.Progression];
             var pedals = context.TestProbability(Chance.At(progression, song.Genre.Chance(GenreChoices.HarmonyDevices, "pedal")));
             var place = context.Pick(ByConvention.Weigh(Places, progression, song.Genre.Pool<PedalPlace>(GenreChoices.SectionPedal)));
