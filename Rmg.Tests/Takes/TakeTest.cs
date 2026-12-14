@@ -27,7 +27,7 @@ public sealed class TakeTest
         {
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
-            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), null, 1)] });
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), null, 1, null)] });
             var (before, after) = (SectionDraws(song), SectionDraws(taken));
             foreach (var (key, value) in before.Where(x => x.Key.Section != id || x.Key.Point == TracePoints.SectionLength))
                 await Assert.That(after[key].SequenceEqual(value)).IsTrue().Because($"seed {song.Seed}, {key}");
@@ -51,7 +51,7 @@ public sealed class TakeTest
         {
             var form = FormOf(song);
             var id = form.SectionIds[0];
-            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1)] });
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1, null)] });
             var (before, after) = (SectionDraws(song), SectionDraws(taken));
             foreach (var (key, value) in before.Where(x => x.Key.Track != FillGenerator.DrumsTrace))
                 await Assert.That(after[key].SequenceEqual(value)).IsTrue().Because($"seed {song.Seed}, {key}");
@@ -81,13 +81,13 @@ public sealed class TakeTest
     {
         var (chorus, verse) = (new SectionKey(~(long)SectionRole.Chorus), new SectionKey(~(long)SectionRole.Verse));
         const ulong seed = 12345;
-        var kept = new SongTakes([new Take(chorus, null, 1), new Take(chorus, TrackRole.Melody, 0)], ImmutableDictionary<int, TrackRole>.Empty);
+        var kept = new SongTakes([new Take(chorus, null, 1, null), new Take(chorus, TrackRole.Melody, 0, null)], ImmutableDictionary<int, TrackRole>.Empty);
         await Assert.That(kept.Apply(seed, chorus, TrackRole.Melody)).IsEqualTo(seed);
         await Assert.That(kept.Apply(seed, chorus, null)).IsNotEqualTo(seed);
         await Assert.That(kept.Apply(seed, chorus, TrackRole.Bass)).IsEqualTo(kept.Apply(seed, chorus, null));
         await Assert.That(kept.Apply(seed, verse, TrackRole.Melody)).IsEqualTo(seed);
 
-        var own = new SongTakes([new Take(chorus, null, 1), new Take(chorus, TrackRole.Melody, 1), new Take(verse, null, 1)], ImmutableDictionary<int, TrackRole>.Empty);
+        var own = new SongTakes([new Take(chorus, null, 1, null), new Take(chorus, TrackRole.Melody, 1, null), new Take(verse, null, 1, null)], ImmutableDictionary<int, TrackRole>.Empty);
         await Assert.That(own.Apply(seed, chorus, TrackRole.Melody)).IsNotEqualTo(own.Apply(seed, chorus, null));
         await Assert.That(own.Apply(seed, verse, null)).IsNotEqualTo(own.Apply(seed, chorus, null));
     }
@@ -145,7 +145,7 @@ public sealed class TakeTest
             foreach (var part in new TrackRole?[] { null, TrackRole.Drum })
             {
                 // its places looked up on its own map, which a take may lengthen, a deceiving section's last pass played again
-                var made = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, part, 1)] });
+                var made = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, part, 1, null)] });
                 var taken = Taken(made);
                 bool Reaches(TakenStream x) => SectionOf(made, x.Place) == key && SongTakes.TagOf(x.Stream).Scope is not (StreamScope.Song or StreamScope.Plan)
                                                && (part is null || x.Part == part);
@@ -199,14 +199,14 @@ public sealed class TakeTest
         {
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
-            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), null, 1)] });
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), null, 1, null)] });
             songs++;
             Count(section, taken);
             spill = Add(spill, Out(song, taken, _ => true, [..song.Map.Sections.Where(x => x.SectionId == id)]));
             if (!song.PlaysDrums)
                 continue;
             var first = form.SectionIds[0];
-            var drumsTaken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(first), TrackRole.Drum, 1)] });
+            var drumsTaken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(first), TrackRole.Drum, 1, null)] });
             SectionSpan[] firstSpans = [..song.Map.Sections.Where(x => x.SectionId == first)];
             drummed++;
             Count(drums, drumsTaken);
@@ -268,7 +268,7 @@ public sealed class TakeTest
     {
         var song = TestCorpus.Get(0);
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
-        var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1)] });
+        var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1, null)] });
         await Assert.That(taken.Song.Edits!.NotApplied.Select(x => x.Edit)).IsEquivalentTo(["take"]);
         IEnumerable<(int, double, string)> Notes(CorpusSong x) => x.Song.Notes!.SelectMany(t => t.Value.Select(n => (t.Key, n.Position, string.Join(",", n.Value.Pitches))));
         await Assert.That(Notes(taken).SequenceEqual(Notes(song))).IsTrue();
@@ -286,13 +286,230 @@ public sealed class TakeTest
         await Assert.That(Enum.GetValues<SongStream>().Select(x => (long)x)).DoesNotContain(SongTakes.TakeDomain);
     }
 
-    /// <summary>A take numbered below 1, or two at one address, fails the check, as the request does with a 400.</summary>
+    /// <summary>A part's bar letters in each section, as its trace has them, the drums' by every drum.</summary>
+    private static Dictionary<(int Section, TrackRole Part), ImmutableArray<int>> LettersOf(CorpusSong song) => song.Trace.Where(x => x.Point == TracePoints.BarLetters)
+        .ToDictionary(x => (x.Section, x.Track == FillGenerator.DrumsTrace ? TrackRole.Drum : song.Song.TrackDefinitions[x.Track].Role), x => (ImmutableArray<int>)x.Value!);
+
+    /// <summary>The letters whose rhythm a part's letter lends in a section (<see cref="PhraseScheme.Borrowed" />), as its bar patterns' trace has them, the letter itself among them.</summary>
+    private static ImmutableHashSet<int> Lending(CorpusSong song, int section, TrackRole part, int letter) =>
+    [
+        letter,
+        ..song.Trace.Where(x => x.Point == TracePoints.BarPattern && x.Section == section && song.Song.TrackDefinitions.TryGetValue(x.Track, out var track) && track.Role.Source() == part)
+            .SelectMany(x => ((PhraseScheme)x.Value!).Borrowed.Where(b => b.Value == letter).Select(b => b.Key))
+    ];
+
+    /// <summary>
+    ///     A song's notes bar by bar, every bar of every appearance by its index, its bar and the part, a part by its tracks'
+    ///     roles, the riff's twin's the riff's: each part's onsets and pitches in it, and with their velocities.
+    /// </summary>
+    private static (Dictionary<(int Appearance, int Bar, TrackRole Part), string> Shape, Dictionary<(int Appearance, int Bar, TrackRole Part), string> Full) BarNotes(CorpusSong song)
+    {
+        var (shape, full) = (new Dictionary<(int, int, TrackRole), string>(), new Dictionary<(int, int, TrackRole), string>());
+        var spans = song.Map.Sections;
+        foreach (var (track, timeline) in song.Song.Notes!)
+            foreach (var note in timeline)
+                if (spans.Select((span, index) => (span, index)).FirstOrDefault(x => x.span.IsWithin(note.Position)) is { span: { } span } at)
+                {
+                    var key = (at.index, span.BarOf(note.Position), song.Song.TrackDefinitions[track].Role.Source());
+                    var played = $"{track}:{Math.Round(note.Position, 6)}:{string.Join(",", note.Value.Pitches)}";
+                    shape[key] = shape.GetValueOrDefault(key, "") + played + ";";
+                    full[key] = full.GetValueOrDefault(key, "") + $"{played}:{note.Value.Velocity};";
+                }
+        return (shape, full);
+    }
+
+    /// <summary>How a bar pattern's take is heard in the bars of its letter: their onsets or pitches changed, their velocities alone, or nothing.</summary>
+    private enum Heard
+    {
+        Nothing,
+        Velocity,
+        OnsetsOrPitches
+    }
+
+    /// <summary>What a bar pattern's take changed of a song.</summary>
+    /// <param name="Heard">How the part's bars of the letter, or of a letter borrowing its rhythm, changed.</param>
+    /// <param name="Kept">The bar patterns' states of the letter of the part in the section the take left as they were.</param>
+    /// <param name="Taken">The bar patterns' states of the letter of the part in the section.</param>
+    /// <param name="PatternsElsewhere">The bar patterns' states the take changed but those of the letter, or one borrowing its rhythm, of the part in the section.</param>
+    /// <param name="Part">Whether the part's other bars in the section changed somewhere.</param>
+    /// <param name="Elsewhere">Whether the part's bars out of the section changed somewhere.</param>
+    /// <param name="Others">Whether another part's bars changed somewhere.</param>
+    private sealed record LetterReach(Heard Heard, int Kept, int Taken, int PatternsElsewhere, bool Part, bool Elsewhere, bool Others);
+
+    /// <summary>
+    ///     A bar pattern's take of a song, as the page offers it: of the middle section, the part and the letter by the song's
+    ///     seed among those the view gives the parts playing in its appearances, every bar of that letter of that part
+    ///     wherever the section plays; none where no part plays a letter there. The part is the view's, a riff's twin its own.
+    /// </summary>
+    private static (CorpusSong Taken, int Section, TrackRole Part, int Letter)? TakeALetter(CorpusSong song)
+    {
+        var form = FormOf(song);
+        var id = form.SectionIds[form.SectionIds.Length / 2];
+        var appearances = SongViews.Make(song.Song, song.Rendered, song.Trace).Appearances.Where(x => x.Id == id).ToArray();
+        var parts = appearances.SelectMany(x => x.Letters.Keys).Distinct().Order().ToArray();
+        if (parts.Length == 0)
+            return null;
+        var part = parts[song.Seed % parts.Length];
+        var letters = appearances.SelectMany(x => x.Letters.GetValueOrDefault(part, [])).Distinct().Order().ToArray();
+        var letter = letters[song.Seed / parts.Length % letters.Length];
+        return (TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), part, 1, letter)] }), id, part, letter);
+    }
+
+    /// <summary>What a bar pattern's take of a song changed (<see cref="TakeALetter" />): its bar patterns' states, and its notes bar by bar.</summary>
+    private static LetterReach Changed(CorpusSong song, CorpusSong taken, int section, TrackRole part, int letter)
+    {
+        part = part.Source();
+        var lending = Lending(song, section, part, letter);
+        var pattern = LettersOf(song)[(section, part)];
+        bool OfThePart(int track) => song.Song.TrackDefinitions.TryGetValue(track, out var definition) && definition.Role.Source() == part;
+        // the bar patterns' states, by track, section and bar of the pattern, a melody's answer's after its question's
+        static ILookup<(int Track, int Section, int Bar), StateMap> States(CorpusSong x) => x.Trace.Where(e => e.Point == TracePoints.BarPattern)
+            .ToLookup(e => (e.Track, e.Section, e.Bar), e => e.StateMap);
+        var (statesBefore, statesAfter) = (States(song), States(taken));
+        var keys = statesBefore.Select(x => x.Key).Union(statesAfter.Select(x => x.Key)).ToArray();
+        var ofTheLetter = keys.Where(x => x.Section == section && OfThePart(x.Track) && pattern[x.Bar % pattern.Length] == letter)
+            .SelectMany(x => statesBefore[x].Zip(statesAfter[x], (before, after) => before == after)).ToArray();
+        var elsewhere = keys.Where(x => !(x.Section == section && OfThePart(x.Track) && lending.Contains(pattern[x.Bar % pattern.Length])))
+            .Count(x => !statesBefore[x].SequenceEqual(statesAfter[x]));
+
+        var ((shapeBefore, fullBefore), (shapeAfter, fullAfter)) = (BarNotes(song), BarNotes(taken));
+        var spans = song.Map.Sections;
+        var bars = fullBefore.Keys.Union(fullAfter.Keys).ToArray();
+        bool Within((int Appearance, int Bar, TrackRole Part) key) => spans[key.Appearance].SectionId == section;
+        bool OfTheLetter((int Appearance, int Bar, TrackRole Part) key) => Within(key) && key.Part == part && lending.Contains(pattern[key.Bar % pattern.Length]);
+        bool Differs((int, int, TrackRole) key) => fullBefore.GetValueOrDefault(key) != fullAfter.GetValueOrDefault(key);
+        var heard = bars.Where(OfTheLetter).Any(x => shapeBefore.GetValueOrDefault(x) != shapeAfter.GetValueOrDefault(x)) ? Heard.OnsetsOrPitches
+            : bars.Where(OfTheLetter).Any(Differs) ? Heard.Velocity
+            : Heard.Nothing;
+        return new LetterReach(heard, ofTheLetter.Count(x => x), ofTheLetter.Length, elsewhere, bars.Where(x => Within(x) && x.Part == part && !OfTheLetter(x)).Any(Differs),
+            bars.Where(x => !Within(x) && x.Part == part).Any(Differs), bars.Where(x => x.Part != part).Any(Differs));
+    }
+
+    /// <summary>
+    ///     A bar pattern's take, of a part and a letter the view offers, is applied, draws every bar pattern of that letter of
+    ///     that part in that section again, and no other bar pattern of any part, a letter borrowing its rhythm apart
+    ///     (<see cref="PhraseScheme.Borrowed" />). How it is heard in the letter's bars, its onsets or pitches, its velocities
+    ///     alone or not at all, is measured, and how far the notes beyond them change, a line's later bars placed after the
+    ///     bars taken, a drum's fill reading its last bar, a part pushing with the kick.
+    /// </summary>
+    [Test]
+    public async Task ALettersTake_DrawsThatLettersBarPatternsAgain_AndNoOther()
+    {
+        var (songs, part, elsewhere, others) = (0, 0, 0, 0);
+        var heard = new Dictionary<Heard, int>();
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            if (TakeALetter(song) is not var (taken, section, role, letter))
+                continue;
+            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}, {role} {letter} in section {section}: {string.Join("; ", taken.Song.Edits!.NotApplied.Select(x => x.Reason))}");
+            var reach = Changed(song, taken, section, role, letter);
+            await Assert.That(reach.Taken).IsGreaterThan(0).Because($"seed {song.Seed}, {role} {letter} in section {section}");
+            await Assert.That(reach.Kept).IsEqualTo(0).Because($"seed {song.Seed}, {role} {letter} in section {section}");
+            await Assert.That(reach.PatternsElsewhere).IsEqualTo(0).Because($"seed {song.Seed}, {role} {letter} in section {section}");
+            songs++;
+            heard[reach.Heard] = heard.GetValueOrDefault(reach.Heard) + 1;
+            part += reach.Part ? 1 : 0;
+            elsewhere += reach.Elsewhere ? 1 : 0;
+            others += reach.Others ? 1 : 0;
+        }
+        Console.WriteLine($"of {songs} songs' taken letters' bars, onsets or pitches changed in {heard.GetValueOrDefault(Heard.OnsetsOrPitches)}, velocities alone in "
+                          + $"{heard.GetValueOrDefault(Heard.Velocity)}, nothing in {heard.GetValueOrDefault(Heard.Nothing)}; the part's other bars in the section changed in {part}, "
+                          + $"the part out of it in {elsewhere}, another part in {others}");
+        // seen at offset 0: onsets or pitches in 59 of 64, velocities alone in 5, nothing in 0; the part's other bars in the section 21,
+        // the part out of it 10, another part 10
+        await Assert.That(heard.GetValueOrDefault(Heard.OnsetsOrPitches)).IsGreaterThan(songs / 4);
+    }
+
+    /// <summary>
+    ///     A bar pattern's take draws its seed through a key of its own: none a take of its part or its section of the same
+    ///     number gives, nor another letter's; a riff's twin's is its riff's, and a letter not given keeps the seed.
+    /// </summary>
+    [Test]
+    public async Task ALettersTake_DrawsApartFromItsPartsAndSections()
+    {
+        var chorus = new SectionKey(~(long)SectionRole.Chorus);
+        const ulong seed = 12345;
+        var takes = new SongTakes([new Take(chorus, TrackRole.Bass, 1, 0), new Take(chorus, TrackRole.Bass, 1, 1), new Take(chorus, TrackRole.RiffTwin, 1, 0)],
+            ImmutableDictionary<int, TrackRole>.Empty);
+        var (part, section) = (new SongTakes([new Take(chorus, TrackRole.Bass, 1, null)], ImmutableDictionary<int, TrackRole>.Empty),
+            new SongTakes([new Take(chorus, null, 1, null)], ImmutableDictionary<int, TrackRole>.Empty));
+        var taken = takes.ApplyLetter(seed, chorus, TrackRole.Bass, 0);
+        await Assert.That(taken).IsNotEqualTo(seed);
+        await Assert.That(taken).IsNotEqualTo(part.Apply(seed, chorus, TrackRole.Bass));
+        await Assert.That(taken).IsNotEqualTo(section.Apply(seed, chorus, null));
+        await Assert.That(taken).IsNotEqualTo(takes.ApplyLetter(seed, chorus, TrackRole.Bass, 1));
+        await Assert.That(takes.ApplyLetter(seed, chorus, TrackRole.Bass, 2)).IsEqualTo(seed);
+        await Assert.That(takes.ApplyLetter(seed, chorus, TrackRole.Riff, 0)).IsNotEqualTo(seed);
+        await Assert.That(takes.ApplyLetter(seed, chorus, TrackRole.Riff, 0)).IsEqualTo(takes.ApplyLetter(seed, chorus, TrackRole.RiffTwin, 0));
+        // and a letter's take leaves its part's streams as they were
+        await Assert.That(takes.Apply(seed, chorus, TrackRole.Bass)).IsEqualTo(seed);
+    }
+
+    /// <summary>The song as its seed makes it: every note's track, start and pitches.</summary>
+    private static IEnumerable<(int, double, string)> NotesOf(CorpusSong song) => song.Song.Notes!.SelectMany(t => t.Value.Select(n => (t.Key, n.Position, string.Join(",", n.Value.Pitches))));
+
+    /// <summary>
+    ///     A bar pattern's take the section does not play is not applied, the song as its seed makes it, and says why: a letter
+    ///     past its part's patterns there, a part that plays nothing there, and a loop's bass, which plays the lines it loops.
+    /// </summary>
+    [Test]
+    public async Task ALettersTakeTheSectionDoesNotPlay_IsNotApplied()
+    {
+        async Task NotApplied(CorpusSong song, Take take, string reason)
+        {
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
+            await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section))).IsEquivalentTo([("take", (long?)take.Section.Value)]).Because($"seed {song.Seed}");
+            await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains(reason).Because($"seed {song.Seed}, {take}");
+            await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
+        }
+
+        var first = TestCorpus.Get(0);
+        var form = FormOf(first);
+        var playing = SongViews.Make(first.Song, first.Rendered, first.Trace).Appearances.First(x => x.Letters.ContainsKey(TrackRole.Drum));
+        await NotApplied(first, new Take(form.KeyOf(playing.Id), TrackRole.Drum, 1, LettersOf(first)[(playing.Id, TrackRole.Drum)].Max() + 1), "no bar pattern");
+
+        // a part with patterns drawn in a section none of whose appearances it plays in
+        var resting = false;
+        foreach (var song in TestCorpus.Stream(256))
+            if (LettersOf(song).Keys.Select(x => ((int Section, TrackRole Part)?)x).FirstOrDefault(x => x!.Value.Part is not TrackRole.Bass and not TrackRole.Riff
+                    && song.Map.Sections.Where(span => span.SectionId == x.Value.Section).ToArray() is { Length: > 0 } spans && spans.All(span => song.Resting(span).Contains(x.Value.Part))) is var (section, part))
+            {
+                await NotApplied(song, new Take(FormOf(song).KeyOf(section), part, 1, 0), "nothing of the");
+                resting = true;
+                break;
+            }
+        await Assert.That(resting).IsTrue().Because("a part resting in a section");
+
+        // and a loop's bass, in a genre whose sections loop
+        var looping = false;
+        var loops = new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Loop, "sections"));
+        for (var seed = 0; seed < 64 && !looping; seed++)
+        {
+            var song = TestCorpus.Get(seed, loops);
+            if (song.Trace.FirstOrDefault(x => x.Point == TracePoints.LinesFrom) is { } loop && !song.Absent.Contains(TrackRole.Bass))
+            {
+                await NotApplied(song, new Take(FormOf(song).KeyOf(loop.Section), TrackRole.Bass, 1, 0), "lines there");
+                looping = true;
+            }
+        }
+        await Assert.That(looping).IsTrue().Because("a loop's bass");
+    }
+
+    /// <summary>A take numbered below 1, a bar pattern's of no part or of no letter, or two at one address, fails the check, as the request does with a 400.</summary>
     [Test]
     public async Task ATakeThatIsNoTake_FailsItsCheck()
     {
         var key = new SectionKey(~(long)SectionRole.Chorus);
-        await Assert.That(() => new SongOverrides(Takes: [new Take(key, null, 0)]).Check()).Throws<ArgumentException>();
-        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1), new Take(key, TrackRole.Bass, 2)]).Check()).Throws<ArgumentException>();
-        new SongOverrides(Takes: [new Take(key, null, 1), new Take(key, TrackRole.Bass, 0)]).Check();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, null, 0, null)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, null), new Take(key, TrackRole.Bass, 2, null)]).Check()).Throws<ArgumentException>();
+        new SongOverrides(Takes: [new Take(key, null, 1, null), new Take(key, TrackRole.Bass, 0, null)]).Check();
+        // a bar pattern's take of no part, of a letter outside A to Z, numbered 0, or two at a riff's address, its twin's its own
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, null, 1, 0)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, -1)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, 26)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 0, 0)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Riff, 1, 0), new Take(key, TrackRole.RiffTwin, 2, 0)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, 1), new Take(key, TrackRole.Bass, 2, 1)]).Check()).Throws<ArgumentException>();
+        new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, null), new Take(key, TrackRole.Bass, 2, 0), new Take(key, TrackRole.Bass, 1, 1)]).Check();
     }
 }

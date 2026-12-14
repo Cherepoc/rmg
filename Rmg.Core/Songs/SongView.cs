@@ -54,7 +54,7 @@ public sealed record EndingView(EndingKind Kind, double Start, double End);
 ///     role's its first drum's (<c>feel.bass</c>: <c>straight</c>), its figure, none for a player that plays its own
 ///     rhythm (<c>figure.bass</c>: <c>eighths</c>), and a chords part's arpeggio (<c>arpeggio.chords</c>: <c>up</c>).
 /// </param>
-/// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts with patterns of their own.</param>
+/// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts it plays and does not rest with patterns of their own.</param>
 public sealed record AppearanceView(
     long Section,
     int Id,

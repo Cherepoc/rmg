@@ -14,7 +14,15 @@ namespace Rmg.Core.Composition;
 /// <param name="Section">The section, by what it is (<see cref="SongStructure.KeyOf" />), wherever it plays.</param>
 /// <param name="Part">The part whose draws are taken again in it; none for the section's every draw.</param>
 /// <param name="Number">Which take, from 1, each its own draw; 0 a part's original kept.</param>
-public sealed record Take(SectionKey Section, TrackRole? Part, long Number);
+/// <param name="Letter">
+///     The part's bar pattern whose bars are taken again, by its letter's index in the part's scheme in the section, 0 its
+///     A to 25 its Z, every bar of that letter wherever the section plays, over the part's own take, numbered from 1; none
+///     for every draw of the part. A riff's twin's is its riff's. The drums' redraws the letter's bar seeds of every drum,
+///     the bars a drum sits out and the strokes it changes to staying as they were; a melody's letter that borrows another's
+///     rhythm keeps that rhythm, its notes its own, and a take of the letter it borrows from moves its borrowers' rhythm too
+///     (<see cref="PhraseScheme.Borrowed" />).
+/// </param>
+public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int? Letter);
 
 /// <summary>
 ///     The takes a song is given, applied where a section's streams are made (<see cref="SectionGenerator" />): a stream of a
@@ -29,7 +37,16 @@ public sealed class SongTakes
     /// </summary>
     public const long TakeDomain = 0x5441_4B45_0000_0001;
 
+    /// <summary>
+    ///     The marker a bar pattern's take folds into its key after its section and part, a 64-bit constant no part is, so
+    ///     that a letter's take of a number draws apart from its part's take of that number (<see cref="ApplyLetter" />).
+    /// </summary>
+    public const long LetterDomain = 0x4C45_5454_4552_0001;
+
     private readonly ImmutableDictionary<(long Section, TrackRole? Part), long> _numbers;
+
+    // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, and letter
+    private readonly ImmutableDictionary<(long Section, TrackRole Part, int Letter), long> _letters;
 
     // every track's part, by its number, which a stream by a track is drawn by
     private readonly IReadOnlyDictionary<int, TrackRole> _roles;
@@ -37,9 +54,25 @@ public sealed class SongTakes
     /// <param name="roles">Every track's part, by its number, which a stream by a track is drawn by (<see cref="StreamScope.ByTrack" />).</param>
     public SongTakes(IEnumerable<Take> takes, IReadOnlyDictionary<int, TrackRole> roles)
     {
-        _numbers = takes.ToImmutableDictionary(x => (x.Section.Value, x.Part), x => x.Number);
+        var given = takes.ToArray();
+        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part), x => x.Number);
+        _letters = given.Where(x => x.Letter is not null).ToImmutableDictionary(
+            x => (x.Section.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value), x => x.Number);
         _roles = roles;
     }
+
+    /// <summary>
+    ///     A part's bar pattern's seed as the takes have it (<see cref="PatternGenerator.DrawSeeds" />): drawn again from the
+    ///     take of its letter where it has one, mixed with the section, the part, the letter and the take's number, over the
+    ///     seed as the part's or its section's take already has it; as it is where none is given.
+    /// </summary>
+    /// <param name="seed">The bar pattern's seed, derived from the part's stream as its own take has it.</param>
+    /// <param name="part">The part, a riff's twin's its riff's (<see cref="TrackRoles.Source" />).</param>
+    /// <param name="letter">The pattern's letter in the part's scheme in the section, 0 its A.</param>
+    public ulong ApplyLetter(ulong seed, SectionKey section, TrackRole part, int letter) =>
+        _letters.TryGetValue((section.Value, part.Source(), letter), out var number)
+            ? Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(Seeds.Key(Seeds.Key(section.Value, (long)part.Source()), LetterDomain), letter), number))
+            : seed;
 
     /// <summary>
     ///     A stream's seed as the takes have it: drawn again from the take of the part it is its own where it has one, else

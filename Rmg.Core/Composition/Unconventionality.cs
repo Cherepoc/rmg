@@ -200,8 +200,13 @@ public sealed record SongOverrides(
         Form?.Check();
         if (Sets is { } sets)
             SongSets.Check(sets);
-        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)) || takes.DistinctBy(x => (x.Section, x.Part)).Count() < takes.Length))
-            throw new ArgumentException("A take is numbered from 1, a part's from 0, its original kept, of one of the parts or none, and one at an address.", nameof(Takes));
+        // a bar pattern's take numbered from 1, of a part's letter from A to Z, a riff's twin's at its riff's address
+        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null || x.Letter is not null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)
+                                                  || x.Letter is { } letter && (x.Part is null || letter is < 0 or >= 26))
+                                   || takes.DistinctBy(x => (x.Section, x.Letter is null ? x.Part : x.Part?.Source(), x.Letter)).Count() < takes.Length))
+            throw new ArgumentException(
+                "A take is numbered from 1, a part's from 0, its original kept, of one of the parts or none, a bar pattern's from 1, of a part's by its letter from A to Z, and one at an address.",
+                nameof(Takes));
         if (PlaysLean is { } lean && !(lean >= SongLength.Leans[0] && lean <= SongLength.Leans[^1]))
             throw new ArgumentOutOfRangeException(nameof(PlaysLean), PlaysLean, $"A lean of the plays is from {SongLength.Leans[0]} to {SongLength.Leans[^1]}.");
     }

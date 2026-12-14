@@ -253,7 +253,7 @@ public sealed record GenerateSongRequest(
                     return Fail($"A take's part {name} is not one of the parts.", out error);
                 part = role;
             }
-            takes.Add(new Take(new SectionKey(take.Section), part, take.Take));
+            takes.Add(new Take(new SectionKey(take.Section), part, take.Take, take.Letter));
         }
 
         overrides = new SongOverrides(
@@ -347,8 +347,12 @@ public sealed record FormRequest(IReadOnlyList<int>? SectionIds, IReadOnlyDictio
 /// <summary>An appearance in an order given (<see cref="FormPlace" />): its place in the form drawn, and 0 for itself, more for another of it.</summary>
 public sealed record PlaceRequest(int Base, int Copy);
 
-/// <summary>A take given (<see cref="Take" />): its section by its key as the view gives it, its part by name, none for the section's every draw, and its number from 1.</summary>
-public sealed record TakeRequest(long Section, string? Part, long Take);
+/// <summary>
+///     A take given (<see cref="Take" />): its section by its key as the view gives it, its part by name, none for the section's
+///     every draw, its number from 1, and the part's bar pattern by its letter from 0, as the view's letters give it, none for
+///     every draw of the part.
+/// </summary>
+public sealed record TakeRequest(long Section, string? Part, long Take, int? Letter = null);
 
 /// <summary>A value set (<see cref="Set" />): its section by its key as the view gives it, the genre choice and its option by name, and a rhythm setting's value from 0 to 1, none for a feel or a figure.</summary>
 public sealed record SetRequest(long Section, string Choice, string Option, double? Value);

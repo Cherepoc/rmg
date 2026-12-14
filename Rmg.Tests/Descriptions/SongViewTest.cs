@@ -39,7 +39,8 @@ public sealed class SongViewTest
 
     /// <summary>
     ///     A song's view gives every part that plays in an appearance, the drums among them, its bar patterns, a letter each
-    ///     bar, the first bar's the first pattern, and every appearance of a section the same over the bars they share.
+    ///     bar, the first bar's the first pattern, and every appearance of a section the same over the bars they share; and
+    ///     none to a part that does not play there or rests there.
     /// </summary>
     [Test]
     public async Task ASongsView_GivesEveryPartItsLetters_ABarEach_EveryAppearanceOfASectionAlike()
@@ -48,7 +49,7 @@ public sealed class SongViewTest
         foreach (var song in TestCorpus.Stream(64))
         {
             var view = SongViews.Make(song.Song, song.Rendered, song.Trace);
-            foreach (var appearance in view.Appearances)
+            foreach (var (appearance, index) in view.Appearances.Select((x, i) => (x, i)))
             {
                 foreach (var part in appearance.Plays)
                 {
@@ -61,8 +62,12 @@ public sealed class SongViewTest
                     var other = view.Appearances.First(x => x.Id == appearance.Id && x.Letters.ContainsKey(part)).Letters[part];
                     await Assert.That(letters.Take(other.Length).SequenceEqual(other.Take(letters.Length))).IsTrue().Because($"seed {song.Seed}, {part} in {appearance.Id}");
                 }
-                if (appearance.Plays.Contains(TrackRole.Drum))
-                    await Assert.That(appearance.Letters.ContainsKey(TrackRole.Drum)).IsTrue();
+                if (appearance.Plays.Contains(TrackRole.Drum) && !song.Resting(song.Map.Sections[index]).Contains(TrackRole.Drum))
+                    await Assert.That(appearance.Letters.ContainsKey(TrackRole.Drum)).IsTrue().Because($"seed {song.Seed}, {appearance.Id}");
+                // and none to a part with no note there, nor to one the appearance rests, whose notes there are another's, a fill
+                // into the next section, which have no pattern there to take
+                await Assert.That(appearance.Letters.Keys.Except(appearance.Plays)).IsEmpty().Because($"seed {song.Seed}, {appearance.Id}");
+                await Assert.That(appearance.Letters.Keys.Intersect(song.Resting(song.Map.Sections[index]))).IsEmpty().Because($"seed {song.Seed}, {appearance.Id}");
             }
         }
         Console.WriteLine($"{lettered} of {played} parts' appearances lettered");

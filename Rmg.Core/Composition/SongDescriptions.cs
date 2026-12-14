@@ -289,7 +289,7 @@ public static class SongDescriptions
 
     internal static string RoleName(SectionRole role) => role switch { SectionRole.PreChorus => "Pre-chorus", SectionRole.PostChorus => "Post-chorus", _ => role.ToString() };
 
-    private static string PartName(TrackRole role) => role switch
+    internal static string PartName(TrackRole role) => role switch
     {
         TrackRole.CounterMelody => "counter-melody",
         TrackRole.RiffTwin => "riff",

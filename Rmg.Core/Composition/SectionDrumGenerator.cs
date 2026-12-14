@@ -28,6 +28,7 @@ internal sealed class SectionDrumGenerator
     private readonly Func<IGenerationContext, int, SectionRhythm, Tilt, DrumRole?, StateMap> _trackLayer;
     private readonly Func<Meter, PatternGenerator> _patterns;
     private readonly Func<int, DrumRole, StateMap> _set;
+    private readonly Func<int, Func<int, int, ulong, ulong>> _letterTakes;
 
     /// <param name="energy">A section's energy, the song's with the section's layers of it, as the section has it.</param>
     /// <param name="sectionEnergy">A section's energy against the song's, its own layers of it, below 0 the quieter.</param>
@@ -39,6 +40,7 @@ internal sealed class SectionDrumGenerator
     /// <param name="trackLayer">A track's layer of the section's state, the drums' as the pitched parts'.</param>
     /// <param name="patterns">The patterns' generator of a meter.</param>
     /// <param name="set">A drum's layer in a section as the editor sets the drums of its role there (<see cref="SongSets" />).</param>
+    /// <param name="letterTakes">A section's tracks' bar patterns' seeds as takes of their letters have them (<see cref="PatternGenerator.DrawSeeds" />).</param>
     public SectionDrumGenerator(
         SongTracks tracks,
         Genre genre,
@@ -52,10 +54,11 @@ internal sealed class SectionDrumGenerator
         Func<int, Unconventionality> facets,
         Func<IGenerationContext, int, SectionRhythm, Tilt, DrumRole?, StateMap> trackLayer,
         Func<Meter, PatternGenerator> patterns,
-        Func<int, DrumRole, StateMap> set
+        Func<int, DrumRole, StateMap> set,
+        Func<int, Func<int, int, ulong, ulong>> letterTakes
     )
     {
-        _set = set;
+        (_set, _letterTakes) = (set, letterTakes);
         (_tracks, _genre, _energy, _sectionEnergy, _meanDistance, _songPercussion) = (tracks, genre, energy, sectionEnergy, meanDistance, songPercussion);
         (_stream, _trackStream, _firstRests, _facets, _trackLayer, _patterns) = (stream, trackStream, firstRests, facets, trackLayer, patterns);
     }
@@ -265,6 +268,6 @@ internal sealed class SectionDrumGenerator
         var played = DoubleLeads(trackStateMaps, doubles);
         foreach (var (trackNumber, stateMap) in played)
             SectionGenerator.RecordPartFeel(sectionId, trackNumber, DrumRoles.PartOf(SectionRole(sectionRoles, trackNumber)), stateMap);
-        yield return _patterns(meter).GenerateBars(context, sectionId, played, barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm);
+        yield return _patterns(meter).GenerateBars(context, sectionId, played, barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm, _letterTakes(sectionId));
     }
 }

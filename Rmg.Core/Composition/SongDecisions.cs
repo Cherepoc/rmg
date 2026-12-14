@@ -724,6 +724,11 @@ internal sealed record SongDecisions(
         var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), drawn.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
         var form = formGenerator.Assemble(plan, played, appearances, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
+        // and a bar pattern's take the section does not play, a section not played told already
+        foreach (var take in overrides.Takes ?? [])
+            if (take is { Part: { } part, Letter: { } letter } && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section).ToArray() is [var first, ..] at
+                && LetterNotPlayed(generateSection(first.id), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value });
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, generateSection, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,
@@ -738,6 +743,26 @@ internal sealed record SongDecisions(
             Sets = sets,
             Takes = takes
         };
+    }
+
+    /// <summary>
+    ///     Why a section does not play a part's bar pattern that a take addresses (<see cref="Take.Letter" />), none where it
+    ///     does: a loop's bass or riff playing the lines of the section it loops, a part that plays nothing of its own in any
+    ///     of its appearances, absent, resting, left out by its form or its breakdown, or with no notes, and a letter past the
+    ///     part's patterns there.
+    /// </summary>
+    /// <param name="section">The section as it was made.</param>
+    /// <param name="appearances">Its appearances as they play.</param>
+    /// <param name="part">The part, a riff's twin its riff.</param>
+    /// <param name="roleOf">A section's role, by its id, which names the section a loop plays the lines of.</param>
+    private static string? LetterNotPlayed(GeneratedSection section, ImmutableArray<GeneratedSection> appearances, TrackRole part, int letter, Func<int, SectionRole> roleOf)
+    {
+        var name = SongDescriptions.PartName(part);
+        if (section.LinesFrom is { } source && part is TrackRole.Bass or TrackRole.Riff)
+            return $"the {name} plays the {SongDescriptions.RoleName(roleOf(source)).ToLowerInvariant()}'s lines there";
+        if (appearances.All(x => x.Absent.Contains(part) || x.Resting.Contains(part) || !x.HasNotes(part)))
+            return $"nothing of the {name} plays in that section now";
+        return letter < section.Patterns.GetValueOrDefault(part) ? null : $"there is no bar pattern {(char)('A' + letter)} of the {name} in that section now";
     }
 
     /// <summary>

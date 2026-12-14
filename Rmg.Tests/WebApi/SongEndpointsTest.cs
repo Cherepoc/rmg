@@ -133,6 +133,40 @@ public sealed class SongEndpointsTest
         }
     }
 
+    /// <summary>
+    ///     A take of a part's bar pattern, by its letter as the view gives it, read from the request's JSON, makes the song
+    ///     otherwise; one past the part's letters there is not applied, and one below A is refused.
+    /// </summary>
+    [Test]
+    public async Task ATakeOfABarPattern_ByItsLetterInTheJson_MakesTheSongOtherwise()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            var appearance = answer.View.Appearances[0];
+            var (part, letters) = appearance.Letters.OrderBy(x => x.Key).First();
+            GenerateSongRequest Request(int letter) => JsonSerializer.Deserialize<GenerateSongRequest>(
+                $$"""{"seed":"g","takes":[{"section":{{appearance.Section}},"part":"{{part}}","take":1,"letter":{{letter}}}]}""", JsonSerializerOptions.Web)!;
+            await Assert.That(Request(0).Takes![0].Letter).IsEqualTo(0);
+
+            var (_, taken) = await Generate(store, Request(letters.Max()), editing: true, asJson: true);
+            var made = JsonSerializer.Deserialize<SongAnswer>(taken, JsonSerializerOptions.Web)!;
+            await Assert.That(made.View.Edits.NotApplied).IsEmpty();
+            await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
+            var (_, past) = await Generate(store, Request(letters.Max() + 1), editing: true, asJson: true);
+            await Assert.That(JsonSerializer.Deserialize<SongAnswer>(past, JsonSerializerOptions.Web)!.View.Edits.NotApplied.Select(x => x.Edit)).IsEquivalentTo(["take"]);
+            var (wrong, _) = await Generate(store, Request(-1), editing: true, asJson: true);
+            await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     /// <summary>A part's rhythm set in a section, by its key, makes the song otherwise; the view gives what a set inherits and each part's feel; a set that is none is refused.</summary>
     [Test]
     public async Task ASet_ByItsSectionsKey_MakesTheSongOtherwise_AndTheViewGivesWhatItInherits()

@@ -109,7 +109,7 @@ internal sealed class SectionGenerator
             .CacheGeneratedValues();
         _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
             id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets, CreateSectionTrackLayer,
-            meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), genre));
+            meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), genre), LetterTakes);
     }
 
     /// <summary>The chance a section's guitars and picked bass chug, their repeats palm-muted, a genre's that the songs never play (<see cref="GenreChoices.Riff" />).</summary>
@@ -233,6 +233,13 @@ internal sealed class SectionGenerator
     /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it, as a take of its section or its part has it.</summary>
     private ulong StreamSeed(int sectionId, SectionStream stream) =>
         SongTakes.IsForm(stream) ? OwnSeed(sectionId, stream) : _takes.Apply(OwnSeed(sectionId, stream), _keyOf(sectionId), SongTakes.PartOf(stream));
+
+    /// <summary>
+    ///     A section's tracks' bar patterns' seeds as takes of their letters have them, each by its track's part, a riff's
+    ///     twin's its riff's, every drum's the drums', so that a take of the drums' letter is every drum's (<see cref="SongTakes.ApplyLetter" />).
+    /// </summary>
+    private Func<int, int, ulong, ulong> LetterTakes(int sectionId) =>
+        (track, letter, seed) => _takes.ApplyLetter(seed, _keyOf(sectionId), _tracks.Definitions[track].Role.Source(), letter);
 
     /// <summary>A section's stream's own seed, by what the section is and the stream, before any take.</summary>
     private ulong OwnSeed(int sectionId, SectionStream stream) => Seeds.Derive(Seeds.Derive(_seed, _keyOf(sectionId).Value), (int)stream);
@@ -434,7 +441,10 @@ internal sealed class SectionGenerator
             _genre,
             deceptive
         ) { Voiced = voiced, SixFour = sixFour, Course = course, Gated = course != SectionCourse.Flat && _courseReaders.Gate,
-            Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0 };
+            Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0,
+            // each part's bar patterns, the drums' the section's scheme's, the riff's its own's
+            Patterns = pitched.Where(x => x.Patterns > 0).Select(x => (Part: _tracks.Definitions[x.Track].Role.Source(), x.Patterns))
+                .Append((Part: TrackRole.Drum, Patterns: scheme.PatternCount)).DistinctBy(x => x.Part).ToImmutableDictionary(x => x.Part, x => x.Patterns) };
         // the song's first section, as a loop takes it
         if (plan.IsFirst)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
@@ -776,8 +786,8 @@ internal sealed class SectionGenerator
         return new FillGrooves(source, lastBar.ToImmutableDictionary(x => x.Track, x => x.Rhythm));
     }
 
-    /// <summary>The pitched tracks, each making its patterns on its own, over the section's state.</summary>
-    private IEnumerable<(int Track, GeneratedBars Bars, SectionLine? Line)> GeneratePitchedTracks(
+    /// <summary>The pitched tracks, each making its patterns on its own, over the section's state, and how many bar patterns each has, none for a track with none of its own.</summary>
+    private IEnumerable<(int Track, GeneratedBars Bars, SectionLine? Line, int Patterns)> GeneratePitchedTracks(
         int sectionId,
         StateMap sectionStateMap,
         StateTimelineMap barStateTimelineMap,
@@ -806,7 +816,7 @@ internal sealed class SectionGenerator
                     [new KeyValuePair<int, EventStateTimelineMap<StateMap>>(trackNumber, EventTimeline.Create<StateMap>(meter.PatternDuration).ToEventStateTimelineMap(StateMap.Default))],
                     StateTimelineMap.Create(meter.PatternDuration)
                 );
-                yield return (trackNumber, new GeneratedBars(empty, []), null);
+                yield return (trackNumber, new GeneratedBars(empty, []), null, 0);
                 continue;
             }
 
@@ -831,7 +841,7 @@ internal sealed class SectionGenerator
             }
             if (_tracks.Definitions[trackNumber].Role == TrackRole.Pad)
             {
-                yield return (trackNumber, GeneratePad(trackNumber, trackStateMap, barStateTimelineMap, harmonicRhythm, meter), null);
+                yield return (trackNumber, GeneratePad(trackNumber, trackStateMap, barStateTimelineMap, harmonicRhythm, meter), null, 0);
                 continue;
             }
 
@@ -863,7 +873,7 @@ internal sealed class SectionGenerator
                     }
                 }
                 : sectionRhythm;
-            var seeds = PatternGenerator.DrawSeeds(context, trackStateMaps.Keys, trackRhythm.Scheme);
+            var seeds = PatternGenerator.DrawSeeds(context, trackStateMaps.Keys, trackRhythm.Scheme, LetterTakes(sectionId));
             var letters = trackRhythm.Scheme.Across(meter.Phrases).Letters;
             StateTrace.RecordSection(TracePoints.BarLetters, trackNumber, sectionId, string.Join(" ", letters), letters);
             GeneratedBars BuildBars(ImmutableArray<long> rhythmKeys) => _generators(meter).Patterns.BuildBars(
@@ -919,13 +929,13 @@ internal sealed class SectionGenerator
                         BuildBars = rhythmKeys => PlayedOn(first.Line.BuildBars(rhythmKeys), own, trackNumber)
                     });
                 }
-                yield return (trackNumber, bars with { Timeline = line.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, line);
+                yield return (trackNumber, bars with { Timeline = line.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, line, trackRhythm.Scheme.PatternCount);
                 continue;
             }
 
             if (!isMelody)
             {
-                yield return (trackNumber, bars, null);
+                yield return (trackNumber, bars, null, trackRhythm.Scheme.PatternCount);
                 continue;
             }
 
@@ -959,7 +969,7 @@ internal sealed class SectionGenerator
                 hooks
             );
             StateTrace.RecordSection(TracePoints.MelodyAnswer, SectionTrace, sectionId, $"{amount:F2}", amount);
-            yield return (trackNumber, bars with { Timeline = melody.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, melody);
+            yield return (trackNumber, bars with { Timeline = melody.Appear(SectionLine.KeyOf(0, 0), false, 0).Trim(meter.PatternDuration) }, melody, trackRhythm.Scheme.PatternCount);
         }
     }
 
@@ -1325,6 +1335,13 @@ internal sealed record GeneratedSection(
 
     /// <summary>Whether its course plays the loop's gate, a course that is not flat in a song whose courses play it (<see cref="SectionCourses.Gate" />).</summary>
     public bool Gated { get; init; }
+
+    /// <summary>
+    ///     How many bar patterns each part has in the section, its scheme's letters, by the part, the drums' the section's
+    ///     scheme's and the riff's its own's (<see cref="PatternGenerator.DrawSeeds" />), which a take of a pattern addresses
+    ///     by its letter (<see cref="Take.Letter" />); none for a part with no patterns of its own, a pad's or a soloist's.
+    /// </summary>
+    public required ImmutableDictionary<TrackRole, int> Patterns { get; init; }
 
     /// <summary>Whether its course turns its drums' time feel, a section departing from the song's time on a course that is not flat, in a song whose courses play the feel (<see cref="SectionCourses.Turn" />).</summary>
     public bool Turns { get; init; }

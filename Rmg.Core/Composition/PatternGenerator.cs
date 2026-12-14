@@ -50,6 +50,7 @@ internal sealed class PatternGenerator
     /// <param name="barDrums">How the drums play the bars of a letter: the bars a track sits out, keeping its state there with no notes, and the strokes it changes to.</param>
     /// <param name="barStateTimelineMap">The state that changes by bar, such as the chord, along the pattern.</param>
     /// <param name="context">The section's random sequence.</param>
+    /// <param name="take">A track's bar pattern's seed as a take of its letter has it (<see cref="DrawSeeds" />).</param>
     public GeneratedBars GenerateBars(
         IGenerationContext context,
         int sectionId,
@@ -58,21 +59,25 @@ internal sealed class PatternGenerator
         ImmutableDictionary<int, Doubling> doubles,
         ImmutableDictionary<int, int> feelLeads,
         StateTimelineMap barStateTimelineMap,
-        SectionRhythm sectionRhythm
+        SectionRhythm sectionRhythm,
+        Func<int, int, ulong, ulong> take
     )
     {
-        var seeds = DrawSeeds(context, trackStateMaps.Keys, sectionRhythm.Scheme);
+        var seeds = DrawSeeds(context, trackStateMaps.Keys, sectionRhythm.Scheme, take);
         return BuildBars(seeds, sectionId, trackStateMaps, barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm, null, []);
     }
 
     /// <summary>
     ///     The seeds of the tracks' bar patterns, a set for every letter of the scheme, one seed per track, each derived
-    ///     by its track and letter from a single draw, so that a track's are the same whichever others play.
+    ///     by its track and letter from a single draw, so that a track's are the same whichever others play; each as a take
+    ///     of its letter has it, drawn again from a seed of the take's own (<see cref="SongTakes.ApplyLetter" />).
     /// </summary>
-    public static ImmutableArray<ImmutableDictionary<int, ulong>> DrawSeeds(IGenerationContext context, IEnumerable<int> trackNumbers, PhraseScheme scheme)
+    /// <param name="take">A track's bar pattern's seed, by the track, the letter and the seed derived, as a take of the letter has it.</param>
+    public static ImmutableArray<ImmutableDictionary<int, ulong>> DrawSeeds(IGenerationContext context, IEnumerable<int> trackNumbers, PhraseScheme scheme,
+        Func<int, int, ulong, ulong> take)
     {
         var (seed, tracks) = (context.GenerateSeed(), trackNumbers.ToArray());
-        return [..Enumerable.Range(0, scheme.PatternCount).Select(letter => tracks.ToImmutableDictionary(x => x, x => Seeds.Derive(Seeds.Derive(seed, x), letter)))];
+        return [..Enumerable.Range(0, scheme.PatternCount).Select(letter => tracks.ToImmutableDictionary(x => x, x => take(x, letter, Seeds.Derive(Seeds.Derive(seed, x), letter))))];
     }
 
     /// <summary>
