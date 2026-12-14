@@ -6,7 +6,9 @@ is removed once it is built, its leftovers kept under *Open work*.
 
 ## Priorities
 
-1. **The rules on the other corpora** (P1, *Older rule failures*): none failing at five offsets (19 October 2026), and
+1. **The track editor** (P1, first, by the owner on 14 December 2026; *Track editor*): its phases in their order, the
+   smallest editor (0, 1a, 1b, 2a, 2b, RF) first.
+2. **The rules on the other corpora** (P1, *Older rule failures*): none failing at five offsets (19 October 2026), and
    at 2300000000 four traced and fixed (28 October), at 3141000000 seven (1 November): a drum solo's first hit clearing
    the fill's kick before it, three tests reading what their rule is not about (a trade's other soloist, a pre-chorus
    played as a drum solo, a gated part's held chords) and three samples widened, at 4200000000 two (2 November), a
@@ -17,7 +19,7 @@ is removed once it is built, its leftovers kept under *Open work*.
    failures*), at 6700000000 eleven (17 November), at 7800000000 six (24 November); the suite at another offset now and
    then. Since 30 November 2026 the whole suite runs on the day's songs (`test.sh`, review #236), a filtered run and the
    commit's measure at 0.
-2. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
+3. **Listening** (P1, alongside): every deployed question answered or let go of before the next round, the rounds
    built by the rules of the full review's skill (a song without that changes the device alone, a difference measured
    before it is asked). The review of 16 October's queue (`rmg-reviews/2026-10-16/plan`, the package `listening`):
    the seventh round's nine decided by genre judgment and retired (19 October), and the rest of the queue reviewed
@@ -26,16 +28,16 @@ is removed once it is built, its leftovers kept under *Open work*.
    without in 19 of 24 Symphonic songs as the twin set its soloists together over it, kept, the twin joining a soloist
    alone since (19 October). The *Listening*
   backlog judged against the conventions on 19 October, its changes built (*Bends and vibrato*).
-3. **The ratings report** (P2, *Listening data*) once the dashboard shows songs rated enough; the default genre by
+4. **The ratings report** (P2, *Listening data*) once the dashboard shows songs rated enough; the default genre by
    the ratings with it.
-4. **The plan of 26 October 2026**, in its order: the choices after the notes, the instruments' and the expression's,
+5. **The plan of 26 October 2026**, in its order: the choices after the notes, the instruments' and the expression's,
    moved before them (*Decisions after the notes*), the instruments first as they change what is heard; a Post-rock
    preset, asked for by the owner, its devices the existing ones and its gaps measured (*A tremolo through the song*, the
    accelerating tremolo into a lift first among them); then the guitars' plan (*Guitars as players play them*), the
    rest of Jazz's cycle (*From the review of 22 October*). The review's record was closed on 27 October.
-5. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
+6. **When the need shows** (P3): the leftovers and the put-off items under *Open work*, each by what listening says,
    with its reason; no new presets but those the owner asks for.
-6. **Parked** (P4): kept for their reasons, not planned.
+7. **Parked** (P4): kept for their reasons, not planned.
 
 ## Listening
 
@@ -563,6 +565,35 @@ plain or wild the songs are.
 ## Open work
 
 Each item with its plan, and what it waits for.
+
+### Track editor (the owner's ask of 14 December 2026)
+
+"Map & edit" on the song page: the song as a map (sections, energy, chords, a cell per part and appearance, a
+playhead), every decision shown as chosen by the song or set by you, set or taken again (another take of its draw), for
+every appearance of a section or one, and the form edited (an appearance dropped, moved, or another added). The plan is
+`plans/track-editor/plan.md`, its page `plans/track-editor/interaction.md` (binding), the facts and the research they
+cite beside them; the owner's answers are in the plan, no question open. Phases, each a shippable slice:
+
+| # | Phase | Needs | Steps |
+|---|---|---|---|
+| 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed | — | 4-5 |
+| 1a | Map | 0 | 7-9 |
+| 1b | Detail, part export | 1a | 4-6 |
+| 2a | The form, and the edit pipeline | 0, 1b | 13-16 |
+| 2b | First takes, sections kept | 2a | 6-8 |
+| RF | A part's rhythm and feel per section | 2b | 6-8 |
+| 2d | Every stream (engine) | 2b | 6-8 |
+| 2f | One appearance | 2d, RF | 11-13 |
+| 2c | Hearing takes | 2b | 3-5 |
+| 2e | Every take, the phones list | 2d | 5-7 |
+| 3a | Section values | RF, 2f | 6-8 |
+| 3b | Chords and sound | 3a | 6-9 |
+| 3c | Every choice | 3a | 12-16 |
+| 4 | Range export | 1b | 1 |
+| P | Public | the owner, RF | 2-3 |
+
+About 92-122 steps; the smallest editor about 40-52. No new devices: swing and the waltz stay the song's, pocket per
+section is left out, single notes are not edited.
 
 ### Jazz metal (the owner's ask of 22 November 2026)
 

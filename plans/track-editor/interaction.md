@@ -1,0 +1,595 @@
+# Track editor: the interaction (annex to plan.md, binding)
+
+What the user sees, presses and hears. It is written for plan v9. It resolves `c3-user`, `c6-user`, `c7-user` and
+`c8-user`, and the interaction findings of `c6-*`, `c7-*` and `c8-*` (`r7-annex.md`, `r8-annex.md`), with the designs
+of `r5-form` §4, `r5-appearance` §5 and `r5-choices` §5 folded in. Where it differs from the plan, the plan follows it.
+Each control is marked with the phase it arrives in (§10). `P/` = `Rmg.WebApi/Client/`.
+
+Decisions this spec takes (the lead or the owner may overturn them):
+- **D1. Song-level values changed in the map are this song's edits.** The Composition and Parts panels stay "for every
+  song" (§6).
+- **D2. Nothing moves.** The transport and `#status` stay in the song panel. **Map** sits in the song panel's name row,
+  after Share. The map opens directly below the panel, at the window's width. Its header has its own Play, ▶ Play from here and
+  Stop, which call the same player, and a message line that mirrors, while the map is open, every `#status` line and every
+  map message, with its buttons. `#status` stays the one live region.
+- **D3. Edits apply by key on any form** (plan §4, §5). Takes and set values land on the same draws whether the order
+  was edited by hand or re-laid by the song. Only an edit whose target is gone (its section, its appearance, or its
+  bar pattern's letter) is Not applied, and it comes back when the target does. Whatever plays differently is shown as
+  reach.
+- **D4. What changed** shows the target and "n other places changed", with Undo. Named causes come later, each as a
+  typed value in the view, and only for couplings the reach calibration shows to be common.
+- **D5. No edits, no edited song.** When Changes holds no rows (`songValues` and `songEdits` empty, `songForm` null),
+  the song is the unedited one: its plain name, Like and Dislike back, a link without `edits=`, and no live ✎ entry.
+  Undo can still bring the edits back (§5).
+- **D6. Names by identity.** Every text that stays (Changes, Not applied, ghosts, messages, the switch) names an
+  appearance as the song made it; only live labels add where it plays now (§2).
+
+## 1. States
+
+### A cell (a part × an appearance) and a decision row
+
+For takes, exactly one state holds at each address. A set is shown beside it. Both are computed from the page's edits
+and the edits record the engine returns.
+
+| State | When | Badge | Row text in the inspector |
+|---|---|---|---|
+| **Chosen by the song** | no edit addresses or covers it | none | "Chosen by the song" (a value adds it: "Energy: song's +0, chosen by the song") |
+| **Your take n** | a take of its own | `⚄n`, filled | "Take n" ‹ › · ⚄ · Remove |
+| **From ‹broader›'s take n** | a broader take covers it (the deepest only) | `⚄n`, unfilled | "From the chorus's take 2" · [Keep the original] |
+| **Kept original** | a take 0 here | `=` | Uncovered: "Original, kept: plays as the song made it" · Remove. Under a broader take: "Original, kept: its own part, over what the chorus shares (its chords, feel and energy)", and from 2e [Keep the chords too] |
+| **Not applied** | its target is gone or unknown | none | only in Changes: "Not applied: ‹reason›" · Remove |
+| **Set by you** (beside any of the above) | a value set here | `●` | "Energy: song's +1 (song chose +0) · set by you" · Remove |
+
+- **Where badges sit.** At the cell's top right: the take's badge, then `●` if the cell has a set of its own. A bar
+  pattern's badge sits at that bar's x position in the cell, and on every bar of its letter in the detail view's bar
+  strip. A section's or part's own edit is badged on its column head or row head, and its cells carry the unfilled
+  badge.
+- **One appearance.** An edit for one appearance (2f) has its badge **boxed**, on that cell only, or on that
+  appearance's column head. Where it takes the place of an every-appearance edit of the same kind, the cell shows only
+  its boxed badge. The accessible name says "your take 4, the 3rd chorus only".
+
+**Notes.** A note is a second line on the row, never a state and never a badge:
+- **"Plays differently since your other edits":** the cell's notes differ from the unedited song's, and nothing
+  addresses or covers it. The page compares bar hashes with the pinned unedited answer.
+- **"Rests the 2nd time: the song leaves it out some times":** the section value says it plays, but this cell is
+  empty.
+- **"Follows the riff" / "Quotes the chorus":** the riff's twin and the hook intro. They have no dice and no values.
+- **A set value and a take on one part:** a take picks the seeds the part draws from, and a set replaces one value
+  after the draw, whichever seed drew it. The take row adds "your set values stay".
+- **A section's energy or key set** replaces the section's offset from the song's value. Its place still adds: "the
+  3rd chorus still rises +1 as the last".
+- **A section's tempo set** is the tempo of every appearance it reaches, whatever each would have drawn: "Tempo: 132,
+  ×1.1 the song's (song chose 120)".
+- **A value outside the genre's pool:** "not one of Rock's".
+- **A set value a rule overrode:** "Set by you · played as ‹what plays›: ‹rule label›". Among them: a key or tempo set
+  on the section heard first ("played as the song's: it plays first"), a key of +7 ("played as −5"), a key set on a
+  section that loops the first ("follows the section it loops").
+- **Deeper layers stray around a set.** Every set row's help ends with one line saying what may still vary under it,
+  for example a feel: "a bar or a lead may still change it here and there".
+
+### The song's values (the song bar and the corner)
+
+| State | Chip shows | Row text |
+|---|---|---|
+| Chosen by the song | the value | "chosen by the song" |
+| Your setting (Composition panel, every song) | the value | "your setting for every song" |
+| Set by you (this song, 2e) | `●` value | "set by you (the song chose 120)" · Remove · Use for new songs too |
+| Sections kept (2b) | the real length, "· sections kept", titled "The song's length follows its sections" | on length, experimental, the facets, genre, mood, tempo and meter: "sections kept: [Let the sections change]" |
+| Your order (2a) | the real length, "· your order" | as sections kept where the song has a length target; else none |
+
+### The section lane
+
+- **A block** is one appearance, labelled by its role; one you added adds "another".
+- **A ghost block** is a dropped appearance (2a): thin and unfilled, right after the appearance it followed in the
+  song's order (first, if it was first). Its name is "the 2nd verse (dropped)". It offers **Put back** (Enter, its ⋯,
+  its inspector), and nothing else: moves skip it, Delete on it does nothing. Its grid column is narrow and empty; ↓
+  from it does nothing.
+- **The intro and the tail** are brackets at the lane's ends, not blocks, and no order action reaches them. The
+  bracket and its row are named by the intro's kind: **The count-in plays**, **The hook intro plays**; an intro of
+  entries, laid over the first phrase, is drawn inside the first block, and its row is **The parts come in one by
+  one**. A section whose role is Intro is an ordinary block, dropped and moved like any other. The generated intro
+  is made from the first section or the quoted chorus and follows it by itself; the tail (the last chorus played
+  twice, fades) sits inside the ending's bracket. A click on a bracket selects the nearest block, whose Selected tab
+  has **The intro plays** or **The last chorus plays twice** (§2); a double-click plays from the bracket's start.
+
+## 2. Words: one name per control
+
+The plan and the page use only these names. The plan's *form kept* and *form edit* are, on the page, **sections kept**
+and **your order**.
+
+| The page says | Does | Key | From |
+|---|---|---|---|
+| **Map** / **Map & edit**, **Close map** | opens / closes the region ("Map", titled "See the song's sections and parts", in 1a-1b) | | 1a |
+| **Play from here** | plays from the start of the selected appearance (§3) | double-click; Shift+Space; ▶ in the map header; ▶ on the Selected tab (1b) | 1a |
+| **Loop** | loops the selected section | L | 1b |
+| **Bass, whole song (.mid)** | the part export (§4) | | 1b |
+| **Move earlier** / **Move later** | moves the block one place among the blocks that play, ghosts skipped. Each press is one change; Changes keeps one line per moved appearance, naming where it is now | Shift+← / Shift+→ (lane) | 2a |
+| **Add another ‹role›** ("Add another chorus") | a new appearance of the section, put right after the block, with its own small variations. It is named "another 1st chorus" (a second, "another 1st chorus (2)") | N (lane) | 2a |
+| **Drop** | takes the appearance out of the song. Disabled on the only block left playing: "A song needs one section" | Delete or Backspace (lane only) | 2a |
+| **Put back** | returns a dropped appearance (removes that drop) | Enter (on a ghost) | 2a |
+| **The intro plays** (named by its kind, §1) | on/off row on the first block, shown where the song has a generated intro or you turned it off. 2a offers only off | | 2a |
+| **The last chorus plays twice** (the ending's role) | on/off row on the last block, shown where the song plays it twice or you turned it off. 2a offers only off | | 2a |
+| **Restore the song's order** | removes every change to the order, the intro's and the last chorus's included. From 2b, sections kept stay while a section edit needs them | | 2a |
+| **Let the sections change / Keep the sections** | removes / adds again sections kept (F5). Where you have an order of your own it reads "Let the sections change (your order goes)", and its message names the order's changes it removed, with Undo | | 2b |
+| **Undo / Redo** | the last change, the song's whole snapshot (§6). Every note-changing change to this song counts: map, chips, panels, Remove | Ctrl+Z; Shift+Ctrl+Z or Ctrl+Y (on a Mac only ⇧⌘Z) | 2a |
+| **Remove** | takes away edits, wherever offered: on a row its one edit; on a cell or row head, all of its own edits at the switch's reach; on a column head, the section's own edits only, the parts' own staying. One change, named: "Removed 2 edits of every chorus; the parts' own edits stay". On Changes rows it is ✕, named "Remove ‹row›" | Delete or Backspace (grid, inspector) | 2a |
+| **Hear it** | plays the target's next appearance; after a Drop, from the bar before the join | | 2a |
+| **Back to your edited song** | returns to the edited song just left (§5) | | 2a |
+| **Save a copy in So far** | duplicates the current entry at once | | 2a |
+| **Another take** (die ⚄, with ▾ menu) | rolls the selection. The number is the highest taken + 1, counted over the section's takes of that scope for every appearance and for each one, so a number names one draw (its seed leaves the appearance out). A press during a remake queues one more; further presses are absorbed | R (grid) | 2b |
+| **Previous take / Next take** (‹ ›) | steps through the heard list: [From ‹broader› take n], Original, Take 1… Each step is one change | [ ] (grid) | 2b |
+| **Original** | take 0. Where nothing broader covers the address it removes the take; under a covering take it is Keep the original | | 2b |
+| **Keep the original** | writes take 0 under a covering take | K (grid) | 2b |
+| **Hear unedited** | toggle: the song without this song's edits. Announces "Unedited" / "Edited". Any edit returns to the edited song first | U | 2c |
+| **Keep the chords too** | writes the section's Chord changes take 0 beside a kept part | Shift+K (grid) | 2e |
+| **Use for new songs too** | copies this song's value into the settings for every song | | 2e |
+| **Let the song choose** | clears a setting for every song (panels, and Changes' folded group) | | 2e |
+| **Every chorus \| This chorus (the 2nd)** (the switch) | which appearances the next edit reaches (§4) | A (grid) | 2f |
+| **Use in every chorus** | moves an edit made for one appearance to the section, replacing the section's own | | 2f |
+| **Leave out of this song** | a part plays in no section | | 3a |
+
+- **Keys.** Ctrl is ⌘ on a Mac. Backspace does whatever Delete does, everywhere. Letters (with or without Ctrl) are
+  read by `event.code`, so they work on any layout, Cyrillic and Greek included. [ and ] are read by `event.key`, AltGr
+  accepted, so they work on German and French layouts; where that key gives a letter, by `event.code`.
+- **Gestures.** A block is moved by dragging it to a place between blocks; released off the lane, the drag is
+  cancelled. Nothing is dropped or added by dragging.
+- **Die menu names:** "Everything in every verse" (or "in the 2nd verse" at This), then each part (2b); Chord changes
+  and Who plays (2e). The Drums part is the drums' scope, fills included; the Chords part is the comping part; the solo
+  part is the **Soloist**. Never All, Harmony, Arrangement or cell.
+- **Names of appearances.** By identity, as the song made them: "the 2nd chorus". One you added is "another 1st
+  chorus"; a dropped one adds "(dropped)". Live labels (a block's accessible name and title, the breadcrumbs) add the
+  place where it differs: "the 2nd chorus (now 3rd)". A selection is "Pad in every verse" or "Pad in the 2nd verse".
+- **Words used everywhere:** take, set by you, chosen by the song, every chorus, sections kept, your order, another
+  (an appearance you added), plays twice (the song's own ending), places (not cells) in messages. **Gone:** revert, ↩,
+  "Undo this edit", "with it", register, given, form (on the page), Shape kept, "Keep a copy", "Hear the unedited
+  song", "set aside", scope (for the switch), device, passes, draws and appearances (in public text), build, Play
+  again, repeat and again (for an appearance you added), rerolled; Speed, Tempo, slower and faster on any part's row
+  (they are the song's tempo).
+
+## 3. Visual encoding: one meaning per channel
+
+| Channel | Meaning, and only that |
+|---|---|
+| **Outline** (2 px, accent) | the reach: every appearance the next edit reaches. While focus or the pointer is on the lane, the next edit is an order action, so the outline is the selected block alone. The section's appearances are outlined while a take or set control (grid, inspector, die menu) is focused or hovered: every appearance at Every, or on a section-wide row; a die menu item's own reach |
+| **Selected mark** (filled, a bar under it) | the selected appearance: the block, or the cell and its column head. Play from here, This and the order actions act on it |
+| **Focus ring** (`:focus-visible`, offset dashes) | keyboard focus, on one cell or block |
+| **Glyph** in the cell | its notes; empty means it rests |
+| **Dimmed glyph** | muted, for listening only. Tooltip: "for listening only; not in the link or downloads" |
+| **Hatch** | being remade |
+| **Top-edge bar** | changed by the last change; it clears at the next (a hover or the message line says which) |
+| **Badge** `⚄n` filled / `⚄n` unfilled / `=` / `●`; **boxed** | your take / from a broader take / kept original / set by you; for this appearance only |
+| **Thin unfilled block** | a dropped appearance (ghost) |
+| **Hue** of a section block | its role |
+
+No meaning rests on colour alone: the badges differ in shape, and each cell's and block's accessible name carries its
+state and its note.
+
+## 4. The inspector
+
+**Two tabs: "Selected" and "Changes (n)".** n counts the rows In this song, each line of the Order row, and Not
+applied; a sections-kept row the page added (F5) is shown but not counted. Both tabs are always reachable. The map
+opens with the corner selected.
+
+**"How this works"** sits at the top of the Selected tab, whatever is selected, until dismissed (remembered; a phase
+that adds a line brings it back once). It names only what the phase has:
+- 2a: "Drag a section to move it, or use its ⋯" (under `pointer: coarse`: "Use a section's ⋯ to move it"). "On the
+  lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs" (from
+  2e: "…other songs, except Use for new songs too and Edit genres").
+- 2b adds: "⚄ plays another take of what you select."
+- RF adds: "How it plays sets a part's rhythm and feel in a section."
+- 3a adds: "Each value is chosen by the song or set by you."
+
+### "Selected", top to bottom
+
+At a **cell** (a part in a section):
+1. **Breadcrumbs and name** (1b), with ▶ Play from here. `Song › Chorus › Drums`, then "Drums in every chorus (3
+   times; from the 2nd)", or "Drums in the 2nd chorus" when the switch says This.
+2. **The switch** (2f), below.
+3. **The take line** (2b). The state text, ‹ Take 3 ›, ⚄ Another take ▾ (defaulting to the selection's own part),
+   and "Remove · Delete". Covered and kept actions and the notes (§1) follow. If the cell carries bar takes, it warns:
+   "Another take replaces your take of bar 5's pattern". At Every, if the selected appearance has its own take of this
+   scope, it adds "the 3rd chorus keeps its own take 4", and Hear it goes to the next appearance that follows the
+   every-chorus take.
+4. **The bar pattern** (1b read-only, takes 2c): its letters, "A A B A". Select a bar in the detail view to roll it.
+5. **Values** (3a-3b), folded, remembering its state. The rows of §1.
+6. **How it plays** (RF, then 3c), folded, below.
+7. **Export** (1b): "Bass, whole song (.mid)".
+
+At a **section** (a lane block or a column head):
+1. **Breadcrumbs and name** (1b), with ▶ Play from here.
+2. **The order actions** (2a, from a lane block only, for the selected block): "The 2nd chorus: [Move earlier ·
+   Shift+←] [Move later · Shift+→] [Add another chorus · N] [Drop · Delete]". Moves are disabled at the ends. The
+   first block adds The intro plays, the last The last chorus plays twice.
+3. **The switch** (2f), **the take line** (2b), **Values** (3a), as at a cell. The take line's Remove reads "Remove ·
+   Delete in the grid" when reached from the lane.
+4. **Effects and tricks (n on)** (3c), folded: the section's own on/off choices, as rows of How it plays.
+
+At a **ghost block** (2a): "The 2nd verse (dropped)" · [Put back]. With 2f, "and its 2 own edits".
+
+At a **row head** (a part across the song): the take line (2e), Leave out of this song (3a), Export (1b). The row
+head shows the part's instrument under its role ("Chords · clean guitar"), from 1a.
+
+At the **corner** (the song): the song's values as rows: genre, key, tempo, meter, mood, experimental, length, then
+the facets, folded. Read-only before 2e. The song bar's chips are a compact read-out of these rows: clicking one
+selects the corner and focuses its row. The genre row offers the page's genres for this song, and "Edit genres…"
+opens the genre editor, for every song. The tempo row's help: "With a length set, a tempo change may re-lay the
+sections."
+
+### The switch (2f)
+
+- **Place.** Under the breadcrumbs, for a section or a cell whose section plays more than once: **Every chorus |
+  This chorus (the 2nd)**. "This" is always the selected appearance, named in the switch.
+- **What it governs.** Every row below it: the take line and its actions, Keep the chords too, Values, How it plays,
+  and Remove.
+- **Default.** Every chorus, at each new selection; it stays while the selection does. Every one-appearance edit's
+  message ends "…, the 2nd chorus only".
+- **Not offered** for a section played once. The intro, the riff's twin and the hook intro have no dice.
+- **Section-wide rows** (meter, phrases, phrase bars, the short bar, the kit; plan §6) look like any row at Every. At
+  This they stay editable, labelled "every chorus only", the outline shows every chorus while one is focused, and the
+  message says "Meter set for every chorus (it cannot differ between choruses)".
+- **Rows at This:** "Take 4, the 2nd chorus only (every chorus: take 2)", with Remove and Use in every chorus. A value
+  reads "Energy: song's +2, the 2nd chorus only (every chorus: song's +1)".
+- **Rows at Every:** "Take 2 · the 2nd chorus plays its own take 4". A value drawn per appearance shows "varies: 3 of
+  4 choruses play the bass".
+
+### How it plays (RF, then 3c)
+
+A part's own character in a section, as one list of rows. The rows, their words and their kinds come from the
+engine's registry of settable choices; the page names no choice.
+
+- **Groups at a cell:** Rhythm (Figure, Arpeggio, then the rhythm sliders and busyness) and Feel (the part's feel); from 3c,
+  Style and Sound, articulation and tremolo.
+- **One row per musical idea.** Where one entry refines another, the registry says so, and the refining row shows only
+  under the value it refines, named for it. **Arpeggio** is a row of its own: the section's arpeggio for the chords and
+  the rhythm part (`C/SectionGenerator.cs:1020-1035`), heard under "Its own rhythm" and under a figure that breaks its
+  chords. Under a figure that strikes whole chords it reads "not heard with this figure", and a set one stays in
+  Changes the same way. The rhythm part, which has no Figure, shows Arpeggio alone.
+- **The Drums cell** has tabs: **All drums**, then one per role with the registry's labels (today's genre editor's:
+  "Ground (kick)", "Backbeat (snare)", "Time (hi-hat)", "Colour (toms)"), each with Rhythm and Feel, and from 3c the
+  drums taking the role and the level. The section's drum rows (ghost notes, hat rolls; 3c) follow the tabs.
+- **All drums** is the page's, not the registry's: one slider per rhythm setting ("Drums: simpler ↔ busier"). Moving
+  it writes, as one change, one exact set per drum role: the role's inherited value, served by the edit record, plus
+  the registry's step, held at the registry's ends (that role's row says "at its end"). A role with no inherited value
+  here gets no set, and the slider says so ("toms: not played here"). The slider shows the step while every role's set
+  equals its inherited value plus it, else "set per drum". Changes shows the sets as one row, "Drums in every chorus: a
+  step busier", while they agree, else a row per drum. Its Remove takes out all of them; a role set alone afterwards
+  replaces only that role's set.
+- **Which rows.** The choices settable for this part at this reach. A choice the song left off here still has its
+  row, reading "off, chosen by the song" (a figure: "its own rhythm, chosen by the song"). A part the song leaves out
+  has no rows.
+- **Words.** Each row has a short public label ("Rhythm", "Swing feel"), and help: the description's first sentence,
+  with the full text behind "more", then the line on what may still vary (§1).
+- **One control per kind:**
+  - **Select:** one of the options, the drawn one marked, any outside the genre's pool marked "not one of Rock's".
+  - **On / off / as drawn.**
+  - **Slider with worded ends:** centred on "as the song plays", its ends in words ("longer notes ↔ shorter notes",
+    "on the beat ↔ off it"), stepped or continuous as the registry says. A set reads in the same words: "Rhythm: a
+    step toward shorter notes · set by you".
+- **Takes.** A take of the part redraws its unset choices; set ones stay (§1). Keep the original keeps the part's
+  streams, and its sets stay too.
+
+### "Changes (n)", top to bottom
+
+1. **A pinned offer** while one stands (F5). It goes at the next change.
+2. **In this song**, in place order: the song, the order, then sections in the order's sequence (a section's
+   every-row first, then its appearances' rows), then parts across the song. A row reads "Drums in every chorus: take
+   3"; clicking it selects its target (an appearance's row sets the switch to This); its ✕ removes it. Song-level rows
+   add Use for new songs too.
+3. **The Order row** (2a), in its place under the song:
+   - **Sections kept** (2b; no order changes): "Sections kept: the song's length follows its sections" · [Let the
+     sections change].
+   - **Your order:** "Order: yours. Verse, Chorus, Chorus (another), Bridge, Chorus, Chorus", then one line per
+     change, each with its ✕: "dropped the 2nd verse ✕ · added another 1st chorus ✕ · moved the bridge: now before the
+     2nd chorus ✕ · no intro ✕ · the last chorus plays once ✕". A moved appearance has one line, replaced at each later
+     move of it (and taken out when a move brings it back to where the rest of the order puts it). The row offers
+     [Restore the song's order], and from 2b [Let the sections change] where the song has a length target.
+   - A change's ✕ takes that one out; the order is rebuilt from the rest (§6). Taking out an added appearance also
+     takes out the changes that name it, and the message names them.
+4. **Not applied** (2a), grouped by reason, each row with its reason and ✕:
+   - "its appearance was dropped" (back on Put back or Restore);
+   - "that added chorus was removed" (2f: its own edits; copy numbers are never reused within a song's edits);
+   - "the song has no bridge now", "bar pattern B is gone" (back when the target is);
+   - **From the link, not used**: what an older link held that this version cannot use (F7).
+
+   They stay in the page's edits and are sent again until removed.
+5. **Your settings for every song (n)** (2e), folded. Each has Let the song choose, and a note: "Change them in
+   Composition below."
+6. **Save a copy in So far.**
+
+When the last row goes, the song is unedited again (D5), and the tab says "No changes: this is the song as RMG made it".
+
+**Part export.** "Bass, whole song (.mid)" writes the conductor track (tempo, meter, markers), the part's own channels
+(its double, riser and twin included), and the mix as the download has it. "Bass in this chorus (.mid)" comes in 4.
+
+## 5. Leaving the song (2a)
+
+- **Nothing blocks.** Previous and Next song, the media session's keys, a "So far" click, Generate Next and Play seed
+  all work as today.
+- **The map's header** has Play and Stop, not Previous and Next.
+- **After leaving an edited song,** the message line and `#status` say: "Left your edited song; it is in So far ✎.
+  [Back to your edited song]". It replays it with its undo stack.
+- **The ✎ entry.** The first edit of a song puts its ✎ entry directly above the original, which stays, and makes it
+  `aria-current`, so Previous from the next song lands on it. From then on it follows So far's rules like any entry;
+  its remakes keep its place. ✎ entries are pinned: kept past So far's 50, not moved. Each has its own ✕ (on hover and
+  focus; in its ⋯ on touch), and Clear takes them all. A copy (Save a copy) shows the time it was saved. When the song
+  is unedited again (D5) its live ✎ entry is taken out; copies stay.
+- **An edited link opened** adds its ✎ entry, and `#status` says "An edited song: 4 changes. [Map & edit]" (F7 when
+  made with an earlier RMG).
+- **The undo stack:** in memory, keyed by the entry, for the tab's life. When D5 takes the ✎ entry out, the stack moves
+  to the original entry, and an Undo that brings edits back puts the ✎ entry back in its place. A reload, or the
+  browser's Back leaving the site, loses the stack; the entry then opens with its edits and an empty Undo.
+- **While the map is open,** the song does not advance at its end.
+- **Close map** keeps the edits, and the button reads "Map & edit ✎".
+- **The name** shows `seed ✎`, with the full name in its title.
+- **Like and Dislike** are disabled, with a visible line under them, also their `aria-describedby`: "Ratings are for
+  songs as RMG made them."
+- **Below 760 px before 2e** (P may come first), the map is hidden; an edited song plays as edited, and `#status` says
+  "An edited song: open it on a wider screen to see its changes."
+
+## 6. What the page keeps and sends
+
+- **Four things per song:**
+  - `madeWith`: the settings and genre the song was made with: the page's settings then, plus any Composition or Parts
+    change made while on it.
+  - `songValues`: the song-level values set in the map (2e).
+  - `songEdits`: the section, part, bar and fill edits.
+  - `songForm` (2a): null, or `{base, playsLean?, intro?, lastRepeat?, changes}`. `base` comes from the view, ids,
+    roles and passes included; `playsLean` only where the song has a length target; `intro` and `lastRepeat` only when
+    turned off. `changes` lists the order's changes in the order made, each on appearance identities: drop `{id}`,
+    move `{id, before: id | end}` (at most one per `id`: a later move takes out the earlier and is added at the end),
+    another `{source id, copy, before: id | end}`. Sections kept is `changes` empty, no `intro`, no `lastRepeat`.
+- **When `songForm` is there.** In 2a, only while it has changes, `intro` or `lastRepeat`; Restore makes it null. From
+  2b, sections kept is added at the first section edit of a song with a length target, and taken out, in the same
+  change, with the last section edit that needs it; Restore leaves it while one does.
+- **The request** is `songRequest(seed, madeWith overlaid with songValues, {skip, edits, form})`; it throws when one is
+  missing.
+  - `edits` is `songEdits`, canonical; an uncovered take 0 is left out.
+  - `form` is `GivenForm(base, order)` with `PlaysLean`, `Intro` and `LastRepeat`, where `order` is null for sections
+    kept, else the base order with `changes` applied in turn.
+  - Song-level values ride in today's `SongOverrides` fields, in today's units (the 0-61 steps), so a chip writes only
+    when the user moves it.
+- **Hear unedited** sends `madeWith` alone.
+- **The link** keeps `settings=` and `genre=` as `madeWith`, so it opens the same unedited song. `edits=` (the page's
+  encoding) holds `songValues`, `songEdits` and `songForm`; `v=` holds both fingerprints, the songs' and the edited
+  songs'. The So far entry is `seed:settings:genre:edits` the same way, and stores both fingerprints. The link's length
+  at 30 edits is a calibration of 2a, with a ceiling.
+- **Undo snapshots** hold `{madeWith, songValues, songEdits, songForm}` and the panels' settings for every song, so
+  undoing a Composition change puts the panel back too. The mix is not part of them. A song's stack starts at its
+  first edit in the map.
+- **A Composition or Parts change on an edited song** changes `madeWith` and the settings for every song, and remakes
+  the song. Where this song has its own value for the same thing, the panel's change removes it. It is one undoable
+  change, not a row In this song.
+
+## 7. Layouts by width
+
+The map is the same at every width above 760 px; only the inspector's place changes.
+
+| Width | Layout |
+|---|---|
+| **≥ 1280** | The map below the song panel. Header 44 · song bar 32 · overview 16 · lane · grid · detail 180, the inspector docked right at 300 px. On open, the page scrolls the map's top to the viewport's top, so the whole map fits a 768 px laptop; `#status` reaches the user through the message line (D2). |
+| **1040-1279** | The same, the inspector at 260 px. No drawer covers the selection. |
+| **760-1039** | From 2c: the detail folded at first, the inspector a bottom sheet. Collapsed, one 40 px bar: breadcrumb, state, ‹ ⚄ ›, Changes (n). Expanded (I, or ▴), half the height, and the lanes scroll to keep the selection above it. Before 2c, the inspector sits below the detail view; a selection made by keyboard scrolls its first row into view when it is off screen, a tap never scrolls. |
+| **< 760** | From 2e, the parts list. Header: Play, Undo, Redo, Hear unedited, Changes (n), Close. Then the section lane, with its ⋯ (the order actions, as on touch), the selected section's chords, and its parts as rows: name, state, ‹ ⚄ ›, mute, solo. Changes (n) opens a sheet with the full Changes tab, whose rows offer only ✕ and Hear it. Values and How it plays are not offered here, so the switch, in the parts list's header, governs takes only. Before 2e, Map is hidden below 760 (§5). |
+
+**Touch** (any width, `pointer: coarse`): blocks are not dragged. A tap selects. Each block has a ⋯ that opens Play
+from here, Move earlier, Move later, Add another and Drop; a ghost's ⋯ opens Put back. With a mouse the ⋯ shows on
+hover and focus.
+
+## 8. Keyboard and focus
+
+**Tab order:** the song panel → the map's header (Play, ▶ Play from here, Stop, Undo, Redo, Hear unedited, Loop, − Fit
++, Close map, the message line's buttons) → the song bar's chips → the overview (one stop; arrows move the window) →
+**the section lane** (one stop) → the grid (one stop) → the detail view's bar strip (one stop) → the inspector's tabs →
+its rows → the page below.
+
+**In the lane** (2a). The lane is for the order: it binds no take keys.
+
+| Key | Does |
+|---|---|
+| ← → , Home/End | move focus between blocks, ghosts included. The focused block is selected |
+| Shift+← / Shift+→ | Move earlier / later |
+| N | Add another |
+| Delete, Backspace | Drop (on a ghost, or the only block left playing, nothing) |
+| Enter | on a ghost, Put back; on a block, the inspector's first row |
+| ↓ | into the grid, at the block's column head (from a ghost, nothing) |
+| R, [ ], K, A | nothing; the message says "Takes are on the grid: press ↓" |
+| U, L, Space, Shift+Space, I, Esc | as in the grid |
+
+The map binds no Alt+arrow: Alt+← and Alt+→ stay the browser's Back and Forward.
+
+**In the grid:**
+
+| Key | Does |
+|---|---|
+| Arrows, Home/End, Ctrl+Home | move focus; the focused cell or head is selected. ↑ from a column head goes to the lane |
+| Enter | into the bar strip |
+| Esc | bar strip → its cell; a cell or a head → the corner; the corner → Close map, without closing |
+| R, [ ], K, Shift+K | Another take, Previous/Next take, Keep the original, Keep the chords too |
+| Delete, Backspace | Remove (§2), as one change; where it has none, the message says "No edit of its own here" |
+| A | the switch |
+| U, L, Space, Shift+Space | Hear unedited, Loop, Play/Pause, Play from here |
+| I | the inspector's first row (and the sheet at 760-1039). Esc there returns to the cell |
+
+In the inspector, Delete and Backspace on a row or its control are its Remove. Undo and Redo work anywhere on the page
+while the song has an undo stack, sliders and selects included, except in a text field or while a modal (the genre
+editor) is open. Each key is offered only from the phase of its control (§2).
+
+**Focus across a remake.** Focus stays on the same address: the same part, section and appearance identity. If that is
+gone, it goes to the same row at the nearest bar, failing that the corner. After a Drop it goes to the next block; after
+a move or Add another, to the moved block or the new one. Nothing extra is announced. The message line's buttons are
+mirrored on the target's row, so they are never only in the header.
+
+## 9. Flows
+
+Every remake follows the same steps:
+1. The target's cells are hatched, and the old song plays on.
+2. The new song resumes at the same appearance identity, bar and beat; failing that (the appearance playing was
+   dropped), from the bar before the join; failing that, at the same fraction. Playback never jumps to the target
+   unasked.
+3. Changed cells get the top-edge bar.
+4. The message is one of these, and a note the change brings (sections kept added, "the 2nd chorus only") is appended
+   to it, never put in its place:
+   - "‹Target›: take 3. 2 other places changed: bass in the bridge, pad in the outro. [Undo] [Hear it]". Up to 3 are
+     named, else "n other places changed".
+   - "… plays the same notes. [Another take]".
+   - "Your take 3 of the melody in every chorus now plays differently. Undo brings it back." After a remake from
+     anything but a take. The heard list keeps its numbers and marks the earlier ones "heard before".
+   - "1 edit not applied: see Changes."
+   - "Your take 3 of bar 5's pattern was removed: another take of the bass replaces it. Undo brings it back." A take
+     that covers a bar-pattern take removes it, in the same change. A letter-keyed take never re-targets other bars.
+   - "Chorus energy: song's +1. The 3rd chorus keeps its own energy." When an every-chorus edit meets an appearance
+     with its own edit of the same kind (2f).
+   - "Dropped the 2nd chorus. The chorus's take 2 still plays in the other choruses. [Undo]" When the dropped
+     appearance's section has edits.
+5. **A remake at another version.** Each answer carries both fingerprints. When they differ from the pinned unedited
+   answer's (a deploy mid-session), the page fetches the unedited song again, marks no top-edge bars and counts no
+   other places, and says, in place of step 4: "RMG was updated while you edited: the whole song may sound different.
+   Your changes are kept." (edited songs' fingerprint only: "…: your takes may sound different."). Undo steps back
+   through your changes, on the new version.
+
+**F1. Roll and go back** (2b).
+1. Click Drums × Verse 1. It is selected, and every verse's drum cell is outlined.
+2. Press R. "Drums in every verse: take 1", and the badge `⚄1`.
+3. R, R. Takes 2 and 3 play.
+4. Press [ twice. Take 1 plays again, from the cache.
+5. Press R. Take 4, the highest + 1.
+6. Undo steps back through takes 1, 2, 3, 2, 1 and Original, one change each. Remove (or Delete) returns the verse
+   drums to Original in one change.
+
+**F2. Roll the chorus, keep the melody** (2b; Keep the chords too 2e).
+1. Click the Chorus column head. ⚄ ▾ is at Everything in every chorus. Press R.
+2. "Chorus: take 1". The head gets `⚄1`, every chorus cell an unfilled `⚄1`.
+3. Click Melody × Chorus: "From the chorus's take 1", with [Keep the original].
+4. Press K. The badge becomes `=`; the row reads "Original, kept: its own part, over what the chorus shares (its
+   chords, feel and energy)". Its notes follow the new chords.
+5. From 2e, Shift+K keeps the song's chords where it can, but the take's new style may still change them, and the row
+   says so ("chords kept; the new style may still change them"). From 3b it sets the chords heard.
+6. The keep stays even when nothing covers it; keeping first and rolling second gives the same result.
+7. **Variant:** roll the Drums row head (2e), then K on Drums × Chorus.
+
+**F3. Keep the chorus's drums while rolling the verse** (2b).
+1. R on Drums × Verse: "Drums in every verse: take 1. 1 other place changed: drums in every chorus. [Undo] [Another
+   take]".
+2. The chorus drums' row: "Chosen by the song · plays differently since your other edits". Keep the original is not
+   offered there, since nothing covers it.
+3. The user rolls again or undoes. How often a verse's drum take reaches the chorus is measured in 2b's first step
+   and said in the drums row's help.
+
+**F4. Set a section's energy** (3a).
+1. Bridge head → Values → Energy: "Energy: song's +0, chosen by the song".
+2. Press +: "Energy: song's +1 (song chose +0) · set by you"; the energy lane shows the step. A take of the bridge,
+   or a change of order, leaves it at the song's +1.
+3. "Bridge energy: song's +1. 3 other places changed… [Undo] [Hear it]". Remove brings back chosen by the song.
+4. Key reads the same way: "Key: song's +2 (song chose +0)". Tempo reads as §1's note. Where a rule overrides the set,
+   the row says so (§1).
+
+**F5. A tempo change with section edits: the sections are kept** (2b).
+1. The song has a length target. The first take appends to its message: "· The song's length now follows its
+   sections. [Let the sections change]". Changes shows the Sections kept row, uncounted.
+2. Set the tempo to 140. The sections hold; the length chip shows "3:24 · sections kept".
+3. Setting the length says: "The sections are kept, so the length follows them. [Let the sections change]".
+4. Let the sections change: one change removes sections kept, with your order if any (its message names the changes
+   removed), and the song re-lays at 140. Every take and set value applies by its key on the new layout. An edit whose
+   section is gone goes under Not applied ("the song has no bridge now"). The message names the places that play
+   differently, and offers [Keep the sections], which adds them back as they were, your order included.
+5. Removing the last section edit removes sections kept with it, and the message says the length may change. Undo
+   steps back one change at any point.
+6. Under genre, facet and experimental changes the sections hold, but the intro, the ending and how often each
+   section plays may move; the message names them.
+7. After Let the sections change, sections kept comes back by itself only when every section edit is removed and a new
+   one made.
+
+**F6. Share** (2a).
+1. Share works as today, one press, for every song. An edited song's link carries `&edits=` and `&v=`.
+2. For an edited song, `#status` and the message line add: "After RMG updates, this link may play a
+   different-sounding song; your changes are kept. The .mid keeps it as you hear it." From 2b: "…; your changes are
+   kept, and your takes change most."
+
+**F7. Open an edited link after an update** (2a).
+1. The page compares `v=` with `/api/version`, remakes, and shows one line in `#status`:
+   - the songs' fingerprint differs: "An edited song, made with an earlier RMG: the song itself may sound different.
+     6 changes, 1 not applied. [Map & edit]";
+   - only the edited songs' differs: "An edited song, made with an earlier RMG: its takes may sound different. 6
+     changes. [Map & edit]".
+
+   Below 760 px before 2e the button is left out. A ✎ entry opened from So far after an update gets the same line.
+2. If the link has an order of its own, the line adds "Its order plays as given." If the server cannot use it, it says
+   "Its order could not be used: the song's own order plays", and the order's changes go under From the link, not
+   used.
+3. If the link's genre is not kept here, the same line says so.
+4. Map & edit opens with Changes selected.
+
+**F8. Change the order** (2a; own edits 2f).
+1. Select the 2nd verse on the lane: it is selected and outlined alone. Press Delete (or Drop in Selected, or its ⋯).
+   "Dropped the 2nd verse. 3 other places changed… [Undo] [Hear it]". A ghost stays at its place; Changes shows
+   "Order: yours … dropped the 2nd verse ✕".
+2. Select the bridge and press Shift+← (or drag it between blocks): "Moved the bridge: now before the 2nd chorus."
+   Changes has one line for it, whatever the number of presses; each press is one undo step.
+3. Select the 1st chorus and press N: "Added another chorus after the 1st, with its own small variations." The new
+   block is "another 1st chorus". It starts with no edits of its own: it plays the section's.
+4. Put back on the ghost (or the drop's ✕): the 2nd verse returns; the move and the added chorus stay.
+5. On the first block, switch The intro plays off: "No intro." Its ✕ in Changes turns it back on.
+6. Restore the song's order with no other edits: Changes is empty, and the song is unedited again (D5). From 2b, with
+   section edits that need sections kept, Restore leaves them kept.
+7. From 2f, an appearance's own edits follow its identity. Dropping it says "Dropped the 3rd chorus and its 2 own
+   edits", which go under Not applied until it is put back.
+
+## 10. What each phase shows
+
+Phases are as in plan v9, in its order: 0, 1a, 1b, 2a, 2b, **RF** (Rhythm and feel: a part's rhythm and feel per
+section, for every appearance only), 2d, 2f, 2c, 2e, 3a, 3b, 3c, 4 and P.
+
+| Phase | Shows | Owner tries (test site; answers in `ROADMAP.md` before the next phase) |
+|---|---|---|
+| **0** | nothing new (songs change once) | — |
+| **1a** | "Map": the song bar read-only, overview, the lane read-only with its brackets, energy, chords, cells, row heads with instruments, playhead, the selected mark, Play from here (double-click, Shift+Space, the header's ▶), the grid's keys. No inspector. Map hidden below 760 | Find the second chorus and play from it. Say which parts play in the bridge. Read the verse's chords. |
+| **1b** | The detail view, Loop, the cache, "Selected" read-only with ▶, Export | Loop the chorus and look at its drum pattern. Download the bass and open it in a DAW. |
+| **2a** | "Map & edit". The lane's order actions (drag, ⋯, the buttons in Selected, their keys), ghosts and Put back, The intro plays and The last chorus plays twice (off), the Order row with a ✕ per change, Restore the song's order, Undo, Redo, Remove, the message line, top-edge bars, Hear it, Changes, Not applied, D5, Back to your edited song, the ✎ entry with its ✕, the link with its order, "How this works" | Drop the second verse; move the bridge before the 2nd chorus; add another chorus; take out the move alone; put the verse back; switch the intro off; share it and open the link; leave with Next and come back with Previous. |
+| **2b** | Another take on a cell or a section head (Everything, each part), the stepper, Original, badges, covered cells (From ‹broader›) with Keep the original; sections kept, its offer and Let the sections change / Keep the sections | Reroll the verse's drums and say what else changed; go back to the take before. Roll the chorus, keep its drums as they were. |
+| **RF** Rhythm and feel | How it plays at a cell: Rhythm (Figure, Arpeggio pattern under it, the sliders, busyness) and Feel (the part's feel), for every appearance; All drums and the role tabs; the `●` badge and Set by you rows | Make the chorus's bass play steady eighths and its drums busier; make the verse's guitar arpeggiate. |
+| **2d** | nothing new (engine) | — |
+| **2f** | The switch and A, takes and How it plays for one appearance, the boxed badge, Use in every chorus, own edits through order changes | Give only the last chorus another melody; then roll every chorus's drums and hear the last keep its melody. Drop that chorus and put it back. |
+| **2c** | Hear unedited, the bar-pattern take, the 760-1039 px sheet | Roll bar 5's bass pattern. Hear the song unedited and back. |
+| **2e** | Chord changes and Who plays, Keep the chords too, row-head and fill takes, chips as this song's values, the phones list with the ⋯ on its lane | Roll the chorus, keep its melody and its chords. Roll the song's drums, keep the chorus's. Open an edited link on a phone. |
+| **3a** | Values for every appearance or one: energy, passes, plays, entry, key, tempo, the drums' half or double time; Leave out of this song | Make the last chorus more energetic than the others. Leave the pad out of the verse. |
+| **3b** | Chords, meter, mode, instrument | Change the bridge's chords; after two other edits, remove only that. |
+| **3c** | The rest of How it plays: Style, Sound, articulation, tremolo, the drums taking each role and their level, ghost notes, hat rolls; Effects and tricks on a section; the Soloist | Turn an effect off in the chorus; give the verse's bass octaves. |
+| **4** | "Bass in this chorus (.mid)" | Export the chorus's bass. |
+| **P** | nothing new. It needs RF; if it comes before 2e, phones get the song panel and §5's notice only | — |
+
+**Page tests** named by this annex, beside one per behaviour: Play from here by double-click, Shift+Space and the
+header's ▶; the lane is a tab stop, its keys work and its take keys do nothing; Alt+← on a block moves nothing; Delete
+drops a block and removes on a cell; on the lane the outline is one block; a clicked cell carries the selected mark;
+the outline at each switch setting; two moves of one block leave one line, naming its place; a form change's ✕ and Put
+back; Drop disabled on the only block left; the intro switched off and back by its ✕; Restore leaving an unedited song
+(plain name, ratings, link), and Undo then bringing the ✎ entry back; drop, move, share and open the link in a fresh
+context, with the same bar hashes; edit, Next, Previous landing on the ✎ entry with its edits; a ✎ entry kept past 50
+newer songs, and removed by its ✕; a remake answered at another version (no reach, the update line); [ with AltGr, and
+R on a Cyrillic layout; Ctrl+Z after a slider and after a Composition change (the panel back too), and not while the
+genre editor is open; All drums writing one set per role that plays; Arpeggio pattern only under an arpeggiated figure;
+the switch and its key; the boxed badge; Use in every chorus keeping this chorus's state (letters, progression,
+pattern seeds); take numbers unique across the switch; precedence shown in the rows; a drop carrying own edits (2f).
+
+## Not taken up
+
+- **An A/B of one thing** (c3-user minor 6): the stepper and Undo cover it.
+- **"Roll until it stays"** and the die menu's "everything but the chords": Keep the chords too does the latter from
+  the other side.
+- **Named causes** (D4).
+- **A `beforeunload` prompt** (c6-user minor 7): the song is kept in So far and the link; only the undo stack is lost,
+  as on a reload.
+- **Moving a dropped appearance's own edits to another** (c6-user nitpick 3): Remove and Put back cover it.
+- **"Colour (toms)" against the chords' Colour** (c6-user nitpick 1): the registry's public labels decide.
+- **Testing the try-out rows with someone new** (c6-user minor 2): a process step for the try-out, not the page.
+- **Form actions on a column head** (c7-user nitpick 3): the lane is the order's one place; the column head is the
+  section's takes.
+- **A drop zone for dragging off the lane** (c7-user minor 17): dragging no longer drops.
+- **Coalescing a slider's arrow-key steps into one undo step**: each committed change is one step, as everywhere.
+- **Skip for Drop** (c8-user minor 1): no page text uses *drop* for a drag's end, and the help now says "On the lane,
+  Delete drops it".
+- **"1 step above the song" for value rows** (c8-user minor 15, second half): the wording waits for 3a's try-out.
+- **A confirm before Let the sections change** (c8-user minor 3): its label says the order goes, and Undo brings it
+  back.
+- **Hear unedited in 2b** (c8-scope minor 5): the plan keeps it in 2c.
+
+Each is cheap to add once the owner asks.
