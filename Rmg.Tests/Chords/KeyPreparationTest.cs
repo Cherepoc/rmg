@@ -53,6 +53,30 @@ public sealed class KeyPreparationTest
         await Assert.That(recognised).IsGreaterThan(0.8);
     }
 
+    /// <summary>
+    ///     Every chord of a chain that sounds major, a dominant, leads into a chord with a perfect fifth, which it resolves
+    ///     to: never into a diminished one, a Locrian tonic or a leading tone's chord.
+    /// </summary>
+    [Test]
+    public async Task AMajorChordOfAChain_LeadsIntoAChordWithAPerfectFifth()
+    {
+        var (dominants, cut) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Scale(1))))
+        foreach (var (change, chords, _) in Chains(song))
+        foreach (var (chord, next) in chords.Zip(chords.Skip(1).Append(change)))
+        {
+            static int Above(ChordContext x, int step) => (x.GetPitch(step) - x.GetPitch(0)).Mod(12);
+            var (from, into) = (Realizer.GetChord(State(song, chord)).Chord, Realizer.GetChord(State(song, next)).Chord);
+            if (Above(from, 2) != 4 || Above(from, 4) != 7)
+                continue;
+            dominants++;
+            await Assert.That(Above(into, 4)).IsEqualTo(7).Because($"seed {song.Seed} at {chord} into {next}");
+        }
+
+        Console.WriteLine($"{dominants} major chords of chains");
+        await Assert.That(dominants).IsGreaterThan(20);
+    }
+
     /// <summary>Every chord of a chain in the key nearest the key it leads into, the next chord's or the new key, never one an octave away.</summary>
     [Test]
     public async Task EveryChordOfAChain_IsInTheKeyNearestTheOneItLeadsInto()

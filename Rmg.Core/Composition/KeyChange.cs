@@ -333,20 +333,33 @@ public sealed record KeyChange(double Position, int Semitones)
             // from the new key's first chord back, every chord the one leading to the one after it
             // the new key's first chord as it plays, in its own scale
             var next = RootPitch(common.GetEffectiveStateMapAt(change), target, Root(change));
+            // and the chord it leads into as it plays, which a chord of the chain sounding major, a dominant, resolves to only
+            // where it has a perfect fifth: the chain starts after a dominant that would lead into a diminished chord, a Locrian
+            // tonic or a leading tone's chord, and where its last would, the key jumps
+            var led = Realizer.GetChord(common.GetEffectiveStateMapAt(change).With(StateKinds.ChordRoot, Root(change))).Chord;
+            static int Above(ChordContext chord, int step) => (chord.GetPitch(step) - chord.GetPitch(0)).Mod(12);
             // and every chord's key the one nearest the key it leads into, as every key change's is, not an octave away from it
             var into = target;
+            var start = chords.Length;
             for (var j = chords.Length - 1; j >= 0; j--)
             {
+                var state = Moved(chords[j]).With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(KeysOwnScale.Depth, Leading(chords[j], rootStep)));
+                var chord = Realizer.GetChord(state.With(StateKinds.ChordRoot, rootStep)).Chord;
+                if (Above(chord, 2) == 4 && Above(chord, 4) == 7 && Above(led, 4) != 7)
+                    break;
                 var key = into + ((next + keyFromNext - into + 6).Mod(12) - 6);
                 into = key;
                 keys.Add(new KeyChange(chords[j], key));
                 Move(chords[j], j + 1 < chords.Length ? chords[j + 1] : change, rootStep);
                 Plain(chords[j], j + 1 < chords.Length ? chords[j + 1] : change, Leading(chords[j], rootStep));
-                next = RootPitch(Moved(chords[j]).With(StateKinds.ScaleAlterations, new LayerValue<StepAlterations>(KeysOwnScale.Depth, Leading(chords[j], rootStep))), key, rootStep);
+                next = RootPitch(state, key, rootStep);
+                (led, start) = (chord, j);
             }
 
-            Unslide(chords[0]);
-            chains.Add((change, [..chords], Device.Chain));
+            if (start == chords.Length)
+                continue;
+            Unslide(chords[start]);
+            chains.Add((change, [..chords[start..]], Device.Chain));
         }
 
         var duration = common.Duration;
