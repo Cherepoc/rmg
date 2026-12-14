@@ -13,7 +13,21 @@ public sealed record SongEdits(ImmutableArray<NotApplied> NotApplied, ImmutableA
 }
 
 /// <summary>An edit the song could not apply, by what it edits (such as <c>form</c>), and why.</summary>
-public sealed record NotApplied(string Edit, string Reason);
+public sealed record NotApplied(string Edit, string Reason)
+{
+    /// <summary>The section a take or a set addresses, by its key (<see cref="SongStructure.KeyOf" />); none for an edit of the song's.</summary>
+    public long? Section { get; init; }
+
+    /// <summary>The choice a set gives, by its name; none for another edit.</summary>
+    public string? Choice { get; init; }
+}
 
 /// <summary>A value given that a rule of the song played otherwise, by what it gives (such as <c>lastRepeat</c>), and the rule.</summary>
-public sealed record Overridden(string What, string Rule);
+public sealed record Overridden(string What, string Rule)
+{
+    /// <summary>The section a set addresses, by its key (<see cref="SongStructure.KeyOf" />); none for a value of the song's.</summary>
+    public long? Section { get; init; }
+
+    /// <summary>The choice a set gives, by its name; none for another value.</summary>
+    public string? Choice { get; init; }
+}

@@ -27,6 +27,7 @@ internal sealed class SectionDrumGenerator
     private readonly Func<int, Unconventionality> _facets;
     private readonly Func<IGenerationContext, int, SectionRhythm, Tilt, DrumRole?, StateMap> _trackLayer;
     private readonly Func<Meter, PatternGenerator> _patterns;
+    private readonly Func<int, DrumRole, StateMap> _set;
 
     /// <param name="energy">A section's energy, the song's with the section's layers of it, as the section has it.</param>
     /// <param name="sectionEnergy">A section's energy against the song's, its own layers of it, below 0 the quieter.</param>
@@ -37,6 +38,7 @@ internal sealed class SectionDrumGenerator
     /// <param name="facets">A section's facets of its unconventionality.</param>
     /// <param name="trackLayer">A track's layer of the section's state, the drums' as the pitched parts'.</param>
     /// <param name="patterns">The patterns' generator of a meter.</param>
+    /// <param name="set">A drum's layer in a section as the editor sets the drums of its role there (<see cref="SongSets" />).</param>
     public SectionDrumGenerator(
         SongTracks tracks,
         Genre genre,
@@ -49,9 +51,11 @@ internal sealed class SectionDrumGenerator
         Func<int, SectionRole, Tilt, ImmutableHashSet<TrackRole>> firstRests,
         Func<int, Unconventionality> facets,
         Func<IGenerationContext, int, SectionRhythm, Tilt, DrumRole?, StateMap> trackLayer,
-        Func<Meter, PatternGenerator> patterns
+        Func<Meter, PatternGenerator> patterns,
+        Func<int, DrumRole, StateMap> set
     )
     {
+        _set = set;
         (_tracks, _genre, _energy, _sectionEnergy, _meanDistance, _songPercussion) = (tracks, genre, energy, sectionEnergy, meanDistance, songPercussion);
         (_stream, _trackStream, _firstRests, _facets, _trackLayer, _patterns) = (stream, trackStream, firstRests, facets, trackLayer, patterns);
     }
@@ -225,7 +229,9 @@ internal sealed class SectionDrumGenerator
             trackStateMaps[trackNumber] = _trackLayer(_trackStream(sectionId, SectionStream.DrumTracks, trackNumber), trackNumber, sectionRhythm, sectionRhythm.Energy, SectionRole(sectionRoles, trackNumber))
                 .MergeWith(groupStateMap)
                 .MergeWith(sectionRoles[trackNumber])
-                .MergeWith(sectionStrokes.TryGetValue(trackNumber, out var stroke) ? DrumStrokes.At(StateDepths.Section, stroke) : StateMap.Default);
+                .MergeWith(sectionStrokes.TryGetValue(trackNumber, out var stroke) ? DrumStrokes.At(StateDepths.Section, stroke) : StateMap.Default)
+                // and the drums of its role in the section as the editor sets them
+                .MergeWith(_set(sectionId, SectionRole(sectionRoles, trackNumber)));
         // in double time the kick and the snare double, the drum keeping time no finer than 8ths, as a skank beat's hats
         foreach (var trackNumber in trackStateMaps.Keys.Where(x => timeFeel < 0 && DrumRoles.Of(trackStateMaps[x]) == DrumRole.Time).ToArray())
             trackStateMaps[trackNumber] = trackStateMaps[trackNumber].With(CompositionStateKinds.ShortestNote, DoubleTimeShortest);
@@ -255,6 +261,10 @@ internal sealed class SectionDrumGenerator
         if (trackStateMaps.Count == 0)
             yield break;
 
-        yield return _patterns(meter).GenerateBars(context, sectionId, DoubleLeads(trackStateMaps, doubles), barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm);
+        // each drum's feel as it plays it, a drum doubling a lead in the lead's
+        var played = DoubleLeads(trackStateMaps, doubles);
+        foreach (var (trackNumber, stateMap) in played)
+            SectionGenerator.RecordPartFeel(sectionId, trackNumber, DrumRoles.PartOf(SectionRole(sectionRoles, trackNumber)), stateMap);
+        yield return _patterns(meter).GenerateBars(context, sectionId, played, barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm);
     }
 }

@@ -51,6 +51,7 @@ internal sealed class SectionGenerator
 
     // each section's key, its streams' (SongStructure.KeyOf)
     private readonly SongTakes _takes;
+    private readonly SongSets _sets;
     private readonly Func<int, SectionKey> _keyOf;
 
 
@@ -66,6 +67,7 @@ internal sealed class SectionGenerator
         ulong seed,
         Func<int, SectionKey> keyOf,
         SongTakes takes,
+        SongSets sets,
         SongTracks tracks,
         Unconventionality songFacets,
         MelodyBusyness songMelodyBusyness,
@@ -93,6 +95,7 @@ internal sealed class SectionGenerator
         _seed = seed;
         _keyOf = keyOf;
         _takes = takes;
+        _sets = sets;
         _tracks = tracks;
         _songFacets = songFacets;
         _songMelodyBusyness = songMelodyBusyness;
@@ -106,7 +109,7 @@ internal sealed class SectionGenerator
             .CacheGeneratedValues();
         _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
             id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets, CreateSectionTrackLayer,
-            meter => _generators(meter).Patterns);
+            meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), genre));
     }
 
     /// <summary>The chance a section's guitars and picked bass chug, their repeats palm-muted, a genre's that the songs never play (<see cref="GenreChoices.Riff" />).</summary>
@@ -318,7 +321,7 @@ internal sealed class SectionGenerator
         // every track follows the section's phrase scheme, so they repeat their bars in the same places
         var scheme = PhraseSchemes.Pick(Stream(sectionId, SectionStream.PhraseScheme), facets[Facet.Form], _genre).Fitted(meter.PhraseBars);
         StateTrace.RecordSection(TracePoints.PhraseScheme, SectionTrace, sectionId, scheme.ToString(), scheme);
-        var sectionRhythm = new SectionRhythm(rhythm, scheme, _songMelodyBusyness.GenerateSection(Stream(sectionId, SectionStream.MelodyBusyness), tilt), tilt, facets);
+        var sectionRhythm = new SectionRhythm(rhythm, scheme, _sets.Busyness(_keyOf(sectionId), _genre, _songMelodyBusyness.GenerateSection(Stream(sectionId, SectionStream.MelodyBusyness), tilt)), tilt, facets);
 
         var (sectionStrokes, barDrums) = _drums.DrawDrumBars(sectionId, activeDrumTrackNumbers, kit, scheme, rhythm, tilt);
         var drumLetters = scheme.Across(meter.Phrases).Letters;
@@ -1049,6 +1052,8 @@ internal sealed class SectionGenerator
                     figure = Arpeggios.DrawBroken(Stream(sectionId, SectionStream.CalmArpeggio, trackNumber), sectionRhythm.Facets[Facet.Chords], _genre, _tracks.Definitions[trackNumber].Role.Source(), _arpeggios[trackNumber]);
                 sectionTrackLayer.Add(CompositionStateKinds.ShortestNote, SectionForm.CalmShortest);
             }
+            // or as the editor sets it, every draw made all the same
+            figure = _sets.Arpeggio(_keyOf(sectionId), _tracks.Definitions[trackNumber].Role, _arpeggios[trackNumber]) ?? figure;
             var arpeggio = figure.Pattern;
             StateTrace.RecordSection(TracePoints.Arpeggio, trackNumber, sectionId, $"{arpeggio}", arpeggio);
             sectionTrackLayer.Add(CompositionStateKinds.Arpeggio, new LayerValue<int>(StateDepths.Section, (int)arpeggio));
@@ -1067,9 +1072,15 @@ internal sealed class SectionGenerator
                 sectionTrackLayer.Add(CompositionStateKinds.Colour, new LayerValue<int>(StateDepths.Section, (int)colour));
         }
         // fuller and busier the more energy the section has, as its drums are
-        return CreateSectionTrackLayer(context, trackNumber, sectionRhythm, sectionRhythm.Energy, null)
+        // and the part in the section as the editor sets it
+        var part = GenreRhythm.PartOf(_tracks.Definitions[trackNumber].Role);
+        var trackStateMap = CreateSectionTrackLayer(context, trackNumber, sectionRhythm, sectionRhythm.Energy, null)
             .MergeWith(sectionStateMap)
-            .MergeWith(sectionTrackLayer.ToStateMap(context));
+            .MergeWith(sectionTrackLayer.ToStateMap(context))
+            .MergeWith(part is { } setPart ? _sets.Of(_keyOf(sectionId), setPart, _genre) : StateMap.Default);
+        if (part is { } played)
+            RecordPartFeel(sectionId, trackNumber, played, trackStateMap);
+        return trackStateMap;
     }
 
     /// <summary>
@@ -1102,6 +1113,13 @@ internal sealed class SectionGenerator
     ///     the tilt given, such as a drum's by the section's energy.
     /// </summary>
     /// <param name="role">A drum's role in the section, which holds its groove as it does; none for a pitched track.</param>
+    /// <summary>The feel a part plays in a section, as the editor shows it (<see cref="TracePoints.PartFeel" />).</summary>
+    internal static void RecordPartFeel(int sectionId, int trackNumber, RhythmPart part, StateMap stateMap)
+    {
+        var feel = (GenreChoices.PartFeels[part].Name, Feels.NameOf(Feels.Of(stateMap)));
+        StateTrace.RecordSection(TracePoints.PartFeel, trackNumber, sectionId, $"{feel.Name} {feel.Item2}", feel);
+    }
+
     private StateMap CreateSectionTrackLayer(IGenerationContext context, int trackNumber, SectionRhythm sectionRhythm, Tilt tilt, DrumRole? role)
     {
         var layer = sectionRhythm.Unconventionality.Lean(RhythmLayers.SectionTrack).Tilted(tilt);

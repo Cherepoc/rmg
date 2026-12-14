@@ -133,6 +133,31 @@ public sealed class SongEndpointsTest
         }
     }
 
+    /// <summary>A part's rhythm set in a section, by its key, makes the song otherwise; the view gives what a set inherits and each part's feel; a set that is none is refused.</summary>
+    [Test]
+    public async Task ASet_ByItsSectionsKey_MakesTheSongOtherwise_AndTheViewGivesWhatItInherits()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            await Assert.That(answer.View.Rhythms["rhythm.bass"]["speed"]).IsEqualTo(0.5);
+            await Assert.That(answer.View.Appearances.Any(x => x.Chosen.ContainsKey("feel.bass"))).IsTrue();
+            var section = answer.View.Appearances[0].Section;
+
+            var (_, set) = await Generate(store, new GenerateSongRequest("g", Sets: [new SetRequest(section, "rhythm.bass", "speed", 1), new SetRequest(section, "rhythm.time", "fullness", 1)]), editing: true, asJson: true);
+            await Assert.That(JsonSerializer.Deserialize<SongAnswer>(set, JsonSerializerOptions.Web)!.Midi).IsNotEqualTo(answer.Midi);
+            var (wrong, _) = await Generate(store, new GenerateSongRequest("g", Sets: [new SetRequest(section, "rhythm.bass", "speed", 2)]), editing: true, asJson: true);
+            await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
     private static byte[] Bytes(HttpContext context) => ((MemoryStream)context.Response.Body).ToArray();
 
     /// <summary>A song made through the endpoint's handler as a request makes it, and its file as text.</summary>

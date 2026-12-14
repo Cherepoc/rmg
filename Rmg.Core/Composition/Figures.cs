@@ -379,10 +379,16 @@ internal static class Figures
                     options = [..Tilt.Of(AlternatingOnHalvesOdds, 1).Weigh(options, x => Of(player, x) is { Strong: true } ? 1 : 0)];
                 var weighed = energy.Weigh(options, x => Of(player, x)?.EnergyLean ?? 0);
                 var name = context.Pick(weighed);
+                // the figure the editor sets the player in the section, every draw made all the same, where it fits the meter
+                var set = song.Sets.Figure(song.KeyOf(id), player) is { } option && (option == Own || Of(player, option) is { } given && given.Fits(meter)) ? option : null;
+                if (set is not null)
+                    name = set;
                 // under a solo the options leaning to it the likelier, a walk under the soloist, drawn apart where the pool
                 // weighs one, every draw made all the same; shared, a breakdown's and a calm section's as the section's
                 double SoloLean(string x) => Of(player, x)?.SoloLean ?? 0;
                 var soloName = apart.Pick(Tilt.Of(SoloWalkOdds, 1).Weigh(weighed, SoloLean));
+                // under a solo too, as the editor sets it
+                soloName = set ?? soloName;
                 figures[player] = Settled(player, name, figures);
                 if (weighed.Any(x => x.Weight > 0 && SoloLean(x.Value) != 0))
                     underSolo[player] = Settled(player, soloName, figures.Where(x => x.Key != player).ToDictionary(x => x.Key, x => underSolo.TryGetValue(x.Key, out var f) ? f : x.Value));

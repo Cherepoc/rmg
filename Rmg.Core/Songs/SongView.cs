@@ -14,6 +14,7 @@ namespace Rmg.Core.Songs;
 /// <param name="PlaysLean">How a length leans every section's plays, which a form edited is asked with again, so that its sections keep their passes.</param>
 /// <param name="HasTarget">Whether the song has a length its plays lean to, given or its genre's.</param>
 /// <param name="Edits">What the song's edits came to, those not applied and those a rule played otherwise.</param>
+/// <param name="Rhythms">Every part's rhythm settings as its genre has them, which a set inherits, by the choice's name and its settings' (<see cref="Rmg.Core.Composition.SongSets" />).</param>
 public sealed record SongView(
     SongStructure Form,
     IntroView Intro,
@@ -23,7 +24,8 @@ public sealed record SongView(
     double Seconds,
     double PlaysLean,
     bool HasTarget,
-    SongEdits Edits
+    SongEdits Edits,
+    ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms
 );
 
 /// <summary>A song's intro before its first section, its kind and where it plays, in seconds; none plays where it ends where it starts.</summary>
@@ -47,6 +49,11 @@ public sealed record EndingView(EndingKind Kind, double Start, double End);
 /// <param name="Energy">Its energy against the song's, its section's and its step by its place.</param>
 /// <param name="Passes">How many times it plays its section's pattern.</param>
 /// <param name="Plays">The parts with notes in it.</param>
+/// <param name="Chosen">
+///     What each part plays in it of the choices a set names an option of, by the choice and the option: its feel, a drum
+///     role's its first drum's (<c>feel.bass</c>: <c>straight</c>), its figure, none for a player that plays its own
+///     rhythm (<c>figure.bass</c>: <c>eighths</c>), and a chords part's arpeggio (<c>arpeggio.chords</c>: <c>up</c>).
+/// </param>
 /// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts with patterns of their own.</param>
 public sealed record AppearanceView(
     long Section,
@@ -61,5 +68,6 @@ public sealed record AppearanceView(
     double Energy,
     int Passes,
     ImmutableArray<TrackRole> Plays,
-    ImmutableDictionary<TrackRole, ImmutableArray<int>> Letters
+    ImmutableDictionary<TrackRole, ImmutableArray<int>> Letters,
+    ImmutableDictionary<string, string> Chosen
 );

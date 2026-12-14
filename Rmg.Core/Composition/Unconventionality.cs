@@ -140,6 +140,7 @@ public sealed record Unconventionality(double Base, ImmutableDictionary<Facet, d
 /// <param name="PlaysLean">How a length leans every section's plays (<see cref="SongLength.NearestLean" />), as given, in place of the lean the length draws, so that the sections keep their passes.</param>
 /// <param name="Intro">Whether the intro the song draws plays, a count-in, entries or a hook; given off, the song starts with its first section.</param>
 /// <param name="Takes">Another take of a section's draws or of a part's in it (<see cref="Take" />); a take of a section the song does not play not applied (<see cref="SongEdits" />).</param>
+/// <param name="Sets">A part's rhythm, feel or figure in a section, set (<see cref="Set" />); a set of a section the song does not play not applied, and one a rule of the section overrides reported (<see cref="SongEdits" />).</param>
 /// <param name="LastRepeat">Whether the last section plays once more, as given, in place of the drawn, where its rule lets it (<see cref="SongEdits" />).</param>
 public sealed record SongOverrides(
     Meter? Meter = null,
@@ -161,7 +162,8 @@ public sealed record SongOverrides(
     double? PlaysLean = null,
     bool? Intro = null,
     bool? LastRepeat = null,
-    ImmutableArray<Take>? Takes = null
+    ImmutableArray<Take>? Takes = null,
+    ImmutableArray<Set>? Sets = null
 )
 {
     public static SongOverrides None { get; } = new();
@@ -196,6 +198,8 @@ public sealed record SongOverrides(
         if (DrumSetup is { } setup && !Enum.IsDefined(setup))
             throw new ArgumentOutOfRangeException(nameof(DrumSetup), setup, "A drum setup is one of the setups.");
         Form?.Check();
+        if (Sets is { } sets)
+            SongSets.Check(sets);
         if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)) || takes.DistinctBy(x => (x.Section, x.Part)).Count() < takes.Length))
             throw new ArgumentException("A take is numbered from 1, a part's from 0, its original kept, of one of the parts or none, and one at an address.", nameof(Takes));
         if (PlaysLean is { } lean && !(lean >= SongLength.Leans[0] && lean <= SongLength.Leans[^1]))

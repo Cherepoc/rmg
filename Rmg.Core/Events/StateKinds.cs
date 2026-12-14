@@ -199,8 +199,12 @@ public static class StateDepths
     public const int Track = 1;
 
     public const int Section = 2;
-    public const int BarPattern = 3;
-    public const int Note = 4;
+
+    /// <summary>A part's own in a section, over the section's, such as a feel the editor sets it (<see cref="Rmg.Core.Composition.SongSets" />).</summary>
+    public const int SectionTrack = 3;
+
+    public const int BarPattern = 4;
+    public const int Note = 5;
 }
 
 /// <summary>

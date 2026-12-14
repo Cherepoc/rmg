@@ -343,6 +343,18 @@ internal static class TracePoints
     /// <summary>The feel a song plays in, or a section changes it to (an <c>int</c>, a step of the rhythm's period, see <see cref="Feels" />).</summary>
     public const string Feel = "Feel";
 
+    /// <summary>
+    ///     The feel a part plays in a section, a pitched part's by its track, a drum's by its own, as its choice names it (a
+    ///     <c>(string Choice, string Feel)</c>, such as <c>("feel.bass", "straight")</c>, <see cref="GenreChoices.PartFeels" />).
+    /// </summary>
+    public const string PartFeel = "Part feel";
+
+    /// <summary>
+    ///     Every part's rhythm settings as the song's genre has them, on its scale from 0 through 0.5, as the songs have them,
+    ///     to 1, which a section's part set inherits (an <c>ImmutableDictionary</c> of the choice's name and its settings' values, <see cref="SongSets" />).
+    /// </summary>
+    public const string PartRhythms = "Part rhythms";
+
     /// <summary>How far a song strays from convention, its base and every facet (an <see cref="Unconventionality" />).</summary>
     public const string SongUnconventionality = "Song unconventionality";
 

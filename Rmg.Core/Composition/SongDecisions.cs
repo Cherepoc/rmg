@@ -81,6 +81,9 @@ internal sealed record SongDecisions(
     /// <summary>What the song's edits came to (<see cref="SongEdits" />).</summary>
     public required SongEdits Edits { get; init; }
 
+    /// <summary>The values the editor sets its parts in its sections, which the stages after assembly play too (<see cref="SongSets" />).</summary>
+    public required SongSets Sets { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -325,11 +328,15 @@ internal sealed record SongDecisions(
             StateTrace.Record(TracePoints.ArpeggioVocabulary, x.Key, 0, 0, StateMap.Default, 0, string.Join(", ", vocabulary), vocabulary);
             return vocabulary;
         });
+        var sets = new SongSets(overrides.Sets ?? []);
+        var partRhythms = GenreChoices.Rhythms.Values.ToImmutableDictionary(x => x.Name, x => x.Options.ToImmutableDictionary(o => o.Name, o => ((genre.Names(x) ? genre.Shift(x, o.Name) : 0) + 1) / 2));
+        StateTrace.RecordSong(TracePoints.PartRhythms, string.Join("; ", partRhythms.Select(x => x.Key)), partRhythms);
         var sectionGenerator = new SectionGenerator(
             root,
             Seeds.Derive(seed, (int)SongStream.Sections),
             structure.KeyOf,
             new SongTakes(overrides.Takes ?? []),
+            sets,
             tracks,
             songUnconventionality,
             melodyBusyness,
@@ -473,10 +480,14 @@ internal sealed record SongDecisions(
             ..order.Select(x => (drawn.Take(x.Base).Count(id => id == drawn[x.Base]), x.Copy)),
             ..played.Skip(sectionIds.Length).Select((id, tail) => (drawn.Count(x => x == id) + played.Skip(sectionIds.Length).Take(tail).Count(x => x == id), 0))
         ];
-        // a take of a section the song does not play now not applied, the section named by its role where it has one
+        // a take or a set of a section the song does not play now not applied, the section named by its role where it has one
+        string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
             if (!played.Any(id => structure.KeyOf(id) == take.Section))
-                notApplied.Add(new NotApplied("take", take.Section.Value < 0 ? $"the song has no {SongDescriptions.RoleName((SectionRole)~take.Section.Value).ToLowerInvariant()} now" : "the song has no such section now"));
+                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value });
+        foreach (var set in overrides.Sets ?? [])
+            if (!played.Any(id => structure.KeyOf(id) == set.Section))
+                notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice });
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
         StateTrace.RecordSong(TracePoints.LastRepeat, $"{repeats}", repeats);
@@ -688,7 +699,8 @@ internal sealed record SongDecisions(
         {
             StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy)),
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
-            Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable())
+            Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
+            Sets = sets
         };
     }
 

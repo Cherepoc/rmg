@@ -55,12 +55,11 @@ internal static class GenreRhythm
     ///     another's; none where the genre does not name it. Off the beat moves only off it: its least is on the beat, as
     ///     the part is, as is the most of how fine it goes and the least of its weight on weaker beats (<see cref="Steps" />).
     /// </summary>
-    public static StateMap Of(Genre genre, GenreChoice choice, int sign = 1)
-    {
-        if (!genre.Names(choice))
-            return StateMap.Default;
+    public static StateMap Of(Genre genre, GenreChoice choice, int sign = 1) => genre.Names(choice) ? Of(x => genre.Shift(choice, x), sign) : StateMap.Default;
 
-        double Shift(string setting) => genre.Shift(choice, setting);
+    /// <summary>A layer of a part's rhythm by each setting's shift, from -1 through 0, as it is, to 1, times the sign given (<see cref="Of(Genre, GenreChoice, int)" />).</summary>
+    public static StateMap Of(Func<string, double> Shift, int sign = 1)
+    {
         int Step(double shift) => sign * (int)Math.Round(Steps * shift, MidpointRounding.AwayFromZero);
         IState[] states =
         [

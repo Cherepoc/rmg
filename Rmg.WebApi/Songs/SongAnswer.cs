@@ -24,7 +24,8 @@ public sealed record SongViewResponse(
     double Seconds,
     double PlaysLean,
     bool HasTarget,
-    SongEdits Edits
+    SongEdits Edits,
+    ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms
 )
 {
     public static SongViewResponse Of(SongView view) => new(
@@ -32,14 +33,15 @@ public sealed record SongViewResponse(
         new SpanResponse(Name(view.Intro.Kind), view.Intro.Start, view.Intro.End),
         [
             ..view.Appearances.Select(x => new AppearanceResponse(x.Section, x.Id, Name(x.Role), x.Ordinal, x.Copy, x.Start, x.End, x.FirstBar, x.BarCount, x.Energy, x.Passes,
-                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value)))
+                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value), x.Chosen))
         ],
         new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
         view.Bars,
         view.Seconds,
         view.PlaysLean,
         view.HasTarget,
-        view.Edits
+        view.Edits,
+        view.Rhythms
     );
 
     private static string Name<T>(T value) where T : notnull
@@ -69,5 +71,6 @@ public sealed record AppearanceResponse(
     double Energy,
     int Passes,
     ImmutableArray<string> Plays,
-    ImmutableDictionary<string, ImmutableArray<int>> Letters
+    ImmutableDictionary<string, ImmutableArray<int>> Letters,
+    ImmutableDictionary<string, string> Chosen
 );

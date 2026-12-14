@@ -26,6 +26,12 @@ public static class SongViews
             x => (x.Section, Role: x.Track == FillGenerator.DrumsTrace ? TrackRole.Drum : roles[x.Track]), x => (ImmutableArray<int>)x.Value!);
         ImmutableArray<int>? LettersOf(int section, TrackRole role) =>
             letters.TryGetValue((section, role == TrackRole.RiffTwin ? TrackRole.Riff : role), out var found) ? found : null;
+        // each part's feel in each section, a drum role's its first drum's, each player's figure and each chords part's arpeggio
+        var chosen = trace.Where(x => x.Point == TracePoints.PartFeel).OrderBy(x => x.Track).Select(x => (x.Section, Chosen: ((string, string))x.Value!))
+            .Concat(trace.Where(x => x.Point == TracePoints.Figures).SelectMany(x => ((ImmutableDictionary<FigurePlayer, string>)x.Value!).Select(f => (x.Section, Chosen: (GenreChoices.Figures[f.Key].Name, f.Value)))))
+            .Concat(trace.Where(x => x.Point == TracePoints.Arpeggio && GenreChoices.PartArpeggios.ContainsKey(roles[x.Track]))
+                .Select(x => (x.Section, Chosen: (GenreChoices.PartArpeggios[roles[x.Track]].Name, GenreChoices.Name(((ArpeggioPattern)x.Value!).ToString())))))
+            .GroupBy(x => x.Section).ToDictionary(x => x.Key, x => x.Select(e => e.Chosen).DistinctBy(e => e.Item1).ToImmutableDictionary(e => e.Item1, e => e.Item2));
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 
         // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
@@ -58,7 +64,8 @@ public static class SongViews
                 Math.Max(1, (int)Math.Round(span.Duration / span.Meter.PatternDuration)),
                 [..notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order()],
                 notes.Select(x => x.Role).Distinct().Where(x => LettersOf(span.SectionId, x) is not null).ToImmutableDictionary(x => x,
-                    x => LettersOf(span.SectionId, x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty)
+                    x => LettersOf(span.SectionId, x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
+                chosen.GetValueOrDefault(span.SectionId) ?? ImmutableDictionary<string, string>.Empty
             ))
         ];
         return new SongView(
@@ -70,7 +77,8 @@ public static class SongViews
             rendered.Seconds,
             lean,
             hasTarget,
-            song.Edits ?? SongEdits.None
+            song.Edits ?? SongEdits.None,
+            (ImmutableDictionary<string, ImmutableDictionary<string, double>>)trace.First(x => x.Point == TracePoints.PartRhythms).Value!
         );
     }
 }

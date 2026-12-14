@@ -62,6 +62,7 @@ namespace Rmg.WebApi.Songs;
 /// <param name="PlaysLean">How a length leans every section's plays, echoed back from the view, so that a form edited keeps its passes.</param>
 /// <param name="Intro">Whether the intro the song draws plays; false starts it with its first section.</param>
 /// <param name="LastRepeat">Whether the last section plays once more, where its rule lets it.</param>
+/// <param name="Sets">A part's rhythm, feel or figure set in a section, the section by its key as the view gives it (<see cref="Set" />).</param>
 /// <param name="Takes">Another take of a section's draws or a part's in it, the section by its key as the view gives it (<see cref="Take" />).</param>
 public sealed record GenerateSongRequest(
     string? Seed = null,
@@ -86,11 +87,12 @@ public sealed record GenerateSongRequest(
     double? PlaysLean = null,
     bool? Intro = null,
     bool? LastRepeat = null,
-    IReadOnlyList<TakeRequest>? Takes = null
+    IReadOnlyList<TakeRequest>? Takes = null,
+    IReadOnlyList<SetRequest>? Sets = null
 )
 {
     /// <summary>Whether the request edits the song, its form or its takes, which only a server that edits takes.</summary>
-    public bool IsEdited => Form is not null || PlaysLean is not null || Intro is not null || LastRepeat is not null || Takes is not null;
+    public bool IsEdited => Form is not null || PlaysLean is not null || Intro is not null || LastRepeat is not null || Takes is not null || Sets is not null;
 
     /// <summary>A pan from -1, left, to 1, right, as its nearest step, the middle step in the middle.</summary>
     public static int ToPanStep(double pan) => StepScale.ToStep((pan + 1) / 2);
@@ -272,7 +274,8 @@ public sealed record GenerateSongRequest(
             PlaysLean: PlaysLean,
             Intro: Intro,
             LastRepeat: LastRepeat,
-            Takes: Takes is null ? null : takes.ToImmutable()
+            Takes: Takes is null ? null : takes.ToImmutable(),
+            Sets: Sets is null ? null : [..Sets.Select(x => new Set(new SectionKey(x.Section), x.Choice, x.Option, x.Value))]
         );
         // the form and the plays' lean as the song checks them, which the steps above cannot
         try
@@ -346,3 +349,6 @@ public sealed record PlaceRequest(int Base, int Copy);
 
 /// <summary>A take given (<see cref="Take" />): its section by its key as the view gives it, its part by name, none for the section's every draw, and its number from 1.</summary>
 public sealed record TakeRequest(long Section, string? Part, long Take);
+
+/// <summary>A value set (<see cref="Set" />): its section by its key as the view gives it, the genre choice and its option by name, and a rhythm setting's value from 0 to 1, none for a feel or a figure.</summary>
+public sealed record SetRequest(long Section, string Choice, string Option, double? Value);

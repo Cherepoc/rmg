@@ -97,8 +97,25 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo))) { Edits = song.Edits };
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo))) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures)] } };
     }
+
+    /// <summary>
+    ///     Each figure the editor set a player in a section that a rule of the section played otherwise where it plays: one
+    ///     that does not fit its meter, a calm section's none, a breakdown's kick with its riff or a figure another player shares.
+    /// </summary>
+    private static IEnumerable<Overridden> FiguresOverridden(SongDecisions song, ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> laid) =>
+        from set in song.Sets.All
+        from figure in GenreChoices.Figures.Where(x => x.Value.Name == set.Choice)
+        let player = figure.Key
+        // its own rhythm set, as none laid
+        let ids = song.SectionIds.Distinct().Where(id => song.KeyOf(id) == set.Section
+                                                         && laid.GetValueOrDefault(id)?.GetValueOrDefault(player) != (set.Option == Figures.Own ? null : set.Option)).ToArray()
+        where ids.Length > 0
+        select new Overridden("set", ids.All(id => song.SectionOf(id).Form.Kind == SectionFormKind.Calm)
+            ? "a calm section plays its parts' own rhythms"
+            : "a rule of the section plays another figure here, or the part does not play it: its meter, its breakdown, a figure another part shares or a part the song leaves out")
+            { Section = set.Section.Value, Choice = set.Choice };
 
     /// <summary>The random sequence a stage of the song of the given seed draws from.</summary>
     internal static IGenerationContext CreateStream(ulong seed, SongStream stream)
