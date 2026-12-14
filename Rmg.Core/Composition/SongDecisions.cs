@@ -275,7 +275,7 @@ internal sealed record SongDecisions(
         songStateMap = songStateMap.MergeWith(SectionEnergy.GenerateSong(dynamicsContext, genre));
         // and moved by its intensity where its energy follows it, from a sequence of its own
         songStateMap = songStateMap.MergeWith(SectionEnergy.GenerateMood(Stream(SongStream.MoodEnergy), genre, songUnconventionality[Facet.Form], mood.Intensity));
-        var sectionEnergies = SectionEnergy.GenerateSections(dynamicsContext, sectionIds, SectionEnergy.ContrastOf(genre));
+        var sectionEnergies = SectionEnergy.GenerateSections(dynamicsContext, id => SongGenerator.CreateStream(seed, SongStream.Dynamics, structure.KeyOf(id)), sectionIds, SectionEnergy.ContrastOf(genre));
         foreach (var (id, layers) in sectionEnergies.OrderBy(x => x.Key))
             StateTrace.RecordSection(TracePoints.SectionEnergyAgainstSong, SectionGenerator.SectionTrace, id, $"{layers.GetStateValue(CompositionStateKinds.Energy):F2}",
                 layers.GetStateValue(CompositionStateKinds.Energy));

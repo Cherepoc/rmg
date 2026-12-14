@@ -12,7 +12,18 @@ public sealed class SectionEnergyTest
     private static Dictionary<int, StateMap> Traced(params int[] sectionIds)
     {
         using var trace = StateTrace.Start();
-        return SectionEnergy.GenerateSections(new GenerationContext(1), sectionIds, 1).ToDictionary();
+        return SectionEnergy.GenerateSections(new GenerationContext(1), id => new GenerationContext((ulong)id + 1), sectionIds, 1).ToDictionary();
+    }
+
+    /// <summary>A section's own step is drawn from its own stream, as it was whatever other sections the form has.</summary>
+    [Test]
+    public async Task ASectionsOwnStep_IsItsOwnStreams_WhateverTheOtherSections()
+    {
+        var alone = Traced(1, 2, 1, 2);
+        var beside = Traced(0, 1, 2, 1, 2);
+
+        foreach (var id in new[] { 1, 2 })
+            await Assert.That(Explained(beside[id], Layers.Section)).IsEqualTo(Explained(alone[id], Layers.Section)).Within(1e-12);
     }
 
     [Test]

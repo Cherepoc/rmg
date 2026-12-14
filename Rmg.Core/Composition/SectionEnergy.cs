@@ -83,10 +83,12 @@ internal static class SectionEnergy
 
     /// <summary>
     ///     Every section's layers of the energy, by its id, from the sections in the song's order: its recurrence, its
-    ///     arc and its own step, drawn in the order of the ids.
+    ///     arc and its own step, each section's step from a stream of its own, so that a section's draw leaves every
+    ///     other's as it was.
     /// </summary>
+    /// <param name="own">The stream of a section's own step, by its id.</param>
     /// <param name="contrast">How much the sections differ, their steps times it (<see cref="ContrastOf" />).</param>
-    public static ImmutableDictionary<int, StateMap> GenerateSections(IGenerationContext context, IReadOnlyList<int> sectionIds, double contrast)
+    public static ImmutableDictionary<int, StateMap> GenerateSections(IGenerationContext context, Func<int, IGenerationContext> own, IReadOnlyList<int> sectionIds, double contrast)
     {
         var places = sectionIds
             .Select((id, i) => (id, place: sectionIds.Count > 1 ? i / (double)(sectionIds.Count - 1) : 0.5))
@@ -96,7 +98,7 @@ internal static class SectionEnergy
             .ToArray();
         var meanCount = places.Average(x => x.Count);
         var maxDeviation = places.Max(x => Math.Abs(x.Count - meanCount));
-        var own = Generators.SplineValue();
+        var step = Generators.SplineValue();
 
         return places.ToImmutableDictionary(
             x => x.Id,
@@ -110,8 +112,8 @@ internal static class SectionEnergy
                 )
                 .MergeWith(
                     new StateMapBuilder(Layers.Section, perTrack: false)
-                        .Add(CompositionStateKinds.Energy, own.Then(v => v * contrast * Section))
-                        .ToStateMap(context)
+                        .Add(CompositionStateKinds.Energy, step.Then(v => v * contrast * Section))
+                        .ToStateMap(own(x.Id))
                 )
         );
     }
