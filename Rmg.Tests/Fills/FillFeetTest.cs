@@ -25,7 +25,7 @@ public sealed class FillFeetTest
             var (before, after) = ((double[])[], new HashSet<double>());
             double[] Kicks(SongDraft draft) => [..draft.Timeline.TrackTimelineMap.GetValueOrDefault(kick)?.EventTimeline.Select(x => Math.Round(x.Position, 6)) ?? []];
             var previous = Array.Empty<double>();
-            SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), System.Collections.Immutable.ImmutableHashSet<string>.Empty, (stage, draft) =>
+            SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), TestCorpus.Overrides(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre)), System.Collections.Immutable.ImmutableHashSet<string>.Empty, (stage, draft) =>
             {
                 if (stage == "Fills")
                     (before, after) = (previous, [..Kicks(draft)]);
@@ -68,7 +68,7 @@ public sealed class FillFeetTest
         // but the groove's kick under a fill into a bar of ensemble hits, which the band strikes on the kick's notes
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed)))
         {
-            var hitBars = SongDecisions.Draw(song.SongSeed, SongOverrides.None, false, CancellationToken.None).EnsembleHits;
+            var hitBars = SongDecisions.Draw(song.SongSeed, song.Overrides, false, CancellationToken.None).EnsembleHits;
             foreach (var (from, line, feet) in song.Trace.Where(x => x.Point == TracePoints.FillFeet).Select(x => ((double, double, FillFeet))x.Value!))
                 await Assert.That(feet == FillFeet.Groove && hitBars.Any(x => from < x.End - 1e-6 && line > x.Start + 1e-6)).IsTrue().Because($"seed {song.Seed}, the fill's feet at {from}");
         }

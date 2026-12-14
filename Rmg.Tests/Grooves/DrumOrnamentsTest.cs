@@ -43,8 +43,9 @@ public sealed class DrumOrnamentsTest
             var drums = song.Drums;
             // the song's fills, as the stage reads them
             SongDraft? drafted = null;
-            SongGenerator.GenerateSong(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: Rudimental), ImmutableHashSet<string>.Empty, (stage, draft) => drafted = stage == "Drum ornaments" ? draft : drafted, CancellationToken.None);
-            var holds = drafted!.Holds(SongDecisions.Draw(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: Rudimental), false, CancellationToken.None));
+            var overrides = TestCorpus.Overrides(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: Rudimental));
+            SongGenerator.GenerateSong(TestCorpus.SongSeed(song.Seed), overrides, ImmutableHashSet<string>.Empty, (stage, draft) => drafted = stage == "Drum ornaments" ? draft : drafted, CancellationToken.None);
+            var holds = drafted!.Holds(SongDecisions.Draw(TestCorpus.SongSeed(song.Seed), overrides, false, CancellationToken.None));
             foreach (var (track, notes) in song.Song.Notes!.Where(x => song.IsDrum(x.Key)))
             foreach (var note in notes.Where(x => StrokesOf(x.Value) > 0))
             {

@@ -72,7 +72,7 @@ public sealed class MutationsTest
         {
             var genre = GenrePresets.Genre("idm");
             var with = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
-            var without = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), System.Collections.Immutable.ImmutableHashSet.Create("Mutations"), (_, _) => { }, CancellationToken.None);
+            var without = SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), TestCorpus.Overrides(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre)), System.Collections.Immutable.ImmutableHashSet.Create("Mutations"), (_, _) => { }, CancellationToken.None);
             var edits = with.Trace.Where(x => x.Point == TracePoints.Mutations).Select(x => (((int Index, int Made))x.Value!)).ToDictionary(x => x.Index, x => x.Made);
             var figured = with.Trace.Where(x => x.Point == TracePoints.Figures && ((System.Collections.ICollection)x.Value!).Count > 0).Select(x => x.Section).ToHashSet();
             var polymetric = ((System.Collections.IDictionary)with.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!).Keys.Cast<int>().ToHashSet();
@@ -126,7 +126,7 @@ public sealed class MutationsTest
         {
             var genre = GenrePresets.Genre(name);
             var pairs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => (With: TestCorpus.Get(seed, new SongOverrides(Genre: genre)),
-                Without: SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), System.Collections.Immutable.ImmutableHashSet.Create("Mutations"),
+                Without: SongGenerator.GenerateSong(TestCorpus.SongSeed(seed), TestCorpus.Overrides(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre)), System.Collections.Immutable.ImmutableHashSet.Create("Mutations"),
                     (_, _) => { }, CancellationToken.None)));
             var (songs, sections, edited, edits) = (0, 0, 0, 0);
             var unlike = places.ToDictionary(x => x, _ => (With: new List<double>(), Without: new List<double>(), Edited: new List<double>(), EditedWithout: new List<double>()));

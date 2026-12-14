@@ -61,11 +61,19 @@ public sealed class FormCycleTest
             var roles = Roles(song);
             if (roles.Contains(SectionRole.Free) || roles.Length < 12)
                 continue;
-            heads++;
             // the form's last pass, by its structure, and what the song adds after it, a last repeat's or a fade's
             var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             var body = song.Map.Sections.Select((x, i) => i).Where(i => form.Roles[song.Map.Sections[i].SectionId] is not (SectionRole.Intro or SectionRole.Outro)).ToArray();
-            foreach (var index in body.Where(x => x < form.SectionIds.Length).TakeLast(form.Pass).Concat(body.Where(x => x >= form.SectionIds.Length)))
+            // but an edited song (TestCorpus.Edited) whose order plays fewer than three passes, an appearance dropped, which
+            // is no cycle of three passes and plays no head out (SongDecisions.Draw): seed 0 at offset 0, edited, a section
+            // of its 12 dropped, solos its last pass's appearance 9
+            if (TestCorpus.Edited && body.Count(x => x < song.Order.Length) < 3 * form.Pass)
+            {
+                Console.WriteLine($"seed {song.Seed}: {body.Count(x => x < song.Order.Length)} appearances of its order, fewer than three passes, playing no head out");
+                continue;
+            }
+            heads++;
+            foreach (var index in body.Where(x => x < song.Order.Length).TakeLast(form.Pass).Concat(body.Where(x => x >= song.Order.Length)))
                 await Assert.That(song.Solos.ContainsKey(index)).IsFalse().Because($"seed {song.Seed}, section {index}");
         }
 
@@ -95,10 +103,10 @@ public sealed class FormCycleTest
                 continue;
             var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             var body = song.Map.Sections.Select((x, i) => i).Where(i => form.Roles[song.Map.Sections[i].SectionId] is not (SectionRole.Intro or SectionRole.Outro)).ToArray();
-            var after = body.Where(x => x >= form.SectionIds.Length).ToArray();
+            var after = body.Where(x => x >= song.Order.Length).ToArray();
             heads++;
             added += after.Length > 0 ? 1 : 0;
-            foreach (var index in body.Where(x => x < form.SectionIds.Length).TakeLast(form.Pass).Concat(after))
+            foreach (var index in body.Where(x => x < song.Order.Length).TakeLast(form.Pass).Concat(after))
                 await Assert.That(song.Solos.ContainsKey(index)).IsFalse().Because($"seed {song.Seed}, section {index}");
         }
 

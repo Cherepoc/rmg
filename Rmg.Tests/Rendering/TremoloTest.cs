@@ -188,7 +188,7 @@ public sealed class TremoloTest
         foreach (var seed in Enumerable.Range(0, 64))
         {
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
-            var decisions = SongDecisions.Draw(TestCorpus.SongSeed(seed), new SongOverrides(Genre: genre), false, CancellationToken.None);
+            var decisions = SongDecisions.Draw(TestCorpus.SongSeed(seed), song.Overrides, false, CancellationToken.None);
             foreach (var (_, timeline) in song.Song.Notes!)
             foreach (var note in timeline.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildFrom > 0))
             {

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Rendering;
 
 namespace Rmg.Core.Versions;
@@ -19,6 +20,9 @@ public static class SongFingerprint
 
     /// <summary>How many seeds, from 0, are played with each of the values supplied.</summary>
     public const int OverrideSeeds = 8;
+
+    /// <summary>How many songs are played edited, a form edit drawn on each (<see cref="FormEdits.Edit" />), seed by seed from 0, each in a genre after the last.</summary>
+    public const int EditedSongCount = 64;
 
     /// <summary>How many seeds, from 0, are played in each genre.</summary>
     public const int GenreSeeds = 4;
@@ -63,12 +67,31 @@ public static class SongFingerprint
     /// <summary>
     ///     Each song's hash of seeds 0 to <paramref name="count" /> - 1, a line a seed, "seed hash", then of each genre's
     ///     songs, "genre/seed hash", and then of the songs of values supplied, "overrides/index/seed hash", every song the
-    ///     fingerprint hashes, so that two builds' lists compared count the songs a change changed.
+    ///     fingerprint hashes, so that two builds' lists compared count the songs a change changed; and last the edited songs,
+    ///     "edited/genre/seed hash", which the songs' version does not hash, but a change to them is counted.
     /// </summary>
     public static IEnumerable<string> ComputeBySong(int count, IReadOnlyList<(string Id, Genre Genre)> genres) =>
         Enumerable.Range(0, count).AsParallel().AsOrdered().Select(seed => $"{seed} {Hash(Write(seed, SongOverrides.None))}").ToList()
             .Concat(GenreSongs(genres).Select(x => $"{x.Name} {Hash(x.File)}"))
-            .Concat(OverriddenSongs().Select(x => $"{x.Name} {Hash(x.File)}"));
+            .Concat(OverriddenSongs().Select(x => $"{x.Name} {Hash(x.File)}"))
+            .Concat(EditedSongs(genres).Select(x => $"{x.Name} {Hash(x.File)}"));
+
+    /// <summary>
+    ///     The edited songs: seeds 0 to <see cref="EditedSongCount" /> - 1, each in the genres in turn, a form edit drawn on
+    ///     it, as the editor's user might make one, named "edited/genre/seed", in order; none where no genre is given.
+    /// </summary>
+    private static IEnumerable<(string Name, byte[] File)> EditedSongs(IReadOnlyList<(string Id, Genre Genre)> genres) =>
+        Enumerable.Range(0, genres.Count == 0 ? 0 : EditedSongCount).AsParallel().AsOrdered().Select(seed =>
+        {
+            var (id, genre) = genres[seed % genres.Count];
+            var overrides = new SongOverrides(Genre: genre);
+            using (var trace = StateTrace.Start(explains: false))
+            {
+                SongGenerator.GenerateSong((ulong)seed, overrides);
+                overrides = FormEdits.Edit((ulong)seed, overrides, [..trace.Entries]);
+            }
+            return (Name: $"edited/{id}/{seed}", File: Write(seed, overrides));
+        });
 
     private static string Hash(byte[] file) => Convert.ToHexString(SHA256.HashData(file))[..16];
 

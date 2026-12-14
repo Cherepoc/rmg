@@ -23,8 +23,9 @@ public sealed class SectionKeyTest
             int keys(double position) => timeline.GetEffectiveValueAt(position).Mod(12);
             var home = keys(song.Map.Sections[0].Start);
             var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
-            var outro = structure.Roles[structure.SectionIds[^1]] == SectionRole.Outro ? 1 : 0;
-            var played = song.Map.Sections.Take(structure.SectionIds.Length - 1 - outro).ToArray();
+            // the order played, an edited song's (TestCorpus.Edited) as given
+            var outro = structure.Roles[song.Order[^1]] == SectionRole.Outro ? 1 : 0;
+            var played = song.Map.Sections.Take(song.Order.Length - 1 - outro).ToArray();
             foreach (var appearances in played.GroupBy(x => x.SectionId))
                 await Assert.That(appearances.Select(x => keys(x.Start)).Distinct().Count()).IsEqualTo(1).Because($"seed {song.Seed}");
 

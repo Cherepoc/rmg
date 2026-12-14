@@ -322,7 +322,7 @@ public sealed class PolymeterTest
                     continue;
 
                 // the song with its sections in their bars, where every part plays what it plays without the cycle
-                var unrolled = SongGenerator.GenerateSong(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre(genre)),
+                var unrolled = SongGenerator.GenerateSong(TestCorpus.SongSeed(song.Seed), TestCorpus.Overrides(TestCorpus.SongSeed(song.Seed), new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre(genre))),
                     new HashSet<string> { "Polymeter" }, (_, _) => { }, CancellationToken.None);
                 foreach (var span in spans)
                 foreach (var part in plans[span.SectionId].Parts.Where(x => unrolled.Notes!.GetValueOrDefault(unrolled.Track(x))?.Any(n => n.Position >= span.Start && n.Position < span.End) ?? false))

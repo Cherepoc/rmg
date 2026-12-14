@@ -29,10 +29,10 @@ public sealed class GivenFormTest
         var changed = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
         {
             var overrides = seed % 2 == 0 ? SongOverrides.None : new SongOverrides(Genre: GenrePresets.Genre(presets[seed % presets.Length]));
-            var song = TestCorpus.Get(seed, overrides);
+            var song = TestCorpus.Unedited(seed, overrides);
             var again = TestCorpus.Get(seed, overrides with { Form = new GivenForm(FormOf(song)), PlaysLean = LeanOf(song) });
             // and a song given a length, which the lean given keeps its passes from, the length told overridden
-            var lengthened = TestCorpus.Get(seed, overrides with { Length = 200 });
+            var lengthened = TestCorpus.Unedited(seed, overrides with { Length = 200 });
             var lengthenedAgain = TestCorpus.Get(seed, overrides with { Length = 200, Form = new GivenForm(FormOf(lengthened)), PlaysLean = LeanOf(lengthened) });
             return Midi(song.Song).SequenceEqual(Midi(again.Song)) && Midi(lengthened.Song).SequenceEqual(Midi(lengthenedAgain.Song))
                    && lengthenedAgain.Song.Edits!.Overridden.Any(x => x.What == "length") ? null : (int?)seed;
@@ -62,7 +62,7 @@ public sealed class GivenFormTest
     {
         var wrong = TestCorpus.InParallel(Enumerable.Range(0, 32), seed =>
         {
-            var song = TestCorpus.Get(seed, new SongOverrides(LastRepeat: true));
+            var song = TestCorpus.Unedited(seed, new SongOverrides(LastRepeat: true));
             var form = FormOf(song);
             Dictionary<int, int> Plays(CorpusSong x) => x.Trace.Where(t => t.Point == TracePoints.SectionLength).ToDictionary(t => t.Section, t => (int)t.Value!);
             var plays = Plays(song);

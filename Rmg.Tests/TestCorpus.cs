@@ -24,6 +24,13 @@ internal static class TestCorpus
         ? ulong.Parse(offset)
         : 0;
 
+    /// <summary>
+    ///     Whether every song is made edited, a form edit drawn on it from its seed (<see cref="FormEdits.Edit" />), its
+    ///     sections keeping their passes, as the editor's songs are, so that the rules are run on edited forms
+    ///     (<c>RMG_CORPUS_EDITED</c>).
+    /// </summary>
+    public static bool Edited { get; } = Environment.GetEnvironmentVariable("RMG_CORPUS_EDITED") is "1" or "true";
+
     private static readonly ConcurrentDictionary<int, Lazy<CorpusSong>> Songs = new();
 
     /// <summary>The song of the seed, kept and shared where its seed is below <see cref="PlainSeedsKept" />, made afresh past it.</summary>
@@ -161,7 +168,13 @@ internal static class TestCorpus
 
     private static CorpusSong Generate(int seed) => Generate(seed, SongOverrides.None);
 
-    private static CorpusSong Generate(int seed, SongOverrides overrides) => Generate(seed, SongSeed(seed), overrides);
+    private static CorpusSong Generate(int seed, SongOverrides overrides) => Generate(seed, SongSeed(seed), overrides, Edited);
+
+    /// <summary>
+    ///     The song of the seed with what the overrides set, made afresh and never edited, where the corpus is
+    ///     <see cref="Edited" /> too, for a test that gives a song a form itself and compares it with the song unedited.
+    /// </summary>
+    public static CorpusSong Unedited(int seed, SongOverrides overrides) => Generate(seed, SongSeed(seed), overrides, false);
 
     /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
     public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
@@ -169,9 +182,27 @@ internal static class TestCorpus
     /// <summary>The song of its own seed, named by a corpus's, with the stages named left out, traced and made afresh.</summary>
     public static CorpusSong Skipping(int seed, ulong songSeed, SongOverrides overrides, params string[] skipped)
     {
+        overrides = Overrides(songSeed, overrides);
         using var trace = StateTrace.Start(explains: false);
         var song = SongGenerator.GenerateSong(songSeed, overrides, skipped.ToHashSet(), CancellationToken.None);
-        return new CorpusSong(seed, songSeed, song, [..trace.Entries]);
+        return new CorpusSong(seed, songSeed, song, [..trace.Entries], overrides);
+    }
+
+    /// <summary>
+    ///     The overrides the corpus makes the song of its own seed with: those given, and where the corpus is
+    ///     <see cref="Edited" />, the form edit drawn on the song they make, as <see cref="Get(int)" />'s songs are, so that a
+    ///     test making a song of the corpus's itself, to compare with it, makes the same song.
+    /// </summary>
+    public static SongOverrides Overrides(ulong songSeed, SongOverrides overrides)
+    {
+        if (!Edited || overrides.Form is not null)
+            return overrides;
+        return Isolated(() =>
+        {
+            using var trace = StateTrace.Start(explains: false);
+            SongGenerator.GenerateSong(songSeed, overrides, CancellationToken.None);
+            return FormEdits.Edit(songSeed, overrides, [..trace.Entries]);
+        });
     }
 
     /// <summary>The seed the song of a corpus's seed is made from, moved by the offset, for a test that makes the song itself.</summary>
@@ -179,13 +210,14 @@ internal static class TestCorpus
 
     /// <summary>
     ///     The song of its own seed, as a file written of the corpus at another offset names it, made afresh: named by its
-    ///     corpus seed where it is one at this offset, as a seed's distance from the offset may not fit one.
+    ///     corpus seed where it is one at this offset, as a seed's distance from the offset may not fit one; never edited,
+    ///     where the corpus is <see cref="Edited" /> too, as a song named by its seed is the song the seed makes.
     /// </summary>
-    public static CorpusSong OfSongSeed(ulong songSeed, SongOverrides overrides) => Generate(unchecked((int)(songSeed - Offset)), songSeed, overrides);
+    public static CorpusSong OfSongSeed(ulong songSeed, SongOverrides overrides) => Generate(unchecked((int)(songSeed - Offset)), songSeed, overrides, false);
 
     /// <param name="corpusSeed">The corpus's seed of the song, which a test names it by.</param>
     /// <param name="seed">The song's own seed, the corpus's moved by the offset.</param>
-    private static CorpusSong Generate(int corpusSeed, ulong seed, SongOverrides overrides)
+    private static CorpusSong Generate(int corpusSeed, ulong seed, SongOverrides overrides, bool edited)
     {
         // a genre a test built itself checked for the names it gives, as a request's is
         if (overrides.Genre is { } genre)
@@ -196,7 +228,9 @@ internal static class TestCorpus
                 // times slower to generate: a test that explains a state traces a song of its own
                 using var trace = StateTrace.Start(explains: false);
                 var song = SongGenerator.GenerateSong(seed, overrides, CancellationToken.None);
-                return new CorpusSong(corpusSeed, seed, song, [..trace.Entries]);
+                return edited && overrides.Form is null
+                    ? Generate(corpusSeed, seed, FormEdits.Edit(seed, overrides, [..trace.Entries]), false)
+                    : new CorpusSong(corpusSeed, seed, song, [..trace.Entries], overrides);
             }
         );
     }
@@ -213,8 +247,17 @@ internal static class SongRoles
 }
 
 /// <summary>A song of the corpus, its rendering, and what its generation's trace recorded.</summary>
-internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, ImmutableArray<StateTraceEntry> Trace)
+/// <param name="Overrides">What the song was made with in place of its own draws, an edited corpus's form edit among them.</param>
+internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, ImmutableArray<StateTraceEntry> Trace, SongOverrides Overrides)
 {
+    /// <summary>
+    ///     Its sections in the order they play, a last repeat and a fade left out: a form given's where it was applied, as
+    ///     an edited corpus's is, or else the form drawn, which every rule about a place reads.
+    /// </summary>
+    public ImmutableArray<int> Order => Overrides.Form is { } given && Song.Edits!.NotApplied.All(x => x.Edit != "form")
+        ? given.Played
+        : ((SongStructure)Trace.Single(x => x.Point == TracePoints.SongForm).Value!).SectionIds;
+
     /// <summary>Its rendering, made when first read, as many tests read the song's state alone.</summary>
     public RenderedSong Rendered => field ??= Render.RenderSong(Song);
 

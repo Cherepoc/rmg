@@ -123,7 +123,7 @@ public sealed class SongDescriptionsTest
         {
             // the appearances' energies as the song's decisions draw them, apart from the trace the description reads; of two
             // the higher loud and the lower quiet
-            var energies = SongDecisions.Draw(song.SongSeed, Rmg.Core.Composition.SongOverrides.None, false, CancellationToken.None).Energies;
+            var energies = SongDecisions.Draw(song.SongSeed, TestCorpus.Overrides(song.SongSeed, Rmg.Core.Composition.SongOverrides.None), false, CancellationToken.None).Energies;
             if (energies.Distinct().Count() < 2)
                 continue;
 
@@ -160,15 +160,16 @@ public sealed class SongDescriptionsTest
     [Test]
     public async Task DescribingASong_LeavesItAsItsSeedMakesIt()
     {
-        static byte[] Midi()
+        var overrides = TestCorpus.Overrides(TestCorpus.SongSeed(3), Rmg.Core.Composition.SongOverrides.None);
+        byte[] Midi()
         {
             using var stream = new MemoryStream();
-            Rmg.Core.Midi.Write(Rmg.Core.Rendering.Render.RenderSong(Rmg.Core.Composition.SongGenerator.GenerateSong(TestCorpus.SongSeed(3))), stream, null);
+            Rmg.Core.Midi.Write(Rmg.Core.Rendering.Render.RenderSong(Rmg.Core.Composition.SongGenerator.GenerateSong(TestCorpus.SongSeed(3), overrides)), stream, null);
             return stream.ToArray();
         }
 
         var before = Midi();
-        var described = SongDescriptions.Describe(TestCorpus.SongSeed(3), Rmg.Core.Composition.SongOverrides.None, Rmg.Core.Rendering.SongMix.None, CancellationToken.None);
+        var described = SongDescriptions.Describe(TestCorpus.SongSeed(3), overrides, Rmg.Core.Rendering.SongMix.None, CancellationToken.None);
         await Assert.That(described.Sections.Length).IsEqualTo(TestCorpus.Get(3).Map.Sections.Length);
         // the song made again after it is described, as it was
         await Assert.That(Midi().SequenceEqual(before)).IsTrue();

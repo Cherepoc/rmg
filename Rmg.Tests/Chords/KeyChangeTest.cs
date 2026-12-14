@@ -89,7 +89,7 @@ public sealed class KeyChangeTest
             // the last section in its key, or a whole or half step above it where it played before: the appearance the lift
             // may come at, its repeat where it plays twice, the one before an outro where there is one
             var structure = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
-            var ids = structure.SectionIds;
+            var ids = song.Order;
             var at = ids.Length - 1 + ((bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value! ? 1 : 0) - (structure.Roles[ids[^1]] == SectionRole.Outro ? 1 : 0);
             var last = song.Map.Sections[at];
             var before = song.Map.Sections.Take(at).FirstOrDefault(x => x.SectionId == last.SectionId);
