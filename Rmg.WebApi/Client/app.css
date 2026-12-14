@@ -2493,8 +2493,8 @@ canvas.pulse {
 }
 
 /*
- * the song's map (map.js), under the song panel at the window's width: its header, the song's values, the whole song as a
- * strip, its sections, their energy and chords on lanes, and a grid of its parts, a row each, a cell for each section,
+ * the song's map (map.js), the page's editing view, the window to itself: its header, the song's values, the whole song as
+ * a strip, its sections, their energy and chords on lanes, and a grid of its parts, a row each, a cell for each section,
  * every lane and row a head on the left and the song's length across the rest
  */
 .map {
@@ -2508,19 +2508,52 @@ canvas.pulse {
     gap: 10px;
 }
 
-/* the songs so far beside the song panel only, the map under it taking the width */
-@media (min-width: 1041px) {
-    .layout > main:has(> .map:not([hidden])) > .side {
-        bottom: auto;
-        height: calc(var(--map-top, 100%) - 20px);
+/* the editing view: the map alone, from the window's top, its whole width; the page's other panels, its heading and its
+   footer kept as they are, out of sight. Too narrow for a map, the page as it is */
+@media (min-width: 760px) {
+    body.editing {
+        padding: 0;
+    }
+
+    body.editing .layout {
+        display: block;
+        max-width: none;
+    }
+
+    body.editing .layout > :not(main),
+    body.editing .layout > main > :not(.map) {
+        display: none;
+    }
+
+    body.editing .map {
+        border: none;
+        border-radius: 0;
+        padding: 0 16px 16px;
     }
 }
 
+/* the view's bar, on top as the page scrolls, over the playheads, the drop marks and the menus */
 .map-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--panel);
     display: flex;
     align-items: center;
     gap: 8px;
     min-height: 44px;
+    padding: 6px 0;
+}
+
+.map-name {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.map-time {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .map-message {

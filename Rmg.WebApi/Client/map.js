@@ -12,7 +12,7 @@ import {
 import { hasDice, heardAt, nextTake, reachOf, sectionsOf, stateAt, takeAt, takeText, targetName, withoutTake, withTake } from "./takes.js";
 
 /**
- *     The song as a map, under the song panel at the window's width: a header that plays it, the song's values as a bar of
+ *     The song as a map, the page's editing view, in the whole window: a header that plays it, the song's values as a bar of
  *     chips, the whole song as a thin strip, its sections on a lane in the order they play, their energy and their chords
  *     under them, and a grid of the parts that play in it, a row each, a cell for each part in each section, its notes
  *     drawn in it and none where it rests; under them the detail of what is selected, its notes larger and its bars by
@@ -65,9 +65,6 @@ const PARTNERS = { riff: "riffTwin", riffTwin: "riff" };
 /** How far the detail's notes keep from its edges, and each part's band from the next where it shows several. */
 const DETAIL_INSET = 4;
 
-/** The page's side of the window: what it leaves free of the map either side, as its body does. */
-const GUTTER = 16;
-
 /** A General MIDI program's name, the drums' kit's for the drums. */
 function instrumentName(part, program) {
     if (part === "drum") return `${DRUM_KITS.find((x) => x.instrument === program)?.name ?? "Standard"} kit`;
@@ -101,7 +98,8 @@ const HOW_KEY = "rmg.map.how";
 const HOW_PHASE = "RF";
 
 /**
- *     The map, its element placed by the page under the song panel, hidden until it is opened: <paramref name="playOrPause" />
+ *     The map, its element placed by the page under the song panel, hidden until it is opened, and the page then shows it
+ *     alone: <paramref name="back" /> goes back to the song page, <paramref name="playOrPause" />
  *     and <paramref name="stop" /> the song panel's own, and <paramref name="playFrom" /> plays the song from a time in it.
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
  *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
@@ -110,14 +108,22 @@ const HOW_PHASE = "RF";
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getSets, getChoices, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
+export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getChoices, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
     region.hidden = true;
 
-    // --- the header: playing, and what the page says ---------------------------------------------------------------------
+    // --- the header: back to the song page, the song, playing it, and what the page says ----------------------------------
 
+    const leaving = html("button", "map-close", "← Song");
+    leaving.type = "button";
+    leaving.title = "Back to the song page (closes the editor)";
+    leaving.addEventListener("click", () => back());
+    // the song by the name the song panel shows, ✎ where it has changes of yours
+    const name = html("span", "map-name");
+    // where the song is, and its length, as the song panel says them
+    const time = html("span", "map-time", "0:00 / 0:00");
     const play = iconButton("Play", PLAY_ICON, () => playOrPause());
     const fromHere = html("button", "map-from-here", "▶ Play from here");
     fromHere.type = "button";
@@ -141,13 +147,12 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getS
     redoing.title = "Redo the change undone (Ctrl+Shift+Z)";
     redoing.disabled = true;
     redoing.addEventListener("click", () => redo());
-    // what the status line says, while the map is open, which may be scrolled out of sight above it; only said there, with
-    // its buttons
+    // what the status line says, while the map is open, out of sight behind it; only said there, with its buttons
     const message = html("p", "map-message");
     const messageText = html("span", "map-message-text");
     message.append(messageText);
     const header = html("div", "map-header");
-    header.append(play, fromHere, stopping, undoing, redoing, looping, message);
+    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, looping, message);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -2284,22 +2289,9 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getS
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }
 
-    /** Puts the map at the window's width under whatever is above it, and tells its parent where it starts, so that what sits beside that keeps clear of it. */
-    function fit() {
-        if (region.hidden) return;
-        const parent = region.parentElement;
-        if (parent === null) return;
-        const width = document.documentElement.clientWidth;
-        region.style.width = `${width - 2 * GUTTER}px`;
-        region.style.marginLeft = `${GUTTER - parent.getBoundingClientRect().left}px`;
-        parent.style.setProperty("--map-top", `${region.offsetTop}px`);
-    }
-
-    // the map at the window's width as the window changes, and what is above it, which moves it down; its notes drawn
-    // again to the width they have
+    // the notes drawn again to the width they have as the window changes
     let lastWidth = 0;
     const resized = new ResizeObserver(() => {
-        fit();
         const width = lanes.getBoundingClientRect().width;
         if (width !== lastWidth) {
             lastWidth = width;
@@ -2307,7 +2299,6 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getS
             drawDetail();
         }
     });
-    window.addEventListener("resize", fit);
 
     return {
         element: region,
@@ -2316,16 +2307,13 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getS
         },
         open() {
             region.hidden = false;
-            resized.observe(document.body);
             resized.observe(lanes);
-            fit();
             drawNotes();
             drawDetail();
         },
         close() {
             region.hidden = true;
             resized.disconnect();
-            region.parentElement?.style.removeProperty("--map-top");
         },
         /**
          *     Shows a song: its view (the server's), its notes (notes.js), its report (X-Song-Settings), its harmony
@@ -2465,6 +2453,15 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getS
             if (!isLooping || song === null || loopAt === null) return null;
             const { start, end } = song.view.appearances[loopAt];
             return { start, end };
+        },
+        /** The song's name as the song panel shows it, ✎ where it has changes of yours, and its full name in its title. */
+        setName(text, title) {
+            name.textContent = text;
+            name.title = title;
+        },
+        /** Where the song is and its length, as the song panel shows them under its bar. */
+        setTime(elapsed, total) {
+            time.textContent = `${elapsed} / ${total}`;
         },
         /** What the page's status line says, said again in the header. */
         say(text, isError, actions = []) {

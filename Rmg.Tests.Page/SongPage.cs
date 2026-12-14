@@ -319,5 +319,12 @@ public sealed class SongPage : IAsyncDisposable
     /// <summary>Waits until the player can be stopped, which wants the soundfont as well as the song.</summary>
     public Task Playable() => Until(() => Page.Locator("#stop").IsEnabledAsync(), "the song and the soundfont being ready");
 
+    /// <summary>Closes the map's editing view by its ← Song, and waits for the song page back.</summary>
+    public async Task CloseMap()
+    {
+        await Page.Locator(".map-close").ClickAsync();
+        await Until(() => Page.Locator("#map").IsVisibleAsync(), "the song page back");
+    }
+
     public ValueTask DisposeAsync() => _context.DisposeAsync();
 }

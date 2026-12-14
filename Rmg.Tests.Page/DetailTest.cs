@@ -185,18 +185,21 @@ public sealed class DetailTest(Site site)
         var button = page.Page.Locator("#map");
 
         // closed and opened again on the same song
-        await button.ClickAsync();
+        await page.CloseMap();
         var asked = page.Requests.Count;
         await button.ClickAsync();
         await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() > 0, "the map shown again");
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Since(asked).Any(IsJson)).IsFalse();
 
-        // and the song gone back to on the list, after another
-        await page.Generate();
+        // and the song gone back to on the list, after another, by the song panel's Generate and So far's item, out of
+        // sight behind the editing view
+        var before = await page.Seed();
+        await page.Page.Locator("#generate").DispatchEventAsync("click");
+        await page.Until(async () => await page.Seed() != before && await page.IsGenerateEnabled(), "a new song arriving");
         await page.Settled();
         asked = page.Requests.Count;
-        await page.HistoryItem(first).ClickAsync();
+        await page.HistoryItem(first).DispatchEventAsync("click");
         await page.Until(async () => await page.Seed() == first, "the first song back");
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Since(asked).Any(IsJson)).IsFalse().Because(string.Join(", ", page.Since(asked)));

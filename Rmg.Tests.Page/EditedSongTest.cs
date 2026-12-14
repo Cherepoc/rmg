@@ -29,7 +29,8 @@ public sealed class EditedSongTest(Site site)
                 await page.Until(async () => await Blocks(page).CountAsync() == blocks, "the map showing the song's sections");
                 return view;
             }
-            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").ClickAsync(), IsView);
+            // the song panel's Generate, out of sight behind the editing view
+            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").DispatchEventAsync("click"), IsView);
             await page.Until(() => page.IsGenerateEnabled(), "the next song arriving");
         }
     }
@@ -117,7 +118,8 @@ public sealed class EditedSongTest(Site site)
         await DropSecond(page);
         await page.Until(async () => await Edited(page).CountAsync() == 1, "the ✎ entry added");
 
-        // Next: a new song, the edited one left in So far
+        // Next, on the song page: a new song, the edited one left in So far
+        await page.CloseMap();
         await page.Page.Locator("#next").ClickAsync();
         await page.Until(async () => await page.Seed() is var now && now != "" && !now.StartsWith(seed) && await page.IsGenerateEnabled(), "the next song");
         await page.Until(async () => (await page.Status()).StartsWith("Left your edited song; it is in So far ✎."), "the edited song said to be left");
@@ -128,10 +130,12 @@ public sealed class EditedSongTest(Site site)
         await page.Page.Locator("#previous").ClickAsync();
         await page.Until(async () => await CurrentItem(page) == $"✎ {seed}", "the ✎ entry the song on the page");
         await page.Until(async () => await page.Seed() == $"{seed} ✎", "the edited song back");
+        await page.Page.Locator("#map").ClickAsync();
         await page.Until(async () => await Ghosts(page).CountAsync() == 1, "the map showing its dropped section");
         await Assert.That(await page.Page.Locator(".map-header .map-undo").IsEnabledAsync()).IsTrue();
 
         // Next to the newer song, and Back to your edited song
+        await page.CloseMap();
         await page.Page.Locator("#next").ClickAsync();
         await page.Until(async () => await page.Seed() == next, "the newer song again");
         await page.Until(() => StatusAction(page, "Back to your edited song").IsVisibleAsync(), "Back to your edited song offered");
@@ -140,6 +144,8 @@ public sealed class EditedSongTest(Site site)
         await page.Until(async () => await page.Seed() == $"{seed} ✎", "the edited song back");
         await Assert.That(await CurrentItem(page)).IsEqualTo($"✎ {seed}");
         await page.Until(() => page.Page.Locator(".map-header .map-undo").IsEnabledAsync(), "its changes to undo back");
+        await page.Page.Locator("#map").ClickAsync();
+        await page.Until(async () => await Ghosts(page).CountAsync() == 1, "the map showing its dropped section");
 
         // its Undo takes the drop back, the song unedited again
         var request = await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
@@ -153,15 +159,17 @@ public sealed class EditedSongTest(Site site)
     public async Task WhileTheMapIsOpen_TheSongDoesNotGoOnToTheNextAtItsEnd()
     {
         await using var page = await SongPage.Open(site);
-        await OpenMap(page);
-        await page.Playable();
+        await page.FirstSong();
         if (await page.Page.Locator("#autoplay").GetAttributeAsync("aria-pressed") != "true")
             await page.Page.Locator("#autoplay").ClickAsync();
+        await OpenMap(page);
+        await page.Playable();
         var seed = await page.Seed();
 
+        // played by the map's header while it is open, by the song panel's once it is closed
         async Task PlayToTheEnd()
         {
-            await page.Page.Locator("#play").ClickAsync();
+            await (await page.Page.Locator(".map").IsVisibleAsync() ? page.Page.Locator(".map-header").GetByRole(AriaRole.Button, new() { Name = "Play", Exact = true }) : page.Page.Locator("#play")).ClickAsync();
             await page.Until(async () => await page.Page.Locator("#play").GetAttributeAsync("aria-label") == "Pause", "the song playing");
             await page.Page.EvaluateAsync("() => { const seek = document.getElementById('seek'); seek.value = '0.997'; seek.dispatchEvent(new Event('change')); }");
             await page.Until(async () => await page.Page.Locator("#play").GetAttributeAsync("aria-label") == "Play", "the song ending", 20);
@@ -174,7 +182,7 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(await page.Seed()).IsEqualTo(seed);
 
         // and with it closed, the next song comes, as autoplay has it
-        await page.Page.Locator("#map").ClickAsync();
+        await page.CloseMap();
         await PlayToTheEnd();
         await page.Until(async () => await page.Seed() != seed, "the next song", 15);
         await Assert.That(page.Errors).IsEmpty();
@@ -194,16 +202,18 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(await page.Page.Locator("#seed").GetAttributeAsync("title")).Contains(seed);
         await Assert.That(await page.Page.Locator("#like").IsDisabledAsync()).IsTrue();
         await Assert.That(await page.Page.Locator("#dislike").IsDisabledAsync()).IsTrue();
+        // named so in the view's header too
+        await Assert.That(await page.Page.Locator(".map-name").TextContentAsync()).IsEqualTo($"{seed} ✎");
+
+        // ← Song keeps the edits, the button saying so, and the line under the ratings
+        await page.CloseMap();
+        await Assert.That(await page.Page.Locator("#map").TextContentAsync()).IsEqualTo("Map & edit ✎");
+        await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");
         var note = page.Page.Locator("#ratings-note");
         await Assert.That(await note.IsVisibleAsync()).IsTrue();
         await Assert.That(await note.TextContentAsync()).IsEqualTo("Ratings are for songs as RMG made them.");
         await Assert.That(await page.Page.Locator("#like").GetAttributeAsync("aria-describedby")).IsEqualTo("ratings-note");
         await Assert.That(await page.Page.Locator("#dislike").GetAttributeAsync("aria-describedby")).IsEqualTo("ratings-note");
-
-        // Close map keeps the edits, its button saying so
-        await page.Page.Locator("#map").ClickAsync();
-        await Assert.That(await page.Page.Locator("#map").TextContentAsync()).IsEqualTo("Map & edit ✎");
-        await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -237,9 +247,12 @@ public sealed class EditedSongTest(Site site)
         var seed = await page.Seed();
         var dropped = Order((await DropSecond(page))!);
 
+        await page.CloseMap();
         await page.Page.Locator("#share").ClickAsync();
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");
+        // the song's link, not the editing view's
+        await Assert.That(new Uri(copied).Fragment).IsEqualTo("");
         var asked = new Uri(copied).Query.TrimStart('?').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
         await Assert.That(asked["song"]).IsEqualTo(seed);
         await Assert.That(asked.ContainsKey("edits")).IsTrue();
@@ -303,6 +316,7 @@ public sealed class EditedSongTest(Site site)
         await page.Page.Locator("#map-changes").GetByRole(AriaRole.Button, new() { Name = "Save a copy in So far" }).ClickAsync();
         await page.Until(async () => await Edited(page).CountAsync() == 2, "a copy added");
 
+        await page.CloseMap();
         await page.Page.Locator("#clear-history").ClickAsync();
         await Assert.That(await Edited(page).CountAsync()).IsEqualTo(0);
         await Assert.That(await page.Page.Locator("#history > *").CountAsync()).IsEqualTo(0);

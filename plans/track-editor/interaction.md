@@ -8,10 +8,12 @@ Each control is marked with the phase it arrives in (§10). `P/` = `Rmg.WebApi/C
 Decisions this spec takes (the lead or the owner may overturn them):
 - **D1. Song-level values changed in the map are this song's edits.** The Composition and Parts panels stay "for every
   song" (§6).
-- **D2. Nothing moves.** The transport and `#status` stay in the song panel. **Map** sits in the song panel's name row,
-  after Share. The map opens directly below the panel, at the window's width. Its header has its own Play, ▶ Play from here and
-  Stop, which call the same player, and a message line that mirrors, while the map is open, every `#status` line and every
-  map message, with its buttons. `#status` stays the one live region.
+- **D2. The editor is the page's editing view** (the owner, 14 December 2026, replacing "Nothing moves"; see
+  `full-window.md`). **Map & edit** sits in the song panel's name row, after Share, and opens the view: the map alone in
+  the whole window, the song panel, So far and the other panels out of sight, the address the song's with `#edit`,
+  which Back leaves. Its sticky header has ← Song, the song's name, Play, ▶ Play from here, Stop, the time, Undo,
+  Redo, Loop and a message line that mirrors every `#status` line and every map message, with its buttons. `#status`
+  stays the one live region. Nothing has to fit the window: the lanes scroll across, the page down.
 - **D3. Edits apply by key on any form** (plan §4, §5). Takes and set values land on the same draws whether the order
   was edited by hand or re-laid by the song. Only an edit whose target is gone (its section, its appearance, or its
   bar pattern's letter) is Not applied, and it comes back when the target does. Whatever plays differently is shown as
@@ -366,7 +368,7 @@ The map is the same at every width above 760 px; only the inspector's place chan
 
 | Width | Layout |
 |---|---|
-| **≥ 1280** | The map below the song panel. Header 44 · song bar 32 · overview 16 · lane · grid · detail 180, the inspector docked right at 300 px. On open, the page scrolls the map's top to the viewport's top, so the whole map fits a 768 px laptop; `#status` reaches the user through the message line (D2). |
+| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · lane · grid · detail 180, the inspector docked right at 300 px. `#status` reaches the user through the message line (D2). |
 | **1040-1279** | The same, the inspector at 260 px. No drawer covers the selection. |
 | **760-1039** | From 2c: the detail folded at first, the inspector a bottom sheet. Collapsed, one 40 px bar: breadcrumb, state, ‹ ⚄ ›, Changes (n). Expanded (I, or ▴), half the height, and the lanes scroll to keep the selection above it. Before 2c, the inspector sits below the detail view; a selection made by keyboard scrolls its first row into view when it is off screen, a tap never scrolls. |
 | **< 760** | From 2e, the parts list. Header: Play, Undo, Redo, Hear unedited, Changes (n), Close. Then the section lane, with its ⋯ (the order actions, as on touch), the selected section's chords, and its parts as rows: name, state, ‹ ⚄ ›, mute, solo. Changes (n) opens a sheet with the full Changes tab, whose rows offer only ✕ and Hear it. Values and How it plays are not offered here, so the switch, in the parts list's header, governs takes only. Before 2e, Map is hidden below 760 (§5). |

@@ -117,8 +117,9 @@ const elements = {
     dislike: document.getElementById("dislike"),
 };
 
-/** The map of the song (map.js), under the song panel, playing it through the song panel's player. */
+/** The map of the song (map.js), the page's editing view, playing it through the song panel's player. */
 const map = createMap({
+    back: () => leaveView(),
     playOrPause: () => playOrPause(),
     stop: () => elements.stop.click(),
     playFrom,
@@ -363,6 +364,7 @@ function isEdited() {
 function showName() {
     elements.seed.value = songSeed === null ? "" : isEdited() ? `${songSeed} ✎` : songSeed;
     elements.seed.title = songSeed !== null && isEdited() ? `Song ${currentSong()}, with your changes` : "";
+    map.setName(elements.seed.value, elements.seed.title);
 }
 
 function setPlayIcon(isPlaying) {
@@ -1084,7 +1086,8 @@ function rememberSong(wasRolled = history.state?.rolled === true) {
     if (songSeed === null || !isNamed() || asksQuestion) return;
 
     try {
-        history.replaceState({ rolled: wasRolled }, "", songLink());
+        // kept on the editing view's entry, while it is open, as the view's own address
+        history.replaceState({ ...history.state, rolled: wasRolled }, "", map.isOpen ? `${songLink()}#edit` : songLink());
     } catch {
         // an address that cannot be rewritten costs nothing here; the share button reads the song itself
     }
@@ -1109,6 +1112,7 @@ function sendsAGenre(genre) {
  */
 function songLink() {
     const address = new URL(location.href);
+    address.hash = "";
     address.searchParams.delete("seed");
     address.searchParams.delete("listen");
     address.searchParams.set("song", songSeed);
@@ -2284,6 +2288,12 @@ elements.stop.addEventListener("click", async () => {
 function showElapsed(text) {
     elements.elapsed.textContent = text;
     elements.seek.setAttribute("aria-valuetext", text);
+    showTime();
+}
+
+/** The time and the song's length said again in the map's header. */
+function showTime() {
+    map.setTime(elements.elapsed.textContent, elements.total.textContent);
 }
 
 // a Tab away from the bar is let go of on the next element, so leaving the bar ends the seek too
@@ -3349,6 +3359,7 @@ function showSections(report) {
         return mark;
     }));
     elements.total.textContent = minutesAndSeconds(songSeconds);
+    showTime();
 }
 
 // how far in from the bar's ends its thumb's middle travels, in pixels, as the marks are set in (app.css)
@@ -3390,22 +3401,68 @@ function keptView(request) {
     return { ...answer, song: answer.song.slice(0) };
 }
 
+// Map & edit opens the editing view, a place in the browser's history of its own, the song's address with #edit, which
+// Back leaves
 elements.map.addEventListener("click", () => {
-    if (map.isOpen) {
-        viewAsk?.abort();
-        viewAsk = null;
-        map.close();
-    } else {
-        map.open();
-        map.say(elements.status.textContent, elements.status.classList.contains("error"), statusActions.text === elements.status.textContent ? statusActions.actions : []);
-        if (songSeed !== null) askForView();
-    }
-    showMapButton();
+    if (map.isOpen) return;
+    const address = new URL(location.href);
+    address.hash = "edit";
+    history.pushState({ ...history.state, editing: true }, "", address);
+    openView();
 });
 
-/** The map's button: Close map while it is open, else Map & edit, marked where the song has changes of yours. */
+/**
+ *     The editing view: the map, the page's whole window, everything else hidden; the song asked for again with its view,
+ *     and the address the song's with #edit, as Forward may come back to a place whose song was another.
+ */
+function openView() {
+    document.body.classList.add("editing");
+    map.open();
+    rememberSong();
+    map.say(elements.status.textContent, elements.status.classList.contains("error"), statusActions.text === elements.status.textContent ? statusActions.actions : []);
+    if (songSeed !== null) askForView();
+    showMapButton();
+    window.scrollTo(0, 0);
+}
+
+/** The song page again, the editing view closed, its button focused; the address the song's, as edited in the view. */
+function closeView() {
+    viewAsk?.abort();
+    viewAsk = null;
+    map.close();
+    rememberSong();
+    document.body.classList.remove("editing");
+    showMapButton();
+    elements.map.focus();
+}
+
+/** ← Song: back past the editing view's place in the history, where the page made it, else that address without #edit. */
+function leaveView() {
+    if (history.state?.editing === true) {
+        history.back();
+        return;
+    }
+    const address = new URL(location.href);
+    address.hash = "";
+    history.replaceState({ ...history.state, editing: false }, "", address);
+    closeView();
+}
+
+// Back and Forward in and out of the editing view, by its #edit
+window.addEventListener("popstate", () => {
+    const isEditing = location.hash === "#edit";
+    if (isEditing && !map.isOpen && canEdit()) openView();
+    else if (!isEditing && map.isOpen) closeView();
+});
+
+/** Whether the editing view can open: the server edits, the window is wide enough for it and a song is on the page. */
+function canEdit() {
+    return serverEditor === true && !isNarrow() && songSeed !== null;
+}
+
+/** The map's button: Map & edit, marked where the song has changes of yours. */
 function showMapButton() {
-    elements.map.textContent = map.isOpen ? "Close map" : !isEdited() ? "Map & edit" : "Map & edit ✎";
+    elements.map.textContent = !isEdited() ? "Map & edit" : "Map & edit ✎";
     elements.map.setAttribute("aria-expanded", String(map.isOpen));
 }
 
@@ -3653,6 +3710,7 @@ function render(player, given = null) {
     const duration = player.duration;
     if (duration > 0) playedSeconds = duration;
     elements.total.textContent = minutesAndSeconds(duration > 0 ? duration : songSeconds);
+    showTime();
     let time = given ?? player.currentTime;
 
     // the map's loop: the song gone on past the end of the section looped, from before it, back to its start
@@ -3855,6 +3913,8 @@ async function start() {
     const isListening = startListening();
 
     const linked = linkedSong();
+    // the editing view's address, #edit, before the song's own takes its place
+    const isEditLink = location.hash === "#edit";
     track("page_open", { detail: linked.wasAsked ? "link" : "fresh" });
     const versionShown = showVersion();
 
@@ -3895,6 +3955,11 @@ async function start() {
     else if (isEditedLink)
         generating.then((isGenerated) => {
             if (isGenerated) sayEditedLink(linked);
+        });
+    // a link to the editing view opens its song in it, where the server edits
+    if (isEditLink)
+        Promise.all([generating, versionShown]).then(([isGenerated]) => {
+            if (isGenerated && !map.isOpen && canEdit()) openView();
         });
 
     // listed whatever is loaded, so the dropdown is ready for anyone who opens the panel, and asked for

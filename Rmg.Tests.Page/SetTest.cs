@@ -33,7 +33,8 @@ public sealed class SetTest(Site site)
                 await page.Until(async () => await page.Page.Locator(".map-blocks .map-block").CountAsync() == blocks, "the map showing the song's sections");
                 return view;
             }
-            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").ClickAsync(), IsView);
+            // the song panel's Generate, out of sight behind the editing view
+            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").DispatchEventAsync("click"), IsView);
             await page.Until(() => page.IsGenerateEnabled(), "the next song arriving");
         }
     }
@@ -214,6 +215,7 @@ public sealed class SetTest(Site site)
         var seed = await page.Seed();
         var set = Sets(request!);
 
+        await page.CloseMap();
         await page.Page.Locator("#share").ClickAsync();
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");

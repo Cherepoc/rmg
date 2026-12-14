@@ -33,33 +33,28 @@ public sealed class MapTest(Site site)
     private static double Elapsed(string shown) => shown.Split(":").Select(int.Parse).ToArray() is var parts ? parts[0] * 60 + parts[1] : 0;
 
     [Test]
-    public async Task Map_IsOfferedWhereTheServerEdits_AndOpensBelowTheSongPanel_AndCloses()
+    public async Task Map_IsOfferedWhereTheServerEdits_AndOpensAsTheEditingView_AndCloses()
     {
         await using var page = await SongPage.Open(site);
         await OpenMap(page);
         var button = page.Page.Locator("#map");
         var map = page.Page.Locator(".map");
 
-        await Assert.That(await button.TextContentAsync()).IsEqualTo("Close map");
+        await Assert.That(await button.TextContentAsync()).IsEqualTo("Map & edit");
         await Assert.That(await button.GetAttributeAsync("aria-expanded")).IsEqualTo("true");
         await Assert.That(await button.GetAttributeAsync("title")).IsEqualTo("See the song's sections and parts, and change their order");
-        // under the song panel, and wider than the column the panel is in, within the window
+        // the window's whole width, but the scrollbar's room the page keeps, nothing running off it
         var boxes = await page.Page.EvaluateAsync<double[]>("""
-            () => { const panel = document.querySelector('.song-panel').getBoundingClientRect(), map = document.querySelector('.map').getBoundingClientRect();
-                return [map.top - panel.bottom, map.width - panel.width, document.documentElement.clientWidth - map.right, map.left, document.documentElement.scrollWidth - document.documentElement.clientWidth]; }
+            () => { const map = document.querySelector('.map').getBoundingClientRect();
+                return [map.left, document.body.getBoundingClientRect().right - map.right, document.documentElement.scrollWidth - document.documentElement.clientWidth]; }
             """);
-        await Assert.That(boxes[0]).IsGreaterThanOrEqualTo(0).And.IsLessThan(40);
-        await Assert.That(boxes[1]).IsGreaterThan(0);
-        await Assert.That(boxes[2]).IsGreaterThanOrEqualTo(0);
-        await Assert.That(boxes[3]).IsGreaterThanOrEqualTo(0);
-        await Assert.That(boxes[4]).IsLessThanOrEqualTo(0);
-        // the songs so far beside the panel, clear of the map
-        var side = await page.Page.EvaluateAsync<double>("() => document.querySelector('.map').getBoundingClientRect().top - document.querySelector('.side').getBoundingClientRect().bottom");
-        await Assert.That(side).IsGreaterThanOrEqualTo(0);
+        await Assert.That(boxes[0]).IsEqualTo(0);
+        await Assert.That(boxes[1]).IsEqualTo(0);
+        await Assert.That(boxes[2]).IsLessThanOrEqualTo(0);
         // its header says what the status line says
         await page.Until(async () => await page.Page.Locator(".map-message").TextContentAsync() == await page.Status(), "the header saying the status");
 
-        await button.ClickAsync();
+        await page.CloseMap();
         await Assert.That(await map.IsVisibleAsync()).IsFalse();
         await Assert.That(await button.TextContentAsync()).IsEqualTo("Map & edit");
         await Assert.That(await button.GetAttributeAsync("aria-expanded")).IsEqualTo("false");
@@ -242,14 +237,17 @@ public sealed class MapTest(Site site)
         await Assert.That(IsJson(page.Requests[^1])).IsTrue();
         await Assert.That(page.Requests[^1].Seed).IsEqualTo(await page.Seed());
 
+        // a new song while it is open, by the song panel's Generate, out of sight behind the editing view
         var asked = page.Requests.Count;
-        await page.Generate();
+        var before = await page.Seed();
+        await page.Page.Locator("#generate").DispatchEventAsync("click");
+        await page.Until(async () => await page.Seed() != before && await page.IsGenerateEnabled(), "a new song arriving");
         await page.Settled();
         await Assert.That(page.Since(asked).All(IsJson)).IsTrue();
         // the map shows the new song, its view with it, asked for once
         await Assert.That(page.Since(asked).Count).IsEqualTo(1);
 
-        await page.Page.Locator("#map").ClickAsync();
+        await page.CloseMap();
         asked = page.Requests.Count;
         await page.Generate();
         await page.Settled();

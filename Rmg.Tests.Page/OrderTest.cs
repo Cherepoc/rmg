@@ -28,7 +28,8 @@ public sealed class OrderTest(Site site)
                 await page.Until(async () => await Blocks(page).CountAsync() == blocks, "the map showing the song's sections");
                 return view;
             }
-            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").ClickAsync(), IsView);
+            // the song panel's Generate, out of sight behind the editing view
+            response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").DispatchEventAsync("click"), IsView);
             await page.Until(() => page.IsGenerateEnabled(), "the next song arriving");
         }
     }
