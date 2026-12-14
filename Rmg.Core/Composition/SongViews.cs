@@ -18,6 +18,11 @@ public static class SongViews
         var structure = (SongStructure)trace.First(x => x.Point == TracePoints.SongForm).Value!;
         var energies = trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
         var roles = song.TrackDefinitions.ToDictionary(x => x.Key, x => x.Value.Role);
+        // every part's bar patterns, by its section, the riff's twin playing the riff's, which it draws as
+        var letters = trace.Where(x => x.Point == TracePoints.BarLetters).ToDictionary(
+            x => (x.Section, Role: x.Track == FillGenerator.DrumsTrace ? TrackRole.Drum : roles[x.Track]), x => (ImmutableArray<int>)x.Value!);
+        ImmutableArray<int>? LettersOf(int section, TrackRole role) =>
+            letters.TryGetValue((section, role == TrackRole.RiffTwin ? TrackRole.Riff : role), out var found) ? found : null;
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 
         // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
@@ -49,7 +54,9 @@ public static class SongViews
                 span.BarCount,
                 energies[index],
                 Math.Max(1, (int)Math.Round(span.Duration / span.Meter.PatternDuration)),
-                [..notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order()]
+                [..notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order()],
+                notes.Select(x => x.Role).Distinct().Where(x => LettersOf(span.SectionId, x) is not null).ToImmutableDictionary(x => x,
+                    x => LettersOf(span.SectionId, x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty)
             ))
         ];
         return new SongView(

@@ -312,6 +312,8 @@ internal sealed class SectionGenerator
         var sectionRhythm = new SectionRhythm(rhythm, scheme, _songMelodyBusyness.GenerateSection(Stream(sectionId, SectionStream.MelodyBusyness), tilt), tilt, facets);
 
         var (sectionStrokes, barDrums) = _drums.DrawDrumBars(sectionId, activeDrumTrackNumbers, kit, scheme, rhythm, tilt);
+        var drumLetters = scheme.Across(meter.Phrases).Letters;
+        StateTrace.RecordSection(TracePoints.BarLetters, FillGenerator.DrumsTrace, sectionId, string.Join(" ", drumLetters), drumLetters);
 
         // a heavy band's breakdown now and then, and its form, calm or heavy
         var (breakdown, form) = DrawForm(plan, facets, looped);
@@ -850,6 +852,8 @@ internal sealed class SectionGenerator
                 }
                 : sectionRhythm;
             var seeds = PatternGenerator.DrawSeeds(context, trackStateMaps.Keys, trackRhythm.Scheme);
+            var letters = trackRhythm.Scheme.Across(meter.Phrases).Letters;
+            StateTrace.RecordSection(TracePoints.BarLetters, trackNumber, sectionId, string.Join(" ", letters), letters);
             GeneratedBars BuildBars(ImmutableArray<long> rhythmKeys) => _generators(meter).Patterns.BuildBars(
                 seeds,
                 sectionId,

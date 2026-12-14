@@ -41,6 +41,7 @@ public sealed record EndingView(EndingKind Kind, double Start, double End);
 /// <param name="Energy">Its energy against the song's, its section's and its step by its place.</param>
 /// <param name="Passes">How many times it plays its section's pattern.</param>
 /// <param name="Plays">The parts with notes in it.</param>
+/// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts with patterns of their own.</param>
 public sealed record AppearanceView(
     long Section,
     int Id,
@@ -53,5 +54,6 @@ public sealed record AppearanceView(
     int BarCount,
     double Energy,
     int Passes,
-    ImmutableArray<TrackRole> Plays
+    ImmutableArray<TrackRole> Plays,
+    ImmutableDictionary<TrackRole, ImmutableArray<int>> Letters
 );

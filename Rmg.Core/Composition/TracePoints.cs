@@ -391,6 +391,12 @@ internal static class TracePoints
     /// <summary>A section's phrase scheme, which bars repeat which (a <see cref="Composition.PhraseScheme" />).</summary>
     public const string PhraseScheme = "Phrase scheme";
 
+    /// <summary>
+    ///     A part's bar patterns over its section's pattern, by track, the drums' by theirs (<see cref="FillGenerator.DrumsTrace" />):
+    ///     every bar's letter, as the index of the bar pattern it plays, from 0 (an <c>ImmutableArray&lt;int&gt;</c>).
+    /// </summary>
+    public const string BarLetters = "Bar letters";
+
     /// <summary>A section's chords' own scales, in the progression's order (<see cref="ChordScale" />).</summary>
     public const string ChordScales = "Chord scales";
 

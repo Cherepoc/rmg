@@ -29,7 +29,7 @@ public sealed record SongViewResponse(
         new SpanResponse(Name(view.Intro.Kind), view.Intro.Start, view.Intro.End),
         [
             ..view.Appearances.Select(x => new AppearanceResponse(x.Section, x.Id, Name(x.Role), x.Ordinal, x.Copy, x.Start, x.End, x.FirstBar, x.BarCount, x.Energy, x.Passes,
-                [..x.Plays.Select(Name)]))
+                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value)))
         ],
         new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
         view.Bars,
@@ -62,5 +62,6 @@ public sealed record AppearanceResponse(
     int BarCount,
     double Energy,
     int Passes,
-    ImmutableArray<string> Plays
+    ImmutableArray<string> Plays,
+    ImmutableDictionary<string, ImmutableArray<int>> Letters
 );

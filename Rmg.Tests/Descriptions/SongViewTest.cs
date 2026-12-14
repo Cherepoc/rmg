@@ -36,4 +36,37 @@ public sealed class SongViewTest
             await Assert.That(view.Bars).IsInOrder();
         }
     }
+
+    /// <summary>
+    ///     A song's view gives every part that plays in an appearance, the drums among them, its bar patterns, a letter each
+    ///     bar, the first bar's the first pattern, and every appearance of a section the same over the bars they share.
+    /// </summary>
+    [Test]
+    public async Task ASongsView_GivesEveryPartItsLetters_ABarEach_EveryAppearanceOfASectionAlike()
+    {
+        var (lettered, played) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var view = SongViews.Make(song.Song, song.Rendered, song.Trace);
+            foreach (var appearance in view.Appearances)
+            {
+                foreach (var part in appearance.Plays)
+                {
+                    played++;
+                    if (!appearance.Letters.TryGetValue(part, out var letters))
+                        continue;
+                    lettered++;
+                    await Assert.That(letters.Length).IsEqualTo(appearance.BarCount);
+                    await Assert.That(letters[0]).IsEqualTo(0);
+                    var other = view.Appearances.First(x => x.Id == appearance.Id && x.Letters.ContainsKey(part)).Letters[part];
+                    await Assert.That(letters.Take(other.Length).SequenceEqual(other.Take(letters.Length))).IsTrue().Because($"seed {song.Seed}, {part} in {appearance.Id}");
+                }
+                if (appearance.Plays.Contains(TrackRole.Drum))
+                    await Assert.That(appearance.Letters.ContainsKey(TrackRole.Drum)).IsTrue();
+            }
+        }
+        Console.WriteLine($"{lettered} of {played} parts' appearances lettered");
+        // every part but those with no patterns of their own, a soloist's and a riser's
+        await Assert.That(lettered).IsGreaterThan(played * 3 / 4);
+    }
 }
