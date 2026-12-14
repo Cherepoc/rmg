@@ -1,0 +1,66 @@
+using System.Collections.Immutable;
+using Rmg.Core.Songs;
+
+namespace Rmg.WebApi.Songs;
+
+/// <summary>
+///     A song as the page's map asks for it, in one JSON answer: what the headers of the MIDI answer carry, the file itself
+///     and the song's view (<see cref="SongView" />).
+/// </summary>
+/// <param name="Seed">The seed, in Base62, as <c>X-Song-Seed</c>.</param>
+/// <param name="Version">The songs' version, as <c>X-Song-Version</c>.</param>
+/// <param name="GenreKey">The key its genre is kept by, as <c>X-Genre-Key</c>; none for a song of no genre, or one not kept.</param>
+/// <param name="Report">What it drew or was given, as <c>X-Song-Settings</c>.</param>
+/// <param name="Midi">The MIDI file, in base64.</param>
+public sealed record SongAnswer(string Seed, string Version, string? GenreKey, SongReport Report, string Midi, SongViewResponse View);
+
+/// <summary>A song's view (<see cref="SongView" />) as the page reads it: its roles and kinds by name, as the report names its parts and sections.</summary>
+public sealed record SongViewResponse(
+    FormResponse Form,
+    SpanResponse Intro,
+    ImmutableArray<AppearanceResponse> Appearances,
+    SpanResponse Ending,
+    ImmutableArray<double> Bars,
+    double Seconds
+)
+{
+    public static SongViewResponse Of(SongView view) => new(
+        new FormResponse([..view.Form.SectionIds], view.Form.Roles.OrderBy(x => x.Key).ToImmutableDictionary(x => x.Key.ToString(), x => Name(x.Value)), view.Form.Pass),
+        new SpanResponse(Name(view.Intro.Kind), view.Intro.Start, view.Intro.End),
+        [
+            ..view.Appearances.Select(x => new AppearanceResponse(x.Section, x.Id, Name(x.Role), x.Ordinal, x.Copy, x.Start, x.End, x.FirstBar, x.BarCount, x.Energy, x.Passes,
+                [..x.Plays.Select(Name)]))
+        ],
+        new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
+        view.Bars,
+        view.Seconds
+    );
+
+    private static string Name<T>(T value) where T : notnull
+    {
+        var name = value.ToString()!;
+        return char.ToLowerInvariant(name[0]) + name[1..];
+    }
+}
+
+/// <summary>A song's form as it was drawn: its sections' ids in its order, each id's role, and a cycle's pass, which the page echoes back as given.</summary>
+public sealed record FormResponse(ImmutableArray<int> SectionIds, ImmutableDictionary<string, string> Roles, int Pass);
+
+/// <summary>An intro or an ending: its kind, and where it plays, in seconds.</summary>
+public sealed record SpanResponse(string Kind, double Start, double End);
+
+/// <summary>An appearance of a section (<see cref="AppearanceView" />), its role and its parts by name.</summary>
+public sealed record AppearanceResponse(
+    long Section,
+    int Id,
+    string Role,
+    int Ordinal,
+    int Copy,
+    double Start,
+    double End,
+    int FirstBar,
+    int BarCount,
+    double Energy,
+    int Passes,
+    ImmutableArray<string> Plays
+);

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Rendering;
 using Rmg.Core.Songs;
@@ -14,10 +15,11 @@ namespace Rmg.WebApi.Songs;
 public static class SongEndpoints
 {
     /// <param name="isListening">Whether a song may be asked for with stages left out (<see cref="ServerSettings.IsListening" />).</param>
-    public static void MapSongs(this IEndpointRouteBuilder routes, bool isListening)
+    /// <param name="isEditing">Whether a song may be asked for as JSON with its view, for the page's map (<see cref="ServerSettings.IsEditing" />).</param>
+    public static void MapSongs(this IEndpointRouteBuilder routes, bool isListening, bool isEditing)
     {
         routes.MapPost("/api/songs/generate", (HttpContext context, SongQueue queue, SongLog log, Genres.GenreStore genres, ILoggerFactory loggers, GenerateSongRequest? request) =>
-            GenerateSong(context, queue, log, genres, loggers.CreateLogger(typeof(SongEndpoints)), request, isListening));
+            GenerateSong(context, queue, log, genres, loggers.CreateLogger(typeof(SongEndpoints)), request, isListening, isEditing));
 
         // what a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters,
         // its drum pieces and its scales, in the order a request names them by
@@ -29,8 +31,8 @@ public static class SongEndpoints
             [..Scales.All.Select(x => x.Name)]
         )));
 
-        // what the page shows as RMG's version
-        routes.MapGet("/api/version", () => Results.Ok(new VersionResponse(SongsVersion.Number, SongsVersion.Commit)));
+        // what the page shows as RMG's version, and whether it offers its map
+        routes.MapGet("/api/version", () => Results.Ok(new VersionResponse(SongsVersion.Number, SongsVersion.Commit, isEditing)));
     }
 
     /// <summary>
@@ -40,8 +42,12 @@ public static class SongEndpoints
     ///     that no core waits on the disk, and its genre kept then too, before the file is written, which its label names
     ///     (<see cref="SongsVersion.Label(ulong, string)" />).
     /// </summary>
+    /// <param name="isEditing">
+    ///     Whether a song asked for as JSON (<c>Accept: application/json</c>) is answered so, with its view
+    ///     (<see cref="SongAnswer" />); a server that does not edit answers the MIDI file whatever is asked.
+    /// </param>
     internal static async Task<IResult> GenerateSong(HttpContext context, SongQueue queue, SongLog log, Genres.GenreStore genres, ILogger logger, GenerateSongRequest? request,
-        bool isListening)
+        bool isListening, bool isEditing)
     {
         request ??= new GenerateSongRequest();
 
@@ -83,12 +89,16 @@ public static class SongEndpoints
         SongOutcome ended;
         RenderedSong? renderedSong = null;
         SongReport? report = null;
+        SongView? view = null;
+        // the map's song is viewed from the trace its making records, its explains off, as only it asks for one
+        var isViewed = isEditing && context.Request.GetTypedHeaders().Accept.Any(x => x.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase));
         using (turn)
         {
             try
             {
                 // a song nobody waits for any more is given up, its core going to the next
                 var started = Stopwatch.GetTimestamp();
+                using var trace = isViewed ? StateTrace.Start(explains: false) : null;
                 var song = SongGenerator.GenerateSong(songSeed, overrides, skipped, context.RequestAborted);
                 made = Milliseconds(started);
                 notes = song.Notes?.Values.Sum(x => x.Count);
@@ -96,6 +106,8 @@ public static class SongEndpoints
                 started = Stopwatch.GetTimestamp();
                 renderedSong = Render.RenderSong(song, mix, context.RequestAborted);
                 report = SongReport.Of(song, renderedSong, overrides);
+                if (trace is not null)
+                    view = SongViews.Make(song, renderedSong, trace.Entries);
                 rendered = Milliseconds(started);
                 unconventionality = report.Unconventionality.Value;
 
@@ -140,7 +152,7 @@ public static class SongEndpoints
                 renderedSong!.Write(stream, genreKey is null ? SongsVersion.Label(songSeed) : SongsVersion.Label(songSeed, genreKey));
                 stream.Seek(0, SeekOrigin.Begin);
                 rendered += Milliseconds(started);
-                result = Respond(context, songSeed, report!, stream);
+                result = view is null ? Respond(context, songSeed, report!, stream) : Answer(songSeed, report!, view, stream, genreKey);
             }
             catch (Exception ex)
             {
@@ -170,6 +182,11 @@ public static class SongEndpoints
         return Results.File(stream, "audio/midi", SongFile.GetName(songSeed));
     }
 
+    /// <summary>A song as the map asks for it: the file, what it drew or was given and its view, in one JSON answer (<see cref="SongAnswer" />).</summary>
+    private static IResult Answer(ulong songSeed, SongReport report, SongView view, MemoryStream stream, string? genreKey) =>
+        Results.Json(new SongAnswer(Base62.FromSeed(songSeed), SongsVersion.Number, genreKey, report, Convert.ToBase64String(stream.ToArray()), SongViewResponse.Of(view)),
+            AppJsonContext.Default.SongAnswer);
+
     /// <summary>A song turned away by the queue, as every endpoint that makes one answers it: a client's own too many, or a busy server.</summary>
     internal static IResult Refused(HttpContext context, SongQueue.Refusal refusal)
     {
@@ -188,5 +205,5 @@ public static class SongEndpoints
 /// <param name="Modes">The scales a song may start in, by their names.</param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes);
 
-/// <summary>RMG's version: the songs' number, which goes up when the songs change, and the commit it is built from.</summary>
-public sealed record VersionResponse(string Version, string? Commit);
+/// <summary>RMG's version: the songs' number, which goes up when the songs change, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>
+public sealed record VersionResponse(string Version, string? Commit, bool Editor);

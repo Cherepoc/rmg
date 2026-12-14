@@ -27,6 +27,7 @@ namespace Rmg.WebApi;
 [JsonSerializable(typeof(IReadOnlyDictionary<string, IReadOnlyDictionary<string, System.Text.Json.JsonElement>>))]
 [JsonSerializable(typeof(SongOptions))]
 [JsonSerializable(typeof(SongReport))]
+[JsonSerializable(typeof(SongAnswer))]
 [JsonSerializable(typeof(List<Genres.GenrePreset>))]
 internal sealed partial class AppJsonContext : JsonSerializerContext;
 

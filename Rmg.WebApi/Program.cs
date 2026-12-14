@@ -61,6 +61,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJsonContext.Default));
 
+// the JSON answers compressed, a song's for the map its file and its view, some hundred kilobytes before; over HTTPS
+// too, as the proxy says a request came, since no answer reflects a secret a request sent
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["application/json"];
+});
+
 // a song is a burst of work for one core, so as many are made at once as there are cores, a few more wait their turn,
 // a few a client, taking their turns client by client, and the rest are turned away at once rather than slowing every
 // song down
@@ -89,6 +97,7 @@ var app = builder.Build();
 
 // first, so that everything after it sees the request as the client made it, not as the proxy relayed it
 app.UseForwardedHeaders();
+app.UseResponseCompression();
 
 var soundFonts = SoundFontLibrary.Create(
     app.Environment.WebRootPath, settings!.SoundFontDirectory, settings.DefaultSoundFont);
@@ -154,7 +163,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.MapSoundFonts(soundFonts);
-app.MapSongs(settings.IsListening);
+app.MapSongs(settings.IsListening, settings.IsEditing);
 app.MapSongDescriptions();
 app.MapGenres();
 

@@ -45,6 +45,10 @@ public enum Interfaces
 ///     Whether a song may be asked for with stages of it left out, as the page's listening mode compares a song with and
 ///     without a device: a test instance's, never the live one's.
 /// </param>
+/// <param name="IsEditing">
+///     Whether the page offers its map of a song (the track editor), which asks for a song as JSON with its view: a test
+///     instance's until it is made public.
+/// </param>
 public sealed record ServerSettings(
     int Port,
     Interfaces Interfaces,
@@ -58,7 +62,8 @@ public sealed record ServerSettings(
     int RetentionDays,
     int EventsPerVisitorPerDay,
     int AnalyticsMegabytes,
-    bool IsListening
+    bool IsListening,
+    bool IsEditing
 )
 {
     public const int DefaultPort = 5000;
@@ -89,6 +94,7 @@ public sealed record ServerSettings(
                 null, out var megabytes, out error)) return false;
         if (!TryReadYesOrNo(Value(configuration, "AnalyticsEnabled"), "AnalyticsEnabled", true, out var isCounting, out error)) return false;
         if (!TryReadYesOrNo(Value(configuration, "Listening"), "Listening", false, out var isListening, out error)) return false;
+        if (!TryReadYesOrNo(Value(configuration, "Editor"), "Editor", false, out var isEditing, out error)) return false;
         // a retention past a century's days is no date the store can count back to
         if (retention > MaxRetentionDays)
         {
@@ -128,7 +134,8 @@ public sealed record ServerSettings(
             retention,
             perVisitor,
             megabytes,
-            isListening
+            isListening,
+            isEditing
         );
 
         return true;

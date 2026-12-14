@@ -285,6 +285,8 @@ dotnet run --project Rmg.WebApi -- --port 8080
 | `RetentionDays` | How long events are kept. Default `180` |
 | `EventsPerVisitorPerDay` | Events accepted from one visitor per day. Default `300` |
 | `AnalyticsMegabytes` | How large the analytics file may grow, in megabytes. No default: required, `appsettings.json` sets `4096` |
+| `Listening` | Whether songs may be asked for with stages left out, for the page's listening mode. Default `false`; a test instance's |
+| `Editor` | Whether the page offers its map of a song (the track editor), asking for a song as JSON with its view. Default `false`; the test site's until it is made public |
 
 An invalid value stops the server at start with a message saying which one.
 

@@ -1,0 +1,64 @@
+using System.Collections.Immutable;
+using Rmg.Core.Events;
+using Rmg.Core.Rendering;
+using Rmg.Core.Songs;
+
+namespace Rmg.Core.Composition;
+
+/// <summary>
+///     A song as a map shows it (<see cref="SongView" />), from what its generation decided, as its trace records it, and
+///     from the song as it plays; it decides nothing of its own, so viewing a song leaves it as it is.
+/// </summary>
+public static class SongViews
+{
+    /// <summary>A song viewed, from its rendering and the trace its generation recorded, with explains off (<see cref="StateTrace.Start" />).</summary>
+    public static SongView Make(Song song, RenderedSong rendered, IReadOnlyList<StateTraceEntry> trace)
+    {
+        var map = song.Map!;
+        var structure = (SongStructure)trace.First(x => x.Point == TracePoints.SongForm).Value!;
+        var energies = trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
+        var roles = song.TrackDefinitions.ToDictionary(x => x.Key, x => x.Value.Role);
+        var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
+
+        // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
+        var bars = new List<double>();
+        for (var at = 0.0; at < map.Origin - 1e-9; at += map.Meter.BarDuration)
+            bars.Add(at);
+        var firstBars = new List<int>();
+        foreach (var span in map.Sections)
+        {
+            firstBars.Add(bars.Count);
+            bars.AddRange(span.Bars.Select(x => x.Start));
+        }
+        var last = map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter;
+        for (var at = map.Ending.Start; at < map.Ending.Start + map.Ending.Duration - 1e-9; at += last.BarDuration)
+            bars.Add(at);
+
+        var played = map.Sections.Select(x => x.SectionId).ToArray();
+        ImmutableArray<AppearanceView> appearances =
+        [
+            ..map.Sections.Select((span, index) => new AppearanceView(
+                structure.KeyOf(span.SectionId).Value,
+                span.SectionId,
+                structure.Roles[span.SectionId],
+                SongMap.TimesBefore(played, index),
+                0,
+                rendered.SecondsAt(span.Start),
+                rendered.SecondsAt(span.End),
+                firstBars[index],
+                span.BarCount,
+                energies[index],
+                Math.Max(1, (int)Math.Round(span.Duration / span.Meter.PatternDuration)),
+                [..notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order()]
+            ))
+        ];
+        return new SongView(
+            structure,
+            new IntroView(map.Intro.Kind, 0, rendered.SecondsAt(map.Origin)),
+            appearances,
+            new EndingView(map.Ending.Kind, rendered.SecondsAt(map.Ending.Start), rendered.SecondsAt(map.Ending.Start + map.Ending.Duration)),
+            [..bars.Select(rendered.SecondsAt)],
+            rendered.Seconds
+        );
+    }
+}

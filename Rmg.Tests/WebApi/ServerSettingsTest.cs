@@ -56,6 +56,7 @@ public sealed class ServerSettingsTest
         await Assert.That(settings.AnalyticsMegabytes).IsEqualTo(4096);
         // the live server makes no song with stages left out
         await Assert.That(settings.IsListening).IsFalse();
+        await Assert.That(settings.IsEditing).IsFalse();
     }
 
     /// <summary>The analytics' size, which has no default, unset or blank, stops the server at start, saying which setting.</summary>
@@ -194,7 +195,8 @@ public sealed class ServerSettingsTest
             ("DashboardToken", "a-long-enough-s3cret"),
             ("RetentionDays", "30"),
             ("EventsPerVisitorPerDay", "250"),
-            ("Listening", "true"));
+            ("Listening", "true"),
+            ("Editor", "true"));
 
         await Assert.That(settings.Port).IsEqualTo(8080);
         await Assert.That(settings.Interfaces).IsEqualTo(Interfaces.One);
@@ -204,6 +206,7 @@ public sealed class ServerSettingsTest
         await Assert.That(settings.StateDirectory).IsEqualTo("/var/lib/rmg");
         await Assert.That(settings.DashboardToken).IsEqualTo("a-long-enough-s3cret");
         await Assert.That(settings.IsListening).IsTrue();
+        await Assert.That(settings.IsEditing).IsTrue();
         await Assert.That(settings.RetentionDays).IsEqualTo(30);
         await Assert.That(settings.EventsPerVisitorPerDay).IsEqualTo(250);
     }
