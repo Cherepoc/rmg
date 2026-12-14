@@ -93,6 +93,29 @@ function place(element, start, end, seconds) {
     element.style.width = `${(100 * Math.max(end - start, 0)) / seconds}%`;
 }
 
+/** The lanes' scales, in pixels a second of the song, from the narrowest to the widest, − and + stepping along them. */
+const SCALES = [4, 8, 16, 32, 64];
+
+/** Where the lanes' scale is kept: one of the scales, or "fit" for the song's whole length in the window's room. */
+const SCALE_KEY = "rmg.map.scale";
+
+/** The scale kept in this browser, 16 pixels a second where none is or it is not one of the scales. */
+function keptScale() {
+    const kept = localStorage.getItem(SCALE_KEY);
+    if (kept === "fit") return "fit";
+    return SCALES.includes(Number(kept)) ? Number(kept) : 16;
+}
+
+/** How near the visible part's right edge the playhead comes, as a share of it, before the lanes follow it, and how far in from the left they put it. */
+const FOLLOW_EDGE = 0.95;
+const FOLLOW_AT = 0.25;
+
+/**
+ *     How wide a canvas is drawn, in its own pixels, at most, its scale lowered along a lane longer than that: a long song
+ *     at the widest scale, whose lane is wider than a browser draws a canvas.
+ */
+const CANVAS_WIDEST = 16384;
+
 /** Where "How this works" was dismissed, by the phase whose lines it had. */
 const HOW_KEY = "rmg.map.how";
 const HOW_PHASE = "RF";
@@ -136,6 +159,22 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     looping.title = "Loop the section selected (L)";
     looping.setAttribute("aria-pressed", "false");
     looping.addEventListener("click", () => toggleLoop());
+    // the lanes' scale: half as wide, the song's whole length in the room, and twice as wide
+    const narrower = html("button", "map-zoom-out", "−");
+    narrower.type = "button";
+    narrower.title = "Zoom out (−)";
+    narrower.setAttribute("aria-label", "Zoom out");
+    narrower.addEventListener("click", () => zoom(-1));
+    const fitting = html("button", "map-fit", "Fit");
+    fitting.type = "button";
+    fitting.title = "Fit the whole song in the window (0)";
+    fitting.setAttribute("aria-pressed", "false");
+    fitting.addEventListener("click", () => setScale("fit"));
+    const wider = html("button", "map-zoom-in", "+");
+    wider.type = "button";
+    wider.title = "Zoom in (+)";
+    wider.setAttribute("aria-label", "Zoom in");
+    wider.addEventListener("click", () => zoom(1));
     // the last change taken back, and taken again
     const undoing = html("button", "map-undo", "Undo");
     undoing.type = "button";
@@ -152,7 +191,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     const messageText = html("span", "map-message-text");
     message.append(messageText);
     const header = html("div", "map-header");
-    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, looping, message);
+    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, looping, narrower, fitting, wider, message);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -163,7 +202,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     const overview = html("div", "map-overview");
     overview.setAttribute("aria-hidden", "true");
     const overviewSections = html("div", "map-overview-sections");
-    // what the lanes below show of the song, all of it while they fit the width
+    // what the lanes below show of the song, all of it while they fit the width; a click scrolls them to its place
     const window_ = html("div", "map-window");
     const overviewHead = html("div", "map-playhead");
     overview.append(overviewSections, window_, overviewHead);
@@ -197,6 +236,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     grid.setAttribute("aria-label", "Parts in each section");
 
     lanes.append(sectionLane, energyLane, chordsLane, grid, playhead);
+    // the lanes as wide as the song is long at its scale, scrolled across, their heads staying on the left
+    const scroller = html("div", "map-scroller");
+    scroller.append(lanes);
 
     // --- the detail of what is selected, and what it is in words ---------------------------------------------------------
 
@@ -260,7 +302,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         (isChanges ? changesTab : selectedTab).focus();
     });
 
-    region.append(header, songBar, overview, lanes, detail, inspector);
+    // the song's bar, its whole length, the lanes and the detail, the inspector under them or, where the window is wide, beside them
+    const main = html("div", "map-main");
+    main.append(songBar, overview, scroller, detail);
+    const body = html("div", "map-body");
+    body.append(main, inspector);
+    region.append(header, body);
 
     // --- what is shown, and selected ------------------------------------------------------------------------------------
 
@@ -299,6 +346,92 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     let loopAt = null;
     // the detail's span of the song, which its playhead is placed along
     let detailSpan = null;
+    // the lanes' scale, pixels a second or "fit"; the width their tracks were laid out at, and the song's length then
+    let scale = keptScale();
+    let laid = { width: 0, seconds: 0 };
+    // whether the song plays, and whether the lanes follow its playhead, until a scroll of yours; where the lanes were last
+    // scrolled to by the map, which a scroll elsewhere is yours
+    let isPlaying = false;
+    let isFollowing = true;
+    let scrolledTo = 0;
+
+    /** How wide the lanes' heads are. */
+    const headWidth = () => parseFloat(getComputedStyle(region).getPropertyValue("--head"));
+
+    /** How wide the part of the lanes' tracks the window shows is: the scroller's, but its heads. */
+    const visibleWidth = () => Math.max(scroller.clientWidth - headWidth(), 0);
+
+    /** The pixels a second the scale is: its own, or for "fit" the song's whole length in the room. */
+    const pixelsPerSecond = () => (scale === "fit" ? visibleWidth() / song.view.seconds : scale);
+
+    /** Scrolls the lanes so that a place along their tracks, in pixels, is at the visible part's left edge, as the map's own scroll. */
+    function scrollLanes(x) {
+        scroller.scrollLeft = Math.min(Math.max(x, 0), scroller.scrollWidth - scroller.clientWidth);
+        scrolledTo = scroller.scrollLeft;
+        showWindow();
+    }
+
+    /**
+     *     Lays the lanes out at the scale: their tracks as wide as the song is long, never narrower than the room the window
+     *     leaves, the time at their visible part's left edge kept there. Whether the width changed, which the notes are
+     *     drawn again at.
+     */
+    function layOut() {
+        if (song === null || region.hidden) return false;
+        const seconds = song.view.seconds;
+        const room = visibleWidth();
+        const left = laid.width > 0 ? (scroller.scrollLeft / laid.width) * laid.seconds : 0;
+        const width = Math.floor(scale === "fit" ? room : Math.max(room, seconds * scale));
+        const isChanged = width !== laid.width;
+        laid = { width, seconds };
+        lanes.style.width = `${headWidth() + width}px`;
+        scrollLanes((left / seconds) * width);
+        showZoom();
+        return isChanged;
+    }
+
+    /** The overview's window over the part of the song the lanes show. */
+    function showWindow() {
+        if (laid.width === 0) return;
+        const share = (x) => `${(100 * Math.min(Math.max(x, 0), laid.width)) / laid.width}%`;
+        window_.style.left = share(scroller.scrollLeft);
+        window_.style.width = `calc(${share(scroller.scrollLeft + visibleWidth())} - ${share(scroller.scrollLeft)})`;
+    }
+
+    /** − and + where there is a scale further each way, Fit pressed while it is the scale. */
+    function showZoom() {
+        fitting.setAttribute("aria-pressed", String(scale === "fit"));
+        if (song === null) return;
+        const now = pixelsPerSecond();
+        narrower.disabled = !SCALES.some((x) => x < now);
+        wider.disabled = !SCALES.some((x) => x > now);
+    }
+
+    /** Sets the lanes' scale, kept in this browser, and lays them out at it. */
+    function setScale(next) {
+        scale = next;
+        localStorage.setItem(SCALE_KEY, String(next));
+        if (layOut()) drawNotes();
+        showZoom();
+    }
+
+    /** The next scale narrower (−1) or wider (1) than the one now, Fit's by the pixels a second it comes to. */
+    function zoom(direction) {
+        if (song === null) return;
+        const now = pixelsPerSecond();
+        const next = direction < 0 ? SCALES.findLast((x) => x < now) : SCALES.find((x) => x > now);
+        if (next !== undefined) setScale(next);
+    }
+
+    /** Scrolls the lanes, where a span of the song is out of their visible part, the least that brings it in, its start first. */
+    function revealSpan(start, end) {
+        const visible = visibleWidth();
+        const [left, right] = [(start / laid.seconds) * laid.width, (end / laid.seconds) * laid.width];
+        const at = scroller.scrollLeft;
+        if (right - left > visible || left < at) scrollLanes(left);
+        else if (right > at + visible) scrollLanes(right - visible);
+        else scrollLanes(at);
+    }
 
     /** The appearance selected, by its place in the song; none for the song, a part across it or a ghost. */
     const selectedAppearance = () => (selected === null || selected.kind === "corner" || selected.kind === "row" || selected.kind === "ghost" ? null : selected.column);
@@ -347,6 +480,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         // the loop follows the section selected; a bar selected is of the selection it was selected in
         const at = selectedAppearance();
         if (at !== null) loopAt = at;
+        // in view along the lanes, where it is a section's
+        if (laid.width > 0 && next.kind === "ghost") {
+            const ghostAt = laneItems.find((x) => x.element === marked[0]).at;
+            revealSpan(ghostAt, ghostAt);
+        } else if (laid.width > 0 && next.column !== undefined) revealSpan(song.view.appearances[next.column].start, song.view.appearances[next.column].end);
+        else scrollLanes(scroller.scrollLeft);
         bar = null;
         barAt = 0;
         showFromHere();
@@ -356,7 +495,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
 
     /** Brings the first line of what is selected into view where it is below the window, at the widths it sits under the detail, for a selection made by the keys. */
     function reveal() {
-        if (!window.matchMedia("(max-width: 1039px)").matches) return;
+        if (!window.matchMedia("(max-width: 1279px)").matches) return;
         const first = selectedPanel.firstElementChild;
         if (first === null) return;
         const box = first.getBoundingClientRect();
@@ -1338,6 +1477,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             x.classList.toggle("is-selected", i === index);
             x.setAttribute("aria-selected", String(i === index));
         });
+        // its place along the lanes in view
+        const { start, end } = barSpan(song.view.appearances[selectedAppearance()], index);
+        revealSpan(start, end);
     }
 
     // a bar reached by Tab is selected as one reached by the arrows is
@@ -1795,16 +1937,18 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /** Draws every row's notes on its canvas, at the width it has now: a pitched part's as a piano roll, the drums' as hits. */
     function drawNotes() {
         if (song === null || region.hidden) return;
-        const scale = window.devicePixelRatio || 1;
+        const ratio = window.devicePixelRatio || 1;
         const seconds = song.view.seconds;
         for (const [r, { part, notes }] of rows.entries()) {
             const canvas = grid.querySelectorAll("canvas.map-notes")[r];
             const { width, height } = canvas.getBoundingClientRect();
             if (width === 0 || height === 0) continue;
-            canvas.width = Math.round(width * scale);
-            canvas.height = Math.round(height * scale);
+            // across, no wider than a canvas is drawn
+            const across = Math.min(ratio, CANVAS_WIDEST / width);
+            canvas.width = Math.round(width * across);
+            canvas.height = Math.round(height * ratio);
             const context = canvas.getContext("2d");
-            context.scale(scale, scale);
+            context.scale(across, ratio);
             context.fillStyle = `hsl(${hueOf(part)} 65% 48%)`;
             if (notes.length === 0) continue;
             const [low, high] = notes.reduce(([low, high], x) => [Math.min(low, x.pitch), Math.max(high, x.pitch)], [127, 0]);
@@ -2289,12 +2433,42 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }
 
-    // the notes drawn again to the width they have as the window changes
+    // a scroll of the lanes the map did not make is yours, which stops them following the playhead; the overview's window
+    // follows them either way
+    scroller.addEventListener("scroll", () => {
+        if (Math.abs(scroller.scrollLeft - scrolledTo) > 1) isFollowing = false;
+        scrolledTo = scroller.scrollLeft;
+        showWindow();
+    });
+
+    // a click on the overview scrolls the lanes to its time, a quarter in from the left of what they show, as yours
+    overview.addEventListener("click", (event) => {
+        if (song === null || laid.width === 0) return;
+        const box = overview.getBoundingClientRect();
+        const share = Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1);
+        isFollowing = false;
+        scrollLanes(share * laid.width - FOLLOW_AT * visibleWidth());
+    });
+
+    // the scale's keys, wherever the map has focus but in a field: − narrower, = or + wider, 0 the song's whole length
+    region.addEventListener("keydown", (event) => {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest("input, select, textarea, [contenteditable]")) return;
+        if (event.key === "-") zoom(-1);
+        else if (event.key === "=" || event.key === "+") zoom(1);
+        else if (event.key === "0") setScale("fit");
+        else return;
+        event.preventDefault();
+    });
+
+    // the lanes laid out again, and the notes drawn again, to the width the window leaves them as it changes; the inspector
+    // kept under the header, whatever its height
     let lastWidth = 0;
     const resized = new ResizeObserver(() => {
-        const width = lanes.getBoundingClientRect().width;
+        region.style.setProperty("--header-height", `${header.offsetHeight}px`);
+        const width = scroller.clientWidth;
         if (width !== lastWidth) {
             lastWidth = width;
+            layOut();
             drawNotes();
             drawDetail();
         }
@@ -2307,7 +2481,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         },
         open() {
             region.hidden = false;
-            resized.observe(lanes);
+            resized.observe(scroller);
+            resized.observe(header);
+            layOut();
             drawNotes();
             drawDetail();
         },
@@ -2341,6 +2517,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             showEnergy(view);
             showChords(view, harmony);
             showGrid(view, names);
+            layOut();
 
             // the places that play otherwise than before the change, by their part and appearance, their top edges marked,
             // those but the ones the change was made to named, a part changed in every appearance of a section named once
@@ -2441,6 +2618,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             const share = Math.min(Math.max(seconds / song.view.seconds, 0), 1);
             lanes.style.setProperty("--at", String(share));
             overview.style.setProperty("--at", String(share));
+            // the lanes following it while it plays, where it has left what they show or nears its right edge
+            const x = share * laid.width;
+            const visible = visibleWidth();
+            if (isPlaying && isFollowing && (x < scroller.scrollLeft || x > scroller.scrollLeft + FOLLOW_EDGE * visible)) scrollLanes(x - FOLLOW_AT * visible);
             // and over the detail, where its span has the time
             if (detailSpan !== null) {
                 const inside = seconds >= detailSpan.start && seconds <= detailSpan.end;
@@ -2474,10 +2655,16 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             }));
             message.classList.toggle("error", isError);
         },
-        /** Whether the song plays, which Play shows as Pause. */
-        setPlaying(isPlaying) {
-            play.querySelector("path").setAttribute("d", isPlaying ? PAUSE_ICON : PLAY_ICON);
-            play.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+        /** Whether the song plays, which Play shows as Pause; played again, the lanes follow it again. */
+        setPlaying(playing) {
+            if (playing && !isPlaying) isFollowing = true;
+            isPlaying = playing;
+            play.querySelector("path").setAttribute("d", playing ? PAUSE_ICON : PLAY_ICON);
+            play.setAttribute("aria-label", playing ? "Pause" : "Play");
+        },
+        /** The song played from a time in it, by Play from here or a seek: the lanes follow the playhead again. */
+        follow() {
+            isFollowing = true;
         },
         /** Whether the player has the song and a soundfont, which playing wants. */
         setReady(ready) {

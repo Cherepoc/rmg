@@ -2326,7 +2326,8 @@ elements.seek.addEventListener("input", async () => {
 });
 
 elements.seek.addEventListener("change", async () => {
-    // shown at once, the ticks leaving it until the player is there
+    // shown at once, the ticks leaving it until the player is there, the map's lanes following it again
+    map.follow();
     settlesAt = performance.now() + SETTLE_MS;
     showElapsed(minutesAndSeconds(timeAt(Number(elements.seek.value))));
     showHarmony(timeAt(Number(elements.seek.value)));
@@ -3688,6 +3689,7 @@ document.addEventListener("keydown", (event) => {
 /** Plays the song from a time in it, as the map's Play from here asks: the player moved there, and playing. */
 async function playFrom(seconds) {
     if (!hasSoundFont || !hasSong) return;
+    map.follow();
     cancelPendingPlay();
     await deliver();
     await withPlayer(async (player) => {

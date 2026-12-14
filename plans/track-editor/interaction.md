@@ -368,8 +368,8 @@ The map is the same at every width above 760 px; only the inspector's place chan
 
 | Width | Layout |
 |---|---|
-| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · lane · grid · detail 180, the inspector docked right at 300 px. `#status` reaches the user through the message line (D2). |
-| **1040-1279** | The same, the inspector at 260 px. No drawer covers the selection. |
+| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · lane · grid · detail 260, the inspector docked right at 320 px, sticky under the header. The lanes at a scale of their own (16 px a second, − Fit +), scrolled across with their heads kept, the overview's window showing what they show, the playhead followed while playing until the user scrolls. `#status` reaches the user through the message line (D2). |
+| **1040-1279** | The same, the inspector under the detail, at the lanes' width. No drawer covers the selection. |
 | **760-1039** | From 2c: the detail folded at first, the inspector a bottom sheet. Collapsed, one 40 px bar: breadcrumb, state, ‹ ⚄ ›, Changes (n). Expanded (I, or ▴), half the height, and the lanes scroll to keep the selection above it. Before 2c, the inspector sits below the detail view; a selection made by keyboard scrolls its first row into view when it is off screen, a tap never scrolls. |
 | **< 760** | From 2e, the parts list. Header: Play, Undo, Redo, Hear unedited, Changes (n), Close. Then the section lane, with its ⋯ (the order actions, as on touch), the selected section's chords, and its parts as rows: name, state, ‹ ⚄ ›, mute, solo. Changes (n) opens a sheet with the full Changes tab, whose rows offer only ✕ and Hear it. Values and How it plays are not offered here, so the switch, in the parts list's header, governs takes only. Before 2e, Map is hidden below 760 (§5). |
 

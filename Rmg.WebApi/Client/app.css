@@ -2606,11 +2606,22 @@ canvas.pulse {
     color: var(--muted);
 }
 
-/* the whole song, thin, its sections in their colours and the window of what the lanes show, at the lanes' width */
+/* the song's bar, its whole length, the lanes and the detail, and under them what is selected, in words */
+.map-body,
+.map-main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* the whole song, thin, across the window's room, its sections in their colours and the window of the part the lanes
+   show; a click scrolls them there */
 .map-overview {
     position: relative;
     height: 16px;
     margin-left: var(--head);
+    cursor: pointer;
 }
 
 .map-overview-sections > span {
@@ -2634,11 +2645,35 @@ canvas.pulse {
     pointer-events: none;
 }
 
+/* the lanes, as wide as the song is long at its scale (map.js), scrolled across; what scrolls them into view keeps clear
+   of their heads */
+.map-scroller {
+    overflow-x: auto;
+    scroll-padding-left: var(--head);
+}
+
 .map-lanes {
     position: relative;
     display: flex;
     flex-direction: column;
     gap: 4px;
+}
+
+/* a lane's or a row's head, on the left of what the lanes show however far they are scrolled, over the blocks, the cells
+   and the playhead, under the menus */
+.map-lanes .map-lane-head,
+.map-corner,
+.map-row-head {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    background: var(--panel);
+}
+
+.map-lanes .map-lane-head {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
 }
 
 /* where the song is, over the lanes and the strip, from the heads' edge */
@@ -2890,6 +2925,12 @@ canvas.pulse {
     box-shadow: inset 0 -4px 0 var(--accent);
 }
 
+/* a head selected as solid as it is unselected, what scrolls under it unseen */
+.map-row-head.is-selected,
+.map-corner.is-selected {
+    background: color-mix(in srgb, var(--accent) 20%, var(--panel));
+}
+
 /* keyboard focus, on one block or one place of the grid, as offset dashes; none from a click */
 .map-block:focus-visible,
 .map-corner:focus-visible,
@@ -2899,6 +2940,12 @@ canvas.pulse {
     outline: 2px dashed var(--accent);
     outline-offset: 2px;
     z-index: 1;
+}
+
+/* a head focused still over what scrolls under it */
+.map-corner:focus-visible,
+.map-row-head:focus-visible {
+    z-index: 4;
 }
 
 .map-block:focus:not(:focus-visible),
@@ -2919,7 +2966,7 @@ canvas.pulse {
 .map-detail {
     display: grid;
     grid-template-columns: var(--head) minmax(0, 1fr);
-    height: 180px;
+    height: 260px;
     margin-top: 6px;
 }
 
@@ -2993,10 +3040,30 @@ canvas.pulse {
     outline: none;
 }
 
-/* what is selected, in words, under the detail until the inspector docks beside the map */
+/* what is selected, in words, under the detail, or where the window is wide beside the map, under the header as the page
+   scrolls, scrolled on its own */
 .map-inspector {
     border-top: 1px solid var(--border);
     padding-top: 8px;
+}
+
+@media (min-width: 1280px) {
+    .map-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        align-items: start;
+        gap: 16px;
+    }
+
+    .map-inspector {
+        position: sticky;
+        top: var(--header-height, 44px);
+        max-height: calc(100vh - var(--header-height, 44px));
+        overflow-y: auto;
+        border-top: none;
+        border-left: 1px solid var(--border);
+        padding: 8px 0 8px 16px;
+    }
 }
 
 .map-tabs {
