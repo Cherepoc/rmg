@@ -227,7 +227,7 @@ internal sealed class SectionGenerator
     ///     others as they are; one by a track the track's part's, which a take of the part draws again (<see cref="SongTakes" />).
     /// </summary>
     private IGenerationContext Stream(int sectionId, SectionStream stream, int place) => _context.CreateContext(SongTakes.IsByTrack(stream)
-        ? _takes.Apply(Seeds.Derive(OwnSeed(sectionId, stream), place), _keyOf(sectionId), _tracks.Definitions.TryGetValue(place, out var track) ? track.Role : null)
+        ? _takes.Apply(Seeds.Derive(OwnSeed(sectionId, stream), place), _keyOf(sectionId), _tracks.Definitions.TryGetValue(place, out var track) ? track.Role.Source() : null)
         : Seeds.Derive(StreamSeed(sectionId, stream), place));
 
     /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it, as a take of its section or its part has it.</summary>

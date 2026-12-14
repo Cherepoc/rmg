@@ -53,6 +53,10 @@ internal sealed class SongFormGenerator
     // the parts the song plays, one of which it may open on alone
     private readonly IReadOnlySet<TrackRole> _playing;
 
+    // the takes the song is given, which a drop's draws at a line take as the section it leads into has them, by its key
+    private readonly SongTakes _takes;
+    private readonly Func<int, SectionKey> _keyOf;
+
     public SongFormGenerator(
         IGenerationContext context,
         IGenerationContext introContext,
@@ -66,7 +70,9 @@ internal sealed class SongFormGenerator
         bool hasDrums,
         bool drumsKeepTime,
         IGenerationContext hookContext,
-        IReadOnlySet<TrackRole> playing
+        IReadOnlySet<TrackRole> playing,
+        SongTakes takes,
+        Func<int, SectionKey> keyOf
     )
     {
         _context = context;
@@ -82,6 +88,8 @@ internal sealed class SongFormGenerator
         _drumsKeepTime = hasDrums && drumsKeepTime;
         _hookContext = hookContext;
         _playing = playing;
+        _takes = takes;
+        _keyOf = keyOf;
     }
 
     /// <summary>A plan whose hook has no chorus to quote with another of the genre's intros, from a sequence of its own, a count-in where the drums keep time, half of one now and then.</summary>
@@ -425,9 +433,11 @@ internal sealed class SongFormGenerator
         {
             var line = lines[i];
             var place = map.PlaceKey(line.Position);
-            var dropping = new GenerationContext(Seeds.Derive(dropSeed, place)).TestProbability(drop);
-            var kind = new GenerationContext(Seeds.Derive(kindSeed, place)).Pick(kinds);
-            var rolls = snare >= 0 && new GenerationContext(Seeds.Derive(rollSeed, place)).TestProbability(roll);
+            // as a take of the section the line leads into has them
+            GenerationContext Taken(ulong seed, SongStream stream) => new(_takes.ApplyAt(Seeds.Derive(seed, place), stream, map, _keyOf, line.Position, null));
+            var dropping = Taken(dropSeed, SongStream.Drops).TestProbability(drop);
+            var kind = Taken(kindSeed, SongStream.DropKind).Pick(kinds);
+            var rolls = snare >= 0 && Taken(rollSeed, SongStream.BuildRoll).TestProbability(roll);
             if (!line.Lifts || line.Position >= end || !dropping)
                 continue;
             // but where the band does not come back on it, the section's first bar leaving every pitched part out, as a

@@ -86,7 +86,7 @@ internal static class LineFills
 
     public const double RunStep = 0.25;
 
-    /// <param name="streams">A run's own sequence, by its line's place (<see cref="SongMap.PlaceKey" />), so that the runs before it leave it.</param>
+    /// <param name="streams">A run's own sequence, by its line's position, keyed by its place (<see cref="SongDecisions.PlaceStream(SongStream, double)" />), so that the runs before it leave it.</param>
     /// <param name="taken">The lines another line walks into, which this one leaves to it.</param>
     /// <param name="chords">The chords part, whose chord as it strikes it a walk's note keeps to (<see cref="Realizer.BandAt" />).</param>
     /// <returns>The song, and the lines this line walks into.</returns>
@@ -96,7 +96,7 @@ internal static class LineFills
         PitchInstrumentTrack definition,
         KeyValuePair<int, IInstrumentTrack> chords,
         IReadOnlyList<PlayedRun> runs,
-        Func<long, IGenerationContext> streams,
+        Func<double, IGenerationContext> streams,
         SongMap map,
         Way way,
         IReadOnlySet<double> taken
@@ -110,7 +110,7 @@ internal static class LineFills
         var events = track.EventTimeline.ToList();
         foreach (var run in runs)
         {
-            if (!streams(map.PlaceKey(run.Line)).TestProbability(Tilt.Of(SectionEnergy.HighOdds, run.Lift).Chance(way.Chance, 1)))
+            if (!streams(run.Line).TestProbability(Tilt.Of(SectionEnergy.HighOdds, run.Lift).Chance(way.Chance, 1)))
                 continue;
 
             var sweeps = way.Runs;

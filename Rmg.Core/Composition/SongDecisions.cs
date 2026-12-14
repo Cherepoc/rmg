@@ -84,6 +84,9 @@ internal sealed record SongDecisions(
     /// <summary>The values the editor sets its parts in its sections, which the stages after assembly play too (<see cref="SongSets" />).</summary>
     public required SongSets Sets { get; init; }
 
+    /// <summary>The takes the song is given, which every stream placed in a section is drawn by (<see cref="SongTakes" />).</summary>
+    public required SongTakes Takes { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -128,30 +131,55 @@ internal sealed record SongDecisions(
     /// <summary>A stage's own stream.</summary>
     public IGenerationContext Stream(SongStream stream) => SongGenerator.CreateStream(Seed, stream);
 
-    /// <summary>A stage's own stream for each place, such as an appearance or a section.</summary>
+    /// <summary>A stage's own stream for each place that is no section's, such as a track, a part or a facet.</summary>
     public IGenerationContext Stream(SongStream stream, long place) => SongGenerator.CreateStream(Seed, stream, place);
 
     /// <summary>A section's key, which a stream of the section is keyed by (<see cref="SongStructure.KeyOf" />).</summary>
     public SectionKey KeyOf(int sectionId) => Structure.KeyOf(sectionId);
 
-    /// <summary>A stage's own stream for each section, by its key.</summary>
-    public IGenerationContext Stream(SongStream stream, SectionKey section) => Stream(stream, section.Value);
+    /// <summary>A stage's own stream for each section, by its key, as a take of the section has it (<see cref="SongTakes" />).</summary>
+    public IGenerationContext Stream(SongStream stream, SectionKey section) => Taken(Placed(Seed, stream, section.Value), stream, StreamPlace.Of(section), section, null);
 
-    /// <summary>A stage's own stream for each section, by its key, and a place in it, such as a track.</summary>
-    public IGenerationContext Stream(SongStream stream, SectionKey section, long other) => Stream(stream, section.Value, other);
+    /// <summary>A stage's own stream for each section, by its key, and a place in it, such as a track, as a take of the section has it.</summary>
+    public IGenerationContext Stream(SongStream stream, SectionKey section, long other) =>
+        Taken(Seeds.Derive(Placed(Seed, stream, section.Value), other), stream, StreamPlace.Of(section), section, other);
 
-    /// <summary>A stage's own stream for each pair of places, such as a section and a track.</summary>
-    public IGenerationContext Stream(SongStream stream, long place, long other) => new GenerationContext(Seeds.Derive(Seeds.Derive(Seeds.Derive(Seed, (int)stream), place), other));
+    /// <summary>A stage's own stream for each pair of places that are no section's, such as a pair of parts.</summary>
+    public IGenerationContext Stream(SongStream stream, long place, long other) => new GenerationContext(Seeds.Derive(Placed(Seed, stream, place), other));
 
     /// <summary>
     ///     A stage's own stream for each appearance, by its place among those played (<see cref="Played" />), keyed by its
-    ///     section and what the appearance is (<see cref="IdentityOf" />), so that an appearance added or moved before it leaves it as it was.
+    ///     section and what the appearance is (<see cref="IdentityOf" />), so that an appearance added or moved before it leaves
+    ///     it as it was, as a take of its section has it.
     /// </summary>
-    public IGenerationContext AppearanceStream(SongStream stream, int index) => Stream(stream, Form.Map.Appearances[index]);
+    public IGenerationContext AppearanceStream(SongStream stream, int index) =>
+        Taken(Placed(Seed, stream, Form.Map.Appearances[index]), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), null);
 
-    /// <summary>A stage's own stream for each appearance (<see cref="AppearanceStream(SongStream, int)" />) and another place in it.</summary>
-    public IGenerationContext AppearanceStream(SongStream stream, int index, int other) => Stream(stream, Form.Map.Appearances[index], other);
+    /// <summary>A stage's own stream for each appearance (<see cref="AppearanceStream(SongStream, int)" />) and another place in it, such as a track.</summary>
+    public IGenerationContext AppearanceStream(SongStream stream, int index, int other) =>
+        Taken(Seeds.Derive(Placed(Seed, stream, Form.Map.Appearances[index]), other), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), other);
 
+    /// <summary>
+    ///     A stage's own stream for each place in the song, by its position (<see cref="SongMap.PlaceKey" />), as a take of the
+    ///     section it is taken in has it (<see cref="SongMap.TakenIn" />).
+    /// </summary>
+    public IGenerationContext PlaceStream(SongStream stream, double position) => new GenerationContext(TakenAt(Placed(Seed, stream, Form.Map.PlaceKey(position)), stream, position));
+
+    /// <summary>A stage's own stream for each place in the song (<see cref="PlaceStream(SongStream, double)" />) and a track's own in it.</summary>
+    public IGenerationContext PlaceStream(SongStream stream, double position, int track) =>
+        new GenerationContext(Takes.ApplyAt(Seeds.Derive(Placed(Seed, stream, Form.Map.PlaceKey(position)), track), stream, Form.Map, KeyOf, position, track));
+
+    /// <summary>
+    ///     A seed a stage derives itself from a stream's for a place in the song by its position, as a take of the section it is
+    ///     taken in has it (<see cref="PlaceStream(SongStream, double)" />).
+    /// </summary>
+    public ulong TakenAt(ulong seed, SongStream stream, double position) => Takes.ApplyAt(seed, stream, Form.Map, KeyOf, position, null);
+
+    /// <summary>A stream's own seed for a place, before any take: the song's seed's, by the stream, by the place.</summary>
+    internal static ulong Placed(ulong seed, SongStream stream, long place) => Seeds.Derive(Seeds.Derive(seed, (int)stream), place);
+
+    /// <summary>A placed stream as the takes have it (<see cref="SongTakes.Apply(ulong, SongStream, StreamPlace, SectionKey?, long?)" />).</summary>
+    private GenerationContext Taken(ulong seed, SongStream stream, StreamPlace place, SectionKey section, long? other) => new(Takes.Apply(seed, stream, place, section, other));
 
     /// <summary>A facet's value as the rhythm's unconventionality, for a choice that leans by it.</summary>
     public RhythmicUnconventionality Of(Facet facet) => new(Facets[facet]);
@@ -329,13 +357,15 @@ internal sealed record SongDecisions(
             return vocabulary;
         });
         var sets = new SongSets(overrides.Sets ?? []);
+        // the takes the song is given, which its sections' streams and every stream placed in a section are drawn by
+        var takes = new SongTakes(overrides.Takes ?? [], tracks.Definitions.ToDictionary(x => x.Key, x => x.Value.Role));
         var partRhythms = GenreChoices.Rhythms.Values.ToImmutableDictionary(x => x.Name, x => x.Options.ToImmutableDictionary(o => o.Name, o => ((genre.Names(x) ? genre.Shift(x, o.Name) : 0) + 1) / 2));
         StateTrace.RecordSong(TracePoints.PartRhythms, string.Join("; ", partRhythms.Select(x => x.Key)), partRhythms);
         var sectionGenerator = new SectionGenerator(
             root,
             Seeds.Derive(seed, (int)SongStream.Sections),
             structure.KeyOf,
-            new SongTakes(overrides.Takes ?? []),
+            takes,
             sets,
             tracks,
             songUnconventionality,
@@ -368,7 +398,9 @@ internal sealed record SongDecisions(
             !absent.Contains(TrackRole.Drum),
             drumJob == DrumJob.Groove,
             Stream(SongStream.HookIntro),
-            SongParts.All.Except(absent).ToHashSet()
+            SongParts.All.Except(absent).ToHashSet(),
+            takes,
+            structure.KeyOf
         );
         var plan = formGenerator.Plan(sectionIds);
         // a section in a meter of its own now and then, a chorus the likelier, each drawing from a stream of its own
@@ -490,6 +522,9 @@ internal sealed record SongDecisions(
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice });
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
+        // a stream of each appearance's own, as a take of its section has it, as the song's are (AppearanceStream)
+        IGenerationContext AppearanceStream(SongStream stream, int index) =>
+            new GenerationContext(takes.Apply(Placed(seed, stream, appearances[index]), stream, StreamPlace.OfAppearance(index), structure.KeyOf(played[index]), null));
         StateTrace.RecordSong(TracePoints.LastRepeat, $"{repeats}", repeats);
         // and its first pass a breakdown now and then, a genre's, from a stream of its own
         var breakdownChorus = Stream(SongStream.BreakdownChorus).TestProbability(SongForms.BreakdownChorusChance.At(songUnconventionality[Facet.Form], genre.Chance(GenreChoices.LastRepeat, "breakdown")))
@@ -547,7 +582,7 @@ internal sealed record SongDecisions(
         // one the soloist's where the song has it, in an appearance that plays one
         var drawnSolos = Composition.Solos.WithSoloist(
             Stream(SongStream.SoloistSolo),
-            [..played.Select((id, index) => Composition.Solos.Draw(SongGenerator.CreateStream(seed, SongStream.Solos, appearances[index]), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))],
+            [..played.Select((id, index) => Composition.Solos.Draw(AppearanceStream(SongStream.Solos, index), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))],
             [..played.Select(id => structure.Roles[id])],
             [..played.Select(id => generateSection(id).Facets[Facet.Melody])],
             [..SongParts.All.Except(absent)],
@@ -557,17 +592,17 @@ internal sealed record SongDecisions(
         // and none drawn where it plays none, the appearance played as it is, its draws made all the same
         drawnSolos = [..drawnSolos.Select((x, index) => PlaysNoSolo(index) ? null : x)];
         // a pitched solo trading with the drums now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithTrade(SongGenerator.CreateStream(seed, SongStream.SoloTrades, appearances[index]), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithTrade(AppearanceStream(SongStream.SoloTrades, index), x,
             generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre))];
         // and a solo on the melody rolling round the tune now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithRolls(SongGenerator.CreateStream(seed, SongStream.SoloRolls, appearances[index]), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithRolls(AppearanceStream(SongStream.SoloRolls, index), x,
             generateSection(played[index]).Facets[Facet.Melody], genre))];
         // and played by two parts together a third apart now and then, each from a sequence of its own
         // the appearances a twin joins, which the trace records
         var twinned = new HashSet<int>();
         drawnSolos = [..drawnSolos.Select((x, index) =>
         {
-            var twin = Composition.Solos.WithTwin(SongGenerator.CreateStream(seed, SongStream.SoloTwins, appearances[index]), x,
+            var twin = Composition.Solos.WithTwin(AppearanceStream(SongStream.SoloTwins, index), x,
                 generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre);
             if (!ReferenceEquals(twin, x))
                 twinned.Add(index);
@@ -575,11 +610,11 @@ internal sealed record SongDecisions(
         })];
         // and a pitched solo's later passes backed now and then, each from a sequence of its own, which part backs it and
         // whether it plays left to the appearance (GeneratedSection.Appear)
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(SongGenerator.CreateStream(seed, SongStream.SoloBackgrounds, appearances[index]), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(AppearanceStream(SongStream.SoloBackgrounds, index), x,
             generateSection(played[index]).Facets[Facet.Form], genre))];
         // and a drum solo over the band's hits now and then, from a sequence of its own, drawn all the same where the song
         // plays no stop time to strike them, which leaves the solo as it is
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(SongGenerator.CreateStream(seed, SongStream.SoloHits, appearances[index]), x,
+        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(AppearanceStream(SongStream.SoloHits, index), x,
             generateSection(played[index]).Facets[Facet.Groove], genre) is var hit && stopTimeSkipped ? x : hit)];
         // drums that only mark the form neither solo nor trade, as they play no groove to solo from, the appearance played as
         // it is, or by its pitched soloists alone
@@ -700,7 +735,8 @@ internal sealed record SongDecisions(
             StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy)),
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
-            Sets = sets
+            Sets = sets,
+            Takes = takes
         };
     }
 

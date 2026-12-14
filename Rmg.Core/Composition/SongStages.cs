@@ -427,7 +427,7 @@ internal static class SongStages
         var feet = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.FillFeet, song.KeyOf(id))
             .Pick(ByConvention.Weigh(FillLayers.Feet, song.SectionOf(id).Facets[Facet.Fills], song.Genre.Pool<FillFeet>(GenreChoices.FillFeet))));
         var fills = new FillGenerator(song.Stream(SongStream.Fills), song.Tracks, song.Of(Facet.Fills), song.Meter, track => song.Stream(SongStream.UnheardLandings, track), song.Genre,
-            id => feet[id]);
+            id => feet[id], (position, seed) => song.TakenAt(seed, SongStream.Fills, position));
         // a stop-time phrase's end as heavy as a section's, the drums filling the band back in as often
         var stops = song.StopTime;
         var hits = song.EnsembleHits;
@@ -476,16 +476,16 @@ internal static class SongStages
         // it, which sound into a substitute as its other notes do, before the other lines are placed over them, as an
         // arranger keeps the tune and changes the chords around it
         var timeline = Place(draft.Timeline, melody, MelodyLayers.LineOf(song.Genre));
-        (timeline, var melodyWalks) = LineFills.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, chords, draft.Runs, place => song.Stream(SongStream.MelodyFills, place), map, LineFills.Melody, ImmutableHashSet<double>.Empty);
+        (timeline, var melodyWalks) = LineFills.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, chords, draft.Runs, line => song.PlaceStream(SongStream.MelodyFills, line), map, LineFills.Melody, ImmutableHashSet<double>.Empty);
         timeline = Reharmonisation.Apply(timeline, draft.Reharmonisation, map, melody, MelodyLayers.LineOf(song.Genre));
         timeline = Place(timeline, bass, BassLeadingLayers.Line);
-        (timeline, _) = LineFills.Apply(timeline, bass.Key, (PitchInstrumentTrack)bass.Value, chords, draft.Runs, place => song.Stream(SongStream.BassFills, place), map, LineFills.Bass, ImmutableHashSet<double>.Empty);
+        (timeline, _) = LineFills.Apply(timeline, bass.Key, (PitchInstrumentTrack)bass.Value, chords, draft.Runs, line => song.PlaceStream(SongStream.BassFills, line), map, LineFills.Bass, ImmutableHashSet<double>.Empty);
         timeline = Place(timeline, counter, CounterLayers.Line);
-        (timeline, var counterWalks) = LineFills.Apply(timeline, counter.Key, (PitchInstrumentTrack)counter.Value, chords, draft.Runs, place => song.Stream(SongStream.CounterFills, place), map, LineFills.CounterMelody, melodyWalks);
+        (timeline, var counterWalks) = LineFills.Apply(timeline, counter.Key, (PitchInstrumentTrack)counter.Value, chords, draft.Runs, line => song.PlaceStream(SongStream.CounterFills, line), map, LineFills.CounterMelody, melodyWalks);
         // and running into a change of section now and then, a genre's, the likelier the louder the section it runs into,
         // where neither line walks
         var changes = song.Form.Lines.Where(x => x.Ending != x.Next).Select(x => new PlayedRun(x.Position, [], x.Lift)).ToArray();
-        (timeline, _) = LineFills.Apply(timeline, counter.Key, (PitchInstrumentTrack)counter.Value, chords, changes, place => song.Stream(SongStream.CounterRuns, place), map,
+        (timeline, _) = LineFills.Apply(timeline, counter.Key, (PitchInstrumentTrack)counter.Value, chords, changes, line => song.PlaceStream(SongStream.CounterRuns, line), map,
             LineFills.Run with { Chance = LineFills.RunChance.At(song.Facets[Facet.Melody], song.Genre.Chance(GenreChoices.LineRun, "counterMelody")) }, melodyWalks.Union(counterWalks));
         timeline = Place(timeline, riff, RiffLayers.Line);
         // and the riff turning round into its next cycle now and then, where its section's pattern starts again within it, but
@@ -493,7 +493,7 @@ internal static class SongStages
         var restarts = map.Plays.Where(x => !x.IsEnding && !draft.Polymeters.Contains(x.Span.SectionId))
             .SelectMany(play => play.Span.Patterns.Skip(1).Select(pattern => (pattern.Start, play.Span.Meter)))
             .Select(x => new PlayedRun(x.Start, [x.Start - (x.Meter.BarDuration - x.Meter.Pulses[^1]), x.Start - LineFills.ShortestNote], 0)).ToArray();
-        (timeline, _) = LineFills.Apply(timeline, riff.Key, (PitchInstrumentTrack)riff.Value, chords, restarts, place => song.Stream(SongStream.RiffTurnarounds, place), map,
+        (timeline, _) = LineFills.Apply(timeline, riff.Key, (PitchInstrumentTrack)riff.Value, chords, restarts, line => song.PlaceStream(SongStream.RiffTurnarounds, line), map,
             LineFills.Riff with { Chance = LineFills.TurnaroundChance.At(song.Facets[Facet.Melody], song.Genre.Chance(GenreChoices.Riff, "turnaround")) }, ImmutableHashSet<double>.Empty);
         return draft with { Timeline = timeline };
     }
@@ -515,7 +515,7 @@ internal static class SongStages
         {
             var runs = LineFills.WalkUps(timeline, bass.Key, definition, song.Form.Map, chromatic,
                 (from, to) => holds.Meets(LineFills.KeepsOutOf, from, to, bass.Key) || pushed.Any(x => x > from + 1e-9 && x < to + 1e-6));
-            (timeline, _) = LineFills.Apply(timeline, bass.Key, definition, chords, runs, place => song.Stream(SongStream.WalkUps, place), song.Form.Map,
+            (timeline, _) = LineFills.Apply(timeline, bass.Key, definition, chords, runs, line => song.PlaceStream(SongStream.WalkUps, line), song.Form.Map,
                 LineFills.WalkUp with { Chromatic = chromatic }, ImmutableHashSet<double>.Empty);
         }
 

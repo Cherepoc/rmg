@@ -62,6 +62,9 @@ internal sealed class FillGenerator
     // what a section's fills keep on the kick under their runs, by the section
     private readonly Func<int, FillFeet> _feet;
 
+    // a line's seed as a take of the section it leads into has it, by the line's position
+    private readonly Func<double, ulong, ulong> _taken;
+
     private const double Sixteenth = 0.25;
 
     // the drums the fills played, and the landings, where they played them, as they are marked
@@ -76,9 +79,11 @@ internal sealed class FillGenerator
     /// <param name="unheard">The sequence a drum of the fills and landings that never sounded lands from, by its track, so that another drum heard or not leaves it (<see cref="LandTheUnheard" />).</param>
     /// <param name="genre">The genre whose pool of the feels a fill's change keeps to.</param>
     /// <param name="feet">What a section's fills keep on the kick under their runs, by the section.</param>
+    /// <param name="taken">A line's seed as a take of the section it leads into has it, by the line's position (<see cref="SongDecisions.TakenAt" />).</param>
     public FillGenerator(IGenerationContext context, SongTracks tracks, RhythmicUnconventionality songRhythm, Meter meter, Func<int, IGenerationContext> unheard, Genre genre,
-        Func<int, FillFeet> feet)
+        Func<int, FillFeet> feet, Func<double, ulong, ulong> taken)
     {
+        _taken = taken;
         _feet = feet;
         _meter = meter;
         _genre = genre;
@@ -127,9 +132,8 @@ internal sealed class FillGenerator
         var lineSeed = _context.GenerateSeed();
         foreach (var line in lines)
         {
-            var key = map.PlaceKey(line.Position);
-            (_line, _landing, _kickOut) = (new GenerationContext(Seeds.Derive(lineSeed, key)), new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, key), LandingStream)),
-                new GenerationContext(Seeds.Derive(Seeds.Derive(lineSeed, key), KickOutStream)));
+            var seed = _taken(line.Position, Seeds.Derive(lineSeed, map.PlaceKey(line.Position)));
+            (_line, _landing, _kickOut) = (new GenerationContext(seed), new GenerationContext(Seeds.Derive(seed, LandingStream)), new GenerationContext(Seeds.Derive(seed, KickOutStream)));
             MarkLine(song, edits, line, MinNote(line.Position), drummer, map);
         }
 

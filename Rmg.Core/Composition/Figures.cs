@@ -552,7 +552,7 @@ internal static class Figures
                             // bar's, by its place in its section, and the track's own
                             double[] kept = figure.Loose
                                 ? Loosen([..own.Select(x => x.Position)], [..onsets.Where(In)], Strictness.At(song.SectionOf(span.SectionId).Facets[Facet.Feel]),
-                                    song.Stream(SongStream.LooseFigures, song.Form.Map.PlaceKey(bar), track))
+                                    song.PlaceStream(SongStream.LooseFigures, bar, track))
                                 : [..onsets.Where(In)];
                             // on a drum that has the figure's own sounds, the section's of them in place of its strokes and its accents,
                             // the cáscara's shell or bell

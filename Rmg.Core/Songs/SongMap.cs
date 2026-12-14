@@ -114,9 +114,20 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     /// </summary>
     public long PlaceKey(double position)
     {
-        var index = IndexAt(position + 1e-9);
+        var index = PlacedAt(position);
         return Seeds.Key(index >= 0 ? Appearances[index] : -1, (long)Math.Round((position - (index >= 0 ? Sections[index].Start : 0)) * PlacesPerBeat));
     }
+
+    /// <summary>
+    ///     The section a place draws by as a take of it has it: the appearance its key is keyed by (<see cref="PlaceKey" />), the
+    ///     one it is in or the last before it, a line between two the one it leads into, the ending the last; and in an intro
+    ///     that plays as a section, a hook's chorus or an intro of entries' window, the section it plays as (<see cref="PlayingAt" />);
+    ///     none in an intro of its own.
+    /// </summary>
+    public SectionSpan? TakenIn(double position) => PlacedAt(position) is >= 0 and var index ? Sections[index] : PlayingAt(position)?.Source;
+
+    /// <summary>The appearance a place is keyed by (<see cref="PlaceKey" />), by its index; -1 before the first.</summary>
+    private int PlacedAt(double position) => IndexAt(position + 1e-9);
 
     /// <summary>
     ///     A place's key in the pattern it plays, how far into it in places a beat (<see cref="Place.PatternBeat" />): a

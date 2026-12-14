@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
 
@@ -30,9 +31,15 @@ public sealed class SongTakes
 
     private readonly ImmutableDictionary<(long Section, TrackRole? Part), long> _numbers;
 
-    public SongTakes(IEnumerable<Take> takes) => _numbers = takes.ToImmutableDictionary(x => (x.Section.Value, x.Part), x => x.Number);
+    // every track's part, by its number, which a stream by a track is drawn by
+    private readonly IReadOnlyDictionary<int, TrackRole> _roles;
 
-    public static SongTakes None { get; } = new([]);
+    /// <param name="roles">Every track's part, by its number, which a stream by a track is drawn by (<see cref="StreamScope.ByTrack" />).</param>
+    public SongTakes(IEnumerable<Take> takes, IReadOnlyDictionary<int, TrackRole> roles)
+    {
+        _numbers = takes.ToImmutableDictionary(x => (x.Section.Value, x.Part), x => x.Number);
+        _roles = roles;
+    }
 
     /// <summary>
     ///     A stream's seed as the takes have it: drawn again from the take of the part it is its own where it has one, else
@@ -49,6 +56,94 @@ public sealed class SongTakes
             return Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, -1), whole));
         return seed;
     }
+
+    /// <summary>
+    ///     A song's stream's seed for a place in a section as the takes have it, by the stream's tag (<see cref="TagOf" />): a
+    ///     stream of the song's plan as it was, one the section's parts share drawn again by the section's take, a part's by its
+    ///     part's or its section's, and one by a track by its track's part's; a place in no section, an intro's own, as it was.
+    ///     Each is recorded as the trace's (<see cref="TracePoints.TakenStream" />), by its place as its stage has it.
+    /// </summary>
+    /// <param name="seed">The stream's own seed for the place, derived as it is without a take.</param>
+    /// <param name="place">The place as its stage has it, a section, an appearance or a position.</param>
+    /// <param name="section">The section the place is in (<see cref="SongMap.TakenIn" />); none in an intro of its own.</param>
+    /// <param name="other">The place in the section after it, if any: the track a stream by a track is drawn by (<see cref="StreamScope.ByTrack" />), a riff's twin's its riff's.</param>
+    internal ulong Apply(ulong seed, SongStream stream, StreamPlace place, SectionKey? section, long? other)
+    {
+        var tag = TagOf(stream);
+        var part = tag.Scope switch
+        {
+            StreamScope.Song => throw new InvalidOperationException($"The song's stream {stream} is drawn by no section, yet a section's place is given it."),
+            StreamScope.Part => tag.Part,
+            StreamScope.ByTrack => other is >= int.MinValue and <= int.MaxValue && _roles.TryGetValue((int)other, out var role)
+                ? role.Source()
+                : throw new ArgumentOutOfRangeException(nameof(other), other, $"The stream {stream} is drawn by a track, which the song has not."),
+            _ => null
+        };
+        var taken = section is not { } key || tag.Scope == StreamScope.Plan ? seed : Apply(seed, key, part);
+        if (StateTrace.IsRunning)
+            StateTrace.RecordSong(TracePoints.TakenStream, $"{stream} at {place}", new TakenStream(stream, place, part, seed, taken));
+        return taken;
+    }
+
+    /// <summary>
+    ///     A song's stream's seed for a position in the song as the takes have it (<see cref="Apply(ulong, SongStream, StreamPlace, SectionKey?, long?)" />),
+    ///     the section it is taken in looked up on the song's map (<see cref="SongMap.TakenIn" />).
+    /// </summary>
+    internal ulong ApplyAt(ulong seed, SongStream stream, SongMap map, Func<int, SectionKey> keyOf, double position, long? other) =>
+        Apply(seed, stream, StreamPlace.At(position), map.TakenIn(position) is { } span ? keyOf(span.SectionId) : null, other);
+
+    /// <summary>
+    ///     Where a song's stream is placed, which a take of a section or a part reaches: every stream's, none by default, so
+    ///     that a stream added is placed by hand.
+    /// </summary>
+    internal static StreamTag TagOf(SongStream stream) => stream switch
+    {
+        // the song's own, drawn by no section: its facets, its parts and tracks, its sound and a soloist's style, and the
+        // sequences drawn across its appearances in turn, which a take cannot reach without a place of its own
+        SongStream.Rhythm or SongStream.Drums or SongStream.Harmony or SongStream.SongState or SongStream.Melody or SongStream.Common or SongStream.Structure
+            or SongStream.Sections or SongStream.Form or SongStream.Percussion or SongStream.DrumStrokes or SongStream.DrumRoles or SongStream.DrumSetup
+            or SongStream.MelodyImprovisation or SongStream.Intro or SongStream.Groove or SongStream.Panning or SongStream.SongForm or SongStream.Meter
+            or SongStream.Unconventionality or SongStream.Feel or SongStream.Parts or SongStream.PartSound or SongStream.Effects or SongStream.Soloist
+            or SongStream.LateEntries or SongStream.LastRepeat or SongStream.SongEnds or SongStream.DrumCoverage or SongStream.UnheardLandings or SongStream.Kit
+            or SongStream.PartFeel or SongStream.SoloistSolo or SongStream.GenreLength or SongStream.HookIntro or SongStream.Strum or SongStream.Reharmonisation
+            or SongStream.Legato or SongStream.Roll or SongStream.Pins or SongStream.Stabs or SongStream.Ornaments or SongStream.Room or SongStream.Insertion
+            or SongStream.DrumJob or SongStream.StrongEffects or SongStream.Tone or SongStream.Tape or SongStream.Pinch or SongStream.OpeningAlone
+            or SongStream.PartTracks or SongStream.DrumGroup or SongStream.LetRing or SongStream.Darkness or SongStream.Intensity or SongStream.BreakdownChorus
+            or SongStream.FrameArpeggio or SongStream.DeadNotes or SongStream.TempoBand or SongStream.SoloGhosts or SongStream.TimeChanges or SongStream.Stops
+            or SongStream.SoloSpace or SongStream.SoloRhythm or SongStream.ReharmonisationKinds or SongStream.MoodEnergy or SongStream.TremoloThrough
+            or SongStream.HeadOut or SongStream.SoloFigures or SongStream.SoloOwnFigures or SongStream.SoloRepeats or SongStream.SoloSettles
+            or SongStream.ArpeggioVocabulary or SongStream.ArpeggioRhythm or SongStream.ArpeggioColour or SongStream.MutatingSongs or SongStream.Waltz
+            or SongStream.DoublingDelay or SongStream.CourseReaders => StreamTag.Song,
+        // the song's plan, its form, keys, tempos and energies, its sound and who solos, placed by a section but never taken
+        // again, so that a take leaves the song's length, keys, tempo plan, a part's instrument, whether a section solos and
+        // the mix's dip at its end, which the section before owns, as they were
+        SongStream.SectionKey or SongStream.KeyChange or SongStream.KeyPreparation or SongStream.SectionTempo or SongStream.TempoRamps or SongStream.SectionMeter
+            or SongStream.SectionPhrases or SongStream.SectionPhraseBars or SongStream.ShortBars or SongStream.Rubato or SongStream.Dynamics
+            or SongStream.InstrumentsOverTime or SongStream.InstrumentFamilies or SongStream.Solos or SongStream.MixFilter => StreamTag.Plan,
+        // what the section's parts share: its chords' devices, the band's stops, hits and drops, its figures, how a solo plays,
+        // and a doubling or a soloist's line, which joins two parts or none fixed
+        SongStream.Polymeter or SongStream.SoloLines or SongStream.SoloChords or SongStream.SoloMotifs or SongStream.SoloPickups
+            or SongStream.LineDoubling or SongStream.TwinTimbres or SongStream.BlockHarmony or SongStream.Drops or SongStream.DropKind or SongStream.BuildRoll
+            or SongStream.StopTime or SongStream.Pushes or SongStream.SectionPedal or SongStream.InnerLines or SongStream.Figures
+            or SongStream.SoloTrades or SongStream.SoloTwins or SongStream.CallAndResponse or SongStream.EnsembleHits or SongStream.StopReturns
+            or SongStream.SoloHits or SongStream.SurfDrops or SongStream.SoloRolls or SongStream.Suspensions or SongStream.FiguresUnderSolos
+            or SongStream.SoloBackgrounds or SongStream.Strums => StreamTag.Section,
+        // a part's own: the drums' fills, solos, rolls, marks and ghosts, and a line's runs into a change
+        SongStream.Fills or SongStream.DrumSolo or SongStream.DrumSoloStacks or SongStream.DrumSoloFeet or SongStream.DrumSoloPlayers or SongStream.HatRolls
+            or SongStream.DrumMarks or SongStream.Mutations or SongStream.DrumSoloOstinato or SongStream.DrumSoloStickings or SongStream.DrumSoloMotifs
+            or SongStream.Ghosts or SongStream.DrumSoloFlams or SongStream.DrumSoloThemes or SongStream.DrumSoloSounds or SongStream.DrumSoloPickups
+            or SongStream.FillFeet or SongStream.MutatingSections => StreamTag.Of(TrackRole.Drum),
+        SongStream.MelodyFills or SongStream.MelodyChords => StreamTag.Of(TrackRole.Melody),
+        SongStream.BassFills or SongStream.WalkUps => StreamTag.Of(TrackRole.Bass),
+        SongStream.CounterFills or SongStream.CounterRuns => StreamTag.Of(TrackRole.CounterMelody),
+        SongStream.LineChords or SongStream.RiffTurnarounds => StreamTag.Of(TrackRole.Riff),
+        SongStream.SoloAnswers or SongStream.SoloAnswerVoicings or SongStream.SoloAnswerMotifs => StreamTag.Of(TrackRole.Solo),
+        // drawn by a track, its part the track's, a riff's twin's its riff's: a part's expression, a figure's sounds and its
+        // loosening, a chord part's broken pulse and tremolo, the snare's ornaments
+        SongStream.Expression or SongStream.DrumOrnaments or SongStream.LooseFigures
+            or SongStream.Tremolo or SongStream.TremoloBuild or SongStream.BrokenPulse or SongStream.FigureSounds => StreamTag.ByTrack,
+        _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "A song's stream is placed by its tag, which every stream has.")
+    };
 
     /// <summary>The part a section's stream is its own, which a take of the part draws again; none for a stream its parts share, its chords, who plays, its feel and its form.</summary>
     internal static TrackRole? PartOf(SectionStream stream) => stream switch
@@ -76,3 +171,51 @@ public sealed class SongTakes
     internal static bool IsByTrack(SectionStream stream) => stream is SectionStream.PitchedTracks or SectionStream.DrumTracks or SectionStream.CalmArpeggio
         or SectionStream.ArpeggioOrder or SectionStream.DrumStrokes or SectionStream.DrumPresence or SectionStream.DrumRoles or SectionStream.DrumBindings or SectionStream.DrumFeels;
 }
+
+/// <summary>Where a song's stream is placed, which decides what a take reaches of it (<see cref="SongTakes.TagOf" />).</summary>
+internal enum StreamScope
+{
+    /// <summary>The song's own, placed by no section, which no take reaches.</summary>
+    Song,
+
+    /// <summary>Placed by a section but the song's plan, its form, keys, tempos and energies, its sound and who solos, which no take draws again.</summary>
+    Plan,
+
+    /// <summary>Placed by a section and shared by its parts, which the section's take draws again and a part's leaves.</summary>
+    Section,
+
+    /// <summary>Placed by a section and a part's own, which the part's take draws again, or else its section's.</summary>
+    Part,
+
+    /// <summary>Placed by a section and a track, the track's part's own (<see cref="Part" />).</summary>
+    ByTrack
+}
+
+/// <summary>A song's stream's place (<see cref="StreamScope" />), and the part it is its own where it is a part's.</summary>
+internal readonly record struct StreamTag(StreamScope Scope, TrackRole? Part)
+{
+    public static StreamTag Song => new(StreamScope.Song, null);
+    public static StreamTag Plan => new(StreamScope.Plan, null);
+    public static StreamTag Section => new(StreamScope.Section, null);
+    public static StreamTag ByTrack => new(StreamScope.ByTrack, null);
+
+    /// <summary>A part's own stream.</summary>
+    public static StreamTag Of(TrackRole part) => new(StreamScope.Part, part);
+}
+
+/// <summary>A place a song's stream is drawn by in a section, as its stage has it: the section's key, an appearance's index or a position in beats.</summary>
+internal readonly record struct StreamPlace(SectionKey? Section, int? Appearance, double? Position)
+{
+    public static StreamPlace Of(SectionKey section) => new(section, null, null);
+    public static StreamPlace OfAppearance(int index) => new(null, index, null);
+    public static StreamPlace At(double position) => new(null, null, position);
+
+    public override string ToString() => Section is { } key ? $"section {key.Value}" : Appearance is { } index ? $"appearance {index}" : $"beat {Position}";
+}
+
+/// <summary>A placed song stream's seed as the takes have it (<see cref="TracePoints.TakenStream" />).</summary>
+/// <param name="Place">Its place as its stage has it.</param>
+/// <param name="Part">The part whose take it is drawn by, a part's own or by a track; none for the section's.</param>
+/// <param name="Own">Its seed without a take.</param>
+/// <param name="Taken">Its seed as the takes have it.</param>
+internal sealed record TakenStream(SongStream Stream, StreamPlace Place, TrackRole? Part, ulong Own, ulong Taken);

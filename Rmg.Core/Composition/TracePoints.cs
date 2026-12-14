@@ -597,4 +597,7 @@ internal static class TracePoints
     /// <summary>Whether the song's snare flams in its fills and drags into its backbeats (a <c>(bool Flams, bool Drags)</c>; <see cref="Composition.DrumOrnaments" />).</summary>
     public const string DrumOrnaments = "Drum ornaments";
 
+    /// <summary>A song's stream placed in a section, its seed as the takes have it, by its place as its stage has it (a <see cref="Composition.TakenStream" />).</summary>
+    public const string TakenStream = "Taken stream";
+
 }
