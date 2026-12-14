@@ -3320,6 +3320,101 @@ canvas.pulse {
     gap: 6px;
 }
 
+/* a set of yours at a cell's top right, after its take's badge, which moves over for it */
+.map-set-badge {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    z-index: 2;
+    font-size: 10px;
+    line-height: 13px;
+    color: var(--accent);
+    pointer-events: none;
+}
+
+.map-cell.has-set > .map-badge {
+    right: 14px;
+}
+
+/* How it plays: a part's rhythm and feel in its section, folded */
+.map-how-plays {
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+}
+
+.map-how-plays > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.map-set-group {
+    margin: 8px 0 2px;
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.map-set {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 4px 0;
+}
+
+.map-set-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.map-set-label {
+    min-width: 8em;
+}
+
+.map-set-select {
+    max-width: 100%;
+}
+
+.map-set-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-set-end {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.map-set-remove {
+    align-self: flex-start;
+}
+
+.map-set-state {
+    margin: 0;
+    font-size: 13px;
+}
+
+.map-set-help p,
+.map-set-more {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.map-drum-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+}
+
+.map-drum-tab[aria-selected="true"] {
+    font-weight: 600;
+    border-bottom: 2px solid var(--accent);
+}
+
 /* too narrow for a map before the parts' list (interaction §7): neither it nor its button */
 @media (max-width: 759px) {
     #map,

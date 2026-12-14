@@ -6,6 +6,9 @@ import {
     addAnother, capitalised, drop, identityOf, keyOf, laneOf, lineOf, move, nameOf, normalised, ordinal, orderText, putBack, rebuild, removeChange, ROLE_NAMES, roleOf,
     startForm, barBefore,
 } from "./order.js";
+import {
+    choicesOf, clamped, drumStep, DRUM_ROLES, firstSentence, isRhythm, kindOf, moveWords, rowOf, setAt, STEP, subjectOf, VARIES, withoutSets, withSet, wordsOf,
+} from "./sets.js";
 import { hasDice, heardAt, nextTake, reachOf, sectionsOf, stateAt, takeAt, takeText, targetName, withoutTake, withTake } from "./takes.js";
 
 /**
@@ -95,18 +98,19 @@ function place(element, start, end, seconds) {
 
 /** Where "How this works" was dismissed, by the phase whose lines it had. */
 const HOW_KEY = "rmg.map.how";
-const HOW_PHASE = "2b";
+const HOW_PHASE = "RF";
 
 /**
  *     The map, its element placed by the page under the song panel, hidden until it is opened: <paramref name="playOrPause" />
  *     and <paramref name="stop" /> the song panel's own, and <paramref name="playFrom" /> plays the song from a time in it.
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
- *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getHeard" /> the takes of every
+ *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
+ *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getHeard" /> the takes of every
  *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
+export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getSets, getChoices, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -444,25 +448,26 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
      *     the last take; and the note that says it was added or taken out. Let the sections change takes them out while
      *     takes stay, and they come back by themselves only once every take is gone and a new one made.
      */
-    function settle(form, takes) {
+    function settle(form, edits) {
         const before = getForm();
         const own = normalised(form);
-        if (takes.length === 0) return { form: own, note: own === null && isKept(before) && getTakes().length > 0 ? "removed" : null };
+        const editsBefore = getTakes().length + getSets().length;
+        if (edits === 0) return { form: own, note: own === null && isKept(before) && editsBefore > 0 ? "removed" : null };
         if (own !== null) return { form: own, note: null };
         if (song === null || !song.view.hasTarget) return { form: null, note: null };
         if (form !== null) return { form: keptOf(form), note: null };
         if (before !== null) return { form: keptOf(before), note: null };
-        if (getTakes().length === 0) return { form: startForm(song.view), note: "added" };
+        if (editsBefore === 0) return { form: startForm(song.view), note: "added" };
         return { form: null, note: null };
     }
 
     /**
-     *     A change of the song made, its order or its takes: the page takes them and remakes the song, which selects
+     *     A change of the song made, its order, its takes or its set values, those not given as they are: the page takes them and remakes the song, which selects
      *     <paramref name="select" />'s appearance when it comes; sections kept settled first but where the change is
      *     exactly what the user asked of them (Let the sections change, Keep the sections).
      */
-    function commit({ form, takes }, { message, target = null, join = null, select: next = null, section, part, again, offer: offered = null, noteActions = [], isExact = false }) {
-        const settled = isExact ? { form, note: null } : settle(form, takes);
+    function commit({ form, takes, sets = getSets() }, { message, target = null, join = null, select: next = null, section, part, again, offer: offered = null, noteActions = [], isExact = false }) {
+        const settled = isExact ? { form, note: null } : settle(form, takes.length + sets.length);
         const note = settled.note === "added" ? "The song's length now follows its sections."
             : settled.note === "removed" ? "Its sections are no longer kept: the song's length may change."
             : undefined;
@@ -471,7 +476,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         offer = offered;
         if (section === undefined) sectionLane.classList.add("is-remaking");
         else markRemaking(section, part);
-        change({ form: settled.form, takes }, { message, target, join, section, part, again, note, noteActions: actions });
+        change({ form: settled.form, takes, sets }, { message, target, join, section, part, again, note, noteActions: actions });
         showChanges();
         showSelected();
         showBadges();
@@ -648,9 +653,11 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         changeTake(address, withTake(getTakes(), section, part, 0, role), "original kept");
     }
 
-    /** Remove at a selection: a cell's own take, or a section's own, its parts' own staying; said where it has none. */
+    /** Remove at a selection: a cell's own take and its set values, or a section's own take, its parts' own staying; said where it has none. */
     function removeAt(address) {
-        if (address === null || takeAt(getTakes(), address.section, address.part) === undefined) {
+        const sets = address === null || address.part === null ? [] : getSets().filter((x) => x.section === address.section && rowOf(x.choice) === address.part);
+        const take = address === null ? undefined : takeAt(getTakes(), address.section, address.part);
+        if (take === undefined && sets.length === 0) {
             tell("No edit of its own here");
             return;
         }
@@ -658,7 +665,9 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         const takes = withoutTake(getTakes(), section, part);
         const own = part === null ? takes.filter((x) => x.section === section).length : 0;
         const stays = own > 0 ? `; the parts' own ${own === 1 ? "edit stays" : "edits stay"}` : "";
-        commit({ form: getForm(), takes }, { message: `Removed the take of ${part === null ? reachOf(address.role, sectionOf(section).times) : lowered(takeName(section, part, address.role))}${stays}.`, target: columnKeys[address.column] ?? null, section, part });
+        const name = part === null ? reachOf(address.role, sectionOf(section).times) : lowered(takeName(section, part, address.role));
+        const what = take === undefined ? `your set ${sets.length === 1 ? "value" : "values"} of ${name}` : `the take of ${name}${sets.length > 0 ? ` and its set ${sets.length === 1 ? "value" : "values"}` : ""}`;
+        commit({ form: getForm(), takes, sets: withoutSets(getSets(), sets) }, { message: `Removed ${what}${stays}.`, target: columnKeys[address.column] ?? null, section, part });
     }
 
     /** One take taken out by its ✕ in Changes. */
@@ -695,6 +704,364 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         commit({ form, takes: getTakes() }, { message: isKept(form) ? "Sections kept: the song's length follows its sections." : "Sections kept, with your order.", isExact: true });
     }
 
+    // --- your set values --------------------------------------------------------------------------------------------------
+
+    // whether How it plays is unfolded, and the Drums cell's tab, "all" for All drums or a role's, kept across selections
+    let isHowOpen = false;
+    let drumTab = "all";
+
+    /** A genre choice the server lists, by its name; undefined for one it does not, or before they are listed. */
+    const choiceOf = (name) => (getChoices() ?? []).find((x) => x.name === name);
+
+    /** An option's label, as the server lists it, by its choice and its name; its name where it lists none. */
+    const optionLabel = (choice, option) => choiceOf(choice)?.options.find((x) => x.name === option)?.label ?? option;
+
+    /** A part's or a drum role's name, as a set's row says it: "Bass", "Ground (kick)". */
+    const subjectName = (subject) => (DRUM_ROLES.includes(subject) ? choiceOf(`rhythm.${subject}`)?.label ?? capitalised(subject) : PART_NAMES[subject] ?? subject);
+
+    /** A rhythm setting's label: the page's where it words it otherwise, else the server's. */
+    const settingLabel = (choice, setting) => wordsOf(setting).label ?? optionLabel(choice, setting);
+
+    /** The value a rhythm setting inherits where it is not set, its genre's, as the view says: 0.5 where it says none. */
+    const inheritedOf = (choice, setting) => song.view.rhythms?.[choice]?.[setting] ?? 0.5;
+
+    /** The drum roles that play in a section, as its first appearance's feels say. */
+    function rolesPlaying(section) {
+        const column = sectionOf(section).columns[0];
+        const chosen = column === undefined ? {} : song.view.appearances[column].chosen ?? {};
+        return DRUM_ROLES.filter((role) => `feel.${role}` in chosen);
+    }
+
+    /** What a set does, in words: "note lengths, a step toward shorter notes", "figure, a pulse in even 8ths". */
+    function setText(set) {
+        if (isRhythm(set.choice)) {
+            const from = song === null ? 0.5 : inheritedOf(set.choice, set.option);
+            return `${lowered(settingLabel(set.choice, set.option))}, ${moveWords(set.option, set.value, from)}`;
+        }
+        return `${kindOf(set.choice)}, ${lowered(optionLabel(set.choice, set.option))}`;
+    }
+
+    /** A set's target in words: "Bass in every chorus", "Ground (kick) in the bridge"; by the role it keeps where the song plays its section nowhere now. */
+    function setTarget(section, subject, role) {
+        const known = sectionOf(section);
+        return `${subjectName(subject)} in ${reachOf(known.role ?? role, known.times)}`;
+    }
+
+    /** What a rule of the song played a set otherwise by, at its section and its choice; none where nothing did. */
+    const setOverridden = (section, choice) => (song?.view.edits?.overridden ?? []).filter((x) => x.what === "set" && x.section === section && x.choice === choice).map((x) => x.rule);
+
+    /** Why the song did not apply a set, at its section and its choice: its section gone, or the server's reason; null where it applied. */
+    function setNotApplied(set) {
+        if (sectionOf(set.section).columns.length === 0) return `the song has no ${ROLE_NAMES[set.role] ?? "such section"} now`;
+        return (song.view.edits?.notApplied ?? []).find((x) => x.edit === "set" && x.section === set.section && x.choice === set.choice)?.reason ?? null;
+    }
+
+    /** Sets changed at a cell as one change, its message saying it, and the cell's part hatched while the song is made again. */
+    function changeSets(address, sets, message) {
+        commit({ form: getForm(), takes: getTakes(), sets }, { message, target: columnKeys[address.column] ?? null, section: address.section, part: address.part });
+    }
+
+    /** A value set at a cell: one set, in place of any at its address. */
+    function putSet(address, choice, option, value) {
+        const set = { section: address.section, choice, option, value, role: address.role };
+        changeSets(address, withSet(getSets(), set), `${setTarget(address.section, subjectOf(choice), address.role)}: ${setText(set)}.`);
+    }
+
+    /** Sets taken out at a cell, as one change: a row's Remove, or All drums' over every role. */
+    function removeSets(address, gone, text) {
+        const own = gone.filter((x) => getSets().some((y) => y.section === x.section && y.choice === x.choice && y.option === x.option));
+        if (own.length === 0) {
+            tell("No edit of its own here");
+            return;
+        }
+        changeSets(address, withoutSets(getSets(), own), `Removed: ${text}.`);
+    }
+
+    /**
+     *     All drums moved: one exact set per drum role that plays in the section, its own value and the step, held at the
+     *     scale's ends; as one change.
+     */
+    function putDrumStep(address, setting, shift) {
+        let sets = getSets();
+        for (const role of rolesPlaying(address.section)) {
+            const choice = `rhythm.${role}`;
+            sets = withSet(sets, { section: address.section, choice, option: setting, value: clamped(inheritedOf(choice, setting) + shift), role: address.role });
+        }
+        const what = `${lowered(settingLabel("rhythm.ground", setting))}, ${moveWords(setting, shift, 0)}`;
+        changeSets(address, sets, `Drums in ${reachOf(address.role, sectionOf(address.section).times)}: ${what}.`);
+    }
+
+    /** Every drum role's set of a setting in a section, as All drums' Remove takes them out. */
+    const drumSets = (section, setting) => DRUM_ROLES.map((role) => setAt(getSets(), section, `rhythm.${role}`, setting)).filter((x) => x !== undefined);
+
+    /** A set's target selected, from its row in Changes: its part's cell in its section's first column, How it plays unfolded at its tab. */
+    function selectSet(set, tab = null) {
+        const column = sectionOf(set.section).columns[0];
+        const row = rows.findIndex((x) => x.part === rowOf(set.choice));
+        if (column === undefined || row < 0) return;
+        isHowOpen = true;
+        if (rowOf(set.choice) === "drum") drumTab = tab ?? subjectOf(set.choice);
+        showTab(false);
+        focusGrid({ row: row + 1, column: column + 1 });
+    }
+
+    /** Whether a cell has a set of its own: one of its part's choices, or its drum roles', in its section. */
+    const hasSetAt = (section, part) => getSets().some((x) => x.section === section && rowOf(x.choice) === part);
+
+    /**
+     *     A row of How it plays: its label and control, its state in words ("chosen by the song", "set by you", what a rule
+     *     played instead, why it was not applied), its notes, its help with "more", and Remove where it is set; Delete and
+     *     Backspace on it its Remove.
+     */
+    function setRow({ label, control, shown = control, state, notes = [], help = null, remove = null, focusKey }) {
+        const row = html("div", "map-set");
+        row.dataset.focusKey = `row:${focusKey}`;
+        const head = html("div", "map-set-head");
+        const name = html("label", "map-set-label", label);
+        control.id = `map-set-${focusKey.replace(/[^\w-]/g, "-")}`;
+        control.dataset.focusKey = focusKey;
+        name.htmlFor = control.id;
+        head.append(name, shown);
+        const said = html("p", "map-set-state", state);
+        if (remove !== null) {
+            const button = html("button", "map-set-remove", "Remove · Delete");
+            button.type = "button";
+            button.setAttribute("aria-keyshortcuts", "Delete");
+            button.dataset.focusKey = `remove:${focusKey}`;
+            button.addEventListener("click", remove);
+            row.append(button);
+            row.addEventListener("keydown", (event) => {
+                if ((event.key !== "Delete" && event.key !== "Backspace") || event.ctrlKey || event.metaKey || event.altKey) return;
+                event.preventDefault();
+                event.stopPropagation();
+                remove();
+            });
+        }
+        row.prepend(said);
+        row.prepend(head);
+        for (const note of notes) row.append(html("p", "map-note", note));
+        if (help !== null) row.append(help);
+        return row;
+    }
+
+    /** A row's help: the description's first sentence, the rest behind "more", then what may still vary under a set. */
+    function helpOf(description, kind) {
+        const help = html("div", "map-set-help");
+        const first = firstSentence(description ?? "");
+        if (first !== "") help.append(html("p", null, first));
+        if ((description ?? "").length > first.length) {
+            const more = html("details", "map-set-more");
+            more.append(html("summary", null, "more"), html("p", null, description));
+            help.append(more);
+        }
+        help.append(html("p", "map-set-varies", VARIES[kind]));
+        return help;
+    }
+
+    /** A select of a pool's options, the one playing marked chosen by the song where nothing is set. */
+    function poolRow(address, choice, kind, label, extraNotes = []) {
+        const known = choiceOf(choice);
+        if (known === undefined) return null;
+        const chosen = song.view.appearances[address.column].chosen ?? {};
+        const playing = chosen[choice] ?? (kind === "figure" ? "own" : null);
+        const set = setAt(getSets(), address.section, choice);
+        const select = document.createElement("select");
+        select.className = "map-set-select";
+        for (const option of known.options) {
+            const mark = set === undefined && option.name === playing ? " · chosen by the song" : "";
+            select.append(new Option(`${option.label}${mark}`, option.name));
+        }
+        select.value = set?.option ?? playing ?? "";
+        select.addEventListener("change", () => putSet(address, choice, select.value, null));
+        const playingLabel = playing === null ? "nothing" : lowered(optionLabel(choice, playing));
+        const overridden = set === undefined ? [] : setOverridden(address.section, choice);
+        const reason = set === undefined ? null : setNotApplied(set);
+        const state = set === undefined
+            ? (kind === "figure" && playing === "own" ? "Its own rhythm, chosen by the song" : "Chosen by the song")
+            : reason !== null ? `Set by you · not applied: ${reason}`
+            : overridden.length > 0 ? `Set by you · played as ${playingLabel}: ${overridden.join("; ")}`
+            : "Set by you";
+        const remove = set === undefined ? null : () => removeSets(address, [set], `${setTarget(address.section, subjectOf(choice), address.role)}: ${setText(set)}`);
+        return setRow({ label, control: select, state, notes: extraNotes, help: helpOf(known.description, kind), remove, focusKey: choice });
+    }
+
+    /** A slider of a rhythm setting, its ends in words, centred on as the song plays, stepped where the engine steps it. */
+    function sliderRow(address, choice, setting) {
+        const words = wordsOf(setting);
+        const inherited = inheritedOf(choice, setting);
+        const set = setAt(getSets(), address.section, choice, setting);
+        const input = document.createElement("input");
+        input.type = "range";
+        input.className = "map-set-slider";
+        input.min = "0";
+        input.max = "1";
+        input.step = words.isStepped ? String(STEP) : "0.05";
+        input.value = String(set?.value ?? inherited);
+        const label = settingLabel(choice, setting);
+        input.setAttribute("aria-valuetext", set === undefined ? "as the song plays" : moveWords(setting, set.value, inherited));
+        input.addEventListener("change", () => putSet(address, choice, setting, Number(input.value)));
+        const control = html("span", "map-set-range");
+        const ticks = document.createElement("datalist");
+        ticks.id = `map-set-ticks-${choice}-${setting}`.replace(/[^\w-]/g, "-");
+        ticks.append(new Option("", String(inherited)));
+        input.setAttribute("list", ticks.id);
+        control.append(html("span", "map-set-end", words.ends[0]), input, html("span", "map-set-end", words.ends[1]), ticks);
+        const reason = set === undefined ? null : setNotApplied(set);
+        const state = set === undefined ? "As the song plays, chosen by the song"
+            : `${capitalised(moveWords(setting, set.value, inherited))}${set.value <= 0 || set.value >= 1 ? ", at its end" : ""} · set by you${reason === null ? "" : ` · not applied: ${reason}`}`;
+        const notes = words.only === null ? [] : [`Only toward ${words.ends[words.only]} changes how it plays.`];
+        const remove = set === undefined ? null : () => removeSets(address, [set], `${setTarget(address.section, subjectOf(choice), address.role)}: ${setText(set)}`);
+        return setRow({ label, control: input, shown: control, state, notes, remove, focusKey: `${choice}.${setting}` });
+    }
+
+    /** The rhythm and feel of a part or a drum role: Rhythm (its figure, its arpeggio under it, its sliders), then Feel. */
+    function subjectRows(address, subject) {
+        const choices = choicesOf(subject);
+        const lines = [];
+        const rhythm = choiceOf(choices.rhythm);
+        lines.push(html("h5", "map-set-group", "Rhythm"));
+        const chosen = song.view.appearances[address.column].chosen ?? {};
+        if (choices.figure !== null) lines.push(poolRow(address, choices.figure, "figure", "Figure"));
+        if (choices.arpeggio !== null) {
+            const figure = choices.figure === null ? "own" : setAt(getSets(), address.section, choices.figure)?.option ?? chosen[choices.figure] ?? "own";
+            const notes = figure === "own" ? [] : ["Not heard with this figure unless it breaks the chords."];
+            lines.push(poolRow(address, choices.arpeggio, "arpeggio", "Arpeggio", notes));
+        }
+        if (rhythm !== undefined) {
+            lines.push(helpOf(rhythm.description, "rhythm"));
+            for (const option of rhythm.options) lines.push(sliderRow(address, choices.rhythm, option.name));
+        }
+        lines.push(html("h5", "map-set-group", "Feel"));
+        lines.push(poolRow(address, choices.feel, "feel", "Feel"));
+        return lines.filter((x) => x !== null);
+    }
+
+    /** All drums: one slider per rhythm setting, moving every role that plays here by a step from its own value. */
+    function allDrumsRows(address) {
+        const lines = [];
+        const playing = rolesPlaying(address.section);
+        const sample = choiceOf("rhythm.ground");
+        if (sample === undefined) return lines;
+        // a role that plays nowhere here gets no set, which is said once above the sliders
+        const absent = DRUM_ROLES.filter((role) => !playing.includes(role)).map((role) => `${subjectName(role).match(/\(([^)]+)\)/)?.[1] ?? role}: not played here`);
+        if (absent.length > 0) lines.push(html("p", "map-note", capitalised(absent.join("; "))));
+        for (const { name: setting } of sample.options) {
+            const words = wordsOf(setting);
+            const shift = drumStep(getSets(), address.section, setting, playing, (role) => inheritedOf(`rhythm.${role}`, setting));
+            const own = drumSets(address.section, setting);
+            const input = document.createElement("input");
+            input.type = "range";
+            input.className = "map-set-slider";
+            input.min = String(-4 * STEP);
+            input.max = String(4 * STEP);
+            input.step = String(STEP);
+            input.value = String(shift ?? 0);
+            input.disabled = playing.length === 0;
+            input.setAttribute("aria-valuetext", own.length === 0 ? "as the song plays" : shift === null ? "set per drum" : moveWords(setting, shift, 0));
+            input.addEventListener("change", () => putDrumStep(address, setting, Number(input.value)));
+            const control = html("span", "map-set-range");
+            control.append(html("span", "map-set-end", words.ends[0]), input, html("span", "map-set-end", words.ends[1]));
+            const state = own.length === 0 ? "As the song plays, chosen by the song" : shift === null ? "Set per drum" : `${capitalised(moveWords(setting, shift, 0))} · set by you`;
+            const remove = own.length === 0 ? null : () => removeSets(address, own, `Drums in ${reachOf(address.role, sectionOf(address.section).times)}: ${lowered(settingLabel("rhythm.ground", setting))}`);
+            lines.push(setRow({ label: `Drums: ${lowered(settingLabel("rhythm.ground", setting))}`, control: input, shown: control, state, remove, focusKey: `drums.${setting}` }));
+        }
+        return lines;
+    }
+
+    /**
+     *     How it plays at a cell (interaction §4): a part's rhythm and feel in its section, for every appearance of it,
+     *     folded; the Drums cell's tabs, All drums and a role each. None for a part without choices of its own here.
+     */
+    function howItPlays(address) {
+        const isDrums = address.part === "drum";
+        if (!isDrums && choicesOf(address.part) === null) return null;
+        const box = html("details", "map-how-plays");
+        box.open = isHowOpen;
+        box.addEventListener("toggle", () => (isHowOpen = box.open));
+        const summary = html("summary", null, "How it plays");
+        summary.dataset.focusKey = "how";
+        box.append(summary);
+        if (getChoices() === null) {
+            box.append(html("p", "map-note", "How it plays needs the genre choices, which could not be fetched."));
+            return box;
+        }
+        if (!isDrums) {
+            box.append(...subjectRows(address, address.part));
+            return box;
+        }
+        const strip = html("div", "map-drum-tabs");
+        strip.setAttribute("role", "tablist");
+        strip.setAttribute("aria-label", "Drums");
+        const tabsOf = [["all", "All drums"], ...DRUM_ROLES.map((role) => [role, subjectName(role)])];
+        for (const [tab, label] of tabsOf) {
+            const button = html("button", "map-drum-tab", label);
+            button.type = "button";
+            button.setAttribute("role", "tab");
+            button.setAttribute("aria-selected", String(tab === drumTab));
+            button.tabIndex = tab === drumTab ? 0 : -1;
+            button.dataset.focusKey = `tab:${tab}`;
+            button.dataset.tab = tab;
+            button.addEventListener("click", () => {
+                drumTab = tab;
+                showSelected();
+            });
+            strip.append(button);
+        }
+        strip.addEventListener("keydown", (event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            const at = tabsOf.findIndex(([tab]) => tab === drumTab);
+            drumTab = tabsOf[(at + (event.key === "ArrowRight" ? 1 : tabsOf.length - 1)) % tabsOf.length][0];
+            showSelected();
+            selectedPanel.querySelector(`[data-focus-key="tab:${drumTab}"]`)?.focus();
+        });
+        const panel = html("div", "map-drum-panel");
+        panel.setAttribute("role", "tabpanel");
+        panel.append(...(drumTab === "all" ? allDrumsRows(address) : rolesPlaying(address.section).includes(drumTab)
+            ? subjectRows(address, drumTab)
+            : [html("p", "map-note", `${subjectName(drumTab)}: not played here`)]));
+        box.append(strip, panel);
+        return box;
+    }
+
+    /**
+     *     The rows Changes lists of your sets that the song plays: a drum setting moved alike over every role that plays
+     *     as one row (All drums), every other set a row of its own; each with its text, its target and its Remove.
+     */
+    function setChangeRows(sets) {
+        const listed = [];
+        const done = new Set();
+        for (const set of sets) {
+            if (done.has(set)) continue;
+            const subject = subjectOf(set.choice);
+            if (isRhythm(set.choice) && DRUM_ROLES.includes(subject)) {
+                const playing = rolesPlaying(set.section);
+                const shift = drumStep(sets, set.section, set.option, playing, (role) => inheritedOf(`rhythm.${role}`, set.option));
+                if (shift !== null && playing.length > 1) {
+                    const group = sets.filter((x) => x.section === set.section && x.option === set.option && isRhythm(x.choice) && DRUM_ROLES.includes(subjectOf(x.choice)));
+                    for (const x of group) done.add(x);
+                    const target = `Drums in ${reachOf(sectionOf(set.section).role, sectionOf(set.section).times)}`;
+                    listed.push({ set, text: `${target}: ${lowered(settingLabel(set.choice, set.option))}, ${moveWords(set.option, shift, 0)} · set by you`, gone: group, tab: "all" });
+                    continue;
+                }
+            }
+            done.add(set);
+            listed.push({ set, text: `${setTarget(set.section, subject, set.role)}: ${setText(set)} · set by you`, gone: [set], tab: null });
+        }
+        return listed;
+    }
+
+    /** Sets taken out by a row's ✕ in Changes. */
+    function removeSetRow({ set, text, gone }) {
+        const column = sectionOf(set.section).columns[0];
+        commit({ form: getForm(), takes: getTakes(), sets: withoutSets(getSets(), gone) }, {
+            message: `Removed: ${text.replace(/ · set by you$/, "")}.`,
+            target: column === undefined ? null : columnKeys[column],
+            section: set.section,
+            part: rowOf(set.choice),
+        });
+    }
+
     /** A take's badge, at a cell's or a head's top right: ⚄n filled for its own take, unfilled for one covering it, = for its original kept. */
     function badge(state) {
         const element = html("span", `map-badge ${state.kind}`, state.kind === "kept" ? "=" : `⚄${state.take}`);
@@ -713,12 +1080,21 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
             head.setAttribute("aria-label", `${head.dataset.label}${own === undefined ? "" : `, your take ${own.take}`}`);
             if (own !== undefined) head.append(badge({ kind: "own", take: own.take }));
         });
+        for (const element of grid.querySelectorAll(".map-set-badge")) element.remove();
         rows.forEach(({ part }, r) => cells[r].forEach((cell, c) => {
             const { section, role } = song.view.appearances[c];
             const state = hasDice(part) ? stateAt(takes, section, part) : { kind: "song" };
             const said = state.kind === "own" ? `, your take ${state.take}` : state.kind === "covered" ? `, from ${sectionsOf(role)} take ${state.take}` : state.kind === "kept" ? ", original kept" : "";
-            cell.setAttribute("aria-label", `${cell.dataset.label}${said}`);
+            // and the set badge after the take's, where the cell has a set of its own
+            const isSet = hasSetAt(section, part);
+            cell.setAttribute("aria-label", `${cell.dataset.label}${said}${isSet ? ", set by you" : ""}`);
+            cell.classList.toggle("has-set", isSet);
             if (state.kind !== "song") cell.append(badge(state));
+            if (isSet) {
+                const mark = html("span", "map-set-badge", "●");
+                mark.setAttribute("aria-hidden", "true");
+                cell.append(mark);
+            }
         }));
     }
 
@@ -1593,6 +1969,8 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
     /** The Selected tab's lines for what is selected: where it is, its name, Play from here, its bar pattern, its export, and the song's values at the corner. */
     function showSelected() {
         if (song === null || selected === null) return;
+        // the control focused in the panel, found again by its key once the panel is drawn again
+        const focusKey = selectedPanel.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
         const view = song.view;
         const appearance = selectedAppearance() === null ? null : view.appearances[selected.column];
         const ghost = selected.kind === "ghost" ? idOf(selected.key) : null;
@@ -1630,6 +2008,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         if (selected.kind === "block") lines.push(orderActions(idOf(columnKeys[selected.column])));
         const address = addressOf(selected);
         if (address !== null) lines.push(takeLine(address, selected.kind === "block"));
+        const plays = selected.kind === "cell" && address !== null ? howItPlays(address) : null;
 
         const letters = selected.kind === "cell" ? appearance.letters?.[row.part] : undefined;
         if (letters !== undefined) {
@@ -1642,6 +2021,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
             for (const { name: key, value } of song.values) values.append(html("dt", null, key), html("dd", null, value));
             lines.push(values);
         }
+        if (plays !== null) lines.push(plays);
         if (row !== null) {
             const exporting = html("button", "map-export", `${PART_NAMES[row.part]}, whole song (.mid)`);
             exporting.type = "button";
@@ -1650,6 +2030,9 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
             lines.push(exporting);
         }
         selectedPanel.replaceChildren(...lines);
+        // a Remove gone with what it removed leaves its row's control focused
+        const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
+        if (focusKey !== undefined) (focusOf(focusKey) ?? (focusKey.startsWith("remove:") ? focusOf(focusKey.slice("remove:".length)) : null))?.focus();
     }
 
     /** "How this works", at the top of Selected until it is dismissed, which is remembered for the lines it had. */
@@ -1665,6 +2048,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
             html("h4", null, "How this works"),
             html("p", null, `${coarse ? "Use a section's ⋯ to move it" : "Drag a section to move it, or use its ⋯"}. On the lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs.`),
             html("p", null, "⚄ plays another take of what you select."),
+            html("p", null, "How it plays sets a part's rhythm and feel in a section."),
         );
         const dismiss = html("button", "map-how-dismiss", "✕");
         dismiss.type = "button";
@@ -1752,16 +2136,20 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
         if (song === null) return;
         const form = getForm();
         const takes = getTakes();
+        const sets = getSets();
         const unused = unusedLinesOf(getUnused());
         const { lines, notApplied } = linesOf(form);
         // the takes the song plays, by the place their section first plays, and those of a section it plays nowhere now
         const firstOf = (take) => sectionOf(take.section).columns[0] ?? -1;
         const applied = takes.filter((x) => firstOf(x) >= 0).sort((a, b) => firstOf(a) - firstOf(b) || (a.part === null ? -1 : b.part === null ? 1 : ROW_PARTS.indexOf(a.part) - ROW_PARTS.indexOf(b.part)));
         const takesSkipped = takes.filter((x) => firstOf(x) < 0);
-        const isEdited = form !== null || takes.length > 0;
-        const fromServer = (song.view.edits?.notApplied ?? []).filter((x) => x.edit !== "take");
+        // and your sets, those the song plays by the same places, then their parts, and those it did not apply, with why
+        const setsSkipped = sets.map((set) => ({ set, reason: setNotApplied(set) })).filter((x) => x.reason !== null);
+        const setsApplied = setChangeRows(sets.filter((x) => !setsSkipped.some((y) => y.set === x)));
+        const isEdited = form !== null || takes.length > 0 || sets.length > 0;
+        const fromServer = (song.view.edits?.notApplied ?? []).filter((x) => x.edit !== "take" && x.edit !== "set");
         const serverSkipped = isEdited ? fromServer : [];
-        const count = lines.length + notApplied.length + serverSkipped.length + unused.length + takes.length;
+        const count = lines.length + notApplied.length + serverSkipped.length + unused.length + takes.length + setsApplied.length + setsSkipped.length;
         changesTab.textContent = `Changes (${count})`;
         const parts = [];
         const remove = (text, run) => {
@@ -1813,24 +2201,40 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
                 if (song.view.hasTarget) order.append(letThem("Let the sections change (your order goes)"));
                 parts.push(order);
             }
-            if (applied.length > 0) {
+            if (applied.length + setsApplied.length > 0) {
                 const inSong = html("section", "map-takes");
                 inSong.append(html("h4", null, "In this song"));
+                // the takes and the sets in place order: by their section's first place, its own take first, then by part, a part's take before its sets
+                const items = [
+                    ...applied.map((take) => ({ first: firstOf(take), part: take.part === null ? -1 : ROW_PARTS.indexOf(take.part), kind: 0, take })),
+                    ...setsApplied.map((row) => ({ first: firstOf(row.set), part: ROW_PARTS.indexOf(rowOf(row.set.choice)), kind: 1, row })),
+                ].sort((a, b) => a.first - b.first || a.part - b.part || a.kind - b.kind);
                 const list = html("ul", "map-lines");
-                for (const take of applied) {
-                    const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
-                    const item = html("li", "map-line map-take-row");
-                    const target = html("button", "map-take-target", text);
+                for (const { take, row } of items) {
+                    if (take !== undefined) {
+                        const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+                        const item = html("li", "map-line map-take-row");
+                        const target = html("button", "map-take-target", text);
+                        target.type = "button";
+                        target.title = `Select ${lowered(takeName(take.section, take.part, take.role))}`;
+                        target.addEventListener("click", () => selectTake(take));
+                        item.append(target, remove(text, () => removeTake(take)));
+                        list.append(item);
+                        continue;
+                    }
+                    const item = html("li", "map-line map-set-row");
+                    const target = html("button", "map-take-target", row.text);
                     target.type = "button";
-                    target.title = `Select ${lowered(takeName(take.section, take.part, take.role))}`;
-                    target.addEventListener("click", () => selectTake(take));
-                    item.append(target, remove(text, () => removeTake(take)));
+                    target.title = `Select ${lowered(row.text.slice(0, row.text.indexOf(":")))}`;
+                    target.addEventListener("click", () => selectSet(row.set, row.tab));
+                    item.append(target, remove(row.text, () => removeSetRow(row)));
+                    for (const rule of setOverridden(row.set.section, row.set.choice)) item.append(html("span", "map-note", `played otherwise: ${rule}`));
                     list.append(item);
                 }
                 inSong.append(list);
                 parts.push(inSong);
             }
-            if (notApplied.length + serverSkipped.length + unused.length + takesSkipped.length > 0) {
+            if (notApplied.length + serverSkipped.length + unused.length + takesSkipped.length + setsSkipped.length > 0) {
                 const skipped = html("section", "map-not-applied");
                 skipped.append(html("h4", null, "Not applied"));
                 const reasons = new Map();
@@ -1840,6 +2244,10 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getH
                     const reason = `the song has no ${ROLE_NAMES[take.role] ?? "such section"} now`;
                     const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
                     reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
+                }
+                for (const { set, reason } of setsSkipped) {
+                    const text = `${setTarget(set.section, subjectOf(set.choice), set.role)}: ${setText(set)}`;
+                    reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeSetRow({ set, text, gone: [set] }) }]);
                 }
                 // what a link held that this version could not use, kept in the song's edits until taken out
                 if (unused.length > 0) reasons.set(FROM_THE_LINK, unused.map((x) => ({ text: x.text, run: () => removeUnused(x) })));
