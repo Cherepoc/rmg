@@ -244,7 +244,7 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(asked["song"]).IsEqualTo(seed);
         await Assert.That(asked.ContainsKey("edits")).IsTrue();
         await Assert.That(asked.ContainsKey("v")).IsTrue();
-        await Assert.That(await page.Status()).Contains("After RMG updates, this link may play a different-sounding song; your changes are kept. The .mid keeps it as you hear it.");
+        await Assert.That(await page.Status()).Contains("After RMG updates, this link may play a different-sounding song; your changes are kept, and your takes change most. The .mid keeps it as you hear it.");
 
         // the link in a page of its own: the song made with its order, its ✎ entry, and the line saying so
         await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);

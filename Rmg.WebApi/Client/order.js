@@ -206,11 +206,16 @@ export function orderText(form) {
     return rebuild(form).order.map((id) => `${capitalised(ROLE_NAMES[roleOf(form.base, id)] ?? "section")}${id.copy > 0 ? " (another)" : ""}`).join(", ");
 }
 
-/** What the page sends for a form (the server's GivenForm): the base echoed, the order played, the plays' lean, and the intro and the last repeat where they are off. */
+/**
+ *     What the page sends for a form (the server's GivenForm): the base echoed, the order played, none for sections kept (a
+ *     form of no change, the intro and the last repeat as drawn), the plays' lean, and the intro and the last repeat where
+ *     they are off.
+ */
 export function formRequest(form) {
     const { order } = rebuild(form);
+    const isKept = form.changes.length === 0 && form.intro !== false && form.lastRepeat !== false;
     return {
-        form: { sectionIds: form.base.sectionIds, roles: form.base.roles, pass: form.base.pass, order: order.map(({ base, copy }) => ({ base, copy })) },
+        form: { sectionIds: form.base.sectionIds, roles: form.base.roles, pass: form.base.pass, ...(isKept ? {} : { order: order.map(({ base, copy }) => ({ base, copy })) }) },
         playsLean: form.playsLean,
         ...(form.intro === false ? { intro: false } : {}),
         ...(form.lastRepeat === false ? { lastRepeat: false } : {}),

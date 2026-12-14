@@ -3242,6 +3242,84 @@ canvas.pulse {
     border-bottom-color: transparent;
 }
 
+/* a take's badge at a cell's or a head's top right: your take filled, one from its section's unfilled, an original kept "=" */
+.map-badge {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    z-index: 2;
+    padding: 0 3px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 13px;
+    color: var(--accent);
+    background: var(--panel);
+    pointer-events: none;
+}
+
+.map-badge.own {
+    background: var(--accent);
+    color: var(--panel);
+}
+
+.map-badge.kept {
+    border-color: var(--muted);
+    color: var(--text);
+}
+
+/* a take's places being remade */
+.map-cell.is-remaking {
+    background-image: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--muted) 18%, transparent) 6px 12px);
+}
+
+.map-take {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.map-take-state {
+    margin: 0;
+    font-size: 13px;
+}
+
+.map-take-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.map-take-current {
+    min-width: 5em;
+    text-align: center;
+    font-size: 13px;
+}
+
+.map-take-options {
+    top: 100%;
+    left: 0;
+}
+
+.map-take-target {
+    border: none;
+    background: none;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted;
+}
+
+.map-offer,
+.map-sections-kept {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
 /* too narrow for a map before the parts' list (interaction §7): neither it nor its button */
 @media (max-width: 759px) {
     #map,

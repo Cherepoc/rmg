@@ -6,6 +6,7 @@ import {
     addAnother, capitalised, drop, identityOf, keyOf, laneOf, lineOf, move, nameOf, normalised, ordinal, orderText, putBack, rebuild, removeChange, ROLE_NAMES, roleOf,
     startForm, barBefore,
 } from "./order.js";
+import { hasDice, heardAt, nextTake, reachOf, sectionsOf, stateAt, takeAt, takeText, targetName, withoutTake, withTake } from "./takes.js";
 
 /**
  *     The song as a map, under the song panel at the window's width: a header that plays it, the song's values as a bar of
@@ -94,17 +95,18 @@ function place(element, start, end, seconds) {
 
 /** Where "How this works" was dismissed, by the phase whose lines it had. */
 const HOW_KEY = "rmg.map.how";
-const HOW_PHASE = "2a";
+const HOW_PHASE = "2b";
 
 /**
  *     The map, its element placed by the page under the song panel, hidden until it is opened: <paramref name="playOrPause" />
  *     and <paramref name="stop" /> the song panel's own, and <paramref name="playFrom" /> plays the song from a time in it.
- *     The order is the page's: <paramref name="getForm" /> gives your order as the page has it now, null for the song's own,
- *     <paramref name="change" /> takes it changed, with what the change did (its message, the appearance it changed, and
- *     where a drop joined), <paramref name="undo" /> and <paramref name="redo" /> step through the changes, and
- *     <paramref name="tell" /> says something on the status line, with buttons.
+ *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
+ *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getHeard" /> the takes of every
+ *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
+ *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
+ *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
+export function createMap({ playOrPause, stop, playFrom, getForm, getTakes, getHeard, getUnused, change, removeUnused, saveCopy, undo, redo, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -426,13 +428,58 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
         return { index: order.findIndex((x) => keyOf(x) === keyOf(id)), count: order.length, order };
     }
 
-    /** A change of the order made: the page takes the form and remakes the song, which selects <paramref name="select" />'s appearance when it comes. */
-    function changed(form, { message, target = null, join = null, select: next = null }) {
+    // the offer the last change left standing, Keep the sections with the form it puts back, pinned in Changes until the
+    // next change; null for none
+    let offer = null;
+
+    /** Whether a form is sections kept (F5): the song's form as drawn, no change of yours to its order, its intro or its ending. */
+    const isKept = (form) => form !== null && form.changes.length === 0 && form.intro !== false && form.lastRepeat !== false;
+
+    /** Sections kept on a form's base. */
+    const keptOf = (form) => ({ base: form.base, playsLean: form.playsLean, changes: [] });
+
+    /**
+     *     The form a change leaves, with sections kept as the takes need them (interaction §6, F5): added at the first take
+     *     of a song with a length target, kept while a take is, Restore and a change's ✕ leaving them, and taken out with
+     *     the last take; and the note that says it was added or taken out. Let the sections change takes them out while
+     *     takes stay, and they come back by themselves only once every take is gone and a new one made.
+     */
+    function settle(form, takes) {
+        const before = getForm();
+        const own = normalised(form);
+        if (takes.length === 0) return { form: own, note: own === null && isKept(before) && getTakes().length > 0 ? "removed" : null };
+        if (own !== null) return { form: own, note: null };
+        if (song === null || !song.view.hasTarget) return { form: null, note: null };
+        if (form !== null) return { form: keptOf(form), note: null };
+        if (before !== null) return { form: keptOf(before), note: null };
+        if (getTakes().length === 0) return { form: startForm(song.view), note: "added" };
+        return { form: null, note: null };
+    }
+
+    /**
+     *     A change of the song made, its order or its takes: the page takes them and remakes the song, which selects
+     *     <paramref name="select" />'s appearance when it comes; sections kept settled first but where the change is
+     *     exactly what the user asked of them (Let the sections change, Keep the sections).
+     */
+    function commit({ form, takes }, { message, target = null, join = null, select: next = null, section, part, again, offer: offered = null, noteActions = [], isExact = false }) {
+        const settled = isExact ? { form, note: null } : settle(form, takes);
+        const note = settled.note === "added" ? "The song's length now follows its sections."
+            : settled.note === "removed" ? "Its sections are no longer kept: the song's length may change."
+            : undefined;
+        const actions = settled.note === "added" ? [{ label: "Let the sections change", action: () => letSectionsChange() }, ...noteActions] : noteActions;
         wanted = { key: next, hadFocus: blocksBox.contains(document.activeElement) };
-        sectionLane.classList.add("is-remaking");
-        change(normalised(form), { message, target, join });
+        offer = offered;
+        if (section === undefined) sectionLane.classList.add("is-remaking");
+        else markRemaking(section, part);
+        change({ form: settled.form, takes }, { message, target, join, section, part, again, note, noteActions: actions });
         showChanges();
         showSelected();
+        showBadges();
+    }
+
+    /** A change of the order made, the takes as they are. */
+    function changed(form, options) {
+        commit({ form, takes: getTakes() }, options);
     }
 
     function moveBy(id, delta) {
@@ -508,6 +555,258 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
         changed(next, { message: `Removed: ${line.text}${removed.length > 0 ? `, and with it: ${removed.join(", ")}` : ""}.` });
     }
 
+    // --- your takes --------------------------------------------------------------------------------------------------------
+
+    /** A section by its key: its role, the columns it plays in and how many times it plays. */
+    function sectionOf(section) {
+        const columns = song.view.appearances.map((x, i) => i).filter((i) => song.view.appearances[i].section === section);
+        return { role: columns.length > 0 ? song.view.appearances[columns[0]].role : null, columns, times: columns.length };
+    }
+
+    /** A take's target in words: "Drums in every verse", "Chorus"; by the role the take keeps where the song plays the section nowhere now. */
+    function takeName(section, part, role = null) {
+        const known = sectionOf(section);
+        return targetName(known.role ?? role, known.times, part, PART_NAMES[part] ?? part);
+    }
+
+    /** A name as it reads mid-sentence: "drums in every verse". */
+    const lowered = (text) => text.replace(/^[A-Z]/, (x) => x.toLowerCase());
+
+    /** Where a selection takes its takes: a cell's part in its section, a section's every draw at its head or its block; null for none. */
+    function addressOf(at) {
+        if (song === null || at === null) return null;
+        if (at.kind === "cell") {
+            const part = rows[at.row].part;
+            const appearance = song.view.appearances[at.column];
+            return hasDice(part) && appearance.plays.includes(part) ? { section: appearance.section, part, column: at.column, role: appearance.role } : null;
+        }
+        if (at.kind === "head" || at.kind === "block") {
+            const appearance = song.view.appearances[at.column];
+            return { section: appearance.section, part: null, column: at.column, role: appearance.role };
+        }
+        return null;
+    }
+
+    /** The target cells of a take hatched while the song is made again. */
+    function markRemaking(section, part) {
+        rows.forEach((row, r) => cells[r].forEach((cell, c) => {
+            if (isTakeTarget(section, part, row.part, c)) cell.classList.add("is-remaking");
+        }));
+    }
+
+    /** Whether a part in a column is a take's: its section's, its part's or every part's, the riff's twin with the riff. */
+    function isTakeTarget(section, part, rowPart, column) {
+        return song.view.appearances[column]?.section === section && (part === null || rowPart === part || (part === "riff" && rowPart === "riffTwin"));
+    }
+
+    /** Takes a take's state at an address, as one change, its message saying it: "Drums in every verse: take 3". */
+    function changeTake(address, takes, text, again = undefined) {
+        const { section, part, column } = address;
+        commit({ form: getForm(), takes }, {
+            message: `${takeName(section, part, address.role)}: ${text}.`,
+            target: columnKeys[column] ?? null,
+            section,
+            part,
+            again,
+        });
+    }
+
+    /** Another take at an address, the highest it has had and one more. */
+    function roll(address) {
+        const { section, part, role } = address;
+        const take = nextTake(getHeard(), section, part);
+        changeTake(address, withTake(getTakes(), section, part, take, role), `take ${take}`, () => {
+            if (song !== null) roll(address);
+        });
+    }
+
+    /** The take before or after at an address, among those heard (‹ ›), one change; nothing past either end. */
+    function stepTake(address, delta) {
+        const { section, part, role } = address;
+        const takes = getTakes();
+        const { list, at } = heardAt(takes, getHeard(), section, part);
+        const entry = list[at + delta];
+        if (entry === undefined) {
+            tell(delta < 0 ? "No take before this one" : "No take after this one: press R for another");
+            return;
+        }
+        if (entry.kind === "covered") changeTake(address, withoutTake(takes, section, part), `from ${sectionsOf(role)} take ${entry.take}`);
+        else if (entry.kind === "original") {
+            const isCovered = part !== null && takeAt(takes, section, null) !== undefined;
+            changeTake(address, isCovered ? withTake(takes, section, part, 0, role) : withoutTake(takes, section, part), isCovered ? "original kept" : "original");
+        } else changeTake(address, withTake(takes, section, part, entry.take, role), `take ${entry.take}`);
+    }
+
+    /** Keep the original: a part's take 0 under its section's take, where one covers it. */
+    function keepOriginal(address) {
+        const { section, part, role } = address;
+        if (part === null || takeAt(getTakes(), section, null) === undefined) {
+            tell("Nothing covers it: it plays as the song made it");
+            return;
+        }
+        if (stateAt(getTakes(), section, part).kind === "kept") return;
+        changeTake(address, withTake(getTakes(), section, part, 0, role), "original kept");
+    }
+
+    /** Remove at a selection: a cell's own take, or a section's own, its parts' own staying; said where it has none. */
+    function removeAt(address) {
+        if (address === null || takeAt(getTakes(), address.section, address.part) === undefined) {
+            tell("No edit of its own here");
+            return;
+        }
+        const { section, part } = address;
+        const takes = withoutTake(getTakes(), section, part);
+        const own = part === null ? takes.filter((x) => x.section === section).length : 0;
+        const stays = own > 0 ? `; the parts' own ${own === 1 ? "edit stays" : "edits stay"}` : "";
+        commit({ form: getForm(), takes }, { message: `Removed the take of ${part === null ? reachOf(address.role, sectionOf(section).times) : lowered(takeName(section, part, address.role))}${stays}.`, target: columnKeys[address.column] ?? null, section, part });
+    }
+
+    /** One take taken out by its ✕ in Changes. */
+    function removeTake(take) {
+        const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+        const column = sectionOf(take.section).columns[0];
+        commit({ form: getForm(), takes: withoutTake(getTakes(), take.section, take.part) }, { message: `Removed: ${text}.`, target: column === undefined ? null : columnKeys[column], section: take.section, part: take.part });
+    }
+
+    /** A take's target selected, from its row in Changes: its section's head, or its part's cell in the section's first column. */
+    function selectTake(take) {
+        const column = sectionOf(take.section).columns[0];
+        if (column === undefined) return;
+        const row = take.part === null ? -1 : rows.findIndex((x) => x.part === take.part);
+        showTab(false);
+        focusGrid(row < 0 ? { row: 0, column: column + 1 } : { row: row + 1, column: column + 1 });
+    }
+
+    /** Let the sections change (F5): sections kept taken out, with your order if any, which the message names, the takes staying; Keep the sections offered. */
+    function letSectionsChange() {
+        const form = getForm();
+        if (form === null) return;
+        const removed = isKept(form) ? [] : linesOf(form).lines.map((x) => x.text);
+        commit({ form: null, takes: getTakes() }, {
+            message: `The sections may change now: the song's length follows its settings${removed.length > 0 ? `. Your order went: ${removed.join(", ")}` : ""}.`,
+            offer: form,
+            noteActions: [{ label: "Keep the sections", action: () => keepSections(form) }],
+            isExact: true,
+        });
+    }
+
+    /** Keep the sections: the form Let the sections change took out, put back as it was, your order included. */
+    function keepSections(form) {
+        commit({ form, takes: getTakes() }, { message: isKept(form) ? "Sections kept: the song's length follows its sections." : "Sections kept, with your order.", isExact: true });
+    }
+
+    /** A take's badge, at a cell's or a head's top right: ⚄n filled for its own take, unfilled for one covering it, = for its original kept. */
+    function badge(state) {
+        const element = html("span", `map-badge ${state.kind}`, state.kind === "kept" ? "=" : `⚄${state.take}`);
+        element.setAttribute("aria-hidden", "true");
+        element.dataset.state = state.kind;
+        return element;
+    }
+
+    /** The takes' badges on the grid and the cells' and heads' names saying their states, as the page has the takes now. */
+    function showBadges() {
+        if (song === null) return;
+        const takes = getTakes();
+        for (const element of grid.querySelectorAll(".map-badge")) element.remove();
+        heads.forEach((head, c) => {
+            const own = takeAt(takes, song.view.appearances[c].section, null);
+            head.setAttribute("aria-label", `${head.dataset.label}${own === undefined ? "" : `, your take ${own.take}`}`);
+            if (own !== undefined) head.append(badge({ kind: "own", take: own.take }));
+        });
+        rows.forEach(({ part }, r) => cells[r].forEach((cell, c) => {
+            const { section, role } = song.view.appearances[c];
+            const state = hasDice(part) ? stateAt(takes, section, part) : { kind: "song" };
+            const said = state.kind === "own" ? `, your take ${state.take}` : state.kind === "covered" ? `, from ${sectionsOf(role)} take ${state.take}` : state.kind === "kept" ? ", original kept" : "";
+            cell.setAttribute("aria-label", `${cell.dataset.label}${said}`);
+            if (state.kind !== "song") cell.append(badge(state));
+        }));
+    }
+
+    /**
+     *     The take line of a selection (interaction §4, item 3): its state in words, ‹ the take › through those heard,
+     *     ⚄ Another take with its ▾ of every address of the section, Remove where it has its own, Keep the original where
+     *     its section's take covers it.
+     */
+    function takeLine(address, isFromLane) {
+        const { section, part, role } = address;
+        const takes = getTakes();
+        const state = stateAt(takes, section, part);
+        const the = `the ${ROLE_NAMES[role] ?? "section"}`;
+        const box = html("div", "map-take");
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", `Takes of ${lowered(takeName(section, part, role))}`);
+        const text = state.kind === "own" ? `Take ${state.take}`
+            : state.kind === "covered" ? `From ${sectionsOf(role)} take ${state.take}`
+            : state.kind === "kept" ? (state.covering !== null ? `Original, kept: its own part, over what ${the} shares (its chords, feel and energy)` : "Original, kept: plays as the song made it")
+            : "Chosen by the song";
+        box.append(html("p", "map-take-state", text));
+
+        const { list, at } = heardAt(takes, getHeard(), section, part);
+        const labelOf = (entry) => (entry.kind === "covered" ? `From ${sectionsOf(role)} take ${entry.take}` : entry.kind === "original" ? "Original" : `Take ${entry.take}`);
+        const button = (text, className, run, { label = null, keys = null, disabled = false } = {}) => {
+            const element = html("button", className, text);
+            element.type = "button";
+            if (label !== null) element.setAttribute("aria-label", label);
+            if (keys !== null) {
+                element.setAttribute("aria-keyshortcuts", keys);
+                element.title = `${label ?? text} (${keys})`;
+            }
+            element.disabled = disabled;
+            element.addEventListener("click", run);
+            return element;
+        };
+        const controls = html("div", "map-take-controls");
+        controls.append(
+            button("‹", "map-take-previous", () => stepTake(address, -1), { label: "Previous take", keys: "[", disabled: at <= 0 }),
+            html("span", "map-take-current", labelOf(list[at])),
+            button("›", "map-take-next", () => stepTake(address, 1), { label: "Next take", keys: "]", disabled: at >= list.length - 1 }),
+        );
+        const another = button("⚄ Another take", "map-take-roll", () => roll(address), { keys: "R" });
+        const more = button("▾", "map-take-menu", () => openTakeMenu(more, address), { label: "Another take of…" });
+        more.setAttribute("aria-haspopup", "menu");
+        controls.append(another, more);
+        if (state.kind === "own" || state.kind === "kept") controls.append(button(`Remove · ${isFromLane ? "Delete in the grid" : "Delete"}`, "map-take-remove", () => removeAt(address), { keys: "Delete" }));
+        if (state.kind === "covered") controls.append(button("Keep the original", "map-take-keep", () => keepOriginal(address), { keys: "K" }));
+        box.append(controls);
+        return box;
+    }
+
+    /** The die's ▾: Everything in every chorus, then each part that plays in it, each rolling its own address. */
+    function openTakeMenu(anchor, address) {
+        closeMenu();
+        const appearance = song.view.appearances[address.column];
+        const { times } = sectionOf(address.section);
+        menu = html("div", "map-menu map-take-options");
+        menu.setAttribute("role", "menu");
+        const entry = (text, target) => {
+            const item = html("button", null, text);
+            item.type = "button";
+            item.setAttribute("role", "menuitem");
+            item.addEventListener("click", () => {
+                closeMenu();
+                roll(target);
+            });
+            return item;
+        };
+        menu.append(entry(`Everything in ${reachOf(appearance.role, times)}`, { ...address, part: null }));
+        for (const { part } of rows) if (hasDice(part) && appearance.plays.includes(part)) menu.append(entry(PART_NAMES[part], { ...address, part }));
+        menu.addEventListener("keydown", (event) => {
+            const items = [...menu.querySelectorAll("button")];
+            const at = items.indexOf(document.activeElement);
+            if (event.key === "Escape") {
+                closeMenu();
+                anchor.focus();
+            } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+            } else return;
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        anchor.parentElement.append(menu);
+        document.addEventListener("pointerdown", outside, true);
+        menu.querySelector("button")?.focus();
+    }
+
     /** The last block's role, as the last repeat's row names it. */
     const lastRole = (form) => ROLE_NAMES[roleOf(form.base, rebuild(form).order.at(-1))] ?? "section";
 
@@ -580,6 +879,23 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             event.preventDefault();
             return;
         }
+        // the take keys: [ and ] by the character, AltGr's among them, or by where they are where that key gives a letter;
+        // R and K by where they are, whatever the keyboard's layout
+        const isLetter = /^\p{L}$/u.test(event.key);
+        const bracket = event.key === "[" || (isLetter && event.code === "BracketLeft") ? -1 : event.key === "]" || (isLetter && event.code === "BracketRight") ? 1 : 0;
+        const isPlain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+        if (bracket !== 0 || (isPlain && (event.code === "KeyR" || event.code === "KeyK"))) {
+            event.preventDefault();
+            const address = addressOf(selected);
+            if (address === null) {
+                tell("Select a section, or a part in a section, to take another");
+                return;
+            }
+            if (bracket !== 0) stepTake(address, bracket);
+            else if (event.code === "KeyR") roll(address);
+            else keepOriginal(address);
+            return;
+        }
         // Alt and the arrows are the browser's Back and Forward
         if (event.altKey || event.shiftKey) return;
         const [lastRow, lastColumn] = [rowHeads.length, heads.length];
@@ -607,9 +923,9 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             if (row === 0 && column === 0) return;
             next = { row: 0, column: 0 };
         } else if ((event.key === "Delete" || event.key === "Backspace") && !isControl) {
-            // Remove: in this phase nothing of the grid's is an edit of its own; the lane's Delete drops
+            // Remove: the selection's own take; the lane's Delete drops
             event.preventDefault();
-            tell("No edit of its own here");
+            removeAt(addressOf(selected));
             return;
         } else if (event.key === "Enter" && !isControl) {
             // into the detail's bar strip, where the selection has bars
@@ -696,9 +1012,10 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
     }
 
     function showSongBar(values) {
-        songBar.replaceChildren(...values.map(({ name, value }) => {
+        songBar.replaceChildren(...values.map(({ name, value, title }) => {
             const chip = html("span", "map-chip");
             chip.setAttribute("role", "listitem");
+            if (title !== undefined) chip.title = title;
             chip.append(html("span", "map-chip-name", name), " ", html("span", "map-chip-value", value));
             return chip;
         }));
@@ -1020,6 +1337,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             const head = html("div", "map-head", minutesAndSeconds(x.start));
             head.setAttribute("role", "columnheader");
             head.setAttribute("aria-label", capitalised(names[i].name));
+            head.dataset.label = capitalised(names[i].name);
             head.title = `${capitalised(names[i].name)}, ${minutesAndSeconds(x.start)}`;
             place(head, x.start, x.end, view.seconds);
             return head;
@@ -1059,6 +1377,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
                 cell.dataset.plays = String(plays);
                 const name = `${PART_NAMES[part]} in ${names[c].name}${plays ? "" : ", rests"}`;
                 cell.setAttribute("aria-label", name);
+                cell.dataset.label = name;
                 cell.title = name;
                 place(cell, x.start, x.end, view.seconds);
                 track.append(cell);
@@ -1309,6 +1628,8 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
         }
         lines.push(title);
         if (selected.kind === "block") lines.push(orderActions(idOf(columnKeys[selected.column])));
+        const address = addressOf(selected);
+        if (address !== null) lines.push(takeLine(address, selected.kind === "block"));
 
         const letters = selected.kind === "cell" ? appearance.letters?.[row.part] : undefined;
         if (letters !== undefined) {
@@ -1343,6 +1664,7 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
         box.append(
             html("h4", null, "How this works"),
             html("p", null, `${coarse ? "Use a section's ⋯ to move it" : "Drag a section to move it, or use its ⋯"}. On the lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs.`),
+            html("p", null, "⚄ plays another take of what you select."),
         );
         const dismiss = html("button", "map-how-dismiss", "✕");
         dismiss.type = "button";
@@ -1421,16 +1743,25 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
     }
 
     /**
-     *     The Changes tab: Your order, its lines each with its ✕, and Restore the song's order; what was not applied, by its
-     *     reason, each with its ✕; none, the song as RMG made it. Its count in its tab.
+     *     The Changes tab: a pinned offer while one stands (Keep the sections); In this song, sections kept or your order, its
+     *     lines each with its ✕, Restore the song's order and Let the sections change, then your takes in the order's
+     *     sequence, each selecting its target and with its ✕; what was not applied, by its reason, each with its ✕; none,
+     *     the song as RMG made it. Its count in its tab, sections kept not among it.
      */
     function showChanges() {
         if (song === null) return;
         const form = getForm();
+        const takes = getTakes();
         const unused = unusedLinesOf(getUnused());
         const { lines, notApplied } = linesOf(form);
-        const fromServer = song.view.edits?.notApplied ?? [];
-        const count = lines.length + notApplied.length + (form === null ? 0 : fromServer.length) + unused.length;
+        // the takes the song plays, by the place their section first plays, and those of a section it plays nowhere now
+        const firstOf = (take) => sectionOf(take.section).columns[0] ?? -1;
+        const applied = takes.filter((x) => firstOf(x) >= 0).sort((a, b) => firstOf(a) - firstOf(b) || (a.part === null ? -1 : b.part === null ? 1 : ROW_PARTS.indexOf(a.part) - ROW_PARTS.indexOf(b.part)));
+        const takesSkipped = takes.filter((x) => firstOf(x) < 0);
+        const isEdited = form !== null || takes.length > 0;
+        const fromServer = (song.view.edits?.notApplied ?? []).filter((x) => x.edit !== "take");
+        const serverSkipped = isEdited ? fromServer : [];
+        const count = lines.length + notApplied.length + serverSkipped.length + unused.length + takes.length;
         changesTab.textContent = `Changes (${count})`;
         const parts = [];
         const remove = (text, run) => {
@@ -1441,9 +1772,29 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             button.addEventListener("click", run);
             return button;
         };
-        if (form === null && unused.length === 0) {
+        if (offer !== null) {
+            const pinned = html("section", "map-offer");
+            const keep = html("button", "map-keep-sections", "Keep the sections");
+            keep.type = "button";
+            const kept = offer;
+            keep.addEventListener("click", () => keepSections(kept));
+            pinned.append(html("p", null, "The sections may change now."), keep);
+            parts.push(pinned);
+        }
+        if (!isEdited && unused.length === 0) {
             parts.push(html("p", "map-no-changes", "No changes: this is the song as RMG made it"));
         } else {
+            const letThem = (text) => {
+                const button = html("button", "map-let-sections", text);
+                button.type = "button";
+                button.addEventListener("click", () => letSectionsChange());
+                return button;
+            };
+            if (isKept(form)) {
+                const kept = html("section", "map-sections-kept");
+                kept.append(html("p", null, "Sections kept: the song's length follows its sections"), letThem("Let the sections change"));
+                parts.push(kept);
+            }
             if (lines.length > 0) {
                 const order = html("section", "map-order-row");
                 order.append(html("h4", null, "Your order"), html("p", "map-order-text", `Order: yours. ${orderText(form)}`));
@@ -1459,15 +1810,37 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
                 restore.type = "button";
                 restore.addEventListener("click", () => restoreOrder());
                 order.append(restore);
+                if (song.view.hasTarget) order.append(letThem("Let the sections change (your order goes)"));
                 parts.push(order);
             }
-            const serverSkipped = form === null ? [] : fromServer;
-            if (notApplied.length + serverSkipped.length + unused.length > 0) {
+            if (applied.length > 0) {
+                const inSong = html("section", "map-takes");
+                inSong.append(html("h4", null, "In this song"));
+                const list = html("ul", "map-lines");
+                for (const take of applied) {
+                    const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+                    const item = html("li", "map-line map-take-row");
+                    const target = html("button", "map-take-target", text);
+                    target.type = "button";
+                    target.title = `Select ${lowered(takeName(take.section, take.part, take.role))}`;
+                    target.addEventListener("click", () => selectTake(take));
+                    item.append(target, remove(text, () => removeTake(take)));
+                    list.append(item);
+                }
+                inSong.append(list);
+                parts.push(inSong);
+            }
+            if (notApplied.length + serverSkipped.length + unused.length + takesSkipped.length > 0) {
                 const skipped = html("section", "map-not-applied");
                 skipped.append(html("h4", null, "Not applied"));
                 const reasons = new Map();
                 for (const x of notApplied) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.text, run: () => removeLine(x) }]);
                 for (const x of serverSkipped) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
+                for (const take of takesSkipped) {
+                    const reason = `the song has no ${ROLE_NAMES[take.role] ?? "such section"} now`;
+                    const text = `${takeName(take.section, take.part, take.role)}: ${takeText(take.take)}`;
+                    reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
+                }
                 // what a link held that this version could not use, kept in the song's edits until taken out
                 if (unused.length > 0) reasons.set(FROM_THE_LINK, unused.map((x) => ({ text: x.text, run: () => removeUnused(x) })));
                 for (const [reason, items] of reasons) {
@@ -1574,16 +1947,35 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             showGrid(view, names);
 
             // the places that play otherwise than before the change, by their part and appearance, their top edges marked,
-            // those but the one the change was made to named; and where Hear it plays from
+            // those but the ones the change was made to named, a part changed in every appearance of a section named once
+            // ("drums in every chorus"); whether a take's own places play as they did; and where Hear it plays from
             const hashes = hashesOf(view);
-            const others = [];
+            const changed = [];
+            const isTake = edit !== null && edit.section !== undefined;
+            let isTargetChanged = false;
             if (edit !== null && lastHashes !== null) {
                 rows.forEach(({ part }, r) => columnKeys.forEach((key, c) => {
                     if (hashes.get(`${part}|${key}`) === lastHashes.get(`${part}|${key}`)) return;
                     cells[r][c].classList.add("is-changed");
-                    if (key !== edit.target && cells[r][c].dataset.plays === "true") others.push(`${PART_NAMES[part].toLowerCase()} in ${names[c].name}`);
+                    const isTarget = isTake ? isTakeTarget(edit.section, edit.part, part, c) : key === edit.target;
+                    if (isTarget) isTargetChanged = true;
+                    else if (cells[r][c].dataset.plays === "true") changed.push({ part, column: c });
                 }));
             }
+            const others = [];
+            const named = new Set();
+            for (const { part, column } of changed) {
+                const { section, role } = view.appearances[column];
+                const group = `${part}|${section}`;
+                if (named.has(group)) continue;
+                const every = view.appearances.map((x, c) => c).filter((c) => view.appearances[c].section === section);
+                const all = every.length > 1 && every.every((c) => changed.some((x) => x.part === part && x.column === c));
+                if (all) {
+                    named.add(group);
+                    others.push(`${PART_NAMES[part].toLowerCase()} in ${reachOf(role, every.length)}`);
+                } else others.push(`${PART_NAMES[part].toLowerCase()} in ${names[column].name}`);
+            }
+            const same = isTake && lastHashes !== null && !isTargetChanged;
             lastHashes = hashes;
             const columnOf = (key) => columnKeys.indexOf(key);
             const lastColumn = laneItems.findLast((x) => !x.isGhost)?.column;
@@ -1626,15 +2018,17 @@ export function createMap({ playOrPause, stop, playFrom, getForm, getUnused, cha
             if (isLaneFocused && laneItems.length > 0) laneItems[laneAt].element.focus();
             if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
             showChanges();
+            showBadges();
             lastWidth = 0;
             drawNotes();
-            return { others, hear };
+            return { others, hear, same };
         },
         /** Shows your order as the page has it now, in Changes and Selected, before the song made by it comes. */
         refresh() {
             if (song === null) return;
             showChanges();
             showSelected();
+            showBadges();
         },
         /** Whether a change can be taken back, and one taken back taken again. */
         setHistory({ canUndo, canRedo }) {
