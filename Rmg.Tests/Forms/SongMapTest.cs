@@ -10,7 +10,8 @@ public sealed class SongMapTest
         Meter.FourFour,
         new IntroSpan(IntroKind.Entries, 8, new IntroWindow(2, true)),
         [new SectionSpan(0, 8, 32, Meter.FourFour, 0), new SectionSpan(1, 40, 32, Meter.FourFour, 0)],
-        new EndingSpan(EndingKind.Button, 72, 4, 1)
+        new EndingSpan(EndingKind.Button, 72, 4, 1),
+        [0, 1]
     );
 
     [Test]
@@ -47,6 +48,21 @@ public sealed class SongMapTest
         await Assert.That((Map with { Intro = new IntroSpan(IntroKind.CountIn, 8) }).PlayingAt(4)).IsNull();
     }
 
+    /// <summary>A place's key is its appearance's and its offset in it, as it was where an appearance is added before it.</summary>
+    [Test]
+    public async Task APlacesKey_StaysAsItWas_WhereAnAppearanceIsAddedBeforeIt()
+    {
+        var map = new SongMap(Meter.FourFour, new IntroSpan(IntroKind.Cold, 0), [new SectionSpan(0, 0, 16, Meter.FourFour, 0), new SectionSpan(1, 16, 16, Meter.FourFour, 0)],
+            new EndingSpan(EndingKind.Open, 32, 0, 0), [10, 20]);
+        var added = new SongMap(Meter.FourFour, new IntroSpan(IntroKind.Cold, 0),
+            [new SectionSpan(2, 0, 8, Meter.FourFour, 0), new SectionSpan(0, 8, 16, Meter.FourFour, 0), new SectionSpan(1, 24, 16, Meter.FourFour, 0)],
+            new EndingSpan(EndingKind.Open, 40, 0, 0), [30, 10, 20]);
+
+        await Assert.That(added.PlaceKey(28.5)).IsEqualTo(map.PlaceKey(20.5));
+        await Assert.That(added.PlaceKey(8)).IsEqualTo(map.PlaceKey(0));
+        await Assert.That(added.PlaceKey(28.5)).IsNotEqualTo(added.PlaceKey(12.5));
+    }
+
     [Test]
     public async Task ASectionInAMeterOfItsOwn_CountsItsBarsInIt_FromItsStart()
     {
@@ -56,7 +72,8 @@ public sealed class SongMapTest
             Meter.FourFour,
             new IntroSpan(IntroKind.Cold, 0),
             [new SectionSpan(0, 0, 16, Meter.FourFour, 0), new SectionSpan(1, 16, 12, threeFour, 0)],
-            new EndingSpan(EndingKind.Button, 28, 4, 1)
+            new EndingSpan(EndingKind.Button, 28, 4, 1),
+            [0, 1]
         );
 
         await Assert.That(map.MeterAt(15)).IsEqualTo(Meter.FourFour);

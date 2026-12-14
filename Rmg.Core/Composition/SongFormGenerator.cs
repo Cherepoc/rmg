@@ -198,11 +198,12 @@ internal sealed class SongFormGenerator
     ///     where each is, what the form changes once they are, the tempo, and the lines the fills mark.
     /// </summary>
     /// <param name="sectionIds">The sections in the song's order.</param>
+    /// <param name="appearances">Each appearance's key, in the song's order, its streams' (<see cref="SongMap.Appearances" />).</param>
     /// <param name="sections">Every section in the song's order, as generated.</param>
     /// <param name="shortBars">The sections whose last bar is cut short wherever they play but at the song's end (<see cref="ShortBars" />).</param>
     /// <param name="hook">The chorus a hook intro quotes, by its section's id (<see cref="HookOf" />); none for another intro.</param>
     /// <param name="riffFirst">Whether the intro plays its riff first, as a later section plays its lines (<see cref="SongDecisions" />).</param>
-    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars, int? hook, bool riffFirst)
+    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, ImmutableArray<long> appearances, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars, int? hook, bool riffFirst)
     {
         // the meter the song starts in, its first section's, which its intro plays in, and the one it ends in
         var meter = sections[0].Meter;
@@ -257,7 +258,8 @@ internal sealed class SongFormGenerator
             meter,
             new IntroSpan(plan.Intro, origin, plan.Window, entries, plan.Intro == IntroKind.Hook ? quoted : 0),
             spans.ToImmutable(),
-            new EndingSpan(plan.Ending, end, endingDuration, held, plan.Stop, plan.SlowsDown)
+            new EndingSpan(plan.Ending, end, endingDuration, held, plan.Stop, plan.SlowsDown),
+            appearances
         );
 
         var blocks = ImmutableArray.CreateBuilder<TrackEventStateTimelineMap<StateMap>>();

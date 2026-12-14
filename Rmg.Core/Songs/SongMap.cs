@@ -10,7 +10,8 @@ namespace Rmg.Core.Songs;
 ///     meter, and its ending, and the meter the song starts in.
 /// </summary>
 /// <param name="Meter">The meter the song starts in, its first section's, which its intro plays in.</param>
-public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<SectionSpan> Sections, EndingSpan Ending)
+/// <param name="Appearances">Each section's appearance's key, by its place among the sections, which the streams of the appearance are keyed by.</param>
+public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<SectionSpan> Sections, EndingSpan Ending, ImmutableArray<long> Appearances)
 {
     /// <summary>Where the first section starts, after the intro's bars.</summary>
     public double Origin => Sections.IsEmpty ? Intro.Duration : Sections[0].Start;
@@ -107,14 +108,14 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
     public const int PlacesPerBeat = 96;
 
     /// <summary>
-    ///     A place's key, by the section it is in or after, the intro's for none, and how far into it, in places a beat:
-    ///     a stream keyed by it stays as it was where something before the section moves, such as an intro's length or a
-    ///     short bar.
+    ///     A place's key, by the appearance it is in or after (<see cref="Appearances" />), the intro's for none, and how far
+    ///     into it, in places a beat: a stream keyed by it stays as it was where something before the appearance moves,
+    ///     such as an intro's length, a short bar or another appearance.
     /// </summary>
     public long PlaceKey(double position)
     {
         var index = IndexAt(position + 1e-9);
-        return Seeds.Key(index, (long)Math.Round((position - (index >= 0 ? Sections[index].Start : 0)) * PlacesPerBeat));
+        return Seeds.Key(index >= 0 ? Appearances[index] : -1, (long)Math.Round((position - (index >= 0 ? Sections[index].Start : 0)) * PlacesPerBeat));
     }
 
     /// <summary>
