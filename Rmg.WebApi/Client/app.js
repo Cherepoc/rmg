@@ -54,6 +54,8 @@ import { createGenreEditor } from "./genre-editor.js";
 import { createGenreManager } from "./genre-manager.js";
 import { since, tell, track } from "./tally.js";
 import { harmonyAt, readHarmony } from "./harmony.js";
+import { createMap } from "./map.js";
+import { readNotes } from "./notes.js";
 import { createListeningIndex, createListeningStrip, givenSettings, listeningQuestion, loadQuestions, patchedChoices } from "./listening.js";
 
 const PLAY_ICON = "M8 5v14l11-7z";
@@ -85,6 +87,8 @@ const elements = {
     download: document.getElementById("download"),
     exportMp3: document.getElementById("export-mp3"),
     share: document.getElementById("share"),
+    map: document.getElementById("map"),
+    songPanel: document.querySelector(".song-panel"),
     shareLabel: document.getElementById("share-label"),
     bitrate: document.getElementById("bitrate"),
     previous: document.getElementById("previous"),
@@ -107,6 +111,14 @@ const elements = {
     like: document.getElementById("like"),
     dislike: document.getElementById("dislike"),
 };
+
+/** The map of the song (map.js), under the song panel, playing it through the song panel's player. */
+const map = createMap({
+    playOrPause: () => playOrPause(),
+    stop: () => elements.stop.click(),
+    playFrom,
+});
+elements.songPanel.after(map.element);
 
 // the parts and drum groups muted or soloed here, which only this page hears, and every part's row of the mixer, by the part
 const muted = new Set();
@@ -263,6 +275,7 @@ function updateTransport() {
     elements.play.disabled = !isReady;
     elements.stop.disabled = !isReady;
     elements.seek.disabled = !isReady;
+    map.setReady(isReady);
 
     // an export is the song rendered through the soundfont, so it wants both of them as much as playing does; and the
     // song on the page, which the settings name again only once a new one on its way has come
@@ -281,6 +294,7 @@ function updateTransport() {
 function setPlayIcon(isPlaying) {
     elements.play.querySelector("path").setAttribute("d", isPlaying ? PAUSE_ICON : PLAY_ICON);
     elements.play.setAttribute("aria-label", isPlaying ? "Pause" : "Play");
+    map.setPlaying(isPlaying);
 }
 
 /**
@@ -999,12 +1013,13 @@ const BUSY_RETRIES = 3;
  *     Asks for a song, and again, a few times, while the server is too busy to make it, after as long as it says, and
  *     a little longer at random, so that the pages it turned away at once do not all come back at once.
  */
-async function requestSong(song, signal = undefined) {
+async function requestSong(song, signal = undefined, isViewed = false) {
     try {
         for (let attempt = 0; ; attempt++) {
             const response = await fetch(new URL("api/songs/generate", location.href), {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                // as JSON, with its view, for the map (readAnswer)
+                headers: isViewed ? { "Content-Type": "application/json", Accept: "application/json" } : { "Content-Type": "application/json" },
                 body: JSON.stringify(song),
                 signal,
             });
@@ -1018,6 +1033,22 @@ async function requestSong(song, signal = undefined) {
         // whatever came of it, the waiting is over
         if (elements.status.textContent === BUSY) setStatus("");
     }
+}
+
+/**
+ *     A song's answer, whichever way it came: the MIDI file with what the song is in its headers, or, asked for the map, one
+ *     JSON answer of the same and the song's view (the server's SongAnswer), its file in base64. Its file, its report
+ *     (X-Song-Settings), its seed, its version, its genre's key and its view, none for a file.
+ */
+async function readAnswer(response, seed) {
+    if (response.headers.get("Content-Type")?.startsWith("application/json")) {
+        const answer = await response.json();
+        const song = Uint8Array.from(atob(answer.midi), (x) => x.charCodeAt(0)).buffer;
+        return { song, report: answer.report, seed: answer.seed, version: answer.version, genreKey: answer.genreKey ?? null, view: answer.view };
+    }
+    const song = await response.arrayBuffer();
+    const headers = response.headers;
+    return { song, report: JSON.parse(headers.get("X-Song-Settings")), seed: headers.get("X-Song-Seed") ?? seed, version: headers.get("X-Song-Version"), genreKey: headers.get("X-Genre-Key"), view: null };
 }
 
 /**
@@ -1066,7 +1097,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // the settings it is asked with, which name it when it comes, whatever is changed on the page meanwhile, a copy, as
         // a slider writes the page's in place
         const requested = structuredClone(settings);
-        const response = await requestSong(withSkip(requestFor(seed, requested), skip), signal);
+        const response = await requestSong(withSkip(requestFor(seed, requested), skip), signal, map.isOpen);
         if (!response.ok) {
             if (signal?.aborted) return false;
             setStatus(`Could not generate a song: ${await describeFailure(response, true)}`, true);
@@ -1074,11 +1105,11 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             return false;
         }
 
-        const song = await response.arrayBuffer();
+        const answer = await readAnswer(response, seed);
         // let go of once it was all here, which the reading no longer notices
         if (signal?.aborted) return false;
 
-        const report = JSON.parse(response.headers.get("X-Song-Settings"));
+        const { song, report } = answer;
 
         // a song replaced while playing was listened to up to here, and the next one is from here
         if (!isRemade && startedListening !== null) {
@@ -1103,7 +1134,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         partsInSong = made.plays;
         drumGroupsPresent = made.drumGroups;
         drumPiecesPlayed = made.drumPieces;
-        songSeed = response.headers.get("X-Song-Seed") ?? seed;
+        songSeed = answer.seed;
         songSettings = structuredClone(settings);
         isCommitted = true;
         songHarmony = readHarmony(song);
@@ -1112,14 +1143,20 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         showHarmony(0);
         songSkipped = skip;
         // a preset by its id, which a link reads as it is, another genre by the key the server keeps it by
-        songGenreKey = presetOf(settings.genre)?.id ?? response.headers.get("X-Genre-Key");
+        songGenreKey = presetOf(settings.genre)?.id ?? answer.genreKey;
         if (heard !== null && heard.name !== currentSong()) {
             reportListening(heard.about);
             startedListening = performance.now();
         }
-        songVersion = response.headers.get("X-Song-Version");
+        songVersion = answer.version;
         elements.seed.value = songSeed;
         showSections(report);
+        // the map shows the song that came, its view with it, or asked for again with one, as a song asked for before
+        // the map opened comes without
+        if (map.isOpen) {
+            if (answer.view !== null) showMap(answer);
+            else askForView();
+        }
 
         // a new song is heard whole, a song made again as it was being heard, and a listening question's as the last was
         if (!isRemade && !asksQuestion) {
@@ -2892,6 +2929,90 @@ elements.seek.addEventListener("pointermove", (event) => {
     elements.seek.title = section ? sectionName(section) : "";
 });
 
+// --- the map ---------------------------------------------------------------
+
+// the song on the page asked for again with its view, for the map opened on it, which a newer ask or song lets go of
+let viewAsk = null;
+
+elements.map.addEventListener("click", () => {
+    if (map.isOpen) {
+        viewAsk?.abort();
+        viewAsk = null;
+        map.close();
+    } else {
+        map.open();
+        map.say(elements.status.textContent, elements.status.classList.contains("error"));
+        if (songSeed !== null) askForView();
+    }
+    elements.map.textContent = map.isOpen ? "Close map" : "Map";
+    elements.map.setAttribute("aria-expanded", String(map.isOpen));
+});
+
+// every line the status says, said again in the map's header while it is open, the status staying the one read out
+new MutationObserver(() => {
+    if (map.isOpen) map.say(elements.status.textContent, elements.status.classList.contains("error"));
+}).observe(elements.status, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+
+/**
+ *     The song on the page asked for again as the map asks, with its view: the same request it was made with, its seed,
+ *     its settings, its genre and the stages it left out, only its view and its notes taken, the player keeping the song
+ *     it has. The latest ask wins, and a song arriving meanwhile, which brings its own, lets go of it.
+ */
+async function askForView() {
+    viewAsk?.abort();
+    const ask = new AbortController();
+    viewAsk = ask;
+    try {
+        const response = await requestSong(withSkip(requestFor(songSeed, songSettings), songSkipped), ask.signal, true);
+        if (ask.signal.aborted) return;
+        if (!response.ok) {
+            setStatus(`Could not show the map: ${await describeFailure(response, true)}`, true);
+            return;
+        }
+        const answer = await readAnswer(response, songSeed);
+        if (ask.signal.aborted || answer.view === null) return;
+        showMap(answer);
+    } catch (error) {
+        if (!ask.signal.aborted) setStatus(`Could not show the map: ${error.message}`, true);
+    } finally {
+        if (viewAsk === ask) viewAsk = null;
+    }
+}
+
+/** The map of a song's answer, its view and its notes, with the song's values and its parts' instruments as the page has them. */
+function showMap({ song, report, view }) {
+    viewAsk?.abort();
+    viewAsk = null;
+    const option = (key, value) => choiceRows.get(key)?.select.options[value]?.textContent ?? "";
+    const percent = (setting) => formatPercent(fromStep(setting.value));
+    const values = [
+        { name: "Genre", value: songSettings.genre.name || "None" },
+        { name: "Key", value: `${KEY_NAMES[songSettings.key.value]} ${option("mode", songSettings.mode.value)}`.trim() },
+        { name: "Tempo", value: settingText("tempo", songSettings.tempo.value) },
+        { name: "Meter", value: option("meter", songSettings.meter.value) },
+        { name: "Mood", value: `${percent(songSettings.darkness)} dark, ${percent(songSettings.intensity)} fierce` },
+        { name: "Length", value: minutesAndSeconds(report.seconds) },
+    ];
+    // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
+    const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
+    map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments });
+}
+
+/** Plays the song from a time in it, as the map's Play from here asks: the player moved there, and playing. */
+async function playFrom(seconds) {
+    if (!hasSoundFont || !hasSong) return;
+    cancelPendingPlay();
+    await deliver();
+    await withPlayer(async (player) => {
+        settlesAt = performance.now() + SETTLE_MS;
+        if (player.duration > 0) player.currentTime = seconds;
+        else pendingPlace = seconds;
+        render(player, seconds);
+        if (player.paused) await startPlaying(player);
+        else showMedia(player, seconds);
+    }, "Playback failed");
+}
+
 // --- ticking ---------------------------------------------------------------
 
 /**
@@ -2910,6 +3031,7 @@ function render(player, given = null) {
         if (duration > 0) elements.seek.value = String(time / duration);
         showElapsed(minutesAndSeconds(time));
         showHarmony(time);
+        map.tick(time);
     }
 
     // every part's level, the loudest of its channels, rising at once and falling back steadily, as a meter's does
@@ -3212,8 +3334,10 @@ async function showVersion() {
         const response = await fetch(new URL("api/version", location.href));
         if (!response.ok) return;
 
-        const { version, commit } = await response.json();
+        const { version, commit, editor } = await response.json();
         serverVersion = version;
+        // the map, where the server makes songs with their view
+        elements.map.hidden = editor !== true;
         showRatingsInList();
         elements.version.textContent = commit ? `RMG ${version} (${commit.slice(0, 7)})` : `RMG ${version}`;
         elements.version.hidden = false;

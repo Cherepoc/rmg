@@ -5,9 +5,12 @@ using Microsoft.Playwright;
 namespace Rmg.Tests.Page;
 
 /// <summary>A song asked of the server by the page: what it was asked with, and how it ended, null while on its way.</summary>
-public sealed class SongRequest(JsonElement body)
+public sealed class SongRequest(JsonElement body, string? accept = null)
 {
     public JsonElement Body { get; } = body;
+
+    /// <summary>What it asked to be answered as (<c>Accept</c>): JSON with its view for the map, none for the MIDI file.</summary>
+    public string? Accept { get; } = accept;
 
     /// <summary>The seed asked for, null for a random one.</summary>
     public string? Seed => Body.TryGetProperty("seed", out var seed) && seed.ValueKind == JsonValueKind.String ? seed.GetString() : null;
@@ -173,7 +176,7 @@ public sealed class SongPage : IAsyncDisposable
 
     private async Task Answer(IRoute route)
     {
-        var asked = new SongRequest(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone());
+        var asked = new SongRequest(JsonDocument.Parse(route.Request.PostData ?? "{}").RootElement.Clone(), route.Request.Headers.GetValueOrDefault("accept"));
         lock (_requests)
         {
             _requests.Add(asked);

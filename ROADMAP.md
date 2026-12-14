@@ -577,7 +577,7 @@ cite beside them; the owner's answers are in the plan, no question open. Phases,
 | # | Phase | Needs | Steps |
 |---|---|---|---|
 | 0 | Keys: sections, energy steps, places and lines keyed by what they are; every song changes once, while no round is deployed. Built: (a) sections keyed by `SectionKey`, (b) energy steps, (c) places, (d) lines | — | 4-5 |
-| 1a | Map. Built: the song's view (`SongViews`) answered as JSON behind `Editor` (`RMG_EDITOR`) | 0 | 7-9 |
+| 1a | Map. Built: the song's view (`SongViews`) answered as JSON behind `Editor` (`RMG_EDITOR`), the map (`map.js`: lane, energy, chords, grid, playhead, Play from here, keys) | 0 | 7-9 |
 | 1b | Detail, part export | 1a | 4-6 |
 | 2a | The form, and the edit pipeline | 0, 1b | 13-16 |
 | 2b | First takes, sections kept | 2a | 6-8 |

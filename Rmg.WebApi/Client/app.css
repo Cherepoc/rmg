@@ -2416,3 +2416,377 @@ canvas.pulse {
         width: auto;
     }
 }
+
+/*
+ * the song's map (map.js), under the song panel at the window's width: its header, the song's values, the whole song as a
+ * strip, its sections, their energy and chords on lanes, and a grid of its parts, a row each, a cell for each section,
+ * every lane and row a head on the left and the song's length across the rest
+ */
+.map {
+    --head: 168px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* the songs so far beside the song panel only, the map under it taking the width */
+@media (min-width: 1041px) {
+    .layout > main:has(> .map:not([hidden])) > .side {
+        bottom: auto;
+        height: calc(var(--map-top, 100%) - 20px);
+    }
+}
+
+.map-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+}
+
+.map-message {
+    margin: 0 0 0 8px;
+    color: var(--muted);
+    font-size: 14px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.map-message.error {
+    color: var(--danger);
+}
+
+.map-song-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.map-chip {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 13px;
+    background: var(--bg);
+}
+
+.map-chip-name {
+    color: var(--muted);
+}
+
+/* the whole song, thin, its sections in their colours and the window of what the lanes show, at the lanes' width */
+.map-overview {
+    position: relative;
+    height: 16px;
+    margin-left: var(--head);
+}
+
+.map-overview-sections > span {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    background: hsl(var(--hue, 0) 55% 60%);
+}
+
+.map-overview-sections > span.free {
+    background: var(--muted);
+}
+
+.map-window {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border: 1px solid var(--text);
+    border-radius: 3px;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.map-lanes {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* where the song is, over the lanes and the strip, from the heads' edge */
+.map-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--head) + (100% - var(--head)) * var(--at, 0));
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text);
+    pointer-events: none;
+    z-index: 2;
+}
+
+.map-overview > .map-playhead {
+    left: calc(100% * var(--at, 0));
+}
+
+.map-lane,
+.map-row {
+    display: grid;
+    grid-template-columns: var(--head) minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.map-lane-head {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    align-self: center;
+}
+
+.map-track {
+    position: relative;
+    min-width: 0;
+}
+
+.map-track > *,
+.map-blocks > *,
+.map-brackets > * {
+    position: absolute;
+}
+
+.map-sections .map-track {
+    height: 52px;
+}
+
+/* the intro and the ending, a bracket each over the lane's ends, named by their kind */
+.map-brackets,
+.map-blocks {
+    position: absolute;
+    left: 0;
+    right: 0;
+}
+
+.map-brackets {
+    top: 0;
+    height: 16px;
+}
+
+.map-blocks {
+    top: 16px;
+    bottom: 0;
+}
+
+.map-bracket {
+    top: 2px;
+    height: 12px;
+    border: 1px solid var(--muted);
+    border-bottom: none;
+    border-radius: 3px 3px 0 0;
+    font-size: 10px;
+    line-height: 11px;
+    padding: 0 3px;
+    color: var(--muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+    cursor: pointer;
+}
+
+/* a section, as long as it plays, in its role's colour */
+.map-block {
+    top: 0;
+    bottom: 0;
+    border: 1px solid var(--panel);
+    border-radius: 6px;
+    background: color-mix(in srgb, hsl(var(--hue, 0) 60% 55%) 30%, var(--panel));
+    font-size: 13px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.map-block.free {
+    background: color-mix(in srgb, var(--muted) 25%, var(--panel));
+}
+
+/* selected: filled, and a bar under it, the one mark of what Play from here plays from */
+.map-block.is-selected {
+    background: color-mix(in srgb, hsl(var(--hue, 0) 60% 55%) 75%, var(--panel));
+    box-shadow: inset 0 -4px 0 var(--accent);
+}
+
+.map-block.free.is-selected {
+    background: color-mix(in srgb, var(--muted) 60%, var(--panel));
+}
+
+.map-energy .map-track {
+    height: 28px;
+}
+
+.map-energy svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.map-energy-middle {
+    stroke: var(--border);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-energy-fill {
+    fill: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.map-energy-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-chords .map-track {
+    height: 22px;
+}
+
+.map-chord {
+    top: 0;
+    bottom: 0;
+    font-size: 12px;
+    line-height: 22px;
+    padding-left: 3px;
+    border-left: 1px solid var(--border);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: clip;
+}
+
+.map-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 4px;
+}
+
+.map-row.map-heads .map-track {
+    height: 22px;
+}
+
+.map-corner,
+.map-head,
+.map-row-head,
+.map-cell {
+    cursor: pointer;
+    user-select: none;
+}
+
+.map-corner,
+.map-head {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 22px;
+}
+
+.map-head {
+    top: 0;
+    bottom: 0;
+    padding-left: 4px;
+    border-left: 1px solid var(--border);
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.map-row .map-track {
+    height: 34px;
+}
+
+.map-row-head {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 8px;
+    border-left: 4px solid hsl(var(--hue) 65% 50%);
+    line-height: 1.2;
+    min-width: 0;
+}
+
+.map-part {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.map-instrument {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.map-notes {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* a part in a section, its notes drawn under it; one where it rests empty, dashed */
+.map-cell {
+    top: 0;
+    bottom: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: color-mix(in srgb, hsl(var(--hue) 60% 55%) 8%, transparent);
+}
+
+.map-cell.rests {
+    border-style: dashed;
+    background: none;
+}
+
+.map-cell.is-selected,
+.map-head.is-selected,
+.map-row-head.is-selected,
+.map-corner.is-selected {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    box-shadow: inset 0 -4px 0 var(--accent);
+}
+
+/* keyboard focus, on one block or one place of the grid, as offset dashes; none from a click */
+.map-block:focus-visible,
+.map-corner:focus-visible,
+.map-head:focus-visible,
+.map-row-head:focus-visible,
+.map-cell:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: 2px;
+    z-index: 1;
+}
+
+.map-block:focus:not(:focus-visible),
+.map-corner:focus:not(:focus-visible),
+.map-head:focus:not(:focus-visible),
+.map-row-head:focus:not(:focus-visible),
+.map-cell:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* too narrow for a map before the parts' list (interaction §7): neither it nor its button */
+@media (max-width: 759px) {
+    #map,
+    .map {
+        display: none !important;
+    }
+}
