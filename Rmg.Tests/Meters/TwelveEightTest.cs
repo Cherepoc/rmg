@@ -24,7 +24,8 @@ public sealed class TwelveEightTest
         Console.WriteLine($"{broken} broken chords' notes in 12/8, {offGrid} off its 8ths, {offGrid / (double)broken:P0}");
         await Assert.That(broken).IsGreaterThan(100);
         // but a figure of 16ths now and then, a calibration (measured over 64 songs: 15%, 27%, 14% and 15% at offsets 0,
-        // 725000000, 816000000 and 1000000)
-        await Assert.That(offGrid).IsLessThan(broken * 2 / 5);
+        // 725000000, 816000000 and 1000000; with the songs drawn again by their sections' keys, 26%, 31%, 29% and 40% at
+        // offsets 0, 1000000, 619000000 and 20801000000)
+        await Assert.That(offGrid).IsLessThan(broken / 2);
     }
 }

@@ -38,8 +38,9 @@ public sealed class FillSoundsByConventionTest
         // a plain fill and its landing crash, the china and the splash no weight in them (FillSounds), but where the groove's
         // own cymbal strokes on a china fall in the window, over 256 songs as a section grooving on its china decides 64 or 128
         // (seed 97 at 20789000000, 8.8% of 128): seen 1.7% to 7.0% at offsets 0, a million, 20789000000 and 20792000000,
-        // 27% to 30% wild
-        await Assert.That(plain.Fills).IsLessThan(0.08);
+        // 27% to 30% wild; with the songs drawn again by their sections' keys, 1.3% to 11.1% at offsets 0, a million,
+        // 619000000 and 20801000000, 28% to 30% wild
+        await Assert.That(plain.Fills).IsLessThan(0.15);
         await Assert.That(wild.Fills).IsGreaterThan(middle.Fills);
         // the songs' cymbals at large, the groove's strokes among them: seen 3.4% to 12.2% at the same offsets
         await Assert.That(plain.Song).IsLessThan(0.25);

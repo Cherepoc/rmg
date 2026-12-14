@@ -493,8 +493,12 @@ internal sealed class FillGenerator
         // the kick kept under a run or a stop where the section's fills keep their feet, its groove's or a double kick's
         // 16ths, where the groove plays the kick, and the groove's where the fill keeps the ground
         var feet = play.Treatment is GrooveTreatment.Played or GrooveTreatment.Stop && Strikes(kick) ? ground.Contains(kick) ? FillFeet.Groove : _feet(sectionId) : FillFeet.None;
+        // a kick-out's kick left out of the whole span, a landing an earlier line struck at its start among it
         foreach (var track in cleared.Where(x => !ground.Contains(x) && (x != kick || feet != FillFeet.Groove)))
-            edits.Clear(track, from, line);
+            if (play.Treatment == GrooveTreatment.KickOut)
+                edits.Leave(track, from, line);
+            else
+                edits.Clear(track, from, line);
         if (feet != FillFeet.None)
             StateTrace.RecordSection(TracePoints.FillFeet, DrumsTrace, sectionId, $"{feet} {from}-{line}", (from, line, feet));
         if (feet == FillFeet.DoubleKick)

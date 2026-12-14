@@ -258,7 +258,8 @@ public sealed class SuspensionTest
 
     /// <summary>
     ///     A line's walk into a section never strikes on a pulse the third its band's chord leaves out, a sus chord's or a
-    ///     suspended one's, but passes over it (<see cref="LineFills" />): every walk's note of a line, its copies aside, on a
+    ///     suspended one's, but passes over it (<see cref="LineFills" />): every walk's note of a line, its copies and a pedal held
+    ///     over it aside (seed 41 at 20801000000, a dominant pedal over a walk into its section), on a
     ///     pulse of its bar, judged over the chord the band strikes there (<see cref="Rmg.Tests.Arrangements.SoloTest.LeavesOutItsThird" />),
     ///     over Rock and Power ballad songs, whose chords take sus shapes, and the suspending genres with every section
     ///     suspending.
@@ -271,7 +272,7 @@ public sealed class SuspensionTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 72), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genres[seed % genres.Length]))))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
         foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Walk) > 0 && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == 0
-                                              && song.Song.Map!.PlaceOf(x.Position).OnPulse))
+                                              && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0 && song.Song.Map!.PlaceOf(x.Position).OnPulse))
         {
             walked++;
             if (!Rmg.Tests.Arrangements.SoloTest.LeavesOutItsThird(song, note.Position))

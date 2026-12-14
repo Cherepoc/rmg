@@ -1489,6 +1489,16 @@ figure's chord held past its gate (seed 58 at 0), a drop's kick-out leaving a ki
 264), a genre's rhythm not moving a part's notes (`GenreTest`), a quieter section's tune on no softer sound
 (`InstrumentSwitchByEnergyTest`), and a bass note off its section's scale (seed 39 at 240).
 
+Run at 20801000000 on 14 December 2026 after the track editor's phase 0 (8 failing of 2120), and at 0 (4), traced the
+same day: one older (a dominant leading into a diminished chord, seed 61, failing at 5ecb219b too), two rules' songs
+redrawn (a gated rootless chord and a drop after an intro, pinned again), three tests reading what their rule is not
+about (a pedal held over a walk, a clap bound to the kick judged as the snare), a rule broken and fixed (a drop's
+kick-out left a kick a line's landing struck, `TimelineEdits.Leave`), three samples widened (a plain fill's chinas, 12/8's
+broken chords, Hip-hop's hook), and one rule broken, not fixed yet: a melody's note before a solo judged by the
+reharmonisation as ending at the melody's next note, which the solo then rests, so that it rings into a substitute
+(`ANoteHeldIntoASubstitute_FitsIt`, seed 8 at 353.6, offset 0); the fix, a melody's last note before a solo ended at the
+solo's start, changes songs.
+
 ### Put off, with their reasons
 
 Each taken up when its reason no longer holds or listening asks:

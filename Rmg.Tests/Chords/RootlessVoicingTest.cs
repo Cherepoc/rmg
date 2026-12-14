@@ -109,20 +109,20 @@ public sealed class RootlessVoicingTest
     /// <summary>
     ///     A gated part's held chord (<see cref="GatedChords.Hold" />), held from its chord's first beat, leaving its root only
     ///     where the bass sounds from there: Soul's song 153000052, whose chord voiced rootless at 2.5 was held from 1 with the
-    ///     bass entering at 2 (review #154), its situation asserted, so that a change redrawing the song fails here rather than
-    ///     skipping it.
+    ///     bass entering at 2 (review #154), and since the songs were drawn again by their sections' keys, song 3535's held at 8,
+    ///     its situation asserted, so that a change redrawing the song fails here rather than skipping it.
     /// </summary>
     [Test]
     public async Task AGatedChordHeldFromBeforeTheBass_KeepsItsRoot()
     {
-        var song = TestCorpus.OfSongSeed(153000052, new SongOverrides(Genre: Voiced("soul", 1)));
-        // the situation: the gated chord at 1 of a chord voiced rootless, and no bass sounding from 1 to the eighth after it,
+        var (song, at) = (TestCorpus.OfSongSeed(3535, new SongOverrides(Genre: Voiced("soul", 1))), 8);
+        // the situation: the gated chord at 8 of a chord voiced rootless, and no bass sounding from 8 to the eighth after it,
         // which the rule allows the chords to push
-        var held = ChordsNotes(song.Song).Single(x => Math.Abs(x.Position - 1) < 1e-6);
+        var held = ChordsNotes(song.Song).Single(x => Math.Abs(x.Position - at) < 1e-6);
         await Assert.That(held.Value.State.GetStateValue(CompositionStateKinds.Gate)).IsNotEqualTo(0);
         await Assert.That(held.Value.State.GetStateValue(StateKinds.ChordRootless)).IsGreaterThan(0);
         var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).SelectMany(x => song.Song.Notes![x.Key]).ToArray();
-        await Assert.That(bass.Any(x => x.Position < 1.5 + 1e-6 && x.Position + x.Value.Duration > 1 + 1e-6)).IsFalse();
+        await Assert.That(bass.Any(x => x.Position < at + 0.5 + 1e-6 && x.Position + x.Value.Duration > at + 1e-6)).IsFalse();
         // held keeping its root, and every chord of the song leaving it with a bass under it, some of them
         var root = Realizer.GetChordNotes(held.Value.State).Chord.Root.Mod(12);
         await Assert.That(held.Value.Pitches.Any(x => x.Mod(12) == root)).IsTrue().Because($"pitches {string.Join(",", held.Value.Pitches)}, root {root}");

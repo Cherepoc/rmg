@@ -207,7 +207,11 @@ public sealed class PolymeterTest
     public async Task ASnareOnTheCycle_StrikesOnlyItsCellsStarts()
     {
         var (checkedSections, struck) = (0, 0);
+        // and its group's other drums, but one bound to the kick, a clap doubling it, which plays the kick's cycle (seed 60 at 0,
+        // a beat after the cells), judged where the kick strikes
         var snares = DrumGroups.Snare.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
+        var heads = DrumGroups.SnareHeads.ToHashSet();
+        var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         foreach (var song in Polymetric().Where(x => !x.PolymeterPlans.IsEmpty))
         foreach (var span in song.Map.Sections)
         {
@@ -221,7 +225,8 @@ public sealed class PolymeterTest
                 starts.Add(Math.Round(at, 6));
             // but in the bar before a line, a phrase's end, which the fill takes, and on a phrase's first beat, where it lands
             bool Landing(double position) => Math.Abs(Math.IEEERemainder(position - span.Start, span.Meter.PhraseDuration)) < 1e-6 && position > span.Start + 1e-9;
-            var notes = song.Song.Notes!.Where(x => snares.Contains(x.Key)).SelectMany(x => x.Value)
+            var kicked = song.Song.Notes!.Where(x => kicks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => Math.Round(x.Position, 6)).ToHashSet();
+            var notes = song.Song.Notes!.Where(x => snares.Contains(x.Key)).SelectMany(x => x.Value.Where(n => heads.Contains(x.Key) || !kicked.Contains(Math.Round(n.Position, 6))))
                 .Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.LastBar - 1e-9 && (x.Position - span.Start) % span.Meter.PhraseDuration < (span.Meter.PhraseBars - 1) * span.Meter.BarDuration
                             && !Landing(x.Position)).ToArray();
             await Assert.That(notes.All(x => starts.Contains(Math.Round(x.Position, 6)))).IsTrue().Because($"seed {song.Seed} at {span.Start}");
