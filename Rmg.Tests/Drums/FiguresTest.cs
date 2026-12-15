@@ -589,8 +589,10 @@ public sealed class FiguresTest
             var notes = song.Song.Notes![song.Track(TrackRole.Chords)].ToArray();
             for (var i = 0; i < notes.Length; i++)
             {
-                // but a band's hit in stop time, as long as the band holds it
-                if (notes[i].Value.State.GetStateValue(CompositionStateKinds.GateLength) is not (var gate and > 0) || song.InStopTimeOrHits(notes[i].Position))
+                // but a band's hit in stop time, as long as the band holds it, and a chord a trance gate holds to the next, which
+                // it chops in time (GatedChords.Hold)
+                if (notes[i].Value.State.GetStateValue(CompositionStateKinds.GateLength) is not (var gate and > 0) || song.InStopTimeOrHits(notes[i].Position)
+                    || notes[i].Value.State.GetStateValue(CompositionStateKinds.Gate) != 0)
                     continue;
                 await Assert.That(gate).IsEqualTo(figure.Gate);
                 // its share of the way as the realizer had it, to its next note then, a bar at the most; a note a later stage
@@ -606,8 +608,8 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{gated} chords gated, {total / Math.Max(1, gated):F2} beats long on average, {within} of {beats} a beat before the next within its share");
         await Assert.That(gated).IsGreaterThan(0);
-        // seen 0.53 and 0.54 beats over 64 songs at offsets 0 and 20794000000, a beat's gap's share 0.45, a note before a
-        // rest's longer; and 99.4% and 99.7% of those a beat before the next within it
+        // seen 0.53 to 0.55 beats over 64 songs at offsets 0, 20794000000 and 20802000000, a beat's gap's share 0.45, a note
+        // before a rest's longer; and 97.9% to 99.7% of those a beat before the next within it
         await Assert.That(total / gated).IsLessThan(0.7);
         await Assert.That(within / (double)Math.Max(1, beats)).IsGreaterThan(0.9);
     }
