@@ -130,9 +130,11 @@ public sealed class InstrumentsOverTimeTest
     public async Task AGuitarArticulates_OnItsOwnRig_ACleanOneMutedAndADrivenOneInHarmonics_NeverTheOther()
     {
         int[] clean = [26, 27, 28], driven = [29, 30, 31];
-        var articulated = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => Changes(TestCorpus.Get(seed, Sound(1)))).SelectMany(x => x)
+        var articulated = TestCorpus.InParallel(Enumerable.Range(0, 128), seed => Changes(TestCorpus.Get(seed, Sound(1)))).SelectMany(x => x)
             .Where(x => x.Mode != ArticulationMode.None && (clean.Contains(x.Program) || driven.Contains(x.Program))).ToArray();
 
+        Console.WriteLine($"{articulated.Length} guitar parts articulated");
+        // seen 26 to 54 over 128 songs at four offsets, 4 to 14 of 64 songs articulating
         await Assert.That(articulated.Length).IsGreaterThan(10);
         foreach (var (_, role, program, _, variant) in articulated)
             await Assert.That((clean.Contains(program) ? clean : driven).Contains(variant)).IsTrue().Because($"{role} {program} to {variant}");
