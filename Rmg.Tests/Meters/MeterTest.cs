@@ -73,7 +73,8 @@ public sealed class MeterTreeTest
             var phase = phaseFraction * period;
             // a grouped cycle started again every smallest power of two holding two of it, any other at the bar
             var restart = ResolvedRhythm.IsGrouped(period) ? Math.Min(4, Math.Pow(2, Math.Ceiling(Math.Log2(2 * period) - 1e-9))) : 4;
-            var before = DyadicRankTimeline.GenerateSlots(4, phase, period, maxRank, restart, ResolvedRhythm.SplitOf(period));
+            // and a cycle longer than the bar from within it, so that the bar holds its first beat
+            var before = DyadicRankTimeline.GenerateSlots(4, phase % 4, period, maxRank, restart, ResolvedRhythm.SplitOf(period));
             var now = DyadicRankTimeline.GenerateSlots(4, Meter.FourFour.GetCycles(period, phase), maxRank);
             await Assert.That(now.SequenceEqual(before)).IsTrue().Because($"period {period}, phase {phase}, rank {maxRank}");
         }

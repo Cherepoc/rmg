@@ -304,20 +304,23 @@ public sealed record Meter(ImmutableArray<int> Groups)
     ///     nodes its span of them would play on as a straight period, three over a dotted quarter its 8ths, and a grouped
     ///     period runs on from the start of every node of the finest level whose nodes hold two of it, 6/8's dotted 8ths
     ///     3+3 in each of its groups; a tuplet whose span is no straight period of a bar or less runs on from the bar's
-    ///     start. In four every cycle is as it was.
+    ///     start. A cycle longer than the bar, of which the bar plays the first part, starts within the bar, so that the bar
+    ///     holds its first beat: two bars' a bar sooner, and one running on from the bar's start by the bar. In four every
+    ///     cycle within the bar is as it was.
     /// </summary>
     public ImmutableArray<RhythmCycle> GetCycles(double period, double phase)
     {
         var steps = period * 4;
         var isStraight = IsPowerOfTwo(steps);
         var fraction = phase / period;
+        var phaseInBar = phase % BarDuration;
         if (ResolvedRhythm.IsGrouped(period))
         {
             // from every node that holds two of its cycles, the bar where none does
             var restart = Enumerable.Range(0, Levels.Length).LastOrDefault(x => Levels[x].Min(n => n.Length) >= 2 * steps - 1e-9);
             return
             [
-                ..Levels[restart].SelectMany(node => DyadicRankTimeline.GenerateCycles(node.Length / 4.0, phase, period, node.Length / 4.0, ResolvedRhythm.SplitOf(period))
+                ..Levels[restart].SelectMany(node => DyadicRankTimeline.GenerateCycles(node.Length / 4.0, phaseInBar, period, node.Length / 4.0, ResolvedRhythm.SplitOf(period))
                     .Select(x => x with { Start = x.Start + node.Start / 4.0, End = x.End + node.Start / 4.0 }))
             ];
         }
@@ -327,7 +330,7 @@ public sealed record Meter(ImmutableArray<int> Groups)
             // a tuplet over the nodes of its span, where its span is a straight period of a bar or less
             var tuplet = Enumerable.Range(1, 7).Select(x => 2 * x + 1).FirstOrDefault(x => IsPowerOfTwo(x * steps) && x * steps <= ReferenceBar * 4 + 1e-9);
             if (tuplet == 0)
-                return DyadicRankTimeline.GenerateCycles(BarDuration, phase, period, BarDuration, ResolvedRhythm.SplitOf(period));
+                return DyadicRankTimeline.GenerateCycles(BarDuration, phaseInBar, period, BarDuration, ResolvedRhythm.SplitOf(period));
 
             return
             [
@@ -341,7 +344,7 @@ public sealed record Meter(ImmutableArray<int> Groups)
         {
             // two bars' cycle, the bar its first half
             var twoBars = 2 * BarDuration;
-            return [new RhythmCycle(0, twoBars, BarDuration, ResolvedRhythm.SplitOf(twoBars), fraction, RankLimitOf(2 * Sixteenths))];
+            return [new RhythmCycle(0, twoBars, BarDuration, ResolvedRhythm.SplitOf(twoBars), fraction % 0.5, RankLimitOf(2 * Sixteenths))];
         }
 
         var level = LevelOf(period);

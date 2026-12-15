@@ -109,14 +109,14 @@ public sealed class RootlessVoicingTest
     /// <summary>
     ///     A gated part's held chord (<see cref="GatedChords.Hold" />), held from its chord's first beat, leaving its root only
     ///     where the bass sounds from there: Soul's song 153000052, whose chord voiced rootless at 2.5 was held from 1 with the
-    ///     bass entering at 2 (review #154), and since the songs were drawn again by their sections' keys, song 3535's held at 8,
+    ///     bass entering at 2 (review #154), and since the songs were drawn again by their sections' keys, song 4289's held at 75,
     ///     its situation asserted, so that a change redrawing the song fails here rather than skipping it.
     /// </summary>
     [Test]
     public async Task AGatedChordHeldFromBeforeTheBass_KeepsItsRoot()
     {
-        var (song, at) = (TestCorpus.OfSongSeed(3535, new SongOverrides(Genre: Voiced("soul", 1))), 8);
-        // the situation: the gated chord at 8 of a chord voiced rootless, and no bass sounding from 8 to the eighth after it,
+        var (song, at) = (TestCorpus.OfSongSeed(4289, new SongOverrides(Genre: Voiced("soul", 1))), 75);
+        // the situation: the gated chord at 75 of a chord voiced rootless, and no bass sounding from 75 to the eighth after it,
         // which the rule allows the chords to push
         var held = ChordsNotes(song.Song).Single(x => Math.Abs(x.Position - at) < 1e-6);
         await Assert.That(held.Value.State.GetStateValue(CompositionStateKinds.Gate)).IsNotEqualTo(0);

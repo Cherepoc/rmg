@@ -2255,7 +2255,8 @@ Ideas with a reason, not planned: none has shown a need. Taken up only when list
   they were.
 - **Long cycles, decided against** (10 October 2026, after two trials on 9 October): a part's drawn rhythm runs one
   cycle over a pair of bars or more, its second bar going on from its first; a bar whose period is longer plays the
-  first half of a two-bar cycle (`Meter.GetCycles`), a sparser bar, which the counter-melody's bar patterns draw 70% of
+  first half of a two-bar cycle (`Meter.GetCycles`), starting within it so that it holds the cycle's first beat (16
+  December 2026: a phase past the bar had left a tenth of such bars their weaker beats alone, or none), a sparser bar, which the counter-melody's bar patterns draw 70% of
   the time, the bass's 33% (`TwoBarCyclesTest.ReportSlowPatterns`). Played whole over a pair, it changed 230 of 256
   songs and left the second bars empty, its half a rank weaker (the counter-melody's 17% fewer, the bass's 10%,
   `TwoBarCyclesTest.ReportBarsByPlace`); with its notes held across the cycle, the lines' holes closed but the chords',

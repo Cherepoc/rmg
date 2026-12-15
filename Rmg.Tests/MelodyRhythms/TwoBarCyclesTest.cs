@@ -1,5 +1,6 @@
 using Rmg.Core;
 using Rmg.Core.Composition;
+using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
 
 namespace Rmg.Tests.MelodyRhythms;
@@ -26,6 +27,61 @@ public sealed class TwoBarCyclesTest
 
         foreach (var (part, (all, slow)) in counts.OrderBy(x => x.Key))
             Console.WriteLine($"{part}: {slow} of {all} bar patterns over a bar, {slow / (double)all:P1}");
+        await Task.CompletedTask;
+    }
+
+    /// <summary>The first beat of a bar pattern's cycle, the bar's own however long the cycle, in 4/4 and every other meter.</summary>
+    private static bool HoldsItsFirstBeat(Meter meter, ResolvedRhythm rhythm) =>
+        DyadicRankTimeline.GenerateSlots(meter.BarDuration, meter.GetCycles(rhythm.Period, rhythm.Phase), 0).Any();
+
+    /// <summary>
+    ///     Every bar pattern's cycles hold their first beat in the bar, a cycle longer than the bar, which the bar plays the
+    ///     first part of, starting within it (<see cref="Meter.GetCycles" />), so that a sparse rhythm is never a silent bar.
+    /// </summary>
+    [Test]
+    public async Task EveryBarPatternsCycle_HoldsItsFirstBeatInTheBar()
+    {
+        var (patterns, slow) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64))
+        foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.BarPattern))
+        {
+            var (meter, rhythm) = (song.MeterOf(entry.Section), ResolvedRhythm.Of(entry.StateMap));
+            (patterns, slow) = (patterns + 1, slow + (rhythm.Period > meter.BarDuration + 1e-9 ? 1 : 0));
+            await Assert.That(HoldsItsFirstBeat(meter, rhythm)).IsTrue().Because($"seed {song.Seed}, section {entry.Section}, {meter}, a cycle of {rhythm.Period} from {rhythm.Phase}");
+        }
+        Console.WriteLine($"{patterns} bar patterns, {slow} of them on a cycle longer than the bar");
+        await Assert.That(slow).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A report of the bar patterns whose cycles hold no first beat in the bar, by the part playing them, of those on a
+    ///     cycle longer than the bar, and of the songs a pitched part of which plays no note.
+    /// </summary>
+    [Test]
+    [Explicit]
+    public async Task ReportCyclesWithoutTheirFirstBeat()
+    {
+        var counts = new Dictionary<string, (int Slow, int Without)>();
+        var silent = new List<string>();
+        foreach (var song in TestCorpus.Stream(256))
+        {
+            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.BarPattern && song.Song.TrackDefinitions.ContainsKey(x.Track)))
+            {
+                var (meter, rhythm) = (song.MeterOf(entry.Section), ResolvedRhythm.Of(entry.StateMap));
+                if (rhythm.Period <= meter.BarDuration + 1e-9)
+                    continue;
+                var part = song.Song.TrackDefinitions[entry.Track] is PitchInstrumentTrack pitched ? pitched.Role.ToString() : "Drum";
+                var (all, without) = counts.GetValueOrDefault(part);
+                counts[part] = (all + 1, without + (HoldsItsFirstBeat(meter, rhythm) ? 0 : 1));
+            }
+            foreach (var role in new[] { TrackRole.Melody, TrackRole.Bass, TrackRole.Chords })
+                if (song.Song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().Any(x => x.Role == role) && !song.Song.Notes!.ContainsKey(song.Track(role)))
+                    silent.Add($"{song.Seed} {role}");
+        }
+
+        foreach (var (part, (all, without)) in counts.OrderBy(x => x.Key))
+            Console.WriteLine($"{part}: {without} of {all} bar patterns on a cycle longer than the bar hold no first beat in it, {without / (double)all:P1}");
+        Console.WriteLine($"silent parts: {silent.Count} ({string.Join(", ", silent)})");
         await Task.CompletedTask;
     }
 
