@@ -729,7 +729,7 @@ internal static class Expression
     ///     its vibrato in each section, with the seed its notes' own draws are made from.
     /// </summary>
     /// <param name="partStreams">A part's sequence for the whole song, by its track.</param>
-    /// <param name="streams">A part's sequence in a section, by the section and the part's track.</param>
+    /// <param name="streams">A part's sequence in a section as an appearance plays it, by the appearance's place among the song's sections and the part's track.</param>
     /// <param name="toneStream">The song's sequence of its parts' tones, whether the song plays them, and each part's derived from it by its track.</param>
     /// <param name="tapeStream">The song's sequence of its tape's wow, whether it plays one, how deep, and each part's detune derived from it by its track.</param>
     /// <param name="pinchStream">The song's sequence of whether its guitars pinch and dive.</param>
@@ -855,9 +855,9 @@ internal static class Expression
             // before took out leaves the others' as they were
             ImmutableArray<SectionExpression> sections =
             [
-                ..map.Sections.Select((span, index) =>
+                ..map.Sections.Select((_, index) =>
                 {
-                    var context = streams(span.SectionId, track);
+                    var context = streams(index, track);
                     var lean = new Tilt(Tilt.Of(StrengthOdds, strength).LogOdds + SectionEnergy.Tilt(energies[index], SizeCoupling).LogOdds);
                     var vibrato = PickVibrato(context, lean, sound[index], program, widths);
                     return new SectionExpression(vibrato, context.GenerateSeed());

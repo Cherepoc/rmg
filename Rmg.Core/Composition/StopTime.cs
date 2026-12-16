@@ -64,12 +64,12 @@ internal static class StopTime
     {
         // in a song that stops at all, every section drawn all the same
         var stops = Stops(song);
-        var stopping = song.SectionIds.Distinct().ToDictionary(id => id, id =>
+        var stopping = song.Variants.ToDictionary(variant => variant, variant =>
         {
-            var section = song.SectionOf(id);
+            var section = song.SectionOf(variant);
             var chance = section.EnergyTilt
                 .Chance(Chance.At(section.Facets[Facet.Form], song.Genre.Chance(GenreChoices.StopTime, "sections")), EnergyLean);
-            return song.Stream(SongStream.StopTime, song.KeyOf(id)).TestProbability(chance) && stops;
+            return song.Stream(SongStream.StopTime, variant).TestProbability(chance) && stops;
         });
         // but the first section where an intro brings the band in part by part over it, whose parts not in yet would leave
         // its hits to none
@@ -77,16 +77,16 @@ internal static class StopTime
         var built = intro.Kind == IntroKind.Entries && !intro.Window.IsBefore ? song.Form.Map.Sections[0] : null;
         // a later appearance by its chance, drawn for every one
         var sections = song.Form.Map.Sections;
-        bool[] again = [..sections.Select((x, i) => song.AppearanceStream(SongStream.StopReturns, i)
-            .TestProbability(ReturnChance.At(song.SectionOf(x.SectionId).Facets[Facet.Form], song.Genre.Chance(GenreChoices.StopTime, "returns"))))];
-        bool Stopped(SectionSpan span, int index) => stopping[span.SectionId] && (again[index] || song.Form.Map.TimesBefore(index) == 0);
+        bool[] again = [..sections.Select((_, i) => song.AppearanceStream(SongStream.StopReturns, i)
+            .TestProbability(ReturnChance.At(song.SectionAt(i).Facets[Facet.Form], song.Genre.Chance(GenreChoices.StopTime, "returns"))))];
+        bool Stopped(int index) => stopping[song.VariantAt(index)] && (again[index] || song.Form.Map.TimesBefore(index) == 0);
         // and but in a solo, whose soloists play over the band as loud as it was measured, as a push leaves a solo be, and an
         // appearance whose texture leaves parts out of its first phrase, building or opening on one part alone, as the
         // section an intro builds is left
         bool Thinned(int index) => song.Sections[index].TextureKind is TextureKind.Build or TextureKind.Alone;
         return
         [
-            ..sections.Where((x, i) => Stopped(x, i) && x != built && !song.Solos.ContainsKey(i) && !Thinned(i))
+            ..sections.Where((x, i) => Stopped(i) && x != built && !song.Solos.ContainsKey(i) && !Thinned(i))
                 .Select(x => (x.Start, Math.Min(x.End, x.Start + x.Meter.PhraseDuration), x.Meter.BarDuration))
         ];
     }
@@ -114,8 +114,8 @@ internal static class StopTime
     {
         // in a song that stops at all, every section drawn all the same
         var stops = Stops(song);
-        var hits = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.EnsembleHits, song.KeyOf(id))
-            .TestProbability(HitsChance.At(song.SectionOf(id).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops);
+        var hits = song.Variants.ToDictionary(variant => variant, variant => song.Stream(SongStream.EnsembleHits, variant)
+            .TestProbability(HitsChance.At(song.SectionOf(variant).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops);
         var sections = song.Form.Map.Sections;
         // nor the first section where an intro brings the band in part by part over it, as stop time leaves it
         var intro = song.Form.Map.Intro;
@@ -123,7 +123,7 @@ internal static class StopTime
         return
         [
             ..sections.Select((x, i) => (Span: x, Index: i))
-                .Where(x => x.Index + 1 < sections.Length && hits[x.Span.SectionId] && !song.Solos.ContainsKey(x.Index) && x.Index != built
+                .Where(x => x.Index + 1 < sections.Length && hits[song.VariantAt(x.Index)] && !song.Solos.ContainsKey(x.Index) && x.Index != built
                             && song.LiftsInto(x.Index)
                             && !song.DropsInto(x.Index))
                 .Select(x => (Bar: x.Span.Bar(x.Span.BarCount - 1), x.Span.Meter.BarDuration))
@@ -156,14 +156,15 @@ internal static class StopTime
         var soloHits = SoloHits(song, holds);
         var phrases = drawn.Concat(soloHits).ToImmutableArray();
         // where a section plays in stop time, as it is played: the starts of its appearances' phrases stopped, a phrase drawn
-        // that nothing carries not
+        // that nothing carries not; recorded by the section itself, an appearance's own variant not
         void Record(Func<(double Start, double End, double BarDuration), bool> played)
         {
             foreach (var id in song.SectionIds.Distinct())
             {
-                ImmutableArray<double> stops = [..drawn.Where(p => song.Form.Map.Sections.Any(x => x.SectionId == id && Math.Abs(p.Start - x.Start) < 1e-9) && played(p)).Select(p => p.Start)];
+                SectionSpan[] own = [..song.Form.Map.Sections.Where((x, index) => x.SectionId == id && song.VariantAt(index) == SectionVariant.Of(id))];
+                ImmutableArray<double> stops = [..drawn.Where(p => own.Any(x => Math.Abs(p.Start - x.Start) < 1e-9) && played(p)).Select(p => p.Start)];
                 StateTrace.RecordSection(TracePoints.StopTime, SectionGenerator.SectionTrace, id, string.Join(", ", stops), stops);
-                ImmutableArray<double> struck = [..hitBars.Where(p => song.Form.Map.Sections.Any(x => x.SectionId == id && x.IsWithin(p.Start)) && played(p)).Select(p => p.Start)];
+                ImmutableArray<double> struck = [..hitBars.Where(p => own.Any(x => x.IsWithin(p.Start)) && played(p)).Select(p => p.Start)];
                 StateTrace.RecordSection(TracePoints.EnsembleHits, SectionGenerator.SectionTrace, id, string.Join(", ", struck), struck);
             }
         }

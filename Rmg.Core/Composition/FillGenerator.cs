@@ -60,7 +60,7 @@ internal sealed class FillGenerator
     private readonly Func<int, IGenerationContext> _unheard;
 
     // what a section's fills keep on the kick under their runs, by the section
-    private readonly Func<int, FillFeet> _feet;
+    private readonly Func<int, double, FillFeet> _feet;
 
     // a line's seed as a take of the section it leads into has it, by the line's position
     private readonly Func<double, ulong, ulong> _taken;
@@ -78,10 +78,10 @@ internal sealed class FillGenerator
     /// <param name="meter">The meter the song's bars are in.</param>
     /// <param name="unheard">The sequence a drum of the fills and landings that never sounded lands from, by its track, so that another drum heard or not leaves it (<see cref="LandTheUnheard" />).</param>
     /// <param name="genre">The genre whose pool of the feels a fill's change keeps to.</param>
-    /// <param name="feet">What a section's fills keep on the kick under their runs, by the section.</param>
+    /// <param name="feet">What a section's fills keep on the kick under their runs, by the section and the line its fill leads into, as the appearance there plays it.</param>
     /// <param name="taken">A line's seed as a take of the section it leads into has it, by the line's position (<see cref="SongDecisions.TakenAt" />).</param>
     public FillGenerator(IGenerationContext context, SongTracks tracks, RhythmicUnconventionality songRhythm, Meter meter, Func<int, IGenerationContext> unheard, Genre genre,
-        Func<int, FillFeet> feet, Func<double, ulong, ulong> taken)
+        Func<int, double, FillFeet> feet, Func<double, ulong, ulong> taken)
     {
         _taken = taken;
         _feet = feet;
@@ -496,7 +496,7 @@ internal sealed class FillGenerator
         };
         // the kick kept under a run or a stop where the section's fills keep their feet, its groove's or a double kick's
         // 16ths, where the groove plays the kick, and the groove's where the fill keeps the ground
-        var feet = play.Treatment is GrooveTreatment.Played or GrooveTreatment.Stop && Strikes(kick) ? ground.Contains(kick) ? FillFeet.Groove : _feet(sectionId) : FillFeet.None;
+        var feet = play.Treatment is GrooveTreatment.Played or GrooveTreatment.Stop && Strikes(kick) ? ground.Contains(kick) ? FillFeet.Groove : _feet(sectionId, line) : FillFeet.None;
         // a kick-out's kick left out of the whole span, a landing an earlier line struck at its start among it
         foreach (var track in cleared.Where(x => !ground.Contains(x) && (x != kick || feet != FillFeet.Groove)))
             if (play.Treatment == GrooveTreatment.KickOut)

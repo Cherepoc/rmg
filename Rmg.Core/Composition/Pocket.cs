@@ -75,7 +75,7 @@ internal static class Pocket
             // but a bass playing the kick's figure, note for note with it, in the kick's place
             var onKick = Played(OffsetOf(TrackRole.Drum, DrumRole.Ground));
             bool WithKick(double position) => definition.Role == TrackRole.Bass && song.Form.Map.PlayingAt(position) is { Index: var index }
-                                              && draft.FiguresAt(song.Form.Map, index).GetValueOrDefault(FigurePlayer.Bass) is { } figure
+                                              && draft.FiguresAt(song, index).GetValueOrDefault(FigurePlayer.Bass) is { } figure
                                               && Figures.Of(FigurePlayer.Bass, figure)?.Follows == FigurePlayer.Ground;
             // a drum in a fill or a drum solo, a run round the kit, all on the kick's time, so that its strokes keep together
             bool Runs(double position) => definition.Role == TrackRole.Drum && holds.At(Hold.Fill | Hold.DrumSolo, position, track);

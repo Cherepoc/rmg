@@ -10,7 +10,6 @@ namespace Rmg.Core.Composition;
 ///     streams, its genre, parts, facets and form, its sections as they appear, their energies, solos and soloists, and
 ///     the song assembled.
 /// </summary>
-/// <param name="SectionOf">A section as generated, by its id, made once where it first plays.</param>
 /// <param name="Sections">Every appearance, in the song's order.</param>
 /// <param name="Solos">The appearances played as solos, by their places.</param>
 /// <param name="Pinned">The parts the song pins to their figures, a genre's (<see cref="DrumRoles.DrawPinned" />).</param>
@@ -30,7 +29,6 @@ internal sealed record SongDecisions(
     IReadOnlyList<int> SectionIds,
     IReadOnlyList<int> Played,
     IReadOnlyDictionary<int, Meter> SectionMeters,
-    Func<int, GeneratedSection> SectionOf,
     IReadOnlyList<GeneratedSection> Sections,
     IReadOnlyDictionary<int, SoloPlan> Solos,
     IReadOnlyDictionary<TrackRole, Soloist> Soloists,
@@ -54,7 +52,7 @@ internal sealed record SongDecisions(
     ///     rise times the coupling of the section it lifts from, over the cues' threshold (<see cref="LiftCues.Threshold" />).
     /// </summary>
     public bool LiftsInto(int index) =>
-        index + 1 < Energies.Count && LiftCues.Lifts(LiftCues.Lift(Energies[index], Energies[index + 1], SectionOf(Form.Map.Sections[index].SectionId).Rhythm.Coupling));
+        index + 1 < Energies.Count && LiftCues.Lifts(LiftCues.Lift(Energies[index], Energies[index + 1], SectionAt(index).Rhythm.Coupling));
 
     /// <summary>Whether the appearance after one at a place drops, the band falling silent or filtered into it (<see cref="SongAssembly.Drops" />).</summary>
     public bool DropsInto(int index) =>
@@ -95,14 +93,14 @@ internal sealed record SongDecisions(
     /// </summary>
     public ImmutableArray<(double Start, double End, double BarDuration)> EnsembleHits => field.IsDefault ? field = StopTimeSkipped ? [] : [..Composition.StopTime.HitBars(this)] : field;
 
-    /// <summary>Which sections push their chord changes, by their ids (<see cref="Composition.Pushes.Pushing" />).</summary>
-    public ImmutableDictionary<int, bool> Pushing => field ??= Composition.Pushes.Pushing(this);
+    /// <summary>Which sections push their chord changes, as their appearances play them (<see cref="Composition.Pushes.Pushing" />).</summary>
+    public ImmutableDictionary<SectionVariant, bool> Pushing => field ??= Composition.Pushes.Pushing(this);
 
     /// <summary>Whether each appearance is slid down into with a surf drop, should the lift into it be louder (<see cref="Composition.SurfDrops.Drops" />).</summary>
     public ImmutableArray<bool> SurfDrops => field.IsDefault ? field = Composition.SurfDrops.Drops(this) : field;
 
-    /// <summary>Every section's ghost notes' draws, by its id, none where it ghosts none (<see cref="Composition.Ghosts.Draws" />).</summary>
-    public ImmutableDictionary<int, ImmutableArray<double>?> Ghosts => field ??= Composition.Ghosts.Draws(this);
+    /// <summary>Every section's ghost notes' draws, as its appearances play it, none where it ghosts none (<see cref="Composition.Ghosts.Draws" />).</summary>
+    public ImmutableDictionary<SectionVariant, ImmutableArray<double>?> Ghosts => field ??= Composition.Ghosts.Draws(this);
 
     /// <summary>The hi-hat rolls the song plays, before a fill or stop time keeps one out (<see cref="Composition.HatRolls.Planned" />).</summary>
     public ImmutableArray<(double From, double To, int Rate)> HatRolls => field.IsDefault ? field = Composition.HatRolls.Planned(this) : field;
@@ -128,6 +126,42 @@ internal sealed record SongDecisions(
     /// </summary>
     public SectionSpan IntroSource => Form.Map.Sections[Form.Map.Intro.Source];
 
+    /// <summary>Each appearance's variant of its section, by its place among the song's sections: the section itself, or the appearance where it has edits of its own (<see cref="SectionVariant" />).</summary>
+    public required ImmutableArray<SectionVariant> VariantsAt { get; init; }
+
+    /// <summary>Each appearance by what it is, by its place among the song's sections (<see cref="Appearance" />).</summary>
+    public required ImmutableArray<Appearance> AppearancesAt { get; init; }
+
+    /// <summary>A variant as made: the section, or the appearance's own variant of it (<see cref="SectionGenerator.For" />).</summary>
+    public required Func<SectionVariant, GeneratedSection> MadeOf { get; init; }
+
+    /// <summary>
+    ///     Every section a stage decides once for, as its appearances play it: each section the song's form has, in its order,
+    ///     then each appearance's own variant, in the song's, so that a song without one decides as it always did.
+    /// </summary>
+    public ImmutableArray<SectionVariant> Variants => field.IsDefault ? field = [..SectionIds.Distinct().Select(SectionVariant.Of), ..VariantsAt.Where(x => x.Own is not null)] : field;
+
+    /// <summary>The variant an appearance plays, by its place among the song's sections.</summary>
+    public SectionVariant VariantAt(int index) => VariantsAt[index];
+
+    /// <summary>
+    ///     The section as an appearance plays it, by its place among the song's sections: its own variant, or the section, as
+    ///     made, before the appearance's energy step, rests and texture, which <see cref="Sections" /> holds.
+    /// </summary>
+    public GeneratedSection SectionAt(int index) => MadeOf(VariantsAt[index]);
+
+    /// <summary>A variant as made, the section itself or an appearance's own.</summary>
+    public GeneratedSection SectionOf(SectionVariant variant) => MadeOf(variant);
+
+    /// <summary>The takes as a variant plays them, an appearance's own winning over every appearance's (<see cref="SongTakes.At" />).</summary>
+    public SongTakes TakesOf(SectionVariant variant) => variant.Own is { } own ? Takes.At(own) : Takes;
+
+    /// <summary>The sets as a variant plays them, an appearance's own choices in place of every appearance's (<see cref="SongSets.At" />).</summary>
+    public SongSets SetsOf(SectionVariant variant) => variant.Own is { } own ? Sets.At(own) : Sets;
+
+    // the takes as the appearance at a place plays them
+    private SongTakes TakesAt(int index) => Takes.At(AppearancesAt[index]);
+
     /// <summary>A stage's own stream.</summary>
     public IGenerationContext Stream(SongStream stream) => SongGenerator.CreateStream(Seed, stream);
 
@@ -138,11 +172,22 @@ internal sealed record SongDecisions(
     public SectionKey KeyOf(int sectionId) => Structure.KeyOf(sectionId);
 
     /// <summary>A stage's own stream for each section, by its key, as a take of the section has it (<see cref="SongTakes" />).</summary>
-    public IGenerationContext Stream(SongStream stream, SectionKey section) => Taken(Placed(Seed, stream, section.Value), stream, StreamPlace.Of(section), section, null);
+    public IGenerationContext Stream(SongStream stream, SectionKey section) => Taken(Takes, Placed(Seed, stream, section.Value), stream, StreamPlace.Of(section), section, null);
 
     /// <summary>A stage's own stream for each section, by its key, and a place in it, such as a track, as a take of the section has it.</summary>
     public IGenerationContext Stream(SongStream stream, SectionKey section, long other) =>
-        Taken(Seeds.Derive(Placed(Seed, stream, section.Value), other), stream, StreamPlace.Of(section), section, other);
+        Taken(Takes, Seeds.Derive(Placed(Seed, stream, section.Value), other), stream, StreamPlace.Of(section), section, other);
+
+    /// <summary>
+    ///     A stage's own stream for each section as an appearance plays it (<see cref="SectionVariant" />), by its section's key,
+    ///     as the variant's takes have it, so that a variant draws as its section does where no take of its own reaches the stream.
+    /// </summary>
+    public IGenerationContext Stream(SongStream stream, SectionVariant variant) =>
+        Taken(TakesOf(variant), Placed(Seed, stream, KeyOf(variant.Id).Value), stream, StreamPlace.Of(KeyOf(variant.Id)), KeyOf(variant.Id), null);
+
+    /// <summary>A stage's own stream for each section as an appearance plays it (<see cref="Stream(SongStream, SectionVariant)" />), and a place in it, such as a track.</summary>
+    public IGenerationContext Stream(SongStream stream, SectionVariant variant, long other) =>
+        Taken(TakesOf(variant), Seeds.Derive(Placed(Seed, stream, KeyOf(variant.Id).Value), other), stream, StreamPlace.Of(KeyOf(variant.Id)), KeyOf(variant.Id), other);
 
     /// <summary>A stage's own stream for each pair of places that are no section's, such as a pair of parts.</summary>
     public IGenerationContext Stream(SongStream stream, long place, long other) => new GenerationContext(Seeds.Derive(Placed(Seed, stream, place), other));
@@ -153,11 +198,11 @@ internal sealed record SongDecisions(
     ///     it as it was, as a take of its section has it.
     /// </summary>
     public IGenerationContext AppearanceStream(SongStream stream, int index) =>
-        Taken(Placed(Seed, stream, Form.Map.Appearances[index]), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), null);
+        Taken(TakesAt(index), Placed(Seed, stream, Form.Map.Appearances[index]), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), null);
 
     /// <summary>A stage's own stream for each appearance (<see cref="AppearanceStream(SongStream, int)" />) and another place in it, such as a track.</summary>
     public IGenerationContext AppearanceStream(SongStream stream, int index, int other) =>
-        Taken(Seeds.Derive(Placed(Seed, stream, Form.Map.Appearances[index]), other), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), other);
+        Taken(TakesAt(index), Seeds.Derive(Placed(Seed, stream, Form.Map.Appearances[index]), other), stream, StreamPlace.OfAppearance(index), KeyOf(Form.Map.Sections[index].SectionId), other);
 
     /// <summary>
     ///     A stage's own stream for each place in the song, by its position (<see cref="SongMap.PlaceKey" />), as a take of the
@@ -167,19 +212,21 @@ internal sealed record SongDecisions(
 
     /// <summary>A stage's own stream for each place in the song (<see cref="PlaceStream(SongStream, double)" />) and a track's own in it.</summary>
     public IGenerationContext PlaceStream(SongStream stream, double position, int track) =>
-        new GenerationContext(Takes.ApplyAt(Seeds.Derive(Placed(Seed, stream, Form.Map.PlaceKey(position)), track), stream, Form.Map, KeyOf, position, track));
+        new GenerationContext(TakenAt(Seeds.Derive(Placed(Seed, stream, Form.Map.PlaceKey(position)), track), stream, position, track));
 
     /// <summary>
     ///     A seed a stage derives itself from a stream's for a place in the song by its position, as a take of the section it is
-    ///     taken in has it (<see cref="PlaceStream(SongStream, double)" />).
+    ///     taken in has it, as the appearance there plays the takes (<see cref="PlaceStream(SongStream, double)" />).
     /// </summary>
-    public ulong TakenAt(ulong seed, SongStream stream, double position) => Takes.ApplyAt(seed, stream, Form.Map, KeyOf, position, null);
+    public ulong TakenAt(ulong seed, SongStream stream, double position) => TakenAt(seed, stream, position, null);
+
+    private ulong TakenAt(ulong seed, SongStream stream, double position, long? other) => Takes.ApplyAt(seed, stream, Form.Map, KeyOf, AppearancesAt, position, other);
 
     /// <summary>A stream's own seed for a place, before any take: the song's seed's, by the stream, by the place.</summary>
     internal static ulong Placed(ulong seed, SongStream stream, long place) => Seeds.Derive(Seeds.Derive(seed, (int)stream), place);
 
     /// <summary>A placed stream as the takes have it (<see cref="SongTakes.Apply(ulong, SongStream, StreamPlace, SectionKey?, long?)" />).</summary>
-    private GenerationContext Taken(ulong seed, SongStream stream, StreamPlace place, SectionKey section, long? other) => new(Takes.Apply(seed, stream, place, section, other));
+    private static GenerationContext Taken(SongTakes takes, ulong seed, SongStream stream, StreamPlace place, SectionKey section, long? other) => new(takes.Apply(seed, stream, place, section, other));
 
     /// <summary>A facet's value as the rhythm's unconventionality, for a choice that leans by it.</summary>
     public RhythmicUnconventionality Of(Facet facet) => new(Facets[facet]);
@@ -741,7 +788,8 @@ internal sealed record SongDecisions(
         // a section's last bar cut short before the next now and then, each from a stream of its own, by its own facet
         var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), drawn.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
-        var form = formGenerator.Assemble(plan, played, appearances, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
+        ImmutableArray<Appearance> appearancesAt = [..Enumerable.Range(0, played.Length).Select(AppearanceAt)];
+        var form = formGenerator.Assemble(plan, played, appearances, appearancesAt, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
         // and a bar pattern's take the section does not play, a section or an appearance not played told already: one
         // appearance's by that appearance as it was made, a variant's its own
         foreach (var take in overrides.Takes ?? [])
@@ -750,7 +798,7 @@ internal sealed record SongDecisions(
                 && LetterNotPlayed(take.Appearance is null ? generateSection(first.id) : MadeAt(first.index), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
                 notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Letter = letter, Appearance = take.Appearance });
         return new SongDecisions(
-            seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, generateSection, sections,
+            seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,
             // the song's effects, decided before its notes, the part playing its strong one among those it plays
             Expression.DrawSound(Stream(SongStream.Effects), songUnconventionality[Facet.Sound], genre, tracks.Definitions,
@@ -761,7 +809,11 @@ internal sealed record SongDecisions(
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
             Sets = sets,
-            Takes = takes
+            Takes = takes,
+            VariantsAt = [..Enumerable.Range(0, played.Length).Select(index => IsVariant(index) ? new SectionVariant(played[index], AppearanceAt(index)) : SectionVariant.Of(played[index]))],
+            AppearancesAt = appearancesAt,
+            // a variant made where its appearance plays, the section itself once where it first plays
+            MadeOf = variant => variant.Own is { } own ? variantAt(Enumerable.Range(0, played.Length).First(index => played[index] == variant.Id && AppearanceAt(index) == own)) : generateSection(variant.Id)
         };
     }
 

@@ -144,6 +144,51 @@ public sealed class AppearanceEditTest
         await Assert.That(changed).IsGreaterThan(songs / 2);
     }
 
+    /// <summary>The stages' streams a section's decisions after the song is put together are drawn from, once for each section as its appearances play it.</summary>
+    private static readonly ImmutableHashSet<SongStream> StageStreams =
+    [
+        SongStream.Figures, SongStream.FiguresUnderSolos, SongStream.StopTime, SongStream.EnsembleHits, SongStream.Pushes, SongStream.InnerLines, SongStream.Suspensions,
+        SongStream.SectionPedal, SongStream.CallAndResponse, SongStream.Polymeter, SongStream.Ghosts, SongStream.FillFeet, SongStream.MutatingSections
+    ];
+
+    /// <summary>
+    ///     A section take for the last appearance of a section that plays more than once has every stage after the song is put
+    ///     together draw that appearance's decisions apart, its figures, stops, pushes, ghosts and pedals among them: from the
+    ///     seeds the take for every appearance draws the section's from, as the trace records the streams
+    ///     (<see cref="TracePoints.TakenStream" />), and the section's other appearances' from their own as before. Their
+    ///     notes are not compared: a take for every appearance moves what the song draws by the sections' drums too.
+    /// </summary>
+    [Test]
+    public async Task AnAppearancesSectionTake_MakesItsStagesDecisionsItsOwn()
+    {
+        var (songs, own) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var identities = (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;
+            var spans = song.Map.Sections;
+            // the section that plays most often, the earliest of those, and its last appearance, as a take draws it again
+            if (spans.GroupBy(x => x.SectionId).Where(x => x.Count() > 1).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).FirstOrDefault() is not { } repeated)
+                continue;
+            var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == repeated.Key);
+            var key = form.KeyOf(repeated.Key);
+            var take = new Take(key, null, 1, null);
+            var appearance = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take with { Appearance = new Appearance(identities[at].Ordinal, identities[at].Copy) }] });
+            var every = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
+            // each stage's stream drawn once at the section's place, its seed as the takes have it, and the section's own
+            static TakenStream[] Drawn(CorpusSong x, SectionKey key) =>
+                [..x.Trace.Where(t => t.Point == TracePoints.TakenStream).Select(t => (TakenStream)t.Value!).Where(t => t.Place.Section == key && StageStreams.Contains(t.Stream))];
+            var (made, taken) = (Drawn(appearance, key), Drawn(every, key));
+            songs++;
+            // every stream the take for every appearance draws again drawn so for the appearance too, and as made for the others
+            own += taken.Length > 0 && taken.All(x => made.Any(m => m.Stream == x.Stream && m.Taken == x.Taken && m.Taken != m.Own))
+                                    && taken.All(x => made.Any(m => m.Stream == x.Stream && m.Taken == m.Own)) ? 1 : 0;
+        }
+        Console.WriteLine($"{own} of {songs} songs' last appearance of a section drawing its stages' decisions by its own section take as the take for every appearance draws the section's");
+        // seen 64 of 64 at offset 0, the stages deciding by the section alone 0
+        await Assert.That(own).IsGreaterThan(songs / 2);
+    }
+
     /// <summary>
     ///     A melody take for the first appearance of the song's first section, which a loop and the song's scale are the
     ///     section's of, draws that appearance's melody again in most songs. The section's later appearances follow it only by

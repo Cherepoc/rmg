@@ -72,19 +72,20 @@ internal static class BrokenPulse
             var notes = Realizer.GetNoteStates(draft.Timeline.TrackTimelineMap[track], song.Tracks.Definitions[track], draft.Timeline.CommonStateTimelineMap).ToArray();
             var heard = notes.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.Select(n => n.Value).ToArray());
             StateMap[] Heard(TimelineItem<StateMap> note) => heard[Math.Round(note.Position, 6)];
-            // each section's pulse, by its first own appearance's notes, none where its own rhythm stays
-            var pulses = new Dictionary<int, double>();
+            // each section's pulse as its appearances play it, by the first own appearance's notes that plays it so, none where
+            // its own rhythm stays
+            var pulses = new Dictionary<SectionVariant, double>();
             // and each section's rhythm where its figure runs or splits, which lays each chord's pass
-            var passes = new Dictionary<int, ArpeggioRhythm>();
-            foreach (var span in song.Form.Map.FirstPlays)
+            var passes = new Dictionary<SectionVariant, ArpeggioRhythm>();
+            foreach (var (index, span, _, _) in plays.Where(x => x.IsOwn).DistinctBy(x => song.VariantAt(x.Index)))
             {
-                var id = span.SectionId;
+                var variant = song.VariantAt(index);
                 var own = notes.Where(x => span.IsWithin(x.Position)).ToArray();
                 var broken = own.Where(x => Broken(x.Value)).ToArray();
-                var chordsFigure = role == TrackRole.Chords && draft.Figures.GetValueOrDefault(id)?.ContainsKey(FigurePlayer.Chords) == true;
+                var chordsFigure = role == TrackRole.Chords && draft.Figures.GetValueOrDefault(variant)?.ContainsKey(FigurePlayer.Chords) == true;
                 // a section in a feel other than straight, triplets or another tuplet's, keeps its part's rhythm, though its notes
                 // fall on the 16ths, as a held chord's do, so that no straight pulse runs against its groove
-                if (broken.Length == 0 || chordsFigure || draft.Polymeters.Contains(id) || song.SectionOf(id).Feel != Feels.Straight
+                if (broken.Length == 0 || chordsFigure || draft.Polymeters.Contains(variant) || song.SectionOf(variant).Feel != Feels.Straight
                     || own.Any(x => !(x.Position * 4).IsEqualToByEpsilon(Math.Round(x.Position * 4))))
                     continue;
 
@@ -92,8 +93,8 @@ internal static class BrokenPulse
                 var cycle = broken.Max(x => Arpeggios.Cycle(Arpeggios.PatternOf(x.Value), Arpeggios.SlotsOf(x.Value)));
                 // a pulse each of the meter's groups holds whole, no faster than a hand nor the part's shortest note, at the
                 // fastest any play of the section goes, as the pulse is laid in every one of them, a ramp into a faster section's
-                // among them
-                var perSecond = plays.Where(x => x.Span.SectionId == id).Max(x => Meter.BeatsPerSecond(Fastest(tempo, x.Span)));
+                // among them, and an appearance's with edits of its own, so that editing one leaves the section's pulse as it was
+                var perSecond = plays.Where(x => x.Span.SectionId == variant.Id).Max(x => Meter.BeatsPerSecond(Fastest(tempo, x.Span)));
                 var shortest = own.Max(x => x.Value.GetStateValue(CompositionStateKinds.ShortestNote));
                 var allowed = Pulses.Where(x => span.Meter.Pairs(x.Beats) && x.Beats >= shortest - 1e-9 && perSecond / x.Beats <= MostPerSecond + 1e-9).ToArray();
                 // a run's or a split's pass, its pattern once under the chord, whatever its own rhythm: a run's pulse one whose last
@@ -106,10 +107,10 @@ internal static class BrokenPulse
                     var reaching = rhythm == ArpeggioRhythm.Run ? fits.Where(x => (cycle - 1) * x.Beats >= chord / 2 - 1e-9).ToArray() : fits;
                     if (fits.Length > 0)
                     {
-                        pulses[id] = reaching.Length > 0
-                            ? song.Stream(SongStream.BrokenPulse, song.KeyOf(id), track).Pick(song.SectionOf(id).EnergyTilt.Weigh(reaching.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats
+                        pulses[variant] = reaching.Length > 0
+                            ? song.Stream(SongStream.BrokenPulse, variant, track).Pick(song.SectionOf(variant).EnergyTilt.Weigh(reaching.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats
                             : fits.Max(x => x.Beats);
-                        passes[id] = rhythm;
+                        passes[variant] = rhythm;
                         continue;
                     }
                 }
@@ -121,10 +122,10 @@ internal static class BrokenPulse
                     continue;
                 var whole = allowed.Where(x => chord / x.Beats >= cycle - 1e-9).ToArray();
                 if (whole.Length > 0)
-                    pulses[id] = song.Stream(SongStream.BrokenPulse, song.KeyOf(id), track).Pick(song.SectionOf(id).EnergyTilt.Weigh(whole.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats;
+                    pulses[variant] = song.Stream(SongStream.BrokenPulse, variant, track).Pick(song.SectionOf(variant).EnergyTilt.Weigh(whole.Select(x => new Weighted<(double Beats, double Lean)>(1, x)), x => x.Lean)).Beats;
                 // where none shows the pattern whole, the densest, where it is denser than its own
                 else if (allowed.Length > 0 && chord / allowed.Min(x => x.Beats) > ownPerChord)
-                    pulses[id] = allowed.Min(x => x.Beats);
+                    pulses[variant] = allowed.Min(x => x.Beats);
             }
 
             if (pulses.Count == 0)
@@ -132,10 +133,11 @@ internal static class BrokenPulse
             edits[track] = timeline =>
             {
                 var played = timeline.ToList();
-                var laid = new HashSet<int>();
-                foreach (var span in plays.Select(x => x.Span))
+                var laid = new HashSet<SectionVariant>();
+                foreach (var (at, span, _, _) in plays)
                 {
-                    if (!pulses.TryGetValue(span.SectionId, out var pulse))
+                    var variant = song.VariantAt(at);
+                    if (!pulses.TryGetValue(variant, out var pulse))
                         continue;
                     for (var index = 0; index < span.BarCount; index++)
                     {
@@ -148,30 +150,31 @@ internal static class BrokenPulse
                         var held = Array.FindIndex(own, x => Heard(x).Any(n => n.GetStateValue(StateKinds.HeldDuration) > 0));
                         var until = held < 0 ? end : own[held].Position;
                         var onsets = Enumerable.Range(0, (int)Math.Round((end - bar) / pulse)).Select(i => bar + i * pulse)
-                            .Where(x => x >= own[0].Position - 1e-9 && x < until - 1e-9 && InPass(x, span, pulse, own)).ToArray();
+                            .Where(x => x >= own[0].Position - 1e-9 && x < until - 1e-9 && InPass(x, variant, span, pulse, own)).ToArray();
                         // none in a bar of a chord whose pass ended before it, which rings on, or of its own rhythm where it keeps it
-                        if (onsets.Length == 0 && !passes.ContainsKey(span.SectionId))
+                        if (onsets.Length == 0 && !passes.ContainsKey(variant))
                             continue;
-                        laid.Add(span.SectionId);
+                        laid.Add(variant);
                         played.RemoveAll(x => In(x.Position) && x.Position < until - 1e-9);
                         // a pass's notes marked as its, which strike each of their chord's notes once (Articulations)
-                        var passing = passes.ContainsKey(span.SectionId);
+                        var passing = passes.ContainsKey(variant);
                         played.AddRange(onsets.Select(at => Struck(own, at, bar, end)).OfType<TimelineItem<StateMap>>()
                             .Select(x => passing ? x.Value.With(CompositionStateKinds.ArpeggioPass, 1).ToTimelineItem(x.Position) : x));
                     }
                 }
 
-                foreach (var id in laid)
-                    StateTrace.RecordSection(TracePoints.BrokenPulse, track, id, $"{pulses[id]}", pulses[id]);
+                // recorded by the sections themselves, an appearance's own variant not
+                foreach (var variant in laid.Where(x => x.Own is null))
+                    StateTrace.RecordSection(TracePoints.BrokenPulse, track, variant.Id, $"{pulses[variant]}", pulses[variant]);
                 return EventTimeline.Create(timeline.Duration, played.OrderBy(x => x.Position));
             };
 
             // whether a pulse falls in its section's pass under its chord where it runs or splits: a run's first notes from the
             // chord's start, a split's first half of them there and the rest on the chord's last pulses, as many as the chord's
             // pattern plays in a pass over its own notes; every pulse where it keeps a steady one
-            bool InPass(double at, SectionSpan span, double pulse, TimelineItem<StateMap>[] own)
+            bool InPass(double at, SectionVariant variant, SectionSpan span, double pulse, TimelineItem<StateMap>[] own)
             {
-                if (!passes.TryGetValue(span.SectionId, out var rhythm))
+                if (!passes.TryGetValue(variant, out var rhythm))
                     return true;
                 var from = Math.Max(span.Start, changes.LastOrDefault(x => x <= at + 1e-9));
                 var to = Math.Min(span.End, changes.FirstOrDefault(x => x > at + 1e-9, span.End));

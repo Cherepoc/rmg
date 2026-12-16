@@ -50,7 +50,7 @@ internal static class HatRolls
         foreach (var (index, span, _, _) in song.Form.Map.Plays.Where(x => !x.IsEnding))
         {
             var context = song.AppearanceStream(SongStream.HatRolls, index);
-            var groove = song.SectionOf(span.SectionId).Facets[Facet.Groove];
+            var groove = song.SectionAt(index).Facets[Facet.Groove];
             var chance = Chance.At(groove, song.Genre.Chance(GenreChoices.HatRolls, "bars"));
             var rates = ByConvention.Weigh(Rates, groove, song.Genre.Pool<int>(GenreChoices.HatRollRate, NameOf));
             // every bar, a short last one's too, the bar before the next section where a roll is most at home

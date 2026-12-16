@@ -29,8 +29,8 @@ internal static class SurfDrops
     /// </summary>
     internal static ImmutableArray<bool> Drops(SongDecisions song) =>
     [
-        ..song.Form.Map.Sections.Select((x, i) => i > 0 && song.AppearanceStream(SongStream.SurfDrops, i)
-            .TestProbability(Chance.At(song.SectionOf(x.SectionId).Facets[Facet.Form], song.Genre.Chance(GenreChoices.SurfDrop, "lifts"))))
+        ..song.Form.Map.Sections.Select((_, i) => i > 0 && song.AppearanceStream(SongStream.SurfDrops, i)
+            .TestProbability(Chance.At(song.SectionAt(i).Facets[Facet.Form], song.Genre.Chance(GenreChoices.SurfDrop, "lifts"))))
     ];
 
     /// <summary>

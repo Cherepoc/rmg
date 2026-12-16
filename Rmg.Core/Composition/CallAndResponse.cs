@@ -10,7 +10,7 @@ namespace Rmg.Core.Composition;
 ///     two, the melody sings every phrase's first half, its last note there held to the half rather than cut, and rests in
 ///     the second but for its walk into the next section, where the riff answers it, or the counter-melody where no riff
 ///     plays, playing nothing in the first; a phrase that no part answers is left whole. A section's decision, the same wherever it
-///     plays, by a genre's chance, the songs' own seldom and never in the plainest. A stage of the song after its lines are
+///     plays but in an appearance with edits of its own, by a genre's chance, the songs' own seldom and never in the plainest. A stage of the song after its lines are
 ///     placed (<see cref="SongStages" />).
 /// </summary>
 internal static class CallAndResponse
@@ -20,11 +20,14 @@ internal static class CallAndResponse
 
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
-        var calling = song.SectionIds.Distinct().ToDictionary(id => id, id =>
+        var calling = song.Variants.ToDictionary(variant => variant, variant =>
         {
-            var calls = song.Stream(SongStream.CallAndResponse, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Melody], song.Genre.Chance(GenreChoices.CallAndResponse, "sections")))
+            var id = variant.Id;
+            var calls = song.Stream(SongStream.CallAndResponse, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Melody], song.Genre.Chance(GenreChoices.CallAndResponse, "sections")))
                         && song.Structure.Roles[id] == SectionRole.Verse && song.SectionMeters[id].PhraseBars % 2 == 0;
-            StateTrace.RecordSection(TracePoints.CallAndResponse, SectionGenerator.SectionTrace, id, $"{calls}", calls);
+            // recorded by the section, an appearance's own variant not
+            if (variant.Own is null)
+                StateTrace.RecordSection(TracePoints.CallAndResponse, SectionGenerator.SectionTrace, id, $"{calls}", calls);
             return calls;
         });
         // the parts that may answer, the riff before the counter-melody, by their tracks, but a part doubling another's line
@@ -41,7 +44,7 @@ internal static class CallAndResponse
         // whole, as the melody cut there would leave a gap
         var holds = draft.Holds(song);
         // every stretch the song plays as a section, an intro's window as its section's first bars
-        var halves = song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => calling[x.SectionId] && !holds.Meets(Hold.Solo, x.Start, x.End))
+        var halves = song.Form.Map.Plays.Where(x => !x.IsEnding && calling[song.VariantAt(x.Index)]).Select(x => x.Span).Where(x => !holds.Meets(Hold.Solo, x.Start, x.End))
             .SelectMany(span => span.Phrases.Select(p => (Span: span, p.Start, Half: p.Start + span.Meter.PhraseBars / 2 * span.Meter.BarDuration, p.End)))
             .Select(x => (x.Start, x.Half, x.End, Answerer: answerers.Where(track => !doubles.Contains((track, x.Span)) && Plays(track, x.Half, x.End)).Select(track => (int?)track).FirstOrDefault()))
             .Where(x => x.Answerer is not null && Plays(melodyTrack, x.Start, x.Half))

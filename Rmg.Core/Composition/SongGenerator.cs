@@ -71,7 +71,7 @@ public static class SongGenerator
         var (genre, tracks, form, songUnconventionality) = (song.Genre, song.Tracks, song.Form, song.Facets);
         IGenerationContext Stream(SongStream stream) => CreateStream(seed, stream);
         // the song put together as planned, then every stage after it in its order
-        var staged = SongStages.Run(song, new SongDraft(form.Edits.ApplyTo(form.Blocks.Unroll()), null, [], [], ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>>.Empty, []), skipped, observe, cancellation);
+        var staged = SongStages.Run(song, new SongDraft(form.Edits.ApplyTo(form.Blocks.Unroll()), null, [], [], ImmutableDictionary<SectionVariant, ImmutableDictionary<FigurePlayer, string>>.Empty, []), skipped, observe, cancellation);
         var (songTrackNoteTimelineMap, notes) = (staged.Timeline, staged.Notes!);
 
         // the drum kit's sound, the standard kit's, or one of a genre's pool of them, from a stream of its own; drums marking the
@@ -102,22 +102,24 @@ public static class SongGenerator
 
     /// <summary>
     ///     Each figure the editor set a player in a section that a rule of the section played otherwise where it plays: one
-    ///     that does not fit its meter, a calm section's none, a breakdown's kick with its riff or a figure another player shares.
+    ///     that does not fit its meter, a calm section's none, a breakdown's kick with its riff or a figure another player shares;
+    ///     an appearance's set as its variant laid it, and a set for every appearance as each variant of the section laid it that
+    ///     sets no figure of the player's own.
     /// </summary>
-    private static IEnumerable<Overridden> FiguresOverridden(SongDecisions song, ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> laid) =>
+    private static IEnumerable<Overridden> FiguresOverridden(SongDecisions song, ImmutableDictionary<SectionVariant, ImmutableDictionary<FigurePlayer, string>> laid) =>
         from set in song.Sets.All
-        // an appearance's own, laid by its variant, told in its stages' step (SectionAt)
-        where set.Appearance is null
         from figure in GenreChoices.Figures.Where(x => x.Value.Name == set.Choice)
         let player = figure.Key
-        // its own rhythm set, as none laid
-        let ids = song.SectionIds.Distinct().Where(id => song.KeyOf(id) == set.Section
-                                                         && laid.GetValueOrDefault(id)?.GetValueOrDefault(player) != (set.Option == Figures.Own ? null : set.Option)).ToArray()
-        where ids.Length > 0
-        select new Overridden("set", ids.All(id => song.SectionOf(id).Form.Kind == SectionFormKind.Calm)
+        // the variants the set reaches, and those of them that laid another figure, its own rhythm set as none laid
+        let reached = song.Variants.Where(variant => song.KeyOf(variant.Id) == set.Section && (set.Appearance is { } own
+            ? variant.Own == own
+            : variant.Own is not { } at || !song.Sets.All.Any(x => x.Section == set.Section && x.Choice == set.Choice && x.Appearance == at)))
+        let missed = reached.Where(variant => laid.GetValueOrDefault(variant)?.GetValueOrDefault(player) != (set.Option == Figures.Own ? null : set.Option)).ToArray()
+        where missed.Length > 0
+        select new Overridden("set", missed.All(variant => song.SectionOf(variant).Form.Kind == SectionFormKind.Calm)
             ? "a calm section plays its parts' own rhythms"
             : "a rule of the section plays another figure here, or the part does not play it: its meter, its breakdown, a figure another part shares or a part the song leaves out")
-            { Section = set.Section.Value, Choice = set.Choice };
+            { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
 
     /// <summary>The random sequence a stage of the song of the given seed draws from.</summary>
     internal static IGenerationContext CreateStream(ulong seed, SongStream stream)

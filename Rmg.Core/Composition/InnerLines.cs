@@ -52,9 +52,9 @@ internal static class InnerLines
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
-        var lining = song.SectionIds.Distinct().ToDictionary(id => id, id =>
+        var lining = song.Variants.ToDictionary(variant => variant, variant =>
         {
-            var lines = song.Stream(SongStream.InnerLines, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "innerLine")));
+            var lines = song.Stream(SongStream.InnerLines, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "innerLine")));
             return lines;
         });
         var held = new HeldChords(song, draft);
@@ -71,8 +71,8 @@ internal static class InnerLines
     /// </summary>
     internal static SongDraft ApplySuspensions(SongDecisions song, SongDraft draft)
     {
-        var suspending = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.Suspensions, song.KeyOf(id))
-            .TestProbability(SuspensionChance.At(song.SectionOf(id).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "suspension"))));
+        var suspending = song.Variants.ToDictionary(variant => variant, variant => song.Stream(SongStream.Suspensions, variant)
+            .TestProbability(SuspensionChance.At(song.SectionOf(variant).Facets[Facet.Chords], song.Genre.Chance(GenreChoices.HarmonyDevices, "suspension"))));
         var held = new HeldChords(song, draft);
         var suspended = Suspend(song, held.Held(suspending, SuspensionBars).Where(x => !held.Lined(x.Start, x.End) && !song.StopTime.Any(p => p.Start < x.End - 1e-9 && p.End > x.Start + 1e-9)),
             held.ShapedIn, held.TrackAt, held.Sounding);
@@ -111,15 +111,16 @@ internal static class InnerLines
         /// <summary>
         ///     Every chord held long enough in a section that takes the line, and in an intro that plays as one, a hook's or an
         ///     intro of entries' window, as its source takes it, but in a solo, its source's: where it starts and ends, its bars
-        ///     counted from its own start; a chord a key change moves or leads with, or moved by semitones, kept.
+        ///     counted from its own start, and the section as the appearance plays it; a chord a key change moves or leads with,
+        ///     or moved by semitones, kept.
         /// </summary>
-        public IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> Held(IReadOnlyDictionary<int, bool> taking, int bars)
+        public IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span, SectionVariant Variant)> Held(IReadOnlyDictionary<SectionVariant, bool> taking, int bars)
         {
             var holds = _draft.Holds(_song);
             return _song.Form.Map.Plays
-                .Where(x => !x.IsEnding && taking[x.Span.SectionId] && !holds.Meets(Hold.Solo, x.Source.Start, x.Source.End)).Select(x => x.Span)
-                .SelectMany(span => _changes.Where(x => Span.Within(x, span.Start, span.End))
-                    .Select(x => (Start: x, End: Math.Min(_changes.FirstOrDefault(c => c > x + 1e-9, span.End), span.End), span.Meter, Origin: span.Start, Span: span))
+                .Where(x => !x.IsEnding && taking[_song.VariantAt(x.Index)] && !holds.Meets(Hold.Solo, x.Source.Start, x.Source.End)).Select(x => (x.Span, Variant: _song.VariantAt(x.Index)))
+                .SelectMany(play => _changes.Where(x => Span.Within(x, play.Span.Start, play.Span.End))
+                    .Select(x => (Start: x, End: Math.Min(_changes.FirstOrDefault(c => c > x + 1e-9, play.Span.End), play.Span.End), play.Span.Meter, Origin: play.Span.Start, play.Span, play.Variant))
                     .Where(x => x.End - x.Start >= bars * x.Meter.BarDuration - 1e-9))
                 .Where(x => !_kept.Contains(x.Start) && _common.GetEffectiveStateMapAt(x.Start).GetStateValue(StateKinds.ChordShift) == 0);
         }
@@ -237,7 +238,7 @@ internal static class InnerLines
     ///     seventh of its own kept, and a line stopped where the scale cannot take its next note. None where no chord's line
     ///     moves.
     /// </summary>
-    private static Steps? Cliche(IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
+    private static Steps? Cliche(IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span, SectionVariant Variant)> candidates,
         Func<double, double, StateMap[]> notesIn, Func<double, (StateMap? Played, StateMap State)> at, Func<double, double, StateMap[]> playedFrom)
     {
         // a chord the chords play as a triad or a power chord, its root among its notes and none from its sixth up but the
@@ -250,7 +251,7 @@ internal static class InnerLines
         var held = candidates.Where(x => Lines((x.Start, x.End))).ToArray();
         var steps = new Steps();
         var lined = new HashSet<double>();
-        foreach (var (start, end, meter, origin, _) in held)
+        foreach (var (start, end, meter, origin, _, _) in held)
         {
             var before = start;
             for (var quarter = 1; quarter < 4; quarter++)
@@ -304,15 +305,15 @@ internal static class InnerLines
     ///     kept as it is where a step cannot be made: in a scale of other than seven notes, without a third on its third
     ///     step, or where the chords sound no note in a step or one that would not sound it. None where no chord is suspended.
     /// </summary>
-    private static Steps? Suspend(SongDecisions song, IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span)> candidates,
+    private static Steps? Suspend(SongDecisions song, IEnumerable<(double Start, double End, Meter Meter, double Origin, SectionSpan Span, SectionVariant Variant)> candidates,
         Func<double, double, StateMap[]> shapedIn, Func<double, StateMap> trackAt, Func<Steps, double[], double, double, StateMap[][]> sounding)
     {
         var steps = new Steps();
-        foreach (var (start, end, meter, origin, span) in candidates)
+        foreach (var (start, end, meter, origin, span, variant) in candidates)
         {
             // drawn by the chord's place in its pattern, whether it suspends or not, so that its draws are as many
-            var facet = song.SectionOf(span.SectionId).Facets[Facet.Chords];
-            var context = song.Stream(SongStream.Suspensions, song.KeyOf(span.SectionId), song.Form.Map.PatternPlaceKey(start));
+            var facet = song.SectionOf(variant).Facets[Facet.Chords];
+            var context = song.Stream(SongStream.Suspensions, variant, song.Form.Map.PatternPlaceKey(start));
             var elsewhere = context.TestProbability(Elsewhere.At(facet));
             var targets = context.Pick(ByConvention.Weigh(Suspensions.Select(x => (x.Steps, x.Weight)), facet));
             var bar = span.BarOf(end - 1e-6);

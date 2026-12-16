@@ -28,15 +28,15 @@ internal static class Ghosts
     public const double Length = 0.25;
 
     /// <summary>
-    ///     Every section's draw of each 16th of its bar, none where it does not ghost, its decision from a sequence of its own
+    ///     Every section's draw of each 16th of its bar, as its appearances play it (<see cref="SectionVariant" />), none where it does not ghost, its decision from a sequence of its own
     ///     by its groove facet, a genre's, none where the drums mark the form, drawn for every section so that the draws are as many (<see cref="SongDecisions.Ghosts" />).
     /// </summary>
-    internal static ImmutableDictionary<int, ImmutableArray<double>?> Draws(SongDecisions song) =>
-        song.SectionIds.Distinct().ToImmutableDictionary(id => id, id =>
+    internal static ImmutableDictionary<SectionVariant, ImmutableArray<double>?> Draws(SongDecisions song) =>
+        song.Variants.ToImmutableDictionary(variant => variant, variant =>
         {
-            var context = song.Stream(SongStream.Ghosts, song.KeyOf(id));
-            var ghosts = context.TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Ghosts, "sections")));
-            ImmutableArray<double> draws = [..Enumerable.Range(0, (int)Math.Round(song.SectionMeters[id].BarDuration / Length)).Select(_ => context.GenerateDouble())];
+            var context = song.Stream(SongStream.Ghosts, variant);
+            var ghosts = context.TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Ghosts, "sections")));
+            ImmutableArray<double> draws = [..Enumerable.Range(0, (int)Math.Round(song.SectionMeters[variant.Id].BarDuration / Length)).Select(_ => context.GenerateDouble())];
             // none where the drums mark the form, which keep no time to ghost around, drawn all the same
             return ghosts && song.DrumJob == DrumJob.Groove ? draws : (ImmutableArray<double>?)null;
         });
@@ -54,8 +54,9 @@ internal static class Ghosts
         var notes = SongStages.NotesOf(draft);
         var snares = song.Tracks.DrumsOf(DrumRole.Backbeat).Where(x => notes.ContainsKey(x) && DrumGroups.SnareHeads.Contains(x)).ToArray();
         var ghosting = song.Ghosts;
-        foreach (var id in song.SectionIds.Distinct())
-            StateTrace.RecordSection(TracePoints.Ghosts, SectionGenerator.SectionTrace, id, $"{ghosting[id] is not null}", ghosting[id] is not null);
+        // recorded by the sections themselves, an appearance's own variant not
+        foreach (var variant in song.Variants.Where(x => x.Own is null))
+            StateTrace.RecordSection(TracePoints.Ghosts, SectionGenerator.SectionTrace, variant.Id, $"{ghosting[variant] is not null}", ghosting[variant] is not null);
         if (snares.Length == 0 || ghosting.Values.All(x => x is null))
             return draft;
 
@@ -71,9 +72,9 @@ internal static class Ghosts
         {
             var timeline = notes[track];
             var played = timeline.ToList();
-            foreach (var span in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span))
+            foreach (var (index, span, _, _) in song.Form.Map.Plays.Where(x => !x.IsEnding))
             {
-                if (ghosting[span.SectionId] is not { } draws)
+                if (ghosting[song.VariantAt(index)] is not { } draws)
                     continue;
                 foreach (var (_, start, end) in span.Bars)
                 {

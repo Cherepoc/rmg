@@ -12,15 +12,15 @@ namespace Rmg.Core.Composition;
 /// <param name="Notes">The notes, once realized (<see cref="SongStages.RealizeNotes" />); none before.</param>
 /// <param name="Runs">The drums' runs, which the fills play, the lines walk with and the stages that play around a fill keep out of (<see cref="Hold.Fill" />).</param>
 /// <param name="Chains">How each key change is led into, which the bass's pedal holds under and the reharmonisation and the inner lines keep the chords of (<see cref="SongStages.KeyChanges" />).</param>
-/// <param name="Figures">Every section's figures, by its id and the player, which a mutating groove leaves as they are and a doubling does not replace (<see cref="Composition.Figures" />).</param>
+/// <param name="Figures">Every section's figures, as its appearances play it (<see cref="SectionVariant" />), by the player, which a mutating groove leaves as they are and a doubling does not replace (<see cref="Composition.Figures" />).</param>
 /// <param name="Polymeters">The sections a figure runs across the bar lines in, which the figures keep to and the pushes, a mutating groove, stop time's hits and the ghosts keep out of, held as <see cref="Hold.Polymeter" /> (<see cref="SongStages.Polymeter" />).</param>
 internal sealed record SongDraft(
     TrackEventStateTimelineMap<StateMap> Timeline,
     ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>? Notes,
     IReadOnlyList<PlayedRun> Runs,
     ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)> Chains,
-    ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> Figures,
-    ImmutableHashSet<int> Polymeters
+    ImmutableDictionary<SectionVariant, ImmutableDictionary<FigurePlayer, string>> Figures,
+    ImmutableHashSet<SectionVariant> Polymeters
 )
 {
     /// <summary>
@@ -30,9 +30,9 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> AppearanceFigures { get; init; } = ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>>.Empty;
 
-    /// <summary>The figures a stretch the song plays as a section plays, by its appearance's place: an appearance's own under a solo, its section's elsewhere.</summary>
-    public ImmutableDictionary<FigurePlayer, string> FiguresAt(SongMap map, int index) =>
-        AppearanceFigures.GetValueOrDefault(index) ?? Figures.GetValueOrDefault(map.Sections[index].SectionId, ImmutableDictionary<FigurePlayer, string>.Empty);
+    /// <summary>The figures a stretch the song plays as a section plays, by its appearance's place: an appearance's own under a solo, its section's as the appearance plays it elsewhere.</summary>
+    public ImmutableDictionary<FigurePlayer, string> FiguresAt(SongDecisions song, int index) =>
+        AppearanceFigures.GetValueOrDefault(index) ?? Figures.GetValueOrDefault(song.VariantAt(index), ImmutableDictionary<FigurePlayer, string>.Empty);
 
     /// <summary>
     ///     Where the song plays in stop time as stop time played it, its phrases and bars of ensemble hits that a part
@@ -278,8 +278,8 @@ internal static class SongStages
         var (form, structure, ids) = (song.Form, song.Structure, song.SectionIds);
         var resolutions = SixFours(song).Select(x => x.Resolution).ToArray();
         // a deceptive cadence's two passes start in the key the pass before plays, whose V the sixth and the home follow
-        bool KeepsKey(double start) => form.Map.Sections.Any(span => song.SectionOf(span.SectionId).Deceptive is { } deceptive
-                                                                     && deceptive.Passes(span).Any(x => Math.Abs(x - start) < 1e-6));
+        bool KeepsKey(double start) => form.Map.Sections.Where((span, i) => song.SectionAt(i).Deceptive is { } deceptive
+                                                                            && deceptive.Passes(span).Any(x => Math.Abs(x - start) < 1e-6)).Any();
         var keyChanges = KeyChange.Generate(
             song.Stream(SongStream.KeyChange),
             (index, pattern) => song.AppearanceStream(SongStream.KeyChange, index, pattern),
@@ -288,12 +288,12 @@ internal static class SongStages
             form.Map,
             [..ids],
             structure.Roles,
-            id => song.SectionOf(id).LinesFrom,
+            id => song.SectionOf(SectionVariant.Of(id)).LinesFrom,
             LastFull(song),
             song.Genre,
             KeepsKey
         );
-        var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), id => song.SectionOf(id).Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
+        var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), id => song.SectionOf(SectionVariant.Of(id)).Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
         StateTrace.RecordSong(TracePoints.SectionTempo, string.Join(", ", sectionTempos.Select(x => $"{x:F2}")), sectionTempos);
         StateTrace.RecordSong(TracePoints.KeyChange, keyChanges.IsEmpty ? "none" : string.Join(", ", keyChanges), keyChanges);
         var homes = draft.Timeline.TrackTimelineMap.First(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).Value.StateTimelineMap;
@@ -340,9 +340,9 @@ internal static class SongStages
     private static IEnumerable<double> Deceptions(SongDecisions song, StateTimelineMap common)
     {
         var changes = common.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
-        foreach (var span in song.Form.Map.Sections)
+        foreach (var (span, index) in song.Form.Map.Sections.Select((x, i) => (x, i)))
         {
-            if (song.SectionOf(span.SectionId).Deceptive is not { } deceptive)
+            if (song.SectionAt(index).Deceptive is not { } deceptive)
                 continue;
             var (sixth, closing) = (deceptive.Passes(span)[0], deceptive.Passes(span)[1]);
             // as the changes have them, so that the plan finds them: the V before each pass, the sixth's chords, a held home's
@@ -366,7 +366,7 @@ internal static class SongStages
     ///     chord: where it starts, where the V it resolves to does and where that ends, every pass's in full.
     /// </summary>
     internal static IEnumerable<(double Start, double Resolution, double End)> SixFours(SongDecisions song) =>
-        song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => song.SectionOf(x.Span.SectionId).SixFour?.In(x.Span) ?? []);
+        song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => song.SectionAt(x.Index).SixFour?.In(x.Span) ?? []);
 
     /// <summary>
     ///     The last section's place, which a key lifts at and a reharmonisation takes: its repeat where it plays twice, before
@@ -382,38 +382,42 @@ internal static class SongStages
     internal static SongDraft Polymeter(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
-        var stopped = song.Form.Map.Sections.Where(s => holds.Meets(Hold.Stopping, s.Start, s.End)).Select(s => s.SectionId).ToHashSet();
+        var stopped = song.Form.Map.Sections.Select((s, i) => (s, i)).Where(x => holds.Meets(Hold.Stopping, x.s.Start, x.s.End)).Select(x => song.VariantAt(x.i)).ToHashSet();
         var drawn = Composition.Polymeter.Generate(
-            id => song.Stream(SongStream.Polymeter, song.KeyOf(id)),
-            id => song.Stream(SongStream.Polymeter, song.KeyOf(id), Composition.Polymeter.ClosingPlace),
-            id => song.SectionOf(id).Facets[Facet.Feel],
+            variant => song.Stream(SongStream.Polymeter, variant),
+            variant => song.Stream(SongStream.Polymeter, variant, Composition.Polymeter.ClosingPlace),
+            variant => song.SectionOf(variant).Facets[Facet.Feel],
             song.SectionMeters,
-            [..song.SectionIds],
+            song.Variants,
             song.Absent,
             song.Genre,
             song.Pinned
         );
-        // a section that loops another's lines runs its source's cycle, or none where its source runs none, its own drawn all
-        // the same
-        var polymeters = song.SectionIds.Distinct().Select(id => (Id: id, Plan: drawn.GetValueOrDefault(song.SectionOf(id).LinesFrom ?? id))).Where(x => x.Plan is not null)
-            .Where(x => !song.SectionOf(x.Id).Breakdown && !stopped.Contains(x.Id)).ToImmutableDictionary(x => x.Id, x => x.Plan!);
+        // a section that loops another's lines runs its source section's cycle, or none where its source runs none, its own
+        // drawn all the same
+        var polymeters = song.Variants
+            .Select(variant => (Variant: variant, Plan: drawn.GetValueOrDefault(song.SectionOf(variant).LinesFrom is { } source ? SectionVariant.Of(source) : variant)))
+            .Where(x => x.Plan is not null)
+            .Where(x => !song.SectionOf(x.Variant).Breakdown && !stopped.Contains(x.Variant)).ToImmutableDictionary(x => x.Variant, x => x.Plan!);
         // but a breakdown, its kick locked to the riff, and a section in stop time or striking ensemble hits as drawn
         // (Hold.Stopping), whose band hits the bar's first beat,
         // drawn all the same
-        StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", polymeters.Select(x => $"{x.Key} {x.Value}")), polymeters);
+        // recorded by the sections themselves, an appearance's own variant not
+        var sections = polymeters.Where(x => x.Key.Own is null).ToImmutableDictionary(x => x.Key.Id, x => x.Value);
+        StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", sections.Select(x => $"{x.Key} {x.Value}")), sections);
         return draft with
         {
             Polymeters = [..polymeters.Keys],
             // held where it plays, an intro's window and a hook intro as their sources
-            Held = [..draft.Held, ..song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).Where(x => polymeters.ContainsKey(x.SectionId)).Select(x => new HeldSpan(Hold.Polymeter, x.Start, x.End, null))],
+            Held = [..draft.Held, ..song.Form.Map.Plays.Where(x => !x.IsEnding && polymeters.ContainsKey(song.VariantAt(x.Index))).Select(x => x.Span).Select(x => new HeldSpan(Hold.Polymeter, x.Start, x.End, null))],
             Timeline = Composition.Polymeter.Apply(
                 draft.Timeline,
                 song.Playing,
                 DrumGroups.Kick.Tracks,
                 DrumGroups.Snare.Tracks,
                 song.Form.Map,
-                polymeters,
-                id => song.SectionOf(id).Bindings,
+                index => polymeters.GetValueOrDefault(song.VariantAt(index)),
+                index => song.SectionAt(index).Bindings,
                 // never into a stop the form makes, a stop ending's silence
                 (track, position) => holds.At(Hold.Cut, position, track)
             )
@@ -424,10 +428,13 @@ internal static class SongStages
     internal static SongDraft Fills(SongDecisions song, SongDraft draft)
     {
         // what each section's fills keep on the kick, from a sequence of its own, by its fills facet and the genre's pool
-        var feet = song.SectionIds.Distinct().ToDictionary(id => id, id => song.Stream(SongStream.FillFeet, song.KeyOf(id))
-            .Pick(ByConvention.Weigh(FillLayers.Feet, song.SectionOf(id).Facets[Facet.Fills], song.Genre.Pool<FillFeet>(GenreChoices.FillFeet))));
+        var feet = song.Variants.ToDictionary(variant => variant, variant => song.Stream(SongStream.FillFeet, variant)
+            .Pick(ByConvention.Weigh(FillLayers.Feet, song.SectionOf(variant).Facets[Facet.Fills], song.Genre.Pool<FillFeet>(GenreChoices.FillFeet))));
+        // a fill's by the section it ends as the appearance before its line plays it, the section itself where none plays it there
+        SectionVariant EndedBy(int id, double line) =>
+            song.Form.Map.PlayingAt(line - 1e-6) is { } play && play.Source.SectionId == id ? song.VariantAt(play.Index) : SectionVariant.Of(id);
         var fills = new FillGenerator(song.Stream(SongStream.Fills), song.Tracks, song.Of(Facet.Fills), song.Meter, track => song.Stream(SongStream.UnheardLandings, track), song.Genre,
-            id => feet[id], (position, seed) => song.TakenAt(seed, SongStream.Fills, position));
+            (id, line) => feet[EndedBy(id, line)], (position, seed) => song.TakenAt(seed, SongStream.Fills, position));
         // a stop-time phrase's end as heavy as a section's, the drums filling the band back in as often
         var stops = song.StopTime;
         var hits = song.EnsembleHits;
@@ -490,7 +497,7 @@ internal static class SongStages
         timeline = Place(timeline, riff, RiffLayers.Line);
         // and the riff turning round into its next cycle now and then, where its section's pattern starts again within it, but
         // in a polymeter, whose cycle is not its bar's; its walk from the last pulse of the bar before, a dotted quarter in 6/8
-        var restarts = map.Plays.Where(x => !x.IsEnding && !draft.Polymeters.Contains(x.Span.SectionId))
+        var restarts = map.Plays.Where(x => !x.IsEnding && !draft.Polymeters.Contains(song.VariantAt(x.Index)))
             .SelectMany(play => play.Span.Patterns.Skip(1).Select(pattern => (pattern.Start, play.Span.Meter)))
             .Select(x => new PlayedRun(x.Start, [x.Start - (x.Meter.BarDuration - x.Meter.Pulses[^1]), x.Start - LineFills.ShortestNote], 0)).ToArray();
         (timeline, _) = LineFills.Apply(timeline, riff.Key, (PitchInstrumentTrack)riff.Value, chords, restarts, line => song.PlaceStream(SongStream.RiffTurnarounds, line), map,
@@ -545,7 +552,7 @@ internal static class SongStages
                 index => song.AppearanceStream(SongStream.BlockHarmony, index),
                 index => song.Sections[index].TwinLead,
                 index => song.Sections[index].Resting.Contains(TrackRole.RiffTwin),
-                (index, role) => draft.FiguresAt(song.Form.Map, index).Keys.Any(x => Figures.RoleOf(x) == role),
+                (index, role) => draft.FiguresAt(song, index).Keys.Any(x => Figures.RoleOf(x) == role),
                 (index, role) => song.Sections[index].Background?.Part == role,
                 song.Genre,
                 song.Tracks.Definitions,
@@ -653,7 +660,7 @@ internal static class SongStages
                 [..song.Sections.Select(x => x.Facets[Facet.Sound])],
                 song.Energies,
                 track => song.Stream(SongStream.PartSound, song.DrawsAs(track)),
-                (section, track) => song.Stream(SongStream.Expression, song.KeyOf(section), song.DrawsAs(track)),
+                (index, track) => song.Stream(SongStream.Expression, song.VariantAt(index), song.DrawsAs(track)),
                 song.Stream(SongStream.Tone),
                 song.Stream(SongStream.Tape),
                 song.Stream(SongStream.Pinch),

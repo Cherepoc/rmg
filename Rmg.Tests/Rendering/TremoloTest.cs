@@ -202,7 +202,7 @@ public sealed class TremoloTest
                 await Assert.That(note.Position).IsGreaterThanOrEqualTo(section.LastBar - (pushes ? Pushes.Early : 0) - 1e-9).Because(because);
                 await Assert.That(play.Index + 1).IsLessThan(song.Map.Sections.Length).Because(because);
                 await Assert.That(decisions.LiftsInto(play.Index)).IsTrue().Because(because);
-                await Assert.That(decisions.SectionOf(section.SectionId).Form.Kind).IsNotEqualTo(SectionFormKind.Calm).Because(because);
+                await Assert.That(decisions.SectionAt(play.Index).Form.Kind).IsNotEqualTo(SectionFormKind.Calm).Because(because);
             }
         }
 

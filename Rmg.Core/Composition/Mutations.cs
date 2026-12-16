@@ -93,29 +93,30 @@ internal static class Mutations
         // whether the song's groove mutates, and each of its sections, every section drawn all the same
         var mutates = song.Stream(SongStream.MutatingSongs)
             .TestProbability(SongChance.At(song.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Mutation, "songs")));
-        var mutating = song.SectionIds.Distinct().ToDictionary(id => id, id =>
+        var mutating = song.Variants.ToDictionary(variant => variant, variant =>
         {
-            var section = song.SectionOf(id);
+            var section = song.SectionOf(variant);
             var chance = section.EnergyTilt.Chance(SectionChance.At(section.Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Mutation, "sections")), EnergyLean);
-            return song.Stream(SongStream.MutatingSections, song.KeyOf(id)).TestProbability(chance) && mutates;
+            return song.Stream(SongStream.MutatingSections, variant).TestProbability(chance) && mutates;
         });
         StateTrace.RecordSong(TracePoints.MutatingSong, $"{mutates}", mutates);
-        foreach (var (id, mutated) in mutating)
-            StateTrace.RecordSection(TracePoints.MutatingSection, FillGenerator.DrumsTrace, id, $"{mutated}", mutated);
+        // recorded by the sections themselves, an appearance's own variant not
+        foreach (var (variant, mutated) in mutating.Where(x => x.Key.Own is null))
+            StateTrace.RecordSection(TracePoints.MutatingSection, FillGenerator.DrumsTrace, variant.Id, $"{mutated}", mutated);
         // every stretch the song plays as a section, an intro's window and a hook intro as their sections, from their sections'
         // sequences, but the ending's final chord
         foreach (var (span, index, isOwn) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index, x.IsOwn)))
         {
-            var section = song.SectionOf(span.SectionId);
+            var section = song.SectionAt(index);
             // the drums playing their own rhythm alone: not a figure's or one a figure follows, a cycle's run across the bar lines, one bound to a lead or a lead
-            var figures = draft.FiguresAt(song.Form.Map, index);
+            var figures = draft.FiguresAt(song, index);
             // a drum a drum player's figure is laid on, or one of a player a figure follows, as a bass with the kick
             int[] own = holds.Meets(Hold.Polymeter, span.Start, span.End) ? [] :
                 [..drums.Where(x => !section.Bindings.ContainsKey(x) && !section.Bindings.ContainsValue(x) && !Figures.PlaysOn(figures, x, section))];
             var groove = section.Facets[Facet.Groove];
             var context = song.AppearanceStream(SongStream.Mutations, index);
             // a section that does not mutate drawing its bars all the same
-            var chance = mutating[span.SectionId] ? BarChance.At(groove, song.Genre.Chance(GenreChoices.Mutation, "bars")) : 0;
+            var chance = mutating[song.VariantAt(index)] ? BarChance.At(groove, song.Genre.Chance(GenreChoices.Mutation, "bars")) : 0;
             var anchored = context.TestProbability(KeepsAnchors.At(groove));
             var edits = new List<Mutation>();
             var made = 0;

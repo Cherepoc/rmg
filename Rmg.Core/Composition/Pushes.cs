@@ -14,10 +14,13 @@ internal static class Pushes
     /// <summary>How early a push plays its change, in beats: an eighth.</summary>
     public const double Early = 0.5;
 
-    /// <summary>Which sections push their changes, each a section's decision from a sequence of its own, by its groove facet, a genre's (<see cref="SongDecisions.Pushing" />).</summary>
-    internal static ImmutableDictionary<int, bool> Pushing(SongDecisions song) =>
-        song.SectionIds.Distinct().ToImmutableDictionary(id => id,
-            id => song.Stream(SongStream.Pushes, song.KeyOf(id)).TestProbability(Chance.At(song.SectionOf(id).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections"))));
+    /// <summary>
+    ///     Which sections push their changes, as their appearances play them (<see cref="SectionVariant" />), each a section's
+    ///     decision from a sequence of its own, by its groove facet, a genre's (<see cref="SongDecisions.Pushing" />).
+    /// </summary>
+    internal static ImmutableDictionary<SectionVariant, bool> Pushing(SongDecisions song) =>
+        song.Variants.ToImmutableDictionary(variant => variant,
+            variant => song.Stream(SongStream.Pushes, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections"))));
 
     /// <summary>What a pushing section's stretch keeps out of: a solo, a polymeter, whose cycle runs across the changes, and the ending's final chord.</summary>
     internal const Hold KeepsOutOf = Hold.Solo | Hold.Polymeter | Hold.Final;
@@ -33,10 +36,10 @@ internal static class Pushes
     /// </summary>
     /// <summary>
     ///     The changes the band pushes: in a pushing section, every chord change on a bar's first beat but the section's
-    ///     first, each with its bar's length, its section and its play; which a walk-up keeps out of, as the bass would walk
+    ///     first, each with its bar's length and its play; which a walk-up keeps out of, as the bass would walk
     ///     on into a beat the band has left (<see cref="SongStages.WalkUps" />).
     /// </summary>
-    internal static (double At, double BarDuration, int SectionId, int Index)[] Changes(SongDecisions song, SongDraft draft)
+    internal static (double At, double BarDuration, int Index)[] Changes(SongDecisions song, SongDraft draft)
     {
         var pushing = song.Pushing;
         // but in a solo, in a polymeter, whose cycle runs across the changes, and in stop time and out of it, whose hits stay
@@ -48,9 +51,9 @@ internal static class Pushes
         // band strikes together where it lands, a cadenza's last chord among it
         return
         [
-            ..song.Form.Map.Plays.Where(x => pushing[x.Span.SectionId] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
+            ..song.Form.Map.Plays.Where(x => pushing[song.VariantAt(x.Index)] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
                 .SelectMany(play => changes.Where(x => play.Span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
-                    .Select(x => (At: x, play.Span.Meter.BarDuration, play.Span.SectionId, play.Index)))
+                    .Select(x => (At: x, play.Span.Meter.BarDuration, play.Index)))
                 .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
         ];
     }
@@ -58,8 +61,9 @@ internal static class Pushes
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var pushing = song.Pushing;
-        foreach (var id in song.SectionIds.Distinct())
-            StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, id, $"{pushing[id]}", pushing[id]);
+        // recorded by the sections themselves, an appearance's own variant not
+        foreach (var variant in song.Variants.Where(x => x.Own is null))
+            StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, variant.Id, $"{pushing[variant]}", pushing[variant]);
         var pushes = Changes(song, draft);
         if (pushes.Length == 0)
             return draft;
@@ -74,17 +78,18 @@ internal static class Pushes
         var crash = DrumGroups.GetTrackNumber(DrumDefinitions.Cymbal);
         // a push's drums: the crash, or the kicks, and the drums its own section binds to them, not another pushing section's,
         // but one a figure of the appearance is laid on, which plays the figure rather than its lead, a timbale's cáscara
-        int[] GroupOf(int sectionId, int index, bool lands)
+        int[] GroupOf(int index, bool lands)
         {
             int[] leads = lands ? [crash] : kicks;
-            return [..leads, ..song.SectionOf(sectionId).Bindings.Where(x => leads.Contains(x.Value)).Select(x => x.Key).Distinct().Except(leads).Where(notes.ContainsKey)
-                .Where(x => !Figures.PlaysOn(draft.FiguresAt(song.Form.Map, index), x, song.SectionOf(sectionId)))];
+            var section = song.SectionAt(index);
+            return [..leads, ..section.Bindings.Where(x => leads.Contains(x.Value)).Select(x => x.Key).Distinct().Except(leads).Where(notes.ContainsKey)
+                .Where(x => !Figures.PlaysOn(draft.FiguresAt(song, index), x, section))];
         }
         foreach (var lands in song.DrumJob == DrumJob.Groove ? notes.ContainsKey(crash) ? new[] { false, true } : [false] : [])
         {
             // the kicks where they played the bar before, the crash wherever it strikes the change, a fill's landing too, so
             // that the landing goes with the band
-            var own = pushes.Select(x => (x.At, Group: GroupOf(x.SectionId, x.Index, lands), x.BarDuration))
+            var own = pushes.Select(x => (x.At, Group: GroupOf(x.Index, lands), x.BarDuration))
                 .Where(x => x.Group.Any(t => lands ? notes[t].Any(n => Math.Abs(n.Position - x.At) < 1e-6) : notes[t].Any(n => n.IsWithin(x.At - x.BarDuration, x.At))))
                 .ToArray();
             (double At, int[] Group, double BarDuration)? On(int track, double position) =>

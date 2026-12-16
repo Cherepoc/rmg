@@ -132,34 +132,35 @@ internal static class Polymeter
         public const int Section = int.MaxValue;
     }
 
-    /// <summary>Every section's polymeter, by its id, each drawing from a sequence of its own; none for one it does not play.</summary>
-    /// <param name="sections">A section's draws, by its id.</param>
-    /// <param name="feel">A section's feel facet, by its id.</param>
-    /// <param name="closings">A section's sequence of whether its cycle closes on the bar, by its id (<see cref="CloseChance" />).</param>
+    /// <summary>Every section's polymeter, as its appearances play it (<see cref="SectionVariant" />), each drawing from a sequence of its own; none for one it does not play.</summary>
+    /// <param name="sections">A section's draws.</param>
+    /// <param name="feel">A section's feel facet.</param>
+    /// <param name="closings">A section's sequence of whether its cycle closes on the bar (<see cref="CloseChance" />).</param>
     /// <param name="meters">A section's meter, by its id, whose bar a drifting cycle's length must not divide and a closing one's fills.</param>
+    /// <param name="variants">The sections as their appearances play them, each decided once.</param>
     /// <param name="absent">The parts the song leaves out.</param>
     /// <param name="genre">The genre whose chance of a polymeter a section draws (<see cref="GenreChoices.Polymeter" />).</param>
     /// <param name="pinned">The parts the song pins to their figures, which play them every bar and join no cycle.</param>
-    public static ImmutableDictionary<int, Plan> Generate(
-        Func<int, IGenerationContext> sections,
-        Func<int, IGenerationContext> closings,
-        Func<int, double> feel,
+    public static ImmutableDictionary<SectionVariant, Plan> Generate(
+        Func<SectionVariant, IGenerationContext> sections,
+        Func<SectionVariant, IGenerationContext> closings,
+        Func<SectionVariant, double> feel,
         IReadOnlyDictionary<int, Meter> meters,
-        IEnumerable<int> sectionIds,
+        IEnumerable<SectionVariant> variants,
         ImmutableHashSet<TrackRole> absent,
         Genre genre,
         ImmutableHashSet<RhythmPart> pinned
     )
     {
-        var plans = ImmutableDictionary.CreateBuilder<int, Plan>();
-        foreach (var id in sectionIds.Distinct())
+        var plans = ImmutableDictionary.CreateBuilder<SectionVariant, Plan>();
+        foreach (var variant in variants)
         {
-            var context = sections(id);
-            var unconventionality = feel(id);
+            var context = sections(variant);
+            var unconventionality = feel(variant);
             if (!context.TestProbability(Chance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "sections"))))
                 continue;
 
-            var bar = meters[id].Groups.Sum();
+            var bar = meters[variant.Id].Groups.Sum();
             // the lengths as the genre weighs them, where it names them
             var pool = genre.Pool<int>(GenreChoices.PolymeterCell, NameOf);
             var weighed = pool is null ? Lengths : [..Lengths.Select(x => (x.Sixteenths, Weight: pool(x.Sixteenths) ?? new ByConvention(0, 0, 0)))];
@@ -183,8 +184,8 @@ internal static class Polymeter
             var tail = closing.Length > 0 ? context.Pick(ByConvention.Weigh(closing, unconventionality)) : 0;
             ImmutableArray<int> cells = tails && tail > 0 ? [..Enumerable.Repeat(length, repeats), tail] : [length];
             // a cycle closing on the bar in place of the one drawn, where its pattern's bars hold it whole, the rest drawn all the same
-            var closed = closings(id).TestProbability(CloseChance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "closes")))
-                ? Closing(length, bar, meters[id].PatternBarCount)
+            var closed = closings(variant).TestProbability(CloseChance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "closes")))
+                ? Closing(length, bar, meters[variant.Id].PatternBarCount)
                 : null;
             if (closed is { } close)
                 cells = close;
@@ -202,7 +203,7 @@ internal static class Polymeter
             if (parts.IsEmpty)
                 continue;
             var cycleKick = kick && !pinned.Contains(RhythmPart.Ground);
-            plans[id] = new Plan(cells, parts, cycleKick, runsOn ? Plan.Section : frame, snare && cycleKick && !pinned.Contains(RhythmPart.Backbeat), grows);
+            plans[variant] = new Plan(cells, parts, cycleKick, runsOn ? Plan.Section : frame, snare && cycleKick && !pinned.Contains(RhythmPart.Backbeat), grows);
         }
 
         return plans.ToImmutable();
@@ -231,7 +232,8 @@ internal static class Polymeter
     ///     cell's played cell by cell from the frame's start to its end, each cut to its cell's length, its own others there
     ///     given up, in the bars it plays; the drums bound to the kick, doubling or accenting it, with it.
     /// </summary>
-    /// <param name="bindings">The drums bound to a lead in a section, by its id: their tracks and their leads'.</param>
+    /// <param name="plans">The polymeter an appearance plays, by its place among the song's sections; none where it plays none.</param>
+    /// <param name="bindings">The drums bound to a lead in an appearance, by its place among the song's sections: their tracks and their leads'.</param>
     /// <param name="stopped">Whether the form stops a track at a position, which no cycle plays into.</param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
@@ -239,7 +241,7 @@ internal static class Polymeter
         IEnumerable<int> kickTracks,
         IEnumerable<int> snareTracks,
         SongMap map,
-        ImmutableDictionary<int, Plan> plans,
+        Func<int, Plan?> plans,
         Func<int, IReadOnlyDictionary<int, int>> bindings,
         Func<int, double, bool> stopped
     )
@@ -268,12 +270,12 @@ internal static class Polymeter
             (ShapeAt(position) is { } shape && !note.GetStateValue(StateKinds.ChordNotePitchOffsets).IsDefaultOrEmpty ? note.OnShapeOf(shape) : note).ToTimelineItem(position);
 
         // the sections as the song plays them, an intro's window and a hook intro as their sources, each cycle from its start
-        foreach (var span in map.Plays.Where(x => !x.IsEnding).Select(x => x.Span))
+        foreach (var (index, span, _, _) in map.Plays.Where(x => !x.IsEnding))
         {
-            if (!plans.TryGetValue(span.SectionId, out var plan))
+            if (plans(index) is not { } plan)
                 continue;
 
-            var bound = bindings(span.SectionId).Where(x => kicks.Contains(x.Value)).Select(x => x.Key).ToHashSet();
+            var bound = bindings(index).Where(x => kicks.Contains(x.Value)).Select(x => x.Key).ToHashSet();
             var tracks = plan.Parts.Where(trackOf.ContainsKey).Select(x => trackOf[x]).Concat(plan.Kick ? kicks.Concat(bound) : []).Distinct().Where(song.TrackTimelineMap.ContainsKey);
             var longest = plan.Longest * Sixteenth;
             var shortest = plan.Cells.Min() * Sixteenth;
@@ -307,7 +309,7 @@ internal static class Polymeter
                     : [..notes.Where(x => x.IsWithin(start, end)).Take(1).Select(x => x.Value.ToTimelineItem(fallback))];
             }
 
-            var leads = bindings(span.SectionId);
+            var leads = bindings(index);
             var unplayed = song;
             song = song.MapTrackEvents(tracks.ToDictionary(x => x, track => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes =>
             {
@@ -336,8 +338,8 @@ internal static class Polymeter
 
             // the snare on every cell's start, as its first note there plays, in the bars it plays, and the drums bound to it
             // with it, but a drum of its group bound to another, a clap doubling the kick, which plays its lead's
-            var onSnare = bindings(span.SectionId).Where(x => snares.Contains(x.Value)).Select(x => x.Key);
-            var elsewhere = bindings(span.SectionId).Where(x => !snares.Contains(x.Value)).Select(x => x.Key).ToHashSet();
+            var onSnare = bindings(index).Where(x => snares.Contains(x.Value)).Select(x => x.Key);
+            var elsewhere = bindings(index).Where(x => !snares.Contains(x.Value)).Select(x => x.Key).ToHashSet();
             if (plan.Snare)
                 song = song.MapTrackEvents(snares.Where(x => !elsewhere.Contains(x)).Concat(onSnare).Distinct().Where(song.TrackTimelineMap.ContainsKey).ToDictionary(x => x, track => (Func<EventTimeline<StateMap>, EventTimeline<StateMap>>)(notes =>
                 {

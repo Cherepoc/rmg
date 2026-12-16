@@ -207,11 +207,12 @@ internal sealed class SongFormGenerator
     /// </summary>
     /// <param name="sectionIds">The sections in the song's order.</param>
     /// <param name="appearances">Each appearance's key, in the song's order, its streams' (<see cref="SongMap.Appearances" />).</param>
+    /// <param name="identities">Each appearance by what it is, in the song's order, as its takes are read (<see cref="SongTakes.At" />).</param>
     /// <param name="sections">Every section in the song's order, as generated.</param>
     /// <param name="shortBars">The sections whose last bar is cut short wherever they play but at the song's end (<see cref="ShortBars" />).</param>
     /// <param name="hook">The chorus a hook intro quotes, by its section's id (<see cref="HookOf" />); none for another intro.</param>
     /// <param name="riffFirst">Whether the intro plays its riff first, as a later section plays its lines (<see cref="SongDecisions" />).</param>
-    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, ImmutableArray<long> appearances, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars, int? hook, bool riffFirst)
+    public SongAssembly Assemble(FormPlan plan, IReadOnlyList<int> sectionIds, ImmutableArray<long> appearances, ImmutableArray<Appearance> identities, IReadOnlyList<GeneratedSection> sections, IReadOnlySet<int> shortBars, int? hook, bool riffFirst)
     {
         // the meter the song starts in, its first section's, which its intro plays in, and the one it ends in
         var meter = sections[0].Meter;
@@ -434,7 +435,7 @@ internal sealed class SongFormGenerator
             var line = lines[i];
             var place = map.PlaceKey(line.Position);
             // as a take of the section the line leads into has them
-            GenerationContext Taken(ulong seed, SongStream stream) => new(_takes.ApplyAt(Seeds.Derive(seed, place), stream, map, _keyOf, line.Position, null));
+            GenerationContext Taken(ulong seed, SongStream stream) => new(_takes.ApplyAt(Seeds.Derive(seed, place), stream, map, _keyOf, identities, line.Position, null));
             var dropping = Taken(dropSeed, SongStream.Drops).TestProbability(drop);
             var kind = Taken(kindSeed, SongStream.DropKind).Pick(kinds);
             var rolls = snare >= 0 && Taken(rollSeed, SongStream.BuildRoll).TestProbability(roll);

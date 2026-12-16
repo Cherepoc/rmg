@@ -72,7 +72,7 @@ internal static class SectionCourses
     internal static SongDraft Turn(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
-        var turned = new List<(double Start, double End, int Step, int Section)>();
+        var turned = new List<(double Start, double End, int Step, int Index)>();
         // each own appearance's step at each bar, by its phrases, a section's first's kept for its intros
         var first = new Dictionary<int, int[]>();
         foreach (var play in song.Form.Map.Plays.Where(x => x is { IsOwn: true, IsEnding: false }))
@@ -82,14 +82,14 @@ internal static class SectionCourses
                 continue;
             int[] bars = [..Enumerable.Range(0, play.Span.BarCount).Select(bar => FeelIn(section.Course, section.TimeFeel, play.Span.PhraseOf(play.Span.Bar(bar).Start), phrases.Length) - section.TimeFeel)];
             first.TryAdd(play.Span.SectionId, bars);
-            Add(play.Span, bars);
+            Add(play.Span, play.Index, bars);
         }
 
         // an intro's window and a hook intro as the section's first appearance, bar for bar
         foreach (var play in song.Form.Map.Plays.Where(x => x is { IsOwn: false, IsEnding: false } && first.ContainsKey(x.Source.SectionId)))
-            Add(play.Span, first[play.Source.SectionId]);
+            Add(play.Span, play.Index, first[play.Source.SectionId]);
 
-        void Add(SectionSpan span, int[] bars)
+        void Add(SectionSpan span, int index, int[] bars)
         {
             for (var bar = 0; bar < Math.Min(span.BarCount, bars.Length); bar++)
             {
@@ -97,7 +97,7 @@ internal static class SectionCourses
                 var half = (end - start) / 2;
                 if (bars[bar] != 0 && span.Meter.Pulses.Any(x => Math.Abs(x - half) < 1e-9) && !holds.Meets(Hold.Build | Hold.Cut | Hold.Polymeter, start, end)
                     && !turned.Any(x => Math.Abs(x.Start - start) < 1e-9))
-                    turned.Add((start, end, bars[bar], span.SectionId));
+                    turned.Add((start, end, bars[bar], index));
             }
         }
 
@@ -114,7 +114,7 @@ internal static class SectionCourses
                 // slower, the bar's first half stretched over it; quicker, the bar pressed into each half, but the drum keeping time
                 return bar.Step > 0
                     ? from < half - 1e-9 ? [note.Value.ToTimelineItem(bar.Start + 2 * from)] : []
-                    : song.SectionOf(bar.Section).DrumRoles.GetValueOrDefault(track) == DrumRole.Time
+                    : song.SectionAt(bar.Index).DrumRoles.GetValueOrDefault(track) == DrumRole.Time
                         ? [note]
                         : (IEnumerable<TimelineItem<StateMap>>)[note.Value.ToTimelineItem(bar.Start + from / 2), note.Value.ToTimelineItem(bar.Start + half + from / 2)];
             }).OrderBy(x => x.Position));

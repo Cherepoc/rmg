@@ -251,7 +251,7 @@ internal static class DrumSolos
                 index => song.AppearanceStream(SongStream.DrumSoloThemes, index),
                 index => song.AppearanceStream(SongStream.DrumSoloSounds, index),
                 index => song.AppearanceStream(SongStream.DrumSoloPickups, index),
-                index => song.SectionOf(song.Played[index]).Facets[Facet.Groove],
+                index => song.SectionAt(index).Facets[Facet.Groove],
                 // where the form next holds the drums, which a drum solo keeps out of as every drum stage does
                 position => song.Tracks.Definitions.Where(x => x.Value is PercussionInstrumentTrack).Select(x => holds.NextAfter(Hold.Build | Hold.Cut, position, x.Key)).DefaultIfEmpty(double.PositiveInfinity).Min(),
                 song.Genre,

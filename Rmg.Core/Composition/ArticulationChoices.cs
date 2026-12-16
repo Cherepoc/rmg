@@ -63,9 +63,9 @@ internal static partial class Articulations
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         var stroke = StrokeFrom + (StrokeTo - StrokeFrom) * song.Stream(SongStream.Strum).GenerateDouble();
         Play[] plays = [..song.Form.Map.Plays];
-        bool Calm(SectionSpan span) => song.SectionOf(span.SectionId).Form.Kind == SectionFormKind.Calm;
+        bool Calm(int index) => song.SectionAt(index).Form.Kind == SectionFormKind.Calm;
         // a section whose form breaks its chords slowly, a calm one's guitar or a plucked one's strings, which ring
-        bool Breaks(SectionSpan span) => song.SectionOf(span.SectionId).Form.Breaker is not null;
+        bool Breaks(int index) => song.SectionAt(index).Form.Breaker is not null;
         bool Draws(SongStream stream, long key, ByConvention chance, string option) =>
             song.Stream(stream, key).TestProbability(chance.At(song.Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, option)));
         // the steps the song's tremolo picks at, a measured picker's 8th and 16th or a fast one's 16th, sextuplet and 32nd
@@ -102,17 +102,16 @@ internal static partial class Articulations
         // never out of a calm section or into the ending
         bool Builds(int index, int track)
         {
-            var span = song.Form.Map.Sections[index];
             var builds = song.AppearanceStream(SongStream.TremoloBuild, index, track)
-                .TestProbability(TremoloBuildChance.At(song.SectionOf(span.SectionId).Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, "tremoloBuild")));
-            return builds && index + 1 < song.Form.Map.Sections.Length && song.LiftsInto(index) && !Calm(span);
+                .TestProbability(TremoloBuildChance.At(song.SectionAt(index).Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, "tremoloBuild")));
+            return builds && index + 1 < song.Form.Map.Sections.Length && song.LiftsInto(index) && !Calm(index);
         }
         // an appearance's step, none where it picks none: the likelier and the finer the more energy it has, as far as its
         // section's rhythm follows it, from a sequence of its own and the part's, never in a calm section, whose guitars ring
         // their broken chords
         double Step(int index, int track)
         {
-            var section = song.SectionOf(song.Form.Map.Sections[index].SectionId);
+            var section = song.SectionAt(index);
             var context = song.AppearanceStream(SongStream.Tremolo, index, track);
             var tilt = SectionEnergy.Tilt(song.Energies[index], section.Rhythm.Coupling);
             var picks = context.TestProbability(tilt.Chance(TremoloChance.At(section.Facets[Facet.Sound], song.Genre.Chance(GenreChoices.Articulation, "tremolo")), TremoloLean));
@@ -161,7 +160,7 @@ internal static partial class Articulations
             ArticulationChoice In(Play? play)
             {
                 var step = play is { Index: var index, IsEnding: var ending } && !(ending && FormLayers.HasFinalChord(song.Form.Map.Ending.Kind)) ? picking.GetValueOrDefault(index) : 0;
-                var own = rings || play is { Span: var played } && role.PlaysChords() && Breaks(played) ? ringing : articulates;
+                var own = rings || play is { Index: var played } && role.PlaysChords() && Breaks(played) ? ringing : articulates;
                 return new ArticulationChoice(through && step > 0 ? own | PartArticulation.Holds : own, step, 0, 0);
             }
             // a section's own stretch's last bar where the part builds out of it, held through and picked from the step it

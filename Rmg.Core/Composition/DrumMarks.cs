@@ -113,7 +113,7 @@ internal static class DrumMarks
         foreach (var play in map.Plays)
         {
             var (index, span) = (play.Index, play.Span);
-            var section = song.SectionOf(span.SectionId);
+            var section = song.SectionAt(index);
             var energy = section.EnergyTilt;
             var plays = Plays(span);
             var from = play.IsEnding && map.Ending.Kind == EndingKind.Cadenza ? map.Ending.Start + map.Ending.Held : span.Start;

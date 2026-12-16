@@ -40,6 +40,18 @@ public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int?
 public readonly record struct Appearance(int Ordinal, int Copy);
 
 /// <summary>
+///     A section as an appearance plays it, which a stage decides once for: the section itself, as every appearance without
+///     edits of its own plays it, or one appearance's own variant of it (<see cref="SectionGenerator.For" />).
+/// </summary>
+/// <param name="Id">The section's id.</param>
+/// <param name="Own">The appearance whose own edits the variant plays; none for the section itself.</param>
+internal readonly record struct SectionVariant(int Id, Appearance? Own)
+{
+    /// <summary>The section itself.</summary>
+    public static SectionVariant Of(int id) => new(id, null);
+}
+
+/// <summary>
 ///     The takes a song is given, applied where a section's streams are made (<see cref="SectionGenerator" />): a stream of a
 ///     part's own drawn from the part's take where it has one, else from its section's, and a stream the section's parts
 ///     share from the section's alone, a part's take leaving its chords, who plays and its feel as they were.
@@ -164,10 +176,14 @@ public sealed class SongTakes
 
     /// <summary>
     ///     A song's stream's seed for a position in the song as the takes have it (<see cref="Apply(ulong, SongStream, StreamPlace, SectionKey?, long?)" />),
-    ///     the section it is taken in looked up on the song's map (<see cref="SongMap.TakenIn" />).
+    ///     the section it is taken in looked up on the song's map (<see cref="SongMap.TakenIn" />), as the appearance there plays
+    ///     the takes, its own winning (<see cref="At" />).
     /// </summary>
-    internal ulong ApplyAt(ulong seed, SongStream stream, SongMap map, Func<int, SectionKey> keyOf, double position, long? other) =>
-        Apply(seed, stream, StreamPlace.At(position), map.TakenIn(position) is { } span ? keyOf(span.SectionId) : null, other);
+    /// <param name="appearances">Each appearance by what it is, by its place among the song's sections.</param>
+    internal ulong ApplyAt(ulong seed, SongStream stream, SongMap map, Func<int, SectionKey> keyOf, IReadOnlyList<Appearance> appearances, double position, long? other) =>
+        map.TakenIn(position) is { } span && map.Sections.IndexOf(span) is >= 0 and var index
+            ? At(appearances[index]).Apply(seed, stream, StreamPlace.At(position), keyOf(span.SectionId), other)
+            : Apply(seed, stream, StreamPlace.At(position), null, other);
 
     /// <summary>
     ///     Where a song's stream is placed, which a take of a section or a part reaches: every stream's, none by default, so
