@@ -128,6 +128,8 @@ const map = createMap({
     getTakes: () => pageTakes,
     getSets: () => pageSets,
     getValues: () => pageValues,
+    getEvery: () => everySongSettings(),
+    letChoose: (key) => letSongChoose(key),
     getChoices: () => genreChoices,
     getHeard: () => [pageTakes, songTakes, ...editHistory.undo.map((x) => x.state.takes), ...editHistory.redo.map((x) => x.state.takes)],
     getUnused: () => songUnused,
@@ -3589,20 +3591,54 @@ async function askForView() {
 /** The names the map's corner gives the song's values where the panels' are longer. */
 const VALUE_NAMES = { genre: "Genre", unconventionality: "Experimental" };
 
+/** A value's name as the map says it: the genre, Experimental, or the panel's. */
+const valueName = (key) => VALUE_NAMES[key] ?? SETTING_NAMES[key][0];
+
+/** A list's options by their places: the twelve keys, or the server's modes or meters as the panel lists them. */
+const listed = (key) => (key === "key" ? KEY_NAMES : [...(choiceRows.get(key)?.select.options ?? [])].map((x) => x.textContent));
+
+/** A value in words, as the map says it: a genre (song-values.js) by its name, an option by its label, a step as the panel shows it. */
+function valueText(key, value) {
+    const percent = (step) => formatPercent(fromStep(step));
+    return key === "genre" ? genreOfValue(value).name || "None"
+        : CHOICES.includes(key) ? listed(key)[value] ?? ""
+        : key === "tempo" || key === "length" ? settingText(key, value)
+        : key === "darkness" ? `${percent(value)} dark`
+        : key === "intensity" ? `${percent(value)} fierce`
+        : percent(value);
+}
+
+/**
+ *     Your settings for every song (interaction §4, Changes' folded group): each value the Composition panel gives, the
+ *     genre where one is chosen, as { key, text }, in the panel's order.
+ */
+function everySongSettings() {
+    const genre = hasAGenre(settings.genre) && !isAnyGenre ? [{ key: "genre", text: `Genre: ${settings.genre.name || "Unnamed"}` }] : [];
+    return [
+        ...genre,
+        ...Object.keys(SETTING_NAMES).filter((key) => settingOf(key).isGiven).map((key) => ({ key, text: `${valueName(key)}: ${valueText(key, settingOf(key).value)}` })),
+    ];
+}
+
+/** Let the song choose (interaction §2): a setting for every song cleared, the genre none, the song made again as by the panel. */
+function letSongChoose(key) {
+    if (key === "genre") {
+        isAnyGenre = false;
+        keepAnyGenre(false);
+        settings.genre = noGenre();
+        showGenre();
+    } else setSetting(key, { isGiven: false, value: settingOf(key).value });
+    showSettings();
+    settingsChanged(true);
+}
+
 /**
  *     The song's values as the map shows them (interaction §1, §4): the song bar's chips, each with the values it reads
  *     out, and the corner's rows, each with what the song plays, what it chose where its own value was given in place of
  *     the draw, whether the setting for every song gave it, its words and its control, a list or a slider of its steps.
  */
 function songValuesOf(report) {
-    const listed = (key) => (key === "key" ? KEY_NAMES : [...(choiceRows.get(key)?.select.options ?? [])].map((x) => x.textContent));
-    const percent = (step) => formatPercent(fromStep(step));
-    const textOf = (key) => (key === "genre" ? (value) => genreOfValue(value).name || "None"
-        : CHOICES.includes(key) ? (value) => listed(key)[value] ?? ""
-        : key === "tempo" || key === "length" ? (value) => settingText(key, value)
-        : key === "darkness" ? (value) => `${percent(value)} dark`
-        : key === "intensity" ? (value) => `${percent(value)} fierce`
-        : percent);
+    const textOf = (key) => (value) => valueText(key, value);
     const madeWith = (key) => (FACETS.includes(key) ? songSettings.facets[key] : songSettings[key]);
     const reportOf = (key) => (FACETS.includes(key) ? report.facets[key] : report[key]);
     // the song's genre, a preset by its id, as the page's list offers them, with None, and the genre editor for every song
@@ -3612,7 +3648,7 @@ function songValuesOf(report) {
     ];
     const heard = heardEdits().values;
     const rows = SONG_VALUES.map((key) => {
-        const name = VALUE_NAMES[key] ?? SETTING_NAMES[key][0];
+        const name = valueName(key);
         const help = [firstSentence(key === "genre" ? GENRE_DESCRIPTION : SETTING_NAMES[key][1])];
         if (key === "tempo") help.push("With a length set, a tempo change may re-lay the sections.");
         const isFacet = FACETS.includes(key);
@@ -3676,10 +3712,22 @@ const editState = () => ({
  *     A change of the song made in the map, its order or its takes: the state before it kept to undo it, your order and your
  *     takes the page's, and the song made again by them, the message saying what it did once it comes.
  */
-function changeEdits({ form, takes, sets, values }, edit) {
+function changeEdits({ form, takes, sets, values, every }, edit) {
     returnToEdited();
     editHistory.undo.push({ state: editState(), label: edit.message.replace(/\.$/, "") });
     editHistory.redo = [];
+    // Use for new songs too: a value of the song's own given for every song, in the panel and kept for the next visit
+    if (every !== null) {
+        if (every.key === "genre") {
+            isAnyGenre = false;
+            keepAnyGenre(false);
+            settings.genre = genreOfValue(every.value);
+            showGenre();
+        } else setSetting(every.key, { isGiven: true, value: every.value });
+        keepCurrentSettings();
+        showSettings();
+        showGiven();
+    }
     pageForm = form;
     pageTakes = takes;
     pageSets = sets;

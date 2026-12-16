@@ -134,13 +134,14 @@ const HOW_PHASE = "2e";
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
  *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
  *     <paramref name="getValues" /> this song's own values (song-values.js), <paramref name="getUnusedValues" /> those a link held that this
- *     version cannot use,
+ *     version cannot use, <paramref name="getEvery" /> your settings for every song, each { key, text }, and
+ *     <paramref name="letChoose" /> clears one of them, the song choosing it,
  *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getHeard" /> the takes of every
  *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getChoices, getHeard, getUnused, getUnusedValues, change, removeUnused, saveCopy, undo, redo, toggleUnedited, tell }) {
+export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, change, removeUnused, saveCopy, undo, redo, toggleUnedited, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -640,7 +641,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     its message, before sections kept's; a take's or a set's section, part and appearance, none for every one, which
      *     its targets are by.
      */
-    function commit({ form, takes, sets = getSets(), values = getValues() }, { message, target = null, join = null, select: next = null, section, part, at = null, fill = false, again, offer: offered = null, noteActions = [], isExact = false, note: own }) {
+    function commit({ form, takes, sets = getSets(), values = getValues(), every = null }, { message, target = null, join = null, select: next = null, section, part, at = null, fill = false, again, offer: offered = null, noteActions = [], isExact = false, note: own }) {
         const settled = isExact ? { form, note: null } : settle(form, takes.length + sets.length);
         const notes = [
             own,
@@ -652,7 +653,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         offer = offered;
         if (section === undefined) sectionLane.classList.add("is-remaking");
         else markRemaking(section, part, at, fill);
-        change({ form: settled.form, takes, sets, values }, { message, target, join, section, part, at, fill, again, note, noteActions: actions });
+        change({ form: settled.form, takes, sets, values, every }, { message, target, join, section, part, at, fill, again, note, noteActions: actions });
         showChanges();
         showSelected();
         showBadges();
@@ -1296,8 +1297,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
 
     // --- this song's own values ------------------------------------------------------------------------------------------
 
-    // whether the corner's facets are unfolded, kept across selections
+    // whether the corner's facets are unfolded, kept across selections, and Changes' settings for every song
     let isFacetsOpen = false;
+    let isEveryOpen = false;
 
     /** The corner's row of a value, as the page gives it (song.values.rows). */
     const valueRowOf = (key) => song.values.rows.find((x) => x.key === key);
@@ -1334,6 +1336,51 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const text = row.text(values[row.key]);
         delete values[row.key];
         commit({ form: getForm(), takes: getTakes(), values }, { message: `Removed your ${lowered(row.name)}, ${text}.` });
+    }
+
+    /**
+     *     Use for new songs too (interaction §2): a value of the song's own given for every song in its place, the song's own
+     *     taken out, as one change, which Undo takes back whole.
+     */
+    function useForNewSongs(row) {
+        const values = { ...getValues() };
+        const value = values[row.key];
+        delete values[row.key];
+        commit({ form: getForm(), takes: getTakes(), values, every: { key: row.key, value } }, { message: `${row.name}: ${row.text(value)}, for new songs too.` });
+    }
+
+    /** A value's Use for new songs too, on its row and its line in Changes. */
+    function useForNewButton(row) {
+        const button = html("button", "map-use-new", "Use for new songs too");
+        button.type = "button";
+        button.title = `Give every new song this ${lowered(row.name)}, in Composition`;
+        button.addEventListener("click", () => useForNewSongs(row));
+        return button;
+    }
+
+    /**
+     *     Changes' folded group of your settings for every song (interaction §4): each with Let the song choose, which
+     *     clears it in the panel; none where the panels give none.
+     */
+    function everyGroup() {
+        const every = getEvery();
+        if (every.length === 0) return null;
+        const group = html("details", "map-every");
+        group.open = isEveryOpen;
+        group.addEventListener("toggle", () => (isEveryOpen = group.open));
+        group.append(html("summary", null, `Your settings for every song (${every.length})`));
+        const list = html("ul", "map-lines");
+        for (const { key, text } of every) {
+            const item = html("li", "map-line map-every-row");
+            const button = html("button", "map-let-choose", "Let the song choose");
+            button.type = "button";
+            button.title = `Clear ${lowered(text.slice(0, text.indexOf(":")))} for every song, the songs choosing it`;
+            button.addEventListener("click", () => letChoose(key));
+            item.append(html("span", null, text), button);
+            list.append(item);
+        }
+        group.append(list, html("p", "map-note", "Change them in Composition below."));
+        return group;
     }
 
     /** A value's control, a list or a slider of its steps, showing the value, which a change sets. */
@@ -1400,6 +1447,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const help = html("div", "map-set-help");
         for (const line of row.help) help.append(html("p", null, line));
         const element = setRow({ label: row.name, control, shown: head, state, help, remove: isOwn ? () => removeValue(row) : null, focusKey: `value:${row.key}` });
+        if (isOwn) element.querySelector(".map-set-remove").after(useForNewButton(row));
         element.classList.add("map-value");
         element.dataset.value = row.key;
         return element;
@@ -3337,7 +3385,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const coarse = window.matchMedia("(pointer: coarse)").matches;
         box.append(
             html("h4", null, "How this works"),
-            html("p", null, `${coarse ? "Use a section's ⋯ to move it" : "Drag a section to move it, or use its ⋯"}. On the lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs, except Edit genres.`),
+            html("p", null, `${coarse ? "Use a section's ⋯ to move it" : "Drag a section to move it, or use its ⋯"}. On the lane, Delete drops it. Every change is listed in Changes and can be undone. Nothing here changes other songs, except Use for new songs too and Edit genres.`),
             html("p", null, "⚄ plays another take of what you select."),
             html("p", null, "How it plays sets a part's rhythm and feel in a section."),
         );
@@ -3471,8 +3519,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             pinned.append(html("p", null, "The sections may change now."), keep);
             parts.push(pinned);
         }
+        const every = everyGroup();
         if (!isEdited && unused.length === 0) {
             parts.push(html("p", "map-no-changes", "No changes: this is the song as RMG made it"));
+            if (every !== null) parts.push(every);
         } else {
             const letThem = (text) => {
                 const button = html("button", "map-let-sections", text);
@@ -3515,7 +3565,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                     target.type = "button";
                     target.title = `Select the song's ${lowered(row.name)}`;
                     target.addEventListener("click", () => selectValue(row.key));
-                    item.append(target, remove(text, () => removeValue(row)));
+                    item.append(target, remove(text, () => removeValue(row)), useForNewButton(row));
                     valueList.append(item);
                 }
                 if (valuesSet.length > 0) inSong.append(valueList);
@@ -3596,6 +3646,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 }
                 parts.push(skipped);
             }
+            if (every !== null) parts.push(every);
             // the song as it is now kept in So far beside the one changes go on in
             const copy = html("button", "map-save-copy", "Save a copy in So far");
             copy.type = "button";
