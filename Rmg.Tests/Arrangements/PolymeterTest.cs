@@ -118,10 +118,11 @@ public sealed class PolymeterTest
             var cells = new List<(double At, double Length)>();
             for (var (cell, at) = (0, 0.0); at < length - 1e-9; at += cells[^1].Length)
                 cells.Add((at, plan.CellAt(cell++) * 0.25));
-            // the first that plays, as a part resting through the frame's start, a texture's, comes in on a later cell
-            bool Sounds((double At, double Length) cell) => onsets.Any(x => x >= cell.At - 1e-6 && x < cell.At + cell.Length - 1e-6);
+            // the fullest that plays, the first of those, as a part resting through the frame's start, a texture's, comes in on a
+            // later cell, and one cut within a cell, a response in the gaps of a call, plays only part of it there
+            int Sounding((double At, double Length) cell) => onsets.Count(x => x >= cell.At - 1e-6 && x < cell.At + cell.Length - 1e-6);
             var whole = cells.Where(x => x.Length.Equals(plan.Longest * 0.25) && x.At + x.Length <= length + 1e-9).ToArray();
-            var longest = whole.FirstOrDefault(Sounds, whole.FirstOrDefault());
+            var longest = whole.Length > 0 && whole.Max(Sounding) > 0 ? whole.First(x => Sounding(x) == whole.Max(Sounding)) : whole.FirstOrDefault();
             // where the longest fits in no whole cell, the first's motif cut to the frame, as the generator takes it,
             // where the first is the longest; no motif to check otherwise
             if (longest == default)
