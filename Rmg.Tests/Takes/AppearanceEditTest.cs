@@ -226,7 +226,7 @@ public sealed class AppearanceEditTest
     [Test]
     public async Task AnEditOfAnAppearanceNotPlayed_IsNotApplied()
     {
-        var song = TestCorpus.Get(0);
+        var song = TestCorpus.Untaken(TestCorpus.Get(0));
         var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
         var key = form.KeyOf(form.SectionIds[0]);
         var missing = new Appearance(99, 0);

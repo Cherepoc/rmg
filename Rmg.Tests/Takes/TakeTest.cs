@@ -23,7 +23,8 @@ public sealed class TakeTest
     public async Task ASectionsTake_DrawsItAgain_EveryOtherSectionAsItWas_AndItsPlays()
     {
         var (changed, songs) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken))
         {
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
@@ -47,7 +48,7 @@ public sealed class TakeTest
     public async Task APartsTake_DrawsItsPartAgain_TheChordsAndTheOtherPartsAsTheyWere()
     {
         var (changed, songs, outside, pitched) = (0, 0, 0, 0);
-        foreach (var song in TestCorpus.Stream(64).Where(x => x.PlaysDrums))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
         {
             var form = FormOf(song);
             var id = form.SectionIds[0];
@@ -317,7 +318,7 @@ public sealed class TakeTest
     [Test]
     public async Task ATakeOfASectionNotPlayed_IsNotApplied()
     {
-        var song = TestCorpus.Get(0);
+        var song = TestCorpus.Untaken(TestCorpus.Get(0));
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
         var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1, null)] });
         await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (int?)null)]);
@@ -523,14 +524,15 @@ public sealed class TakeTest
             await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
         }
 
-        var first = TestCorpus.Get(0);
+        // each song as no take has it, an edited corpus's own left out
+        var first = TestCorpus.Untaken(TestCorpus.Get(0));
         var form = FormOf(first);
         var playing = SongViews.Make(first.Song, first.Rendered, first.Trace, first.VariantTrace).Appearances.First(x => x.Letters.ContainsKey(TrackRole.Drum));
         await NotApplied(first, new Take(form.KeyOf(playing.Id), TrackRole.Drum, 1, LettersOf(first)[(playing.Id, TrackRole.Drum)].Max() + 1), "no bar pattern");
 
         // a part with patterns drawn in a section none of whose appearances it plays in
         var resting = false;
-        foreach (var song in TestCorpus.Stream(256))
+        foreach (var song in TestCorpus.Stream(256).Select(TestCorpus.Untaken))
             if (LettersOf(song).Keys.Select(x => ((int Section, TrackRole Part)?)x).FirstOrDefault(x => x!.Value.Part is not TrackRole.Bass and not TrackRole.Riff
                     && song.Map.Sections.Where(span => span.SectionId == x.Value.Section).ToArray() is { Length: > 0 } spans && spans.All(span => song.Resting(span).Contains(x.Value.Part))) is var (section, part))
             {
@@ -545,7 +547,7 @@ public sealed class TakeTest
         var loops = new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Loop, "sections"));
         for (var seed = 0; seed < 64 && !looping; seed++)
         {
-            var song = TestCorpus.Get(seed, loops);
+            var song = TestCorpus.Untaken(TestCorpus.Get(seed, loops));
             if (song.Trace.FirstOrDefault(x => x.Point == TracePoints.LinesFrom) is { } loop && !song.Absent.Contains(TrackRole.Bass))
             {
                 await NotApplied(song, new Take(FormOf(song).KeyOf(loop.Section), TrackRole.Bass, 1, 0), "lines there");
@@ -847,7 +849,9 @@ public sealed class TakeTest
         {
             var form = FormOf(song);
             var key = form.KeyOf(song.Map.Sections[0].SectionId);
-            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(0, 0) }] });
+            // the appearance the song plays first, by what it is, which an edited order may have played later in the base
+            var (ordinal, copy) = ((ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!)[0];
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(ordinal, copy) }] });
             var told = taken.Song.Edits!.NotApplied;
             if (song.Map.Intro.Kind is IntroKind.Cold or IntroKind.CountIn)
                 await Assert.That(told).IsNotEmpty().Because($"seed {song.Seed}, {song.Map.Intro.Kind}");
@@ -873,7 +877,7 @@ public sealed class TakeTest
     {
         var marking = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
             .Add(GenreChoices.DrumJob.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("marks", new(1, 1, 1))));
-        var song = TestCorpus.Stream(16).Select(x => TestCorpus.Get(x.Seed, new SongOverrides(Genre: marking))).First(x => x.PlaysDrums);
+        var song = TestCorpus.Stream(16).Select(x => TestCorpus.Untaken(TestCorpus.Get(x.Seed, new SongOverrides(Genre: marking)))).First(x => x.PlaysDrums);
         await Assert.That((DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value!).IsEqualTo(DrumJob.Marks);
         await Assert.That(SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Appearances.All(x => x.Fill is null)).IsTrue();
         var key = FormOf(song).KeyOf(song.Map.Sections[^1].SectionId);
@@ -886,7 +890,7 @@ public sealed class TakeTest
     [Test]
     public async Task AFillsTakeInASongWithoutDrums_IsNotApplied()
     {
-        var song = TestCorpus.Get(0, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Drum, false)));
+        var song = TestCorpus.Untaken(TestCorpus.Get(0, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Drum, false))));
         var key = FormOf(song).KeyOf(FormOf(song).SectionIds[0]);
         var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true }] });
         await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Fill))).IsEquivalentTo([("take", (long?)key.Value, (string?)"drum", (bool?)true)]);
@@ -972,7 +976,7 @@ public sealed class TakeTest
     [Test]
     public async Task APartsTakeAcrossTheSongWhereItPlaysNowhere_IsNotApplied()
     {
-        var song = TestCorpus.Stream(64).First(x => x.Absent.Contains(TrackRole.CounterMelody));
+        var song = TestCorpus.Untaken(TestCorpus.Stream(64).First(x => x.Absent.Contains(TrackRole.CounterMelody)));
         var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.CounterMelody, 1, null)] });
         await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part))).IsEquivalentTo([("take", (long?)null, (string?)"counterMelody")]);
         await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains("nothing of the");
