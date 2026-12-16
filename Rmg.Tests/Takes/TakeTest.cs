@@ -573,6 +573,8 @@ public sealed class TakeTest
         await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Riff, 1, 0), new Take(key, TrackRole.RiffTwin, 2, 0)]).Check()).Throws<ArgumentException>();
         await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, 1), new Take(key, TrackRole.Bass, 2, 1)]).Check()).Throws<ArgumentException>();
         new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, null), new Take(key, TrackRole.Bass, 2, 0), new Take(key, TrackRole.Bass, 1, 1)]).Check();
+        // a section's take of a riff's twin its riff's, so that two at one address are refused
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Riff, 1, null), new Take(key, TrackRole.RiffTwin, 2, null)]).Check()).Throws<ArgumentException>();
         // a concern's of a part or a letter, of no concern, numbered below 0, or two at one address, its appearance's apart
         await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, null) { Concern = TakeConcern.Chords }]).Check()).Throws<ArgumentException>();
         await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, 0) { Concern = TakeConcern.Plays }]).Check()).Throws<ArgumentException>();
@@ -704,6 +706,8 @@ public sealed class TakeTest
         // a riff's twin's its riff's
         await Assert.That(Of(new Take(null, TrackRole.RiffTwin, 1, null)).Apply(seed, chorus, TrackRole.Riff, null))
             .IsEqualTo(Of(new Take(null, TrackRole.Riff, 1, null)).Apply(seed, chorus, TrackRole.Riff, null));
+        await Assert.That(Of(new Take(chorus, TrackRole.RiffTwin, 1, null)).Apply(seed, chorus, TrackRole.Riff, null))
+            .IsEqualTo(Of(new Take(chorus, TrackRole.Riff, 1, null)).Apply(seed, chorus, TrackRole.Riff, null)).And.IsNotEqualTo(seed);
         // and none of no part, of a letter, a concern or an appearance
         await Assert.That(() => Of(new Take(null, null, 1, null))).Throws<ArgumentException>();
         await Assert.That(() => Of(new Take(null, TrackRole.Bass, 1, 0))).Throws<ArgumentException>();

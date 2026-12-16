@@ -148,7 +148,7 @@ public sealed class SongTakes
             throw new ArgumentException("A fill's take is of the drums' in a section, of no letter nor concern.", nameof(takes));
         _fills = given.Where(x => x.Fill).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Appearance), x => x.Number);
         var sectioned = given.Where(x => x.Section is not null && !x.Fill).ToArray();
-        _numbers = sectioned.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Part, x.Concern, x.Appearance), x => x.Number);
+        _numbers = sectioned.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Part?.Source(), x.Concern, x.Appearance), x => x.Number);
         _letters = sectioned.Where(x => x.Letter is not null).ToImmutableDictionary(
             x => (x.Section!.Value.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
         _across = given.Where(x => x.Section is null).ToImmutableDictionary(x => x.Part!.Value.Source(), x => x.Number);
