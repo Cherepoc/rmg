@@ -224,7 +224,8 @@ public sealed class DetailTest(Site site)
         var role = appearance.GetProperty("role").GetString()!;
         var word = roles.GetValueOrDefault(role, role);
         var count = times[appearance.GetProperty("id").GetInt32()];
-        var nth = appearance.GetProperty("ordinal").GetInt32() + 1;
+        // its place among its section's appearances as they play, which the switch names it by
+        var nth = appearances.Take(column + 1).Count(x => x.GetProperty("id").GetInt32() == appearance.GetProperty("id").GetInt32());
         var ordinal = $"{nth}{(nth % 100 is >= 11 and <= 13 ? "th" : (nth % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" })}";
 
         await Cell(page, part, column).ClickAsync();
@@ -232,7 +233,9 @@ public sealed class DetailTest(Site site)
         await Assert.That(await selected.Locator("[role=tab]").First.TextContentAsync()).IsEqualTo("Selected");
         await Assert.That(await selected.Locator(".map-crumbs").TextContentAsync()).IsEqualTo($"Song › {char.ToUpper(word[0])}{word[1..]} › {name}");
         await Assert.That(await selected.Locator(".map-selected-name").TextContentAsync())
-            .IsEqualTo(count > 1 ? $"{name} in every {word} ({count} times; from the {ordinal})" : $"{name} in the {word}");
+            .IsEqualTo(count > 1 ? $"{name} in every {word} ({count} times)" : $"{name} in the {word}");
+        await Assert.That(await selected.Locator(".map-reach-option[data-reach=this]").AllTextContentsAsync())
+            .IsEquivalentTo(count > 1 ? [$"This {word} ({ordinal} of {count})"] : Array.Empty<string>());
         var letters = string.Join(" ", appearance.GetProperty("letters").GetProperty(part).EnumerateArray().Select(x => (char)('A' + x.GetInt32())));
         await Assert.That(await selected.Locator(".map-letters").TextContentAsync()).IsEqualTo(letters);
         await Assert.That(await selected.Locator(".map-from-here").CountAsync()).IsEqualTo(1);

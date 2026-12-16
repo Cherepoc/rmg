@@ -2939,6 +2939,13 @@ canvas.pulse {
     background: color-mix(in srgb, var(--accent) 20%, var(--panel));
 }
 
+/* the reach, what the next edit reaches: every appearance of the section selected, or the one the switch says alone */
+.map-cell.is-reached,
+.map-head.is-reached {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
 /* keyboard focus, on one block or one place of the grid, as offset dashes; none from a click */
 .map-block:focus-visible,
 .map-corner:focus-visible,
@@ -3096,6 +3103,31 @@ canvas.pulse {
 .map-crumbs {
     color: var(--muted);
     font-size: 12px;
+}
+
+/* the switch under the breadcrumbs: an edit for every appearance of the section, or for the one selected alone */
+.map-reach {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+}
+
+.map-reach-option {
+    font-size: 12px;
+    border-radius: 0;
+}
+
+.map-reach-option:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.map-reach-option:last-child {
+    border-radius: 0 4px 4px 0;
+    margin-left: -1px;
+}
+
+.map-reach-option[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 25%, var(--panel));
 }
 
 .map-selected-title {
@@ -3375,6 +3407,19 @@ canvas.pulse {
 .map-badge.kept {
     border-color: var(--muted);
     color: var(--text);
+}
+
+/* one appearance's own edit, boxed: square, and ringed a second time, a shape and not a colour */
+.map-badge.is-boxed,
+.map-set-badge.is-boxed {
+    border-radius: 0;
+    outline: 1px solid var(--text);
+    outline-offset: 1px;
+}
+
+.map-set-badge.is-boxed {
+    padding: 0 1px;
+    line-height: 11px;
 }
 
 /* a bar pattern's take: in its cell at the first bar of its letter, at the cell's foot; on the detail's bars of its letter */

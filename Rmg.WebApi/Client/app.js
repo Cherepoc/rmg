@@ -3561,7 +3561,7 @@ function showMap({ song, report, view }, edit = null) {
     // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
     const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
     shownView = view;
-    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), form: heardEdits().form, edit });
+    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), seed: songSeed, form: heardEdits().form, edit });
     showMapButton();
     return shown;
 }

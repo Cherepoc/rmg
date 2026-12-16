@@ -11,8 +11,12 @@ namespace Rmg.Core.Composition;
 /// </summary>
 public static class SongViews
 {
-    /// <summary>A song viewed, from its rendering and the trace its generation recorded, with explains off (<see cref="StateTrace.Start" />).</summary>
-    public static SongView Make(Song song, RenderedSong rendered, IReadOnlyList<StateTraceEntry> trace)
+    /// <summary>
+    ///     A song viewed, from its rendering and the trace its generation recorded, with explains off (<see cref="StateTrace.Start" />):
+    ///     its entries, and its appearances' own variants' (<see cref="StateTrace.VariantEntries" />), which such an appearance is
+    ///     shown by, as it plays them.
+    /// </summary>
+    public static SongView Make(Song song, RenderedSong rendered, IReadOnlyList<StateTraceEntry> trace, IReadOnlyList<StateTraceEntry> variantTrace)
     {
         var map = song.Map!;
         var structure = (SongStructure)trace.First(x => x.Point == TracePoints.SongForm).Value!;
@@ -21,17 +25,25 @@ public static class SongViews
         var (lean, hasTarget) = ((double, bool))trace.First(x => x.Point == TracePoints.PlaysLean).Value!;
         var energies = trace.Where(x => x.Point == TracePoints.AppearanceEnergy).Select(x => ((int Index, double Energy))x.Value!).ToDictionary(x => x.Index, x => x.Energy);
         var roles = song.TrackDefinitions.ToDictionary(x => x.Key, x => x.Value.Role);
-        // every part's bar patterns, by its section, the riff's twin playing the riff's, which it draws as
-        var letters = trace.Where(x => x.Point == TracePoints.BarLetters).ToDictionary(
-            x => (x.Section, Role: x.Track == FillGenerator.DrumsTrace ? TrackRole.Drum : roles[x.Track]), x => (ImmutableArray<int>)x.Value!);
-        ImmutableArray<int>? LettersOf(int section, TrackRole role) =>
-            letters.TryGetValue((section, role == TrackRole.RiffTwin ? TrackRole.Riff : role), out var found) ? found : null;
-        // each part's feel in each section, a drum role's its first drum's, each player's figure and each chords part's arpeggio
-        var chosen = trace.Where(x => x.Point == TracePoints.PartFeel).OrderBy(x => x.Track).Select(x => (x.Section, Chosen: ((string, string))x.Value!))
-            .Concat(trace.Where(x => x.Point == TracePoints.Figures).SelectMany(x => ((ImmutableDictionary<FigurePlayer, string>)x.Value!).Select(f => (x.Section, Chosen: (GenreChoices.Figures[f.Key].Name, f.Value)))))
-            .Concat(trace.Where(x => x.Point == TracePoints.Arpeggio && GenreChoices.PartArpeggios.ContainsKey(roles[x.Track]))
-                .Select(x => (x.Section, Chosen: (GenreChoices.PartArpeggios[roles[x.Track]].Name, GenreChoices.Name(((ArpeggioPattern)x.Value!).ToString())))))
-            .GroupBy(x => x.Section).ToDictionary(x => x.Key, x => x.Select(e => e.Chosen).DistinctBy(e => e.Item1).ToImmutableDictionary(e => e.Item1, e => e.Item2));
+        // the entries an appearance plays by: its own variant's where it has one, else its section's
+        var variants = ((ImmutableArray<int>)trace.First(x => x.Point == TracePoints.Variants).Value!).ToHashSet();
+        IEnumerable<StateTraceEntry> EntriesOf(int index) =>
+            variants.Contains(index) ? variantTrace.Where(x => x.Appearance == index) : trace.Where(x => x.Section == map.Sections[index].SectionId);
+        // every part's bar patterns in an appearance, the riff's twin playing the riff's, which it draws as
+        ImmutableDictionary<TrackRole, ImmutableArray<int>> LettersIn(int index) => EntriesOf(index).Where(x => x.Point == TracePoints.BarLetters)
+            .ToImmutableDictionary(x => x.Track == FillGenerator.DrumsTrace ? TrackRole.Drum : roles[x.Track], x => (ImmutableArray<int>)x.Value!);
+        static ImmutableArray<int>? LettersOf(ImmutableDictionary<TrackRole, ImmutableArray<int>> letters, TrackRole role) =>
+            letters.TryGetValue(role == TrackRole.RiffTwin ? TrackRole.Riff : role, out var found) ? found : null;
+        // each part's feel in an appearance, a drum role's its first drum's, each player's figure and each chords part's arpeggio
+        ImmutableDictionary<string, string> ChosenIn(int index)
+        {
+            var entries = EntriesOf(index).ToArray();
+            return entries.Where(x => x.Point == TracePoints.PartFeel).OrderBy(x => x.Track).Select(x => ((string, string))x.Value!)
+                .Concat(entries.Where(x => x.Point == TracePoints.Figures).SelectMany(x => ((ImmutableDictionary<FigurePlayer, string>)x.Value!).Select(f => (GenreChoices.Figures[f.Key].Name, f.Value))))
+                .Concat(entries.Where(x => x.Point == TracePoints.Arpeggio && GenreChoices.PartArpeggios.ContainsKey(roles[x.Track]))
+                    .Select(x => (GenreChoices.PartArpeggios[roles[x.Track]].Name, GenreChoices.Name(((ArpeggioPattern)x.Value!).ToString()))))
+                .DistinctBy(e => e.Item1).ToImmutableDictionary(e => e.Item1, e => e.Item2);
+        }
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 
         // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
@@ -52,6 +64,7 @@ public static class SongViews
         // fill into the next section
         ImmutableArray<ImmutableArray<TrackRole>> playing = [..map.Sections.Select(span => notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order().ToImmutableArray())];
         var resting = trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
+        var letters = Enumerable.Range(0, map.Sections.Length).Select(LettersIn).ToArray();
         ImmutableArray<AppearanceView> appearances =
         [
             ..map.Sections.Select((span, index) => new AppearanceView(
@@ -68,9 +81,9 @@ public static class SongViews
                 Math.Max(1, (int)Math.Round(span.Duration / span.Meter.PatternDuration)),
                 playing[index],
                 // the letters of the parts it plays and does not rest, so that a part resting there offers no pattern to take
-                playing[index].Where(x => !resting[index].Contains(x) && LettersOf(span.SectionId, x) is not null).ToImmutableDictionary(x => x,
-                    x => LettersOf(span.SectionId, x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
-                chosen.GetValueOrDefault(span.SectionId) ?? ImmutableDictionary<string, string>.Empty
+                playing[index].Where(x => !resting[index].Contains(x) && LettersOf(letters[index], x) is not null).ToImmutableDictionary(x => x,
+                    x => LettersOf(letters[index], x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
+                ChosenIn(index)
             ))
         ];
         return new SongView(

@@ -109,7 +109,7 @@ public static class SongEndpoints
                 renderedSong = Render.RenderSong(song, mix, context.RequestAborted);
                 report = SongReport.Of(song, renderedSong, overrides);
                 if (trace is not null)
-                    view = SongViews.Make(song, renderedSong, trace.Entries);
+                    view = SongViews.Make(song, renderedSong, trace.Entries, trace.VariantEntries);
                 rendered = Milliseconds(started);
                 unconventionality = report.Unconventionality.Value;
 

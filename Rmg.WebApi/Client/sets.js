@@ -1,9 +1,13 @@
+import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppearanceRead, isSameAppearance } from "./takes.js";
+
 /**
  *     Your set values (interaction §1, §4 How it plays): a part's rhythm, feel or figure, or a chords part's arpeggio, set
  *     in a section, the section by its key as the song's view gives it, wherever it plays. A set names a genre choice
  *     (/api/genres/choices) and an option of it: a rhythm setting's value from 0 to 1, 0.5 as the songs have it, or the
- *     option a pool plays, its value none. One set at most an address: the section, the choice and, for a rhythm
- *     setting, the setting. Nothing here asks for a song: the page sends the sets (setsRequest) and the map shows them.
+ *     option a pool plays, its value none. A set may be of one appearance of its section alone, as a take may (takes.js),
+ *     winning there over the set of every appearance. One set at most an address: the section, the choice, for a rhythm
+ *     setting the setting, and the appearance. Nothing here asks for a song: the page sends the sets (setsRequest) and the
+ *     map shows them.
  */
 
 /** The drums' roles, each a tab of the Drums cell, in the order the genre editor shows them. */
@@ -67,30 +71,39 @@ export function choicesOf(subject) {
     };
 }
 
-/** Whether a set is at an address: its section, its choice, and its setting where the choice is a rhythm's. */
-const isAt = (set, section, choice, option) => set.section === section && set.choice === choice && (!isRhythm(choice) || set.option === option);
+/** Whether a set is at an address: its section, its choice, its setting where the choice is a rhythm's, and its appearance. */
+const isAt = (set, section, choice, option, at) =>
+    set.section === section && set.choice === choice && (!isRhythm(choice) || set.option === option) && isSameAppearance(appearanceOfEdit(set), at);
 
-/** The set at an address, undefined for none. */
-export const setAt = (sets, section, choice, option = null) => sets.find((x) => isAt(x, section, choice, option));
+/** The set at an address, one appearance's by it; undefined for none. */
+export const setAt = (sets, section, choice, option = null, at = null) => sets.find((x) => isAt(x, section, choice, option, at));
 
-/** The sets in one order, by their section, their choice and their option, so that one set of them asks one way. */
+/** The set that plays at an address: one appearance's own, else every appearance's; undefined for none. */
+export const setPlaying = (sets, section, choice, option = null, at = null) => (at === null ? undefined : setAt(sets, section, choice, option, at)) ?? setAt(sets, section, choice, option);
+
+/** The sets in one order, by their section, their choice, their option and their appearance, every appearance's first, so that one set of them asks one way. */
 export function canonical(sets) {
-    return [...sets].sort((a, b) => a.section - b.section || a.choice.localeCompare(b.choice) || a.option.localeCompare(b.option));
+    return [...sets].sort((a, b) => a.section - b.section || a.choice.localeCompare(b.choice) || a.option.localeCompare(b.option) || byAppearance(a, b));
 }
 
+/** A set as the page keeps it, of one appearance where one is given: its section, choice, option, value and role. */
+export const setOf = ({ section, choice, option, value, role }, at) => ({ section, choice, option, value, role, ...appearanceField(at) });
+
 /** The sets with one at its address, in place of any there, kept with its section's role, which names it. */
-export const withSet = (sets, set) => canonical([...sets.filter((x) => !isAt(x, set.section, set.choice, set.option)), set]);
+export const withSet = (sets, set) => canonical([...sets.filter((x) => !isAt(x, set.section, set.choice, set.option, appearanceOfEdit(set))), set]);
 
 /** The sets without those at the addresses of the ones given. */
-export const withoutSets = (sets, gone) => sets.filter((x) => !gone.some((y) => isAt(x, y.section, y.choice, y.option)));
+export const withoutSets = (sets, gone) => sets.filter((x) => !gone.some((y) => isAt(x, y.section, y.choice, y.option, appearanceOfEdit(y))));
 
-/** What the page sends of its sets (the server's SetRequest): each by its section, its choice, its option and its value. */
-export const setsRequest = (sets) => canonical(sets).map(({ section, choice, option, value }) => ({ section, choice, option, value }));
+/** What the page sends of its sets (the server's SetRequest): each by its section, its choice, its option, its value and the appearance it is of. */
+export const setsRequest = (sets) => canonical(sets).map(({ section, choice, option, value, appearance }) => ({
+    section, choice, option, value, ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
+}));
 
-/** Whether sets read from a link or an entry are some: each a section, a choice the page sets, an option, a value for a rhythm's alone, and a role. */
+/** Whether sets read from a link or an entry are some: each a section, a choice the page sets, an option, a value for a rhythm's alone, a role, and the appearance one is of. */
 export function isSetsRead(sets) {
     return Array.isArray(sets) && sets.every((x) => Number.isInteger(x?.section) && typeof x.choice === "string" && /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice)
-        && typeof x.option === "string" && typeof x.role === "string"
+        && typeof x.option === "string" && typeof x.role === "string" && (x.appearance === undefined || isAppearanceRead(x.appearance))
         && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null));
 }
 
@@ -110,18 +123,20 @@ export function moveWords(setting, value, from) {
 }
 
 /**
- *     How far All drums moves a setting in a section: the step every role that plays there is set by from its own value,
- *     held at the scale's ends; 0 where none is set, and null where they are set otherwise ("set per drum").
+ *     How far All drums moves a setting in a section, or one appearance of it: the step every role that plays there is set
+ *     by from its own value, held at the scale's ends, each role's set the one that plays there, at one appearance its own
+ *     or else every appearance's (setPlaying); 0 where none is set, and null where they are set otherwise ("set per drum").
  */
-export function drumStep(sets, section, setting, playing, inheritedOf) {
-    const own = DRUM_ROLES.map((role) => setAt(sets, section, `rhythm.${role}`, setting)).filter((x) => x !== undefined);
-    if (own.length === 0) return 0;
-    if (own.some((x) => !playing.includes(subjectOf(x.choice)))) return null;
+export function drumStep(sets, section, setting, playing, inheritedOf, at = null) {
+    const setOfRole = (role) => setPlaying(sets, section, `rhythm.${role}`, setting, at);
+    const set = DRUM_ROLES.map(setOfRole).filter((x) => x !== undefined);
+    if (set.length === 0) return 0;
+    if (set.some((x) => !playing.includes(subjectOf(x.choice)))) return null;
     for (let step = -4; step <= 4; step++) {
         const shift = step * STEP;
         if (playing.every((role) => {
-            const set = setAt(sets, section, `rhythm.${role}`, setting);
-            return set !== undefined && Math.abs(set.value - clamped(inheritedOf(role) + shift)) < 1e-9;
+            const found = setOfRole(role);
+            return found !== undefined && Math.abs(found.value - clamped(inheritedOf(role) + shift)) < 1e-9;
         })) return shift;
     }
     return null;

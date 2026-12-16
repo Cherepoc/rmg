@@ -347,7 +347,7 @@ public sealed class TakeTest
     {
         var form = FormOf(song);
         var id = form.SectionIds[form.SectionIds.Length / 2];
-        var appearances = SongViews.Make(song.Song, song.Rendered, song.Trace).Appearances.Where(x => x.Id == id).ToArray();
+        var appearances = SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Appearances.Where(x => x.Id == id).ToArray();
         var parts = appearances.SelectMany(x => x.Letters.Keys).Distinct().Order().ToArray();
         if (parts.Length == 0)
             return null;
@@ -470,7 +470,7 @@ public sealed class TakeTest
 
         var first = TestCorpus.Get(0);
         var form = FormOf(first);
-        var playing = SongViews.Make(first.Song, first.Rendered, first.Trace).Appearances.First(x => x.Letters.ContainsKey(TrackRole.Drum));
+        var playing = SongViews.Make(first.Song, first.Rendered, first.Trace, first.VariantTrace).Appearances.First(x => x.Letters.ContainsKey(TrackRole.Drum));
         await NotApplied(first, new Take(form.KeyOf(playing.Id), TrackRole.Drum, 1, LettersOf(first)[(playing.Id, TrackRole.Drum)].Max() + 1), "no bar pattern");
 
         // a part with patterns drawn in a section none of whose appearances it plays in
