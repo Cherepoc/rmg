@@ -78,6 +78,9 @@ public readonly record struct Swing(double Delay, double Period, double Lilt, do
     /// <summary>Whether the song swings its pairs or lilts its threes.</summary>
     public bool Plays => Delay > 0 || Lilt > 0;
 
+    /// <summary>How much it swings, as a part of a triplet's swing: 0 straight, 1 the second of a pair a third late.</summary>
+    public double Amount => Delay > 0 ? Delay * 6 / Period : Lilt / Groove.HeaviestLilt;
+
     /// <summary>Whether the song plays its notes off the grid at all, its pairs, its threes or a waltz's beats.</summary>
     public bool Moves => Plays || Waltz > 0;
 

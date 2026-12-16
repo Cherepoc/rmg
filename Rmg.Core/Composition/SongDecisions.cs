@@ -85,6 +85,9 @@ internal sealed record SongDecisions(
     /// <summary>The takes the song is given, which every stream placed in a section is drawn by (<see cref="SongTakes" />).</summary>
     public required SongTakes Takes { get; init; }
 
+    /// <summary>What the song drew for every value it can be given, where it was given another too (<see cref="SongChoices" />).</summary>
+    public required SongChoices Chose { get; init; }
+
     private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
 
     /// <summary>
@@ -288,8 +291,11 @@ internal sealed record SongDecisions(
 
         // how far the song strays from convention, and every facet of it, drawn around the song's; the rhythm strays as
         // the groove does, which every rhythm layer from the tracks' own on is scaled by
-        var unconventionalityBase = overrides.Base ?? Unconventionality.DrawBase(Stream(SongStream.Rhythm));
+        // drawn when it is given too, so that the song can say what it chose
+        var drawnBase = Unconventionality.DrawBase(Stream(SongStream.Rhythm));
+        var unconventionalityBase = overrides.Base ?? drawnBase;
         var songUnconventionality = Unconventionality.Generate(unconventionalityBase, facet => SongGenerator.CreateStream(seed, SongStream.Unconventionality, (int)facet));
+        var drawnFacets = songUnconventionality.Facets;
         if (overrides.Facets is { } facets)
             songUnconventionality = songUnconventionality with { Facets = songUnconventionality.Facets.SetItems(facets) };
         // its values read at its facets, a value's plain and wild ends leaning a plain and a wild song
@@ -311,6 +317,8 @@ internal sealed record SongDecisions(
         // the parts the song leaves out, the pad, the counter-melody and the drums now and then, each from a sequence
         // of its own, and any given in or out
         var absent = SongParts.DrawAbsent(part => SongGenerator.CreateStream(seed, SongStream.Parts, (int)part), overrides.Parts, songUnconventionality, genre);
+        // and those it would have left out, drawn again from their sequences where any is given
+        var drawnAbsent = overrides.Parts is null ? absent : SongParts.DrawAbsent(part => SongGenerator.CreateStream(seed, SongStream.Parts, (int)part), null, songUnconventionality, genre);
         StateTrace.RecordSong(TracePoints.SongParts, string.Join(", ", absent.Order()), absent);
         // the parts the song pins to their figures, a genre's, each from a sequence of its own
         var pinned = DrumRoles.DrawPinned(part => SongGenerator.CreateStream(seed, SongStream.Pins, (int)part), songUnconventionality[Facet.Groove], genre);
@@ -340,8 +348,8 @@ internal sealed record SongDecisions(
         var harmonyContext = Stream(SongStream.Harmony);
         var unconventionality = new HarmonicUnconventionality(songUnconventionality[Facet.Chords], genre);
         // drawn when it is given too, so that the rest is as it was
-        var scale = Scales.Pick(harmonyContext, songUnconventionality[Facet.Scale], genre);
-        scale = overrides.Scale ?? scale;
+        var drawnScale = Scales.Pick(harmonyContext, songUnconventionality[Facet.Scale], genre);
+        var scale = overrides.Scale ?? drawnScale;
         StateTrace.RecordSong(TracePoints.SongHarmony, $"{unconventionality.Chords:F2} {scale.Name}", (unconventionality, scale));
         // the feel the song plays in, straight or a tuplet, from a sequence of its own, by its feel facet
         var feel = Feels.DrawSong(Stream(SongStream.Feel), songUnconventionality[Facet.Feel], genre);
@@ -354,6 +362,8 @@ internal sealed record SongDecisions(
         // the song's form: one of the forms songs are written in, its sections playing their roles, or one of its own
         // the meter the song's bars are in
         var meter = overrides.Meter ?? Meter.Draw(Stream(SongStream.Meter), songUnconventionality[Facet.Feel], overrides.MeterOption, genre);
+        // and the one it would have drawn, from its sequence again where one is given
+        var drawnMeter = overrides.Meter is null && overrides.MeterOption is null ? meter : Meter.Draw(Stream(SongStream.Meter), songUnconventionality[Facet.Feel], null, genre);
         StateTrace.RecordSong(TracePoints.Meter, meter.ToString(), meter);
 
         // the song's key and tempo, drawn before its form, which how long the song plays takes after
@@ -362,7 +372,10 @@ internal sealed record SongDecisions(
             ? Stream(SongStream.TempoBand).Pick(ByConvention.Weigh(SongGenerator.TempoBands, songUnconventionality[Facet.Feel], bands))
             : null;
         StateTrace.RecordSong(TracePoints.TempoBand, $"{band?.ToString() ?? "none"}", band);
-        var commonStateMap = CreateCommonStateMap(Stream(SongStream.Common), songUnconventionality[Facet.Feel], overrides, genre, band);
+        // drawn, and replaced where given, so that giving one leaves every other draw as it was
+        var drawnCommon = CreateCommonStateMap(Stream(SongStream.Common), songUnconventionality[Facet.Feel], genre, band);
+        var commonStateMap = overrides.Key is { } givenKey ? drawnCommon.With(StateKinds.KeyOffset, givenKey) : drawnCommon;
+        commonStateMap = overrides.Tempo is { } givenTempo ? commonStateMap.With(StateKinds.Tempo, givenTempo) : commonStateMap;
         // a length given leans the form to it, by how long an appearance of each role plays on the average at the tempo
         var tempo = commonStateMap.GetStateValue(StateKinds.Tempo);
         double SecondsOf(double beats) => beats * Meter.SecondsPerBeat(tempo);
@@ -506,6 +519,10 @@ internal sealed record SongDecisions(
         // edited leaves it as it was, from a stream of its own
         var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, overrides.Swing,
             genre);
+        // and the swing it would have drawn, from its sequence again where one is given
+        var drawnSwing = overrides.Swing is null
+            ? swing
+            : Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, null, genre);
         // and whether a bar of three pulses waltzes, a decision of its own from a stream of its own
         swing = Groove.Waltz(Stream(SongStream.Waltz), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, swing, genre);
         StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}, lilt {swing.Lilt:F3}, waltz {swing.Waltz:F3}", swing);
@@ -860,6 +877,8 @@ internal sealed record SongDecisions(
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
             Sets = sets,
             Takes = takes,
+            Chose = new SongChoices(drawnBase, drawnFacets, [..SongParts.All.Except(drawnAbsent)], drawnMood, drawnScale, drawnMeter,
+                drawnCommon.GetStateValue(StateKinds.Tempo), drawnCommon.GetStateValue(StateKinds.KeyOffset), drawnSwing.Amount),
             VariantsAt = [..Enumerable.Range(0, played.Length).Select(index => IsVariant(index) ? new SectionVariant(played[index], AppearanceAt(index)) : SectionVariant.Of(played[index]))],
             AppearancesAt = appearancesAt,
             // a variant made where its appearance plays, the section itself once where it first plays
@@ -927,21 +946,18 @@ internal sealed record SongDecisions(
             .ToStateMap(context);
     }
 
-    /// <summary>The song's key and tempo, drawn, and replaced where given, so that giving one leaves every other draw as it was.</summary>
+    /// <summary>The song's key and tempo as it draws them, whether or not they are given.</summary>
     /// <param name="feel">The feel facet of the song's unconventionality, by which a genre's range of tempos is eased between its ends.</param>
     /// <param name="band">The third of the genre's tempo range the song plays in; none for the whole of it.</param>
-    private static StateMap CreateCommonStateMap(IGenerationContext context, double feel, SongOverrides overrides, Genre genre, TempoBand? band)
+    private static StateMap CreateCommonStateMap(IGenerationContext context, double feel, Genre genre, TempoBand? band)
     {
-        var drawn = new StateMapBuilder(Layers.Song, perTrack: false)
+        return new StateMapBuilder(Layers.Song, perTrack: false)
             .Add(StateKinds.KeyOffset, Generators.Int(0, 12))
             // the dyadic draw of the tempo, or, where a genre gives a range of it, a tempo in the range at the song's feel,
             // leaning to its middle, or to an end as the genre has it
             .Add(StateKinds.Tempo, genre.Range(GenreChoices.Tempo, feel) is { } range ? c => SongGenerator.TempoIn(c, band is { } b ? SongGenerator.InBand(range, b) : range) : SongGenerator.TempoGenerator)
             .AddNoteDurationLayer()
             .ToStateMap(context);
-        if (overrides.Key is { } key)
-            drawn = drawn.With(StateKinds.KeyOffset, key);
-        return overrides.Tempo is { } tempo ? drawn.With(StateKinds.Tempo, tempo) : drawn;
     }
 
 }

@@ -47,6 +47,7 @@ public sealed record SongReport(
     public static SongReport Of(Song song, RenderedSong rendered, SongOverrides overrides)
     {
         var draws = song.Draws!;
+        var chose = draws.Chose;
         // the key the song starts in, before a key change, and the tempo it drew, before a rubato's push or an ending's
         // ritardando
         var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetEffectiveStateMapAt(0);
@@ -60,15 +61,15 @@ public sealed record SongReport(
         var groups = SongMix.DrumGroupsOf(song).Order();
 
         return new SongReport(
-            new Drawn<int>(StepScale.ToStep(draws.Unconventionality.Base), overrides.Base is not null),
+            Drawn.Of(StepScale.ToStep(draws.Unconventionality.Base), overrides.Base is not null, StepScale.ToStep(chose.Base)),
             draws.Unconventionality.Facets.ToImmutableSortedDictionary(
                 x => Name(x.Key),
-                x => new Drawn<int>(StepScale.ToStep(x.Value), overrides.Facets?.ContainsKey(x.Key) == true)
+                x => Drawn.Of(StepScale.ToStep(x.Value), overrides.Facets?.ContainsKey(x.Key) == true, StepScale.ToStep(chose.Facets[x.Key]))
             ),
             Enum.GetValues<TrackRole>().ToImmutableSortedDictionary(
                 Name,
                 role => new PartReport(
-                    new Drawn<bool>(draws.Parts.Contains(role), overrides.Parts?.ContainsKey(role) == true),
+                    Drawn.Of(draws.Parts.Contains(role), overrides.Parts?.ContainsKey(role) == true, chose.Parts.Contains(role)),
                     channels.TryGetValue(role, out var channel) ? channel + 1 : null,
                     doubles.TryGetValue(role, out var second) ? second + 1 : null,
                     risers.TryGetValue(role, out var riser) ? riser + 1 : null,
@@ -77,16 +78,18 @@ public sealed record SongReport(
                     GenerateSongRequest.ToPanStep(own[role].Pan)
                 )
             ),
-            new Drawn<ImmutableArray<string>>(draws.DrumPieces, overrides.DrumPieces is not null),
+            // the pieces it would have drawn not known, as it draws its drums with those given
+            new Drawn<ImmutableArray<string>>(draws.DrumPieces, overrides.DrumPieces is not null, null),
             [..groups.Select(Name)],
-            new Drawn<int>(TempoScale.StepOf(draws.Tempo), overrides.Tempo is not null),
-            new Drawn<int>(common.GetStateValue(StateKinds.KeyOffset).Mod(12), overrides.Key is not null),
-            new Drawn<int>(Core.Composition.Meter.OptionOf(song.Meter), overrides.MeterOption is not null || overrides.Meter is not null),
-            new Drawn<int>(Scales.All.IndexOf(draws.Scale), overrides.Scale is not null),
-            new Drawn<int>(StepScale.ToStep(draws.SwingAmount), overrides.Swing is not null),
-            new Drawn<int>(LengthScale.StepOf(rendered.Seconds), overrides.Length is not null),
-            new Drawn<int>(StepScale.ToStep(Mood.AmountOf(draws.Mood.Darkness)), overrides.Darkness is not null),
-            new Drawn<int>(StepScale.ToStep(Mood.AmountOf(draws.Mood.Intensity)), overrides.Intensity is not null),
+            Drawn.Of(TempoScale.StepOf(draws.Tempo), overrides.Tempo is not null, TempoScale.StepOf(chose.Tempo)),
+            Drawn.Of(common.GetStateValue(StateKinds.KeyOffset).Mod(12), overrides.Key is not null, chose.Key.Mod(12)),
+            Drawn.Of(Core.Composition.Meter.OptionOf(song.Meter), overrides.MeterOption is not null || overrides.Meter is not null, Core.Composition.Meter.OptionOf(chose.Meter)),
+            Drawn.Of(Scales.All.IndexOf(draws.Scale), overrides.Scale is not null, Scales.All.IndexOf(chose.Scale)),
+            Drawn.Of(StepScale.ToStep(draws.SwingAmount), overrides.Swing is not null, StepScale.ToStep(chose.Swing)),
+            // the length it would have played not known, as it follows the form a length given leans
+            new Drawn<int>(LengthScale.StepOf(rendered.Seconds), overrides.Length is not null, null),
+            Drawn.Of(StepScale.ToStep(Mood.AmountOf(draws.Mood.Darkness)), overrides.Darkness is not null, StepScale.ToStep(Mood.AmountOf(chose.Mood.Darkness))),
+            Drawn.Of(StepScale.ToStep(Mood.AmountOf(draws.Mood.Intensity)), overrides.Intensity is not null, StepScale.ToStep(Mood.AmountOf(chose.Mood.Intensity))),
             rendered.Seconds,
             [
                 ..song.Map!.Sections.Zip(draws.Appearances, (span, appearance) =>
@@ -110,7 +113,18 @@ public sealed record SectionReport(double Start, string Role, ImmutableArray<str
 
 /// <param name="Value">What the song has.</param>
 /// <param name="IsGiven">Whether it was given, rather than drawn.</param>
-public sealed record Drawn<T>(T Value, bool IsGiven);
+/// <param name="Chose">
+///     Where it was given, what the song drew for it, with every other value as the song has it, those given included
+///     (<see cref="SongChoices" />); none where it was drawn, and for drum pieces and a length, which the song does not draw
+///     apart from those given.
+/// </param>
+public sealed record Drawn<T>(T Value, bool IsGiven, T? Chose) where T : struct;
+
+public static class Drawn
+{
+    /// <summary>A value as the song has it, and what it chose where it was given.</summary>
+    public static Drawn<T> Of<T>(T value, bool isGiven, T chose) where T : struct => new(value, isGiven, isGiven ? chose : null);
+}
 
 /// <param name="Plays">Whether the part is in the song.</param>
 /// <param name="Channel">The channel it plays on, from 1; none where it is not written.</param>
