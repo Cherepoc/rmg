@@ -87,6 +87,58 @@ public sealed class AppearanceTest(Site site)
         return (await response.JsonAsync())!.Value.Clone();
     }
 
+    /// <summary>Presses a key on an element, and waits for the song made again by it shown, saying what the page said where it is not.</summary>
+    private static async Task Pressed(SongPage page, ILocator element, string key)
+    {
+        var before = await Shown(page);
+        await element.FocusAsync();
+        await page.Page.Keyboard.PressAsync(key);
+        try
+        {
+            await page.Until(async () => await Shown(page) > before, "the song made again and shown");
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"After {key}: {await page.Status()}; focused {await page.Page.EvaluateAsync<string>("() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.className")}", ex);
+        }
+        await page.Settled();
+    }
+
+    /// <summary>Does something that makes the song again, the song made by it and shown: the server's answer.</summary>
+    private static async Task<JsonElement> Remade(SongPage page, Func<Task> act)
+    {
+        var before = await Shown(page);
+        var response = await page.Page.RunAndWaitForResponseAsync(act, IsView);
+        await page.Until(async () => await Shown(page) > before, "the song made again and shown");
+        await page.Settled();
+        return (await response.JsonAsync())!.Value.Clone();
+    }
+
+    /// <summary>
+    ///     The first appearance of the section a target is of, and a part with dice that plays there, the melody where it
+    ///     does; none where none plays there.
+    /// </summary>
+    private static (string Part, int Column)? First(JsonElement view, int[] columns)
+    {
+        var plays = Plays(view.GetProperty("appearances")[columns[0]]).Where(x => x != "riffTwin").ToArray();
+        return plays.Length == 0 ? null : (plays.Contains("melody") ? "melody" : plays[0], columns[0]);
+    }
+
+    /// <summary>An appearance's name as its column's head says it mid-sentence, "the 2nd chorus".</summary>
+    private static async Task<string> NameOf(SongPage page, int column)
+    {
+        var label = (await Head(page, column).GetAttributeAsync("data-label"))!;
+        return $"{char.ToLower(label[0])}{label[1..]}";
+    }
+
+    /// <summary>A part with dice that plays in a column, the first such by its row; none where none does.</summary>
+    private static Task<string?> PlayingIn(SongPage page, int column) => page.Page.EvaluateAsync<string?>(
+        """
+        column => [...document.querySelectorAll(".map-grid .map-row:not(.map-heads)")]
+            .map(row => row.querySelectorAll(".map-cell")[column])
+            .find(x => x !== undefined && x.dataset.plays === "true" && x.dataset.part !== "riffTwin")?.dataset.part ?? null
+        """, column);
+
     private static ILocator Cell(SongPage page, string part, int column) => page.Page.Locator($".map-cell[data-part='{part}']").Nth(column);
 
     private static ILocator Head(SongPage page, int column) => page.Page.Locator(".map-head").Nth(column);
@@ -332,6 +384,213 @@ public sealed class AppearanceTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    [Test]
+    public async Task TheTakeLine_SaysWhichTakePlaysWhere_AtEverySettingOfTheSwitch()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (part, column, _) = Target(view)!.Value;
+        var word = Word(view.GetProperty("appearances")[column]);
+        var name = await NameOf(page, column);
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Press(page, cell, "r");
+        var state = Selected(page).Locator(".map-take-state");
+        await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 1, this {word} only");
+
+        // a take of every appearance, which this one sets aside
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Press(page, cell, "r");
+        await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 2 · {name} plays its own take 1");
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 1, this {word} only · every {word}: take 2, set aside here");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task UseInEveryOne_MovesTheAppearancesTakeToEvery_ItPlayingAsItDid_UndoneInOneStep()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (part, column) = First(view, Target(view)!.Value.Columns)!.Value;
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        var own = await Press(page, cell, "r");
+
+        var every = await Remade(page, () => Selected(page).Locator(".map-take .map-use-every").ClickAsync());
+        var sent = page.Requests.Last(x => x.Ended == "200").Body.GetProperty("takes").EnumerateArray().Single();
+        await Assert.That(sent.GetProperty("take").GetInt64()).IsEqualTo(1);
+        await Assert.That(sent.TryGetProperty("appearance", out _)).IsFalse();
+        // the appearance's notes as they were: each pitch, onset and velocity of the part's there, and the page's own
+        // comparison, which marks a place that plays otherwise
+        var appearance = view.GetProperty("appearances")[column];
+        var (was, now) = (Struck(own, part, appearance), Struck(every, part, appearance));
+        await Assert.That(now).IsNotEmpty();
+        await Assert.That(now.SequenceEqual(was)).IsTrue();
+        await Assert.That(await cell.GetAttributeAsync("class")).DoesNotContain("is-changed");
+        await Assert.That(await page.Status()).StartsWith($"{PartName(part)} in every ");
+        await Assert.That(await cell.Locator(".map-badge[data-boxed='true']").CountAsync()).IsEqualTo(0);
+
+        // one change, undone in one step
+        await page.Page.Keyboard.PressAsync("Control+z");
+        await page.Until(async () => await cell.Locator(".map-badge[data-boxed='true']").CountAsync() == 1, "the appearance's own take back");
+        await Assert.That(await page.Status()).StartsWith("Undone: ");
+        await Assert.That(await cell.Locator(".map-badge").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task UseInEvery_AtALaterAppearance_PlaysTheSameTakeThere_AtItsOnsets()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (part, column, _) = Target(view)!.Value;
+        var word = Word(view.GetProperty("appearances")[column]);
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        var own = await Press(page, cell, "r");
+
+        var use = Selected(page).Locator(".map-take .map-use-every");
+        await Assert.That(await use.GetAttributeAsync("title")).IsEqualTo($"Every {word} plays take 1, this one the same take here");
+        var every = await Remade(page, () => use.ClickAsync());
+        var sent = page.Requests.Last(x => x.Ended == "200").Body.GetProperty("takes").EnumerateArray().Single();
+        await Assert.That(sent.GetProperty("take").GetInt64()).IsEqualTo(1);
+        await Assert.That(sent.TryGetProperty("appearance", out _)).IsFalse();
+        // the same take there, its notes at the onsets they had; their pitches and velocities not always, as the appearances
+        // before it now play the take, and the Realizer places a line's register from what came before it (register
+        // continuity), seen moving 14 and 42 of 46 notes of the 9th section of one song
+        var appearance = view.GetProperty("appearances")[column];
+        var (was, now) = (Struck(own, part, appearance), Struck(every, part, appearance));
+        await Assert.That(now).IsNotEmpty();
+        await Assert.That(now.Select(x => x.Start).Distinct().SequenceEqual(was.Select(x => x.Start).Distinct())).IsTrue();
+        Console.WriteLine($"the {part} in column {column}: {now.Length} notes, {was.Length} before; {now.Zip(was).Count(x => x.First.Pitch != x.Second.Pitch)} at other pitches, {now.Zip(was).Count(x => x.First.Velocity != x.Second.Velocity)} at other velocities");
+        await Assert.That(await page.Status()).StartsWith($"{PartName(part)} in every {word}: take 1, from {await NameOf(page, column)}.");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task UseInEvery_UnderTheAppearancesTakeOfEverything_IsDisabled_SayingWhy()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (_, column, _) = Target(view)!.Value;
+        var name = await NameOf(page, column);
+        // the appearance's own take of the section, then a part's of the appearance under it
+        var head = Head(page, column);
+        await head.ClickAsync();
+        await head.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Pressed(page, head, "r");
+        // a part that plays there under it, as the section's take draws again which parts play
+        var part = await PlayingIn(page, column) ?? throw new InvalidOperationException($"No part plays in column {column} under the section's take.");
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Pressed(page, cell, "r");
+
+        var use = Selected(page).Locator(".map-take .map-use-every");
+        await Assert.That(await use.IsDisabledAsync()).IsTrue();
+        await Assert.That(await use.GetAttributeAsync("title")).IsEqualTo($"{char.ToUpper(name[0])}{name[1..]}'s take of everything would play over it there");
+        await Assert.That(await Selected(page).Locator(".map-take-state").TextContentAsync())
+            .IsEqualTo($"Take 1, this {Word(view.GetProperty("appearances")[column])} only · everything in this {Word(view.GetProperty("appearances")[column])}: take 1, set aside here");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ASetAtThis_VariesAtEvery_AndItsUseInEvery_MovesItToEveryAppearance()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (part, column, columns) = Target(view)!.Value;
+        var appearances = view.GetProperty("appearances");
+        var word = Word(appearances[column]);
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        var how = Selected(page).Locator(".map-how-plays");
+        await how.Locator(":scope > summary").ClickAsync();
+        await page.Until(async () => await how.GetAttributeAsync("open") is not null, "How it plays unfolded");
+        var select = page.Page.Locator($"#map-set-feel-{part}");
+        var other = await select.EvaluateAsync<string>("s => [...s.options].map(x => x.value).find(x => x !== s.value)");
+        await Remade(page, () => select.SelectOptionAsync(other));
+        var sent = page.Requests.Last(x => x.Ended == "200").Body.GetProperty("sets").EnumerateArray().Single();
+        await Assert.That(sent.TryGetProperty("appearance", out _)).IsTrue();
+
+        // at Every, the appearance plays its own feel, the others the song's: the row's note counts the appearances that
+        // play the part
+        var row = Selected(page).Locator(".map-set").Filter(new() { Has = page.Page.Locator($"#map-set-feel-{part}") });
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        var playing = columns.Count(c => Plays(appearances[c]).Contains(part));
+        var where = playing < columns.Length ? " it plays in" : "";
+        await page.Until(async () => await Switch(page) == "every", "the switch at Every");
+        var notes = await row.Locator(".map-note").AllTextContentsAsync();
+        await Assert.That(notes.Any(x => x.StartsWith($"varies: 1 of the {playing} {word}{(word.EndsWith('s') ? "es" : "s")}{where} play "))).IsTrue()
+            .Because(string.Join(" | ", notes));
+
+        // and at This, Use in every chorus: the set of every appearance, the note gone
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await page.Until(async () => await Switch(page) == "this", "the switch at This");
+        var use = row.Locator(".map-use-every");
+        await Assert.That(await use.GetAttributeAsync("data-focus-key")).IsEqualTo($"use:feel.{part}");
+        await Remade(page, () => use.ClickAsync());
+        sent = page.Requests.Last(x => x.Ended == "200").Body.GetProperty("sets").EnumerateArray().Single();
+        await Assert.That(sent.TryGetProperty("appearance", out _)).IsFalse();
+        await Assert.That(sent.GetProperty("option").GetString()).IsEqualTo(other);
+        await Assert.That(await page.Status()).Contains($", from {await NameOf(page, column)}.");
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await page.Until(async () => await Switch(page) == "every", "the switch at Every");
+        await Assert.That((await row.Locator(".map-note").AllTextContentsAsync()).Any(x => x.StartsWith("varies: "))).IsFalse();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task Changes_ListsASectionsEditsForEveryAppearanceFirst_ThenEachAppearancesOwn()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = (await OpenMap(page)).GetProperty("view");
+        var (_, column) = First(view, Target(view)!.Value.Columns)!.Value;
+        var label = (await Head(page, column).GetAttributeAsync("data-label"))!;
+        // the first appearance's own take of the section, then a take of the part in every appearance of it
+        var head = Head(page, column);
+        await head.ClickAsync();
+        await head.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        await Pressed(page, head, "r");
+        // a part that plays there under it, as the section's take draws again which parts play
+        var part = await PlayingIn(page, column) ?? throw new InvalidOperationException($"No part plays in column {column} under the section's take.");
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await Pressed(page, cell, "r");
+
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var rows = await page.Page.Locator("#map-changes .map-take-row .map-take-target").AllTextContentsAsync();
+        await Assert.That(rows).IsEquivalentTo([$"{PartName(part)} in every {Word(view.GetProperty("appearances")[column])}: take 1", $"{label}: take 1"], CollectionOrdering.Matching);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>A part's notes in an appearance, each its pitch, its start from the appearance's and its velocity.</summary>
+    private static (int Pitch, double Start, int Velocity)[] Struck(JsonElement answer, string part, JsonElement appearance)
+    {
+        var channel = answer.GetProperty("report").GetProperty("parts").GetProperty(part).GetProperty("channel").GetInt32() - 1;
+        var (start, end) = (appearance.GetProperty("start").GetDouble(), appearance.GetProperty("end").GetDouble());
+        return [..Midi.Notes(Convert.FromBase64String(answer.GetProperty("midi").GetString()!))
+            .Where(x => x.Channel == channel && x.Start >= start - 1e-6 && x.Start < end - 1e-6)
+            .Select(x => (x.Pitch, Math.Round(x.Start - start, 3), x.Velocity)).OrderBy(x => x.Item2).ThenBy(x => x.Pitch)];
+    }
+
     /// <summary>The notes of an appearance, each its pitch and its start from the appearance's, those from a time on left out.</summary>
     private static IEnumerable<(int Pitch, double Start)> In(IReadOnlyList<(int Pitch, double Start)> notes, JsonElement appearance, double until)
     {
@@ -347,15 +606,15 @@ public sealed class AppearanceTest(Site site)
     }
 }
 
-/// <summary>The notes of a MIDI file as a test reads them: every note struck, its channel, its pitch and its start in seconds by the file's tempos.</summary>
+/// <summary>The notes of a MIDI file as a test reads them: every note struck, its channel, its pitch, its start in seconds by the file's tempos and its velocity.</summary>
 internal static class Midi
 {
-    public static IReadOnlyList<(int Channel, int Pitch, double Start)> Notes(byte[] bytes)
+    public static IReadOnlyList<(int Channel, int Pitch, double Start, int Velocity)> Notes(byte[] bytes)
     {
         int Word(int at) => (bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3];
         var division = (bytes[12] << 8) | bytes[13];
         var tempos = new List<(long Ticks, int Micros)>();
-        var struck = new List<(long Ticks, int Channel, int Pitch)>();
+        var struck = new List<(long Ticks, int Channel, int Pitch, int Velocity)>();
         var at = 8 + Word(4);
         while (at + 8 <= bytes.Length)
         {
@@ -387,7 +646,7 @@ internal static class Midi
                 else
                 {
                     var kind = status >> 4;
-                    if (kind == 0x9 && bytes[i + 1] > 0) struck.Add((ticks, status & 0xf, bytes[i]));
+                    if (kind == 0x9 && bytes[i + 1] > 0) struck.Add((ticks, status & 0xf, bytes[i], bytes[i + 1]));
                     i += kind is 0xc or 0xd ? 1 : 2;
                 }
             }
@@ -405,6 +664,6 @@ internal static class Midi
             }
             return seconds + (ticks - from) * micros / 1e6 / division;
         }
-        return [..struck.Select(x => (x.Channel, x.Pitch, Seconds(x.Ticks)))];
+        return [..struck.Select(x => (x.Channel, x.Pitch, Seconds(x.Ticks), x.Velocity))];
     }
 }

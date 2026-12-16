@@ -74,6 +74,14 @@ public sealed class TakeTest(Site site)
         return found.ValueKind == JsonValueKind.Null ? ("", -1) : (found.GetProperty("part").GetString()!, found.GetProperty("column").GetInt32());
     }
 
+    /// <summary>A part with dice that plays in a column, the first such by its row; none where none does.</summary>
+    private static Task<string?> PlayingIn(SongPage page, int column) => page.Page.EvaluateAsync<string?>(
+        """
+        column => [...document.querySelectorAll(".map-grid .map-row:not(.map-heads)")]
+            .map(row => row.querySelectorAll(".map-cell")[column])
+            .find(x => x !== undefined && x.dataset.plays === "true" && x.dataset.part !== "riffTwin")?.dataset.part ?? null
+        """, column);
+
     private static ILocator Cell(SongPage page, string part, int column) => page.Page.Locator($".map-cell[data-part='{part}']").Nth(column);
 
     private static ILocator Head(SongPage page, int column) => page.Page.Locator(".map-head").Nth(column);
@@ -135,6 +143,8 @@ public sealed class TakeTest(Site site)
         var request = await Press(page, Head(page, column), "r");
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} * 1"]);
         await page.Until(async () => await Badge(Head(page, column)) == "own ⚄1", "the head's badge");
+        // a part that still plays there, as the section's take draws again which parts play in it
+        part = await PlayingIn(page, column) ?? throw new InvalidOperationException($"No part plays in column {column} under the section's take.");
         await Assert.That(await Badge(Cell(page, part, column))).IsEqualTo("covered ⚄1");
 
         await Cell(page, part, column).ClickAsync();
