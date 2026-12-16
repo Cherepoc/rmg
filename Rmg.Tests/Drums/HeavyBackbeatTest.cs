@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Rmg.Core.Composition;
 using Rmg.Tests.Genres;
 
@@ -18,10 +17,10 @@ public sealed class HeavyBackbeatTest
         var snares = DrumGroups.Snare.Tracks.ToHashSet();
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
         {
-            // every ground the figures mark heavy, as the stage reads them
-            var heavy = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).TryGetValue(FigurePlayer.Ground, out var f)
-                                              && Figures.Of(FigurePlayer.Ground, f) is { Heavy: true }).Select(t => t.Section).ToHashSet();
-            foreach (var span in song.Map.Sections.Where(x => heavy.Contains(x.SectionId)))
+            // every ground the figures mark heavy, as the stage reads them, each appearance's as it plays, its own variant's or
+            // its section's
+            bool Heavy(int index) => song.FiguresAt(index).TryGetValue(FigurePlayer.Ground, out var f) && Figures.Of(FigurePlayer.Ground, f) is { Heavy: true };
+            foreach (var span in song.Map.Sections.Where((_, index) => Heavy(index)))
             for (var bar = 0; bar < span.BarCount; bar++)
             {
                 var (start, end) = span.Bar(bar);

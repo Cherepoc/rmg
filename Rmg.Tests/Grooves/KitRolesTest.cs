@@ -24,11 +24,14 @@ public sealed class KitRolesTest
     public async Task ASection_LeadsEveryRoleItsFreeDrumsCanPlay_WithADrumPlayingIt()
     {
         var sections = 0;
+        // every section's kit and every appearance's own variant's, each with its own percussion
         foreach (var song in TestCorpus.Stream(Count))
-        foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Kit))
+        foreach (var entry in song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.Kit))
         {
             var kit = (SectionKit)entry.Value!;
-            var family = (bool)song.Trace.First(x => x.Point == TracePoints.PercussionOnly && x.Section == entry.Section).Value! ? DrumFamily.Percussion : DrumFamily.Kit;
+            var family = (bool)song.Trace.Concat(song.VariantTrace).First(x => x.Point == TracePoints.PercussionOnly && x.Section == entry.Section && x.Appearance == entry.Appearance).Value!
+                ? DrumFamily.Percussion
+                : DrumFamily.Kit;
             var grooving = kit.Roles.Keys.Where(x => x.Family.HasFlag(family) && DrumGroups.GroupOf(x).GrooveChance >= 1).ToArray();
             // a role a grooving drum can play, one that leads no other role, as a section of percussion alone may draw its clap
             // to the ground
@@ -85,19 +88,20 @@ public sealed class KitRolesTest
         var notes = song.Song.Notes!;
         var drums = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Drum && notes.ContainsKey(x.Key)).Select(x => x.Key).ToArray();
         DrumRole SongRole(int track) => DrumRoles.Of(song.Song.TrackDefinitions[track].StateMap);
-        T Section<T>(string point, int id) => (T)song.Trace.First(x => x.Point == point && x.Section == id).Value!;
+        // each appearance's as it plays, its own variant's or its section's
+        T Section<T>(string point, int index) => (T)song.EntriesAt(point, index).First().Value!;
         var solos = song.Trace.Where(x => x.Point == TracePoints.DrumSolo).Select(x => x.Section).ToHashSet();
         var spans = song.Map.Sections;
         for (var index = 0; index < spans.Length; index++)
         {
             var span = spans[index];
-            if (!song.HasDrums(span) || Section<bool>(TracePoints.PercussionOnly, span.SectionId) || solos.Contains(span.SectionId))
+            if (!song.HasDrums(span) || Section<bool>(TracePoints.PercussionOnly, index) || solos.Contains(span.SectionId))
                 continue;
 
-            var changed = Section<ImmutableDictionary<int, DrumRole>>(TracePoints.DrumRoles, span.SectionId);
-            var kit = Section<SectionKit>(TracePoints.Kit, span.SectionId);
+            var changed = Section<ImmutableDictionary<int, DrumRole>>(TracePoints.DrumRoles, index);
+            var kit = Section<SectionKit>(TracePoints.Kit, index);
             DrumRole RoleOf(int track) => changed.TryGetValue(track, out var role) ? role : SongRole(track);
-            var label = (Section<bool>(TracePoints.Breakdown, span.SectionId) ? ", a breakdown" : "") + (Section<System.Collections.Immutable.ImmutableArray<double>>(TracePoints.StopTime, span.SectionId).Length > 0 ? ", stop time" : "");
+            var label = (Section<bool>(TracePoints.Breakdown, index) ? ", a breakdown" : "") + (Section<System.Collections.Immutable.ImmutableArray<double>>(TracePoints.StopTime, index).Length > 0 ? ", stop time" : "");
             var from = song.DrumsFrom(index);
             var bars = span.BarCount;
             for (var bar = from * span.Meter.PhraseBars; bar < bars; bar++)

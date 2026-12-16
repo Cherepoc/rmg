@@ -19,19 +19,20 @@ public sealed class PushTest
         var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("funk")))))
         {
-            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+            // each appearance pushing as it plays, its own variant's or its section's
+            bool Pushing(int index) => song.EntryAt(TracePoints.Push, index) is { Value: true };
             var changes = song.ChordChanges;
             var chords = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Chords))?.ToArray() ?? [];
             var kick = song.Song.Notes!.Where(x => kicks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position).ToArray();
-            // but in and at the end of a phrase in stop time, which a push leaves be, its fill landing there
-            var stopped = song.Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
+            // but in and at the end of a phrase in stop time, which a push leaves be, its fill landing there, an appearance's own
+            // variant's among them, which record where it plays
+            var stopped = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
             // and in and at the end of a bar of ensemble hits, which a push leaves be as it does stop time
-            var hits = song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
+            var hits = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!).ToArray();
             bool InStopTime(double at) => song.Song.Map!.Sections.Any(s => stopped.Any(x => Math.Abs(x - s.Start) < 1e-6) && at >= s.Start - 1e-9 && at <= s.Start + s.Meter.PhraseDuration + 1e-9)
                                           || song.Song.Map!.Sections.Any(s => hits.Any(x => at >= x - 1e-9 && at <= x + s.Meter.BarDuration + 1e-9 && s.IsWithin(x)));
             // but in a polymeter, whose cycle runs across the changes (Pushes)
-            var polymetric = song.PolymeterPlans.Keys.ToHashSet();
-            foreach (var (span, index) in song.Song.Map!.Sections.Select((x, i) => (x, i)).Where(x => pushing.Contains(x.x.SectionId) && !song.Solos.ContainsKey(x.i) && !polymetric.Contains(x.x.SectionId)))
+            foreach (var (span, index) in song.Song.Map!.Sections.Select((x, i) => (x, i)).Where(x => Pushing(x.i) && !song.Solos.ContainsKey(x.i) && song.PolymeterAt(x.i) is null))
             foreach (var change in changes.Where(x => x > span.Start + 1e-9 && x < span.End - 1e-9 && Math.Abs(Math.IEEERemainder(x - span.Start, span.Meter.BarDuration)) < 1e-6 && !InStopTime(x)))
             {
                 pushed++;
@@ -58,7 +59,7 @@ public sealed class PushTest
     {
         var sections = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
-        foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.Push))
+        foreach (var entry in song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.Push))
         {
             sections++;
             await Assert.That((bool)entry.Value!).IsFalse().Because($"seed {song.Seed}");

@@ -12,8 +12,9 @@ public sealed class BreakdownTest
     /// <summary>A preset with every section that may break down broken down.</summary>
     private static Genre Always(string preset) => GenrePresets.With(preset, GenreChoices.Breakdown, ("sections", 1));
 
+    /// <summary>Whether each appearance breaks down, as it plays, its own variant's or its section's.</summary>
     private static bool[] Breakdowns(CorpusSong song) =>
-        [..song.Map.Sections.Select(x => song.Trace.Any(t => t.Point == TracePoints.Breakdown && t.Section == x.SectionId && (bool)t.Value!))];
+        [..song.Map.Sections.Select((_, index) => song.EntriesAt(TracePoints.Breakdown, index).Any(t => (bool)t.Value!))];
 
     /// <summary>
     ///     A breakdown is a bridge or a free form's section, never the first; its drums in half time, its ground led by its
@@ -28,29 +29,30 @@ public sealed class BreakdownTest
         {
             var structure = (SongStructure)song.Trace.Single(t => t.Point == TracePoints.SongForm).Value!;
             var breakdowns = Breakdowns(song);
+            // each appearance as it plays, its own variant's or its section's
             foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)).Where(x => breakdowns[x.i]))
             {
                 found++;
                 var because = $"seed {song.Seed} section {index}";
                 await Assert.That(structure.Roles[span.SectionId] is SectionRole.Bridge or SectionRole.Free).IsTrue().Because(because);
                 await Assert.That(span.SectionId).IsNotEqualTo(song.Map.Sections[0].SectionId).Because(because);
-                await Assert.That(song.Trace.Single(t => t.Point == TracePoints.TimeFeel && t.Section == span.SectionId).Value).IsEqualTo(1).Because(because);
+                await Assert.That(song.EntryAt(TracePoints.TimeFeel, index)!.Value).IsEqualTo(1).Because(because);
                 // its ground led by the kick where its kit has one, not a tom keeping a tom groove's time, as the kick plays with the riff
-                var kit = (SectionKit)song.Trace.Last(t => t.Point == TracePoints.Kit && t.Section == span.SectionId).Value!;
+                var kit = (SectionKit)song.EntriesAt(TracePoints.Kit, index).Last().Value!;
                 var hasKick = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Drum).Select(x => DrumGroups.GetDrum(x.Key))
                     .Any(x => x.MainRole == DrumRole.Ground && x.Family.HasFlag(DrumFamily.Kit));
-                if (hasKick && !(bool)song.Trace.Last(t => t.Point == TracePoints.PercussionOnly && t.Section == span.SectionId).Value!)
+                if (hasKick && !(bool)song.EntriesAt(TracePoints.PercussionOnly, index).Last().Value!)
                     await Assert.That(kit.Leads[DrumRole.Ground].MainRole).IsEqualTo(DrumRole.Ground).Because(because);
                 if (song.Solos.ContainsKey(index))
                     continue;
                 // its kick with the riff, as laid where its drums keep time and its riff (or its bass, where it has none) plays
-                var figures = (ImmutableDictionary<FigurePlayer, string>)song.Trace.Single(t => t.Point == TracePoints.Figures && t.Section == span.SectionId).Value!;
+                var figures = song.FiguresAt(index);
                 var leader = song.Absent.Contains(TrackRole.Riff) ? song.Track(TrackRole.Bass) : song.Track(TrackRole.Riff);
                 if (!song.Resting(span).Contains(TrackRole.Drum) && song.Song.Notes!.GetValueOrDefault(leader)?.Any(n => n.IsWithin(span.Start, span.End)) == true)
                     await Assert.That(figures.GetValueOrDefault(FigurePlayer.Ground)).IsEqualTo("withRiff").Because(because);
                 // its riff chugging, and its kick on the riff's notes in the bars the riff plays, but a phrase's last, where a fill
                 // plays, and the landing on a phrase's first beat
-                await Assert.That(song.Trace.Single(t => t.Point == TracePoints.Chugs && t.Section == span.SectionId).Value).IsEqualTo(true).Because(because);
+                await Assert.That(song.EntryAt(TracePoints.Chugs, index)!.Value).IsEqualTo(true).Because(because);
                 if (song.Song.Notes!.TryGetValue(song.Track(TrackRole.Riff), out var riff))
                     foreach (var (bar, barIndex) in Enumerable.Range(0, span.BarCount).Select(x => (span.Bar(x), x)).Where(x => (x.x + 1) % span.Meter.PhraseBars != 0))
                     {

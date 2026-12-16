@@ -95,10 +95,10 @@ public sealed class StopTimeTest
         await Assert.That(true).IsTrue();
     }
 
-    /// <summary>The song's stop-time phrases, its start, end and bar, as the trace has them.</summary>
+    /// <summary>The song's stop-time phrases, its start, end and bar, as the trace has them, an appearance's own variant's among them, which record where it plays.</summary>
     private static IEnumerable<(double Start, double End, double Bar)> StopTimeSpans(CorpusSong song)
     {
-        var stopping = song.Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!).ToArray();
+        var stopping = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (System.Collections.Immutable.ImmutableArray<double>)x.Value!).ToArray();
         return song.Song.Map!.Sections.Where(x => stopping.Any(s => Math.Abs(s - x.Start) < 1e-6))
             .Select(x => (x.Start, Math.Min(x.End, x.Start + x.Meter.PhraseDuration), x.Meter.BarDuration));
     }

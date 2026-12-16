@@ -87,9 +87,12 @@ public sealed class GateTest
     private static IEnumerable<SectionSpan> Plays(CorpusSong song) =>
         song.Map.Plays.Where(x => !(x.IsEnding && FormLayers.HasFinalChord(song.Map.Ending.Kind))).Select(x => x.Span);
 
-    /// <summary>Whether a place falls in a bar of ensemble hits, which the band strikes on the kick's notes, off the beats too (StopTime).</summary>
+    /// <summary>
+    ///     Whether a place falls in a bar of ensemble hits, which the band strikes on the kick's notes, off the beats too
+    ///     (StopTime), an appearance's own variant's among them, which record where it plays.
+    /// </summary>
     private static bool InHitBar(CorpusSong song, double position) =>
-        song.Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)
+        song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)
             .Any(start => song.Map.PlayingAt(start) is { } play && position >= start - 1e-9 && position < start + play.Span.Meter.BarDuration - 1e-9);
 
     [Test]

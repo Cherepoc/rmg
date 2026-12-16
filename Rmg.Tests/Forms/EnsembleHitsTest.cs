@@ -8,12 +8,15 @@ namespace Rmg.Tests.Forms;
 /// <summary>Ensemble hits (<see cref="StopTime" />): a section's last bar before a louder one, the band striking with the ground, a kit's kick or a percussion band's conga, and resting between.</summary>
 public sealed class EnsembleHitsTest
 {
-    /// <summary>The bars a song strikes, with the ground's onsets in each, the song's drums of the ground role.</summary>
+    /// <summary>
+    ///     The bars a song strikes, with the ground's onsets in each, the song's drums of the ground role, an appearance's own
+    ///     variant's among them, which record where it plays.
+    /// </summary>
     private static IEnumerable<(double Start, double End, double[] Ground)> Struck(CorpusSong song)
     {
         var grounds = song.Song.TrackDefinitions.Where(x => x.Value is PercussionInstrumentTrack drum && DrumRoles.Of(drum.StateMap) == DrumRole.Ground).Select(x => x.Key).ToHashSet();
         var onsets = song.Song.Notes!.Where(x => grounds.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position).ToArray();
-        foreach (var start in song.Trace.Where(t => t.Point == TracePoints.EnsembleHits).SelectMany(t => (ImmutableArray<double>)t.Value!))
+        foreach (var start in song.Trace.Concat(song.VariantTrace).Where(t => t.Point == TracePoints.EnsembleHits).SelectMany(t => (ImmutableArray<double>)t.Value!))
         {
             var span = song.Map.Sections.First(x => x.IsWithin(start));
             var end = Math.Min(span.End, start + span.Meter.BarDuration);

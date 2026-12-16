@@ -18,13 +18,13 @@ public sealed class BassOnKickTest
         var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         var bass = song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Bass))?.Select(x => x.Position).Distinct().ToArray() ?? [];
         var kick = song.Song.Notes!.Where(x => kicks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => Math.Round(x.Position, 4)).ToHashSet();
-        var figures = song.Trace.Where(t => t.Point == TracePoints.Figures).ToDictionary(t => t.Section, t => (ImmutableDictionary<FigurePlayer, string>)t.Value!);
-        foreach (var span in song.Map.Sections)
+        // each appearance's figures as it plays, its own variant's or its section's
+        foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
         foreach (var (start, end) in Enumerable.Range(0, span.BarCount).Select(span.Bar))
         {
             var inBar = bass.Where(x => x >= start - 1e-9 && x < end - 1e-9).ToArray();
             if (inBar.Length > 0 && kick.Any(x => x >= start - 1e-9 && x < end - 1e-9))
-                yield return (figures.GetValueOrDefault(span.SectionId)?.GetValueOrDefault(FigurePlayer.Bass), inBar, kick);
+                yield return (song.FiguresAt(index).GetValueOrDefault(FigurePlayer.Bass), inBar, kick);
         }
     }
 
@@ -64,7 +64,7 @@ public sealed class BassOnKickTest
         foreach (var genre in new[] { "trap", "hipHop" })
         {
             var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))).Where(x => !x.Absent.Contains(TrackRole.Bass)).ToArray();
-            foreach (var group in songs.GroupBy(x => x.Trace.Any(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(FigurePlayer.Bass) == "withKick")))
+            foreach (var group in songs.GroupBy(x => x.Trace.Concat(x.VariantTrace).Any(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(FigurePlayer.Bass) == "withKick")))
             {
                 var notes = group.SelectMany(x => x.Notes(x.Track(TrackRole.Bass)).Zip(x.Notes(x.Track(TrackRole.Bass)).Skip(1))).ToArray();
                 Console.WriteLine($"{genre}, {(group.Key ? "on the kick" : "its own")}: {notes.Count(x => x.First.Position + x.First.Value.Duration > x.Second.Position + 1e-6 && x.Second.Position > x.First.Position + 1e-6) / (double)Math.Max(1, notes.Length):P1} of its notes rendered overlapping the next");
