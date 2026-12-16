@@ -30,6 +30,26 @@ public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int?
     ///     same draw as the take for every appearance of that number, the appearance only saying where it plays.
     /// </summary>
     public Appearance? Appearance { get; init; }
+
+    /// <summary>
+    ///     What of the section the take draws again, its chords or who plays, over the section's every draw, which takes the
+    ///     rest; none for every draw of the section or its part's. Only of a section's take, numbered from 0, 0 its original
+    ///     kept under the section's take, as a part's is (<see cref="SongTakes.ConcernOf" />).
+    /// </summary>
+    public TakeConcern? Concern { get; init; }
+}
+
+/// <summary>
+///     What of a section a take draws again apart from the rest (<see cref="Take.Concern" />), each by a number of its own,
+///     which its seed folds in and which must stay as it is.
+/// </summary>
+public enum TakeConcern
+{
+    /// <summary>Its chord changes: its scale and home, how often its chords change, its progression and its chords' scales and devices, whether it loops, its chords' shapes' pool.</summary>
+    Chords = 1,
+
+    /// <summary>Who plays: the parts it rests, the first time it plays and later, and its textures.</summary>
+    Plays = 2
 }
 
 /// <summary>
@@ -70,7 +90,13 @@ public sealed class SongTakes
     /// </summary>
     public const long LetterDomain = 0x4C45_5454_4552_0001;
 
-    private readonly ImmutableDictionary<(long Section, TrackRole? Part, Appearance? At), long> _numbers;
+    /// <summary>
+    ///     The marker a concern's take folds into its key after its section, a 64-bit constant no part is, so that a concern's
+    ///     take of a number draws apart from its section's take of that number (<see cref="Take.Concern" />).
+    /// </summary>
+    public const long ConcernDomain = 0x434F_4E43_4552_0001;
+
+    private readonly ImmutableDictionary<(long Section, TrackRole? Part, TakeConcern? Concern, Appearance? At), long> _numbers;
 
     // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, letter and appearance
     private readonly ImmutableDictionary<(long Section, TrackRole Part, int Letter, Appearance? At), long> _letters;
@@ -85,7 +111,9 @@ public sealed class SongTakes
     public SongTakes(IEnumerable<Take> takes, IReadOnlyDictionary<int, TrackRole> roles)
     {
         var given = takes.ToArray();
-        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part, x.Appearance), x => x.Number);
+        if (given.Any(x => x.Concern is not null && (x.Part is not null || x.Letter is not null)))
+            throw new ArgumentException("A concern's take is of a section's, of no part nor letter.", nameof(takes));
+        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part, x.Concern, x.Appearance), x => x.Number);
         _letters = given.Where(x => x.Letter is not null).ToImmutableDictionary(
             x => (x.Section.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
         _roles = roles;
@@ -121,30 +149,41 @@ public sealed class SongTakes
 
     /// <summary>
     ///     A stream's seed as the takes have it: drawn again from the take of the part it is its own where it has one, else
-    ///     from its section's, an appearance's own before every appearance's, mixed with the take's entry, the section and the
-    ///     part, so that two takes of one number at two addresses draw apart; as it is where neither is given.
+    ///     from the take of its concern where it is one the section's parts share and has one, else from its section's, an
+    ///     appearance's own before every appearance's, mixed with the take's entry, the section and the part or the concern,
+    ///     so that two takes of one number at two addresses draw apart; as it is where none is given.
     /// </summary>
     /// <param name="seed">The stream's own seed.</param>
     /// <param name="part">The part the stream is its own, by its tag (<see cref="PartOf" />); none for one the section's parts share.</param>
-    public ulong Apply(ulong seed, SectionKey section, TrackRole? part)
+    /// <param name="concern">The concern a stream the section's parts share is of (<see cref="ConcernOf" />); none for one only the section's every draw takes.</param>
+    public ulong Apply(ulong seed, SectionKey section, TrackRole? part, TakeConcern? concern)
     {
-        // the appearance's own part's take, then its own section's, then every appearance's part's and section's
+        // the appearance's own part's take, then its own concern's, then its own section's, then every appearance's part's,
+        // concern's and section's
         if (_at is { } at)
         {
-            if (part is { } role && _numbers.TryGetValue((section.Value, role, at), out var own))
+            if (part is { } role && _numbers.TryGetValue((section.Value, role, null, at), out var own))
                 return PartTake(seed, section, role, own);
-            if (_numbers.TryGetValue((section.Value, null, at), out var whole))
+            if (concern is { } of && _numbers.TryGetValue((section.Value, null, of, at), out var concerned))
+                return ConcernTake(seed, section, of, concerned);
+            if (_numbers.TryGetValue((section.Value, null, null, at), out var whole))
                 return SectionTake(seed, section, whole);
         }
-        if (part is { } every && _numbers.TryGetValue((section.Value, every, null), out var everyOwn))
+        if (part is { } every && _numbers.TryGetValue((section.Value, every, null, null), out var everyOwn))
             return PartTake(seed, section, every, everyOwn);
-        return _numbers.TryGetValue((section.Value, null, null), out var everyWhole) ? SectionTake(seed, section, everyWhole) : seed;
+        if (concern is { } everyOf && _numbers.TryGetValue((section.Value, null, everyOf, null), out var everyConcerned))
+            return ConcernTake(seed, section, everyOf, everyConcerned);
+        return _numbers.TryGetValue((section.Value, null, null, null), out var everyWhole) ? SectionTake(seed, section, everyWhole) : seed;
     }
 
     private static ulong PartTake(ulong seed, SectionKey section, TrackRole role, long number) =>
         number == 0 ? seed : Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, (long)role), number));
 
     private static ulong SectionTake(ulong seed, SectionKey section, long number) => Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, -1), number));
+
+    private static ulong ConcernTake(ulong seed, SectionKey section, TakeConcern concern, long number) => number == 0
+        ? seed
+        : Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(Seeds.Key(Seeds.Key(section.Value, -1), ConcernDomain), (long)concern), number));
 
     /// <summary>
     ///     A song's stream's seed for a place in a section as the takes have it, by the stream's tag (<see cref="TagOf" />): a
@@ -168,7 +207,8 @@ public sealed class SongTakes
                 : throw new ArgumentOutOfRangeException(nameof(other), other, $"The stream {stream} is drawn by a track, which the song has not."),
             _ => null
         };
-        var taken = section is not { } key || tag.Scope == StreamScope.Plan ? seed : Apply(seed, key, part);
+        // a song's stream of no concern, which only its section's every draw takes
+        var taken = section is not { } key || tag.Scope == StreamScope.Plan ? seed : Apply(seed, key, part, null);
         if (StateTrace.IsRunning)
             StateTrace.RecordSong(TracePoints.TakenStream, $"{stream} at {place}", new TakenStream(stream, place, part, seed, taken));
         return taken;
@@ -238,7 +278,10 @@ public sealed class SongTakes
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "A song's stream is placed by its tag, which every stream has.")
     };
 
-    /// <summary>The part a section's stream is its own, which a take of the part draws again; none for a stream its parts share, its chords, who plays, its feel and its form.</summary>
+    /// <summary>
+    ///     The part a section's stream is its own, which a take of the part draws again; none for a stream its parts share, its
+    ///     chords, who plays, its feel and its form, or one drawn by a track. A stream added says which, or fails here.
+    /// </summary>
     internal static TrackRole? PartOf(SectionStream stream) => stream switch
     {
         SectionStream.MelodyAnswer or SectionStream.MelodyLeading or SectionStream.MelodyImprovisation or SectionStream.Hook or SectionStream.HookMoves
@@ -254,7 +297,51 @@ public sealed class SongTakes
         SectionStream.RhythmArpeggio => TrackRole.Rhythm,
         // the drums' streams by a drum's track their track's part's (IsByTrack)
         SectionStream.Percussion or SectionStream.Kit or SectionStream.KitCompanion or SectionStream.Drums => TrackRole.Drum,
-        _ => null
+        // what its parts share: its chords, who plays, its feel, its bars' states and its form
+        SectionStream.Scale or SectionStream.Home or SectionStream.HarmonicRhythm or SectionStream.Progression or SectionStream.NamedProgression
+            or SectionStream.Turnaround or SectionStream.CadenceRaise or SectionStream.DominantChords or SectionStream.ChordScales or SectionStream.ChordOwnScales
+            or SectionStream.Mediants or SectionStream.MinorMediants or SectionStream.HeldHome or SectionStream.PassingChords or SectionStream.Vamp
+            or SectionStream.Planing or SectionStream.PlaningModes or SectionStream.DeceptiveCadence or SectionStream.CadentialSixFour or SectionStream.Loop
+            or SectionStream.VerseOverRiff or SectionStream.ChordPool or SectionStream.Arrangement or SectionStream.Length or SectionStream.Unconventionality
+            or SectionStream.TimeFeel or SectionStream.Feel or SectionStream.Chugs or SectionStream.Breakdown or SectionStream.SectionState or SectionStream.SectionPool
+            or SectionStream.BarStates or SectionStream.PhraseScheme or SectionStream.Form or SectionStream.Course => null,
+        // drawn by a track, its part the track's (IsByTrack)
+        SectionStream.DrumPresence or SectionStream.DrumStrokes or SectionStream.DrumRoles or SectionStream.DrumBindings or SectionStream.DrumFeels
+            or SectionStream.PitchedTracks or SectionStream.DrumTracks or SectionStream.ArpeggioOrder or SectionStream.CalmArpeggio => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "A section's stream is a part's or none, which every stream says.")
+    };
+
+    /// <summary>
+    ///     The concern a section's stream is of, which a take of the concern draws again over its section's take
+    ///     (<see cref="Take.Concern" />); none for one only the section's every draw takes, or a part's own.
+    /// </summary>
+    internal static TakeConcern? ConcernOf(SectionStream stream) => stream switch
+    {
+        // its chord changes: everything its harmony draws, its scale among them so that its chords kept keep their mode, whether
+        // it loops another's, and its chords' shapes' pool
+        SectionStream.Scale or SectionStream.Home or SectionStream.HarmonicRhythm or SectionStream.Progression or SectionStream.NamedProgression
+            or SectionStream.Turnaround or SectionStream.CadenceRaise or SectionStream.DominantChords or SectionStream.ChordScales or SectionStream.ChordOwnScales
+            or SectionStream.Mediants or SectionStream.MinorMediants or SectionStream.HeldHome or SectionStream.PassingChords or SectionStream.Vamp
+            or SectionStream.Planing or SectionStream.PlaningModes or SectionStream.DeceptiveCadence or SectionStream.CadentialSixFour or SectionStream.Loop
+            or SectionStream.VerseOverRiff or SectionStream.ChordPool => TakeConcern.Chords,
+        // who plays: the parts it rests, the first time and later, and its textures
+        SectionStream.Arrangement => TakeConcern.Plays,
+        // the rest of what its parts share, its feel, its bars' states, its devices and its form, which only its every draw takes;
+        // the draws of its chords' shapes among its state's and its bars' states' drawn as its chords are (SectionGenerator.ChordsStream)
+        SectionStream.Length or SectionStream.Unconventionality or SectionStream.TimeFeel or SectionStream.Feel or SectionStream.Chugs or SectionStream.Breakdown
+            or SectionStream.SectionState or SectionStream.SectionPool or SectionStream.BarStates or SectionStream.PhraseScheme or SectionStream.Form
+            or SectionStream.Course => null,
+        // a part's own and those drawn by a track, which its part's take draws again
+        SectionStream.MelodyAnswer or SectionStream.MelodyLeading or SectionStream.MelodyImprovisation or SectionStream.Hook or SectionStream.HookMoves
+            or SectionStream.MelodyRhythms or SectionStream.SungEighths or SectionStream.TripletFlow or SectionStream.LineScale or SectionStream.MelodyBusyness
+            or SectionStream.RegisterFreedom or SectionStream.BassImprovisation or SectionStream.BassLeading or SectionStream.OctaveBass or SectionStream.AlternatingBass
+            or SectionStream.Boogie or SectionStream.CounterLeading or SectionStream.CounterImprovisation or SectionStream.Riff or SectionStream.RiffLeading
+            or SectionStream.RiffImprovisation or SectionStream.RiffLineScale or SectionStream.PowerChords or SectionStream.Drone or SectionStream.RiffHook
+            or SectionStream.TwinLead or SectionStream.Arpeggio or SectionStream.RhythmArpeggio or SectionStream.Percussion or SectionStream.Kit
+            or SectionStream.KitCompanion or SectionStream.Drums or SectionStream.DrumPresence or SectionStream.DrumStrokes or SectionStream.DrumRoles
+            or SectionStream.DrumBindings or SectionStream.DrumFeels or SectionStream.PitchedTracks or SectionStream.DrumTracks or SectionStream.ArpeggioOrder
+            or SectionStream.CalmArpeggio => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "A section's stream is of a concern or none, which every stream says.")
     };
 
     /// <summary>

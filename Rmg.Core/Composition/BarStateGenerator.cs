@@ -21,12 +21,18 @@ internal sealed class BarStateGenerator
     // how the bass leads into its chords
     private const int BassLeadingStream = 101;
 
+    // the bars' pick of the chord pool, drawn after the other timelines', from the chords' sequence
+    private const int ChordPickStream = 3;
+
     // the home's and the cadence's chords, the voicing's resets, the melody's contour and its phrase end, each its own
     private const int HomeChordStream = 102, CadenceChordStream = 103, ResetsStream = 104, ContourStream = 105, PhraseEndStream = 106, HalfRestStream = 107;
 
     // the state that changes along the pattern besides the progression; every state has its own timeline, so each can
     // change at its own pace
     private readonly ImmutableArray<IStateTimelineGenerator> _timelineGenerators;
+
+    // the bars' pick of the chord pool, which shapes their chords
+    private readonly IStateTimelineGenerator _chordPick;
 
     private readonly Meter _meter;
 
@@ -61,15 +67,15 @@ internal sealed class BarStateGenerator
                 LayerStates.NextNoteDurationFactor,
                 PoolSize,
                 "Bar"
-            ),
-            StateTimelineGenerator.Create(
-                CompositionStateKinds.ChordPool.Index,
-                meter.BarDuration,
-                LayerStates.ChordPoolIndex,
-                PoolSize,
-                "Bar"
             )
         ];
+        _chordPick = StateTimelineGenerator.Create(
+            CompositionStateKinds.ChordPool.Index,
+            meter.BarDuration,
+            LayerStates.ChordPoolIndex,
+            PoolSize,
+            "Bar"
+        );
     }
 
     /// <param name="scale">The section's scale, which every bar plays in.</param>
@@ -82,9 +88,14 @@ internal sealed class BarStateGenerator
     /// <param name="unconventionality">The chords facet, which the home's and the cadence's chord shapes are drawn by.</param>
     /// <param name="bassLeading">How much the section's bass leads into the chords, from 0 to 1.</param>
     /// <param name="context">The section's random sequence.</param>
+    /// <param name="chords">
+    ///     The sequence its chords' shapes are drawn from, the home's, the cadence's and the bars' pick of the pool: the
+    ///     section's, but where its Chord changes take has another (<see cref="TakeConcern.Chords" />).
+    /// </param>
     /// <param name="facets">How far the section strays from convention: its melody facet leans the melody's contour, its chords facet the bass's arrivals.</param>
     public StateTimelineMap Generate(
         IGenerationContext context,
+        IGenerationContext chords,
         Scale scale,
         ImmutableArray<int> progression,
         HarmonicRhythm harmonicRhythm,
@@ -99,6 +110,7 @@ internal sealed class BarStateGenerator
     {
         // each state draws from its own random sequence, so tuning one does not change the others
         var seed = context.GenerateSeed();
+        var chordSeed = chords.GenerateSeed();
         var changes = harmonicRhythm.Changes;
         var cadencePosition = changes[^1];
         var progressionTimeline = StateTimeline.Create(
@@ -132,8 +144,8 @@ internal sealed class BarStateGenerator
 
         // the home chord plays a plain chord and the cadence one with pull; the chords between pick from the pool; a planed
         // section's every chord the home's, its shape moved
-        var homeChord = ImmutableArray.Create(unconventionality.GenerateHomeChord(context.CreateContext(Seeds.Derive(seed, HomeChordStream)))).ToTimelineItem(0.0);
-        var cadenceChord = ImmutableArray.Create(unconventionality.GenerateCadenceChord(context.CreateContext(Seeds.Derive(seed, CadenceChordStream)))).ToTimelineItem(cadencePosition);
+        var homeChord = ImmutableArray.Create(unconventionality.GenerateHomeChord(chords.CreateContext(Seeds.Derive(chordSeed, HomeChordStream)))).ToTimelineItem(0.0);
+        var cadenceChord = ImmutableArray.Create(unconventionality.GenerateCadenceChord(chords.CreateContext(Seeds.Derive(chordSeed, CadenceChordStream)))).ToTimelineItem(cadencePosition);
         // and a six-four the home's, before the cadence's
         ImmutableArray<TimelineItem<ImmutableArray<Chord>>> between = [
             ..changes.Length > 2 && (sixFour is null || sixFour.Start > changes[1] + 1e-9) ? [ImmutableArray<Chord>.Empty.ToTimelineItem(changes[1])] : ImmutableArray<TimelineItem<ImmutableArray<Chord>>>.Empty,
@@ -152,6 +164,7 @@ internal sealed class BarStateGenerator
                 .._timelineGenerators.Select((generator, index) =>
                     generator.Generate(context.CreateContext(Seeds.Derive(seed, index)), _meter.PatternDuration)
                 ),
+                _chordPick.Generate(chords.CreateContext(Seeds.Derive(chordSeed, ChordPickStream)), _meter.PatternDuration),
                 StateTimeline.Create(_meter.PatternDuration, StateKinds.ScaleOffsets, [scale.Offsets.ToTimelineItem(0.0)]).WithLayer(Layers.Section),
                 progressionTimeline,
                 changeTimeline,

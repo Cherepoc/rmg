@@ -25,15 +25,15 @@ public sealed class AppearanceEditTest
         var takes = new SongTakes([new Take(chorus, TrackRole.Melody, 2, null), new Take(chorus, null, 3, null) { Appearance = second }, new Take(chorus, TrackRole.Bass, 0, null) { Appearance = second }],
             ImmutableDictionary<int, TrackRole>.Empty);
         // every appearance's alone where none is its own
-        await Assert.That(takes.At(first).Apply(seed, chorus, TrackRole.Melody)).IsEqualTo(every.Apply(seed, chorus, TrackRole.Melody));
-        await Assert.That(takes.At(first).Apply(seed, chorus, null)).IsEqualTo(seed);
+        await Assert.That(takes.At(first).Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(every.Apply(seed, chorus, TrackRole.Melody, null));
+        await Assert.That(takes.At(first).Apply(seed, chorus, null, null)).IsEqualTo(seed);
         // the appearance's section take over every appearance's melody take, its bass kept as made
         var whole = new SongTakes([new Take(chorus, null, 3, null)], ImmutableDictionary<int, TrackRole>.Empty);
-        await Assert.That(takes.At(second).Apply(seed, chorus, TrackRole.Melody)).IsEqualTo(whole.Apply(seed, chorus, TrackRole.Melody));
-        await Assert.That(takes.At(second).Apply(seed, chorus, TrackRole.Bass)).IsEqualTo(seed);
+        await Assert.That(takes.At(second).Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(whole.Apply(seed, chorus, TrackRole.Melody, null));
+        await Assert.That(takes.At(second).Apply(seed, chorus, TrackRole.Bass, null)).IsEqualTo(seed);
         // a section without takes as it was, and every appearance's takes read alone without an appearance
-        await Assert.That(takes.At(second).Apply(seed, verse, TrackRole.Melody)).IsEqualTo(seed);
-        await Assert.That(takes.Apply(seed, chorus, null)).IsEqualTo(seed);
+        await Assert.That(takes.At(second).Apply(seed, verse, TrackRole.Melody, null)).IsEqualTo(seed);
+        await Assert.That(takes.Apply(seed, chorus, null, null)).IsEqualTo(seed);
         await Assert.That(takes.HasOwn(chorus, second)).IsTrue();
         await Assert.That(takes.HasOwn(chorus, first) || takes.HasOwn(verse, second)).IsFalse();
     }

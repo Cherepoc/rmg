@@ -581,7 +581,7 @@ internal sealed record SongDecisions(
         string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
             if (!played.Any(id => structure.KeyOf(id) == take.Section))
-                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter, Appearance = take.Appearance });
+                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = take.Appearance });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
@@ -603,7 +603,7 @@ internal sealed record SongDecisions(
         // a take or a set of an appearance the song does not play now not applied
         foreach (var take in overrides.Takes ?? [])
             if (take.Appearance is { } at && played.Any(id => structure.KeyOf(id) == take.Section) && !played.Where((id, index) => structure.KeyOf(id) == take.Section && AppearanceAt(index) == at).Any())
-                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter, Appearance = at });
+                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = at });
         foreach (var set in overrides.Sets ?? [])
             if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
                 notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
@@ -816,7 +816,7 @@ internal sealed record SongDecisions(
             if (take is { Part: { } part, Letter: { } letter }
                 && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section && (take.Appearance is not { } own || AppearanceAt(x.index) == own)).ToArray() is [var first, ..] at
                 && LetterNotPlayed(take.Appearance is null ? generateSection(first.id) : MadeAt(first.index), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
-                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Letter = letter, Appearance = take.Appearance });
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = letter, Appearance = take.Appearance });
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,
@@ -843,6 +843,9 @@ internal sealed record SongDecisions(
 
     /// <summary>A take's part by its name as the view gives it, none for its section's every draw, so that whoever edited it can tell which take was not applied.</summary>
     private static string? PartOf(Take take) => take.Part is { } part ? GenreChoices.Name(part.ToString()) : null;
+
+    /// <summary>A take's concern by its name as the request gives it, none for a take of every draw, so that whoever edited it can tell which take was not applied.</summary>
+    private static string? ConcernOf(Take take) => take.Concern is { } concern ? GenreChoices.Name(concern.ToString()) : null;
 
     /// <summary>
     ///     Why a section does not play a part's bar pattern that a take addresses (<see cref="Take.Letter" />), none where it

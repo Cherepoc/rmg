@@ -272,12 +272,16 @@ internal sealed class SectionGenerator
     ///     others as they are; one by a track the track's part's, which a take of the part draws again (<see cref="SongTakes" />).
     /// </summary>
     private IGenerationContext Stream(int sectionId, SectionStream stream, int place) => _context.CreateContext(SongTakes.IsByTrack(stream)
-        ? _takes.Apply(Seeds.Derive(OwnSeed(sectionId, stream), place), _keyOf(sectionId), _tracks.Definitions.TryGetValue(place, out var track) ? track.Role.Source() : null)
+        ? _takes.Apply(Seeds.Derive(OwnSeed(sectionId, stream), place), _keyOf(sectionId), _tracks.Definitions.TryGetValue(place, out var track) ? track.Role.Source() : null,
+            SongTakes.ConcernOf(stream))
         : Seeds.Derive(StreamSeed(sectionId, stream), place));
 
-    /// <summary>The seed of <see cref="Stream" />, for a decision that derives its own sequences from it, as a take of its section or its part has it.</summary>
+    /// <summary>
+    ///     The seed of <see cref="Stream" />, for a decision that derives its own sequences from it, as a take of its section,
+    ///     its part or its concern has it.
+    /// </summary>
     private ulong StreamSeed(int sectionId, SectionStream stream) =>
-        SongTakes.IsForm(stream) ? OwnSeed(sectionId, stream) : _takes.Apply(OwnSeed(sectionId, stream), _keyOf(sectionId), SongTakes.PartOf(stream));
+        SongTakes.IsForm(stream) ? OwnSeed(sectionId, stream) : _takes.Apply(OwnSeed(sectionId, stream), _keyOf(sectionId), SongTakes.PartOf(stream), SongTakes.ConcernOf(stream));
 
     /// <summary>
     ///     A section's tracks' bar patterns' seeds as takes of their letters have them, each by its track's part, a riff's
@@ -285,6 +289,23 @@ internal sealed class SectionGenerator
     /// </summary>
     private Func<int, int, ulong, ulong> LetterTakes(int sectionId) =>
         (track, letter, seed) => _takes.ApplyLetter(seed, _keyOf(sectionId), _tracks.Definitions[track].Role.Source(), letter);
+
+    /// <summary>
+    ///     The sequence a stream's draws of the section's chords take, where the stream draws its other decisions too: its own
+    ///     seed as the section's Chord changes take has it, over the section's take, so that the chords kept under a take of
+    ///     the section draw as they were and a take of its chords draws them alone again (<see cref="TakeConcern.Chords" />);
+    ///     the stream's own sequence's seed where neither is given, or the section's take alone, so that those draw as they did.
+    /// </summary>
+    private IGenerationContext ChordsStream(int sectionId, SectionStream stream) => _context.CreateContext(ChordsSeed(sectionId, stream));
+
+    private ulong ChordsSeed(int sectionId, SectionStream stream) => _takes.Apply(OwnSeed(sectionId, stream), _keyOf(sectionId), null, TakeConcern.Chords);
+
+    /// <summary>
+    ///     A section's state drawn from a stream that draws its chords' kinds among others, those kinds drawn again from the
+    ///     stream's chords' sequence where it differs from the stream's (<see cref="ChordsStream" />), every other kind as drawn.
+    /// </summary>
+    private StateMap ChordsTaken(int sectionId, SectionStream stream, StateMap drawn, Func<IGenerationContext, StateMap> draw, IStateKind[] kinds) =>
+        ChordsSeed(sectionId, stream) == StreamSeed(sectionId, stream) ? drawn : drawn.Except(kinds).MergeWith(draw(ChordsStream(sectionId, stream)).Subset(kinds));
 
     /// <summary>A section's stream's own seed, by what the section is and the stream, before any take.</summary>
     private ulong OwnSeed(int sectionId, SectionStream stream) => Seeds.Derive(Seeds.Derive(_seed, _keyOf(sectionId).Value), (int)stream);
@@ -330,16 +351,18 @@ internal sealed class SectionGenerator
             feelChange = Source.FeelChange;
         if (feelChange is { } feelOfSection)
             StateTrace.RecordSection(TracePoints.Feel, SectionTrace, sectionId, $"{feelOfSection}", feelOfSection);
+        var sectionState = new StateMapBuilder(Layers.Section, perTrack: false)
+            .AddRhythmLayer(rhythm.Lean(RhythmLayers.Section))
+            .AddNoteWalkLayer()
+            .Add(CompositionStateKinds.ChordPool.Index, LayerStates.ChordPoolIndex)
+            .Add(StateKinds.Velocity, VelocityLayers.CreateGenerator(VelocityLayers.Section * VelocityLayers.SpreadOf(_genre), tilt))
+            .Add(CompositionStateKinds.NoteDynamics, rhythm.Tilt.Weigh(1, VelocityLayers.DynamicsLean))
+            .AddNoteDurationLayer();
         var sectionStateMap = CreateSectionStateMap(
             songStateMap,
-            new StateMapBuilder(Layers.Section, perTrack: false)
-                .AddRhythmLayer(rhythm.Lean(RhythmLayers.Section))
-                .AddNoteWalkLayer()
-                .Add(CompositionStateKinds.ChordPool.Index, LayerStates.ChordPoolIndex)
-                .Add(StateKinds.Velocity, VelocityLayers.CreateGenerator(VelocityLayers.Section * VelocityLayers.SpreadOf(_genre), tilt))
-                .Add(CompositionStateKinds.NoteDynamics, rhythm.Tilt.Weigh(1, VelocityLayers.DynamicsLean))
-                .AddNoteDurationLayer()
-                .ToStateMap(Stream(sectionId, SectionStream.SectionState))
+            // its pick of the chord pool drawn as its chords are (ChordsTaken)
+            ChordsTaken(sectionId, SectionStream.SectionState, sectionState.ToStateMap(Stream(sectionId, SectionStream.SectionState)), sectionState.ToStateMap,
+                    [CompositionStateKinds.ChordPool.Index])
                 .MergeWith(feelChange is { } changed ? Feels.At(StateDepths.Section, changed) : StateMap.Default),
             new StateMapBuilder(Layers.Section, perTrack: false)
                 .Add(CompositionStateKinds.ChordPool.Collection, chords)
@@ -361,7 +384,7 @@ internal sealed class SectionGenerator
             0,
             1
         );
-        var barStateTimelineMap = _generators(meter).Bars.Generate(Stream(sectionId, SectionStream.BarStates), scale, progression, harmonicRhythm, chordScales, shifts, planes, sixFour, unconventionality, bassLeading, facets);
+        var barStateTimelineMap = _generators(meter).Bars.Generate(Stream(sectionId, SectionStream.BarStates), ChordsStream(sectionId, SectionStream.BarStates), scale, progression, harmonicRhythm, chordScales, shifts, planes, sixFour, unconventionality, bassLeading, facets);
         if (looped)
             barStateTimelineMap = WithChordBars(barStateTimelineMap, Source.ChordBars);
         // a bar's aim each bar, as the phrase ends are read, where two bars aim alike as where they do not

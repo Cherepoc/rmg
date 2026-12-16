@@ -139,7 +139,7 @@ public sealed record Unconventionality(double Base, ImmutableDictionary<Facet, d
 /// </param>
 /// <param name="PlaysLean">How a length leans every section's plays (<see cref="SongLength.NearestLean" />), as given, in place of the lean the length draws, so that the sections keep their passes.</param>
 /// <param name="Intro">Whether the intro the song draws plays, a count-in, entries or a hook; given off, the song starts with its first section.</param>
-/// <param name="Takes">Another take of a section's draws or of a part's in it (<see cref="Take" />); a take of a section the song does not play not applied (<see cref="SongEdits" />).</param>
+/// <param name="Takes">Another take of a section's draws, of a part's in it or of its chords or who plays (<see cref="Take" />); a take of a section the song does not play not applied (<see cref="SongEdits" />).</param>
 /// <param name="Sets">A part's rhythm, feel or figure in a section, set (<see cref="Set" />); a set of a section the song does not play not applied, and one a rule of the section overrides reported (<see cref="SongEdits" />).</param>
 /// <param name="LastRepeat">Whether the last section plays once more, as given, in place of the drawn, where its rule lets it (<see cref="SongEdits" />).</param>
 public sealed record SongOverrides(
@@ -200,13 +200,15 @@ public sealed record SongOverrides(
         Form?.Check();
         if (Sets is { } sets)
             SongSets.Check(sets);
-        // a bar pattern's take numbered from 1, of a part's letter from A to Z, a riff's twin's at its riff's address, an
-        // appearance's own at an address of its own
-        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null || x.Letter is not null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)
-                                                  || x.Letter is { } letter && (x.Part is null || letter is < 0 or >= 26))
-                                   || takes.DistinctBy(x => (x.Section, x.Letter is null ? x.Part : x.Part?.Source(), x.Letter, x.Appearance)).Count() < takes.Length))
+        // a bar pattern's take numbered from 1, of a part's letter from A to Z, a riff's twin's at its riff's address, a
+        // concern's of a section's alone, from 0 as a part's, an appearance's own at an address of its own
+        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null && x.Concern is null || x.Letter is not null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)
+                                                  || x.Letter is { } letter && (x.Part is null || letter is < 0 or >= 26)
+                                                  || x.Concern is { } concern && (!Enum.IsDefined(concern) || x.Part is not null || x.Letter is not null))
+                                   || takes.DistinctBy(x => (x.Section, x.Letter is null ? x.Part : x.Part?.Source(), x.Letter, x.Concern, x.Appearance)).Count() < takes.Length))
             throw new ArgumentException(
-                "A take is numbered from 1, a part's from 0, its original kept, of one of the parts or none, a bar pattern's from 1, of a part's by its letter from A to Z, and one at an address.",
+                "A take is numbered from 1, a part's or a concern's from 0, its original kept, of one of the parts or none, a bar pattern's from 1, of a part's by its letter "
+                + "from A to Z, a concern's of a section's alone, and one at an address.",
                 nameof(Takes));
         if (PlaysLean is { } lean && !(lean >= SongLength.Leans[0] && lean <= SongLength.Leans[^1]))
             throw new ArgumentOutOfRangeException(nameof(PlaysLean), PlaysLean, $"A lean of the plays is from {SongLength.Leans[0]} to {SongLength.Leans[^1]}.");

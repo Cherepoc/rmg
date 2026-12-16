@@ -134,6 +134,39 @@ public sealed class SongEndpointsTest
     }
 
     /// <summary>
+    ///     A take of a section's chords, its concern read by name from the request's JSON, makes the song otherwise; a concern
+    ///     that is none, or one of a part's take, is refused.
+    /// </summary>
+    [Test]
+    public async Task AConcernsTake_ByItsNameInTheJson_MakesTheSongOtherwise()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            var section = answer.View.Appearances[0].Section;
+            GenerateSongRequest Request(string part, string concern) => JsonSerializer.Deserialize<GenerateSongRequest>(
+                $$"""{"seed":"g","takes":[{"section":{{section}},"part":{{part}},"take":1,"concern":"{{concern}}"}]}""", JsonSerializerOptions.Web)!;
+            await Assert.That(Request("null", "chords").Takes![0].Concern).IsEqualTo("chords");
+
+            var (_, taken) = await Generate(store, Request("null", "chords"), editing: true, asJson: true);
+            var made = JsonSerializer.Deserialize<SongAnswer>(taken, JsonSerializerOptions.Web)!;
+            await Assert.That(made.View.Edits.NotApplied).IsEmpty();
+            await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
+            var (none, _) = await Generate(store, Request("null", "kazoo"), editing: true, asJson: true);
+            await Assert.That(none.Response.StatusCode).IsEqualTo(400);
+            var (ofAPart, _) = await Generate(store, Request("\"bass\"", "plays"), editing: true, asJson: true);
+            await Assert.That(ofAPart.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
     ///     A take of a part's bar pattern, by its letter as the view gives it, read from the request's JSON, makes the song
     ///     otherwise; one past the part's letters there is not applied, and one below A is refused.
     /// </summary>
