@@ -11,7 +11,11 @@ namespace Rmg.Core.Composition;
 ///     part under its section's take, it keeps the original, the part drawing its own as the song made them over what the
 ///     section shares taken again.
 /// </summary>
-/// <param name="Section">The section, by what it is (<see cref="SongStructure.KeyOf" />), wherever it plays.</param>
+/// <param name="Section">
+///     The section, by what it is (<see cref="SongStructure.KeyOf" />), wherever it plays; none for a part across the song,
+///     its draws taken again in every section, numbered from 1, after every take of a section, so that a section's take, its
+///     part's and that part's take 0 there beat it; of no letter, concern nor appearance.
+/// </param>
 /// <param name="Part">The part whose draws are taken again in it; none for the section's every draw.</param>
 /// <param name="Number">Which take, from 1, each its own draw; 0 a part's original kept.</param>
 /// <param name="Letter">
@@ -22,7 +26,7 @@ namespace Rmg.Core.Composition;
 ///     rhythm keeps that rhythm, its notes its own, and a take of the letter it borrows from moves its borrowers' rhythm too
 ///     (<see cref="PhraseScheme.Borrowed" />).
 /// </param>
-public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int? Letter)
+public sealed record Take(SectionKey? Section, TrackRole? Part, long Number, int? Letter)
 {
     /// <summary>
     ///     The one appearance of the section the take plays in, none for every appearance: there it wins over a take for every
@@ -96,10 +100,19 @@ public sealed class SongTakes
     /// </summary>
     public const long ConcernDomain = 0x434F_4E43_4552_0001;
 
+    /// <summary>
+    ///     The marker a part's take across the song folds into its key in place of a section, a 64-bit constant no section key
+    ///     is, so that it draws apart from every section's take of its part of that number (<see cref="Take.Section" />).
+    /// </summary>
+    public const long PartDomain = 0x5041_5254_0000_0001;
+
     private readonly ImmutableDictionary<(long Section, TrackRole? Part, TakeConcern? Concern, Appearance? At), long> _numbers;
 
     // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, letter and appearance
     private readonly ImmutableDictionary<(long Section, TrackRole Part, int Letter, Appearance? At), long> _letters;
+
+    // the parts' takes across the song, by their part, a riff's twin's its riff
+    private readonly ImmutableDictionary<TrackRole, long> _across;
 
     // every track's part, by its number, which a stream by a track is drawn by
     private readonly IReadOnlyDictionary<int, TrackRole> _roles;
@@ -113,9 +126,13 @@ public sealed class SongTakes
         var given = takes.ToArray();
         if (given.Any(x => x.Concern is not null && (x.Part is not null || x.Letter is not null)))
             throw new ArgumentException("A concern's take is of a section's, of no part nor letter.", nameof(takes));
-        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part, x.Concern, x.Appearance), x => x.Number);
-        _letters = given.Where(x => x.Letter is not null).ToImmutableDictionary(
-            x => (x.Section.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
+        if (given.Any(x => x.Section is null && (x.Part is null || x.Letter is not null || x.Concern is not null || x.Appearance is not null)))
+            throw new ArgumentException("A take across the song is of a part's, of no letter, concern nor appearance.", nameof(takes));
+        var sectioned = given.Where(x => x.Section is not null).ToArray();
+        _numbers = sectioned.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Part, x.Concern, x.Appearance), x => x.Number);
+        _letters = sectioned.Where(x => x.Letter is not null).ToImmutableDictionary(
+            x => (x.Section!.Value.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
+        _across = given.Where(x => x.Section is null).ToImmutableDictionary(x => x.Part!.Value.Source(), x => x.Number);
         _roles = roles;
     }
 
@@ -123,6 +140,7 @@ public sealed class SongTakes
     {
         _numbers = takes._numbers;
         _letters = takes._letters;
+        _across = takes._across;
         _roles = takes._roles;
         _at = at;
     }
@@ -150,8 +168,9 @@ public sealed class SongTakes
     /// <summary>
     ///     A stream's seed as the takes have it: drawn again from the take of the part it is its own where it has one, else
     ///     from the take of its concern where it is one the section's parts share and has one, else from its section's, an
-    ///     appearance's own before every appearance's, mixed with the take's entry, the section and the part or the concern,
-    ///     so that two takes of one number at two addresses draw apart; as it is where none is given.
+    ///     appearance's own before every appearance's, else from its part's take across the song, mixed with the take's entry,
+    ///     the section and the part, the concern or the part across the song, so that two takes of one number at two addresses
+    ///     draw apart; as it is where none is given.
     /// </summary>
     /// <param name="seed">The stream's own seed.</param>
     /// <param name="part">The part the stream is its own, by its tag (<see cref="PartOf" />); none for one the section's parts share.</param>
@@ -159,7 +178,7 @@ public sealed class SongTakes
     public ulong Apply(ulong seed, SectionKey section, TrackRole? part, TakeConcern? concern)
     {
         // the appearance's own part's take, then its own concern's, then its own section's, then every appearance's part's,
-        // concern's and section's
+        // concern's and section's, and last the part's across the song
         if (_at is { } at)
         {
             if (part is { } role && _numbers.TryGetValue((section.Value, role, null, at), out var own))
@@ -173,8 +192,12 @@ public sealed class SongTakes
             return PartTake(seed, section, every, everyOwn);
         if (concern is { } everyOf && _numbers.TryGetValue((section.Value, null, everyOf, null), out var everyConcerned))
             return ConcernTake(seed, section, everyOf, everyConcerned);
-        return _numbers.TryGetValue((section.Value, null, null, null), out var everyWhole) ? SectionTake(seed, section, everyWhole) : seed;
+        if (_numbers.TryGetValue((section.Value, null, null, null), out var everyWhole))
+            return SectionTake(seed, section, everyWhole);
+        return part is { } across && _across.TryGetValue(across.Source(), out var acrossNumber) ? AcrossTake(seed, across.Source(), acrossNumber) : seed;
     }
+
+    private static ulong AcrossTake(ulong seed, TrackRole role, long number) => Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(PartDomain, (long)role), number));
 
     private static ulong PartTake(ulong seed, SectionKey section, TrackRole role, long number) =>
         number == 0 ? seed : Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, (long)role), number));

@@ -222,6 +222,24 @@ public sealed class TakeTest
     }
 
     /// <summary>
+    ///     How far a drums' take across the song reaches into a song: the song streams' seeds it draws again, by the stream,
+    ///     the most drawn named, and the songs whose pitched parts change, over the songs with drums.
+    /// </summary>
+    private static (int Drummed, Dictionary<SongStream, int> Seeds, string[] Top, int Pitched) AcrossReach(int count)
+    {
+        var (drummed, pitched, seeds) = (0, 0, new Dictionary<SongStream, int>());
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(count).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
+        {
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.Drum, 1, null)] });
+            drummed++;
+            Count(seeds, taken);
+            pitched += NotesOf(song, x => !song.Song.IsDrum(x), _ => true).SequenceEqual(NotesOf(taken, x => !song.Song.IsDrum(x), _ => true)) ? 0 : 1;
+        }
+        return (drummed, seeds, [..seeds.OrderByDescending(x => x.Value).Take(8).Select(x => $"{x.Key} {x.Value / (double)drummed:F1}")], pitched);
+    }
+
+    /// <summary>
     ///     How far a concern's take of the middle section reaches into a song, by the concern: the song streams' seeds it draws
     ///     again, which only a section's every draw takes, and the songs whose notes out of it change, and beyond the bar
     ///     before each of its appearances.
@@ -287,6 +305,9 @@ public sealed class TakeTest
     public async Task Report_TakesReach()
     {
         Print(Reach(64));
+        var (drummed, acrossSeeds, acrossStreams, pitched) = AcrossReach(64);
+        Console.WriteLine($"a drums' take across the song: {acrossSeeds.Values.Sum() / (double)drummed:F1} seeds a song drawn again, of {acrossSeeds.Count} streams; "
+                          + $"the pitched parts changed in {pitched} of {drummed} songs; {string.Join(", ", acrossStreams)}");
         foreach (var (concern, (seeds, spill)) in ConcernReach(64))
             Console.WriteLine($"a {concern} take: {seeds / 64.0:F1} song seeds a song drawn again; notes out of the section changed in {spill.Out} of 64 songs, beyond the bar before it in {spill.Beyond}");
         await Task.CompletedTask;
@@ -497,7 +518,7 @@ public sealed class TakeTest
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
             // told by its section, its part by the view's name and its letter, which the page finds the take by
             await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter)))
-                .IsEquivalentTo([("take", (long?)take.Section.Value, (string?)GenreChoices.Name(take.Part!.Value.ToString()), take.Letter)]).Because($"seed {song.Seed}");
+                .IsEquivalentTo([("take", take.Section?.Value, (string?)GenreChoices.Name(take.Part!.Value.ToString()), take.Letter)]).Because($"seed {song.Seed}");
             await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains(reason).Because($"seed {song.Seed}, {take}");
             await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
         }
@@ -562,6 +583,16 @@ public sealed class TakeTest
             new Take(key, null, 1, null), new Take(key, null, 0, null) { Concern = TakeConcern.Chords }, new Take(key, null, 2, null) { Concern = TakeConcern.Plays },
             new Take(key, null, 0, null) { Concern = TakeConcern.Chords, Appearance = new Appearance(1, 0) }
         ]).Check();
+        // a part's across the song numbered 0, of no part, of a letter, a concern or an appearance, or two of one part, a riff's
+        // twin's its riff's
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 0, null)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, null, 1, null)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, 0)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, null, 1, null) { Concern = TakeConcern.Chords }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, null) { Appearance = new Appearance(0, 0) }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, null), new Take(null, TrackRole.Bass, 2, null)]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Riff, 1, null), new Take(null, TrackRole.RiffTwin, 2, null)]).Check()).Throws<ArgumentException>();
+        new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, null), new Take(key, TrackRole.Bass, 0, null), new Take(null, TrackRole.Drum, 2, null), new Take(key, null, 1, null)]).Check();
     }
 
     /// <summary>Every section stream is a part's, of a concern or neither, by an exhaustive switch each, never both, and one drawn by a track of none.</summary>
@@ -621,6 +652,120 @@ public sealed class TakeTest
         await Assert.That(kept.Apply(seed, chorus, null, TakeConcern.Plays)).IsEqualTo(Drawn(Section(1), null, null));
         // and a concern's take of a part or a letter is none
         await Assert.That(() => Of(new Take(chorus, TrackRole.Bass, 1, null) { Concern = TakeConcern.Chords })).Throws<ArgumentException>();
+    }
+
+    /// <summary>
+    ///     A part's take across the song (no section) comes after every take of a section: a section's take, its part's, that
+    ///     part's take 0 and an appearance's own beat it there, and elsewhere it draws the part's streams again; a section's
+    ///     stream's own seed in, the same draw out wherever the section, so that its section's own seed makes it its own; apart
+    ///     from a section's take of its part of the same number; a riff's twin's its riff's; no other part's nor a stream its
+    ///     parts share.
+    /// </summary>
+    [Test]
+    public async Task APartsTakeAcrossTheSong_ComesAfterEverySectionsTake_AndDrawsApart()
+    {
+        var (chorus, verse, second) = (new SectionKey(~(long)SectionRole.Chorus), new SectionKey(~(long)SectionRole.Verse), new Appearance(1, 0));
+        const ulong seed = 12345;
+        var none = ImmutableDictionary<int, TrackRole>.Empty;
+        SongTakes Of(params Take[] takes) => new(takes, none);
+        var across = Of(new Take(null, TrackRole.Melody, 2, null));
+        var drawn = across.Apply(seed, chorus, TrackRole.Melody, null);
+        await Assert.That(drawn).IsNotEqualTo(seed);
+        await Assert.That(across.Apply(seed, verse, TrackRole.Melody, null)).IsEqualTo(drawn);
+        await Assert.That(drawn).IsNotEqualTo(Of(new Take(chorus, TrackRole.Melody, 2, null)).Apply(seed, chorus, TrackRole.Melody, null));
+        await Assert.That(across.Apply(seed, chorus, TrackRole.Bass, null)).IsEqualTo(seed);
+        await Assert.That(across.Apply(seed, chorus, null, null)).IsEqualTo(seed);
+        await Assert.That(across.Apply(seed, chorus, null, TakeConcern.Chords)).IsEqualTo(seed);
+        // a section's take, its part's, its part's take 0 and an appearance's own beat it there, the other sections keeping it
+        var section = Of(new Take(null, TrackRole.Melody, 2, null), new Take(chorus, null, 1, null));
+        await Assert.That(section.Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(Of(new Take(chorus, null, 1, null)).Apply(seed, chorus, TrackRole.Melody, null));
+        await Assert.That(section.Apply(seed, verse, TrackRole.Melody, null)).IsEqualTo(drawn);
+        await Assert.That(Of(new Take(null, TrackRole.Melody, 2, null), new Take(chorus, TrackRole.Melody, 0, null)).Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(seed);
+        await Assert.That(Of(new Take(null, TrackRole.Melody, 2, null), new Take(chorus, TrackRole.Melody, 3, null)).Apply(seed, chorus, TrackRole.Melody, null))
+            .IsEqualTo(Of(new Take(chorus, TrackRole.Melody, 3, null)).Apply(seed, chorus, TrackRole.Melody, null));
+        var own = Of(new Take(null, TrackRole.Melody, 2, null), new Take(chorus, null, 1, null) { Appearance = second });
+        await Assert.That(own.At(second).Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(Of(new Take(chorus, null, 1, null)).Apply(seed, chorus, TrackRole.Melody, null));
+        await Assert.That(own.At(new Appearance(0, 0)).Apply(seed, chorus, TrackRole.Melody, null)).IsEqualTo(drawn);
+        await Assert.That(own.HasOwn(chorus, new Appearance(0, 0))).IsFalse();
+        // a riff's twin's its riff's
+        await Assert.That(Of(new Take(null, TrackRole.RiffTwin, 1, null)).Apply(seed, chorus, TrackRole.Riff, null))
+            .IsEqualTo(Of(new Take(null, TrackRole.Riff, 1, null)).Apply(seed, chorus, TrackRole.Riff, null));
+        // and none of no part, of a letter, a concern or an appearance
+        await Assert.That(() => Of(new Take(null, null, 1, null))).Throws<ArgumentException>();
+        await Assert.That(() => Of(new Take(null, TrackRole.Bass, 1, 0))).Throws<ArgumentException>();
+        await Assert.That(() => Of(new Take(null, TrackRole.Bass, 1, null) { Appearance = second })).Throws<ArgumentException>();
+    }
+
+    /// <summary>A song's bar patterns' states, by track, section and bar of the pattern, as its trace has them.</summary>
+    private static ILookup<(int Track, int Section, int Bar), StateMap> PatternStates(CorpusSong song) => song.Trace.Where(e => e.Point == TracePoints.BarPattern)
+        .ToLookup(e => (e.Track, e.Section, e.Bar), e => e.StateMap);
+
+    /// <summary>
+    ///     A drums' take across the song, with the drums' take 0 in the song's first section, draws again every song stream of
+    ///     the drums' placed in every other section and no other, and leaves every pitched part's bar patterns as they were; it
+    ///     draws the drums' bar patterns otherwise in most of the other sections they play in. The first section's drums are
+    ///     measured, not held: the song's drums covered across its sections (<see cref="DrumCoverage" />) may move a drum into
+    ///     or out of it when the other sections' kits change.
+    /// </summary>
+    [Test]
+    public async Task APartsTakeAcrossTheSong_DrawsThePartAgainInEverySection_ASectionsOwnTakeBeatingIt()
+    {
+        var (songs, sections, otherwise, kept) = (0, 0, 0, 0);
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
+        {
+            var form = FormOf(song);
+            var (first, key) = (form.SectionIds[0], form.KeyOf(form.SectionIds[0]));
+            var made = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.Drum, 1, null), new Take(key, TrackRole.Drum, 0, null)] });
+            await Assert.That(made.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            bool Reaches(TakenStream x) => SectionOf(made, x.Place) is { } at && at != key && SongTakes.TagOf(x.Stream).Scope is not (StreamScope.Song or StreamScope.Plan)
+                                           && x.Part == TrackRole.Drum;
+            await Assert.That(Taken(made).Where(x => (x.Taken != x.Own) != Reaches(x))).IsEmpty().Because($"seed {song.Seed}");
+            var (before, after) = (PatternStates(song), PatternStates(made));
+            foreach (var group in before.Where(x => !song.Song.IsDrum(x.Key.Track)))
+                await Assert.That(after[group.Key].SequenceEqual(group)).IsTrue().Because($"seed {song.Seed}, {group.Key}");
+            songs++;
+            kept += before.Where(x => x.Key.Section == first && song.Song.IsDrum(x.Key.Track)).All(x => after[x.Key].SequenceEqual(x)) ? 1 : 0;
+            foreach (var other in before.Where(x => x.Key.Section != first && song.Song.IsDrum(x.Key.Track)).GroupBy(x => x.Key.Section))
+            {
+                sections++;
+                otherwise += other.Any(x => !after[x.Key].SequenceEqual(x)) ? 1 : 0;
+            }
+        }
+        Console.WriteLine($"{otherwise} of {sections} sections' drums drawn otherwise by a drums' take across the song, over {songs} songs; the first section's, kept, as they were in {kept}");
+        // seen 232 of 232 sections at offset 0, the first section's drums as they were in 54 of 64
+        await Assert.That(otherwise).IsGreaterThan(sections / 2);
+    }
+
+    /// <summary>A part's take across the song where nothing of the part plays is not applied, the song as its seed makes it, and says why, by the part.</summary>
+    [Test]
+    public async Task APartsTakeAcrossTheSongWhereItPlaysNowhere_IsNotApplied()
+    {
+        var song = TestCorpus.Stream(64).First(x => x.Absent.Contains(TrackRole.CounterMelody));
+        var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.CounterMelody, 1, null)] });
+        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part))).IsEquivalentTo([("take", (long?)null, (string?)"counterMelody")]);
+        await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains("nothing of the");
+        await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
+    }
+
+    /// <summary>
+    ///     A soloist's take across the song is applied where the soloist solos, its notes added after the sections; it draws
+    ///     its answers and its track's expression again, its line being the section's (<see cref="SongStream.SoloLines" />).
+    /// </summary>
+    [Test]
+    public async Task ASoloistsTakeAcrossTheSong_IsApplied_WhereTheSongHasASoloist()
+    {
+        var (songs, otherwise) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64).Where(x => x.Solos.Values.Any(s => s.Soloists.Contains(TrackRole.Solo))))
+        {
+            songs++;
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [..song.Overrides.Takes ?? [], new Take(null, TrackRole.Solo, 1, null)] });
+            await Assert.That(taken.Song.Edits!.NotApplied.Count(x => x.Section is null)).IsEqualTo(0).Because($"seed {song.Seed}");
+            otherwise += NotesOf(taken).SequenceEqual(NotesOf(song)) ? 0 : 1;
+        }
+
+        Console.WriteLine($"{otherwise} of {songs} songs with a soloist played otherwise by its take across the song");
+        await Assert.That(songs).IsGreaterThan(0);
     }
 
     /// <summary>A section's every typed value the trace records at the points given, by point, section and track, several in their order, written out structurally.</summary>

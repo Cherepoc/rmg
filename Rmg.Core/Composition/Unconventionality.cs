@@ -201,14 +201,17 @@ public sealed record SongOverrides(
         if (Sets is { } sets)
             SongSets.Check(sets);
         // a bar pattern's take numbered from 1, of a part's letter from A to Z, a riff's twin's at its riff's address, a
-        // concern's of a section's alone, from 0 as a part's, an appearance's own at an address of its own
-        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null && x.Concern is null || x.Letter is not null ? 1 : 0) || x.Part is { } part && !Enum.IsDefined(part)
+        // concern's of a section's alone, from 0 as a part's, a part's across the song from 1, of no letter, concern nor
+        // appearance, a riff's twin's at its riff's address, an appearance's own at an address of its own
+        if (Takes is { } takes && (takes.Any(x => x.Number < (x.Part is null && x.Concern is null || x.Letter is not null || x.Section is null ? 1 : 0)
+                                                  || x.Part is { } part && !Enum.IsDefined(part)
                                                   || x.Letter is { } letter && (x.Part is null || letter is < 0 or >= 26)
-                                                  || x.Concern is { } concern && (!Enum.IsDefined(concern) || x.Part is not null || x.Letter is not null))
-                                   || takes.DistinctBy(x => (x.Section, x.Letter is null ? x.Part : x.Part?.Source(), x.Letter, x.Concern, x.Appearance)).Count() < takes.Length))
+                                                  || x.Concern is { } concern && (!Enum.IsDefined(concern) || x.Part is not null || x.Letter is not null)
+                                                  || x.Section is null && (x.Part is null || x.Letter is not null || x.Concern is not null || x.Appearance is not null))
+                                   || takes.DistinctBy(x => (x.Section, x.Letter is null && x.Section is not null ? x.Part : x.Part?.Source(), x.Letter, x.Concern, x.Appearance)).Count() < takes.Length))
             throw new ArgumentException(
                 "A take is numbered from 1, a part's or a concern's from 0, its original kept, of one of the parts or none, a bar pattern's from 1, of a part's by its letter "
-                + "from A to Z, a concern's of a section's alone, and one at an address.",
+                + "from A to Z, a concern's of a section's alone, a part's across the song from 1, of no letter, concern nor appearance, and one at an address.",
                 nameof(Takes));
         if (PlaysLean is { } lean && !(lean >= SongLength.Leans[0] && lean <= SongLength.Leans[^1]))
             throw new ArgumentOutOfRangeException(nameof(PlaysLean), PlaysLean, $"A lean of the plays is from {SongLength.Leans[0]} to {SongLength.Leans[^1]}.");

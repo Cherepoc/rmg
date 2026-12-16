@@ -580,8 +580,8 @@ internal sealed record SongDecisions(
         // a take or a set of a section the song does not play now not applied, the section named by its role where it has one
         string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
-            if (!played.Any(id => structure.KeyOf(id) == take.Section))
-                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = take.Appearance });
+            if (take.Section is { } key && !played.Any(id => structure.KeyOf(id) == key))
+                notApplied.Add(new NotApplied("take", NoSection(key)) { Section = key.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = take.Appearance });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
@@ -603,7 +603,7 @@ internal sealed record SongDecisions(
         // a take or a set of an appearance the song does not play now not applied
         foreach (var take in overrides.Takes ?? [])
             if (take.Appearance is { } at && played.Any(id => structure.KeyOf(id) == take.Section) && !played.Where((id, index) => structure.KeyOf(id) == take.Section && AppearanceAt(index) == at).Any())
-                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = at });
+                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = at });
         foreach (var set in overrides.Sets ?? [])
             if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
                 notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
@@ -816,7 +816,16 @@ internal sealed record SongDecisions(
             if (take is { Part: { } part, Letter: { } letter }
                 && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section && (take.Appearance is not { } own || AppearanceAt(x.index) == own)).ToArray() is [var first, ..] at
                 && LetterNotPlayed(take.Appearance is null ? generateSection(first.id) : MadeAt(first.index), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
-                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = letter, Appearance = take.Appearance });
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = letter, Appearance = take.Appearance });
+        // and a part's take across the song where nothing of the part plays in any appearance: one with notes of its own
+        // absent, resting, left out or with no notes in every section, and the soloist, whose notes are added after the
+        // sections, soloing in none
+        foreach (var take in overrides.Takes ?? [])
+            if (take is { Section: null, Part: { } across }
+                && (across.Source().HasNotesOfItsOwn()
+                    ? sections.All(x => x.Absent.Contains(across.Source()) || x.Resting.Contains(across.Source()) || !x.HasNotes(across.Source()))
+                    : !solos.Values.Any(x => x.Soloists.Contains(across.Source()))))
+                notApplied.Add(new NotApplied("take", $"nothing of the {SongDescriptions.PartName(across.Source())} plays in the song now") { Part = PartOf(take) });
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,

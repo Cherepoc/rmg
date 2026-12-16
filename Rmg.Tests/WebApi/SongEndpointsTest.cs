@@ -134,6 +134,37 @@ public sealed class SongEndpointsTest
     }
 
     /// <summary>
+    ///     A part's take across the song, of no section in the request's JSON, makes the song otherwise; one of no part, or of a
+    ///     letter, is refused.
+    /// </summary>
+    [Test]
+    public async Task APartsTakeAcrossTheSong_OfNoSectionInTheJson_MakesTheSongOtherwise()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            GenerateSongRequest Request(string take) => JsonSerializer.Deserialize<GenerateSongRequest>($$"""{"seed":"g","takes":[{{take}}]}""", JsonSerializerOptions.Web)!;
+            await Assert.That(Request("""{"section":null,"part":"bass","take":1}""").Takes![0].Section).IsNull();
+
+            var (_, taken) = await Generate(store, Request("""{"section":null,"part":"bass","take":1}"""), editing: true, asJson: true);
+            var made = JsonSerializer.Deserialize<SongAnswer>(taken, JsonSerializerOptions.Web)!;
+            await Assert.That(made.View.Edits.NotApplied).IsEmpty();
+            await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
+            var (noPart, _) = await Generate(store, Request("""{"section":null,"part":null,"take":1}"""), editing: true, asJson: true);
+            await Assert.That(noPart.Response.StatusCode).IsEqualTo(400);
+            var (letter, _) = await Generate(store, Request("""{"section":null,"part":"bass","take":1,"letter":0}"""), editing: true, asJson: true);
+            await Assert.That(letter.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
     ///     A take of a section's chords, its concern read by name from the request's JSON, makes the song otherwise; a concern
     ///     that is none, or one of a part's take, is refused.
     /// </summary>

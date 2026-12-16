@@ -262,7 +262,7 @@ public sealed record GenerateSongRequest(
             }
             if (take.Appearance is { Ordinal: < 0 } or { Copy: < 0 })
                 return Fail("A take's appearance is an ordinal and a copy from 0.", out error);
-            takes.Add(new Take(new SectionKey(take.Section), part, take.Take, take.Letter) { Appearance = AppearanceOf(take.Appearance), Concern = concern });
+            takes.Add(new Take(take.Section is { } key ? new SectionKey(key) : null, part, take.Take, take.Letter) { Appearance = AppearanceOf(take.Appearance), Concern = concern });
         }
 
         if (Sets?.Any(x => x.Appearance is { Ordinal: < 0 } or { Copy: < 0 }) == true)
@@ -362,13 +362,14 @@ public sealed record FormRequest(IReadOnlyList<int>? SectionIds, IReadOnlyDictio
 public sealed record PlaceRequest(int Base, int Copy);
 
 /// <summary>
-///     A take given (<see cref="Take" />): its section by its key as the view gives it, its part by name, none for the section's
+///     A take given (<see cref="Take" />): its section by its key as the view gives it, none for its part across the song, which
+///     then names a part and no letter, concern nor appearance (<see cref="Take.Section" />); its part by name, none for the section's
 ///     every draw, its number from 1, and the part's bar pattern by its letter from 0, as the view's letters give it, none for
 ///     every draw of the part; and the one appearance it plays in, by its ordinal and copy as the view gives them, none for
 ///     every appearance (<see cref="Take.Appearance" />); and what of the section it draws again by its name, <c>chords</c> or
 ///     <c>plays</c>, none for every draw (<see cref="Take.Concern" />).
 /// </summary>
-public sealed record TakeRequest(long Section, string? Part, long Take, int? Letter = null, AppearanceRequest? Appearance = null, string? Concern = null);
+public sealed record TakeRequest(long? Section, string? Part, long Take, int? Letter = null, AppearanceRequest? Appearance = null, string? Concern = null);
 
 /// <summary>
 ///     A value set (<see cref="Set" />): its section by its key as the view gives it, the genre choice and its option by name, a

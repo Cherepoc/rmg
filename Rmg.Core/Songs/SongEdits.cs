@@ -15,7 +15,7 @@ public sealed record SongEdits(ImmutableArray<NotApplied> NotApplied, ImmutableA
 /// <summary>An edit the song could not apply, by what it edits (such as <c>form</c>), and why.</summary>
 public sealed record NotApplied(string Edit, string Reason)
 {
-    /// <summary>The section a take or a set addresses, by its key (<see cref="SongStructure.KeyOf" />); none for an edit of the song's.</summary>
+    /// <summary>The section a take or a set addresses, by its key (<see cref="SongStructure.KeyOf" />); none for an edit of the song's or a part's take across the song.</summary>
     public long? Section { get; init; }
 
     /// <summary>The choice a set gives, by its name; none for another edit.</summary>
