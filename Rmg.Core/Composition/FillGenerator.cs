@@ -63,7 +63,7 @@ internal sealed class FillGenerator
     private readonly Func<int, double, FillFeet> _feet;
 
     // a line's seed as a take of the section it leads into has it, by the line's position
-    private readonly Func<double, ulong, ulong> _taken;
+    private readonly Func<FillLine, ulong, ulong> _taken;
 
     private const double Sixteenth = 0.25;
 
@@ -79,9 +79,9 @@ internal sealed class FillGenerator
     /// <param name="unheard">The sequence a drum of the fills and landings that never sounded lands from, by its track, so that another drum heard or not leaves it (<see cref="LandTheUnheard" />).</param>
     /// <param name="genre">The genre whose pool of the feels a fill's change keeps to.</param>
     /// <param name="feet">What a section's fills keep on the kick under their runs, by the section and the line its fill leads into, as the appearance there plays it.</param>
-    /// <param name="taken">A line's seed as a take of the section it leads into has it, by the line's position (<see cref="SongDecisions.TakenAt" />).</param>
+    /// <param name="taken">A line's seed as a take of the section it leads into has it, and a take of the fill into it where a fill may play (<see cref="SongDecisions.FillTakenAt" />).</param>
     public FillGenerator(IGenerationContext context, SongTracks tracks, RhythmicUnconventionality songRhythm, Meter meter, Func<int, IGenerationContext> unheard, Genre genre,
-        Func<int, double, FillFeet> feet, Func<double, ulong, ulong> taken)
+        Func<int, double, FillFeet> feet, Func<FillLine, ulong, ulong> taken)
     {
         _taken = taken;
         _feet = feet;
@@ -132,7 +132,7 @@ internal sealed class FillGenerator
         var lineSeed = _context.GenerateSeed();
         foreach (var line in lines)
         {
-            var seed = _taken(line.Position, Seeds.Derive(lineSeed, map.PlaceKey(line.Position)));
+            var seed = _taken(line, Seeds.Derive(lineSeed, map.PlaceKey(line.Position)));
             (_line, _landing, _kickOut) = (new GenerationContext(seed), new GenerationContext(Seeds.Derive(seed, LandingStream)), new GenerationContext(Seeds.Derive(seed, KickOutStream)));
             MarkLine(song, edits, line, MinNote(line.Position), drummer, map);
         }
@@ -282,7 +282,7 @@ internal sealed class FillGenerator
         }
         // the bar of the pattern the fill plays in, the last before the line
         var bar = map.PatternBarAt(line.Position - meter.BarDuration);
-        RecordDecision(ending.SectionId, bar, meter, play, rhythm, span, landing, isEarly, lift);
+        RecordDecision(ending.SectionId, bar, meter, play, rhythm, span, landing, isEarly, lift, line.Position);
     }
 
     /// <summary>
@@ -420,7 +420,8 @@ internal sealed class FillGenerator
         double span,
         ImmutableArray<RunSound> landing,
         bool isEarly,
-        double lift
+        double lift,
+        double position
     )
     {
         if (!StateTrace.IsRunning)
@@ -444,7 +445,7 @@ internal sealed class FillGenerator
             StateMap.Default,
             span > 0 ? Math.Max(0, meter.BarDuration - span) : 0,
             description,
-            new FillDecision(span, play.Treatment, play.Run == FillRun.Rest, rhythm.Tuplet, rhythm.Rhythm.Fullness, landing, isEarly, lift)
+            new FillDecision(span, play.Treatment, play.Run == FillRun.Rest, rhythm.Tuplet, rhythm.Rhythm.Fullness, landing, isEarly, lift, position)
         );
     }
 
@@ -665,6 +666,7 @@ internal sealed record FillPlay(
 /// <param name="Landing">The sounds the drums land on after the line.</param>
 /// <param name="IsEarly">Whether the landing is pushed early.</param>
 /// <param name="Lift">How much more energy the section the line leads into has than the one it ends.</param>
+/// <param name="Line">Where the line is, in beats, which the fill leads up to.</param>
 internal sealed record FillDecision(
     double Span,
     GrooveTreatment Treatment,
@@ -673,7 +675,8 @@ internal sealed record FillDecision(
     double Fullness,
     ImmutableArray<RunSound> Landing,
     bool IsEarly,
-    double Lift
+    double Lift,
+    double Line
 );
 
 /// <summary>A run the drums played into a change of section: the line, the run's notes' positions, and the lift, the energy's rise into it as far as the rhythm follows it.</summary>

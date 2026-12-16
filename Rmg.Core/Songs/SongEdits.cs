@@ -27,6 +27,9 @@ public sealed record NotApplied(string Edit, string Reason)
     /// <summary>The concern a take addresses, by its name (<c>chords</c>, <c>plays</c>); none for a take of every draw or another edit (<see cref="Composition.Take.Concern" />).</summary>
     public string? Concern { get; init; }
 
+    /// <summary>Whether a take addresses the fill into its section (<see cref="Composition.Take.Fill" />); none for another take or edit.</summary>
+    public bool? Fill { get; init; }
+
     /// <summary>The bar pattern a take addresses, by its letter from 0; none for a take of every draw of its part or another edit.</summary>
     public int? Letter { get; init; }
 

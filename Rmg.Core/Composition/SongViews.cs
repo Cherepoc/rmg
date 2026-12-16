@@ -65,6 +65,13 @@ public static class SongViews
         ImmutableArray<ImmutableArray<TrackRole>> playing = [..map.Sections.Select(span => notes.Where(x => x.Positions.Any(span.IsWithin)).Select(x => x.Role).Distinct().Order().ToImmutableArray())];
         var resting = trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
         var letters = Enumerable.Range(0, map.Sections.Length).Select(LettersIn).ToArray();
+        // the drums' fill into each appearance, the one whose line is its start, where it plays, in the bar it starts in; none
+        // where the drums mark the form, whose marks replace their fills
+        var marks = (DrumJob)trace.First(x => x.Point == TracePoints.DrumJob).Value! == DrumJob.Marks;
+        FillDecision[] fills = marks ? [] : [..trace.Concat(variantTrace).Where(x => x.Point == TracePoints.FillDecision).Select(x => (FillDecision)x.Value!).Where(x => x.Span > 0)];
+        FillView? FillInto(SectionSpan span) => fills.FirstOrDefault(x => Math.Abs(x.Line - span.Start) < 1e-6) is { } fill
+            ? new FillView(bars.FindLastIndex(x => x <= fill.Line - fill.Span + 1e-9), rendered.SecondsAt(fill.Line - fill.Span), rendered.SecondsAt(fill.Line))
+            : null;
         ImmutableArray<AppearanceView> appearances =
         [
             ..map.Sections.Select((span, index) => new AppearanceView(
@@ -83,7 +90,8 @@ public static class SongViews
                 // the letters of the parts it plays and does not rest, so that a part resting there offers no pattern to take
                 playing[index].Where(x => !resting[index].Contains(x) && LettersOf(letters[index], x) is not null).ToImmutableDictionary(x => x,
                     x => LettersOf(letters[index], x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
-                ChosenIn(index)
+                ChosenIn(index),
+                FillInto(span)
             ))
         ];
         return new SongView(

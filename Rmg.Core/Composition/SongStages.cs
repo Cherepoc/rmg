@@ -441,7 +441,7 @@ internal static class SongStages
         SectionVariant EndedBy(int id, double line) =>
             song.Form.Map.PlayingAt(line - 1e-6) is { } play && play.Source.SectionId == id ? song.VariantAt(play.Index) : SectionVariant.Of(id);
         var fills = new FillGenerator(song.Stream(SongStream.Fills), song.Tracks, song.Of(Facet.Fills), song.Meter, track => song.Stream(SongStream.UnheardLandings, track), song.Genre,
-            (id, line) => feet[EndedBy(id, line)], (position, seed) => song.TakenAt(seed, SongStream.Fills, position));
+            (id, line) => feet[EndedBy(id, line)], (line, seed) => song.FillTakenAt(seed, line.Position, line.HasFill));
         // a stop-time phrase's end as heavy as a section's, the drums filling the band back in as often
         var stops = song.StopTime;
         var hits = song.EnsembleHits;

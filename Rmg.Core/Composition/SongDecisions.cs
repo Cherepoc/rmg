@@ -240,6 +240,15 @@ internal sealed record SongDecisions(
 
     private ulong TakenAt(ulong seed, SongStream stream, double position, long? other) => Takes.ApplyAt(seed, stream, Form.Map, KeyOf, AppearancesAt, position, other);
 
+    /// <summary>
+    ///     A drums' line's seed as the takes have it (<see cref="TakenAt(ulong, SongStream, double)" />), and drawn again by a
+    ///     take of the fill into the appearance it starts, if it starts one where a fill may play and the drums keep time
+    ///     (<see cref="Take.Fill" />), so that a take no fill can play, not applied, leaves the song as it was.
+    /// </summary>
+    /// <param name="hasFill">Whether a fill may play before the line (<see cref="FillLine.HasFill" />).</param>
+    internal ulong FillTakenAt(ulong seed, double position, bool hasFill) =>
+        TakenAt(seed, SongStream.Fills, position) is var taken && hasFill && DrumJob == DrumJob.Groove ? Takes.ApplyFillAt(taken, Form.Map, KeyOf, AppearancesAt, position) : taken;
+
     /// <summary>A stream's own seed for a place, before any take: the song's seed's, by the stream, by the place.</summary>
     internal static ulong Placed(ulong seed, SongStream stream, long place) => Seeds.Derive(Seeds.Derive(seed, (int)stream), place);
 
@@ -581,7 +590,7 @@ internal sealed record SongDecisions(
         string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
             if (take.Section is { } key && !played.Any(id => structure.KeyOf(id) == key))
-                notApplied.Add(new NotApplied("take", NoSection(key)) { Section = key.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = take.Appearance });
+                notApplied.Add(new NotApplied("take", NoSection(key)) { Section = key.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = take.Letter, Appearance = take.Appearance });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
@@ -603,7 +612,7 @@ internal sealed record SongDecisions(
         // a take or a set of an appearance the song does not play now not applied
         foreach (var take in overrides.Takes ?? [])
             if (take.Appearance is { } at && played.Any(id => structure.KeyOf(id) == take.Section) && !played.Where((id, index) => structure.KeyOf(id) == take.Section && AppearanceAt(index) == at).Any())
-                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = take.Letter, Appearance = at });
+                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = take.Letter, Appearance = at });
         foreach (var set in overrides.Sets ?? [])
             if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
                 notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
@@ -816,7 +825,19 @@ internal sealed record SongDecisions(
             if (take is { Part: { } part, Letter: { } letter }
                 && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section && (take.Appearance is not { } own || AppearanceAt(x.index) == own)).ToArray() is [var first, ..] at
                 && LetterNotPlayed(take.Appearance is null ? generateSection(first.id) : MadeAt(first.index), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
-                notApplied.Add(new NotApplied("take", reason) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Letter = letter, Appearance = take.Appearance });
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = letter, Appearance = take.Appearance });
+        // and a fill's take no fill can play, a section or an appearance not played told already: in a song without drums or
+        // whose drums mark its form, and where none of the appearances it reaches starts at a line the drums may fill into, as
+        // the form put together has its lines, decided before the fills it draws again: a first section with no intro to fill
+        // from, one whose drums rest or come in late, a count-in's line, which lands alone
+        foreach (var take in overrides.Takes ?? [])
+            if (take is { Fill: true, Section: { } key }
+                && played.Select((id, index) => index).Where(index => structure.KeyOf(played[index]) == key && (take.Appearance is not { } own || AppearanceAt(index) == own)).ToArray() is { Length: > 0 } at
+                && (absent.Contains(TrackRole.Drum) ? "the song has no drums now"
+                    : drumJob == DrumJob.Marks ? "the song's drums mark its form, playing no fills"
+                    : !at.Any(index => form.Lines.Any(x => x.HasFill && Math.Abs(x.Position - form.Map.Sections[index].Start) < 1e-6)) ? "no fill can lead into it there now"
+                    : null) is { } reason)
+                notApplied.Add(new NotApplied("take", reason) { Section = key.Value, Part = PartOf(take), Fill = true, Appearance = take.Appearance });
         // and a part's take across the song where nothing of the part plays in any appearance: one with notes of its own
         // absent, resting, left out or with no notes in every section, and the soloist, whose notes are added after the
         // sections, soloing in none
@@ -852,6 +873,9 @@ internal sealed record SongDecisions(
 
     /// <summary>A take's part by its name as the view gives it, none for its section's every draw, so that whoever edited it can tell which take was not applied.</summary>
     private static string? PartOf(Take take) => take.Part is { } part ? GenreChoices.Name(part.ToString()) : null;
+
+    /// <summary>Whether a take is of the fill into its section, none for another, so that whoever edited it can tell which take was not applied.</summary>
+    private static bool? FillOf(Take take) => take.Fill ? true : null;
 
     /// <summary>A take's concern by its name as the request gives it, none for a take of every draw, so that whoever edited it can tell which take was not applied.</summary>
     private static string? ConcernOf(Take take) => take.Concern is { } concern ? GenreChoices.Name(concern.ToString()) : null;

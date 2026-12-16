@@ -41,6 +41,13 @@ public sealed record Take(SectionKey? Section, TrackRole? Part, long Number, int
     ///     kept under the section's take, as a part's is (<see cref="SongTakes.ConcernOf" />).
     /// </summary>
     public TakeConcern? Concern { get; init; }
+
+    /// <summary>
+    ///     Whether the take is of the drums' fill into the section, its line at the start of each appearance, or of the one
+    ///     appearance's: that line's fill and landing drawn again over the drums' seed as their own take or their section's has
+    ///     it, every other line as it was; of the drums', of no letter nor concern, numbered from 1.
+    /// </summary>
+    public bool Fill { get; init; }
 }
 
 /// <summary>
@@ -106,6 +113,12 @@ public sealed class SongTakes
     /// </summary>
     public const long PartDomain = 0x5041_5254_0000_0001;
 
+    /// <summary>
+    ///     The marker a fill's take folds into its key after its section and part, a 64-bit constant no part nor letter is, so
+    ///     that a fill's take of a number draws apart from its part's take of that number (<see cref="Take.Fill" />).
+    /// </summary>
+    public const long FillDomain = 0x4649_4C4C_0000_0001;
+
     private readonly ImmutableDictionary<(long Section, TrackRole? Part, TakeConcern? Concern, Appearance? At), long> _numbers;
 
     // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, letter and appearance
@@ -113,6 +126,9 @@ public sealed class SongTakes
 
     // the parts' takes across the song, by their part, a riff's twin's its riff
     private readonly ImmutableDictionary<TrackRole, long> _across;
+
+    // the takes of the drums' fill into a section, by the section and appearance
+    private readonly ImmutableDictionary<(long Section, Appearance? At), long> _fills;
 
     // every track's part, by its number, which a stream by a track is drawn by
     private readonly IReadOnlyDictionary<int, TrackRole> _roles;
@@ -128,7 +144,10 @@ public sealed class SongTakes
             throw new ArgumentException("A concern's take is of a section's, of no part nor letter.", nameof(takes));
         if (given.Any(x => x.Section is null && (x.Part is null || x.Letter is not null || x.Concern is not null || x.Appearance is not null)))
             throw new ArgumentException("A take across the song is of a part's, of no letter, concern nor appearance.", nameof(takes));
-        var sectioned = given.Where(x => x.Section is not null).ToArray();
+        if (given.Any(x => x.Fill && (x.Section is null || x.Part != TrackRole.Drum || x.Letter is not null || x.Concern is not null)))
+            throw new ArgumentException("A fill's take is of the drums' in a section, of no letter nor concern.", nameof(takes));
+        _fills = given.Where(x => x.Fill).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Appearance), x => x.Number);
+        var sectioned = given.Where(x => x.Section is not null && !x.Fill).ToArray();
         _numbers = sectioned.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section!.Value.Value, x.Part, x.Concern, x.Appearance), x => x.Number);
         _letters = sectioned.Where(x => x.Letter is not null).ToImmutableDictionary(
             x => (x.Section!.Value.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
@@ -141,6 +160,7 @@ public sealed class SongTakes
         _numbers = takes._numbers;
         _letters = takes._letters;
         _across = takes._across;
+        _fills = takes._fills;
         _roles = takes._roles;
         _at = at;
     }
@@ -236,6 +256,27 @@ public sealed class SongTakes
             StateTrace.RecordSong(TracePoints.TakenStream, $"{stream} at {place}", new TakenStream(stream, place, part, seed, taken));
         return taken;
     }
+
+    /// <summary>
+    ///     A drums' line's seed as a take of the fill into the section it starts has it (<see cref="Take.Fill" />): drawn again
+    ///     from the take of the fill where it has one, the appearance's own before every appearance's, mixed with the section, the
+    ///     drums and the take's number, over the seed as the drums' take or their section's already has it; as it is where none
+    ///     is given.
+    /// </summary>
+    public ulong ApplyFill(ulong seed, SectionKey section) =>
+        _at is { } at && _fills.TryGetValue((section.Value, at), out var number) || _fills.TryGetValue((section.Value, null), out number)
+            ? Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(Seeds.Key(section.Value, (long)TrackRole.Drum), FillDomain), number))
+            : seed;
+
+    /// <summary>
+    ///     A drums' line's seed by its position (<see cref="ApplyFill" />): a line at an appearance's start, the fill into it,
+    ///     as the appearance plays the takes; any other line, within a section or into the ending, as it is.
+    /// </summary>
+    /// <param name="appearances">Each appearance by what it is, by its place among the song's sections.</param>
+    internal ulong ApplyFillAt(ulong seed, SongMap map, Func<int, SectionKey> keyOf, IReadOnlyList<Appearance> appearances, double position) =>
+        map.Sections.Select((span, index) => (span, index)).FirstOrDefault(x => Math.Abs(x.span.Start - position) < 1e-6) is { span: { } into } found
+            ? At(appearances[found.index]).ApplyFill(seed, keyOf(into.SectionId))
+            : seed;
 
     /// <summary>
     ///     A song's stream's seed for a position in the song as the takes have it (<see cref="Apply(ulong, SongStream, StreamPlace, SectionKey?, long?)" />),

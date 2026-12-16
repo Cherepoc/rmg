@@ -33,7 +33,7 @@ public sealed record SongViewResponse(
         new SpanResponse(Name(view.Intro.Kind), view.Intro.Start, view.Intro.End),
         [
             ..view.Appearances.Select(x => new AppearanceResponse(x.Section, x.Id, Name(x.Role), x.Ordinal, x.Copy, x.Start, x.End, x.FirstBar, x.BarCount, x.Energy, x.Passes,
-                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value), x.Chosen))
+                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value), x.Chosen, x.Fill))
         ],
         new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
         view.Bars,
@@ -57,7 +57,7 @@ public sealed record FormResponse(ImmutableArray<int> SectionIds, ImmutableDicti
 /// <summary>An intro or an ending: its kind, and where it plays, in seconds.</summary>
 public sealed record SpanResponse(string Kind, double Start, double End);
 
-/// <summary>An appearance of a section (<see cref="AppearanceView" />), its role and its parts by name.</summary>
+/// <summary>An appearance of a section (<see cref="AppearanceView" />), its role and its parts by name, and the drums' fill into it.</summary>
 public sealed record AppearanceResponse(
     long Section,
     int Id,
@@ -72,5 +72,6 @@ public sealed record AppearanceResponse(
     int Passes,
     ImmutableArray<string> Plays,
     ImmutableDictionary<string, ImmutableArray<int>> Letters,
-    ImmutableDictionary<string, string> Chosen
+    ImmutableDictionary<string, string> Chosen,
+    FillView? Fill
 );

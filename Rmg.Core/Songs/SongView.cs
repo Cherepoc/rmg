@@ -55,6 +55,7 @@ public sealed record EndingView(EndingKind Kind, double Start, double End);
 ///     rhythm (<c>figure.bass</c>: <c>eighths</c>), and a chords part's arpeggio (<c>arpeggio.chords</c>: <c>up</c>).
 /// </param>
 /// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts it plays and does not rest with patterns of their own.</param>
+/// <param name="Fill">The drums' fill into it, which a take of its fill draws again (<see cref="Composition.Take.Fill" />); none where none plays.</param>
 public sealed record AppearanceView(
     long Section,
     int Id,
@@ -69,5 +70,9 @@ public sealed record AppearanceView(
     int Passes,
     ImmutableArray<TrackRole> Plays,
     ImmutableDictionary<TrackRole, ImmutableArray<int>> Letters,
-    ImmutableDictionary<string, string> Chosen
+    ImmutableDictionary<string, string> Chosen,
+    FillView? Fill
 );
+
+/// <summary>The drums' fill into an appearance: the bar it starts in among the song's (<see cref="SongView.Bars" />), and where it starts and ends, in seconds, its end the appearance's start.</summary>
+public sealed record FillView(int Bar, double Start, double End);

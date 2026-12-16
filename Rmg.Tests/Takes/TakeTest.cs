@@ -593,6 +593,18 @@ public sealed class TakeTest
         await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, null), new Take(null, TrackRole.Bass, 2, null)]).Check()).Throws<ArgumentException>();
         await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Riff, 1, null), new Take(null, TrackRole.RiffTwin, 2, null)]).Check()).Throws<ArgumentException>();
         new SongOverrides(Takes: [new Take(null, TrackRole.Bass, 1, null), new Take(key, TrackRole.Bass, 0, null), new Take(null, TrackRole.Drum, 2, null), new Take(key, null, 1, null)]).Check();
+        // a fill's of no section, of a part but the drums', of a letter or a concern, numbered 0, or two at one address
+        await Assert.That(() => new SongOverrides(Takes: [new Take(null, TrackRole.Drum, 1, null) { Fill = true }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Bass, 1, null) { Fill = true }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, null, 1, null) { Fill = true }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Drum, 1, 0) { Fill = true }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Drum, 0, null) { Fill = true }]).Check()).Throws<ArgumentException>();
+        await Assert.That(() => new SongOverrides(Takes: [new Take(key, TrackRole.Drum, 1, null) { Fill = true }, new Take(key, TrackRole.Drum, 2, null) { Fill = true }]).Check())
+            .Throws<ArgumentException>();
+        new SongOverrides(Takes:
+        [
+            new Take(key, TrackRole.Drum, 1, null) { Fill = true }, new Take(key, TrackRole.Drum, 1, null), new Take(key, TrackRole.Drum, 2, null) { Fill = true, Appearance = new Appearance(1, 0) }
+        ]).Check();
     }
 
     /// <summary>Every section stream is a part's, of a concern or neither, by an exhaustive switch each, never both, and one drawn by a track of none.</summary>
@@ -694,6 +706,225 @@ public sealed class TakeTest
         await Assert.That(() => Of(new Take(null, null, 1, null))).Throws<ArgumentException>();
         await Assert.That(() => Of(new Take(null, TrackRole.Bass, 1, 0))).Throws<ArgumentException>();
         await Assert.That(() => Of(new Take(null, TrackRole.Bass, 1, null) { Appearance = second })).Throws<ArgumentException>();
+    }
+
+    /// <summary>
+    ///     A fill's take nests on the drums' seed as their take or their section's has it: it draws a line's seed again where
+    ///     given, the appearance's own before every appearance's, apart from the drums' take and their letters' of its number,
+    ///     and leaves every stream's seed, and a section without one, as they were; it makes no appearance a variant.
+    /// </summary>
+    [Test]
+    public async Task AFillsTake_NestsOnTheDrumsSeed_AndDrawsApart()
+    {
+        var (chorus, verse, second) = (new SectionKey(~(long)SectionRole.Chorus), new SectionKey(~(long)SectionRole.Verse), new Appearance(1, 0));
+        const ulong seed = 12345;
+        var none = ImmutableDictionary<int, TrackRole>.Empty;
+        SongTakes Of(params Take[] takes) => new(takes, none);
+        Take Fill(long number, Appearance? at = null) => new(chorus, TrackRole.Drum, number, null) { Fill = true, Appearance = at };
+        var one = Of(Fill(1));
+        var drawn = one.ApplyFill(seed, chorus);
+        await Assert.That(drawn).IsNotEqualTo(seed);
+        await Assert.That(one.ApplyFill(seed, verse)).IsEqualTo(seed);
+        await Assert.That(one.ApplyFill(seed + 1, chorus)).IsNotEqualTo(drawn);
+        await Assert.That(drawn).IsNotEqualTo(Of(new Take(chorus, TrackRole.Drum, 1, null)).Apply(seed, chorus, TrackRole.Drum, null));
+        await Assert.That(drawn).IsNotEqualTo(Of(new Take(chorus, TrackRole.Drum, 1, 0)).ApplyLetter(seed, chorus, TrackRole.Drum, 0));
+        await Assert.That(one.Apply(seed, chorus, TrackRole.Drum, null)).IsEqualTo(seed);
+        // the appearance's own before every appearance's, one number one draw
+        var both = Of(Fill(1), Fill(2, second));
+        await Assert.That(both.At(second).ApplyFill(seed, chorus)).IsEqualTo(Of(Fill(2)).ApplyFill(seed, chorus));
+        await Assert.That(both.At(new Appearance(0, 0)).ApplyFill(seed, chorus)).IsEqualTo(drawn);
+        await Assert.That(both.HasOwn(chorus, second)).IsFalse();
+        // and none of no section, of another part, or of a letter
+        await Assert.That(() => Of(new Take(null, TrackRole.Drum, 1, null) { Fill = true })).Throws<ArgumentException>();
+        await Assert.That(() => Of(new Take(chorus, TrackRole.Bass, 1, null) { Fill = true })).Throws<ArgumentException>();
+        await Assert.That(() => Of(new Take(chorus, TrackRole.Drum, 1, 0) { Fill = true })).Throws<ArgumentException>();
+    }
+
+    /// <summary>The drums' decision at every line, by its position, as the trace has them, written out structurally.</summary>
+    private static Dictionary<double, string> FillDecisions(CorpusSong song) => song.Trace.Where(x => x.Point == TracePoints.FillDecision)
+        .Select(x => (FillDecision)x.Value!).GroupBy(x => Math.Round(x.Line, 6)).ToDictionary(x => x.Key, x => string.Join(" | ", x.Select(d => Shape(d, 0))));
+
+    /// <summary>
+    ///     A fill's take of the middle section draws the drums' decision at the line into each of its appearances again and
+    ///     leaves every other line's as it was; it draws the fill into it otherwise in most songs. How far its notes reach is
+    ///     measured: the drums and the pitched parts out of the bar before each of its appearances and their first beat.
+    /// </summary>
+    [Test]
+    public async Task AFillsTake_DrawsTheFillIntoItsSectionAgain_EveryOtherLineAsItWas()
+    {
+        var (songs, otherwise, drums, pitched, none) = (0, 0, 0, 0, 0);
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
+        {
+            var form = FormOf(song);
+            var id = form.SectionIds[form.SectionIds.Length / 2];
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1, null) { Fill = true }] });
+            // none where no fill can lead into any of its appearances, the song as it was
+            if (taken.Song.Edits!.NotApplied is [{ Reason: var reason }])
+            {
+                await Assert.That(reason).Contains("no fill can lead into it").Because($"seed {song.Seed}");
+                await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
+                none++;
+                continue;
+            }
+            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            var lines = song.Map.Sections.Where(x => x.SectionId == id).Select(x => Math.Round(x.Start, 6)).ToHashSet();
+            var (before, after) = (FillDecisions(song), FillDecisions(taken));
+            await Assert.That(after.Keys.Order()).IsEquivalentTo(before.Keys.Order()).Because($"seed {song.Seed}");
+            foreach (var (line, decision) in before.Where(x => !lines.Contains(x.Key)))
+                await Assert.That(after[line]).IsEqualTo(decision).Because($"seed {song.Seed} at {line}");
+            songs++;
+            otherwise += before.Where(x => lines.Contains(x.Key)).Any(x => after[x.Key] != x.Value) ? 1 : 0;
+            // the notes out of the bar before each line into the section and the line itself, where the fill and its landing play
+            bool Outside(double position) => !song.Map.Sections.Where(x => x.SectionId == id)
+                .Any(x => position >= x.Start - song.Map.BarBefore(x.Start) - 1e-6 && position <= x.Start + 1e-6);
+            drums += NotesOf(song, song.Song.IsDrum, Outside).SequenceEqual(NotesOf(taken, song.Song.IsDrum, Outside)) ? 0 : 1;
+            pitched += NotesOf(song, x => !song.Song.IsDrum(x), Outside).SequenceEqual(NotesOf(taken, x => !song.Song.IsDrum(x), Outside)) ? 0 : 1;
+        }
+        Console.WriteLine($"{otherwise} of {songs} songs' fills into the section drawn otherwise; out of the bar before it and its first beat, the drums changed in {drums}, "
+                          + $"the pitched parts in {pitched}; not applied where no fill can lead into it in {none}");
+        // seen 59 of 60 at offset 0, 4 not applied; out of the bar before and the first beat the drums in 6, a drum never heard landed at
+        // another line (FillGenerator.LandTheUnheard), and the pitched parts in 4, a kick-out's bass over a drop's build longer
+        // than a bar and velocities alone, by a hundredth or two
+        await Assert.That(otherwise).IsGreaterThan(songs / 2);
+    }
+
+    /// <summary>
+    ///     A fill's take of one appearance, the second of the middle section where it plays twice or more, draws the drums'
+    ///     decision at that appearance's line again and leaves every other line's as it was, the section's other appearances'
+    ///     among them; it draws the fill there otherwise in most songs. One where no fill can lead into it is not applied.
+    /// </summary>
+    [Test]
+    public async Task AnAppearancesFillTake_DrawsItsLineAgain_TheSectionsOtherAppearancesAsTheyWere()
+    {
+        var (songs, otherwise, none) = (0, 0, 0);
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
+        {
+            var form = FormOf(song);
+            var id = form.SectionIds[form.SectionIds.Length / 2];
+            var spans = song.Map.Sections.Select((span, index) => (span, index)).Where(x => x.span.SectionId == id).ToArray();
+            if (spans.Length < 2)
+                continue;
+            var identities = (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;
+            var (span, index) = spans[1];
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with
+            {
+                Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(identities[index].Ordinal, identities[index].Copy) }]
+            });
+            if (taken.Song.Edits!.NotApplied is [{ Reason: var reason }])
+            {
+                await Assert.That(reason).Contains("no fill can lead into it").Because($"seed {song.Seed}");
+                await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
+                none++;
+                continue;
+            }
+            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            var line = Math.Round(span.Start, 6);
+            var (before, after) = (FillDecisions(song), FillDecisions(taken));
+            await Assert.That(after.Keys.Order()).IsEquivalentTo(before.Keys.Order()).Because($"seed {song.Seed}");
+            foreach (var (at, decision) in before.Where(x => x.Key != line))
+                await Assert.That(after[at]).IsEqualTo(decision).Because($"seed {song.Seed} at {at}");
+            songs++;
+            otherwise += after[line] != before[line] ? 1 : 0;
+        }
+        Console.WriteLine($"{otherwise} of {songs} songs' fills into one appearance drawn otherwise, {none} not applied where no fill can lead into it");
+        // seen 54 of 55 at offset 0, 4 not applied
+        await Assert.That(otherwise).IsGreaterThan(songs / 2);
+    }
+
+    /// <summary>
+    ///     A fill's take of the song's first appearance is not applied where no fill can lead into it, the song as its seed
+    ///     makes it: a cold start or a count-in, whose line lands alone, and a first section whose drums rest or come in late;
+    ///     where it is applied, a line is there, after an intro the drums fill out of.
+    /// </summary>
+    [Test]
+    public async Task AFillsTakeOfTheFirstAppearance_IsNotAppliedWhereNoFillCanLeadIntoIt()
+    {
+        var (applied, notApplied) = (0, 0);
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken).Where(x => x.PlaysDrums))
+        {
+            var form = FormOf(song);
+            var key = form.KeyOf(song.Map.Sections[0].SectionId);
+            var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(0, 0) }] });
+            var told = taken.Song.Edits!.NotApplied;
+            if (song.Map.Intro.Kind is IntroKind.Cold or IntroKind.CountIn)
+                await Assert.That(told).IsNotEmpty().Because($"seed {song.Seed}, {song.Map.Intro.Kind}");
+            if (told.IsEmpty)
+            {
+                await Assert.That(FillDecisions(song).ContainsKey(Math.Round(song.Map.Sections[0].Start, 6))).IsTrue().Because($"seed {song.Seed}");
+                applied++;
+                continue;
+            }
+            await Assert.That(told.Select(x => (x.Edit, x.Section, x.Part, x.Fill))).IsEquivalentTo([("take", (long?)key.Value, (string?)"drum", (bool?)true)]).Because($"seed {song.Seed}");
+            await Assert.That(told[0].Reason).Contains("no fill can lead into it").Because($"seed {song.Seed}");
+            await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
+            notApplied++;
+        }
+        Console.WriteLine($"a fill's take of the first appearance applied in {applied} songs, not applied in {notApplied}");
+        // seen 12 and 52 at offset 0
+        await Assert.That(notApplied).IsGreaterThan(0);
+    }
+
+    /// <summary>In a song whose drums mark its form, whose marks replace the fills, the view shows no fill and a fill's take is not applied, the song as its seed makes it.</summary>
+    [Test]
+    public async Task InASongWhoseDrumsMarkTheForm_NoFillIsShown_AndAFillsTakeIsNotApplied()
+    {
+        var marking = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
+            .Add(GenreChoices.DrumJob.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("marks", new(1, 1, 1))));
+        var song = TestCorpus.Stream(16).Select(x => TestCorpus.Get(x.Seed, new SongOverrides(Genre: marking))).First(x => x.PlaysDrums);
+        await Assert.That((DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value!).IsEqualTo(DrumJob.Marks);
+        await Assert.That(SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Appearances.All(x => x.Fill is null)).IsTrue();
+        var key = FormOf(song).KeyOf(song.Map.Sections[^1].SectionId);
+        var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true }] });
+        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => x.Reason)).IsEquivalentTo(["the song's drums mark its form, playing no fills"]);
+        await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
+    }
+
+    /// <summary>A fill's take in a song without drums is not applied, the song as its seed makes it, and says why, by its section, the drums and the fill.</summary>
+    [Test]
+    public async Task AFillsTakeInASongWithoutDrums_IsNotApplied()
+    {
+        var song = TestCorpus.Get(0, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Drum, false)));
+        var key = FormOf(song).KeyOf(FormOf(song).SectionIds[0]);
+        var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true }] });
+        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Fill))).IsEquivalentTo([("take", (long?)key.Value, (string?)"drum", (bool?)true)]);
+        await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains("no drums");
+        await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
+    }
+
+    /// <summary>
+    ///     The view's fill into each appearance is the drums' decision at its start where a fill plays, its bar the one the fill
+    ///     starts in, and none where none plays or the drums mark the form.
+    /// </summary>
+    [Test]
+    public async Task TheViewsFillIntoAnAppearance_IsTheFillAtItsStart()
+    {
+        var (fills, appearances) = (0, 0);
+        foreach (var song in TestCorpus.Stream(16))
+        {
+            var view = SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace);
+            // read from the song's entries and its variants', as the view reads them; the fills stage records none as a variant's
+            var marks = (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! == DrumJob.Marks;
+            var decisions = marks ? [] : song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.FillDecision).Select(x => (FillDecision)x.Value!).ToArray();
+            for (var index = 0; index < view.Appearances.Length; index++)
+            {
+                var start = song.Map.Sections[index].Start;
+                var fill = decisions.FirstOrDefault(x => Math.Abs(x.Line - start) < 1e-6 && x.Span > 0);
+                var shown = view.Appearances[index].Fill;
+                appearances++;
+                await Assert.That(shown is not null).IsEqualTo(fill is not null).Because($"seed {song.Seed}, appearance {index}");
+                if (shown is null)
+                    continue;
+                fills++;
+                await Assert.That(shown.End).IsEqualTo(view.Appearances[index].Start).Within(1e-6).Because($"seed {song.Seed}, appearance {index}");
+                await Assert.That(view.Bars[shown.Bar]).IsLessThanOrEqualTo(shown.Start + 1e-6);
+                await Assert.That(shown.Bar + 1 == view.Bars.Length || view.Bars[shown.Bar + 1] > shown.Start + 1e-6).IsTrue().Because($"seed {song.Seed}, appearance {index}");
+            }
+        }
+        Console.WriteLine($"{fills} of {appearances} appearances with a fill into them");
+        await Assert.That(fills).IsGreaterThan(0);
     }
 
     /// <summary>A song's bar patterns' states, by track, section and bar of the pattern, as its trace has them.</summary>
