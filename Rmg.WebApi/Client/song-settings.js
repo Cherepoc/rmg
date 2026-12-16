@@ -78,13 +78,15 @@ export function requestFor(seed, settings) {
 const RISER_PROGRAM = 119;
 
 /**
- *     The settings with what the song drew where nothing was given, from the server's report of it, and what the song
+ *     The settings with what the song drew where nothing was given, from the server's report of it, what it would have
+ *     drawn where the song's own value was given in their place, and what the song
  *     is made of: every part's channel, from 0, as the file has it, whether it is in the song, its own instrument and
  *     pan, whatever the mix plays, the drum groups it plays and its drum pieces, given or drawn.
  */
 export function applyReport(settings, report) {
     const next = structuredClone(settings);
-    const drawn = (setting, reported) => (setting.isGiven ? setting : { isGiven: false, value: reported.value });
+    // what the song chose where its own value took the place of the draw (song-values.js), which the panels show as theirs
+    const drawn = (setting, reported) => (setting.isGiven ? setting : { isGiven: false, value: reported.chose ?? reported.value });
     for (const name of Object.keys(SCALARS)) next[name] = drawn(settings[name], report[name]);
     for (const facet of FACETS) next.facets[facet] = drawn(settings.facets[facet], report.facets[facet]);
     next.drumPieces = drawn(settings.drumPieces, report.drumPieces);

@@ -248,11 +248,14 @@ public sealed class DetailTest(Site site)
         await Assert.That(await selected.Locator(".map-letters").CountAsync()).IsEqualTo(0);
         await Assert.That(await selected.Locator(".map-export").CountAsync()).IsEqualTo(1);
 
-        // the song: its values, as its bar has them
+        // the song: its values as rows, every chip's among them, the tempo as its bar has it
         await page.Page.Locator(".map-corner").ClickAsync();
-        var chips = await page.Page.Locator(".map-chip").EvaluateAllAsync<string[]>("xs => xs.map(x => x.querySelector('.map-chip-name').textContent + '=' + x.querySelector('.map-chip-value').textContent)");
-        var rows = await selected.Locator(".map-values dt").EvaluateAllAsync<string[]>("xs => xs.map(x => x.textContent + '=' + x.nextElementSibling.textContent)");
-        await Assert.That(rows).IsEquivalentTo(chips, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var chips = await page.Page.Locator(".map-chip-button").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.value)");
+        var rows = await selected.Locator(".map-values .map-value").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.value)");
+        await Assert.That(chips).IsEquivalentTo(["genre", "key", "tempo", "meter", "darkness", "length"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(chips.All(rows.Contains)).IsTrue();
+        var tempo = await page.Page.Locator(".map-chip-button[data-value=tempo] .map-chip-value").TextContentAsync();
+        await Assert.That(await selected.Locator(".map-value[data-value=tempo] .map-set-state").TextContentAsync()).IsEqualTo($"{tempo} · chosen by the song");
         await Assert.That(await selected.Locator(".map-export").CountAsync()).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
     }

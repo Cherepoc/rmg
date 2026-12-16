@@ -2614,6 +2614,21 @@ canvas.pulse {
     color: var(--muted);
 }
 
+/* a chip selects the song, its corner, and focuses its row */
+.map-chip-button {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* a value this song has of its own */
+.map-chip-own {
+    color: var(--accent);
+}
+
 /* the song's bar, its whole length, the lanes and the detail, and under them what is selected, in words */
 .map-body,
 .map-main {
@@ -3071,10 +3086,12 @@ canvas.pulse {
         gap: 16px;
     }
 
+    /* between the header and the map's padding at its foot, so that one as tall as the room stays under the header at the
+       page's end */
     .map-inspector {
         position: sticky;
         top: var(--header-height, 44px);
-        max-height: calc(100vh - var(--header-height, 44px));
+        max-height: calc(100vh - var(--header-height, 44px) - 16px);
         overflow-y: auto;
         border-top: none;
         border-left: 1px solid var(--border);
@@ -3163,19 +3180,23 @@ canvas.pulse {
     letter-spacing: 0.1em;
 }
 
+/* the song's values at the corner, as rows, its facets folded */
 .map-values {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 2px 12px;
-    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
-.map-values dt {
-    color: var(--muted);
+.map-value-control {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
 }
 
-.map-values dd {
-    margin: 0;
+.map-facets > summary {
+    cursor: pointer;
+    font-weight: 600;
 }
 
 .map-export {
