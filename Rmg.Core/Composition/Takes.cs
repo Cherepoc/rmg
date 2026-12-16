@@ -241,8 +241,12 @@ public sealed class SongTakes
         _ => null
     };
 
-    /// <summary>Whether a section's stream decides its place in the form, how many times it plays its pattern, which no take draws again, so that a take leaves the song's form as it was.</summary>
-    internal static bool IsForm(SectionStream stream) => stream is SectionStream.Length;
+    /// <summary>
+    ///     Whether a section's stream decides its place in the form, which no take draws again, so that a take leaves the song's
+    ///     form as it was: how many times it plays its pattern, and how far it strays from convention, its facets, which lean
+    ///     that, every draw they lean taken all the same.
+    /// </summary>
+    internal static bool IsForm(SectionStream stream) => stream is SectionStream.Length or SectionStream.Unconventionality;
 
     /// <summary>Whether a section's stream is drawn by a track, its place, the track's part its own whatever the stream's tag.</summary>
     internal static bool IsByTrack(SectionStream stream) => stream is SectionStream.PitchedTracks or SectionStream.DrumTracks or SectionStream.CalmArpeggio
