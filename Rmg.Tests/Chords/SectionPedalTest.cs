@@ -10,6 +10,14 @@ namespace Rmg.Tests.Chords;
 public sealed class SectionPedalTest
 {
     /// <summary>
+    ///     The appearances that hold a pedal, in the order they play, each with the pedal it holds as it plays it, its own
+    ///     variant's or its section's.
+    /// </summary>
+    private static Dictionary<SectionSpan, PedalPlace> Pedalling(CorpusSong song) =>
+        song.Map.Sections.Select((span, index) => (span, Place: (PedalPlace?)song.EntryAt(TracePoints.SectionPedal, index)?.Value))
+            .Where(x => x.Place is not null).ToDictionary(x => x.span, x => x.Place!.Value);
+
+    /// <summary>
     ///     A rule: every bass note a pedalled phrase strikes from its start on the pedal's note, a note held into it and struck
     ///     again at a change among them, but a push of the next phrase, a key change's own pedal and its push, and a solo.
     /// </summary>
@@ -24,7 +32,7 @@ public sealed class SectionPedalTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed,
                      new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Progression, 0.9)), Genre: genre is null ? null : Rmg.Tests.Genres.GenrePresets.Genre(genre)))))
         {
-            var pedalling = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
+            var pedalling = Pedalling(song);
             // a song without a bass, as Medieval's may be, holds none
             if (!song.Song.Notes!.TryGetValue(song.Song.Track(TrackRole.Bass), out var bass))
                 continue;
@@ -32,9 +40,9 @@ public sealed class SectionPedalTest
             // a key change's own pedal, on the new key's dominant over the bar before it, which holds its own note there
             var keyPedals = ((ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)song.Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!)
                 .Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (From: x.Chords[0], To: x.Change)).ToArray();
-            foreach (var span in song.Song.Map!.Sections.Where(x => pedalling.ContainsKey(x.SectionId)))
+            foreach (var span in pedalling.Keys)
             {
-                var (start, end) = Span(span, pedalling[span.SectionId]);
+                var (start, end) = Span(span, pedalling[span]);
                 if (!ChordsChange(common, start, end))
                     continue;
                 // every note struck from its start, a note struck again at a change among them, but where the band pushes into
@@ -44,7 +52,7 @@ public sealed class SectionPedalTest
                 if (notes.FirstOrDefault(x => x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0) is not { Value: { } pedal })
                     continue;
                 phrases++;
-                drones += pedalling[span.SectionId] == PedalPlace.Drone ? 1 : 0;
+                drones += pedalling[span] == PedalPlace.Drone ? 1 : 0;
                 foreach (var note in notes.Where(x => x.Value.Pitches[0].Mod(12) != pedal.Pitches[0].Mod(12)))
                     wrong.Add($"seed {song.Seed}, section {span.SectionId} at {note.Position}: {note.Value.Pitches[0]} off the pedal's {pedal.Pitches[0]}");
             }
@@ -88,13 +96,13 @@ public sealed class SectionPedalTest
                     continue;
                 }
 
-                var pedalling = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
+                var pedalling = Pedalling(song);
                 var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
                 // but the bar before a key change, which a key change's pedal holds on its own root
                 var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
-                foreach (var span in song.Song.Map!.Sections.Where(x => pedalling.ContainsKey(x.SectionId)))
+                foreach (var span in pedalling.Keys)
                 {
-                    var (start, end) = Span(span, pedalling[span.SectionId]);
+                    var (start, end) = Span(span, pedalling[span]);
                     if (!ChordsChange(common, start, end))
                         continue;
                     // the notes struck for the phrase, not one the next section pushes an eighth early into its end
@@ -111,13 +119,13 @@ public sealed class SectionPedalTest
                         var pitches = note.Value.Pitches.Order().ToArray();
                         var open = pitches.Length >= 2 && pitches.All(x => (x - pitches[0]) is 0 or 7 or 12) && pitches.Contains(pitches[0] + 7);
                         if (note.Value.State.GetStateValue(CompositionStateKinds.Pedal) == 0 || !open)
-                            faults.Add($"seed {seed} at {note.Position}: the pad plays {string.Join(" ", pitches)} under a {pedalling[span.SectionId]} pedal");
+                            faults.Add($"seed {seed} at {note.Position}: the pad plays {string.Join(" ", pitches)} under a {pedalling[span]} pedal");
                         roots.Add(pitches[0].Mod(12));
                     }
 
                     if (roots.Count > 1)
                         faults.Add($"seed {seed} at {start}: the pad holds roots {string.Join(" ", roots)} under one pedal");
-                    example ??= $"seed {seed}, a {pedalling[span.SectionId]} pedal from {start} to {end}: {string.Join(", ", struck.Take(3).Select(x => $"{x.Position} {string.Join("-", x.Value.Pitches.Order())}"))}";
+                    example ??= $"seed {seed}, a {pedalling[span]} pedal from {start} to {end}: {string.Join(", ", struck.Take(3).Select(x => $"{x.Position} {string.Join("-", x.Value.Pitches.Order())}"))}";
                 }
             }
 
@@ -137,14 +145,14 @@ public sealed class SectionPedalTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("djent")))))
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
-            var pedalling = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
+            var pedalling = Pedalling(song);
             var bass = song.Song.Notes![song.Song.Track(TrackRole.Bass)];
             // but where a key change's pedal leads into the new key, a bar before it
             var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
-            foreach (var span in song.Song.Map!.Sections.Where(x => pedalling.ContainsKey(x.SectionId)))
+            foreach (var span in pedalling.Keys)
             {
                 pedalled++;
-                var (start, end) = Span(span, pedalling[span.SectionId]);
+                var (start, end) = Span(span, pedalling[span]);
                 if (ChordsChange(common, start, end))
                     continue;
                 unchanging++;

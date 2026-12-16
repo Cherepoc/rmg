@@ -153,6 +153,24 @@ internal sealed record SongDecisions(
     /// <summary>A variant as made, the section itself or an appearance's own.</summary>
     public GeneratedSection SectionOf(SectionVariant variant) => MadeOf(variant);
 
+    /// <summary>The appearance whose own variant a variant is, by its place among the song's sections; none for the section itself.</summary>
+    public int? AppearanceOf(SectionVariant variant) => variant.Own is null ? null : VariantsAt.IndexOf(variant);
+
+    /// <summary>
+    ///     Records what a stage decides for a variant, until disposed, as its appearance's own (<see cref="StateTraceEntry.Appearance" />),
+    ///     the section's as its own.
+    /// </summary>
+    public IDisposable Recording(SectionVariant variant) => AppearanceOf(variant) is { } index ? StateTrace.Of(index) : NoScope.Instance;
+
+    private sealed class NoScope : IDisposable
+    {
+        public static NoScope Instance { get; } = new();
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>The takes as a variant plays them, an appearance's own winning over every appearance's (<see cref="SongTakes.At" />).</summary>
     public SongTakes TakesOf(SectionVariant variant) => variant.Own is { } own ? Takes.At(own) : Takes;
 
@@ -570,16 +588,18 @@ internal sealed record SongDecisions(
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
         // an appearance with edits of its own made as a variant of its section, its takes and sets over the section's and its
-        // harmony drawn by them, untraced, as the section's traces are its every appearance's; the very section otherwise, so
-        // that a song without such edits is as it was
+        // harmony drawn by them, its trace recorded as the appearance's (StateTraceEntry.Appearance); the very section
+        // otherwise, so that a song without such edits is as it was
         Appearance AppearanceAt(int index) => new(identities[index].Ordinal, identities[index].Copy);
         bool IsVariant(int index) => takes.HasOwn(structure.KeyOf(played[index]), AppearanceAt(index)) || sets.HasOwn(structure.KeyOf(played[index]), AppearanceAt(index));
         var variantAt = ((Func<int, GeneratedSection>)(index =>
         {
-            using var pause = StateTrace.Pause();
+            using var recording = StateTrace.Of(index);
             return sectionGenerator.For(AppearanceAt(index)).Generate(PlanOf(played[index]), sectionDrums[played[index]], playsLean);
         })).CacheGeneratedValues();
         GeneratedSection MadeAt(int index) => IsVariant(index) ? variantAt(index) : generateSection(played[index]);
+        ImmutableArray<int> variants = [..Enumerable.Range(0, played.Length).Where(IsVariant)];
+        StateTrace.RecordSong(TracePoints.Variants, string.Join(", ", variants), variants);
         // a take or a set of an appearance the song does not play now not applied
         foreach (var take in overrides.Takes ?? [])
             if (take.Appearance is { } at && played.Any(id => structure.KeyOf(id) == take.Section) && !played.Where((id, index) => structure.KeyOf(id) == take.Section && AppearanceAt(index) == at).Any())

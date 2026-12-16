@@ -163,9 +163,10 @@ internal static class BrokenPulse
                     }
                 }
 
-                // recorded by the sections themselves, an appearance's own variant not
-                foreach (var variant in laid.Where(x => x.Own is null))
-                    StateTrace.RecordSection(TracePoints.BrokenPulse, track, variant.Id, $"{pulses[variant]}", pulses[variant]);
+                // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+                foreach (var variant in laid)
+                    using (song.Recording(variant))
+                        StateTrace.RecordSection(TracePoints.BrokenPulse, track, variant.Id, $"{pulses[variant]}", pulses[variant]);
                 return EventTimeline.Create(timeline.Duration, played.OrderBy(x => x.Position));
             };
 

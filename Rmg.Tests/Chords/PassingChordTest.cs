@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Rmg.Core.Composition;
+using Rmg.Core.Events;
 using Rmg.Core.Songs;
 using Rmg.Tests.Genres;
 
@@ -11,12 +12,20 @@ namespace Rmg.Tests.Chords;
 /// </summary>
 public sealed class PassingChordTest
 {
-    /// <summary>Every section's chords as it records them: where they start, their roots, and which of them pass.</summary>
+    /// <summary>
+    ///     Every section's chords as it records them, and an appearance's that plays a variant of its own: where they start,
+    ///     their roots, and which of them pass.
+    /// </summary>
     private static IEnumerable<(HarmonicRhythm Rhythm, ImmutableArray<int> Progression)> Sections(CorpusSong song)
     {
-        // joined by their section, as each records its own
-        var progressions = song.Trace.Where(x => x.Point == TracePoints.Progression).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.Last().Value!);
-        return song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(x => x.Section).Select(x => ((HarmonicRhythm)x.Last().Value!, progressions[x.Key]));
+        // joined by their section, or their appearance, as each records its own
+        static IEnumerable<(HarmonicRhythm, ImmutableArray<int>)> Joined<T>(IEnumerable<StateTraceEntry> trace, Func<StateTraceEntry, T> by) where T : notnull
+        {
+            var progressions = trace.Where(x => x.Point == TracePoints.Progression).GroupBy(by).ToDictionary(x => x.Key, x => (ImmutableArray<int>)x.Last().Value!);
+            return trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(by).Select(x => ((HarmonicRhythm)x.Last().Value!, progressions[x.Key]));
+        }
+
+        return Joined(song.Trace, x => x.Section).Concat(Joined(song.VariantTrace, x => x.Appearance!.Value));
     }
 
     [Test]
@@ -54,14 +63,13 @@ public sealed class PassingChordTest
             var struck = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack).SelectMany(x => x.Value)
                 .GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => x.First().Value.State);
             ChordContext? Chord(double position) => struck.TryGetValue(Math.Round(position, 6), out var state) ? Rmg.Core.Composition.Realizer.GetChord(state).Chord : null;
-            // but where a section planes, its chords moved apart by semitones of their own
-            var planing = song.Trace.Where(x => x.Point == TracePoints.Planing && x.Value is not null).Select(x => x.Section).ToHashSet();
+            // but where a section planes, its chords moved apart by semitones of their own, as each appearance plays it
             var changes = song.ChordChanges;
             for (var i = 0; i + 1 < changes.Length; i++)
             {
                 var shift = common.GetEffectiveStateMapAt(changes[i]).GetStateValue(Rmg.Core.Events.StateKinds.ChordShift);
                 // an intro planing as the section it plays as does
-                if (shift is not (1 or -1) || song.Map.PlayingAt(changes[i]) is { } play && planing.Contains(play.Span.SectionId))
+                if (shift is not (1 or -1) || song.Map.PlayingAt(changes[i]) is { } play && song.EntryAt(TracePoints.Planing, play.Index)?.Value is not null)
                     continue;
                 // and an intro's last, a quote cut off before the chord it passes to, the first section starting over
                 if (changes[i] < song.Map.Origin - 1e-9 && changes[i + 1] >= song.Map.Origin - 1e-9)

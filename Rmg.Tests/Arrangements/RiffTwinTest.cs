@@ -93,13 +93,13 @@ public sealed class RiffTwinTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre,
                      Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true).Add(TrackRole.RiffTwin, true)))))
         {
-            var leads = song.Trace.Where(x => x.Point == TracePoints.TwinLead).ToDictionary(x => x.Section, x => (bool)x.Value!);
             var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
             var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.ToArray() ?? [];
             foreach (var play in song.Map.Plays)
             {
                 var notes = twin.Where(x => x.IsWithin(play.Span.Start, play.Span.End)).ToArray();
-                await Assert.That(notes.Length == 0 || leads[play.Span.SectionId]).IsTrue().Because($"seed {song.Seed} at {play.Span.Start}");
+                // whether the twin leads as the appearance it plays as decides it, its own variant's or its section's
+                await Assert.That(notes.Length == 0 || (bool)song.EntryAt(TracePoints.TwinLead, play.Index)!.Value!).IsTrue().Because($"seed {song.Seed} at {play.Span.Start}");
                 if (notes.Length == 0)
                     continue;
                 leading++;
@@ -195,9 +195,9 @@ public sealed class RiffTwinTest
         var withTwin = new SongOverrides(Genre: Rmg.Tests.Genres.GenrePresets.Genre("metal"), Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true).Add(TrackRole.RiffTwin, true));
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, withTwin)))
         {
-            var chugs = song.Trace.Where(x => x.Point == TracePoints.Chugs && (bool)x.Value!).Select(x => x.Section).ToHashSet();
             var twin = song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role == TrackRole.RiffTwin).SelectMany(x => x.Value).ToArray();
-            foreach (var span in song.Map.Sections.Where(x => chugs.Contains(x.SectionId) && !song.IsSolo(x)))
+            // each appearance chugging as it plays, its own variant's or its section's
+            foreach (var span in song.Map.Sections.Where((x, index) => (bool)song.EntryAt(TracePoints.Chugs, index)!.Value! && !song.IsSolo(x)))
             {
                 checkedSections++;
                 await Assert.That(twin.Count(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9)).IsEqualTo(0).Because($"seed {song.Seed} at {span.Start}");

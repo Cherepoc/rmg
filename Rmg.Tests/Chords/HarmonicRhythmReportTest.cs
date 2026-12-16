@@ -15,7 +15,7 @@ public sealed class HarmonicRhythmReportTest
     {
         foreach (var song in TestCorpus.Stream(16))
         {
-            var bars = song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).Select(x => ((HarmonicRhythm)x.Value!).Bars).ToArray();
+            var bars = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.HarmonicRhythm).Select(x => ((HarmonicRhythm)x.Value!).Bars).ToArray();
             await Assert.That(bars.All(x => x is 0.5 or 1 or 2)).IsTrue();
 
             // every change on the start of a group of its section's meter
@@ -28,10 +28,10 @@ public sealed class HarmonicRhythmReportTest
             // and its pattern's chord at every span drawn from each of its patterns' starts, passing chords between, the
             // chord's number from its pattern's first, 1; a section's first chord going on from an intro made of it, as one
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
-            var rhythms = song.Trace.Where(x => x.Point == TracePoints.HarmonicRhythm).GroupBy(x => x.Section).ToDictionary(x => x.Key, x => (HarmonicRhythm)x.Last().Value!);
-            foreach (var span in song.Map.Sections)
+            // each appearance's as it plays it, its own variant's or its section's
+            foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
             {
-                var rhythm = rhythms[span.SectionId];
+                var rhythm = (HarmonicRhythm)song.EntriesAt(TracePoints.HarmonicRhythm, index).Last().Value!;
                 foreach (var pattern in span.Patterns)
                 foreach (var change in rhythm.Changes.Where(x => pattern.Start + x < pattern.End - 1e-9))
                     await Assert.That(common.GetEffectiveStateMapAt(pattern.Start + change).GetStateValue(StateKinds.ChordChange)).IsEqualTo(rhythm.Changes.IndexOf(change) + 1)

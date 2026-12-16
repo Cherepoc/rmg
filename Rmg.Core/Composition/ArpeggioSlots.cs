@@ -50,10 +50,16 @@ internal static class ArpeggioSlots
             var (slots, variantSlots) = (SlotsIn(own), variants.ToDictionary(x => x.Variant, x => SlotsIn([x.Span])));
             if (slots.Count == 0 && variantSlots.Values.All(x => x.Count == 0))
                 continue;
-            // recorded by the sections themselves, an appearance's own variant not
+            // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
             foreach (var span in own)
                 if (notes.Where(x => span.IsWithin(x.Position)).Select(x => Arpeggios.PatternOf(x.Value)).FirstOrDefault(slots.ContainsKey) is var pattern && slots.ContainsKey(pattern))
                     StateTrace.RecordSection(TracePoints.ArpeggioSlots, track, span.SectionId, $"{slots[pattern]}", slots[pattern]);
+            foreach (var (variant, span) in variants)
+                if (notes.Where(x => span.IsWithin(x.Position)).Select(x => Arpeggios.PatternOf(x.Value)).FirstOrDefault(variantSlots[variant].ContainsKey) is var pattern
+                    && variantSlots[variant].TryGetValue(pattern, out var count))
+                    using (song.Recording(variant))
+                        // a figure the sections play in their slots, as its notes take them (SlotOf)
+                        StateTrace.RecordSection(TracePoints.ArpeggioSlots, track, span.SectionId, $"{slots.GetValueOrDefault(pattern, count)}", slots.GetValueOrDefault(pattern, count));
 
             // the figure's slots on each of its notes, as the song decides them for its part
             bool SlotOf(double position, out int count)

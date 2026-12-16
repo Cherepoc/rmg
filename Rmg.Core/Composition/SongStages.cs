@@ -402,9 +402,16 @@ internal static class SongStages
         // but a breakdown, its kick locked to the riff, and a section in stop time or striking ensemble hits as drawn
         // (Hold.Stopping), whose band hits the bar's first beat,
         // drawn all the same
-        // recorded by the sections themselves, an appearance's own variant not
+        // recorded by the sections themselves, and each appearance's own variant's, its own cycle or none, as its own
+        // (StateTraceEntry.Appearance)
         var sections = polymeters.Where(x => x.Key.Own is null).ToImmutableDictionary(x => x.Key.Id, x => x.Value);
         StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", sections.Select(x => $"{x.Key} {x.Value}")), sections);
+        foreach (var variant in song.Variants.Where(x => x.Own is not null))
+            using (song.Recording(variant))
+            {
+                var own = polymeters.Where(x => x.Key == variant).ToImmutableDictionary(x => x.Key.Id, x => x.Value);
+                StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", own.Select(x => $"{x.Key} {x.Value}")), own);
+            }
         return draft with
         {
             Polymeters = [..polymeters.Keys],

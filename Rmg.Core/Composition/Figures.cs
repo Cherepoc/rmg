@@ -753,9 +753,10 @@ internal static class Figures
         Dictionary<SectionVariant, Dictionary<FigurePlayer, Figure?>> underSolos, HashSet<(int Index, FigurePlayer Player)> laidApart)
     {
         var figures = drawn.ToImmutableDictionary(x => x.Key, x => x.Value.Where(f => f.Value is not null && laid.Contains((x.Key, f.Key))).ToImmutableDictionary(f => f.Key, f => f.Value!.Name));
-        // recorded by the sections themselves, an appearance's own variant not
-        foreach (var variant in drawn.Keys.Where(x => x.Own is null).OrderBy(x => x.Id))
-            StateTrace.RecordSection(TracePoints.Figures, SectionGenerator.SectionTrace, variant.Id, string.Join(", ", figures[variant].Select(x => $"{x.Key} {x.Value}")), figures[variant]);
+        // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance), the sections first by their ids
+        foreach (var variant in drawn.Keys.OrderBy(x => x.Own is not null).ThenBy(x => x.Id))
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.Figures, SectionGenerator.SectionTrace, variant.Id, string.Join(", ", figures[variant].Select(x => $"{x.Key} {x.Value}")), figures[variant]);
         // each appearance under a solo whose player plays a figure apart, or its own rhythm apart, its section's others with it
         var apart = new Dictionary<int, ImmutableDictionary<FigurePlayer, string>>();
         foreach (var (index, solo) in song.Solos.Where(x => !x.Value.IsDrumSolo).OrderBy(x => x.Key))
@@ -766,6 +767,7 @@ internal static class Figures
                 continue;
             var played = figures[variant].RemoveRange(players).AddRange(players.Where(x => laidApart.Contains((index, x))).Select(x => KeyValuePair.Create(x, underSolos[variant][x]!.Name)));
             apart[index] = played;
+            using var recording = song.Recording(variant);
             StateTrace.RecordSection(TracePoints.FiguresUnderSolo, SectionGenerator.SectionTrace, variant.Id, $"{index}: {string.Join(", ", played.Select(x => $"{x.Key} {x.Value}"))}", (index, played));
         }
 

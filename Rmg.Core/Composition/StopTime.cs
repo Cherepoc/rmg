@@ -156,12 +156,14 @@ internal static class StopTime
         var soloHits = SoloHits(song, holds);
         var phrases = drawn.Concat(soloHits).ToImmutableArray();
         // where a section plays in stop time, as it is played: the starts of its appearances' phrases stopped, a phrase drawn
-        // that nothing carries not; recorded by the section itself, an appearance's own variant not
+        // that nothing carries not; recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
         void Record(Func<(double Start, double End, double BarDuration), bool> played)
         {
-            foreach (var id in song.SectionIds.Distinct())
+            foreach (var variant in song.Variants)
             {
-                SectionSpan[] own = [..song.Form.Map.Sections.Where((x, index) => x.SectionId == id && song.VariantAt(index) == SectionVariant.Of(id))];
+                using var recording = song.Recording(variant);
+                var id = variant.Id;
+                SectionSpan[] own = [..song.Form.Map.Sections.Where((_, index) => song.VariantAt(index) == variant)];
                 ImmutableArray<double> stops = [..drawn.Where(p => own.Any(x => Math.Abs(p.Start - x.Start) < 1e-9) && played(p)).Select(p => p.Start)];
                 StateTrace.RecordSection(TracePoints.StopTime, SectionGenerator.SectionTrace, id, string.Join(", ", stops), stops);
                 ImmutableArray<double> struck = [..hitBars.Where(p => own.Any(x => x.IsWithin(p.Start)) && played(p)).Select(p => p.Start)];

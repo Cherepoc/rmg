@@ -100,9 +100,10 @@ internal static class Mutations
             return song.Stream(SongStream.MutatingSections, variant).TestProbability(chance) && mutates;
         });
         StateTrace.RecordSong(TracePoints.MutatingSong, $"{mutates}", mutates);
-        // recorded by the sections themselves, an appearance's own variant not
-        foreach (var (variant, mutated) in mutating.Where(x => x.Key.Own is null))
-            StateTrace.RecordSection(TracePoints.MutatingSection, FillGenerator.DrumsTrace, variant.Id, $"{mutated}", mutated);
+        // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+        foreach (var (variant, mutated) in mutating)
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.MutatingSection, FillGenerator.DrumsTrace, variant.Id, $"{mutated}", mutated);
         // every stretch the song plays as a section, an intro's window and a hook intro as their sections, from their sections'
         // sequences, but the ending's final chord
         foreach (var (span, index, isOwn) in song.Form.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Span, x.Index, x.IsOwn)))

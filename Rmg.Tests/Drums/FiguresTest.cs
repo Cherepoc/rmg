@@ -109,21 +109,28 @@ public sealed class FiguresTest
         await Assert.That(shared).IsEquivalentTo(["blast", "breakbeat", "dBeat", "dembow", "waltz"], CollectionOrdering.Matching);
     }
 
-    /// <summary>The sections, by their ids, whose player plays the figure named, but a drum solo's, whose drums the solo plays.</summary>
+    /// <summary>
+    ///     The appearances, by their places among the song's sections, whose player plays the figure named, as each plays its
+    ///     figures, its own variant's or its section's, but a drum solo's, whose drums the solo plays.
+    /// </summary>
     private static ImmutableHashSet<int> Playing(CorpusSong song, FigurePlayer player, string figure) =>
     [
-        ..song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(player) == figure).Select(t => t.Section)
-            .Except(song.Trace.Where(t => t.Point == TracePoints.DrumSolo).Select(t => t.Section))
+        ..Enumerable.Range(0, song.Map.Sections.Length).Where(index => song.FiguresAt(index).GetValueOrDefault(player) == figure)
+            .Except(song.Trace.Where(t => t.Point == TracePoints.DrumSolo).Select(t => ((DrumSolo)t.Value!).Index))
     ];
+
+    /// <summary>The appearances, by their places among the song's sections, that push a bar's change an 8th early (<see cref="Pushes" />).</summary>
+    private static IEnumerable<int> Pushing(CorpusSong song) => Enumerable.Range(0, song.Map.Sections.Length).Where(index => (bool)song.EntryAt(TracePoints.Push, index)!.Value!);
 
     /// <summary>
     ///     Every hit of the tracks given in the sections given, but a phrase's last bar and the bar before any line the drums
     ///     mark, an intro's window's end too, where a fill may take the drums, and a phrase's first beat, where the fill into
-    ///     it lands, with its section and its bar's start.
+    ///     it lands, with its section and its bar's start; in the appearances given, by their places among the song's sections,
+    ///     a stretch an intro or a hook intro plays as the appearance it plays.
     /// </summary>
     /// <param name="window">Whether an intro's window before the first section, which plays its first bars, is walked too.</param>
     /// <param name="state">Whether the notes are where the state places them, before a pocket moves them, rather than as played.</param>
-    private static IEnumerable<(SectionSpan Span, double Bar, double Position)> Hits(CorpusSong song, IReadOnlySet<int> tracks, IReadOnlySet<int> sections, bool window = false, bool state = false)
+    private static IEnumerable<(SectionSpan Span, double Bar, double Position)> Hits(CorpusSong song, IReadOnlySet<int> tracks, IEnumerable<int> appearances, bool window = false, bool state = false)
     {
         // the lines the drums mark, an intro's window's end among them, where a fill may take the bar before
         var lines = song.FillLines();
@@ -131,7 +138,9 @@ public sealed class FiguresTest
         double[] positions = state
             ? [..song.Song.TrackEventStateTimelineMap.TrackTimelineMap.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value.EventTimeline).Select(x => x.Position)]
             : [..song.Song.Notes!.Where(x => tracks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => x.Position)];
-        return (window ? song.PlayedSpans : [..song.Map.Sections]).Where(x => sections.Contains(x.SectionId)).SelectMany(span => positions
+        var given = appearances.ToHashSet();
+        return (window ? song.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span)) : song.Map.Sections.Select((x, i) => (Index: i, Span: x)))
+            .Where(x => given.Contains(x.Index)).Select(x => x.Span).SelectMany(span => positions
             .Where(x => x > span.Start + 1e-9 && x < span.End - 1e-9
                         && Math.Abs(Math.IEEERemainder(x - span.Start, span.Meter.PhraseDuration)) > 1e-6 && !OnLine(x))
             .Select(x => (span, Bar: span.Start + Math.Floor((x - span.Start) / span.Meter.BarDuration + 1e-9) * span.Meter.BarDuration, Position: x))
@@ -215,9 +224,9 @@ public sealed class FiguresTest
         {
             var playing = Playing(song, FigurePlayer.Chords, name);
             // but an appearance under a solo that plays another apart
-            var apart = song.Trace.Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
+            var apart = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
                 .Where(x => x.Figures.GetValueOrDefault(FigurePlayer.Chords) != name).Select(x => x.Index).ToHashSet();
-            var spans = song.Map.Sections.Where((x, i) => playing.Contains(x.SectionId) && !apart.Contains(i)).ToArray();
+            var spans = song.Map.Sections.Where((x, i) => playing.Contains(i) && !apart.Contains(i)).ToArray();
             var claves = song.Song.Notes!.GetValueOrDefault(DrumGroups.GetTrackNumber(DrumDefinitions.Claves))?.Select(x => x.Position).ToArray() ?? [];
             // one in clave where a fill may take the drums and the claves with them aside, as it plays the part's own rhythm in
             // a bar the claves rest in
@@ -226,7 +235,7 @@ public sealed class FiguresTest
             foreach (var note in song.Song.Notes!.GetValueOrDefault(track)?.ToArray() ?? [])
             {
                 // the sections the figure is not in, whose broken chords break still
-                if (!song.Map.Sections.Any(x => playing.Contains(x.SectionId) && note.Position > x.Start - 1e-9 && note.Position < x.End - 1e-9))
+                if (!song.Map.Sections.Where((_, i) => playing.Contains(i)).Any(x => note.Position > x.Start - 1e-9 && note.Position < x.End - 1e-9))
                 {
                     brokenElsewhere += Arpeggios.PatternOf(note.Value.State) != ArpeggioPattern.None ? 1 : 0;
                     continue;
@@ -366,25 +375,25 @@ public sealed class FiguresTest
         // 256 songs, as few sections keep time on the timbale (none of 64 songs at offset 20786000000)
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
-            var kits = song.Trace.Where(x => x.Point == TracePoints.Kit).ToDictionary(x => x.Section, x => (SectionKit)x.Value!);
+            // each appearance's figures and kit as it plays them, its own variant's or its section's
             var keeping = new HashSet<int>();
-            foreach (var entry in song.Trace.Where(t => t.Point == TracePoints.Figures))
+            foreach (var index in Enumerable.Range(0, song.Map.Sections.Length))
             {
-                var figures = (ImmutableDictionary<FigurePlayer, string>)entry.Value!;
+                var figures = song.FiguresAt(index);
                 if (figures.GetValueOrDefault(FigurePlayer.Time) is not { } name)
                     continue;
                 var figure = Figures.Of(FigurePlayer.Time, name)!;
                 if (figures.GetValueOrDefault(FigurePlayer.Claves) is { } clave && Figures.Of(FigurePlayer.Claves, clave)!.Fits(Meter.FourFour))
                 {
-                    await Assert.That(figure.Over).IsEqualTo(clave).Because($"seed {song.Seed}, section {entry.Section}");
+                    await Assert.That(figure.Over).IsEqualTo(clave).Because($"seed {song.Seed}, appearance {index}");
                     sides++;
                 }
 
-                var keepsTime = kits[entry.Section].Roles.GetValueOrDefault(DrumDefinitions.Timbale, DrumRole.Colour) == DrumRole.Time;
+                var keepsTime = ((SectionKit)song.EntryAt(TracePoints.Kit, index)!.Value!).Roles.GetValueOrDefault(DrumDefinitions.Timbale, DrumRole.Colour) == DrumRole.Time;
                 if (keepsTime)
-                    keeping.Add(entry.Section);
+                    keeping.Add(index);
                 var tracks = sticks.Concat(keepsTime ? new[] { timbale } : []).ToHashSet();
-                var section = Playing(song, FigurePlayer.Time, name).Intersect([entry.Section]);
+                var section = Playing(song, FigurePlayer.Time, name).Intersect([index]);
                 foreach (var (_, bar, position) in Hits(song, tracks, section))
                 {
                     hits++;
@@ -406,10 +415,10 @@ public sealed class FiguresTest
             // the shell and the bell only where the timbale keeps time on the cáscara
             if (song.Song.Notes!.TryGetValue(timbale, out var notes))
                 foreach (var note in notes.Where(x => x.Value.Pitches[0] is DrumSounds.TimbaleShell or DrumSounds.TimbaleBell))
-                    await Assert.That(song.SpanAt(note.Position) is { } span && keeping.Contains(span.SectionId)).IsTrue().Because($"seed {song.Seed}, the timbale's {note.Value.Pitches[0]} at {note.Position}");
+                    await Assert.That(song.Map.PlayingAt(note.Position) is { IsEnding: false } play && keeping.Contains(play.Index)).IsTrue().Because($"seed {song.Seed}, the timbale's {note.Value.Pitches[0]} at {note.Position}");
         }
 
-        Console.WriteLine($"a cáscara's hits {hits}, the timbale's {onTimbale}; sections over a clave {sides}; other drums' bars {others}");
+        Console.WriteLine($"a cáscara's hits {hits}, the timbale's {onTimbale}; appearances over a clave {sides}; other drums' bars {others}");
         // seen over 256 songs 63467 to 73152 hits, 4941 to 8742 on the timbale, 34 to 41 sections over a clave, 20032 to 21641
         // other drums' bars, at offsets 0, 1000000 and 20786000000
         await Assert.That(hits).IsGreaterThan(100);
@@ -463,7 +472,7 @@ public sealed class FiguresTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Feel, 0))))))
         {
             // but a pushing section's, whose kick pushes a bar's change an 8th early (Pushes)
-            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            var pushing = Pushing(song);
             var sections = Playing(song, FigurePlayer.Ground, "dBeat").Intersect(Playing(song, FigurePlayer.Backbeat, "dBeat")).Except(pushing);
             foreach (var (_, bar, position) in Hits(song, kicks, sections))
             {
@@ -513,14 +522,13 @@ public sealed class FiguresTest
         {
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre, Base: wild ? 1 : null, Facets: wild ? null : TestCorpus.FacetsOf((Facet.Feel, 0))));
             var playing = Playing(song, player, name);
-            var meters = song.Map.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
-            foreach (var id in playing.Where(meters.ContainsKey))
-                await Assert.That(Figures.All.Where(x => x.Name == name).All(x => x.Fits(meters[id]))).IsTrue().Because($"seed {song.Seed}, section {id} in {meters[id]}");
-            others += meters.Count(x => !playing.Contains(x.Key) && !x.Value.HasSameBar(Meter.FourFour));
+            foreach (var index in playing)
+                await Assert.That(Figures.All.Where(x => x.Name == name).All(x => x.Fits(song.Map.Sections[index].Meter))).IsTrue().Because($"seed {song.Seed}, appearance {index} in {song.Map.Sections[index].Meter}");
+            others += song.Map.Sections.Where((x, i) => !playing.Contains(i) && !x.Meter.HasSameBar(Meter.FourFour)).DistinctBy(x => x.SectionId).Count();
             if (wild)
                 continue;
             sections += playing.Count;
-            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            var pushing = Pushing(song);
             // and an appearance its part solos in, the chords' solo on the chords' track
             var role = Figures.RoleOf(player);
             foreach (var (span, bar, position) in Hits(song, tracks ?? [song.Track(role)], playing.Except(pushing), state: true))
@@ -628,11 +636,10 @@ public sealed class FiguresTest
         {
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
             // a drum solo's section too, the band under it scratching
-            var playing = song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).GetValueOrDefault(FigurePlayer.Chords) == "scratch")
-                .Select(t => t.Section).ToHashSet();
+            var playing = Enumerable.Range(0, song.Map.Sections.Length).Where(index => song.FiguresAt(index).GetValueOrDefault(FigurePlayer.Chords) == "scratch").ToHashSet();
             sections += playing.Count;
-            // as the song plays them, an intro's window, a hook intro and an ending as their sources
-            var spans = song.Map.Plays.Where(x => playing.Contains(x.Source.SectionId)).Select(x => x.Span).ToArray();
+            // as the song plays them, an intro's window, a hook intro and an ending as the appearances they play
+            var spans = song.Map.Plays.Where(x => playing.Contains(x.Index)).Select(x => x.Span).ToArray();
             var notes = song.Song.Notes![song.Track(TrackRole.Chords)].ToArray();
             for (var i = 0; i < notes.Length; i++)
             {
@@ -682,8 +689,8 @@ public sealed class FiguresTest
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: guitar));
             var playing = Playing(song, FigurePlayer.Chords, "strum");
             sections += playing.Count;
-            otherMeters += song.Map.Sections.Where(x => playing.Contains(x.SectionId)).DistinctBy(x => x.SectionId).Count(x => song.Map.MeterAt(x.Start).Sixteenths != 16);
-            var pushing = song.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section);
+            otherMeters += song.Map.Sections.Where((_, i) => playing.Contains(i)).DistinctBy(x => x.SectionId).Count(x => song.Map.MeterAt(x.Start).Sixteenths != 16);
+            var pushing = Pushing(song);
             foreach (var (span, bar, position) in Hits(song, new HashSet<int> { song.Song.Track(TrackRole.Chords) }, playing.Except(pushing), state: true))
             {
                 if (song.Solos.TryGetValue(song.IndexOf(span), out var solo) && solo.Soloists.Contains(TrackRole.Chords))
@@ -709,18 +716,19 @@ public sealed class FiguresTest
         var (sections, ofTheirOwn) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Base: 1, Genre: GenrePresets.Genre("latin")))))
         {
-            var meters = song.Map.Sections.GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First().Meter);
-            foreach (var entry in song.Trace.Where(t => t.Point == TracePoints.Figures))
+            // each appearance's clave as it plays it, its own variant's or its section's
+            foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
             {
-                if (((ImmutableDictionary<FigurePlayer, string>)entry.Value!).GetValueOrDefault(FigurePlayer.Claves) is not { } name || !meters.TryGetValue(entry.Section, out var meter))
+                if (song.FiguresAt(index).GetValueOrDefault(FigurePlayer.Claves) is not { } name)
                     continue;
-                await Assert.That(Figures.Of(FigurePlayer.Claves, name)!.Fits(meter)).IsTrue().Because($"seed {song.Seed}, section {entry.Section}: {name} in {meter}");
+                var meter = span.Meter;
+                await Assert.That(Figures.Of(FigurePlayer.Claves, name)!.Fits(meter)).IsTrue().Because($"seed {song.Seed}, appearance {index}: {name} in {meter}");
                 sections++;
                 ofTheirOwn += meter != song.Song.Meter ? 1 : 0;
             }
         }
 
-        Console.WriteLine($"sections playing a clave: {sections}, in a meter other than the song's: {ofTheirOwn}");
+        Console.WriteLine($"appearances playing a clave: {sections}, in a meter other than the song's: {ofTheirOwn}");
         await Assert.That(ofTheirOwn).IsGreaterThan(0);
     }
 
@@ -741,7 +749,7 @@ public sealed class FiguresTest
         var (hits, sections, playing) = (0, 0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: given))))
         {
-            sections += song.Trace.Count(t => t.Point == TracePoints.Figures);
+            sections += song.Map.Sections.Length;
             playing += names.Sum(name => Playing(song, player, name).Count);
             foreach (var name in names)
             {
@@ -760,7 +768,7 @@ public sealed class FiguresTest
             }
         }
 
-        Console.WriteLine($"{genre}: {playing} of {sections} sections play a clave, {hits} hits");
+        Console.WriteLine($"{genre}: {playing} of {sections} appearances play a clave, {hits} hits");
         await Assert.That(hits).IsGreaterThan(30);
     }
 
@@ -776,7 +784,7 @@ public sealed class FiguresTest
         {
             var bass = song.Track(TrackRole.Bass);
             var rolling = Playing(song, FigurePlayer.Bass, "rolling");
-            foreach (var span in song.Map.Sections.Where(x => rolling.Contains(x.SectionId)))
+            foreach (var span in song.Map.Sections.Where((_, i) => rolling.Contains(i)))
             foreach (var note in song.Song.Notes!.GetValueOrDefault(bass)?.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9) ?? [])
             {
                 notes++;
@@ -806,7 +814,7 @@ public sealed class FiguresTest
         {
             var bass = song.Track(TrackRole.Bass);
             var playing = Playing(song, FigurePlayer.Bass, name);
-            foreach (var span in song.Map.Sections.Where(x => playing.Contains(x.SectionId) && x.Meter.HasSameBar(Meter.FourFour)))
+            foreach (var span in song.Map.Sections.Where((x, i) => playing.Contains(i) && x.Meter.HasSameBar(Meter.FourFour)))
             foreach (var note in song.Song.Notes!.GetValueOrDefault(bass)?.Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.End - 1e-9) ?? [])
             {
                 notes++;
@@ -833,7 +841,7 @@ public sealed class FiguresTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("country"), Meter: Meter.ThreeFour))))
         {
             var playing = Playing(song, FigurePlayer.Chords, "waltz");
-            foreach (var span in song.Map.Sections.Where(x => playing.Contains(x.SectionId)))
+            foreach (var span in song.Map.Sections.Where((_, i) => playing.Contains(i)))
             {
                 await Assert.That(span.Meter.Groups.SequenceEqual(Meter.ThreeFour.Groups)).IsTrue().Because($"seed {song.Seed} section {span.SectionId}");
                 waltzes++;
@@ -858,13 +866,14 @@ public sealed class FiguresTest
     {
         var (blasts, alone) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("blackMetal")))))
-        foreach (var entry in song.Trace.Where(t => t.Point == TracePoints.Figures))
+        // the sections' and an appearance's own variant's, each with its own time feel
+        foreach (var entry in song.Trace.Concat(song.VariantTrace).Where(t => t.Point == TracePoints.Figures))
         {
             var figures = (ImmutableDictionary<FigurePlayer, string>)entry.Value!;
             if (figures.GetValueOrDefault(FigurePlayer.Ground) != "blast")
                 continue;
             // in its own time with them, and in half or double time the kick's 8ths alone, under the backbeat it stretches
-            var stretched = (int)song.Trace.First(t => t.Point == TracePoints.TimeFeel && t.Section == entry.Section).Value! != 0;
+            var stretched = (int)song.Trace.Concat(song.VariantTrace).First(t => t.Point == TracePoints.TimeFeel && t.Section == entry.Section && t.Appearance == entry.Appearance).Value! != 0;
             (blasts, alone) = (blasts + (stretched ? 0 : 1), alone + (stretched ? 1 : 0));
             await Assert.That(figures.GetValueOrDefault(FigurePlayer.Backbeat) == "blast").IsEqualTo(!stretched).Because($"seed {song.Seed}");
             await Assert.That(figures.GetValueOrDefault(FigurePlayer.Time) == "blast").IsEqualTo(!stretched).Because($"seed {song.Seed}");
@@ -881,12 +890,11 @@ public sealed class FiguresTest
         var polymeters = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("idm")))))
         {
-            var plans = (ImmutableDictionary<int, Polymeter.Plan>)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!;
-            foreach (var id in plans.Keys)
+            // each appearance as it plays, its own variant's or its section's
+            foreach (var index in Enumerable.Range(0, song.Map.Sections.Length).Where(x => song.PolymeterAt(x) is not null))
             {
                 polymeters++;
-                var figures = (ImmutableDictionary<FigurePlayer, string>)song.Trace.Single(x => x.Point == TracePoints.Figures && x.Section == id).Value!;
-                await Assert.That(figures.All(x => Figures.All.Any(f => f.Player == x.Key && f.Name == x.Value && f.Follows is not null))).IsTrue().Because($"seed {song.Seed} section {id}");
+                await Assert.That(song.FiguresAt(index).All(x => Figures.All.Any(f => f.Player == x.Key && f.Name == x.Value && f.Follows is not null))).IsTrue().Because($"seed {song.Seed} appearance {index}");
             }
         }
 
@@ -900,13 +908,14 @@ public sealed class FiguresTest
         var (figured, doubled) = (0, 0);
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("techno")))))
         {
+            // by the appearances that double, and each appearance's figures as it plays them, its own variant's or its section's
             var withRiff = song.Trace.Where(t => t.Point == TracePoints.LineDoubling && ((int, TrackRole, TrackRole, int))t.Value! is (_, TrackRole.Riff, TrackRole.Bass, _))
-                .Select(t => t.Section).ToHashSet();
+                .Select(t => (((int Index, TrackRole, TrackRole, int))t.Value!).Index).ToHashSet();
             doubled += withRiff.Count;
-            foreach (var section in song.Trace.Where(t => t.Point == TracePoints.Figures && ((ImmutableDictionary<FigurePlayer, string>)t.Value!).ContainsKey(FigurePlayer.Bass)).Select(t => t.Section))
+            foreach (var index in Enumerable.Range(0, song.Map.Sections.Length).Where(x => song.FiguresAt(x).ContainsKey(FigurePlayer.Bass)))
             {
                 figured++;
-                await Assert.That(withRiff.Contains(section)).IsFalse().Because($"seed {song.Seed} section {section}");
+                await Assert.That(withRiff.Contains(index)).IsFalse().Because($"seed {song.Seed} appearance {index}");
             }
         }
 

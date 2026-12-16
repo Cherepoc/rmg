@@ -61,9 +61,10 @@ internal static class Pushes
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var pushing = song.Pushing;
-        // recorded by the sections themselves, an appearance's own variant not
-        foreach (var variant in song.Variants.Where(x => x.Own is null))
-            StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, variant.Id, $"{pushing[variant]}", pushing[variant]);
+        // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+        foreach (var variant in song.Variants)
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, variant.Id, $"{pushing[variant]}", pushing[variant]);
         var pushes = Changes(song, draft);
         if (pushes.Length == 0)
             return draft;

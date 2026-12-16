@@ -69,16 +69,20 @@ public sealed class LoopLineReportTest
         foreach (var song in new[] { "hipHop", "techno", "dub" }.SelectMany(genre => TestCorpus.Streamed(Enumerable.Range(0, 64),
                      seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))))))
         {
-            var sources = song.Trace.Where(x => x.Point == TracePoints.LinesFrom).ToDictionary(x => x.Section, x => (int)x.Value!);
-            var feels = song.Trace.Where(x => x.Point == TracePoints.Feel && x.Track == SectionGenerator.SectionTrace).ToDictionary(x => x.Section, x => (int)x.Value!);
-            var firsts = song.Map.Sections.Where(x => !song.IsSolo(x)).GroupBy(x => x.SectionId).ToDictionary(x => x.Key, x => x.First());
+            // the first appearance of each section playing the section itself, which a loop quotes, rather than a variant of its own;
+            // and the first of each loop, a variant of a looping section among them, which loops its source as its section does
+            var plays = song.Map.Sections.Select((span, index) => (Span: span, Index: index)).Where(x => !song.IsSolo(x.Span)).ToArray();
+            var firsts = plays.Where(x => !song.Variants.Contains(x.Index)).GroupBy(x => x.Span.SectionId).ToDictionary(x => x.Key, x => x.First());
+            int FeelAt(int index) => (int?)song.EntryAt(TracePoints.Feel, index)?.Value ?? -1;
             if (!song.Song.Notes!.TryGetValue(song.Track(TrackRole.Chords), out var notes))
                 continue;
-            foreach (var (id, from) in sources.Where(x => firsts.ContainsKey(x.Key) && firsts.ContainsKey(x.Value)))
+            foreach (var (span, index) in plays.DistinctBy(x => song.Variants.Contains(x.Index) ? -1 - x.Index : x.Span.SectionId))
             {
+                if (song.EntryAt(TracePoints.LinesFrom, index)?.Value is not int from || !firsts.TryGetValue(from, out var first))
+                    continue;
                 loops++;
-                var (span, source) = (firsts[id], firsts[from]);
-                await Assert.That(feels.GetValueOrDefault(id, -1)).IsEqualTo(feels.GetValueOrDefault(from, -1)).Because($"seed {song.Seed}, section {id}");
+                var (id, source) = (span.SectionId, first.Span);
+                await Assert.That(FeelAt(index)).IsEqualTo(FeelAt(first.Index)).Because($"seed {song.Seed}, section {id}");
                 // each change's first chord in the first appearances, a later one's reharmonised now and then, an inner line's aside
                 ImmutableArray<double>? ShapeAt(SectionSpan at, double offset) => notes
                     .Where(x => x.Position >= at.Start + offset - 1e-9 && x.Position < at.Start + offset + at.Meter.BarDuration - 1e-9

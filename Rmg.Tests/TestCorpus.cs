@@ -25,9 +25,9 @@ internal static class TestCorpus
         : 0;
 
     /// <summary>
-    ///     Whether every song is made edited, a form edit drawn on it from its seed (<see cref="FormEdits.Edit" />), its
-    ///     sections keeping their passes, as the editor's songs are, so that the rules are run on edited forms
-    ///     (<c>RMG_CORPUS_EDITED</c>).
+    ///     Whether every song is made edited, a form edit and a take of one appearance drawn on it from its seed
+    ///     (<see cref="FormEdits.Edit" />), its sections keeping their passes, as the editor's songs are, so that the rules are
+    ///     run on edited forms and a section's variant (<c>RMG_CORPUS_EDITED</c>).
     /// </summary>
     public static bool Edited { get; } = Environment.GetEnvironmentVariable("RMG_CORPUS_EDITED") is "1" or "true";
 
@@ -176,6 +176,13 @@ internal static class TestCorpus
     /// </summary>
     public static CorpusSong Unedited(int seed, SongOverrides overrides) => Generate(seed, SongSeed(seed), overrides, false);
 
+    /// <summary>
+    ///     The song made again without the takes it was made with, an edited corpus's take of one appearance among them
+    ///     (<see cref="FormEdits.Edit" />), its form edit kept, for a test that compares a take of its own with the song as no
+    ///     take has it; the song itself where it has none.
+    /// </summary>
+    public static CorpusSong Untaken(CorpusSong song) => song.Overrides.Takes is null ? song : Get(song.Seed, song.Overrides with { Takes = null });
+
     /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
     public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
 
@@ -185,7 +192,7 @@ internal static class TestCorpus
         overrides = Overrides(songSeed, overrides);
         using var trace = StateTrace.Start(explains: false);
         var song = SongGenerator.GenerateSong(songSeed, overrides, skipped.ToHashSet(), CancellationToken.None);
-        return new CorpusSong(seed, songSeed, song, [..trace.Entries], overrides);
+        return new CorpusSong(seed, songSeed, song, [..trace.Entries], [..trace.VariantEntries], overrides);
     }
 
     /// <summary>
@@ -230,7 +237,7 @@ internal static class TestCorpus
                 var song = SongGenerator.GenerateSong(seed, overrides, CancellationToken.None);
                 return edited && overrides.Form is null
                     ? Generate(corpusSeed, seed, FormEdits.Edit(seed, overrides, [..trace.Entries]), false)
-                    : new CorpusSong(corpusSeed, seed, song, [..trace.Entries], overrides);
+                    : new CorpusSong(corpusSeed, seed, song, [..trace.Entries], [..trace.VariantEntries], overrides);
             }
         );
     }
@@ -248,7 +255,7 @@ internal static class SongRoles
 
 /// <summary>A song of the corpus, its rendering, and what its generation's trace recorded.</summary>
 /// <param name="Overrides">What the song was made with in place of its own draws, an edited corpus's form edit among them.</param>
-internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, ImmutableArray<StateTraceEntry> Trace, SongOverrides Overrides)
+internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, ImmutableArray<StateTraceEntry> Trace, ImmutableArray<StateTraceEntry> VariantTrace, SongOverrides Overrides)
 {
     /// <summary>
     ///     Its sections in the order they play, a last repeat and a fade left out: a form given's where it was applied, as
@@ -262,6 +269,36 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
     public RenderedSong Rendered => field ??= Render.RenderSong(Song);
 
     public SongMap Map => Song.Map!;
+
+    /// <summary>
+    ///     The appearances that play a variant of their section of their own, by their places among the song's sections, an
+    ///     edited song's (<see cref="TracePoints.Variants" />); none in a song without one-appearance edits.
+    /// </summary>
+    public ImmutableHashSet<int> Variants => field ??= [..(ImmutableArray<int>)Trace.Single(x => x.Point == TracePoints.Variants).Value!];
+
+    /// <summary>
+    ///     A section's entry at a point as an appearance plays it, by its place among the song's sections: its own variant's
+    ///     (<see cref="VariantTrace" />), or else its section's; none where neither records the point on the track.
+    /// </summary>
+    public StateTraceEntry? EntryAt(string point, int index, int track = SectionGenerator.SectionTrace) => EntriesAt(point, index, track).SingleOrDefault();
+
+    /// <summary>
+    ///     A section's entries at a point as an appearance plays them, in the order recorded, by its place among the song's
+    ///     sections: its own variant's (<see cref="VariantTrace" />), or else its section's.
+    /// </summary>
+    public IEnumerable<StateTraceEntry> EntriesAt(string point, int index, int track = SectionGenerator.SectionTrace) =>
+        Variants.Contains(index)
+            ? VariantTrace.Where(x => x.Point == point && x.Appearance == index && x.Track == track)
+            : Trace.Where(x => x.Point == point && x.Section == Map.Sections[index].SectionId && x.Track == track);
+
+    /// <summary>The figures an appearance plays, by its place among the song's sections, its own variant's or its section's (<see cref="TracePoints.Figures" />).</summary>
+    public ImmutableDictionary<FigurePlayer, string> FiguresAt(int index) =>
+        (ImmutableDictionary<FigurePlayer, string>)(EntryAt(TracePoints.Figures, index) ?? throw new InvalidOperationException($"No figures recorded for the appearance at {index}.")).Value!;
+
+    /// <summary>The polymeter an appearance plays, by its place among the song's sections, its own variant's or its section's; none where it plays none.</summary>
+    public Polymeter.Plan? PolymeterAt(int index) => Variants.Contains(index)
+        ? ((ImmutableDictionary<int, Polymeter.Plan>)VariantTrace.Single(x => x.Point == TracePoints.Polymeter && x.Appearance == index).Value!).GetValueOrDefault(Map.Sections[index].SectionId)
+        : PolymeterPlans.GetValueOrDefault(Map.Sections[index].SectionId);
 
     /// <summary>
     ///     The sections where the song plays them, and before them a hook intro, its chorus's first phrase quoted
@@ -288,12 +325,13 @@ internal sealed record CorpusSong(int Seed, ulong SongSeed, Song Song, Immutable
 
     /// <summary>
     ///     Whether a position is in stop time, the first phrase of a section the trace starts stop time on, or in a bar of
-    ///     ensemble hits, where the band's rests are the stop's (<see cref="StopTime" />).
+    ///     ensemble hits, where the band's rests are the stop's (<see cref="StopTime" />); an appearance's own variant's among
+    ///     them, which record where it plays.
     /// </summary>
     public bool InStopTimeOrHits(double at)
     {
-        var stops = _stops ??= [..Trace.Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!)];
-        var hits = _hits ??= [..Trace.Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)];
+        var stops = _stops ??= [..Trace.Concat(VariantTrace).Where(x => x.Point == TracePoints.StopTime).SelectMany(x => (ImmutableArray<double>)x.Value!)];
+        var hits = _hits ??= [..Trace.Concat(VariantTrace).Where(x => x.Point == TracePoints.EnsembleHits).SelectMany(x => (ImmutableArray<double>)x.Value!)];
         return Map.Sections.Any(s => stops.Any(x => Math.Abs(x - s.Start) < 1e-6) && at >= s.Start - 1e-9 && at < s.Start + s.Meter.PhraseDuration - 1e-9)
                || Map.Sections.Any(s => hits.Any(x => at >= x - 1e-9 && at < x + s.Meter.BarDuration - 1e-9 && s.IsWithin(x)));
     }

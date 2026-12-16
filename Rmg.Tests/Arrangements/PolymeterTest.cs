@@ -37,7 +37,7 @@ public sealed class PolymeterTest
     public async Task APolymetricPart_PlaysItsCycleCellByCellAcrossTheBars_FromEveryFramesStart_EachCellItsFirstsMotifCut()
     {
         var (checkedSections, composite, frames) = (0, 0, 0);
-        foreach (var song in TestCorpus.Stream(256).Where(x => !x.PolymeterPlans.IsEmpty))
+        foreach (var song in TestCorpus.Stream(256))
             foreach (var (span, plan) in RiffCycles(song))
             {
                 // a cycle that drifts against the bar, neither dividing it nor a whole number of them
@@ -69,9 +69,8 @@ public sealed class PolymeterTest
             .GroupBy(x => x).OrderByDescending(x => x.Count()).Take(16).Select(x => $"{x.Key} {x.Count()}")));
         foreach (var song in songs)
         {
-            foreach (var span in song.Map.Sections.Where(x => song.PolymeterPlans.ContainsKey(x.SectionId)))
+            foreach (var (span, plan) in Cycles(song))
             {
-                var plan = song.PolymeterPlans[span.SectionId];
                 var bar = span.Meter.Groups.Sum();
                 var because = $"seed {song.Seed}, {string.Join("+", plan.Cells)} in {bar}";
                 // a cell its pattern's bars hold nowhere twice, 23 in four bars of 3/4, drifting as drawn
@@ -99,10 +98,13 @@ public sealed class PolymeterTest
         await Assert.That(frames).IsGreaterThan(3);
     }
 
-    /// <summary>The sections whose riff plays a cycle, with it, but a solo's.</summary>
+    /// <summary>The appearances that play a cycle, with it, each as it plays it, its own variant's or its section's.</summary>
+    private static IEnumerable<(SectionSpan Span, Polymeter.Plan Plan)> Cycles(CorpusSong song) =>
+        song.Map.Sections.Select((span, index) => (span, Plan: song.PolymeterAt(index))).Where(x => x.Plan is not null).Select(x => (x.span, x.Plan!));
+
+    /// <summary>The appearances whose riff plays a cycle, with it, but a solo's.</summary>
     private static IEnumerable<(SectionSpan Span, Polymeter.Plan Plan)> RiffCycles(CorpusSong song) =>
-        song.Map.Sections.Where(x => song.PolymeterPlans.TryGetValue(x.SectionId, out var plan) && plan.Parts.Contains(TrackRole.Riff) && !song.IsSolo(x))
-            .Select(x => (x, song.PolymeterPlans[x.SectionId]));
+        Cycles(song).Where(x => x.Plan.Parts.Contains(TrackRole.Riff) && !song.IsSolo(x.Span));
 
     /// <summary>Asserts the riff plays its section's cycle cell by cell from every frame's start, each cell its first's motif cut; the frames checked.</summary>
     private static async Task<int> AssertPlaysItsCycle(CorpusSong song, SectionSpan span, Polymeter.Plan plan)
@@ -150,10 +152,10 @@ public sealed class PolymeterTest
     public async Task ThePolymetersChords_JoinItsCycle_ByTheirRhythm_TheLongerItsCellsTheOftener()
     {
         var (joined, plans, longJoined, longPlans, checkedFrames) = (0, 0, 0, 0, 0);
-        foreach (var song in Polymetric().Where(x => !x.PolymeterPlans.IsEmpty))
-        foreach (var span in song.Map.Sections)
+        foreach (var song in Polymetric())
+        foreach (var (span, plan) in Cycles(song))
         {
-            if (!song.PolymeterPlans.TryGetValue(span.SectionId, out var plan) || song.IsSolo(span))
+            if (song.IsSolo(span))
                 continue;
 
             plans++;
@@ -213,10 +215,10 @@ public sealed class PolymeterTest
         var snares = DrumGroups.Snare.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         var heads = DrumGroups.SnareHeads.ToHashSet();
         var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
-        foreach (var song in Polymetric().Where(x => !x.PolymeterPlans.IsEmpty))
-        foreach (var span in song.Map.Sections)
+        foreach (var song in Polymetric())
+        foreach (var (span, plan) in Cycles(song))
         {
-            if (!song.PolymeterPlans.TryGetValue(span.SectionId, out var plan) || !plan.Snare || song.IsSolo(span))
+            if (!plan.Snare || song.IsSolo(span))
                 continue;
 
             var frame = (plan.Patterns == Polymeter.Plan.Section ? span.Duration : span.Meter.PatternDuration * plan.Patterns);

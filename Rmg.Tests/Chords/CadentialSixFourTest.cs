@@ -40,23 +40,26 @@ public sealed class CadentialSixFourTest
             var notes = song.Song.Notes!;
             var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).Select(x => x.Key).Cast<int?>().SingleOrDefault();
             var chordsTrack = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Chords).Select(x => x.Key).ToArray();
-            // the pedals that hold a note of their own: a section's on its home, and a key change's on the new key's dominant
-            var sectionPedals = song.Trace.Where(x => x.Point == TracePoints.SectionPedal && x.Value is not null).ToDictionary(x => x.Section, x => (PedalPlace)x.Value!);
+            // the pedals that hold a note of their own: a section's on its home, as each appearance plays it, and a key change's
+            // on the new key's dominant
             var chains = (ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)song.Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!;
             var keyPedals = chains.Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (From: x.Chords[0], To: x.Change)).ToArray();
             // the chords a key change's chain, pivot or sequence moves into its new key, a six-four with its V as one chord
             var moved = chains.Where(x => x.Device != KeyChange.Device.Pedal).SelectMany(x => x.Chords).ToArray();
-            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.CadentialSixFour && x.Value is not null))
+            // each played stretch's as the appearance it plays as has it, its own variant's or its section's
+            foreach (var (index, span) in song.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span)))
             {
+                if (song.EntryAt(TracePoints.CadentialSixFour, index)?.Value is not CadentialSixFour sixFour)
+                    continue;
                 // a song with no bass plays none
                 await Assert.That(bass).IsNotNull().Because($"{slice} seed {song.Seed}");
                 var track = bass!.Value;
-                foreach (var span in song.PlayedSpans.Where(x => x.SectionId == entry.Section))
-                foreach (var (six, five, end) in ((CadentialSixFour)entry.Value!).In(span))
+                var sectionPedal = (PedalPlace?)song.EntryAt(TracePoints.SectionPedal, index)?.Value;
+                foreach (var (six, five, end) in sixFour.In(span))
                 {
-                    var because = $"{slice} seed {song.Seed}, section {entry.Section} at {six}, span {span.Start}-{span.End} {entry.Value}";
+                    var because = $"{slice} seed {song.Seed}, section {span.SectionId} at {six}, span {span.Start}-{span.End} {sixFour}";
                     var keyPedal = keyPedals.Any(x => x.From < end - 1e-6 && x.To > six + 1e-6);
-                    var ownPedal = sectionPedals.GetValueOrDefault(entry.Section) is PedalPlace.Home or PedalPlace.Drone || keyPedal;
+                    var ownPedal = sectionPedal is PedalPlace.Home or PedalPlace.Drone || keyPedal;
                     // the chords as the parts play them, their sections' homes and keys among their state
                     var sixState = StateAt(song.Song, six);
                     var sixChord = Realizer.GetChord(sixState);
@@ -67,7 +70,7 @@ public sealed class CadentialSixFourTest
                         // taken by a key change's chain or pivot as one chord, no six-four's pedal under it, but a section's own or a
                         // key change's
                         taken++;
-                        if (!sectionPedals.ContainsKey(entry.Section) && !keyPedal && notes[track].Any(x => x.IsWithin(six, end) && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0))
+                        if (sectionPedal is null && !keyPedal && notes[track].Any(x => x.IsWithin(six, end) && x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0))
                             wrong.Add($"{because}: a pedal under a six-four a key change takes");
                         continue;
                     }

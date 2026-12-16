@@ -29,7 +29,14 @@ public sealed record StateTraceEntry(
     StateMap StateMap,
     string? Phrase = null,
     object? Value = null
-);
+)
+{
+    /// <summary>
+    ///     The appearance whose own variant of its section recorded the entry, by its place among the song's sections; none
+    ///     for the section itself, as every appearance without edits of its own plays it, or for what is no section's.
+    /// </summary>
+    public int? Appearance { get; init; }
+}
 
 /// <summary>
 ///     Records the points of the song being generated in this flow of execution (the thread, or the async method and
@@ -62,12 +69,27 @@ public sealed class StateTrace : IDisposable
 
     private readonly List<StateTraceEntry> _entries = [];
 
+    // the entries an appearance's own variant of its section recorded, apart, as a section's entries are read by its id
+    private readonly List<StateTraceEntry> _variantEntries = [];
+
+    // the appearance whose own variant of its section is recorded here, its place among the song's sections; none for the
+    // section itself
+    private int? _appearance;
+
     private StateTrace(bool explains)
     {
         _explains = explains;
     }
 
+    /// <summary>The entries recorded, the sections' own; an appearance's own variant's are <see cref="VariantEntries" />.</summary>
     public IReadOnlyList<StateTraceEntry> Entries => _entries;
+
+    /// <summary>
+    ///     The entries an appearance's own variant of its section recorded, each naming its appearance
+    ///     (<see cref="StateTraceEntry.Appearance" />), kept apart from <see cref="Entries" />, whose sections' entries are
+    ///     read by their ids.
+    /// </summary>
+    public IReadOnlyList<StateTraceEntry> VariantEntries => _variantEntries;
 
     internal static bool IsRunning => Volatile.Read(ref _runningCount) > 0 && Current.Value is { _isDisposed: false, _pauseCount: 0 };
 
@@ -87,6 +109,32 @@ public sealed class StateTrace : IDisposable
         if (trace is not null)
             trace._pauseCount++;
         return new Paused(trace);
+    }
+
+    /// <summary>
+    ///     Records every entry, until the scope is disposed, as an appearance's own variant of its section's, by the
+    ///     appearance's place among the song's sections (<see cref="StateTraceEntry.Appearance" />), among
+    ///     <see cref="VariantEntries" />.
+    /// </summary>
+    internal static IDisposable Of(int appearance)
+    {
+        var trace = Current.Value is { _isDisposed: false } current ? current : null;
+        var previous = trace?._appearance;
+        if (trace is not null)
+            trace._appearance = appearance;
+        return new Scoped(trace, previous);
+    }
+
+    private sealed class Scoped(StateTrace? trace, int? previous) : IDisposable
+    {
+        private StateTrace? _trace = trace;
+
+        public void Dispose()
+        {
+            if (_trace is not null)
+                _trace._appearance = previous;
+            _trace = null;
+        }
     }
 
     private sealed class Paused(StateTrace? trace) : IDisposable
@@ -163,8 +211,9 @@ public sealed class StateTrace : IDisposable
     {
         if (!IsRunning)
             return null;
-        var entry = new StateTraceEntry(point, track, section, bar, position, stateMap, phrase, value);
-        Current.Value!._entries.Add(entry);
+        var trace = Current.Value!;
+        var entry = new StateTraceEntry(point, track, section, bar, position, stateMap, phrase, value) { Appearance = trace._appearance };
+        (trace._appearance is null ? trace._entries : trace._variantEntries).Add(entry);
         return entry;
     }
 
@@ -176,10 +225,11 @@ public sealed class StateTrace : IDisposable
     {
         if (Current.Value is not { _isDisposed: false } trace)
             return;
-        for (var i = trace._entries.Count - 1; i >= 0; i--)
-            if (ReferenceEquals(trace._entries[i], entry))
+        var entries = entry.Appearance is null ? trace._entries : trace._variantEntries;
+        for (var i = entries.Count - 1; i >= 0; i--)
+            if (ReferenceEquals(entries[i], entry))
             {
-                trace._entries.RemoveAt(i);
+                entries.RemoveAt(i);
                 return;
             }
     }

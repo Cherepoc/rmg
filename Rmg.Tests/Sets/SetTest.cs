@@ -147,7 +147,8 @@ public sealed class SetTest
         var song = TestCorpus.Get(0);
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
         var set = TestCorpus.Get(0, song.Overrides with { Sets = [new Set(missing, Bass, "speed", 1)] });
-        await Assert.That(set.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section))).IsEquivalentTo([("set", (long?)missing.Value)]);
+        // the song's own edits not applied, an edited corpus's take of an appearance its form edit drops, left out
+        await Assert.That(set.Song.Edits!.NotApplied.Except(song.Song.Edits!.NotApplied).Select(x => (x.Edit, x.Section))).IsEquivalentTo([("set", (long?)missing.Value)]);
 
         var key = new SectionKey(~(long)SectionRole.Chorus);
         await Assert.That(() => new SongOverrides(Sets: [new Set(key, Bass, "speed", 1.5)]).Check()).Throws<ArgumentException>();

@@ -121,9 +121,12 @@ public sealed class AppearanceEditTest
             if (spans.GroupBy(x => x.SectionId).Where(x => x.Count() > 1).OrderByDescending(x => x.Count()).ThenBy(x => x.Key).FirstOrDefault() is not { } repeated)
                 continue;
             var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == repeated.Key);
+            // the song's own takes kept, an edited corpus's of another appearance, which the take leaves as it was too, but one of
+            // the same appearance, whose take this is
+            var take = new Take(form.KeyOf(repeated.Key), melody ? TrackRole.Melody : null, 1, null) { Appearance = new Appearance(identities[at].Ordinal, identities[at].Copy) };
             var taken = TestCorpus.Get(song.Seed, song.Overrides with
             {
-                Takes = [new Take(form.KeyOf(repeated.Key), melody ? TrackRole.Melody : null, 1, null) { Appearance = new Appearance(identities[at].Ordinal, identities[at].Copy) }]
+                Takes = [..(song.Overrides.Takes ?? []).Where(x => (x.Section, x.Appearance) != (take.Section, take.Appearance)), take]
             });
             var before = Enumerable.Range(0, at).Where(i => spans[i].SectionId == repeated.Key).ToArray();
             // but a drum heard once in the song, landed where the song plays it nowhere else (FillGenerator.LandTheUnheard),

@@ -54,9 +54,10 @@ internal static class Ghosts
         var notes = SongStages.NotesOf(draft);
         var snares = song.Tracks.DrumsOf(DrumRole.Backbeat).Where(x => notes.ContainsKey(x) && DrumGroups.SnareHeads.Contains(x)).ToArray();
         var ghosting = song.Ghosts;
-        // recorded by the sections themselves, an appearance's own variant not
-        foreach (var variant in song.Variants.Where(x => x.Own is null))
-            StateTrace.RecordSection(TracePoints.Ghosts, SectionGenerator.SectionTrace, variant.Id, $"{ghosting[variant] is not null}", ghosting[variant] is not null);
+        // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+        foreach (var variant in song.Variants)
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.Ghosts, SectionGenerator.SectionTrace, variant.Id, $"{ghosting[variant] is not null}", ghosting[variant] is not null);
         if (snares.Length == 0 || ghosting.Values.All(x => x is null))
             return draft;
 

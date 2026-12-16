@@ -30,19 +30,20 @@ public sealed class TripletFlowTest
         foreach (var (slice, overrides) in new[] { ("middling", new SongOverrides(Genre: always)), ("plainest", new SongOverrides(Base: 0, Genre: always)) })
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, slice == "plainest" ? SongCount / 4 : SongCount), seed => TestCorpus.Get(seed, overrides)))
         {
-            var tripletBars = song.Trace.Where(x => x.Point == TracePoints.TripletFlow && x.Value is not null).ToDictionary(x => x.Section, x => (int)x.Value!);
             if (song.Song.Notes!.GetValueOrDefault(song.Track(TrackRole.Melody)) is not { } melodyTrack)
                 continue;
             var melody = melodyTrack.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
                                                 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).ToArray();
-            // the parts doubling the melody note for note, not those echoing it later, by section
-            var echoes = song.Trace.Where(x => x.Point == TracePoints.LineEcho).Select(x => (x.Track, x.Section)).ToHashSet();
+            // the parts doubling the melody note for note, not those echoing it later, by appearance
+            var echoes = song.Trace.Where(x => x.Point == TracePoints.LineEcho).Select(x => (x.Track, (((int Index, TrackRole, double))x.Value!).Index)).ToHashSet();
             var copies = song.Song.Notes!.Where(x => x.Key != song.Track(TrackRole.Melody))
                 .SelectMany(x => x.Value.Where(n => n.Value.State.GetStateValue(CompositionStateKinds.Doubled) == (int)TrackRole.Melody + 1).Select(n => (Track: x.Key, Note: n))).ToArray();
-            foreach (var span in song.PlayedSpans.Where(x => tripletBars.ContainsKey(x.SectionId)))
+            // each stretch's triplet bar as the appearance it plays as has it, its own variant's or its section's
+            foreach (var (index, span, tripletBar) in song.Map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, Bar: (int?)song.EntryAt(TracePoints.TripletFlow, x.Index)?.Value))
+                         .Where(x => x.Bar is not null).Select(x => (x.Index, x.Span, x.Bar!.Value)))
             for (var pattern = span.Start; pattern < span.End - 1e-9; pattern += span.Meter.PatternDuration)
             {
-                var start = pattern + tripletBars[span.SectionId] * span.Meter.BarDuration;
+                var start = pattern + tripletBar * span.Meter.BarDuration;
                 var end = Math.Min(start + span.Meter.BarDuration, span.End);
                 if (start >= span.End - 1e-9)
                     continue;
@@ -61,7 +62,7 @@ public sealed class TripletFlowTest
                 }
                 // the melody's every note there, an ornamented one's too, which its copy plays plain
                 var onsets = melodyTrack.Where(x => x.Position >= start - 1e-6 && x.Position < end - 1e-6).Select(x => Math.Round(x.Position, 4)).ToHashSet();
-                foreach (var (track, copy) in copies.Where(x => x.Note.Position >= start - 1e-6 && x.Note.Position < end - 1e-6 && !echoes.Contains((x.Track, span.SectionId))))
+                foreach (var (track, copy) in copies.Where(x => x.Note.Position >= start - 1e-6 && x.Note.Position < end - 1e-6 && !echoes.Contains((x.Track, index))))
                 {
                     doubled++;
                     await Assert.That(onsets).Contains(Math.Round(copy.Position, 4)).Because($"{because}: track {track}'s copy at {copy.Position}");

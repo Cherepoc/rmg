@@ -87,13 +87,13 @@ public sealed class DeadNoteTest
         var chugged = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Without("metal", GenreChoices.Articulation.Name)))))
         {
-            var chugs = song.Trace.Where(x => x.Point == TracePoints.Chugs).ToDictionary(x => x.Section, x => (bool)x.Value!);
             foreach (var role in new[] { TrackRole.Bass, TrackRole.Riff, TrackRole.RiffTwin, TrackRole.Rhythm, TrackRole.Chords })
             foreach (var note in song.Song.Notes!.GetValueOrDefault(song.Track(role))?.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0 && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0) ?? [])
             {
                 chugged++;
+                // as the appearance it plays as chugs, its own variant's or its section's
                 var play = song.Map.PlayingAt(note.Position);
-                await Assert.That(play is { } at && chugs.GetValueOrDefault(at.Span.SectionId)).IsTrue().Because($"seed {song.Seed}, {role} at {note.Position}");
+                await Assert.That(play is { } at && song.EntryAt(TracePoints.Chugs, at.Index)?.Value is true).IsTrue().Because($"seed {song.Seed}, {role} at {note.Position}");
             }
         }
 

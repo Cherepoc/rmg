@@ -25,8 +25,8 @@ internal static class CallAndResponse
             var id = variant.Id;
             var calls = song.Stream(SongStream.CallAndResponse, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Melody], song.Genre.Chance(GenreChoices.CallAndResponse, "sections")))
                         && song.Structure.Roles[id] == SectionRole.Verse && song.SectionMeters[id].PhraseBars % 2 == 0;
-            // recorded by the section, an appearance's own variant not
-            if (variant.Own is null)
+            // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+            using (song.Recording(variant))
                 StateTrace.RecordSection(TracePoints.CallAndResponse, SectionGenerator.SectionTrace, id, $"{calls}", calls);
             return calls;
         });

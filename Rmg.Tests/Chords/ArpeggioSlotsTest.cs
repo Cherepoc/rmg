@@ -49,20 +49,18 @@ public sealed class ArpeggioSlotsTest
 
     /// <summary>
     ///     Each chord of a section a part breaks in a pattern whose passes strike every slot, playing a pass in its first
-    ///     bar before its last 8th: the section's slots as the trace has them, and the distinct pitches its first pass
-    ///     strikes, as an inner line moves a note of a chord held into the next bar and a push gives its last 8th to the
-    ///     next chord.
+    ///     bar before its last 8th: the appearance's slots as the trace has them, its own variant's or its section's, and the
+    ///     distinct pitches its first pass strikes, as an inner line moves a note of a chord held into the next bar and a push
+    ///     gives its last 8th to the next chord.
     /// </summary>
     private static IEnumerable<(int Slots, int Struck, int Seed, double At, string Notes)> Chords(CorpusSong song)
     {
-        var patterns = song.Trace.Where(x => x.Point == TracePoints.Arpeggio).ToDictionary(x => (x.Track, x.Section), x => (ArpeggioPattern)x.Value!);
-        var slots = song.Trace.Where(x => x.Point == TracePoints.ArpeggioSlots).ToDictionary(x => (x.Track, x.Section), x => (int)x.Value!);
         foreach (var (track, all) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key].Role.PlaysChords()))
         foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
         {
             // a solo's part plays its solo instead
-            if (song.Solos.ContainsKey(index) || !patterns.TryGetValue((track, span.SectionId), out var pattern) || !slots.TryGetValue((track, span.SectionId), out var count)
-                || Distinct(pattern, count) is not { } distinct)
+            if (song.Solos.ContainsKey(index) || song.EntryAt(TracePoints.Arpeggio, index, track)?.Value is not ArpeggioPattern pattern
+                || song.EntryAt(TracePoints.ArpeggioSlots, index, track)?.Value is not int count || Distinct(pattern, count) is not { } distinct)
                 continue;
             double[] bounds = [span.Start, ..song.ChordChanges.Where(x => x > span.Start + 1e-6 && x < span.End - 1e-6), span.End];
             foreach (var (from, to) in bounds.Zip(bounds.Skip(1)))

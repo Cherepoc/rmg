@@ -32,46 +32,44 @@ public sealed class DeceptiveCadenceTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.DeceptiveCadence, "sections")))))
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
-            var homes = song.Trace.Where(x => x.Point == TracePoints.SectionHome).ToDictionary(x => x.Section, x => (int)x.Value!);
             var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
             var chordsTrack = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Chords).Select(x => x.Key).ToArray();
-            foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence && x.Value is not null))
+            // each appearance's as it plays it, its own variant's or its section's
+            foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
             {
-                var deceptive = (DeceptiveCadence)entry.Value!;
-                foreach (var span in song.Map.Sections.Where(x => x.SectionId == entry.Section))
+                if (song.EntryAt(TracePoints.DeceptiveCadence, index)?.Value is not DeceptiveCadence deceptive)
+                    continue;
+                var pattern = span.Meter.PatternDuration;
+                var (sixth, closing) = (span.Start + deceptive.Pass * pattern, span.Start + (deceptive.Pass + 1) * pattern);
+                await Assert.That(span.Duration).IsGreaterThanOrEqualTo((deceptive.Pass + 2) * pattern - span.Meter.BarDuration).Because($"seed {song.Seed}, section {span.SectionId}");
+                // and in one key, neither pass's start changing it (KeyChange)
+                await Assert.That(keyChanges.Where(k => Math.Abs(k - sixth) < 1e-6 || Math.Abs(k - closing) < 1e-6)).IsEmpty().Because($"seed {song.Seed}, section {span.SectionId}");
+                // the melody of the pass after it the pass played again, its rhythm as it was but where a later stage moves it
+                if (song.Song.Notes!.TryGetValue(song.Track(TrackRole.Melody), out var melodyNotes))
                 {
-                    var pattern = span.Meter.PatternDuration;
-                    var (sixth, closing) = (span.Start + deceptive.Pass * pattern, span.Start + (deceptive.Pass + 1) * pattern);
-                    await Assert.That(span.Duration).IsGreaterThanOrEqualTo((deceptive.Pass + 2) * pattern - span.Meter.BarDuration).Because($"seed {song.Seed}, section {entry.Section}");
-                    // and in one key, neither pass's start changing it (KeyChange)
-                    await Assert.That(keyChanges.Where(k => Math.Abs(k - sixth) < 1e-6 || Math.Abs(k - closing) < 1e-6)).IsEmpty().Because($"seed {song.Seed}, section {entry.Section}");
-                    // the melody of the pass after it the pass played again, its rhythm as it was but where a later stage moves it
-                    if (song.Song.Notes!.TryGetValue(song.Track(TrackRole.Melody), out var melodyNotes))
-                    {
-                        var first = melodyNotes.Where(x => x.IsWithin(sixth, sixth + pattern * 0.75)).Select(x => Math.Round(x.Position - sixth, 3)).ToArray();
-                        var second = melodyNotes.Where(x => x.IsWithin(closing, closing + pattern * 0.75)).Select(x => Math.Round(x.Position - closing, 3)).ToArray();
-                        same += first.SequenceEqual(second) ? 1 : 0;
-                        compared++;
-                    }
-                    played++;
-                    var because = $"seed {song.Seed}, section {entry.Section} at {sixth}";
-                    var (_, home, _) = Realizer.GetChord(common.GetEffectiveStateMapAt(closing));
-                    int Degree(double at) => (Realizer.GetChord(common.GetEffectiveStateMapAt(at)).RootIndex - home).Mod(7);
-                    await Assert.That((Degree(sixth - 1e-6), Degree(sixth), Degree(closing - 1e-6))).IsEqualTo((4, 5, 4)).Because(because);
-                    // the sixth on the section's home, which its parts' state adds to the progression's roots
-                    var state = common.GetEffectiveStateMapAt(sixth);
-                    var offsets = state.GetStateValue(StateKinds.ScaleOffsets);
-                    var root = homes[entry.Section] + state.GetStateValue(StateKinds.ChordRoot);
-                    int Above(int steps) => (offsets[(root + steps).Mod(7)] - offsets[root.Mod(7)]).Mod(12);
-                    await Assert.That((Above(2), Above(4))).IsIn((4, 7), (3, 7)).Because($"{because}: {string.Join(" ", offsets)} from step {root}");
-                    var scale = state.GetStateValue(StateKinds.ScaleOffsets).Select(x => (x + state.GetStateValue(StateKinds.KeyOffset)).Mod(12)).ToHashSet();
-                    await Assert.That(state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own && own.Value != StepAlterations.None).IsFalse().Because(because);
-                    // up to an 8th before its end, where a push strikes the next chord early (Pushes.Early), and but an inner line's
-                    // step, a chromatic voice through the chord
-                    foreach (var note in chordsTrack.SelectMany(x => song.Song.Notes![x])
-                                 .Where(x => x.IsWithin(sixth, sixth + deceptive.End - Pushes.Early) && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
-                        await Assert.That(note.Value.Pitches.All(x => scale.Contains(x.Mod(12)))).IsTrue().Because($"{because}, the chords' {string.Join(" ", note.Value.Pitches)} at {note.Position}");
+                    var first = melodyNotes.Where(x => x.IsWithin(sixth, sixth + pattern * 0.75)).Select(x => Math.Round(x.Position - sixth, 3)).ToArray();
+                    var second = melodyNotes.Where(x => x.IsWithin(closing, closing + pattern * 0.75)).Select(x => Math.Round(x.Position - closing, 3)).ToArray();
+                    same += first.SequenceEqual(second) ? 1 : 0;
+                    compared++;
                 }
+                played++;
+                var because = $"seed {song.Seed}, section {span.SectionId} at {sixth}";
+                var (_, home, _) = Realizer.GetChord(common.GetEffectiveStateMapAt(closing));
+                int Degree(double at) => (Realizer.GetChord(common.GetEffectiveStateMapAt(at)).RootIndex - home).Mod(7);
+                await Assert.That((Degree(sixth - 1e-6), Degree(sixth), Degree(closing - 1e-6))).IsEqualTo((4, 5, 4)).Because(because);
+                // the sixth on the section's home, which its parts' state adds to the progression's roots
+                var state = common.GetEffectiveStateMapAt(sixth);
+                var offsets = state.GetStateValue(StateKinds.ScaleOffsets);
+                var root = (int)song.EntryAt(TracePoints.SectionHome, index)!.Value! + state.GetStateValue(StateKinds.ChordRoot);
+                int Above(int steps) => (offsets[(root + steps).Mod(7)] - offsets[root.Mod(7)]).Mod(12);
+                await Assert.That((Above(2), Above(4))).IsIn((4, 7), (3, 7)).Because($"{because}: {string.Join(" ", offsets)} from step {root}");
+                var scale = state.GetStateValue(StateKinds.ScaleOffsets).Select(x => (x + state.GetStateValue(StateKinds.KeyOffset)).Mod(12)).ToHashSet();
+                await Assert.That(state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } own && own.Value != StepAlterations.None).IsFalse().Because(because);
+                // up to an 8th before its end, where a push strikes the next chord early (Pushes.Early), and but an inner line's
+                // step, a chromatic voice through the chord
+                foreach (var note in chordsTrack.SelectMany(x => song.Song.Notes![x])
+                             .Where(x => x.IsWithin(sixth, sixth + deceptive.End - Pushes.Early) && x.Value.State.GetStateValue(CompositionStateKinds.InnerLine) == 0))
+                    await Assert.That(note.Value.Pitches.All(x => scale.Contains(x.Mod(12)))).IsTrue().Because($"{because}, the chords' {string.Join(" ", note.Value.Pitches)} at {note.Position}");
             }
         }
 

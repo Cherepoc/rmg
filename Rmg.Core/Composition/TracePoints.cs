@@ -407,6 +407,12 @@ internal static class TracePoints
     public const string AppearanceIdentities = "Appearance identities";
 
     /// <summary>
+    ///     The appearances that play a variant of their section of their own, by their places among the song's sections, whose
+    ///     entries the trace records as theirs (an <c>ImmutableArray&lt;int&gt;</c>; <see cref="Events.StateTraceEntry.Appearance" />).
+    /// </summary>
+    public const string Variants = "Variants";
+
+    /// <summary>
     ///     How a length leans every section's plays, and whether the song has a length that leans them (a <c>(double Lean,
     ///     bool HasTarget)</c>; <see cref="Composition.SongOverrides.PlaysLean" />).
     /// </summary>

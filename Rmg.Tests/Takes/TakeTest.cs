@@ -137,7 +137,8 @@ public sealed class TakeTest
     public async Task ATake_DrawsTheSongsStreamsPlacedInItsSectionAgain_AndNoOther()
     {
         var (songs, reached) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken))
         {
             var form = FormOf(song);
             var key = form.KeyOf(form.SectionIds[form.SectionIds.Length / 2]);
@@ -195,7 +196,8 @@ public sealed class TakeTest
             foreach (var stream in Taken(taken).Where(x => x.Taken != x.Own).Select(x => x.Stream))
                 counts[stream] = counts.GetValueOrDefault(stream) + 1;
         }
-        foreach (var song in TestCorpus.Stream(count))
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(count).Select(TestCorpus.Untaken))
         {
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
@@ -397,7 +399,8 @@ public sealed class TakeTest
     {
         var (songs, part, elsewhere, others) = (0, 0, 0, 0);
         var heard = new Dictionary<Heard, int>();
-        foreach (var song in TestCorpus.Stream(64))
+        // each song as no take has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Untaken))
         {
             if (TakeALetter(song) is not var (taken, section, role, letter))
                 continue;

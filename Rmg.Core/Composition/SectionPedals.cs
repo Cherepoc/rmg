@@ -37,10 +37,11 @@ internal static class SectionPedals
             return pedals ? place : (PedalPlace?)null;
         });
         // a section that loops another's lines held as its source section is, its own drawn all the same, and traced as it is
-        // held, by the sections themselves, an appearance's own variant not
+        // held, as an appearance's own where it is its variant (StateTraceEntry.Appearance)
         pedalling = pedalling.ToDictionary(x => x.Key, x => song.SectionOf(x.Key).LinesFrom is { } source ? pedalling[SectionVariant.Of(source)] : x.Value);
-        foreach (var (variant, place) in pedalling.Where(x => x.Key.Own is null))
-            StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, variant.Id, place is { } at ? $"{at}" : "none", place);
+        foreach (var (variant, place) in pedalling)
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, variant.Id, place is { } at ? $"{at}" : "none", place);
         // a pedal under chords that change, none under a vamp or a home held, which it would only flatten onto one note
         var common = draft.Timeline.CommonStateTimelineMap;
         // a chord's root and its move by semitones, a planed chord's

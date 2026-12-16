@@ -17,13 +17,15 @@ public sealed class SoloWalkTest
     /// <summary>The genres whose bass's pool names the walk and plays solos.</summary>
     internal static readonly string[] Walking = ["jazz", "country", "bluegrass", "ska"];
 
-    /// <summary>Each appearance's figures as the song plays them, by its place: its own under a solo where it plays one apart, its section's elsewhere.</summary>
+    /// <summary>
+    ///     Each appearance's figures as the song plays them, by its place: its own under a solo where it plays one apart, else
+    ///     its own variant's or its section's.
+    /// </summary>
     internal static ImmutableDictionary<FigurePlayer, string>[] FiguresOf(CorpusSong song)
     {
-        var sections = song.Trace.Where(x => x.Point == TracePoints.Figures).ToDictionary(x => x.Section, x => (ImmutableDictionary<FigurePlayer, string>)x.Value!);
-        var apart = song.Trace.Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
+        var apart = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
             .ToDictionary(x => x.Index, x => x.Figures);
-        return [..song.Map.Sections.Select((span, index) => apart.GetValueOrDefault(index) ?? sections.GetValueOrDefault(span.SectionId, ImmutableDictionary<FigurePlayer, string>.Empty))];
+        return [..song.Map.Sections.Select((_, index) => apart.GetValueOrDefault(index) ?? song.FiguresAt(index))];
     }
 
     /// <summary>The appearances whose bass plays under a pitched solo, by their places, its bass not among the soloists.</summary>
@@ -136,11 +138,10 @@ public sealed class SoloWalkTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var figures = FiguresOf(song);
-            var sections = song.Trace.Where(x => x.Point == TracePoints.Figures).ToDictionary(x => x.Section, x => (ImmutableDictionary<FigurePlayer, string>)x.Value!);
-            foreach (var index in UnderSolo(song).Where(x => song.PolymeterPlans.ContainsKey(song.Map.Sections[x].SectionId)))
+            foreach (var index in UnderSolo(song).Where(x => song.PolymeterAt(x) is not null))
             {
                 solos++;
-                var own = sections.GetValueOrDefault(song.Map.Sections[index].SectionId)?.GetValueOrDefault(FigurePlayer.Bass);
+                var own = song.FiguresAt(index).GetValueOrDefault(FigurePlayer.Bass);
                 withKick += own == "withKick" ? 1 : 0;
                 // the solo's figure one that follows too, the kick's, where its draw is one
                 var under = figures[index].GetValueOrDefault(FigurePlayer.Bass);
