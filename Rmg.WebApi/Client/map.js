@@ -11,8 +11,8 @@ import {
     wordsOf,
 } from "./sets.js";
 import {
-    appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, hasDice, heardAt, isSameAppearance, letterOfTake, lettersCovered, nextTake, reachOf,
-    sectionsOf, sectionWord, stateAt, takeAt, takeText, targetName, withoutTake, withTake,
+    acrossName, appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, fillOfTake, hasDice, heardAt, isAcross, isSameAppearance, letterOfTake,
+    lettersCovered, nextTake, reachOf, sectionsOf, sectionWord, stateAt, takeAt, takeText, targetName, withoutTake, withTake,
 } from "./takes.js";
 
 /**
@@ -638,7 +638,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     its message, before sections kept's; a take's or a set's section, part and appearance, none for every one, which
      *     its targets are by.
      */
-    function commit({ form, takes, sets = getSets() }, { message, target = null, join = null, select: next = null, section, part, at = null, again, offer: offered = null, noteActions = [], isExact = false, note: own }) {
+    function commit({ form, takes, sets = getSets() }, { message, target = null, join = null, select: next = null, section, part, at = null, fill = false, again, offer: offered = null, noteActions = [], isExact = false, note: own }) {
         const settled = isExact ? { form, note: null } : settle(form, takes.length + sets.length);
         const notes = [
             own,
@@ -649,8 +649,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         wanted = { key: next, hadFocus: blocksBox.contains(document.activeElement) };
         offer = offered;
         if (section === undefined) sectionLane.classList.add("is-remaking");
-        else markRemaking(section, part, at);
-        change({ form: settled.form, takes, sets }, { message, target, join, section, part, at, again, note, noteActions: actions });
+        else markRemaking(section, part, at, fill);
+        change({ form: settled.form, takes, sets }, { message, target, join, section, part, at, fill, again, note, noteActions: actions });
         showChanges();
         showSelected();
         showBadges();
@@ -754,24 +754,37 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /**
      *     A take's target in words: "Drums in every verse", "Chorus"; by the role the take keeps where the song plays the
      *     section nowhere now; a bar pattern's with its letter, "Bass in the chorus, bar pattern B"; one appearance's by its
-     *     name, "Drums in the 2nd verse"; a concern's by its name, "Chord changes in every chorus".
+     *     name, "Drums in the 2nd verse"; a concern's by its name, "Chord changes in every chorus"; a part's across the song,
+     *     "Drums across the song"; the fill's, "The fill into every chorus".
      */
-    function takeName(section, part, role = null, letter = null, at = null, concern = null) {
+    function takeName(section, part, role = null, letter = null, at = null, concern = null, fill = false) {
+        if (section === null) return acrossName(PART_NAMES[part] ?? part);
         const known = sectionOf(section);
-        const name = targetName(known.role ?? role, known.times, part, PART_NAMES[part] ?? part, at === null ? null : appearanceName(section, at, known.role ?? role), concern);
+        const name = targetName(known.role ?? role, known.times, part, PART_NAMES[part] ?? part, at === null ? null : appearanceName(section, at, known.role ?? role), concern, fill);
         return letter === null ? name : `${name}, bar pattern ${letterOf(letter)}`;
+    }
+
+    /** Where an edit of a section plays, as a name says it: "every chorus", "the bridge", "the 2nd chorus". */
+    function whereOf(edit) {
+        const at = appearanceOfEdit(edit);
+        const known = sectionOf(edit.section);
+        return at === null ? reachOf(known.role ?? edit.role, known.times) : appearanceName(edit.section, at, known.role ?? edit.role);
     }
 
     /** A name as it reads mid-sentence: "drums in every verse". */
     const lowered = (text) => text.replace(/^[A-Z]/, (x) => x.toLowerCase());
 
     /**
-     *     Where a selection takes its takes: a cell's part in its section, a section's every draw at its head or its block;
-     *     null for none. Each with the appearance it reaches alone where its switch is at This, else null, every appearance,
-     *     and no concern, which the die's ▾ and a concern's row name.
+     *     Where a selection takes its takes: a cell's part in its section, a section's every draw at its head or its block, a
+     *     part across the song, of no section, at its row head; null for none. Each with the appearance it reaches alone where
+     *     its switch is at This, else null, every appearance, and no concern, which the die's ▾ and a concern's row name.
      */
     function addressOf(at) {
         if (song === null || at === null) return null;
+        if (at.kind === "row") {
+            const { part } = rows[at.row];
+            return hasDice(part) ? { section: null, part, concern: null, column: null, role: null, at: null } : null;
+        }
         const reach = (column) => (isThis(at) ? appearanceOf(song.view.appearances[column]) : null);
         if (at.kind === "cell") {
             const part = rows[at.row].part;
@@ -864,21 +877,91 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /** Where the take keys and Remove act: the pattern of the bar selected, else the selection. */
     const keyAddress = () => letterAddress() ?? addressOf(selected);
 
+    /** A take of the drums' fill into a column's appearance, its own before every appearance's; undefined for none. */
+    function fillTakeInto(column) {
+        const { section } = song.view.appearances[column];
+        return takeAt(getTakes(), section, "drum", null, appearanceOf(song.view.appearances[column]), null, true) ?? takeAt(getTakes(), section, "drum", null, null, null, true);
+    }
+
+    /**
+     *     The song's bars the drums' fill into a column's appearance spans, by the view's fills, from the bar it starts in to
+     *     the appearance, the end left out; the bar before the appearance alone where no fill plays into it now but a take of
+     *     yours is of it, which a take may draw, so that it stays where it can be stepped back; null otherwise.
+     */
+    function fillBars(column) {
+        const { fill, firstBar } = song.view.appearances[column];
+        if (fill != null) return { start: fill.bar, end: Math.max(firstBar, fill.bar + 1) };
+        return firstBar > 0 && fillTakeInto(column) !== undefined ? { start: firstBar - 1, end: firstBar } : null;
+    }
+
+    /** The column whose drums' fill spans a song's bar (fillBars); -1 for none. */
+    const fillInto = (songBar) => song.view.appearances.findIndex((x, c) => {
+        const bars = fillBars(c);
+        return bars !== null && songBar >= bars.start && songBar < bars.end;
+    });
+
+    /** The column a song's bar is in; -1 for none. */
+    const columnOfBar = (songBar) => song.view.appearances.findIndex((x) => songBar >= x.firstBar && songBar < x.firstBar + x.barCount);
+
+    /** The key a fill's switch is remembered by, of its own: the appearance it leads into, by its column's identity. */
+    const fillSwitchKey = (into) => `fill|${columnKeys[into]}`;
+
+    /**
+     *     Where the fill a bar selected of a Drums cell is in takes its takes: the drums' fill into the appearance it leads
+     *     into, of every appearance of its section, or of that appearance alone where the fill's own switch is at This, which
+     *     a section it leads into that plays more than once offers; null where no fill is in the bar.
+     */
+    function fillAddress() {
+        if (song === null || selected?.kind !== "cell" || bar === null) return null;
+        const address = addressOf(selected);
+        if (address === null || address.part !== "drum") return null;
+        const into = fillInto(song.view.appearances[selected.column].firstBar + bar);
+        if (into < 0) return null;
+        const target = song.view.appearances[into];
+        const isThis_ = sectionOf(target.section).times > 1 && atThis.has(fillSwitchKey(into));
+        return { section: target.section, part: "drum", concern: null, column: into, role: target.role, at: isThis_ ? appearanceOf(target) : null, fill: true };
+    }
+
+    /**
+     *     The column a fill's take is heard in first: its appearance's, for one of one; else the first of its section's whose
+     *     fill the bars show (fillBars); undefined for none.
+     */
+    function fillColumnOf(take) {
+        if (appearanceOfEdit(take) !== null) {
+            const column = appearanceColumn(take.section, appearanceOfEdit(take));
+            return column >= 0 && fillBars(column) !== null ? column : undefined;
+        }
+        return sectionOf(take.section).columns.find((c) => fillBars(c) !== null);
+    }
+
     /** The target cells of a take hatched while the song is made again. */
-    function markRemaking(section, part, at) {
+    function markRemaking(section, part, at, fill = false) {
         rows.forEach((row, r) => cells[r].forEach((cell, c) => {
-            if (isTakeTarget(section, part, row.part, c, at)) cell.classList.add("is-remaking");
+            if (isTakeTarget(section, part, row.part, c, at, fill)) cell.classList.add("is-remaking");
         }));
     }
 
-    /** Whether a part in a column is a take's: its section's, its part's or every part's, the riff's twin with the riff; in its one appearance where it is of one. */
-    function isTakeTarget(section, part, rowPart, column, at) {
-        const appearance = song.view.appearances[column];
-        return appearance?.section === section && (at === null || isSameAppearance(appearanceOf(appearance), at)) && (part === null || rowPart === part || (part === "riff" && rowPart === "riffTwin"));
+    /**
+     *     Whether a part in a column is a take's: its section's, its part's or every part's, the riff's twin with the riff; in
+     *     its one appearance where it is of one; a part's across the song in every column; the fill's the drums leading into
+     *     its section and landing there.
+     */
+    function isTakeTarget(section, part, rowPart, column, at, fill = false) {
+        const isPart = part === null || rowPart === part || (part === "riff" && rowPart === "riffTwin");
+        if (section === null) return isPart;
+        const isOf = (c) => {
+            const appearance = song.view.appearances[c];
+            return appearance?.section === section && (at === null || isSameAppearance(appearanceOf(appearance), at));
+        };
+        return fill ? rowPart === "drum" && (isOf(column) || isOf(column + 1)) : isOf(column) && isPart;
     }
 
-    /** What a broader take that covers an address is called: "From the chorus's take 2", "From the 2nd chorus's take 3", "From every chorus: take 2". */
+    /**
+     *     What a broader take that covers an address is called: "From the chorus's take 2", "From the 2nd chorus's take 3", "From
+     *     every chorus: take 2", "From the song's drums take 2".
+     */
     function coveredLabel(cover, role, section) {
+        if (cover.isAcross) return `From the song's ${PART_NAMES[cover.part].toLowerCase()} take ${cover.take}`;
         if (cover.part !== null || cover.concern !== null) return `From every ${sectionWord(role)}: take ${cover.take}`;
         return cover.appearance === null ? `From ${sectionsOf(role)} take ${cover.take}` : `From ${appearanceName(section, cover.appearance, role)}'s take ${cover.take}`;
     }
@@ -892,13 +975,16 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { section, part, column, at } = address;
         const letter = address.letter ?? null;
         const concern = address.concern ?? null;
-        const covered = letter === null ? lettersCovered(getTakes(), section, part, at, concern) : [];
-        commit({ form: getForm(), takes: takes.filter((x) => !covered.includes(x)) }, {
-            message: `${takeName(section, part, address.role, letter, at, concern)}: ${text}.`,
+        const fill = address.fill ?? false;
+        const covered = letter === null && !fill ? lettersCovered(getTakes(), section, part, at, concern) : [];
+        const kept = takes.filter((x) => !covered.includes(x));
+        commit({ form: getForm(), takes: kept }, {
+            message: `${takeName(section, part, address.role, letter, at, concern, fill)}: ${text}${section === null && text.startsWith("take") ? acrossKept(kept, part) : ""}.`,
             target: columnKeys[column] ?? null,
             section,
             part,
             at,
+            fill,
             again,
             note: covered.length === 0 ? undefined : coveredNote(covered, address, text.startsWith("take")),
         });
@@ -909,11 +995,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     5's pattern was removed: another take of the bass replaces it. Undo brings it back."
      */
     function coveredNote(covered, { part, role }, isTake) {
-        const by = part === null ? `the ${sectionWord(role)}` : `the ${PART_NAMES[part].toLowerCase()}`;
+        const by = part === null ? `the ${sectionWord(role)}` : `the ${PART_NAMES[part].toLowerCase()}${role === null ? " across the song" : ""}`;
         const replacing = `${isTake ? "another take of" : "the change of"} ${by}`;
         if (covered.length > 1) return `Your takes of ${covered.length} bar patterns were removed: ${replacing} replaces them. Undo brings them back.`;
         const [x] = covered;
-        const pattern = part === null ? `bar ${x.bar + 1}'s ${PART_NAMES[x.part].toLowerCase()} pattern` : `bar ${x.bar + 1}'s pattern`;
+        const pattern = part === null ? `bar ${x.bar + 1}'s ${PART_NAMES[x.part].toLowerCase()} pattern` : role === null ? `bar ${x.bar + 1}'s pattern in ${whereOf(x)}` : `bar ${x.bar + 1}'s pattern`;
         return `Your take ${x.take} of ${pattern} was removed: ${replacing} replaces it. Undo brings it back.`;
     }
 
@@ -922,8 +1008,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { section, part, role, at } = address;
         const letter = address.letter ?? null;
         const concern = address.concern ?? null;
-        const take = nextTake(getHeard(), section, part, letter, concern);
-        changeTake(address, withTake(getTakes(), section, part, take, role, letter, address.bar ?? null, at, concern), `take ${take}`, () => {
+        const fill = address.fill ?? false;
+        const take = nextTake(getHeard(), section, part, letter, concern, fill);
+        changeTake(address, withTake(getTakes(), section, part, take, role, letter, address.bar ?? null, at, concern, fill), `take ${take}`, () => {
             if (song !== null) roll(address);
         });
     }
@@ -933,25 +1020,26 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { section, part, role, at: reach } = address;
         const letter = address.letter ?? null;
         const concern = address.concern ?? null;
+        const fill = address.fill ?? false;
         const takes = getTakes();
-        const { list, at } = heardAt(takes, getHeard(), section, part, letter, reach, concern);
+        const { list, at } = heardAt(takes, getHeard(), section, part, letter, reach, concern, fill);
         const entry = list[at + delta];
         if (entry === undefined) {
             tell(delta < 0 ? "No take before this one" : "No take after this one: press R for another");
             return;
         }
-        const state = stateAt(takes, section, part, letter, reach, concern);
-        if (entry.kind === "covered") changeTake(address, withoutTake(takes, section, part, letter, reach, concern), lowered(coveredLabel(state.cover, role, section)));
+        const state = stateAt(takes, section, part, letter, reach, concern, fill);
+        if (entry.kind === "covered") changeTake(address, withoutTake(takes, section, part, letter, reach, concern, fill), lowered(coveredLabel(state.cover, role, section)));
         else if (entry.kind === "original") {
-            const isCovered = letter === null && (part !== null || concern !== null) && state.covering !== null;
-            changeTake(address, isCovered ? withTake(takes, section, part, 0, role, null, null, reach, concern) : withoutTake(takes, section, part, letter, reach, concern), isCovered ? "original kept" : "original");
-        } else changeTake(address, withTake(takes, section, part, entry.take, role, letter, address.bar ?? null, reach, concern), `take ${entry.take}`);
+            const isCovered = letter === null && !fill && (part !== null || concern !== null) && state.covering !== null;
+            changeTake(address, isCovered ? withTake(takes, section, part, 0, role, null, null, reach, concern) : withoutTake(takes, section, part, letter, reach, concern, fill), isCovered ? "original kept" : "original");
+        } else changeTake(address, withTake(takes, section, part, entry.take, role, letter, address.bar ?? null, reach, concern, fill), `take ${entry.take}`);
     }
 
     /** Keep the original: a part's take 0 under a broader take, where one covers it; nothing covers a bar's pattern. */
     function keepOriginal(address) {
         const { section, part, role, at } = address;
-        const state = part === null || (address.letter ?? null) !== null ? null : stateAt(getTakes(), section, part, null, at);
+        const state = part === null || section === null || (address.letter ?? null) !== null || (address.fill ?? false) ? null : stateAt(getTakes(), section, part, null, at);
         if (state === null || state.covering === null) {
             tell("Nothing covers it: it plays as the song made it");
             return;
@@ -991,7 +1079,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     }
 
     /** Whether Keep the chords too is offered at an address: where it writes the section's Chord changes take 0. */
-    const offersKeepChords = (address) => ["chords", "both"].includes(keepChordsPlan(address).kind);
+    const offersKeepChords = (address) => address.section !== null && ["chords", "both"].includes(keepChordsPlan(address).kind);
 
     /**
      *     Keep the chords too (F2.5), as keepChordsPlan says, one change: the section's Chord changes take 0, said of the chord
@@ -999,7 +1087,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     original alone where the chords are kept already. Said where it does nothing.
      */
     function keepChords(address) {
-        if (address === null) {
+        if (address === null || address.section === null) {
             tell("Select a section, or a part in a section, to keep its chords");
             return;
         }
@@ -1017,20 +1105,21 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     }
 
     /**
-     *     Remove at a selection: a bar pattern's take; a cell's own take, its set values and its bar patterns' takes; or a
-     *     section's own take, its parts' own staying but their bar patterns' takes, whose draws it changes; said where it has
-     *     none.
+     *     Remove at a selection: a bar pattern's take or a fill's; a cell's own take, its set values and its bar patterns'
+     *     takes; a part's across the song at its row head, with the bar patterns' takes it covers; or a section's own take,
+     *     its parts' own staying but their bar patterns' takes, whose draws it changes; said where it has none.
      */
     function removeAt(address) {
         const letter = address?.letter ?? null;
-        if (letter !== null) {
+        const fill = address?.fill ?? false;
+        if (letter !== null || fill) {
             const { section, part, at } = address;
-            if (takeAt(getTakes(), section, part, letter, at) === undefined) {
+            if (takeAt(getTakes(), section, part, letter, at, null, fill) === undefined) {
                 tell("No edit of its own here");
                 return;
             }
-            commit({ form: getForm(), takes: withoutTake(getTakes(), section, part, letter, at) }, {
-                message: `Removed the take of ${lowered(takeName(section, part, address.role, letter, at))}.`, target: columnKeys[address.column] ?? null, section, part, at,
+            commit({ form: getForm(), takes: withoutTake(getTakes(), section, part, letter, at, null, fill) }, {
+                message: `Removed the take of ${lowered(takeName(section, part, address.role, letter, at, null, fill))}.`, target: columnKeys[address.column] ?? null, section, part, at, fill,
             });
             return;
         }
@@ -1039,7 +1128,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const isSection = address !== null && address.part === null && concern === null;
         const sets = address === null || address.part === null ? [] : getSets().filter((x) => x.section === address.section && rowOf(x.choice) === address.part && isSameAppearance(appearanceOfEdit(x), at));
         const take = address === null ? undefined : takeAt(getTakes(), address.section, address.part, null, at, concern);
-        const covered = address === null || (address.part === null && take === undefined) ? [] : lettersCovered(getTakes(), address.section, address.part, at, concern);
+        const covered = address === null || ((address.part === null || address.section === null) && take === undefined) ? [] : lettersCovered(getTakes(), address.section, address.part, at, concern);
         // a section's takes of its concerns, at its head, with its own
         const concerns = isSection ? getTakes().filter((x) => x.section === address.section && concernOfTake(x) !== null && isSameAppearance(appearanceOfEdit(x), at)) : [];
         if (take === undefined && sets.length === 0 && covered.length === 0 && concerns.length === 0) {
@@ -1060,7 +1149,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             : `the take of ${name}${sets.length > 0 ? ` and its set ${sets.length === 1 ? "value" : "values"}` : ""}${patterns}`;
         commit({ form: getForm(), takes, sets: withoutSets(getSets(), sets) }, {
             message: `Removed ${what}${stays}.`, target: columnKeys[address.column] ?? null, section, part, at,
-            note: part === null && covered.length > 0 ? coveredNote(covered, address, false) : undefined,
+            note: (part === null || section === null) && covered.length > 0 ? coveredNote(covered, address, false) : undefined,
         });
     }
 
@@ -1069,23 +1158,44 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const letter = letterOfTake(take);
         const at = appearanceOfEdit(take);
         const concern = concernOfTake(take);
-        const text = `${takeName(take.section, take.part, take.role, letter, at, concern)}: ${takeText(take.take)}`;
+        const fill = fillOfTake(take);
+        const text = `${takeName(take.section, take.part, take.role, letter, at, concern, fill)}: ${takeText(take.take)}`;
         const column = firstColumnOf(take);
-        const covered = letter === null ? lettersCovered(getTakes(), take.section, take.part, at, concern) : [];
-        commit({ form: getForm(), takes: withoutTake(getTakes(), take.section, take.part, letter, at, concern).filter((x) => !covered.includes(x)) }, {
-            message: `Removed: ${text}.`, target: column === undefined ? null : columnKeys[column], section: take.section, part: take.part, at,
+        const covered = letter === null && !fill ? lettersCovered(getTakes(), take.section, take.part, at, concern) : [];
+        commit({ form: getForm(), takes: withoutTake(getTakes(), take.section, take.part, letter, at, concern, fill).filter((x) => !covered.includes(x)) }, {
+            message: `Removed: ${text}.`, target: column === undefined ? null : columnKeys[column], section: take.section, part: take.part, at, fill,
             note: covered.length === 0 ? undefined : coveredNote(covered, take, false),
         });
     }
 
     /**
      *     A take's target selected, from its row in Changes: its section's head, or its part's cell in the section's first
-     *     column, and a bar pattern's bar there, the one it was taken at where it still plays that pattern.
+     *     column, and a bar pattern's bar there, the one it was taken at where it still plays that pattern; a part's across
+     *     the song its row head; a fill's bar, in the Drums cell it starts in.
      */
     function selectTake(take) {
+        if (isAcross(take)) {
+            const row = rows.findIndex((x) => x.part === take.part);
+            if (row < 0) return;
+            showTab(false);
+            focusGrid({ row: row + 1, column: 0 });
+            return;
+        }
+        const row = take.part === null ? -1 : rows.findIndex((x) => x.part === take.part);
+        // a fill's in the Drums cell it starts in, its own switch at This for one appearance's
+        const into = fillOfTake(take) ? fillColumnOf(take) : undefined;
+        const bars = into === undefined ? null : fillBars(into);
+        if (bars !== null && row >= 0 && columnOfBar(bars.start) >= 0) {
+            const from = columnOfBar(bars.start);
+            showTab(false);
+            if (appearanceOfEdit(take) !== null) atThis.add(fillSwitchKey(into));
+            else atThis.delete(fillSwitchKey(into));
+            focusGrid({ row: row + 1, column: from + 1 });
+            focusBar(bars.start - song.view.appearances[from].firstBar);
+            return;
+        }
         const column = firstColumnOf(take);
         if (column === undefined) return;
-        const row = take.part === null ? -1 : rows.findIndex((x) => x.part === take.part);
         showTab(false);
         atSwitch(take.part === null || row < 0 ? { kind: "head", column } : { kind: "cell", row, column }, appearanceOfEdit(take) !== null);
         focusGrid(row < 0 ? { row: 0, column: column + 1 } : { row: row + 1, column: column + 1 });
@@ -1096,11 +1206,16 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (at >= 0) focusBar(at);
     }
 
-    /** A take's place among its section's in Changes: the section's own first, then its concerns', then its parts' by their rows. */
-    const placeInSection = (take) => (take.part !== null ? ROW_PARTS.indexOf(take.part) : concernOfTake(take) === null ? -1 - CONCERNS.length : CONCERNS.indexOf(concernOfTake(take)) - CONCERNS.length);
+    /** A take's place among its section's in Changes: the section's own first, then its concerns', then its parts' by their rows, the fill after the drums'. */
+    const placeInSection = (take) => (take.part !== null ? ROW_PARTS.indexOf(take.part) + (fillOfTake(take) ? 0.5 : 0)
+        : concernOfTake(take) === null ? -1 - CONCERNS.length : CONCERNS.indexOf(concernOfTake(take)) - CONCERNS.length);
 
-    /** The column an edit is first heard in: its appearance's, for one of one, else its section's first; undefined where the song plays it nowhere now. */
+    /**
+     *     The column an edit is first heard in: its appearance's, for one of one, else its section's first; undefined where the
+     *     song plays it nowhere now, and for a part's across the song, which is of no section.
+     */
     function firstColumnOf(edit) {
+        if (edit.section === null) return undefined;
         const at = appearanceOfEdit(edit);
         if (at === null) return sectionOf(edit.section).columns[0];
         const column = appearanceColumn(edit.section, at);
@@ -1130,8 +1245,33 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     played.
      */
     function takeNotApplied(take) {
-        return (song.view.edits?.notApplied ?? []).find((x) => x.edit === "take" && x.section === take.section && (x.part ?? null) === take.part
-            && (x.letter ?? null) === letterOfTake(take) && (x.concern ?? null) === concernOfTake(take) && isSameAppearance(x.appearance ?? null, appearanceOfEdit(take)))?.reason ?? null;
+        return (song.view.edits?.notApplied ?? []).find((x) => x.edit === "take" && (x.section ?? null) === take.section && (x.part ?? null) === take.part
+            && (x.letter ?? null) === letterOfTake(take) && (x.concern ?? null) === concernOfTake(take) && (x.fill ?? false) === fillOfTake(take)
+            && isSameAppearance(x.appearance ?? null, appearanceOfEdit(take)))?.reason ?? null;
+    }
+
+    /**
+     *     What a part's take across the song leaves to the sections' own (F2.7), as the engine weighs the takes: each section
+     *     and appearance whose own take of the part or of everything wins there, " · the chorus keeps its own take 1", " · the
+     *     2nd verse keeps its original"; none where none does.
+     */
+    function acrossKept(takes, part) {
+        const said = [];
+        const kept = (take) => (take.take === 0 ? "keeps its original" : `keeps its own take ${take.take}`);
+        const seen = new Set();
+        song.view.appearances.forEach((appearance, c) => {
+            const { section, role } = appearance;
+            const { columns, times } = sectionOf(section);
+            if (!seen.has(section) && columns.some((x) => song.view.appearances[x].plays.includes(part))) {
+                const every = takeAt(takes, section, part) ?? takeAt(takes, section, null);
+                if (every !== undefined) said.push(`${reachOf(role, times)} ${kept(every)}`);
+            }
+            seen.add(section);
+            const at = appearanceOf(appearance);
+            const here = appearance.plays.includes(part) ? takeAt(takes, section, part, null, at) ?? takeAt(takes, section, null, null, at) : undefined;
+            if (here !== undefined) said.push(`${columnNames[c]} ${kept(here)}`);
+        });
+        return said.map((x) => ` · ${x}`).join("");
     }
 
     /** Let the sections change (F5): sections kept taken out, with your order if any, which the message names, the takes staying; Keep the sections offered. */
@@ -1659,13 +1799,20 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /**
      *     The takes' badges on the grid and the cells' and heads' names saying their states, as the page has the takes now:
      *     an appearance's own edit boxed, on its cell or its head alone, in place of the edit of every appearance it sets
-     *     aside there, and said "this chorus only".
+     *     aside there, and said "this chorus only"; a part's across the song filled on its row head, unfilled on its cells
+     *     where it plays and nothing nearer wins; a fill's, F⚄n, on the Drums cell at the bar it starts in.
      */
     function showBadges() {
         if (song === null) return;
         const takes = getTakes();
         for (const element of grid.querySelectorAll(".map-badge, .map-head-badges")) element.remove();
         const only = (role) => `, this ${sectionWord(role)} only`;
+        rowHeads.forEach((head, r) => {
+            const { part } = rows[r];
+            const own = hasDice(part) ? takeAt(takes, null, part) : undefined;
+            head.setAttribute("aria-label", `${head.dataset.label}${own === undefined ? "" : `, your take ${own.take} across the song`}`);
+            if (own !== undefined) head.append(badge({ kind: "own", take: own.take }));
+        });
         heads.forEach((head, c) => {
             const appearance = song.view.appearances[c];
             const { section, role } = appearance;
@@ -1700,9 +1847,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             const at = appearanceOf(appearance);
             // its own take here, boxed; else what its section's take here covers it with; else as every appearance has it
             const isHere = hasDice(part) && takeAt(takes, section, part, null, at) !== undefined;
-            const state = !hasDice(part) ? { kind: "song" }
+            const drawn = !hasDice(part) ? { kind: "song" }
                 : isHere || takeAt(takes, section, null, null, at) !== undefined ? stateAt(takes, section, part, null, at)
                 : stateAt(takes, section, part);
+            // a part's across the song, on the cells it plays in alone
+            const state = drawn.kind === "covered" && drawn.cover.isAcross && !appearance.plays.includes(part) ? { kind: "song" } : drawn;
             const said = state.kind === "own" ? `, your take ${state.take}` : state.kind === "covered" ? `, ${lowered(coveredLabel(state.cover, role, section))}` : state.kind === "kept" ? ", original kept" : "";
             // and the set badge after the take's, where the cell has a set of its own, boxed where it is this appearance's
             const isSetHere = hasSetAt(section, part, at);
@@ -1731,26 +1880,75 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 mark.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
                 cell.append(mark);
             }
+            // and the fills' takes the drums play from a bar of the cell, into the appearance after, where they play in it; beside
+            // a pattern's badge at the same bar
+            if (part !== "drum" || !appearance.plays.includes(part)) return;
+            const fills = fillsIn(c);
+            const patternBars = patterns.map(({ take: x }) => appearance.letters[part].indexOf(x.letter));
+            for (const { into, index, take: x, isHere: own } of fills) {
+                const mark = badge({ kind: "own", take: x.take }, own);
+                mark.classList.add("map-bar-badge", "map-fill-badge");
+                if (patternBars.includes(index)) mark.classList.add("is-beside");
+                mark.textContent = `F${mark.textContent}`;
+                const { start } = barSpan(appearance, index);
+                mark.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
+                cell.append(mark);
+                cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, your take ${x.take} of the fill into ${columnNames[into]}${own ? " only" : ""}`);
+            }
         }));
         markBars();
     }
 
-    /** The detail's bars whose pattern has a take of yours, a cell's, marked ⚄n, every bar of its letter, and said in their names. */
+    /**
+     *     The fills the drums play from a column's bars, each by the column it leads into and the place in the column of the
+     *     bar it starts in, with its take, that appearance's own (isHere) before every appearance's; those with no take left out.
+     */
+    function fillsIn(column) {
+        const appearance = song.view.appearances[column];
+        return song.view.appearances.flatMap((x, into) => {
+            const bars = fillBars(into);
+            const take = fillTakeInto(into);
+            if (bars === null || take === undefined || columnOfBar(bars.start) !== column) return [];
+            return [{ into, index: bars.start - appearance.firstBar, take, isHere: appearanceOfEdit(take) !== null }];
+        });
+    }
+
+    /**
+     *     The detail's bars whose pattern has a take of yours, a cell's, marked ⚄n, every bar of its letter, and said in their
+     *     names; and on a Drums cell the bars a fill into the next appearance spans, the one it starts in marked "fill", its
+     *     take F⚄n there.
+     */
     function markBars() {
         if (song === null || selected?.kind !== "cell") return;
         const appearance = song.view.appearances[selected.column];
         const part = rows[selected.row].part;
         const letters = appearance.letters?.[part];
         const at = appearanceOf(appearance);
+        const fills = part === "drum" && appearance.plays.includes(part) ? fillsIn(selected.column) : [];
         barBoxes().forEach((box, i) => {
-            box.querySelector(".map-badge")?.remove();
+            for (const element of box.querySelectorAll(".map-badge")) element.remove();
             const letter = letters?.[i];
             const here = letter === undefined || !hasDice(part) ? undefined : takeAt(getTakes(), appearance.section, part, letter, at);
             const own = here ?? (letter === undefined || !hasDice(part) ? undefined : takeAt(getTakes(), appearance.section, part, letter));
             box.classList.toggle("has-take", own !== undefined);
             const said = own === undefined ? "" : `, your take ${own.take}${here === undefined ? "" : `, this ${sectionWord(appearance.role)} only`}`;
-            box.setAttribute("aria-label", `Bar ${i + 1}${letter === undefined ? "" : `, pattern ${letterOf(letter)}`}${said}`);
+            // a fill into the next appearance from this bar, with its take
+            const into = part === "drum" && appearance.plays.includes(part) ? fillInto(appearance.firstBar + i) : -1;
+            const isStart = into >= 0 && fillBars(into).start === appearance.firstBar + i;
+            const fill = fills.find((x) => x.index === i);
+            const fillSaid = into < 0 ? "" : `, the fill into ${columnNames[into]}${fill === undefined ? "" : `, your take ${fill.take.take}${fill.isHere ? " only" : ""}`}`;
+            box.classList.toggle("has-fill", into >= 0);
+            box.setAttribute("aria-label", `Bar ${i + 1}${letter === undefined ? "" : `, pattern ${letterOf(letter)}`}${said}${fillSaid}`);
             if (own !== undefined) box.append(badge({ kind: "own", take: own.take }, here !== undefined));
+            // its mark drawn by the style, the bar's text its letter alone
+            if (isStart) box.dataset.fill = "start";
+            else delete box.dataset.fill;
+            if (fill !== undefined) {
+                const mark = badge({ kind: "own", take: fill.take.take }, fill.isHere);
+                mark.classList.add("map-fill-badge");
+                mark.textContent = `F${mark.textContent}`;
+                box.append(mark);
+            }
         });
     }
 
@@ -1778,22 +1976,25 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     function takePrecedence(address, state, letter = null) {
         const { section, part, role, at } = address;
         const concern = address.concern ?? null;
+        const fill = address.fill ?? false;
         const word = sectionWord(role);
         const takes = getTakes();
+        if (section === null) return acrossKept(takes, part);
         if (at !== null) {
             if (state.kind !== "own" && state.kind !== "kept") return "";
             const { cover } = state;
             const aside = cover === null ? ""
+                : cover.isAcross ? `${acrossName(PART_NAMES[part]).toLowerCase()}: ${takeText(cover.take)}`
                 : cover.part !== null || cover.concern !== null ? `every ${word}: ${takeText(cover.take)}`
                 : `everything in ${cover.appearance === null ? `every ${word}` : `this ${word}`}: take ${cover.take}`;
             return `, this ${word} only${aside === "" ? "" : ` · ${aside}, set aside here`}`;
         }
         return sectionOf(section).columns.map((c) => {
             const appearance = appearanceOf(song.view.appearances[c]);
-            const own = takeAt(takes, section, part, letter, appearance, concern);
+            const own = takeAt(takes, section, part, letter, appearance, concern, fill);
             if (own !== undefined) return ` · ${columnNames[c]} ${own.take === 0 ? "keeps its original" : `plays its own take ${own.take}`}`;
             // a part's or a concern's line, where the appearance's take of everything wins over the take of every appearance
-            const ofSection = (part === null && concern === null) || letter !== null ? undefined : takeAt(takes, section, null, null, appearance);
+            const ofSection = (part === null && concern === null) || letter !== null || fill ? undefined : takeAt(takes, section, null, null, appearance);
             return ofSection === undefined ? "" : ` · ${columnNames[c]} plays its own section take ${ofSection.take}`;
         }).join("");
     }
@@ -1805,11 +2006,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     appearance, where the part or the concern has none of its own at the appearance, which wins over both. Null where it
      *     would.
      */
-    function useBlocked({ section, part, role, at, letter = null, concern = null }) {
-        if (letter !== null) return null;
+    function useBlocked({ section, part, role, at, letter = null, concern = null, fill = false }) {
+        if (letter !== null || fill) return null;
         const takes = getTakes();
         if (part !== null || concern !== null) return takeAt(takes, section, null, null, at) === undefined ? null : `${capitalised(appearanceName(section, at, role))}'s take of everything would play over it there`;
-        const over = takes.filter((x) => x.section === section && (x.part !== null || concernOfTake(x) !== null) && letterOfTake(x) === null && appearanceOfEdit(x) === null
+        const over = takes.filter((x) => x.section === section && (x.part !== null || concernOfTake(x) !== null) && letterOfTake(x) === null && !fillOfTake(x) && appearanceOfEdit(x) === null
             && takeAt(takes, section, x.part, null, at, concernOfTake(x)) === undefined);
         const named = (x) => (x.part === null ? CONCERN_NAMES[concernOfTake(x)] : PART_NAMES[x.part]).toLowerCase();
         return over.length === 0 ? null
@@ -1826,12 +2027,13 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { section, part, role, at } = address;
         const letter = address.letter ?? null;
         const concern = address.concern ?? null;
-        const own = takeAt(getTakes(), section, part, letter, at, concern);
+        const fill = address.fill ?? false;
+        const own = takeAt(getTakes(), section, part, letter, at, concern, fill);
         if (own === undefined || useBlocked(address) !== null) return;
-        const takes = withTake(withoutTake(getTakes(), section, part, letter, at, concern), section, part, own.take, role, letter, own.bar ?? null, null, concern);
+        const takes = withTake(withoutTake(getTakes(), section, part, letter, at, concern, fill), section, part, own.take, role, letter, own.bar ?? null, null, concern, fill);
         commit({ form: getForm(), takes }, {
-            message: `${takeName(section, part, role, letter, null, concern)}: ${takeText(own.take)}, from ${appearanceName(section, at, role)}.`,
-            target: columnKeys[address.column] ?? null, section, part, at: null,
+            message: `${takeName(section, part, role, letter, null, concern, fill)}: ${takeText(own.take)}, from ${appearanceName(section, at, role)}.`,
+            target: columnKeys[address.column] ?? null, section, part, at: null, fill,
         });
     }
 
@@ -1848,7 +2050,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     /**
      *     The take line of a selection (interaction §4, item 3): its state in words, ‹ the take › through those heard,
      *     ⚄ Another take with its ▾ of every address of the section, Remove where it has its own, Keep the original where
-     *     its section's take covers it.
+     *     its section's take covers it; at a row head, a part's across the song, with no ▾, the sections whose own take
+     *     wins said, and why the song did not play it.
      */
     function takeLine(address, isFromLane) {
         const { section, part, role, at: reach } = address;
@@ -1861,6 +2064,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const text = state.kind === "own" ? `Take ${state.take}`
             : state.kind === "covered" ? coveredLabel(state.cover, role, section)
             : state.kind === "kept" ? (state.covering === null ? "Original, kept: plays as the song made it"
+                : state.cover.isAcross ? `Original, kept: plays as the song made it here, ${lowered(acrossName(PART_NAMES[part]))} plays take ${state.cover.take}`
                 : chordsKept(section, reach) ? `Original, kept: its own part, over what ${the} shares (its feel and energy) · chords kept; the new style may still change them`
                 : `Original, kept: its own part, over what ${the} shares (its chords, feel and energy)`)
             : "Chosen by the song";
@@ -1876,9 +2080,13 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             button("›", "map-take-next", () => stepTake(address, 1), { label: "Next take", keys: "]", disabled: at >= list.length - 1 }),
         );
         const another = button("⚄ Another take", "map-take-roll", () => roll(address), { keys: "R" });
-        const more = button("▾", "map-take-menu", () => openTakeMenu(more, address), { label: "Another take of…" });
-        more.setAttribute("aria-haspopup", "menu");
-        controls.append(another, more);
+        controls.append(another);
+        // the die's ▾ of the section's addresses, none for a part across the song
+        if (section !== null) {
+            const more = button("▾", "map-take-menu", () => openTakeMenu(more, address), { label: "Another take of…" });
+            more.setAttribute("aria-haspopup", "menu");
+            controls.append(more);
+        }
         if (state.kind === "own" || state.kind === "kept") controls.append(button(`Remove · ${isFromLane ? "Delete in the grid" : "Delete"}`, "map-take-remove", () => removeAt(address), { keys: "Delete" }));
         if (state.kind === "covered" && part !== null) controls.append(button("Keep the original", "map-take-keep", () => keepOriginal(address), { keys: "K" }));
         if (offersKeepChords(address)) controls.append(button("Keep the chords too", "map-take-keep-chords", () => keepChords(address), { keys: "Shift+K" }));
@@ -1886,13 +2094,79 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (use !== null) controls.append(use);
         box.append(controls);
         // a part that plays in some of its section's appearances alone
-        if (part !== null) {
+        if (part !== null && section !== null) {
             for (const note of variesOf(address, (x) => x.plays.includes(part), (x) => (x ? `the ${PART_NAMES[part].toLowerCase()}` : "without it"))) box.append(html("p", "map-note", note));
         }
         // the bar patterns' takes another take of it would take with it
         const covered = lettersCovered(takes, section, part, reach);
         if (covered.length === 1) box.append(html("p", "map-note", `Another take replaces your take of ${part === null ? `bar ${covered[0].bar + 1}'s ${PART_NAMES[covered[0].part].toLowerCase()} pattern` : `bar ${covered[0].bar + 1}'s pattern`}`));
         else if (covered.length > 1) box.append(html("p", "map-note", `Another take replaces your takes of ${covered.length} bar patterns`));
+        // a part's across the song the song did not play, with why
+        const reason = section === null && state.kind === "own" ? takeNotApplied(takeAt(takes, null, part)) : null;
+        if (reason !== null) box.append(html("p", "map-note", `Not applied: ${reason}`));
+        return box;
+    }
+
+    /**
+     *     The take line of the fill a bar selected of a Drums cell starts (P4): "The fill into the chorus: take 2", ‹ the take
+     *     › through those heard, ⚄ Another fill, Remove, Use in every chorus at This, no key of its own, R staying the bar's
+     *     pattern's; and that it is a fill of the drums as they play there, nested in their take, which plays another fill of
+     *     the same number, never taken out by it.
+     */
+    function fillLine(address) {
+        const { section, part, role, at: reach } = address;
+        const takes = getTakes();
+        const state = stateAt(takes, section, part, null, reach, null, true);
+        const name = takeName(section, part, role, null, reach, null, true);
+        const key = "fill";
+        const box = html("div", "map-take map-fill-take");
+        box.setAttribute("role", "group");
+        box.setAttribute("aria-label", `Takes of ${lowered(name)}`);
+        // its own switch, of the section it leads into, where that plays more than once
+        const { columns } = sectionOf(section);
+        if (columns.length > 1) {
+            const group = html("div", "map-reach map-fill-reach");
+            group.setAttribute("role", "group");
+            group.setAttribute("aria-label", "What the fill's take reaches");
+            const word = sectionWord(role);
+            const option = (text, isThisOne) => {
+                const button = html("button", "map-fill-reach-option", text);
+                button.type = "button";
+                button.setAttribute("aria-pressed", String((reach !== null) === isThisOne));
+                button.dataset.focusKey = `fill-reach:${isThisOne ? "this" : "every"}`;
+                button.dataset.reach = isThisOne ? "this" : "every";
+                button.addEventListener("click", () => {
+                    if (isThisOne) atThis.add(fillSwitchKey(address.column));
+                    else atThis.delete(fillSwitchKey(address.column));
+                    showSelected();
+                });
+                return button;
+            };
+            group.append(option(`Every ${word}`, false), option(`This ${word} (${ordinal(columns.indexOf(address.column) + 1)} of ${columns.length})`, true));
+            box.append(group);
+        }
+        const text = state.kind === "own" ? takeText(state.take) : state.kind === "covered" ? lowered(coveredLabel(state.cover, role, section)) : "chosen by the song";
+        box.append(html("p", "map-take-state", `${name}: ${text}${takePrecedence(address, state)}`));
+        const { list, at } = heardAt(takes, getHeard(), section, part, null, reach, null, true);
+        const labelOf = (entry) => (entry.kind === "covered" ? coveredLabel(state.cover, role, section) : entry.kind === "original" ? "Original" : `Take ${entry.take}`);
+        const controls = html("div", "map-take-controls");
+        controls.append(
+            takeButton("‹", "map-take-previous", () => stepTake(address, -1), { label: "Previous take", disabled: at <= 0, focusKey: `previous:${key}` }),
+            html("span", "map-take-current", labelOf(list[at])),
+            takeButton("›", "map-take-next", () => stepTake(address, 1), { label: "Next take", disabled: at >= list.length - 1, focusKey: `next:${key}` }),
+            takeButton("⚄ Another fill", "map-take-roll", () => roll(address), { focusKey: `roll:${key}` }),
+        );
+        if (state.kind === "own") controls.append(takeButton("Remove", "map-take-remove", () => removeAt(address), { label: `Remove ${lowered(name)}`, focusKey: `remove:${key}` }));
+        const use = useTakeButton(address, state, key);
+        if (use !== null) controls.append(use);
+        box.append(controls);
+        // the drums it is a fill of, as they play in the appearance it leads into
+        const drums = stateAt(takes, section, part, null, reach ?? appearanceOf(song.view.appearances[address.column]));
+        const drumsSaid = drums.kind === "own" ? `, their take ${drums.take}` : drums.kind === "covered" ? `, ${lowered(coveredLabel(drums.cover, role, section))}` : "";
+        box.append(html("p", "map-note", `A fill of these drums${drumsSaid}: a take of the drums plays another fill here${state.kind === "own" ? ", your take of the fill staying" : ""}`));
+        if (song.view.appearances[address.column].fill == null) box.append(html("p", "map-note", "No fill plays into it now"));
+        const reason = state.kind === "own" ? takeNotApplied(takeAt(takes, section, part, null, reach, null, true)) : null;
+        if (reason !== null) box.append(html("p", "map-note", `Not applied: ${reason}`));
         return box;
     }
 
@@ -2598,6 +2872,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             head.style.setProperty("--hue", String(hueOf(part)));
             head.append(html("span", "map-part", PART_NAMES[part]), html("span", "map-instrument", instrument));
             head.setAttribute("aria-label", `${PART_NAMES[part]} · ${instrument}`);
+            head.dataset.label = `${PART_NAMES[part]} · ${instrument}`;
             head.dataset.part = part;
             rowHeads.push(head);
             const track = html("div", "map-track");
@@ -2874,7 +3149,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (address !== null) {
             lines.push(takeLine(address, selected.kind === "block"));
             // and the section's concerns' takes, each a line of its own
-            for (const concern of CONCERNS) {
+            for (const concern of address.section === null ? [] : CONCERNS) {
                 const line = concernLine({ ...address, part: null, concern });
                 if (line !== null) lines.push(line);
             }
@@ -2887,9 +3162,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             pattern.append(html("h4", null, "The bar pattern"), html("p", "map-letters", letters.map(letterOf).join(" ")));
             const at = letterAddress();
             if (at !== null) pattern.append(letterLine(at));
-            else if (address !== null) pattern.append(html("p", "map-note", "Select a bar in the detail to take another of its pattern."));
+            else if (address !== null) pattern.append(html("p", "map-note", `Select a bar in the detail to take another of its pattern${address.part === "drum" ? ", or its fill where a bar is marked fill" : ""}.`));
             lines.push(pattern);
         }
+        // the fill the bar selected starts, of a Drums cell
+        const fill = fillAddress();
+        if (fill !== null) lines.push(fillLine(fill));
         if (selected.kind === "corner") {
             const values = html("dl", "map-values");
             for (const { name: key, value } of song.values) values.append(html("dt", null, key), html("dd", null, value));
@@ -3015,8 +3293,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { lines, notApplied } = linesOf(form);
         // the takes the song plays, by the place each is first heard, an appearance's own in its appearance, and those of a
         // section it plays nowhere now
-        const firstOf = (edit) => firstColumnOf(edit) ?? -1;
-        const isGone = (take) => sectionOf(take.section).columns.length === 0;
+        const firstOf = (edit) => (edit.section === null ? Number.MAX_SAFE_INTEGER : firstColumnOf(edit) ?? -1);
+        const isGone = (take) => !isAcross(take) && sectionOf(take.section).columns.length === 0;
         // and a take the song did not play, a bar pattern's or an appearance's, with why
         const takesRefused = takes.filter((x) => !isGone(x)).map((take) => ({ take, reason: takeNotApplied(take) })).filter((x) => x.reason !== null);
         const applied = takes.filter((x) => !isGone(x) && !takesRefused.some((y) => y.take === x)).sort((a, b) => firstOf(a) - firstOf(b) || placeInSection(a) - placeInSection(b));
@@ -3083,8 +3361,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 const inSong = html("section", "map-takes");
                 inSong.append(html("h4", null, "In this song"));
                 // the takes and the sets in place order: by their section's first place, its every appearance's first, then each
-                // appearance's own by its place; within them the section's own take first, its concerns', then by part, a part's take before its sets
-                const sectionFirst = (edit) => sectionOf(edit.section).columns[0] ?? -1;
+                // appearance's own by its place; within them the section's own take first, its concerns', then by part, a part's take before its sets;
+                // the parts' across the song last
+                const sectionFirst = (edit) => (edit.section === null ? Number.MAX_SAFE_INTEGER : sectionOf(edit.section).columns[0] ?? -1);
                 const placeOf = (edit) => (appearanceOfEdit(edit) === null ? -1 : firstOf(edit));
                 const items = [
                     ...applied.map((take) => ({ first: sectionFirst(take), place: placeOf(take), part: placeInSection(take), kind: 0, take })),
@@ -3093,7 +3372,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 const list = html("ul", "map-lines");
                 for (const { take, row } of items) {
                     if (take !== undefined) {
-                        const name = takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take));
+                        const name = takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take), fillOfTake(take));
                         const text = `${name}: ${takeText(take.take)}`;
                         const item = html("li", "map-line map-take-row");
                         const target = html("button", "map-take-target", text);
@@ -3101,8 +3380,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                         target.title = `Select ${lowered(name)}`;
                         target.addEventListener("click", () => selectTake(take));
                         item.append(target, remove(text, () => removeTake(take)));
-                        // a bar pattern's played from its first bar, in the first appearance that plays it
-                        const from = letterOfTake(take) === null ? null : patternStart(take);
+                        // a bar pattern's played from its first bar, in the first appearance that plays it; a fill's from its start
+                        const from = letterOfTake(take) !== null ? patternStart(take) : fillOfTake(take) ? song.view.appearances[fillColumnOf(take)]?.fill?.start ?? null : null;
                         if (from !== null) {
                             const hear = html("button", "map-hear-it", "Hear it");
                             hear.type = "button";
@@ -3133,11 +3412,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 for (const x of serverSkipped) reasons.set(x.reason, [...(reasons.get(x.reason) ?? []), { text: x.edit === "form" ? "your order" : x.edit, run: () => restoreOrder() }]);
                 for (const take of takesSkipped) {
                     const reason = `the song has no ${ROLE_NAMES[take.role] ?? "such section"} now`;
-                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take))}: ${takeText(take.take)}`;
+                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take), fillOfTake(take))}: ${takeText(take.take)}`;
                     reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
                 }
                 for (const { take, reason } of takesRefused) {
-                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take))}: ${takeText(take.take)}`;
+                    const text = `${takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take), fillOfTake(take))}: ${takeText(take.take)}`;
                     reasons.set(reason, [...(reasons.get(reason) ?? []), { text, run: () => removeTake(take) }]);
                 }
                 for (const { set, reason } of setsSkipped) {
@@ -3280,7 +3559,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 rows.forEach(({ part }, r) => columnKeys.forEach((key, c) => {
                     if (hashes.get(`${part}|${key}`) === lastHashes.get(`${part}|${key}`)) return;
                     cells[r][c].classList.add("is-changed");
-                    const isTarget = isTake ? isTakeTarget(edit.section, edit.part, part, c, edit.at ?? null) : key === edit.target;
+                    const isTarget = isTake ? isTakeTarget(edit.section, edit.part, part, c, edit.at ?? null, edit.fill ?? false) : key === edit.target;
                     if (isTarget) isTargetChanged = true;
                     else if (cells[r][c].dataset.plays === "true") changed.push({ part, column: c });
                 }));
@@ -3306,6 +3585,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             const hear = edit === null ? null
                 : edit.join === "end" && lastColumn !== undefined ? barBefore(view, view.appearances[lastColumn].end)
                 : edit.join !== null && columnOf(edit.join) >= 0 ? barBefore(view, view.appearances[columnOf(edit.join)].start)
+                // a fill's from where it starts, before the appearance it leads into
+                : edit.fill && edit.target !== null && view.appearances[columnOf(edit.target)]?.fill != null ? view.appearances[columnOf(edit.target)].fill.start
                 : edit.target !== null && columnOf(edit.target) >= 0 ? view.appearances[columnOf(edit.target)].start
                 : null;
 

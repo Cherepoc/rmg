@@ -7,8 +7,11 @@ import { capitalised, ROLE_NAMES } from "./order.js";
  *     section plays, or a concern of the section's (CONCERNS), its chord changes or who plays in it, none for every draw. A
  *     take is a number from 1, each its own draw; 0 a part's or a concern's original kept under its section's take (Keep
  *     the original, Keep the chords too). A take may be of one appearance of its section alone, by its ordinal and its copy as the song's view
- *     gives them, "this chorus", which wins there over the take of every appearance at its address. One take at most an
- *     address. Nothing here asks for a song: the page sends the takes (takesRequest) and the map shows them.
+ *     gives them, "this chorus", which wins there over the take of every appearance at its address. A part's take may be of
+ *     no section, the part across the song (the row head's), which every take of a section at its place wins over; and the
+ *     drums' may be of the fill into a section (fill), nested in the drums' seed there as a bar pattern's is, so that it
+ *     stays "another fill of these drums" whatever take the drums play. One take at most an address. Nothing here asks for a
+ *     song: the page sends the takes (takesRequest) and the map shows them.
  */
 
 /** The parts a take of their own is offered for: not the riff's twin, which follows the riff. */
@@ -23,6 +26,12 @@ export const concernOfTake = (take) => take.concern ?? null;
 
 /** A take's bar pattern, by its letter, null for every draw of its part (a take of an earlier link has none). */
 export const letterOfTake = (take) => take.letter ?? null;
+
+/** Whether a take is of the drums' fill into its section (a take of an earlier link is not). */
+export const fillOfTake = (take) => take.fill === true;
+
+/** Whether a take is of its part across the song, of no section. */
+export const isAcross = (take) => take.section === null;
 
 /** An appearance as a take or a set names it, by its ordinal and its copy as the song's view gives them. */
 export const appearanceOf = ({ ordinal, copy }) => ({ ordinal, copy });
@@ -46,74 +55,100 @@ export function byAppearance(a, b) {
 /** An edit's fields for the appearance it is of: none for every appearance. */
 export const appearanceField = (at) => (at === null ? {} : { appearance: appearanceOf(at) });
 
-const isAt = (take, section, part, letter, at, concern) => take.section === section && take.part === part && letterOfTake(take) === letter
-    && isSameAppearance(appearanceOfEdit(take), at) && concernOfTake(take) === concern;
-
-/** The take at an address, a bar pattern's by its letter, one appearance's by it, a concern's by it; undefined for none. */
-export const takeAt = (takes, section, part, letter = null, at = null, concern = null) => takes.find((x) => isAt(x, section, part, letter, at, concern));
+const isAt = (take, section, part, letter, at, concern, fill) => take.section === section && take.part === part && letterOfTake(take) === letter
+    && isSameAppearance(appearanceOfEdit(take), at) && concernOfTake(take) === concern && fillOfTake(take) === fill;
 
 /**
- *     The takes in one order, by their section, their part, the section's every draw first, their concern, every draw first,
- *     their letter, the part's every draw first, and their appearance, every appearance's first, so that one set of takes
- *     asks one way.
+ *     The take at an address, a part's across the song by no section, a bar pattern's by its letter, one appearance's by it, a
+ *     concern's by it, the fill's into its section by fill; undefined for none.
+ */
+export const takeAt = (takes, section, part, letter = null, at = null, concern = null, fill = false) => takes.find((x) => isAt(x, section, part, letter, at, concern, fill));
+
+/**
+ *     The takes in one order, by their section, the parts' across the song last, their part, the section's every draw first,
+ *     their concern, every draw first, the fill after the part's every draw, their letter, the part's every draw first, and
+ *     their appearance, every appearance's first, so that one set of takes asks one way.
  */
 export function canonical(takes) {
-    return [...takes].sort((a, b) => a.section - b.section || (a.part === null ? (b.part === null ? 0 : -1) : b.part === null ? 1 : a.part.localeCompare(b.part))
-        || CONCERNS.indexOf(concernOfTake(a)) - CONCERNS.indexOf(concernOfTake(b))
+    return [...takes].sort((a, b) => Number(isAcross(a)) - Number(isAcross(b)) || (a.section ?? 0) - (b.section ?? 0)
+        || (a.part === null ? (b.part === null ? 0 : -1) : b.part === null ? 1 : a.part.localeCompare(b.part))
+        || CONCERNS.indexOf(concernOfTake(a)) - CONCERNS.indexOf(concernOfTake(b)) || Number(fillOfTake(a)) - Number(fillOfTake(b))
         || (letterOfTake(a) ?? -1) - (letterOfTake(b) ?? -1) || byAppearance(a, b));
 }
 
 /**
- *     The takes with one at an address, in place of any there, kept with its section's role, which names it; a bar
- *     pattern's with its letter, and the bar it was taken at, from 0, which names it too ("bar 5's pattern"); one
- *     appearance's with it; a concern's with it.
+ *     The takes with one at an address, in place of any there, kept with its section's role, which names it, none for a
+ *     part's across the song; a bar pattern's with its letter, and the bar it was taken at, from 0, which names it too ("bar
+ *     5's pattern"); one appearance's with it; a concern's with it; the fill's with fill.
  */
-export const withTake = (takes, section, part, take, role, letter = null, bar = null, at = null, concern = null) =>
-    canonical([...takes.filter((x) => !isAt(x, section, part, letter, at, concern)),
-        { section, part, take, role, ...(concern === null ? {} : { concern }), ...(letter === null ? {} : { letter, bar }), ...appearanceField(at) }]);
+export const withTake = (takes, section, part, take, role, letter = null, bar = null, at = null, concern = null, fill = false) =>
+    canonical([...takes.filter((x) => !isAt(x, section, part, letter, at, concern, fill)),
+        { section, part, take, role, ...(concern === null ? {} : { concern }), ...(letter === null ? {} : { letter, bar }), ...(fill ? { fill } : {}), ...appearanceField(at) }]);
 
 /** The takes without the one at an address. */
-export const withoutTake = (takes, section, part, letter = null, at = null, concern = null) => takes.filter((x) => !isAt(x, section, part, letter, at, concern));
+export const withoutTake = (takes, section, part, letter = null, at = null, concern = null, fill = false) => takes.filter((x) => !isAt(x, section, part, letter, at, concern, fill));
 
 /**
  *     The bar patterns' takes a take of a part in a section covers: the part's, or, for the section's every draw, every
  *     part's; of the same appearance, as a take of every appearance leaves one appearance's own as it was, and the other way round.
- *     A concern's covers none, as its draws are no part's.
+ *     A part's across the song covers the part's where it reaches them (acrossReaches), as it draws them again there alone. A
+ *     concern's covers none, as its draws are no part's; nor does a fill's, nor does any cover a fill's, which is nested.
  */
 export const lettersCovered = (takes, section, part, at = null, concern = null) =>
-    concern !== null ? [] : takes.filter((x) => letterOfTake(x) !== null && x.section === section && (part === null || x.part === part) && isSameAppearance(appearanceOfEdit(x), at));
+    concern !== null ? []
+    : section === null ? takes.filter((x) => letterOfTake(x) !== null && x.part === part && acrossReaches(takes, x.section, part, appearanceOfEdit(x)))
+    : takes.filter((x) => letterOfTake(x) !== null && x.section === section && (part === null || x.part === part) && isSameAppearance(appearanceOfEdit(x), at));
 
 /**
- *     What plays at an address where it has no take of its own, a take of a broader one: at every appearance a part's or a
- *     concern's section's take; at one appearance its section's take there, else the part's or the concern's take of every
- *     appearance, an original kept there none, else its section's of every appearance. Each the take, its part, its concern
- *     and its appearance; null for none.
+ *     Whether a part's take across the song would play at an address of the part in a section, every appearance or one,
+ *     whether or not it has one now: where the part has no take of its own there, its original kept among them, and no take
+ *     of the section's nor of the part's of every appearance wins over it, as coverOf weighs them.
  */
-export function coverOf(takes, section, part, at = null, concern = null) {
-    const found = (part_, at_, concern_ = null) => {
-        const take = takeAt(takes, section, part_, null, at_, concern_);
-        return take === undefined ? undefined : { take: take.take, part: part_, concern: concern_, appearance: at_ };
-    };
-    const isNarrow = part !== null || concern !== null;
-    if (at === null) return !isNarrow ? null : found(null, null) ?? null;
-    if (!isNarrow) return found(null, null) ?? null;
-    const own = found(null, at) ?? found(part, null, concern);
-    if (own !== undefined) return own.take === 0 ? null : own;
-    return found(null, null) ?? null;
+export function acrossReaches(takes, section, part, at = null) {
+    if (takeAt(takes, section, part, null, at) !== undefined) return false;
+    const with_ = [...takes.filter((x) => !(isAcross(x) && x.part === part)), { section: null, part, take: 1, role: null }];
+    return coverOf(with_, section, part, at)?.isAcross === true;
 }
 
 /**
- *     What the page sends of its takes (the server's TakeRequest): each by its section, its part, its number and the
- *     appearance it is of and its concern, an original kept that no take covers left out, as it plays the song's own.
+ *     What plays at an address where it has no take of its own, a take of a broader one, in the engine's order: at every
+ *     appearance a part's or a concern's section's take; at one appearance its section's take there, else the part's or the
+ *     concern's take of every appearance, an original kept there none, else its section's of every appearance; and last, for
+ *     a part, its take across the song. Each the take, its part, its concern, its appearance and whether it is the part's
+ *     across the song; null for none, as for a part across the song itself, which nothing covers.
+ */
+export function coverOf(takes, section, part, at = null, concern = null) {
+    if (section === null) return null;
+    const found = (part_, at_, concern_ = null) => {
+        const take = takeAt(takes, section, part_, null, at_, concern_);
+        return take === undefined ? undefined : { take: take.take, part: part_, concern: concern_, appearance: at_, isAcross: false };
+    };
+    const across = () => {
+        const take = part === null || concern !== null ? undefined : takeAt(takes, null, part);
+        return take === undefined ? undefined : { take: take.take, part, concern: null, appearance: null, isAcross: true };
+    };
+    const isNarrow = part !== null || concern !== null;
+    if (at === null) return !isNarrow ? null : found(null, null) ?? across() ?? null;
+    if (!isNarrow) return found(null, null) ?? null;
+    const own = found(null, at) ?? found(part, null, concern);
+    if (own !== undefined) return own.take === 0 ? null : own;
+    return found(null, null) ?? across() ?? null;
+}
+
+/**
+ *     What the page sends of its takes (the server's TakeRequest): each by its section, none for a part's across the song, its
+ *     part, its number and the appearance it is of, its concern and whether it is the fill's, an original kept that no take
+ *     covers left out, as it plays the song's own.
  */
 export function takesRequest(takes) {
-    const isCovered = (x) => (appearanceOfEdit(x) === null ? takeAt(takes, x.section, null) !== undefined
-        : [takeAt(takes, x.section, null, null, x.appearance), takeAt(takes, x.section, x.part, null, null, concernOfTake(x)), takeAt(takes, x.section, null)].some((y) => y !== undefined));
+    const across = (x) => (x.part === null ? undefined : takeAt(takes, null, x.part));
+    const isCovered = (x) => (appearanceOfEdit(x) === null ? [takeAt(takes, x.section, null), across(x)].some((y) => y !== undefined)
+        : [takeAt(takes, x.section, null, null, x.appearance), takeAt(takes, x.section, x.part, null, null, concernOfTake(x)), takeAt(takes, x.section, null), across(x)].some((y) => y !== undefined));
     return canonical(takes)
         .filter((x) => !((x.part !== null || concernOfTake(x) !== null) && x.take === 0 && letterOfTake(x) === null && !isCovered(x)))
-        .map(({ section, part, take, letter, appearance, concern }) => ({
+        .map(({ section, part, take, letter, appearance, concern, fill }) => ({
             section, part, take, ...(letter === undefined || letter === null ? {} : { letter }), ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
-            ...(concern === undefined ? {} : { concern }),
+            ...(concern === undefined ? {} : { concern }), ...(fill === true ? { fill } : {}),
         }));
 }
 
@@ -121,13 +156,14 @@ export function takesRequest(takes) {
  *     The state of an address (interaction §1): its own take ("own"), its original kept ("kept", under a broader take where
  *     one covers it), from a broader take ("covered", coverOf), or chosen by the song ("song"); with the take's number, and
  *     the broader take's. A bar pattern's is its own, at one appearance the take of its letter for every appearance, or the
- *     song's: no take of its part or section covers it, as a take that would is taken with it.
+ *     song's: no take of its part or section covers it, as a take that would is taken with it. A fill's the same, as it is
+ *     nested in the drums' take, which plays another fill of the same number.
  */
-export function stateAt(takes, section, part, letter = null, at = null, concern = null) {
-    if (letter !== null) {
-        const own = takeAt(takes, section, part, letter, at);
-        const every = at === null ? undefined : takeAt(takes, section, part, letter);
-        const cover = every === undefined ? null : { take: every.take, part, concern: null, appearance: null };
+export function stateAt(takes, section, part, letter = null, at = null, concern = null, fill = false) {
+    if (letter !== null || fill) {
+        const own = takeAt(takes, section, part, letter, at, null, fill);
+        const every = at === null ? undefined : takeAt(takes, section, part, letter, null, null, fill);
+        const cover = every === undefined ? null : { take: every.take, part, concern: null, appearance: null, isAcross: false };
         if (own !== undefined) return { kind: "own", take: own.take, covering: cover?.take ?? null, cover };
         if (cover !== null) return { kind: "covered", take: cover.take, covering: cover.take, cover };
         return { kind: "song", take: null, covering: null, cover: null };
@@ -145,24 +181,24 @@ export function stateAt(takes, section, part, letter = null, at = null, concern 
  *     The next take at an address: the highest it has had, now or in any state of the song's changes, for every appearance
  *     or one, as a number names one draw whichever it is of, and one more.
  */
-export function nextTake(histories, section, part, letter = null, concern = null) {
-    const isOf = (x) => x.section === section && x.part === part && letterOfTake(x) === letter && concernOfTake(x) === concern;
+export function nextTake(histories, section, part, letter = null, concern = null, fill = false) {
+    const isOf = (x) => x.section === section && x.part === part && letterOfTake(x) === letter && concernOfTake(x) === concern && fillOfTake(x) === fill;
     const highest = Math.max(0, ...histories.flatMap((takes) => takes.filter(isOf).map((x) => x.take)));
     return highest + 1;
 }
 
 /**
  *     The takes heard at an address, in order, which ‹ and › step through: from a broader take where one covers it,
- *     Original, but under a section's or a bar pattern's take of every appearance at one appearance, which no take of a
- *     section or a pattern plays as the song made it, then every take from 1 to the highest it has had; and where the
- *     address is among them now.
+ *     Original, but under a section's, a bar pattern's or a fill's take of every appearance at one appearance, which no take
+ *     of a section, a pattern or a fill plays as the song made it, then every take from 1 to the highest it has had; and
+ *     where the address is among them now.
  */
-export function heardAt(takes, histories, section, part, letter = null, reach = null, concern = null) {
-    const state = stateAt(takes, section, part, letter, reach, concern);
-    const highest = nextTake(histories, section, part, letter, concern) - 1;
+export function heardAt(takes, histories, section, part, letter = null, reach = null, concern = null, fill = false) {
+    const state = stateAt(takes, section, part, letter, reach, concern, fill);
+    const highest = nextTake(histories, section, part, letter, concern, fill) - 1;
     const list = [];
     if (state.covering !== null) list.push({ kind: "covered", take: state.covering });
-    if (((part !== null || concern !== null) && letter === null) || state.covering === null) list.push({ kind: "original" });
+    if (((part !== null || concern !== null) && letter === null && !fill) || state.covering === null) list.push({ kind: "original" });
     for (let n = 1; n <= highest; n++) list.push({ kind: "take", take: n });
     const at = state.kind === "own" ? list.findIndex((x) => x.kind === "take" && x.take === state.take)
         : state.kind === "covered" ? 0
@@ -181,13 +217,18 @@ export const sectionsOf = (role) => `the ${sectionWord(role)}'s`;
 
 /**
  *     A take's target in words: "Drums in every verse", "Chord changes in every verse", "Chorus" for the section's every draw;
- *     at one appearance, by its name, "Drums in the 2nd verse", "The 2nd verse".
+ *     at one appearance, by its name, "Drums in the 2nd verse", "The 2nd verse"; the fill's, "The fill into every chorus",
+ *     "The fill into the 2nd chorus".
  */
-export function targetName(role, times, part, partName, where = null, concern = null) {
+export function targetName(role, times, part, partName, where = null, concern = null, fill = false) {
     const name = concern === null ? partName : CONCERN_NAMES[concern];
+    if (fill) return `The fill into ${where ?? reachOf(role, times)}`;
     if (where !== null) return part === null && concern === null ? capitalised(where) : `${name} in ${where}`;
     return part === null && concern === null ? capitalised(sectionWord(role)) : `${name} in ${reachOf(role, times)}`;
 }
+
+/** A part's take across the song in words: "Drums across the song". */
+export const acrossName = (partName) => `${partName} across the song`;
 
 /** What a take reads as in Changes and its messages: "take 3", "original kept". */
 export const takeText = (take) => (take === 0 ? "original kept" : `take ${take}`);
@@ -195,11 +236,18 @@ export const takeText = (take) => (take === 0 ? "original kept" : `take ${take}`
 /**
  *     Whether takes read from a link or an entry are some: a list of sections, parts or none, numbers from 0, a part's bar
  *     patterns' letters from A to Z with the bar each was taken at, those of an earlier link with none, the appearance one
- *     is of, those of an earlier link of none, and a section's concern, of none in an earlier link.
+ *     is of, those of an earlier link of none, and a section's concern, of none in an earlier link; a part's across the song
+ *     of no section, no role, letter, concern nor appearance, from 1; the drums' fill into a section, of no letter nor
+ *     concern, from 1, of none in an earlier link.
  */
 export function isTakesRead(takes) {
-    return Array.isArray(takes) && takes.every((x) => Number.isInteger(x?.section) && (x.part === null || typeof x.part === "string") && Number.isInteger(x.take) && x.take >= 0
+    const isSectioned = (x) => Number.isInteger(x.section) && typeof x.role === "string";
+    const isAcrossRead = (x) => x.section === null && x.role === null && typeof x.part === "string" && x.take > 0
+        && x.letter === undefined && x.concern === undefined && x.appearance === undefined && x.fill === undefined;
+    return Array.isArray(takes) && takes.every((x) => (x?.section === null ? isAcrossRead(x) : x !== null && typeof x === "object" && isSectioned(x))
+        && (x.part === null || typeof x.part === "string") && Number.isInteger(x.take) && x.take >= 0
         && (x.concern === undefined || (CONCERNS.includes(x.concern) && x.part === null && x.letter === undefined))
-        && (x.part !== null || x.concern !== undefined || x.take > 0) && typeof x.role === "string" && (x.appearance === undefined || isAppearanceRead(x.appearance))
+        && (x.part !== null || x.concern !== undefined || x.take > 0) && (x.appearance === undefined || isAppearanceRead(x.appearance))
+        && (x.fill === undefined || (x.fill === true && x.part === "drum" && x.letter === undefined && x.concern === undefined && x.take > 0))
         && (x.letter === undefined || (Number.isInteger(x.letter) && x.letter >= 0 && x.letter < 26 && x.part !== null && x.take > 0 && Number.isInteger(x.bar) && x.bar >= 0)));
 }

@@ -9,8 +9,9 @@ namespace Rmg.Tests.Page;
 ///     those heard from the answers kept, K keeping a part's original under its section's take, Remove, Undo and Redo; the
 ///     badges; sections kept added at a song's first take where it has a length target, and Let the sections change; the
 ///     takes carried by the link; and the message naming the other places a take changed; a section's take of one concern,
-///     Chord changes or Who plays, from the die's ▾, and Keep the chords too (Shift+K). Each change asks for the song with
-///     its takes (the request's <c>takes</c>).
+///     Chord changes or Who plays, from the die's ▾, and Keep the chords too (Shift+K); a part's take across the song at its
+///     row head, and a take of the drums' fill from the bar it starts in. Each change asks for the song with its takes (the
+///     request's <c>takes</c>).
 /// </summary>
 [ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
 public sealed class TakeTest(Site site)
@@ -19,7 +20,11 @@ public sealed class TakeTest(Site site)
     ///     The map of the song on the page opened, a song of three sections at least, and one <paramref name="wanted" /> asks
     ///     for where it is given, its view as the server answered it.
     /// </summary>
-    private static async Task<JsonElement> OpenMap(SongPage page, Func<JsonElement, bool>? wanted = null)
+    private static async Task<JsonElement> OpenMap(SongPage page, Func<JsonElement, bool>? wanted = null) =>
+        (await OpenMapAnswered(page, wanted is null ? null : x => wanted(x.GetProperty("view")))).GetProperty("view");
+
+    /// <summary>The map opened as <see cref="OpenMap" /> opens it, a song one <paramref name="wanted" /> asks for by the server's whole answer, which it gives.</summary>
+    private static async Task<JsonElement> OpenMapAnswered(SongPage page, Func<JsonElement, bool>? wanted)
     {
         await page.FirstSong();
         var button = page.Page.Locator("#map");
@@ -27,12 +32,12 @@ public sealed class TakeTest(Site site)
         var response = await page.Page.RunAndWaitForResponseAsync(() => button.ClickAsync(), IsView);
         for (var tries = 0; ; tries++)
         {
-            var view = (await response.JsonAsync())!.Value.GetProperty("view").Clone();
-            var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
-            if ((blocks >= 3 && (wanted is null || wanted(view))) || tries == 12)
+            var answer = (await response.JsonAsync())!.Value.Clone();
+            var blocks = answer.GetProperty("view").GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+            if ((blocks >= 3 && (wanted is null || wanted(answer))) || tries == 12)
             {
                 await page.Until(async () => await page.Page.Locator(".map-blocks .map-block").CountAsync() == blocks, "the map showing the song's sections");
-                return view;
+                return answer;
             }
             // the song panel's Generate, out of sight behind the editing view
             response = await page.Page.RunAndWaitForResponseAsync(() => page.Page.Locator("#generate").DispatchEventAsync("click"), IsView);
@@ -54,15 +59,20 @@ public sealed class TakeTest(Site site)
         return page.Since(before.Requests).LastOrDefault(x => x.Ended == "200");
     }
 
-    /// <summary>The takes a request asked for, each "section part take", the part "*" for the section's every draw; none, empty.</summary>
+    /// <summary>
+    ///     The takes a request asked for, each "section part take", the section "song" for a part's across the song, the part "*"
+    ///     for the section's every draw; none, empty.
+    /// </summary>
     private static string[] Takes(SongRequest request) =>
         request.Body.TryGetProperty("takes", out var takes)
-            ? [..takes.EnumerateArray().Select(x => $"{x.GetProperty("section").GetInt64()} {Of(x)} {x.GetProperty("take").GetInt64()}")]
+            ? [..takes.EnumerateArray().Select(x =>
+                $"{(x.GetProperty("section").ValueKind == JsonValueKind.Null ? "song" : x.GetProperty("section").GetInt64().ToString())} {Of(x)} {x.GetProperty("take").GetInt64()}")]
             : [];
 
-    /// <summary>What a take sent is of: its part, its concern ("chords", "plays"), or "*" for its section's every draw.</summary>
+    /// <summary>What a take sent is of: the drums' fill ("fill"), its part, its concern ("chords", "plays"), or "*" for its section's every draw.</summary>
     private static string Of(JsonElement take) =>
-        take.GetProperty("part").ValueKind != JsonValueKind.Null ? take.GetProperty("part").GetString()!
+        take.TryGetProperty("fill", out var fill) && fill.GetBoolean() ? "fill"
+        : take.GetProperty("part").ValueKind != JsonValueKind.Null ? take.GetProperty("part").GetString()!
         : take.TryGetProperty("concern", out var concern) ? concern.GetString()!
         : "*";
 
@@ -447,6 +457,8 @@ public sealed class TakeTest(Site site)
         await Assert.That(await PlaysIn(page, columns)).IsNotEqualTo(plays);
         await page.Until(async () => await ConcernBadge(Head(page, column), "plays") == $"own W⚄{take}", "the head's who plays badge");
         await Assert.That(await page.Status()).StartsWith("Who plays in ");
+        // at the section's head, as the part of the cell rolled from may rest there now
+        await Head(page, column).ClickAsync();
         await Assert.That(await page.Page.Locator(".map-selected .map-concern-take[data-concern='plays'] .map-take-state").TextContentAsync()).StartsWith("Who plays in ");
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-take-row").TextContentAsync()).StartsWith("Who plays in ");
@@ -649,6 +661,347 @@ public sealed class TakeTest(Site site)
         await Assert.That(await Badge(cell)).IsNull();
         await Assert.That(await page.Page.Locator(".map-selected .map-take-keep-chords").CountAsync()).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>Whether the drums play in some appearance of a song's view.</summary>
+    private static bool HasDrums(JsonElement view) =>
+        view.GetProperty("appearances").EnumerateArray().Any(x => x.GetProperty("plays").EnumerateArray().Any(y => y.GetString() == "drum"));
+
+    private static ILocator RowHead(SongPage page, string part) => page.Page.Locator($".map-row-head[data-part='{part}']");
+
+    /// <summary>A row head selected and focused, and a key pressed on it, the song made again by it.</summary>
+    private static Task<SongRequest?> PressRow(SongPage page, string part, string key) => Press(page, RowHead(page, part), key);
+
+    [Test]
+    public async Task RAtTheDrumsRowHead_BadgesItAndItsCells_AndAsksForATakeOfNoSection()
+    {
+        await using var page = await SongPage.Open(site);
+        await OpenMap(page, HasDrums);
+        var (_, column) = await PlayingCell(page, "drum");
+
+        var request = await PressRow(page, "drum", "r");
+        await Assert.That(Takes(request!)).IsEquivalentTo(["song drum 1"]);
+        var sent = request!.Body.GetProperty("takes")[0];
+        await Assert.That(sent.TryGetProperty("appearance", out _)).IsFalse();
+        await page.Until(async () => await Badge(RowHead(page, "drum")) == "own ⚄1", "the row head's badge");
+        // its cells where the drums play, unfilled
+        column = (await PlayingCell(page, "drum")).Column;
+        await Assert.That(await Badge(Cell(page, "drum", column))).IsEqualTo("covered ⚄1");
+        await Assert.That(await page.Status()).StartsWith("Drums across the song: take 1");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).IsEqualTo("Take 1");
+        // a part across the song has no die's ▾ nor switch
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-menu").CountAsync()).IsEqualTo(0);
+        await Assert.That(await page.Page.Locator(".map-selected .map-reach").CountAsync()).IsEqualTo(0);
+        await Cell(page, "drum", column).ClickAsync();
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).StartsWith("From the song's drums take 1");
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        await Assert.That(await page.Page.Locator("#map-changes .map-take-row").TextContentAsync()).StartsWith("Drums across the song: take 1");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task KOnADrumsCellUnderTheSongsDrumsTake_KeepsThatSectionsDrums()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, HasDrums);
+        await PressRow(page, "drum", "r");
+        var (_, column) = await PlayingCell(page, "drum");
+        var section = Section(view, column);
+
+        // F2.7: the song's drums rolled, the chorus's kept
+        var request = await Press(page, Cell(page, "drum", column), "k");
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} drum 0", "song drum 1"]);
+        await page.Until(async () => await Badge(Cell(page, "drum", column)) == "kept =", "the badge =");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).StartsWith("Original, kept: plays as the song made it here");
+        // and the row head says which sections keep theirs
+        await RowHead(page, "drum").ClickAsync();
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).Contains(" keeps its original");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ASectionsTakeOverTheSongsDrumsTake_ShowsFromTheSectionsTakeOnItsCell()
+    {
+        await using var page = await SongPage.Open(site);
+        await OpenMap(page, HasDrums);
+        await PressRow(page, "drum", "r");
+        var (_, column) = await PlayingCell(page, "drum");
+        await Press(page, Head(page, column), "r");
+        // the drums there still, as the section's take draws again which parts play in it
+        for (var take = 2; take <= 4 && await Cell(page, "drum", column).GetAttributeAsync("data-plays") != "true"; take++) await Press(page, Head(page, column), "r");
+        await Assert.That(await Cell(page, "drum", column).GetAttributeAsync("data-plays")).IsEqualTo("true");
+
+        await page.Until(async () => (await Badge(Cell(page, "drum", column)))?.StartsWith("covered ") == true, "the cell's unfilled badge");
+        await Cell(page, "drum", column).ClickAsync();
+        var state = await page.Page.Locator(".map-selected .map-take-state").TextContentAsync();
+        await Assert.That(state).StartsWith("From the ");
+        await Assert.That(state).DoesNotStartWith("From the song's");
+        await RowHead(page, "drum").ClickAsync();
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).Contains(" keeps its own take ");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task RemoveAtTheRowHead_TakesThePartsTakeOut_AndUndoBringsItBack()
+    {
+        await using var page = await SongPage.Open(site);
+        await OpenMap(page, HasDrums);
+        await PressRow(page, "drum", "r");
+        await page.Until(async () => await Badge(RowHead(page, "drum")) == "own ⚄1", "the row head's badge");
+
+        // the song as it was, and then the take, each heard already: their answers kept, nothing asked
+        var request = await PressRow(page, "drum", "Delete");
+        await Assert.That(request).IsNull();
+        await page.Until(async () => await Badge(RowHead(page, "drum")) is null, "the badge gone");
+        await Assert.That(await page.Status()).StartsWith("Removed the take of drums across the song.");
+        request = await Remade(page, () => page.Page.Keyboard.PressAsync("Control+z"));
+        await Assert.That(request).IsNull();
+        await page.Until(async () => await Badge(RowHead(page, "drum")) == "own ⚄1", "the badge back");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     A fill the drums play into an appearance: the column it leads into, the column before it, which it starts in, that
+    ///     column's last bar, from 0, where the fill is whatever its length, and the bar it starts in now.
+    /// </summary>
+    private sealed record FillPlace(int Into, int From, int Bar, int Start);
+
+    /// <summary>
+    ///     The first fill into an appearance the view gives, from a column of another section the drums play in into one they play
+    ///     in; where <paramref name="isRepeated" /> asks, into a section that plays more than once from one that plays once;
+    ///     none where none is.
+    /// </summary>
+    private static FillPlace? FillIn(JsonElement view, bool isRepeated = false)
+    {
+        var appearances = view.GetProperty("appearances").EnumerateArray().ToArray();
+        for (var into = 0; into < appearances.Length; into++)
+        {
+            if (!appearances[into].TryGetProperty("fill", out var fill) || fill.ValueKind == JsonValueKind.Null) continue;
+            var start = fill.GetProperty("bar").GetInt32();
+            var last = appearances[into].GetProperty("firstBar").GetInt32() - 1;
+            int ColumnOf(int bar) => Array.FindIndex(appearances, x => bar >= x.GetProperty("firstBar").GetInt32() && bar < x.GetProperty("firstBar").GetInt32() + x.GetProperty("barCount").GetInt32());
+            var from = ColumnOf(last);
+            if (from < 0 || ColumnOf(start) != from || !new[] { from, into }.All(c => appearances[c].GetProperty("plays").EnumerateArray().Any(x => x.GetString() == "drum"))) continue;
+            // of another section than the one it leads into, whose drums a take there leaves as they were
+            if (appearances[from].GetProperty("section").GetInt64() == appearances[into].GetProperty("section").GetInt64()) continue;
+            int Times(int c) => appearances.Count(x => x.GetProperty("section").GetInt64() == appearances[c].GetProperty("section").GetInt64());
+            if (isRepeated && (Times(into) < 2 || Times(from) > 1)) continue;
+            var first = appearances[from].GetProperty("firstBar").GetInt32();
+            return new FillPlace(into, from, last - first, start - first);
+        }
+        return null;
+    }
+
+    /// <summary>The Drums cell a fill starts in selected, and its bar there, which shows the fill's row; its own switch at This where asked.</summary>
+    private static async Task SelectFill(SongPage page, FillPlace fill, bool isThis = false)
+    {
+        await Cell(page, "drum", fill.From).ClickAsync();
+        await page.Page.Locator(".map-bar-strip .map-bar").Nth(fill.Bar).ClickAsync();
+        try
+        {
+            await page.Until(async () => await page.Page.Locator(".map-selected .map-fill-take").CountAsync() == 1, "the fill's row");
+        }
+        catch (TimeoutException)
+        {
+            // what the bars say, which tells where the fill is now
+            var bars = await page.Page.EvaluateAsync<string>("() => [...document.querySelectorAll('.map-bar-strip .map-bar')].map(x => `${x.getAttribute('aria-label')} [${x.className}]`).join('; ')");
+            throw new TimeoutException($"No fill's row at {fill}: {bars}");
+        }
+        if (!isThis) return;
+        var option = page.Page.Locator(".map-selected .map-fill-take .map-fill-reach-option[data-reach='this']");
+        await option.ClickAsync();
+        await page.Until(async () => await option.GetAttributeAsync("aria-pressed") == "true", "the fill's switch at This");
+    }
+
+    /// <summary>The fill's take a request asked for, null for none.</summary>
+    private static JsonElement? FillTake(SongRequest request) =>
+        request.Body.TryGetProperty("takes", out var takes) ? takes.EnumerateArray().Cast<JsonElement?>().FirstOrDefault(x => x!.Value.TryGetProperty("fill", out var fill) && fill.GetBoolean()) : null;
+
+    [Test]
+    public async Task AFillBarRolled_AsksForAFillTake_WithItsRowChangesRowAndUndo()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => FillIn(x) is not null);
+        var fill = FillIn(view)!;
+        var into = Section(view, fill.Into);
+        await SelectFill(page, fill);
+        var bar = page.Page.Locator(".map-bar-strip .map-bar").Nth(fill.Bar);
+        await Assert.That(await bar.GetAttributeAsync("class")).Contains("has-fill");
+        await Assert.That(await page.Page.Locator(".map-bar-strip .map-bar").Nth(fill.Start).GetAttributeAsync("data-fill")).IsEqualTo("start");
+        var row = page.Page.Locator(".map-selected .map-fill-take");
+        await Assert.That(await row.Locator(".map-take-state").TextContentAsync()).StartsWith("The fill into ");
+        await Assert.That(await row.Locator(".map-take-roll").TextContentAsync()).IsEqualTo("⚄ Another fill");
+
+        var request = await Remade(page, () => row.Locator(".map-take-roll").ClickAsync());
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{into} fill 1"]);
+        await Assert.That(FillTake(request!)!.Value.GetProperty("part").GetString()).IsEqualTo("drum");
+        await Assert.That(await page.Status()).StartsWith("The fill into ");
+        // its badge on the Drums cells and the bar each fill into the section starts in now, which another fill may move
+        var badges = page.Page.Locator(".map-cell[data-part='drum'] .map-fill-badge");
+        await page.Until(async () => await badges.CountAsync() >= 1, "the fill's badge on its cell");
+        await Assert.That(await badges.First.TextContentAsync()).IsEqualTo("F⚄1");
+        await Assert.That(await badges.First.GetAttributeAsync("data-boxed")).IsNull();
+        if (await page.Page.Locator(".map-bar-strip .map-fill-badge").CountAsync() == 1)
+            await Assert.That(await page.Page.Locator(".map-bar-strip .map-fill-badge").TextContentAsync()).IsEqualTo("F⚄1");
+        await Assert.That(await page.Page.Locator(".map-selected .map-fill-take .map-take-state").TextContentAsync()).Contains(": take 1");
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        await Assert.That(await page.Page.Locator("#map-changes .map-take-row").TextContentAsync()).StartsWith("The fill into ");
+        await Assert.That(await page.Page.Locator("#map-changes .map-take-row").TextContentAsync()).Contains(": take 1");
+
+        // undone to the song as it was, heard already: its answer kept, nothing asked
+        request = await Remade(page, () => page.Page.Keyboard.PressAsync("Control+z"));
+        await Assert.That(request).IsNull();
+        await page.Until(async () => await page.Page.Locator(".map-fill-badge").CountAsync() == 0, "the fill's badges gone");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task AFillTakeAtThis_FromASectionPlayedOnce_CarriesTheAppearanceItLeadsInto_AndChangesSelectsItAtThis()
+    {
+        await using var page = await SongPage.Open(site);
+        // a fill into a section that plays more than once, from one played once, which offers no switch of its own
+        var view = await OpenMap(page, x => FillIn(x, isRepeated: true) is not null);
+        var fill = FillIn(view, isRepeated: true)!;
+        var ordinal = view.GetProperty("appearances")[fill.Into].GetProperty("ordinal").GetInt32();
+        await SelectFill(page, fill, isThis: true);
+        await Assert.That(await page.Page.Locator(".map-selected .map-reach").CountAsync()).IsEqualTo(1);
+
+        var request = await Remade(page, () => page.Page.Locator(".map-selected .map-fill-take .map-take-roll").ClickAsync());
+        var sent = FillTake(request!)!.Value;
+        await Assert.That(sent.GetProperty("section").GetInt64()).IsEqualTo(Section(view, fill.Into));
+        await Assert.That(sent.GetProperty("appearance").GetProperty("ordinal").GetInt32()).IsEqualTo(ordinal);
+        await page.Until(async () => await page.Page.Locator(".map-cell[data-part='drum'] .map-fill-badge[data-boxed='true']").CountAsync() == 1, "the boxed fill badge");
+
+        // from Changes, at This, its row editing that appearance's take
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        await page.Page.Locator("#map-changes .map-take-row .map-take-target").ClickAsync();
+        var row = page.Page.Locator(".map-selected .map-fill-take");
+        await page.Until(async () => await row.CountAsync() == 1, "the fill's row");
+        await Assert.That(await row.Locator(".map-fill-reach-option[data-reach='this']").GetAttributeAsync("aria-pressed")).IsEqualTo("true");
+        await Assert.That(await row.Locator(".map-take-state").TextContentAsync()).Contains(" only");
+        request = await Remade(page, () => row.Locator(".map-take-roll").ClickAsync());
+        sent = FillTake(request!)!.Value;
+        await Assert.That(sent.GetProperty("take").GetInt64()).IsEqualTo(2);
+        await Assert.That(sent.GetProperty("appearance").GetProperty("ordinal").GetInt32()).IsEqualTo(ordinal);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task RAtTheDrumsRowHead_LeavesTheBarPatternsTakeOfASectionWithADrumsTakeOfItsOwn()
+    {
+        await using var page = await SongPage.Open(site);
+        // a column whose drums play bar patterns
+        static int Lettered(JsonElement view) => Array.FindIndex(view.GetProperty("appearances").EnumerateArray().ToArray(),
+            x => x.GetProperty("plays").EnumerateArray().Any(y => y.GetString() == "drum") && x.GetProperty("letters").TryGetProperty("drum", out var letters) && letters.GetArrayLength() > 0);
+        var view = await OpenMap(page, x => Lettered(x) >= 0);
+        var column = Lettered(view);
+        var section = Section(view, column);
+        await Press(page, Cell(page, "drum", column), "r");
+        // a bar pattern's take of the drums under their take there
+        await Cell(page, "drum", column).ClickAsync();
+        var bar = page.Page.Locator(".map-bar-strip .map-bar").First;
+        var request = await Press(page, bar, "r");
+        await Assert.That(request!.Body.GetProperty("takes").EnumerateArray().Count(x => x.TryGetProperty("letter", out _))).IsEqualTo(1).Because("the bar pattern's take");
+
+        request = await PressRow(page, "drum", "r");
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} drum 1", $"{section} drum 1", "song drum 1"]);
+        await Assert.That(request!.Body.GetProperty("takes").EnumerateArray().Count(x => x.TryGetProperty("letter", out _))).IsEqualTo(1).Because("the bar pattern's take kept");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take .map-note").AllTextContentsAsync()).DoesNotContain(x => x.StartsWith("Another take replaces"));
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ATakeAcrossTheSongOfAPartItPlaysNowhere_IsNotApplied_AndSaysWhy()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
+        // a part the song has not
+        static string? Missing(JsonElement answer) => new[] { "pad", "counterMelody", "rhythm", "riff" }
+            .FirstOrDefault(part => !answer.GetProperty("report").GetProperty("parts").GetProperty(part).GetProperty("plays").GetProperty("value").GetBoolean());
+        var part = Missing(await OpenMapAnswered(page, x => Missing(x) is not null));
+        await Assert.That(part).IsNotNull();
+        await page.CloseMap();
+        await page.Page.Locator("#share").ClickAsync();
+        await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
+        var copied = new Uri(await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
+        var edits = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{{\"takes\":[{{\"section\":null,\"part\":\"{part}\",\"take\":1,\"role\":null}}]}}")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var query = System.Web.HttpUtility.ParseQueryString(copied.Query);
+        query["edits"] = edits;
+
+        await using var opened = await SongPage.Open(site, $"{copied.AbsolutePath}?{query}");
+        await opened.FirstSong();
+        await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change"), "the edited link said");
+        await Assert.That(Takes(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo([$"song {part} 1"]);
+        await opened.Page.Locator("#status-actions").GetByRole(AriaRole.Button, new() { Name = "Map & edit", Exact = true }).ClickAsync();
+        await opened.Until(async () => await opened.Page.Locator("#map-changes .map-not-applied").CountAsync() == 1, "the take not applied");
+        var said = await opened.Page.Locator("#map-changes .map-not-applied").TextContentAsync();
+        await Assert.That(said).Contains(" plays in the song now");
+        await Assert.That(said).Contains(" across the song: take 1");
+        await Assert.That(page.Errors).IsEmpty();
+        await Assert.That(opened.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ADrumsTakeWithAFillTake_SendsBoth_AndTheFillsRowSaysItIsAFillOfTheseDrums()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => FillIn(x) is not null);
+        var fill = FillIn(view)!;
+        var into = Section(view, fill.Into);
+        await SelectFill(page, fill);
+        await Remade(page, () => page.Page.Locator(".map-selected .map-fill-take .map-take-roll").ClickAsync());
+
+        // the drums where the fill leads, the fill staying under their take
+        var request = await Press(page, Cell(page, "drum", fill.Into), "r");
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{into} drum 1", $"{into} fill 1"]);
+        await SelectFill(page, fill);
+        var note = page.Page.Locator(".map-selected .map-fill-take .map-note").First;
+        await Assert.That(await note.TextContentAsync()).StartsWith("A fill of these drums, ");
+        await Assert.That(await note.TextContentAsync()).Contains("your take of the fill staying");
+        await Assert.That(await page.Page.Locator(".map-selected .map-fill-take .map-take-state").TextContentAsync()).Contains(": take 1");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task TheLink_CarriesTheRowHeadsAndTheFillsTakes_AndAnEarlierLinkStillOpens()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
+        var view = await OpenMap(page, x => FillIn(x) is not null);
+        var fill = FillIn(view)!;
+        // the fill first, as the drums' take across the song draws the fills again
+        await SelectFill(page, fill);
+        await Remade(page, () => page.Page.Locator(".map-selected .map-fill-take .map-take-roll").ClickAsync());
+        var taken = Takes((await PressRow(page, "drum", "r"))!);
+        await Assert.That(taken).IsEquivalentTo([$"{Section(view, fill.Into)} fill 1", "song drum 1"]);
+
+        await page.CloseMap();
+        await page.Page.Locator("#share").ClickAsync();
+        await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
+        var copied = new Uri(await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
+
+        await using var opened = await SongPage.Open(site, copied.PathAndQuery);
+        await opened.FirstSong();
+        await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 2 changes"), "the edited link said");
+        await Assert.That(Takes(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(taken);
+        await opened.Page.Locator("#status-actions").GetByRole(AriaRole.Button, new() { Name = "Map & edit", Exact = true }).ClickAsync();
+        await opened.Until(async () => await opened.Page.Locator("#map-changes .map-take-row").CountAsync() == 2, "the takes listed");
+        await opened.Until(async () => await Badge(RowHead(opened, "drum")) == "own ⚄1", "the row head's badge on the opened song");
+
+        // a link written before these takes, a take with neither, opens as it did
+        var section = Section(view, fill.Into);
+        var role = view.GetProperty("appearances")[fill.Into].GetProperty("role").GetString();
+        var earlier = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($$"""{"takes":[{"section":{{section}},"part":"drum","take":1,"role":"{{role}}"}]}"""))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var query = System.Web.HttpUtility.ParseQueryString(copied.Query);
+        query["edits"] = earlier;
+        await using var old = await SongPage.Open(site, $"{copied.AbsolutePath}?{query}");
+        await old.FirstSong();
+        await old.Until(async () => (await old.Status()).StartsWith("An edited song: 1 change."), "the earlier link said");
+        await Assert.That(Takes(old.Requests.First(x => x.Ended == "200"))).IsEquivalentTo([$"{section} drum 1"]);
+        await Assert.That(page.Errors).IsEmpty();
+        await Assert.That(opened.Errors).IsEmpty();
+        await Assert.That(old.Errors).IsEmpty();
     }
 
     /// <summary>How many chords one lane's would change to be another's: the edit distance between their chords.</summary>
