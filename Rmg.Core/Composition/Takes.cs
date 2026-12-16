@@ -22,7 +22,22 @@ namespace Rmg.Core.Composition;
 ///     rhythm keeps that rhythm, its notes its own, and a take of the letter it borrows from moves its borrowers' rhythm too
 ///     (<see cref="PhraseScheme.Borrowed" />).
 /// </param>
-public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int? Letter);
+public sealed record Take(SectionKey Section, TrackRole? Part, long Number, int? Letter)
+{
+    /// <summary>
+    ///     The one appearance of the section the take plays in, none for every appearance: there it wins over a take for every
+    ///     appearance, its section's or its part's, which still reach it where it has none of its own; its number names the
+    ///     same draw as the take for every appearance of that number, the appearance only saying where it plays.
+    /// </summary>
+    public Appearance? Appearance { get; init; }
+}
+
+/// <summary>
+///     An appearance of a section by what it is, wherever it plays: how many times the section played before it in the song's
+///     drawn form, and its copy, 0 for the drawn appearance and from 1 for one the order plays again (<see cref="FormPlace" />);
+///     a last repeat and a fade counted on after the drawn form's appearances.
+/// </summary>
+public readonly record struct Appearance(int Ordinal, int Copy);
 
 /// <summary>
 ///     The takes a song is given, applied where a section's streams are made (<see cref="SectionGenerator" />): a stream of a
@@ -43,23 +58,41 @@ public sealed class SongTakes
     /// </summary>
     public const long LetterDomain = 0x4C45_5454_4552_0001;
 
-    private readonly ImmutableDictionary<(long Section, TrackRole? Part), long> _numbers;
+    private readonly ImmutableDictionary<(long Section, TrackRole? Part, Appearance? At), long> _numbers;
 
-    // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, and letter
-    private readonly ImmutableDictionary<(long Section, TrackRole Part, int Letter), long> _letters;
+    // a part's bar patterns' takes, by their section, part, a riff's twin's its riff, letter and appearance
+    private readonly ImmutableDictionary<(long Section, TrackRole Part, int Letter, Appearance? At), long> _letters;
 
     // every track's part, by its number, which a stream by a track is drawn by
     private readonly IReadOnlyDictionary<int, TrackRole> _roles;
+
+    // the appearance the takes are read in, its own winning over every appearance's; none for every appearance's alone
+    private readonly Appearance? _at;
 
     /// <param name="roles">Every track's part, by its number, which a stream by a track is drawn by (<see cref="StreamScope.ByTrack" />).</param>
     public SongTakes(IEnumerable<Take> takes, IReadOnlyDictionary<int, TrackRole> roles)
     {
         var given = takes.ToArray();
-        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part), x => x.Number);
+        _numbers = given.Where(x => x.Letter is null).ToImmutableDictionary(x => (x.Section.Value, x.Part, x.Appearance), x => x.Number);
         _letters = given.Where(x => x.Letter is not null).ToImmutableDictionary(
-            x => (x.Section.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value), x => x.Number);
+            x => (x.Section.Value, x.Part?.Source() ?? throw new ArgumentException("A bar pattern's take is of a part's.", nameof(takes)), x.Letter!.Value, x.Appearance), x => x.Number);
         _roles = roles;
     }
+
+    private SongTakes(SongTakes takes, Appearance at)
+    {
+        _numbers = takes._numbers;
+        _letters = takes._letters;
+        _roles = takes._roles;
+        _at = at;
+    }
+
+    /// <summary>The takes as an appearance of a section plays them, its own winning over every appearance's (<see cref="Take.Appearance" />).</summary>
+    public SongTakes At(Appearance appearance) => new(this, appearance);
+
+    /// <summary>Whether an appearance of a section has a take of its own, which it is made apart from the section's other appearances by (a variant).</summary>
+    public bool HasOwn(SectionKey section, Appearance appearance) =>
+        _numbers.Keys.Any(x => x.Section == section.Value && x.At == appearance) || _letters.Keys.Any(x => x.Section == section.Value && x.At == appearance);
 
     /// <summary>
     ///     A part's bar pattern's seed as the takes have it (<see cref="PatternGenerator.DrawSeeds" />): drawn again from the
@@ -70,25 +103,36 @@ public sealed class SongTakes
     /// <param name="part">The part, a riff's twin's its riff's (<see cref="TrackRoles.Source" />).</param>
     /// <param name="letter">The pattern's letter in the part's scheme in the section, 0 its A.</param>
     public ulong ApplyLetter(ulong seed, SectionKey section, TrackRole part, int letter) =>
-        _letters.TryGetValue((section.Value, part.Source(), letter), out var number)
+        _at is { } at && _letters.TryGetValue((section.Value, part.Source(), letter, at), out var number) || _letters.TryGetValue((section.Value, part.Source(), letter, null), out number)
             ? Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(Seeds.Key(Seeds.Key(section.Value, (long)part.Source()), LetterDomain), letter), number))
             : seed;
 
     /// <summary>
     ///     A stream's seed as the takes have it: drawn again from the take of the part it is its own where it has one, else
-    ///     from its section's, mixed with the take's entry, the section and the part, so that two takes of one number at two
-    ///     addresses draw apart; as it is where neither is given.
+    ///     from its section's, an appearance's own before every appearance's, mixed with the take's entry, the section and the
+    ///     part, so that two takes of one number at two addresses draw apart; as it is where neither is given.
     /// </summary>
     /// <param name="seed">The stream's own seed.</param>
     /// <param name="part">The part the stream is its own, by its tag (<see cref="PartOf" />); none for one the section's parts share.</param>
     public ulong Apply(ulong seed, SectionKey section, TrackRole? part)
     {
-        if (part is { } role && _numbers.TryGetValue((section.Value, role), out var own))
-            return own == 0 ? seed : Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, (long)role), own));
-        if (_numbers.TryGetValue((section.Value, null), out var whole))
-            return Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, -1), whole));
-        return seed;
+        // the appearance's own part's take, then its own section's, then every appearance's part's and section's
+        if (_at is { } at)
+        {
+            if (part is { } role && _numbers.TryGetValue((section.Value, role, at), out var own))
+                return PartTake(seed, section, role, own);
+            if (_numbers.TryGetValue((section.Value, null, at), out var whole))
+                return SectionTake(seed, section, whole);
+        }
+        if (part is { } every && _numbers.TryGetValue((section.Value, every, null), out var everyOwn))
+            return PartTake(seed, section, every, everyOwn);
+        return _numbers.TryGetValue((section.Value, null, null), out var everyWhole) ? SectionTake(seed, section, everyWhole) : seed;
     }
+
+    private static ulong PartTake(ulong seed, SectionKey section, TrackRole role, long number) =>
+        number == 0 ? seed : Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, (long)role), number));
+
+    private static ulong SectionTake(ulong seed, SectionKey section, long number) => Seeds.Derive(Seeds.Derive(seed, TakeDomain), Seeds.Key(Seeds.Key(section.Value, -1), number));
 
     /// <summary>
     ///     A song's stream's seed for a place in a section as the takes have it, by the stream's tag (<see cref="TagOf" />): a

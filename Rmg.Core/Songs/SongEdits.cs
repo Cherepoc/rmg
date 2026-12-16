@@ -26,6 +26,9 @@ public sealed record NotApplied(string Edit, string Reason)
 
     /// <summary>The bar pattern a take addresses, by its letter from 0; none for a take of every draw of its part or another edit.</summary>
     public int? Letter { get; init; }
+
+    /// <summary>The one appearance a take or a set addresses (<see cref="Composition.Take.Appearance" />); none for every appearance or another edit.</summary>
+    public Composition.Appearance? Appearance { get; init; }
 }
 
 /// <summary>A value given that a rule of the song played otherwise, by what it gives (such as <c>lastRepeat</c>), and the rule.</summary>

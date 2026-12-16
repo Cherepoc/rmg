@@ -106,6 +106,8 @@ public static class SongGenerator
     /// </summary>
     private static IEnumerable<Overridden> FiguresOverridden(SongDecisions song, ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> laid) =>
         from set in song.Sets.All
+        // an appearance's own, laid by its variant, told in its stages' step (SectionAt)
+        where set.Appearance is null
         from figure in GenreChoices.Figures.Where(x => x.Value.Name == set.Choice)
         let player = figure.Key
         // its own rhythm set, as none laid

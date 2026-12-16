@@ -54,6 +54,12 @@ internal sealed class SectionGenerator
     private readonly SongSets _sets;
     private readonly Func<int, SectionKey> _keyOf;
 
+    // how far the song's sections stray from its energy on the average, which a section's drums move by
+    private readonly double _meanDistance;
+
+    // the song's sections' generator a variant is made by, whose first section a loop plays; none for that generator itself
+    private readonly SectionGenerator? _root;
+
 
     /// <param name="seed">The seed of the sections' random sequences, from which every section derives its own by its key.</param>
     /// <param name="keyOf">Each section's key, by its id (<see cref="SongStructure.KeyOf" />).</param>
@@ -107,10 +113,49 @@ internal sealed class SectionGenerator
         _songRegisterFreedomShift = Generators.SplineValue()(context.CreateContext(Seeds.Derive(seed, SongRegisterFreedomStream)));
         _generators = ((Func<Meter, (BarStateGenerator, PatternGenerator)>)(meter => (new BarStateGenerator(meter, genre), new PatternGenerator(context, tracks.Definitions, meter, genre))))
             .CacheGeneratedValues();
-        _drums = new SectionDrumGenerator(tracks, genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
-            id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), meanDistance, songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets, CreateSectionTrackLayer,
-            meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), genre), LetterTakes);
+        _meanDistance = meanDistance;
+        _drums = Drums();
     }
+
+    /// <summary>A variant's generator: the song's sections' as an appearance with edits of its own plays them, its takes and sets those it reads (<see cref="For" />).</summary>
+    private SectionGenerator(SectionGenerator root, SongTakes takes, SongSets sets)
+    {
+        _root = root;
+        _departs = root._departs;
+        _courseReaders = root._courseReaders;
+        _arpeggios = root._arpeggios;
+        _absent = root._absent;
+        _drumJob = root._drumJob;
+        _genre = root._genre;
+        _context = root._context;
+        _seed = root._seed;
+        _keyOf = root._keyOf;
+        _takes = takes;
+        _sets = sets;
+        _tracks = root._tracks;
+        _songFacets = root._songFacets;
+        _songMelodyBusyness = root._songMelodyBusyness;
+        _songScale = root._songScale;
+        _songStateMap = root._songStateMap;
+        _sectionEnergies = root._sectionEnergies;
+        _songPercussion = root._songPercussion;
+        _key = root._key;
+        _songRegisterFreedomShift = root._songRegisterFreedomShift;
+        _generators = root._generators;
+        _meanDistance = root._meanDistance;
+        _drums = Drums();
+    }
+
+    /// <summary>
+    ///     The generator of an appearance's variant of its section (<see cref="SongTakes.HasOwn" />): every draw as the
+    ///     section's, its streams drawn by the takes and its parts by the sets as the appearance has them, and its harmony
+    ///     drawn afresh by them; a loop playing the song's first section as the section was made, never as a variant.
+    /// </summary>
+    public SectionGenerator For(Appearance appearance) => new(_root ?? this, _takes.At(appearance), _sets.At(appearance));
+
+    private SectionDrumGenerator Drums() => new(_tracks, _genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
+        id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), _meanDistance, _songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets,
+        CreateSectionTrackLayer, meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), _genre), LetterTakes);
 
     /// <summary>The chance a section's guitars and picked bass chug, their repeats palm-muted, a genre's that the songs never play (<see cref="GenreChoices.Riff" />).</summary>
     public static Probabilities.ByConvention ChugChance { get; } = new(0, 0, 0);
@@ -185,7 +230,7 @@ internal sealed class SectionGenerator
     private sealed record LoopHead(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter);
 
     /// <summary>The song's first section as a loop's harmony takes it; an error before its harmony is drawn.</summary>
-    private LoopHead Head => _loopHead ?? throw new InvalidOperationException("A section loops before the song's first has its harmony.");
+    private LoopHead Head => (_root ?? this)._loopHead ?? throw new InvalidOperationException("A section loops before the song's first has its harmony.");
 
     /// <summary>A section's devices of its riff and bass, which a section of a loop plays as the song's first does.</summary>
     private sealed record LineDevices(bool PowerChords, bool Chugs, bool OctaveBass, bool AlternatingBass, bool Boogie, bool Drone, bool RiffHook);
@@ -214,7 +259,7 @@ internal sealed class SectionGenerator
         StateTimelineMap.Merge([bars.Except(ChordBarKinds), StateTimelineMap.Create(source.Duration, source.StateTimelines.Where(x => ChordBarKinds.Contains(x.StateKind)))]);
 
     /// <summary>The song's first section, as a loop takes it; an error before it is made.</summary>
-    private LoopSource Source => _loopSource ?? throw new InvalidOperationException("A section loops before the song's first is made.");
+    private LoopSource Source => (_root ?? this)._loopSource ?? throw new InvalidOperationException("A section loops before the song's first is made.");
 
     /// <summary>The random sequence a decision of a section draws from, apart from its own and every other decision's.</summary>
     private IGenerationContext Stream(int sectionId, SectionStream stream)
@@ -445,8 +490,8 @@ internal sealed class SectionGenerator
             // each part's bar patterns, the drums' the section's scheme's, the riff's its own's
             Patterns = pitched.Where(x => x.Patterns > 0).Select(x => (Part: _tracks.Definitions[x.Track].Role.Source(), x.Patterns))
                 .Append((Part: TrackRole.Drum, Patterns: scheme.PatternCount)).DistinctBy(x => x.Part).ToImmutableDictionary(x => x.Part, x => x.Patterns) };
-        // the song's first section, as a loop takes it
-        if (plan.IsFirst)
+        // the song's first section, as a loop takes it, the section's and never a variant's
+        if (plan.IsFirst && _root is null)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
                 feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap, course);
@@ -555,7 +600,7 @@ internal sealed class SectionGenerator
         // or a verse over the intro's riff where the song opens on one whose form plays it, the intro then playing its riff
         // (SongDecisions), a genre's, from a sequence of its own; none in a song without a riff
         loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
-                 && plan.Role == SectionRole.Verse && _loopHead is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
+                 && plan.Role == SectionRole.Verse && (_root ?? this)._loopHead is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
         // the cadence deceiving, a pass's V moving to vi rather than home, by the progression facet and a genre's, from a
         // sequence of its own, drawn whatever the section's chords, so that a song in none draws as it did; where they
@@ -595,7 +640,7 @@ internal sealed class SectionGenerator
         var rhythm = RhythmOf(facets);
         var (_, energy) = GetEnergy(plan.Id, rhythm);
         drawn = DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling));
-        if (plan.IsFirst)
+        if (plan.IsFirst && _root is null)
             _loopHead = new LoopHead(plan.Id, plan.Role, DrawForm(plan, facets, drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, plan.Meter);
         _harmonies[plan.Id] = drawn;
         return drawn;

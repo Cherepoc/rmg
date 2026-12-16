@@ -13,7 +13,11 @@ namespace Rmg.Core.Composition;
 /// <param name="Choice">The genre choice, by its name, such as "rhythm.bass", "feel.bass" or "figure.bass".</param>
 /// <param name="Option">The choice's option: the rhythm's setting, or the feel or figure played.</param>
 /// <param name="Value">A rhythm setting's value, from 0 to 1; none for a feel or a figure.</param>
-public sealed record Set(SectionKey Section, string Choice, string Option, double? Value);
+public sealed record Set(SectionKey Section, string Choice, string Option, double? Value)
+{
+    /// <summary>The one appearance of the section the value is set in, none for every appearance, where it wins over a set for every appearance of its choice (<see cref="Take.Appearance" />).</summary>
+    public Appearance? Appearance { get; init; }
+}
 
 /// <summary>
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
@@ -24,9 +28,32 @@ public sealed record Set(SectionKey Section, string Choice, string Option, doubl
 /// </summary>
 public sealed class SongSets
 {
+    private readonly ImmutableDictionary<(long Section, string Choice, string Option, Appearance? At), double?> _given;
+
+    // the sets as the appearance read in has them, its own choices' in place of every appearance's
     private readonly ImmutableDictionary<(long Section, string Choice, string Option), double?> _sets;
 
-    public SongSets(IEnumerable<Set> sets) => _sets = sets.ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option), x => x.Value);
+    public SongSets(IEnumerable<Set> sets) : this(sets.ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option, x.Appearance), x => x.Value), null)
+    {
+    }
+
+    private SongSets(ImmutableDictionary<(long Section, string Choice, string Option, Appearance? At), double?> given, Appearance? at)
+    {
+        _given = given;
+        // what an appearance sets of its own replaces every appearance's at its address: a pool's choice, whose one option it
+        // is, or a rhythm's setting, the rhythm's others as every appearance has them
+        (long, string, string?) Address((long Section, string Choice, string Option, Appearance? At) x) =>
+            (x.Section, x.Choice, Settable[x.Choice].Kind == GenreChoiceKind.Values ? x.Option : null);
+        var own = given.Keys.Where(x => x.At is { } a && a == at).Select(Address).ToHashSet();
+        _sets = given.Where(x => x.Key.At is null ? !own.Contains(Address(x.Key)) : x.Key.At == at)
+            .ToImmutableDictionary(x => (x.Key.Section, x.Key.Choice, x.Key.Option), x => x.Value);
+    }
+
+    /// <summary>The sets as an appearance of a section plays them, a choice it is set of its own in place of every appearance's of the choice.</summary>
+    public SongSets At(Appearance appearance) => new(_given, appearance);
+
+    /// <summary>Whether an appearance of a section is set a value of its own, which it is made apart from the section's other appearances by (a variant).</summary>
+    public bool HasOwn(SectionKey section, Appearance appearance) => _given.Keys.Any(x => x.Section == section.Value && x.At == appearance);
 
     /// <summary>
     ///     The choices the editor sets per section, a part's rhythm, its feel and its figure, by their names: those the
@@ -45,13 +72,13 @@ public sealed class SongSets
             if (choice.Kind == GenreChoiceKind.Values ? set.Value is not (>= 0 and <= 1) : set.Value is not null)
                 throw new ArgumentException($"{set.Choice} {set.Option} is set {(choice.Kind == GenreChoiceKind.Values ? "a value from 0 to 1" : "by its option alone")}.", nameof(sets));
         }
-        // one value at an address: a setting of a rhythm, a pool's one option
-        if (sets.DistinctBy(x => (x.Section, x.Choice, Settable[x.Choice].Kind == GenreChoiceKind.Values ? x.Option : null)).Count() < sets.Length)
+        // one value at an address: a setting of a rhythm, a pool's one option, in every appearance or one
+        if (sets.DistinctBy(x => (x.Section, x.Choice, Settable[x.Choice].Kind == GenreChoiceKind.Values ? x.Option : null, x.Appearance)).Count() < sets.Length)
             throw new ArgumentException("A section's part is set one value at an address.", nameof(sets));
     }
 
     /// <summary>Every set, as given.</summary>
-    public IEnumerable<Set> All => _sets.Select(x => new Set(new SectionKey(x.Key.Section), x.Key.Choice, x.Key.Option, x.Value));
+    public IEnumerable<Set> All => _given.Select(x => new Set(new SectionKey(x.Key.Section), x.Key.Choice, x.Key.Option, x.Value) { Appearance = x.Key.At });
 
     /// <summary>
     ///     A part's layer in a section as it is set, its rhythm's difference from the genre's and its feel, a pitched part's or

@@ -516,12 +516,30 @@ internal sealed record SongDecisions(
         string NoSection(SectionKey section) => section.Value < 0 && Enum.IsDefined((SectionRole)~section.Value) ? $"the song has no {SongDescriptions.RoleName((SectionRole)~section.Value).ToLowerInvariant()} now" : "the song has no such section now";
         foreach (var take in overrides.Takes ?? [])
             if (!played.Any(id => structure.KeyOf(id) == take.Section))
-                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter });
+                notApplied.Add(new NotApplied("take", NoSection(take.Section)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter, Appearance = take.Appearance });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
-                notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice });
+                notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
+        // an appearance with edits of its own made as a variant of its section, its takes and sets over the section's and its
+        // harmony drawn by them, untraced, as the section's traces are its every appearance's; the very section otherwise, so
+        // that a song without such edits is as it was
+        Appearance AppearanceAt(int index) => new(identities[index].Ordinal, identities[index].Copy);
+        bool IsVariant(int index) => takes.HasOwn(structure.KeyOf(played[index]), AppearanceAt(index)) || sets.HasOwn(structure.KeyOf(played[index]), AppearanceAt(index));
+        var variantAt = ((Func<int, GeneratedSection>)(index =>
+        {
+            using var pause = StateTrace.Pause();
+            return sectionGenerator.For(AppearanceAt(index)).Generate(PlanOf(played[index]), sectionDrums[played[index]], playsLean);
+        })).CacheGeneratedValues();
+        GeneratedSection MadeAt(int index) => IsVariant(index) ? variantAt(index) : generateSection(played[index]);
+        // a take or a set of an appearance the song does not play now not applied
+        foreach (var take in overrides.Takes ?? [])
+            if (take.Appearance is { } at && played.Any(id => structure.KeyOf(id) == take.Section) && !played.Where((id, index) => structure.KeyOf(id) == take.Section && AppearanceAt(index) == at).Any())
+                notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section.Value, Part = PartOf(take), Letter = take.Letter, Appearance = at });
+        foreach (var set in overrides.Sets ?? [])
+            if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
+                notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
         // a stream of each appearance's own, as a take of its section has it, as the song's are (AppearanceStream)
         IGenerationContext AppearanceStream(SongStream stream, int index) =>
             new GenerationContext(takes.Apply(Placed(seed, stream, appearances[index]), stream, StreamPlace.OfAppearance(index), structure.KeyOf(played[index]), null));
@@ -626,7 +644,7 @@ internal sealed record SongDecisions(
             var id = played[index];
             var solo = drawnSolos[index];
             var energyStep = energySteps[index];
-            var section = generateSection(id).Appear(
+            var section = MadeAt(index).Appear(
                 IdentityOf(identities[index]),
                 SongMap.TimesBefore(played, index) == 0,
                 Tilt.Of(MelodyLayers.ImprovisationGrowth, Place(index)).Chance(improvisation, 1),
@@ -724,11 +742,13 @@ internal sealed record SongDecisions(
         var shortBars = ShortBars.Draw(id => SongGenerator.CreateStream(seed, SongStream.ShortBars, structure.KeyOf(id)), drawn.Distinct(), id => sectionGenerator.Facets(id)[Facet.Form], genre, departs);
         StateTrace.RecordSong(TracePoints.ShortBars, string.Join(", ", shortBars.Order()), shortBars);
         var form = formGenerator.Assemble(plan, played, appearances, sections, shortBars, plan.Intro == IntroKind.Hook ? hook : null, riffIntro);
-        // and a bar pattern's take the section does not play, a section not played told already
+        // and a bar pattern's take the section does not play, a section or an appearance not played told already: one
+        // appearance's by that appearance as it was made, a variant's its own
         foreach (var take in overrides.Takes ?? [])
-            if (take is { Part: { } part, Letter: { } letter } && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section).ToArray() is [var first, ..] at
-                && LetterNotPlayed(generateSection(first.id), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
-                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Letter = letter });
+            if (take is { Part: { } part, Letter: { } letter }
+                && played.Select((id, index) => (id, index)).Where(x => structure.KeyOf(x.id) == take.Section && (take.Appearance is not { } own || AppearanceAt(x.index) == own)).ToArray() is [var first, ..] at
+                && LetterNotPlayed(take.Appearance is null ? generateSection(first.id) : MadeAt(first.index), [..at.Select(x => sections[x.index])], part.Source(), letter, x => structure.Roles[x]) is { } reason)
+                notApplied.Add(new NotApplied("take", reason) { Section = take.Section.Value, Part = PartOf(take), Letter = letter, Appearance = take.Appearance });
         return new SongDecisions(
             seed, genre, tracks, absent, songUnconventionality, meter, structure, sectionIds, played, sectionMeters, generateSection, sections,
             solos, soloists, pinned, form, repeats, departs, commonStateMap, swing, scale, drumJob,
@@ -744,6 +764,10 @@ internal sealed record SongDecisions(
             Takes = takes
         };
     }
+
+    /// <summary>Why an edit of one appearance of a section the song plays is not applied: the song does not play that appearance now.</summary>
+    private static string NoAppearance(Appearance appearance) =>
+        appearance.Copy > 0 ? "its added appearance is not in the song now" : "its appearance is not in the song now";
 
     /// <summary>A take's part by its name as the view gives it, none for its section's every draw, so that whoever edited it can tell which take was not applied.</summary>
     private static string? PartOf(Take take) => take.Part is { } part ? GenreChoices.Name(part.ToString()) : null;
