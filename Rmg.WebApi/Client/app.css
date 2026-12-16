@@ -3422,6 +3422,34 @@ canvas.pulse {
     line-height: 11px;
 }
 
+/* a section head's badges in a row at its top right: its concerns' takes, each marked by its concern's letter, then its own */
+/* on a narrow head the concerns' shrink and are cut from the left first, the section's own staying whole */
+.map-head-badges {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: flex-end;
+    gap: 2px;
+    padding: 2px;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.map-head-badges > .map-badge {
+    position: static;
+    flex-shrink: 0;
+}
+
+.map-head-badges > .map-concern-badge {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
 /* a bar pattern's take: in its cell at the first bar of its letter, at the cell's foot; on the detail's bars of its letter */
 .map-badge.map-bar-badge {
     top: auto;
