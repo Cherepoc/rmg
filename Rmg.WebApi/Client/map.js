@@ -1,4 +1,5 @@
 import { DRUM_KITS, INSTRUMENT_FAMILIES } from "./instruments.js";
+import { listenButton } from "./listen.js";
 import { keepChannels } from "./midi-filter.js";
 import { PARTS } from "./settings.js";
 import { minutesAndSeconds } from "./text.js";
@@ -139,9 +140,11 @@ const HOW_PHASE = "2e";
  *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getHeard" /> the takes of every
  *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
- *     and <paramref name="redo" /> step through the changes, and <paramref name="tell" /> says something on the status line.
+ *     and <paramref name="redo" /> step through the changes, <paramref name="getListen" /> says whether a part is muted
+ *     and soloed on the page, { mute, solo }, which only the page hears, and <paramref name="toggleListen" /> presses one in
+ *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, change, removeUnused, saveCopy, undo, redo, toggleUnedited, tell }) {
+export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -163,6 +166,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     fromHere.title = "Play from the start of the section selected";
     fromHere.addEventListener("click", () => playFromHere());
     const stopping = iconButton("Stop", STOP_ICON, () => stop());
+    stopping.classList.add("map-stop");
     // the section selected played again and again while it is pressed in, the page's alone: the song is as it was
     const looping = html("button", "map-loop", "Loop");
     looping.type = "button";
@@ -207,8 +211,15 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     const message = html("p", "map-message");
     const messageText = html("span", "map-message-text");
     message.append(messageText);
+    // on a phone, Changes as a sheet over the parts list, and the switch of the section selected, which governs the list's takes
+    const changesOpening = html("button", "map-phone-changes", "Changes (0)");
+    changesOpening.type = "button";
+    changesOpening.setAttribute("aria-expanded", "false");
+    changesOpening.setAttribute("aria-controls", "map-inspector");
+    changesOpening.addEventListener("click", () => openSheet(!region.classList.contains("is-sheet")));
+    const phoneReach = html("div", "map-phone-reach");
     const header = html("div", "map-header");
-    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, unediting, looping, narrower, fitting, wider, message);
+    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, unediting, changesOpening, looping, narrower, fitting, wider, message, phoneReach);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -273,6 +284,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     detail.append(detailHead, detailTrack);
 
     const inspector = html("section", "map-inspector");
+    inspector.id = "map-inspector";
     const tabs = html("div", "map-tabs");
     tabs.setAttribute("role", "tablist");
     const selectedTab = html("button", "map-tab", "Selected");
@@ -298,7 +310,17 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     changesPanel.setAttribute("role", "tabpanel");
     changesPanel.setAttribute("aria-labelledby", "map-changes-tab");
     changesPanel.hidden = true;
-    inspector.append(tabs, selectedPanel, changesPanel);
+    // the sheet's way back to the parts list, on a phone
+    const sheetClosing = html("button", "map-sheet-close", "Close Changes");
+    sheetClosing.type = "button";
+    sheetClosing.addEventListener("click", () => openSheet(false));
+    inspector.append(sheetClosing, tabs, selectedPanel, changesPanel);
+    // Esc closes the sheet from anywhere on the page
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !region.classList.contains("is-sheet")) return;
+        event.preventDefault();
+        openSheet(false);
+    });
 
     /** Shows one of the inspector's tabs, Selected or Changes, the other hidden. */
     function showTab(isChanges) {
@@ -319,9 +341,13 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         (isChanges ? changesTab : selectedTab).focus();
     });
 
+    // on a phone, under the lane in place of the lanes and the grid (interaction §7): the selected section's chords and its
+    // parts, a row each
+    const phoneList = html("div", "map-phone");
+
     // the song's bar, its whole length, the lanes and the detail, the inspector under them or, where the window is wide, beside them
     const main = html("div", "map-main");
-    main.append(songBar, overview, scroller, detail);
+    main.append(songBar, overview, scroller, phoneList, detail);
     const body = html("div", "map-body");
     body.append(main, inspector);
     region.append(header, body);
@@ -377,6 +403,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     let scrolledTo = 0;
     // whether the song shown is the one RMG made, heard while Hear unedited is pressed in, which a change is not compared with
     let isUnedited = false;
+    // the song's changes of chord, each its chord, its key and where it starts, which the chords lane and a phone's list show
+    let chordChanges = [];
+    // a phone's width, where the editing view is the parts list (interaction §7)
+    const phone = window.matchMedia("(max-width: 759px)");
 
     /** How wide the lanes' heads are. */
     const headWidth = () => parseFloat(getComputedStyle(region).getPropertyValue("--head"));
@@ -1240,6 +1270,23 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             if (at >= 0) return barSpan(appearance, at).start;
         }
         return null;
+    }
+
+    /**
+     *     Where a take is first heard, which its Hear it plays from, in seconds: a bar pattern's first bar of its letter
+     *     (patternStart), a fill's start; else its appearance's start, its own for one of one, for every appearance its
+     *     section's first, a part's the first of them its part plays in, of every section for a part's across the song;
+     *     null where the song plays none.
+     */
+    function takeStart(take) {
+        if (letterOfTake(take) !== null) return patternStart(take);
+        if (fillOfTake(take)) return song.view.appearances[fillColumnOf(take)]?.fill?.start ?? null;
+        const own = firstColumnOf(take);
+        const columns = isAcross(take) ? song.view.appearances.map((x, c) => c)
+            : appearanceOfEdit(take) !== null ? (own === undefined ? [] : [own])
+            : sectionOf(take.section).columns;
+        const column = columns.find((c) => take.part === null || song.view.appearances[c].plays.includes(take.part)) ?? columns[0];
+        return column === undefined ? null : song.view.appearances[column].start;
     }
 
     /**
@@ -2222,6 +2269,23 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     }
 
     /**
+     *     A take line's state in words, as the take line and a phone's part row say it: "Take 3", "From every chorus: take 2",
+     *     "Original, kept: …", "Chosen by the song", and what the other reach's takes play (takePrecedence).
+     */
+    function takeStateText(address, state) {
+        const { section, part, role, at: reach } = address;
+        const the = `the ${ROLE_NAMES[role] ?? "section"}`;
+        const text = state.kind === "own" ? `Take ${state.take}`
+            : state.kind === "covered" ? coveredLabel(state.cover, role, section)
+            : state.kind === "kept" ? (state.covering === null ? "Original, kept: plays as the song made it"
+                : state.cover.isAcross ? `Original, kept: plays as the song made it here, ${lowered(acrossName(PART_NAMES[part]))} plays take ${state.cover.take}`
+                : chordsKept(section, reach) ? `Original, kept: its own part, over what ${the} shares (its feel and energy) · chords kept; the new style may still change them`
+                : `Original, kept: its own part, over what ${the} shares (its chords, feel and energy)`)
+            : "Chosen by the song";
+        return `${text}${takePrecedence(address, state)}`;
+    }
+
+    /**
      *     The take line of a selection (interaction §4, item 3): its state in words, ‹ the take › through those heard,
      *     ⚄ Another take with its ▾ of every address of the section, Remove where it has its own, Keep the original where
      *     its section's take covers it; at a row head, a part's across the song, with no ▾, the sections whose own take
@@ -2231,18 +2295,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const { section, part, role, at: reach } = address;
         const takes = getTakes();
         const state = stateAt(takes, section, part, null, reach);
-        const the = `the ${ROLE_NAMES[role] ?? "section"}`;
         const box = html("div", "map-take");
         box.setAttribute("role", "group");
         box.setAttribute("aria-label", `Takes of ${lowered(takeName(section, part, role, null, reach))}`);
-        const text = state.kind === "own" ? `Take ${state.take}`
-            : state.kind === "covered" ? coveredLabel(state.cover, role, section)
-            : state.kind === "kept" ? (state.covering === null ? "Original, kept: plays as the song made it"
-                : state.cover.isAcross ? `Original, kept: plays as the song made it here, ${lowered(acrossName(PART_NAMES[part]))} plays take ${state.cover.take}`
-                : chordsKept(section, reach) ? `Original, kept: its own part, over what ${the} shares (its feel and energy) · chords kept; the new style may still change them`
-                : `Original, kept: its own part, over what ${the} shares (its chords, feel and energy)`)
-            : "Chosen by the song";
-        box.append(html("p", "map-take-state", `${text}${takePrecedence(address, state)}`));
+        box.append(html("p", "map-take-state", takeStateText(address, state)));
 
         const { list, at } = heardAt(takes, getHeard(), section, part, null, reach);
         const labelOf = (entry) => (entry.kind === "covered" ? coveredLabel(state.cover, role, section) : entry.kind === "original" ? "Original" : `Take ${entry.take}`);
@@ -2504,7 +2560,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (event.shiftKey) {
             if (event.code === "KeyK") {
                 event.preventDefault();
-                tell("Takes are on the grid: press ↓");
+                tell(phone.matches ? "Takes are on each part's row: press ↓" : "Takes are on the grid: press ↓");
                 return;
             }
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -2515,19 +2571,26 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (event.key in moves) {
             focusLane(Math.min(Math.max(moves[event.key], 0), last));
         } else if (event.key === "ArrowDown") {
-            if (!item.isGhost) focusGrid({ row: 0, column: item.column + 1 });
+            // on a phone, into the list's rows, the grid hidden
+            if (phone.matches) phoneList.querySelector("button:not(:disabled)")?.focus();
+            else if (!item.isGhost) focusGrid({ row: 0, column: item.column + 1 });
         } else if (event.key === "Delete" || event.key === "Backspace") {
             if (!item.isGhost) dropIt(item.id);
         } else if (event.code === "KeyN") {
             if (!item.isGhost) addAnotherOf(item.id);
         } else if (event.key === "Enter") {
             if (item.isGhost) putBackIt(item.id);
+            // on a phone, the block's ⋯, Selected hidden
+            else if (phone.matches) openMenu(item.element, item);
             else {
                 showTab(false);
                 selectedPanel.querySelector(".map-order button:not(:disabled), .map-order input:not(:disabled)")?.focus();
             }
+        } else if (phone.matches && event.code === "KeyA") {
+            // on a phone, the header's switch, the list's rows' reach
+            setSwitch(!isThis(selected));
         } else if (["KeyR", "KeyK", "KeyA"].includes(event.code) || event.key === "[" || event.key === "]") {
-            tell("Takes are on the grid: press ↓");
+            tell(phone.matches ? "Takes are on each part's row: press ↓" : "Takes are on the grid: press ↓");
         } else {
             return;
         }
@@ -2917,6 +2980,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const lane = sectionTrack.getBoundingClientRect();
         menu.style.left = `${Math.max(box.left - lane.left, 0)}px`;
         sectionTrack.append(menu);
+        // on a phone's lane, kept within the screen
+        if (phone.matches) menu.style.left = `${Math.max(Math.min(box.left - lane.left, lane.width - menu.offsetWidth), 0)}px`;
         document.addEventListener("pointerdown", outside, true);
         menu.querySelector("button:not(:disabled)")?.focus();
     }
@@ -2928,7 +2993,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     dropMark.hidden = true;
 
     function startDrag(event, block) {
-        if (event.button !== 0 || event.pointerType === "touch" || event.target.closest(".map-more")) return;
+        // a phone's lane, its blocks in lines rather than along the song's time, is ordered by their ⋯ alone
+        if (event.button !== 0 || event.pointerType === "touch" || phone.matches || event.target.closest(".map-more")) return;
         const item = laneItems.find((x) => x.element === block);
         if (item === undefined || item.isGhost) return;
         drag = { item, x: event.clientX, isMoving: false, place: null };
@@ -2995,6 +3061,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     function showChords(view, harmony) {
         // a change of the key or the chord, not of the tempo or the meter alone, which the file marks beside them
         const changes = harmony.filter((x, i) => i === 0 || x.chord !== harmony[i - 1].chord || x.key !== harmony[i - 1].key);
+        chordChanges = changes;
         chordsTrack.replaceChildren(...changes.map((x, i) => {
             const chord = html("span", "map-chord", x.chord);
             chord.setAttribute("role", "listitem");
@@ -3372,7 +3439,148 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         // a Remove gone with what it removed leaves its row's control focused
         const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
         if (focusKey !== undefined) (focusOf(focusKey) ?? (focusKey.startsWith("remove:") ? focusOf(focusKey.slice("remove:".length)) : null))?.focus();
+        showPhone();
     }
+
+    // --- a phone's parts list (interaction §7) --------------------------------------------------------------------------------
+
+    /**
+     *     On a phone, a section selected as its block, which the parts list shows: the block of the appearance selected, the
+     *     last block for one of the song's tail, else the first; a ghost stays selected, the list saying how to put it back.
+     *     The rule of a phone's switch: the list's rows follow the header's switch, which is the block's, as a block's is at
+     *     every width (switchKey); a cell's own switch, set at a wider width, is not the rows', and the block's stays when
+     *     the width crosses 760 either way.
+     */
+    function selectForPhone() {
+        if (!phone.matches || song === null || selected === null || selected.kind === "block" || selected.kind === "ghost") return;
+        const column = selectedAppearance();
+        const index = column === null ? laneItems.findIndex((x) => !x.isGhost) : laneIndexOf(column);
+        if (index < 0) return;
+        laneAt = index;
+        rove(laneItems.map((x) => x.element), index);
+        select(laneSelection(laneItems[index]));
+    }
+
+    /**
+     *     Changes as a sheet over a phone's parts list, under the header, a dialog while it is open, the list and the lane
+     *     under it inert; opened or closed, the focus going into it, or back to its button where <paramref name="refocus" />.
+     */
+    function openSheet(isOpen, refocus = true) {
+        region.classList.toggle("is-sheet", isOpen);
+        changesOpening.setAttribute("aria-expanded", String(isOpen));
+        main.inert = isOpen;
+        if (isOpen) {
+            inspector.setAttribute("role", "dialog");
+            inspector.setAttribute("aria-label", "Changes");
+        } else {
+            inspector.removeAttribute("role");
+            inspector.removeAttribute("aria-label");
+        }
+        if (isOpen) {
+            showTab(true);
+            sheetClosing.focus();
+        } else if (refocus) changesOpening.focus();
+    }
+
+    /**
+     *     A phone's parts list: the switch in the header, where the section selected plays more than once, governing the
+     *     list's takes; the section's name, its chords and its parts, a row each (phoneRow). Empty at a wider width, which
+     *     has the grid and the inspector instead.
+     */
+    function showPhone() {
+        if (!phone.matches || song === null || selected === null) {
+            phoneReach.replaceChildren();
+            phoneList.replaceChildren();
+            return;
+        }
+        const focusKey = phoneList.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
+        const reachKey = phoneReach.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
+        phoneReach.replaceChildren(...(offersSwitch(selected) ? [switchLine()] : []));
+        if (reachKey !== undefined) phoneReach.querySelector(`[data-focus-key="${CSS.escape(reachKey)}"]`)?.focus();
+        const column = selectedAppearance();
+        if (column === null) {
+            phoneList.replaceChildren(html("p", "map-note", selected.kind === "ghost" ? "This section is dropped: its ⋯ puts it back." : "Select a section to see its parts."));
+            return;
+        }
+        const appearance = song.view.appearances[column];
+        // its chords: the one it starts on, though it changed to it before, and each change in it
+        const first = chordChanges.findLastIndex((x) => x.seconds <= appearance.start + 0.01);
+        const chords = chordChanges.filter((x, i) => i === first || (x.seconds > appearance.start + 0.01 && x.seconds < appearance.end - 0.01));
+        const chordList = html("ul", "map-phone-chords");
+        chordList.setAttribute("aria-label", "Chords");
+        chordList.append(...chords.map((x) => {
+            const chord = html("li", "map-chord", x.chord);
+            chord.title = `${x.key}: ${x.chord}, ${minutesAndSeconds(x.seconds)}`;
+            return chord;
+        }));
+        const parts = html("ul", "map-phone-parts");
+        parts.setAttribute("aria-label", `Parts in ${sectionName(appearance)}`);
+        rows.forEach((row, r) => {
+            if (appearance.plays.includes(row.part)) parts.append(phoneRow(r, column));
+        });
+        phoneList.replaceChildren(html("h3", "map-phone-name", capitalised(sectionName(appearance))), chordList, parts);
+        if (focusKey !== undefined) phoneList.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`)?.focus();
+    }
+
+    /**
+     *     A part's row in a phone's list: its name, its take's state as the take line says it, ‹ ⚄ › as the take line's, at
+     *     the header's switch, and its mute and solo, the parts panel's, for listening only; the riff's twin's takes are the
+     *     riff's, and its mute and solo too.
+     */
+    function phoneRow(r, column) {
+        const { part, instrument } = rows[r];
+        const name = PART_NAMES[part];
+        const item = html("li", "map-phone-part");
+        item.dataset.part = part;
+        item.setAttribute("aria-label", name);
+        const title = html("span", "map-phone-part-name", name);
+        title.title = instrument;
+        item.append(title);
+        const cell = addressOf({ kind: "cell", row: r, column });
+        if (cell === null) item.append(html("p", "map-take-state", `Plays the ${PART_NAMES[PARTNERS[part]].toLowerCase()}'s takes`));
+        else {
+            const address = { ...cell, at: isThis(selected) ? appearanceOf(song.view.appearances[column]) : null };
+            const takes = getTakes();
+            item.append(html("p", "map-take-state", takeStateText(address, stateAt(takes, address.section, part, null, address.at))));
+            const { list, at } = heardAt(takes, getHeard(), address.section, part, null, address.at);
+            const of = `of the ${name.toLowerCase()}`;
+            const controls = html("div", "map-take-controls");
+            controls.append(
+                takeButton("‹", "map-take-previous", () => stepTake(address, -1), { label: `Previous take ${of}`, disabled: at <= 0, focusKey: `${part}:previous` }),
+                takeButton("⚄", "map-take-roll", () => roll(address), { label: `Another take ${of}`, focusKey: `${part}:roll` }),
+                takeButton("›", "map-take-next", () => stepTake(address, 1), { label: `Next take ${of}`, disabled: at >= list.length - 1, focusKey: `${part}:next` }),
+            );
+            item.append(controls);
+        }
+        const key = part === "riffTwin" ? "riff" : part;
+        const pressed = getListen(key);
+        const listen = html("div", "map-phone-listen");
+        for (const kind of ["mute", "solo"]) {
+            const button = listenButton(kind, name, pressed[kind], () => toggleListen(key, kind));
+            button.dataset.focusKey = `${part}:${kind}`;
+            listen.append(button);
+        }
+        item.append(listen);
+        return item;
+    }
+
+    // a phone's width reached or left: the list or the grid, the section selected as a block for the list, Changes' rows
+    // as each width offers them; the sheet closed, the focus it had going to the section selected, or the map
+    phone.addEventListener("change", () => {
+        if (song === null) return;
+        if (!phone.matches && region.classList.contains("is-sheet")) {
+            const hadFocus = inspector.contains(document.activeElement);
+            openSheet(false, false);
+            if (hadFocus) {
+                const column = selectedAppearance();
+                const element = column === null ? laneItems[laneAt]?.element : blocks[column] ?? laneItems[laneAt]?.element;
+                (element ?? region).focus();
+            }
+        }
+        selectForPhone();
+        showPhone();
+        showChanges();
+    });
 
     /** "How this works", at the top of Selected until it is dismissed, which is remembered for the lines it had. */
     function howItWorks() {
@@ -3501,7 +3709,18 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const serverSkipped = isEdited ? fromServer : [];
         const count = lines.length + notApplied.length + serverSkipped.length + unused.length + takes.length + setsApplied.length + setsSkipped.length + valuesSet.length;
         changesTab.textContent = `Changes (${count})`;
+        changesOpening.textContent = changesTab.textContent;
         const parts = [];
+        // a row's target, which selects it; on a phone, whose list has no grid to select it in, its text alone, the row
+        // offering only ✕ and Hear it
+        const targetOf = (text, title, run) => {
+            if (phone.matches) return html("span", "map-take-target", text);
+            const target = html("button", "map-take-target", text);
+            target.type = "button";
+            target.title = title;
+            target.addEventListener("click", run);
+            return target;
+        };
         const remove = (text, run) => {
             const button = html("button", "map-remove", "✕");
             button.type = "button";
@@ -3519,7 +3738,9 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             pinned.append(html("p", null, "The sections may change now."), keep);
             parts.push(pinned);
         }
-        const every = everyGroup();
+        // your settings for every song, which a phone's sheet leaves out, as a phone offers no values (interaction §7); the
+        // sheet keeps the section-level buttons, of the order, the sections kept and Save a copy, as the tab has them
+        const every = phone.matches ? null : everyGroup();
         if (!isEdited && unused.length === 0) {
             parts.push(html("p", "map-no-changes", "No changes: this is the song as RMG made it"));
             if (every !== null) parts.push(every);
@@ -3561,11 +3782,8 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                 for (const row of valuesSet) {
                     const text = valueChangeText(row, values[row.key]);
                     const item = html("li", "map-line map-value-row");
-                    const target = html("button", "map-take-target", text);
-                    target.type = "button";
-                    target.title = `Select the song's ${lowered(row.name)}`;
-                    target.addEventListener("click", () => selectValue(row.key));
-                    item.append(target, remove(text, () => removeValue(row)), useForNewButton(row));
+                    item.append(targetOf(text, `Select the song's ${lowered(row.name)}`, () => selectValue(row.key)), remove(text, () => removeValue(row)));
+                    if (!phone.matches) item.append(useForNewButton(row));
                     valueList.append(item);
                 }
                 if (valuesSet.length > 0) inSong.append(valueList);
@@ -3584,17 +3802,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                         const name = takeName(take.section, take.part, take.role, letterOfTake(take), appearanceOfEdit(take), concernOfTake(take), fillOfTake(take));
                         const text = `${name}: ${takeText(take.take)}`;
                         const item = html("li", "map-line map-take-row");
-                        const target = html("button", "map-take-target", text);
-                        target.type = "button";
-                        target.title = `Select ${lowered(name)}`;
-                        target.addEventListener("click", () => selectTake(take));
-                        item.append(target, remove(text, () => removeTake(take)));
-                        // a bar pattern's played from its first bar, in the first appearance that plays it; a fill's from its start
-                        const from = letterOfTake(take) !== null ? patternStart(take) : fillOfTake(take) ? song.view.appearances[fillColumnOf(take)]?.fill?.start ?? null : null;
+                        item.append(targetOf(text, `Select ${lowered(name)}`, () => selectTake(take)), remove(text, () => removeTake(take)));
+                        const from = takeStart(take);
                         if (from !== null) {
                             const hear = html("button", "map-hear-it", "Hear it");
                             hear.type = "button";
-                            hear.title = `Play from the first bar of ${lowered(name)}`;
+                            hear.title = `Play from where ${lowered(name)} is first heard`;
                             hear.addEventListener("click", () => playFrom(from));
                             item.append(hear);
                         }
@@ -3602,11 +3815,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
                         continue;
                     }
                     const item = html("li", "map-line map-set-row");
-                    const target = html("button", "map-take-target", row.text);
-                    target.type = "button";
-                    target.title = `Select ${lowered(row.text.slice(0, row.text.indexOf(":")))}`;
-                    target.addEventListener("click", () => selectSet(row.set, row.tab));
-                    item.append(target, remove(row.text, () => removeSetRow(row)));
+                    item.append(targetOf(row.text, `Select ${lowered(row.text.slice(0, row.text.indexOf(":")))}`, () => selectSet(row.set, row.tab)), remove(row.text, () => removeSetRow(row)));
                     for (const rule of setOverridden(row.set.section, row.set.choice)) item.append(html("span", "map-note", `played otherwise: ${rule}`));
                     list.append(item);
                 }
@@ -3721,9 +3930,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             layOut();
             drawNotes();
             drawDetail();
+            selectForPhone();
         },
         close() {
             region.hidden = true;
+            openSheet(false, false);
+    changesOpening.setAttribute("aria-controls", "map-inspector");
             resized.disconnect();
         },
         /**
@@ -3830,6 +4042,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             const fits = (next.column === undefined || next.column < heads.length) && (next.row === undefined || next.row < rowHeads.length);
             const barKept = bar;
             select(fits ? next : { kind: "corner" });
+            selectForPhone();
             // and the bar selected in it, where it is the same place's and the section still has it
             const isBarKept = barKept !== null && selected.kind === was.kind && selected.kind === "cell" && barKept < barBoxes().length;
             if (isBarKept) {
@@ -3859,6 +4072,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         setHistory({ canUndo, canRedo }) {
             undoing.disabled = !canUndo;
             redoing.disabled = !canRedo;
+        },
+        /** Shows every part's mute and solo as the page has them, in a phone's list. */
+        showListening() {
+            showPhone();
         },
         /** Whether the song is heard as RMG made it, Hear unedited pressed in, your changes kept for when it is not. */
         setUnedited(unedited) {

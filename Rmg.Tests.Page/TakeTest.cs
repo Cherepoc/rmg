@@ -175,6 +175,45 @@ public sealed class TakeTest(Site site)
     private static async Task<string?> Badge(ILocator element) =>
         await element.Locator(".map-badge").CountAsync() == 0 ? null : $"{await element.Locator(".map-badge").GetAttributeAsync("data-state")} {await element.Locator(".map-badge").TextContentAsync()}";
 
+    /// <summary>
+    ///     The last column of the song's order, its tail left out, whose section played before it in the order: a later
+    ///     appearance of a section played more than once; -1 where none is.
+    /// </summary>
+    private static int LaterAppearance(JsonElement view)
+    {
+        var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+        var sections = view.GetProperty("appearances").EnumerateArray().Take(blocks).Select(x => x.GetProperty("section").GetInt64()).ToArray();
+        return Array.FindLastIndex(sections, x => Array.IndexOf(sections, x) < Array.LastIndexOf(sections, x));
+    }
+
+    [Test]
+    public async Task HearIt_OnATakesRowInChanges_PlaysFromItsAppearance()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => LaterAppearance(x) >= 0);
+        // a part's take of a later appearance of a section played more than once, which starts well into the song
+        var column = LaterAppearance(view);
+        var part = (await PlayingIn(page, column))!;
+        var cell = Cell(page, part, column);
+        await cell.ClickAsync();
+        await cell.FocusAsync();
+        await page.Page.Keyboard.PressAsync("a");
+        var request = await Press(page, cell, "r");
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{Section(view, column)} {part} 1"]);
+        await Assert.That(request!.Body.GetProperty("takes")[0].TryGetProperty("appearance", out _)).IsTrue();
+
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var start = view.GetProperty("appearances")[column].GetProperty("start").GetDouble();
+        await Assert.That(start).IsGreaterThan(4);
+        var seconds = view.GetProperty("seconds").GetDouble();
+        await page.Playable();
+        await page.Page.Locator("#map-changes .map-take-row .map-hear-it").ClickAsync();
+        await page.Until(async () => await page.Page.EvaluateAsync<double>("() => Number(getComputedStyle(document.querySelector('.map-lanes')).getPropertyValue('--at') || 0)") * seconds is var at
+            && at > 0 && at >= start - 0.3 && at < start + 2, $"playing from {start:0.00} s");
+        await page.Page.Locator(".map-header").GetByRole(AriaRole.Button, new() { Name = "Pause", Exact = true }).ClickAsync();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task R_TakesAnotherOfACell_RAgainTheNext_LeftBracketStepsBackFromTheKeptAnswer_AndOriginalRemovesIt()
     {

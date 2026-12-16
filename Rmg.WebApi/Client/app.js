@@ -60,13 +60,11 @@ import { firstSentence, isSetsRead, setsRequest } from "./sets.js";
 import { countValues, genreOfValue, genreValueOf, inOrder, isValuesRead, overlaid, overriddenBy, SONG_VALUES, usable } from "./song-values.js";
 import { isTakesRead, takesRequest } from "./takes.js";
 import { readNotes } from "./notes.js";
+import { listenButton } from "./listen.js";
 import { createListeningIndex, createListeningStrip, givenSettings, listeningQuestion, loadQuestions, patchedChoices } from "./listening.js";
 
 const PLAY_ICON = "M8 5v14l11-7z";
 const PAUSE_ICON = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z";
-// a row's mute, a speaker struck through, and its solo, headphones
-const MUTE_ICON = "M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zM19 12c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z";
-const SOLO_ICON = "M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h3v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h3a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z";
 
 const elements = {
     soundFont: document.getElementById("soundfont"),
@@ -140,6 +138,8 @@ const map = createMap({
     undo: () => stepHistory(true),
     redo: () => stepHistory(false),
     toggleUnedited: () => toggleUnedited(),
+    getListen: (part) => ({ mute: muted.has(part), solo: soloed.has(part) }),
+    toggleListen: (part, kind) => toggleListening(part, kind),
     tell: (text) => setStatus(text),
 });
 elements.songPanel.after(map.element);
@@ -218,13 +218,9 @@ const stacks = new Map();
 // how many ✎ entries this tab has made, which numbers their ids
 let entryIds = 0;
 
-// what the page says of an edited song: left for another, its link shared, and on a screen too narrow for the map
+// what the page says of an edited song: left for another, and its link shared
 const LEFT_EDITED = "Left your edited song; it is in So far ✎.";
 const EDITED_LINK = "After RMG updates, this link may play a different-sounding song; your changes are kept, and your takes change most. The .mid keeps it as you hear it.";
-const NARROW_EDITED = "An edited song: open it on a wider screen to see its changes.";
-
-/** Whether the window is too narrow for the map (interaction §7), which app.css hides below 760 px. */
-const isNarrow = () => matchMedia("(max-width: 759px)").matches;
 let shownView = null;
 // the buttons the status line's message has where the map says it again, for the line they came with
 let statusActions = { text: null, actions: [] };
@@ -1475,8 +1471,6 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         }
         if (!isRemade && left !== null && left !== songEntryId) {
             sayWith(LEFT_EDITED, [{ label: "Back to your edited song", action: () => backToEdited(left) }]);
-        } else if (!isRemade && isEdited() && isNarrow()) {
-            setStatus(NARROW_EDITED);
         }
 
         if (newer !== null) {
@@ -3019,28 +3013,22 @@ function createDrumGroupRow(group) {
  *     "drums:" and its own.
  */
 function createListening(key, name) {
-    const button = (label, icon, set) => {
-        const toggle = document.createElement("button");
-        toggle.type = "button";
-        toggle.className = "icon listen";
-        toggle.setAttribute("aria-pressed", "false");
-        toggle.setAttribute("aria-label", `${label} the ${name.toLowerCase()}`);
-        toggle.title = `${label} the ${name.toLowerCase()}, here only`;
-        toggle.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}" /></svg>`;
-        toggle.addEventListener("click", () => {
-            if (set.has(key)) set.delete(key);
-            else set.add(key);
-            showListening();
-            applyMuting();
-            track("mix_changed", { detail: label.toLowerCase() });
-        });
-        return toggle;
-    };
-    return [button("Mute", MUTE_ICON, muted), button("Solo", SOLO_ICON, soloed)];
+    return [listenButton("mute", name, false, () => toggleListening(key, "mute")), listenButton("solo", name, false, () => toggleListening(key, "solo"))];
 }
 
-/** Every mute and solo pressed as it is. */
+/** A part's or a drum group's mute or solo ("mute", "solo") pressed in or out, by its key, here and in the map, and heard. */
+function toggleListening(key, kind) {
+    const set = kind === "mute" ? muted : soloed;
+    if (set.has(key)) set.delete(key);
+    else set.add(key);
+    showListening();
+    applyMuting();
+    track("mix_changed", { detail: kind });
+}
+
+/** Every mute and solo pressed as it is, the mixer's and a phone's parts list's in the map. */
 function showListening() {
+    map.showListening();
     for (const [part, row] of rows) {
         row.mute.setAttribute("aria-pressed", String(muted.has(part)));
         row.solo.setAttribute("aria-pressed", String(soloed.has(part)));
@@ -3521,9 +3509,9 @@ window.addEventListener("popstate", () => {
     else if (!isEditing && map.isOpen) closeView();
 });
 
-/** Whether the editing view can open: the server edits, the window is wide enough for it and a song is on the page. */
+/** Whether the editing view can open: the server edits and a song is on the page. */
 function canEdit() {
-    return serverEditor === true && !isNarrow() && songSeed !== null;
+    return serverEditor === true && songSeed !== null;
 }
 
 /** The map's button: Map & edit, marked where the song has changes of yours. */
@@ -4213,13 +4201,9 @@ async function start() {
 /**
  *     What an edited link opened says once its song is here (interaction F7): its changes counted, and those not applied;
  *     made with an earlier RMG, that the song itself may sound different; its order refused, that the song's own plays;
- *     with Map & edit, opening on Changes. On a screen too narrow for the map, only that it is edited.
+ *     with Map & edit, opening on Changes, or on a phone on its parts list.
  */
 function sayEditedLink(linked) {
-    if (isNarrow()) {
-        setStatus(NARROW_EDITED);
-        return;
-    }
     const isEarlier = linked.version !== null && serverVersion !== null && compareVersions(linked.version, serverVersion) < 0;
     const { changes, notApplied } = countChanges({ form: songForm, unused: songUnused, unusedValues: songUnusedValues, takes: songTakes, sets: songSets, values: songValues }, songServerNotApplied);
     const counted = `${changes} ${changes === 1 ? "change" : "changes"}${notApplied > 0 ? `, ${notApplied} not applied` : ""}`;

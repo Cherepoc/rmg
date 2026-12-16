@@ -259,13 +259,12 @@ public sealed class MapTest(Site site)
     }
 
     [Test]
-    public async Task OnAPhone_TheMapIsHidden_AndNothingRunsOffTheScreen()
+    public async Task OnAPhone_MapAndEditIsOffered_AndNothingRunsOffTheScreen()
     {
         await using var page = await SongPage.Open(site, phone: true);
         await page.FirstSong();
-        // offered by the server, but not at this width
-        await page.Until(() => page.Page.EvaluateAsync<bool>("() => !document.getElementById('map').hidden"), "the map offered");
-        await Assert.That(await page.Page.Locator("#map").IsVisibleAsync()).IsFalse();
+        // offered at this width too, which opens the parts list (PhoneTest)
+        await page.Until(() => page.Page.Locator("#map").IsVisibleAsync(), "the map offered");
         await Assert.That(await page.Page.Locator(".map").IsVisibleAsync()).IsFalse();
         await Assert.That(await page.Page.EvaluateAsync<int>("() => document.documentElement.scrollWidth")).IsEqualTo(360);
         await Assert.That(page.Errors).IsEmpty();

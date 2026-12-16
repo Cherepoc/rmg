@@ -1656,6 +1656,12 @@ canvas.pulse {
         margin-top: 16px;
     }
 
+    /* Map & edit under the seek bar, before the genre's row */
+    #map {
+        order: 6;
+        margin-top: 16px;
+    }
+
     /* the list as wide as the line leaves it beside the window's button */
     .genre-field {
         flex: 1;
@@ -2509,27 +2515,25 @@ canvas.pulse {
 }
 
 /* the editing view: the map alone, from the window's top, its whole width; the page's other panels, its heading and its
-   footer kept as they are, out of sight. Too narrow for a map, the page as it is */
-@media (min-width: 760px) {
-    body.editing {
-        padding: 0;
-    }
+   footer kept as they are, out of sight. On a phone, the parts list (below) */
+body.editing {
+    padding: 0;
+}
 
-    body.editing .layout {
-        display: block;
-        max-width: none;
-    }
+body.editing .layout {
+    display: block;
+    max-width: none;
+}
 
-    body.editing .layout > :not(main),
-    body.editing .layout > main > :not(.map) {
-        display: none;
-    }
+body.editing .layout > :not(main),
+body.editing .layout > main > :not(.map) {
+    display: none;
+}
 
-    body.editing .map {
-        border: none;
-        border-radius: 0;
-        padding: 0 16px 16px;
-    }
+body.editing .map {
+    border: none;
+    border-radius: 0;
+    padding: 0 16px 16px;
 }
 
 /* the view's bar, on top as the page scrolls, over the playheads, the drop marks and the menus */
@@ -3686,10 +3690,190 @@ canvas.pulse {
     border-bottom: 2px solid var(--accent);
 }
 
-/* too narrow for a map before the parts' list (interaction §7): neither it nor its button */
+/* a phone's parts list, its header's Changes and switch, and the sheet's Close: a phone's alone */
+.map-phone-changes,
+.map-phone-reach,
+.map-phone,
+.map-sheet-close {
+    display: none;
+}
+
+/*
+ * too narrow for the lanes and the grid, a phone's parts list (interaction §7): a header of Play, Undo, Redo, Hear
+ * unedited, Changes and Close, the switch and the message under them; the lane, its blocks in lines in their order, each
+ * with its ⋯; then the section selected, its chords and its parts, a row each; Changes a sheet over it
+ */
 @media (max-width: 759px) {
-    #map,
-    .map {
-        display: none !important;
+    .map-name,
+    .map-time,
+    .map-header > .map-from-here,
+    .map-stop,
+    .map-loop,
+    .map-zoom-out,
+    .map-fit,
+    .map-zoom-in,
+    .map-song-bar,
+    .map-overview,
+    .map-energy,
+    .map-chords,
+    .map-grid,
+    .map-lanes > .map-playhead,
+    .map-brackets,
+    .map-detail,
+    .map-inspector {
+        display: none;
+    }
+
+    .map-phone-changes {
+        display: inline-block;
+    }
+
+    .map-close {
+        order: 1;
+    }
+
+    .map-header .map-message {
+        order: 2;
+        flex: 1 1 100%;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .map-phone-reach {
+        display: block;
+        order: 3;
+        flex: 1 1 100%;
+    }
+
+    .map-phone-reach:empty {
+        display: none;
+    }
+
+    .map-scroller {
+        overflow: visible;
+    }
+
+    .map-lanes {
+        width: auto !important;
+    }
+
+    .map-lanes .map-sections {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .map-sections .map-track {
+        height: auto;
+    }
+
+    .map-blocks {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .map-blocks > .map-block,
+    .map-blocks > .map-ghost {
+        position: relative;
+        left: auto !important;
+        width: auto !important;
+        min-width: 32px;
+        height: 40px;
+        box-sizing: border-box;
+        padding-right: 28px;
+    }
+
+    .map-more,
+    .map-ghost .map-more {
+        display: block;
+        opacity: 1;
+    }
+
+    .map-phone {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .map-phone-name {
+        margin: 0;
+        font-size: 16px;
+    }
+
+    .map-phone-chords {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .map-phone-chords .map-chord {
+        padding: 0 6px 0 3px;
+    }
+
+    .map-phone-parts {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* a part's row: its name and its mute and solo, its take's state under them, and ‹ ⚄ › */
+    .map-phone-part {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+        padding: 6px 0;
+        border-top: 1px solid var(--border);
+    }
+
+    .map-phone-part-name {
+        font-weight: 600;
+    }
+
+    .map-phone-listen {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        gap: 4px;
+    }
+
+    /* a row's mute and solo as large as a finger needs */
+    .map-phone-listen button.icon.listen {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .map-phone-part > .map-take-state,
+    .map-phone-part > .map-take-controls {
+        grid-column: 1 / -1;
+        overflow-wrap: anywhere;
+    }
+
+    /* Changes, over the list, the whole screen under the header, which still plays and undoes, until closed */
+    .map.is-sheet .map-inspector {
+        display: block;
+        position: fixed;
+        inset: var(--header-height, 44px) 0 0;
+        z-index: 20;
+        overflow-y: auto;
+        background: var(--panel);
+        border: none;
+        padding: 12px 16px;
+    }
+
+    .map.is-sheet .map-tabs {
+        display: none;
+    }
+
+    .map-sheet-close {
+        display: block;
+        margin-bottom: 8px;
     }
 }
