@@ -227,7 +227,7 @@ internal sealed class SectionGenerator
     ///     The song's first section as a loop's harmony takes it, before it is made: its role, whether its form leaves its riff
     ///     out, its harmony and its meter (<see cref="LoopSource" />).
     /// </summary>
-    private sealed record LoopHead(SectionPlan Plan, bool LeavesRiff, SectionHarmony Harmony);
+    private sealed record LoopHead(SectionPlan Plan, bool LeavesRiff, SectionHarmony Harmony, HarmonySets Sets);
 
     /// <summary>The song's first section as a loop's harmony takes it; an error before its harmony is drawn.</summary>
     private LoopHead Head => (_root ?? this)._loopHead ?? throw new InvalidOperationException("A section loops before the song's first has its harmony.");
@@ -553,18 +553,27 @@ internal sealed class SectionGenerator
         var home = Progressions.GenerateHome(Stream(sectionId, SectionStream.Home), scale, plan.Role, _genre, facets[Facet.Progression]);
         if (plan.HasTonicHome)
             home = 0;
-        // how often its chords change, from a sequence of its own, faster the more energy it has
-        var harmonicRhythm = HarmonicRhythm.Draw(Stream(sectionId, SectionStream.HarmonicRhythm), tilt, meter, facets[Facet.Progression], _genre);
+        // how often its chords change, from a sequence of its own, faster the more energy it has; the span the editor sets it
+        // (SongSets.HarmonicRhythm) in its place where it fits the phrase, its draw made all the same
+        var ownRhythm = HarmonicRhythm.Draw(Stream(sectionId, SectionStream.HarmonicRhythm), tilt, meter, facets[Facet.Progression], _genre);
+        var paceSet = unset ? null : _sets.Of(SongSets.HarmonicRhythm, _keyOf(sectionId), null);
+        var paceMisfit = paceSet is { } pace && !HarmonicRhythm.Fits(HarmonicRhythm.BarsOf(pace.Option!), meter)
+            ? new HarmonyMisfit(HarmonyMisfitKind.Phrase) { Bars = HarmonicRhythm.BarsOf(pace.Option!), PhraseBars = meter.PhraseBars }
+            : null;
+        var harmonicRhythm = paceSet is { } fitting && paceMisfit is null ? new HarmonicRhythm(HarmonicRhythm.BarsOf(fitting.Option!), meter) : ownRhythm;
         // a phrase of four and two its first four bars' chords and its last two's again
         var extended = meter.PhraseBars > Meter.DefaultPhraseBars;
-        var drawnCount = extended ? harmonicRhythm.Changes.Count(x => x < Meter.DefaultPhraseBars * meter.BarDuration - 1e-9) : harmonicRhythm.Count;
+        var drawnCount = harmonicRhythm.DrawnCount;
         var progression = Progressions.Generate(Stream(sectionId, SectionStream.Progression), scale, home, Progressions.StrictnessOf(facets[Facet.Progression], _genre.Shift(GenreChoices.Strictness, "rules")), drawnCount, meter.Phrases,
             motion => _genre.Shift(GenreChoices.RootMotions, Progressions.Motions[motion].Name), step => _genre.Shift(GenreChoices.RootDegrees, Progressions.Degrees[step].Name),
             step => _genre.Shift(GenreChoices.CadenceDegrees, Progressions.Degrees[step].Name), _genre.Mood);
         // or a progression a genre names, where the section's scale plays it, from a sequence of its own, drawn all the same,
-        // so that a song in none draws as it did
+        // so that a song in none draws as it did; or the one the editor sets it (SongSets.Progression), its own drawn for one
+        // set "drawn", its draw made all the same
         var name = Stream(sectionId, SectionStream.NamedProgression).Pick(ByConvention.Weigh(Progressions.TemplateOptions.Select(x => (x.Name, x.Weight)),
             facets[Facet.Progression], _genre.Pool<string>(GenreChoices.Progression, x => x)));
+        var progressionSet = unset ? null : _sets.Of(SongSets.Progression, _keyOf(sectionId), null);
+        name = progressionSet?.Option ?? name;
         var named = Progressions.Named(name, scale, home, drawnCount);
         if (named is { } template)
             progression = template;
@@ -657,15 +666,57 @@ internal sealed class SectionGenerator
             sixFour);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
         // scales were worked out on its own home; the first's as drawn with none of its harmony set where this is
-        var head = !loops ? null : unset ? (_root ?? this).UnsetHarmonyOf(Head.Plan) : Head.Harmony;
-        var looped = loops && Head.Plan.Meter.Equals(meter) && (!plan.HasTonicHome || head!.Home == 0);
-        var played = looped ? head! : harmony;
-        // what it drew, as it plays with nothing set, its rules and a loop's first's among them, and what it plays of each value
-        // of its harmony, a set's rule where one plays it otherwise: the first's mode the song's, and a loop's harmony the first's
-        var drawn = unset || !SetReaches(plan, facets) ? played : UnsetDrawOf(plan);
-        StageRule? RuleOf(SetValue? set) => set is null ? null : plan.IsFirst ? StageRule.First : looped ? StageRule.Loop : null;
-        var sets = new HarmonySets([(SongSets.Mode, new SetValue(SongSets.NameOfScale(drawn.Scale), null), new SetValue(SongSets.NameOfScale(played.Scale), null), RuleOf(modeSet))]);
+        var head = !loops ? default : unset ? (_root ?? this).UnsetOf(Head.Plan) : (Head.Harmony, false, Head.Sets);
+        var looped = loops && Head.Plan.Meter.Equals(meter) && (!plan.HasTonicHome || head.Harmony.Home == 0);
+        var played = looped ? head.Harmony : harmony;
+        // each value of its harmony the editor sets: what it takes, as it is drawn or set, a loop the first's, and what it
+        // drew, as it plays with nothing set, its rules and a loop's first's among them; and a set's rule where one plays it
+        // otherwise or holds it: the first's mode the song's, a loop's harmony the first's, a template a vamp or planing holds,
+        // or one its scale or its chords' count cannot play, and a span its phrase does not share alike
+        var reaches = !unset && SetReaches(plan, facets);
+        HarmonyValue Value(Settable entry, SetValue taken, StageRule? rule, HarmonyMisfit? misfit)
+        {
+            var used = looped ? head.Sets.Of(entry).Used : taken;
+            return new HarmonyValue(entry, reaches ? UnsetDrawOf(plan).Sets.Of(entry).Used : used, used, rule, misfit);
+        }
+        var progressionMisfit = progressionSet is null || looped || vamps || planes || named is not null || name == Progressions.Drawn ? null : ProgressionMisfit(plan, name, scale, home, drawnCount, meter, modeSet, ownScale, paceSet, ownRhythm, facets);
+        var sets = new HarmonySets([
+            Value(SongSets.Mode, new SetValue(SongSets.NameOfScale(scale), null), modeSet is null ? null : plan.IsFirst ? StageRule.First : looped ? StageRule.Loop : null, null),
+            // a template where one plays, which a vamp or planing then holds, its own drawn else
+            Value(SongSets.Progression, new SetValue(named is not null ? name : Progressions.Drawn, null),
+                progressionSet is null ? null : looped ? StageRule.Loop : vamps ? StageRule.Vamp : planes ? StageRule.Planing : progressionMisfit is not null ? StageRule.Fit : null,
+                progressionMisfit),
+            // a span a vamp plays all the same, its one chord struck again at every change
+            Value(SongSets.HarmonicRhythm, new SetValue(HarmonicRhythm.NameOf(harmonicRhythm.Bars), null),
+                paceSet is null ? null : looped ? StageRule.Loop : paceMisfit is not null ? StageRule.Fit : null, looped ? null : paceMisfit)
+        ]);
         return (played, looped, sets);
+    }
+
+    /// <summary>
+    ///     Why a template set a section does not play there (<see cref="Progressions.MisfitOf" />), its chords counted in its
+    ///     phrase's first four bars where the phrase is longer; the pace whose count the template's roots divide, where its
+    ///     chords' count does not; and the section's other set that makes it not fit, where with the section's own it would:
+    ///     its mode, which moves its home, or its pace.
+    /// </summary>
+    private HarmonyMisfit ProgressionMisfit(SectionPlan plan, string name, Scale scale, int home, int count, Meter meter, SetValue? modeSet, Scale ownScale, SetValue? paceSet,
+        HarmonicRhythm ownRhythm, Unconventionality facets)
+    {
+        var misfit = Progressions.MisfitOf(name, scale, home, count)! with { FirstFourBars = meter.PhraseBars > Meter.DefaultPhraseBars };
+        if (misfit.Kind == HarmonyMisfitKind.Count)
+        {
+            var roots = misfit.Template!.Steps.Length;
+            // the nearest a bar each that the phrase holds and whose chords the roots divide
+            var remedy = HarmonicRhythm.Spans.Select(x => x.Span.Value).OrderBy(x => Math.Abs(Math.Log2(x))).Where(x => HarmonicRhythm.Fits(x, meter))
+                .Cast<double?>().FirstOrDefault(x => new HarmonicRhythm(x!.Value, meter).DrawnCount % roots == 0);
+            var cause = paceSet is { } pace && Progressions.MisfitOf(name, scale, home, ownRhythm.DrawnCount) is null ? (SongSets.HarmonicRhythm, pace.Option!) : ((Settable, string)?)null;
+            return misfit with { Remedy = remedy, Cause = cause };
+        }
+        // its mode where the scale the section drew, on the home it draws on it, plays the template
+        if (modeSet is not { } mode || plan.IsFirst)
+            return misfit;
+        var ownHome = plan.HasTonicHome ? 0 : Progressions.GenerateHome(Stream(plan.Id, SectionStream.Home), ownScale, plan.Role, _genre, facets[Facet.Progression]);
+        return Progressions.MisfitOf(name, ownScale, ownHome, count) is null ? misfit with { Cause = (SongSets.Mode, mode.Option!) } : misfit;
     }
 
     /// <summary>
@@ -697,7 +748,7 @@ internal sealed class SectionGenerator
         using var pause = StateTrace.Pause();
         drawn = DrawHarmony(plan, unset: false);
         if (plan.IsFirst && _root is null)
-            _loopHead = new LoopHead(plan, DrawForm(plan, Facets(plan.Id), drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony);
+            _loopHead = new LoopHead(plan, DrawForm(plan, Facets(plan.Id), drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, drawn.Sets);
         _harmonies[plan.Id] = drawn;
         return drawn;
     }
@@ -714,24 +765,27 @@ internal sealed class SectionGenerator
 
     // every section's harmony as drawn with none of its harmony set, nor the song's first's, kept apart from the harmonies the
     // song plays, for a section a set reaches (UnsetDrawOf)
-    private readonly Dictionary<int, SectionHarmony> _unsetHarmonies = [];
+    private readonly Dictionary<int, (SectionHarmony Harmony, bool Looped, HarmonySets Sets)> _unsetHarmonies = [];
 
     /// <summary>
     ///     A section's harmony as it is drawn with none of its harmony set (<see cref="HarmonySets" />), nor of the song's
     ///     first section's, which a loop plays: the harmony it plays where no set reaches it, and otherwise drawn apart
     ///     (<see cref="UnsetDrawOf" />).
     /// </summary>
-    private SectionHarmony UnsetHarmonyOf(SectionPlan plan)
+    private SectionHarmony UnsetHarmonyOf(SectionPlan plan) => UnsetOf(plan).Harmony;
+
+    // a section's harmony as drawn with none of its harmony set, nor the first's, and what it plays of each value (UnsetHarmonyOf)
+    private (SectionHarmony Harmony, bool Looped, HarmonySets Sets) UnsetOf(SectionPlan plan)
     {
-        var played = HarmonyOf(plan).Harmony;
+        var played = HarmonyOf(plan);
         return SetReaches(plan, Facets(plan.Id)) ? UnsetDrawOf(plan) : played;
     }
 
     // a section's harmony drawn with none of its harmony set, nor the first's, kept where neither a loop nor the song takes it
-    private SectionHarmony UnsetDrawOf(SectionPlan plan)
+    private (SectionHarmony Harmony, bool Looped, HarmonySets Sets) UnsetDrawOf(SectionPlan plan)
     {
         if (!_unsetHarmonies.TryGetValue(plan.Id, out var unset))
-            _unsetHarmonies[plan.Id] = unset = DrawHarmony(plan, unset: true).Harmony;
+            _unsetHarmonies[plan.Id] = unset = DrawHarmony(plan, unset: true);
         return unset;
     }
 
@@ -779,7 +833,7 @@ internal sealed class SectionGenerator
     /// </summary>
     private void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped, HarmonySets sets)
     {
-        foreach (var (entry, drawn, used, _) in sets.Values)
+        foreach (var (entry, drawn, used, _, _) in sets.Values)
             _sets.Decide(entry, sectionId, _keyOf(sectionId), null, drawn, _ => used);
         var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _, sixFour) = harmony;
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
@@ -1375,16 +1429,82 @@ internal sealed record SectionHarmony(
 
 /// <summary>
 ///     What a section drew and played of each value of its harmony the editor may set (<see cref="SongSets.Settable" />), its
-///     mode among them, beside its harmony (<see cref="SectionHarmony" />): what its own draws made, what it plays, and the rule
-///     that plays a set otherwise, none where nothing is set or it plays the set.
+///     mode, its progression and its chords' pace, beside its harmony (<see cref="SectionHarmony" />).
 /// </summary>
-internal sealed record HarmonySets(ImmutableArray<(Settable Entry, SetValue Drawn, SetValue Used, StageRule? Rule)> Values)
+internal sealed record HarmonySets(ImmutableArray<HarmonyValue> Values)
 {
     /// <summary>The values of a section's harmony the editor may set.</summary>
-    public static ImmutableArray<Settable> Entries { get; } = [SongSets.Mode];
+    public static ImmutableArray<Settable> Entries { get; } = [SongSets.Mode, SongSets.Progression, SongSets.HarmonicRhythm];
 
-    /// <summary>What the section drew and played of an entry, and the rule that plays a set of it otherwise.</summary>
-    public (Settable Entry, SetValue Drawn, SetValue Used, StageRule? Rule) Of(Settable entry) => Values.Single(x => x.Entry == entry);
+    /// <summary>What the section drew and played of an entry, the rule that plays a set of it otherwise and why it does not fit.</summary>
+    public HarmonyValue Of(Settable entry) => Values.Single(x => x.Entry == entry);
+}
+
+/// <summary>What a section drew and played of a value of its harmony the editor may set (<see cref="HarmonySets" />).</summary>
+/// <param name="Drawn">What it plays with nothing set, its rules and a loop's first's among them.</param>
+/// <param name="Used">What it takes, a set's where it plays one, a loop's its first's: a template a vamp or planing then holds among them.</param>
+/// <param name="Rule">The rule that plays a set otherwise or holds it, none where nothing is set or it plays the set as it is.</param>
+/// <param name="Misfit">The facts of the section a set that does not fit it meets (<see cref="StageRule.Fit" />), none for any other.</param>
+internal sealed record HarmonyValue(Settable Entry, SetValue Drawn, SetValue Used, StageRule? Rule, HarmonyMisfit? Misfit);
+
+/// <summary>What of a section a value of its harmony set does not fit (<see cref="HarmonyMisfit" />).</summary>
+internal enum HarmonyMisfitKind
+{
+    /// <summary>A template's roots, which the section's chords change no whole number of times.</summary>
+    Count,
+
+    /// <summary>A template's root its scale does not make above its home, at the interval the template has it.</summary>
+    Interval,
+
+    /// <summary>A template's major fifth its scale neither makes nor raises above its home.</summary>
+    MajorFifth,
+
+    /// <summary>A template's root its scale makes neither major nor minor above its home.</summary>
+    Quality,
+
+    /// <summary>A chords' pace its phrase does not share alike, two chords at least (<see cref="HarmonicRhythm.Fits" />).</summary>
+    Phrase
+}
+
+/// <summary>
+///     Why a value of a section's harmony set does not fit it, as the facts of the section, which the editor's told words
+///     (<see cref="SongGenerator.SectionValueRules" />): a template's against the section's scale, its home and its chords'
+///     count (<see cref="Progressions.MisfitOf" />), or a pace's against its phrase.
+/// </summary>
+internal sealed record HarmonyMisfit(HarmonyMisfitKind Kind)
+{
+    /// <summary>The template set, a progression's.</summary>
+    public ProgressionTemplate? Template { get; init; }
+
+    /// <summary>The section's scale, a progression's.</summary>
+    public Scale? Scale { get; init; }
+
+    /// <summary>The section's home, in steps of its scale above its tonic, a progression's.</summary>
+    public int Home { get; init; }
+
+    /// <summary>The template's root the section lacks, in steps above its home, and the semitones the template has it above.</summary>
+    public int Step { get; init; }
+
+    /// <inheritdoc cref="Step" />
+    public int Semitones { get; init; }
+
+    /// <summary>How many chords the section's pattern changes, which the template is laid over, a longer phrase's first four bars'.</summary>
+    public int Chords { get; init; }
+
+    /// <summary>Whether its chords are counted in its phrase's first four bars, a phrase longer than four bars playing them again.</summary>
+    public bool FirstFourBars { get; init; }
+
+    /// <summary>A pace's span, in bars, and the section's phrase, in bars.</summary>
+    public double Bars { get; init; }
+
+    /// <inheritdoc cref="Bars" />
+    public int PhraseBars { get; init; }
+
+    /// <summary>A chords' pace whose count the template's roots divide, the nearest a bar each, a count's, none where none does.</summary>
+    public double? Remedy { get; init; }
+
+    /// <summary>Another value set the section that makes it not fit, where with its own it would: its mode or its pace, and its option.</summary>
+    public (Settable Entry, string Option)? Cause { get; init; }
 }
 
 /// <summary>

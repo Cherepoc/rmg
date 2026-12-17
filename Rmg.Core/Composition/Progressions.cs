@@ -112,17 +112,40 @@ internal static class Progressions
     /// </summary>
     public static ImmutableArray<int>? Named(string name, Scale scale, int home, int count)
     {
+        if (name == Drawn || MisfitOf(name, scale, home, count) is not null)
+            return null;
+        var template = Templates.Single(x => x.Name == name);
+        return [..Enumerable.Range(0, count).Select(i => Normalize(template.Steps[i % template.Steps.Length]))];
+    }
+
+    /// <summary>
+    ///     Why a template does not play over a section (<see cref="Named" />), as the facts of the section: its pattern's chords
+    ///     no whole number of its roots, or the first of its roots the section's scale does not make above the section's home
+    ///     as the template has it, its interval, its fifth major, or its chord major or minor; none where it plays, and for a
+    ///     progression drawn.
+    /// </summary>
+    /// <param name="count">How many chords the section's pattern changes, the first four bars' of a longer phrase.</param>
+    public static HarmonyMisfit? MisfitOf(string name, Scale scale, int home, int count)
+    {
         if (name == Drawn)
             return null;
         var template = Templates.Single(x => x.Name == name);
+        if (count % template.Steps.Length != 0)
+            return new HarmonyMisfit(HarmonyMisfitKind.Count) { Template = template, Scale = scale, Home = home, Chords = count };
         // its fifth major where it names it so, as the scale makes it or raised as a cadence raises it, every chord else as
         // the scale makes it, never diminished
-        bool Plays(int step) => template.MajorFifth && Mod(step) == 4
-            ? GetQuality(scale.Offsets, home + step) == TriadQuality.Major || GetCadenceRaisedStep(scale.Offsets, home, step) is not null
-            : GetQuality(scale.Offsets, home + step) != TriadQuality.Other;
-        if (count % template.Steps.Length != 0 || template.Steps.Zip(template.Semitones).Any(x => GetInterval(scale.Offsets, home, home + x.First) != x.Second || !Plays(x.First)))
-            return null;
-        return [..Enumerable.Range(0, count).Select(i => Normalize(template.Steps[i % template.Steps.Length]))];
+        foreach (var (step, semitones) in template.Steps.Zip(template.Semitones))
+        {
+            HarmonyMisfitKind? kind = GetInterval(scale.Offsets, home, home + step) != semitones ? HarmonyMisfitKind.Interval
+                : template.MajorFifth && Mod(step) == 4 ? GetQuality(scale.Offsets, home + step) != TriadQuality.Major && GetCadenceRaisedStep(scale.Offsets, home, step) is null
+                    ? HarmonyMisfitKind.MajorFifth
+                    : null
+                : GetQuality(scale.Offsets, home + step) == TriadQuality.Other ? HarmonyMisfitKind.Quality
+                : null;
+            if (kind is { } lacking)
+                return new HarmonyMisfit(lacking) { Template = template, Scale = scale, Home = home, Chords = count, Step = step, Semitones = semitones };
+        }
+        return null;
     }
 
     /// <summary>

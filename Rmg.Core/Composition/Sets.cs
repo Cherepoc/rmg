@@ -200,6 +200,15 @@ public sealed class SongSets
     /// </summary>
     public static Settable Mode { get; } = new("section.mode", SetKind.Pool, [..GenreChoices.Scale.Options.Select(x => x.Name)], null, null, false, SetLanding.Section, false);
 
+    /// <summary>
+    ///     The progression a section plays, the songs' own drawn or a template the genre names, each relative to the section's
+    ///     home, the genre's pool by its names (<see cref="GenreChoices.Progression" />); one set "drawn" plays the section's own.
+    /// </summary>
+    public static Settable Progression => Settable[GenreChoices.Progression.Name];
+
+    /// <summary>How long a section's chords last, the genre's spans by their names (<see cref="GenreChoices.HarmonicRhythm" />).</summary>
+    public static Settable HarmonicRhythm => Settable[GenreChoices.HarmonicRhythm.Name];
+
     /// <summary>The scale an option of the entry names (<see cref="Mode" />).</summary>
     public static Scale ScaleOf(string name) => Scales.All.Single(x => GenreChoices.Name(x.Name) == name);
 
@@ -215,12 +224,12 @@ public sealed class SongSets
 
     /// <summary>
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
-    ///     the section's length and its texture, the genre choices the song decides per section and part, as the genre names
-    ///     their options; and the values of the section's own, its energy, its drums' time, who plays, its key, its tempo and
-    ///     its mode; each landing where it is decided.
+    ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
+    ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
+    ///     time, who plays, its key, its tempo and its mode; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
-        PartChoices.Append(GenreChoices.SectionLength).Select(x => EntryOf(x, SetLanding.Section))
+        PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
             .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance))
             .Concat(ByHand)
             .ToImmutableDictionary(x => x.Name);

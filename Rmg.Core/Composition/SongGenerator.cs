@@ -274,6 +274,40 @@ public static class SongGenerator
         Enumerable.Range(index + 1, song.Played.Count - index - 1).Cast<int?>().FirstOrDefault(later => song.Played[later!.Value] == song.Played[index]);
 
     /// <summary>
+    ///     A value of a section's harmony set that does not fit it, as a musician reads it (<see cref="HarmonyMisfit" />): a
+    ///     pace its phrase does not divide into; a template whose roots its chords' count does not divide, the pace that would
+    ///     where one does; or one a root of which its scale lacks above its home chord, named by its numeral and its chord in
+    ///     the appearance's key; led by the section's other set that makes it not fit, where one does.
+    /// </summary>
+    /// <param name="tonic">The appearance's tonic as it starts, a pitch class.</param>
+    internal static string Words(HarmonyMisfit misfit, int tonic)
+    {
+        static string Span(double bars) => bars switch { 0.5 => "half a bar", 1 => "a bar", 2 => "two bars", _ => throw new ArgumentOutOfRangeException(nameof(bars), bars, null) };
+        static string Pace(double bars) => bars switch { 0.5 => "two a bar", 1 => "a bar each", 2 => "two bars each", _ => throw new ArgumentOutOfRangeException(nameof(bars), bars, null) };
+        if (misfit.Kind == HarmonyMisfitKind.Phrase)
+            return $"a phrase of {misfit.PhraseBars} bars does not divide into chords {Span(misfit.Bars)} long";
+        var cause = misfit.Cause is var (entry, option)
+            ? entry == SongSets.Mode ? $"with its mode set to {SongSets.ScaleOf(option).Name}, " : $"with its chords' pace set to {Pace(HarmonicRhythm.BarsOf(option))}, "
+            : "";
+        var template = misfit.Template!;
+        var split = template.Label.IndexOf(", ", StringComparison.Ordinal);
+        var name = $"{template.Label[(split + 2)..]} ({template.Label[..split]})";
+        if (misfit.Kind == HarmonyMisfitKind.Count)
+            return $"{cause}{name} is {template.Steps.Length} chords, and the chords change {misfit.Chords} times{(misfit.FirstFourBars ? " in its phrase's first four bars" : "")}"
+                   + (misfit.Remedy is { } remedy ? $": set the chords {Pace(remedy)}" : "");
+        var (scale, home) = (misfit.Scale!, misfit.Home.Mod(Scales.StepCount));
+        var triad = ChordNames.Of(ChordNames.Triad(home, scale.Offsets));
+        var homeChord = $"{ChordNames.Numeral(home, scale.Offsets, triad)} ({ChordNames.KeyNames[(tonic + scale.Offsets[home]).Mod(12)]}{triad.Suffix})";
+        var needs = ChordNames.DegreeNumeral(misfit.Step, misfit.Semitones);
+        return cause + misfit.Kind switch
+        {
+            HarmonyMisfitKind.Interval => $"{name} needs a {needs} above the section's home chord, here {homeChord}, and {scale.Name} has none there",
+            HarmonyMisfitKind.MajorFifth => $"{name} needs a major {needs} above the section's home chord, here {homeChord}, and {scale.Name} neither makes nor raises one there",
+            _ => $"{name} needs a major or minor chord on {needs} above the section's home chord, here {homeChord}, and {scale.Name} makes neither there"
+        };
+    }
+
+    /// <summary>
     ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
     ///     plays it as set, by the entry's own wording of it (<see cref="SectionValueRules" />).
     /// </summary>
@@ -286,8 +320,9 @@ public static class SongGenerator
     ///     song's form or solo; who plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />);
     ///     a key and a tempo by the rule the stage that plays them recorded, the song's first appearance's, the song's, and a
     ///     loop's key, its source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); a mode by the rule its
-    ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; and none for
-    ///     an energy.
+    ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; a progression
+    ///     and a chords' pace by theirs, a loop's, a vamp's, planing's or the fact of one that does not fit, named where it
+    ///     applied; and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -328,11 +363,35 @@ public static class SongGenerator
                 [SongSets.Tempo.Name] = (_, staged, set, index) =>
                     staged.Tempos[index] is { Rule: StageRule.First } tempo && Math.Abs(tempo.Tempo - SongSets.TempoOf(set.Option!)) > 1e-9 ? "plays first: set the song's tempo" : null,
                 [SongSets.Mode.Name] = (song, _, set, index) => song.SectionAt(index).HarmonySets.Of(SongSets.Mode) is { Rule: { } rule } mode && mode.Used.Option != set.Option
-                    ? rule == StageRule.First ? "plays first: its mode is the song's: set the song's scale" : "follows the section it loops: set the first section's"
+                    ? rule == StageRule.First ? "plays first: its mode is the song's: set the song's scale" : LoopRule
                     : null,
+                [SongSets.Progression.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Progression, set, index),
+                [SongSets.HarmonicRhythm.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.HarmonicRhythm, set, index),
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
             }.ToImmutableDictionary();
+
+        // a loop's harmony, its source's, which a set of the source's reaches
+        private const string LoopRule = "follows the section it loops: set the first section's";
+
+        // the rule a section plays a value of its harmony set otherwise by, as its harmony recorded it (HarmonySets): a loop's
+        // and a value that does not fit, its facts worded, where it plays another value; and a vamp's and planing's, which take
+        // the set and hold it, one chord, or every chord the home chord's shape, where it is set other than it drew
+        private static string? HarmonyRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
+        {
+            var value = song.SectionAt(index).HarmonySets.Of(entry);
+            if (value.Rule is not { } rule || (rule is StageRule.Vamp or StageRule.Planing ? value.Drawn.Option : value.Used.Option) == set.Option)
+                return null;
+            return rule switch
+            {
+                StageRule.Loop => LoopRule,
+                StageRule.Vamp => "vamps on its home, holding one chord",
+                StageRule.Planing => "planes: every chord takes the home chord's shape",
+                // the appearance's tonic as it starts, the song's key and its own
+                StageRule.Fit => Words(value.Misfit!, (song.CommonStateMap.GetStateValue(StateKinds.KeyOffset) + staged.Keys[index].Starts).Mod(12)),
+                _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no harmony records.")
+            };
+        }
     }
 
     /// <summary>

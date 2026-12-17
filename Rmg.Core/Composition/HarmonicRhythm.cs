@@ -57,6 +57,9 @@ internal sealed record HarmonicRhythm(double Bars, Meter Meter)
         _ => throw new ArgumentOutOfRangeException(nameof(bars), bars, null)
     };
 
+    /// <summary>The span a name names, in bars (<see cref="NameOf" />).</summary>
+    public static double BarsOf(string name) => Spans.Select(x => x.Span.Value).Single(x => NameOf(x) == name);
+
     /// <summary>
     ///     A section's harmonic rhythm in its meter, leaned by its energy's pull, among a genre's pool of the spans where it
     ///     names one; the songs' spans alike at every end, so that a genre's alone leans by its conventionality.
@@ -75,7 +78,7 @@ internal sealed record HarmonicRhythm(double Bars, Meter Meter)
     }
 
     /// <summary>Whether a span shares a phrase of the meter alike, two chords a phrase at least, so that its progression has a home and a cadence.</summary>
-    private static bool Fits(double bars, Meter meter) => meter.PhraseBars / bars is var chords && Math.Abs(chords - Math.Round(chords)) < 1e-9 && chords >= 2;
+    public static bool Fits(double bars, Meter meter) => meter.PhraseBars / bars is var chords && Math.Abs(chords - Math.Round(chords)) < 1e-9 && chords >= 2;
 
     /// <summary>Where a passing chord starts in the pattern, between the drawn chords, in beats (<see cref="PassingChords" />); none for most.</summary>
     public ImmutableArray<double> Passing
@@ -93,6 +96,19 @@ internal sealed record HarmonicRhythm(double Bars, Meter Meter)
         get;
         // a copy with a six-four changes elsewhere than the one it was made from
         init => (field, _changes) = (value, null);
+    }
+
+    /// <summary>
+    ///     How many chords a progression is drawn for over the pattern, its passing chords and a six-four's V aside: a phrase
+    ///     longer than four bars its first four bars' chords, which it plays again (<see cref="PhraseLengths.Extend" />).
+    /// </summary>
+    public int DrawnCount
+    {
+        get
+        {
+            var drawn = new HarmonicRhythm(Bars, Meter);
+            return Meter.PhraseBars > Meter.DefaultPhraseBars ? drawn.Changes.Count(x => x < Meter.DefaultPhraseBars * Meter.BarDuration - 1e-9) : drawn.Count;
+        }
     }
 
     /// <summary>How many chords the pattern has, its passing chords among them.</summary>

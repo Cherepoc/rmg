@@ -77,6 +77,15 @@ public static class ChordNames
         return accidental + numeral + mark;
     }
 
+    /// <summary>
+    ///     A degree's Roman numeral by the semitones it lies above the tonic, whatever chord it holds: upper case, flat or sharp
+    ///     where it lies off the major scale's, such as "♭VII" for a degree a minor seventh above.
+    /// </summary>
+    /// <param name="degree">The degree, as a step from the tonic, 0 to 6.</param>
+    /// <param name="semitones">The semitones it lies above the tonic.</param>
+    public static string DegreeNumeral(int degree, int semitones) =>
+        (semitones - MajorOffsets[degree]) switch { < 0 => "♭", > 0 => "♯", _ => "" } + Numerals[degree];
+
     /// <summary>The intervals a scale's triad plays on a degree: its third and fifth above the root, from the scale.</summary>
     public static IReadOnlySet<int> Triad(int degree, IReadOnlyList<int> scaleOffsets)
     {
