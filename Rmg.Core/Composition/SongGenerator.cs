@@ -154,8 +154,8 @@ public static class SongGenerator
     /// <summary>
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
-    ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); and a key and a tempo's
-    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />).
+    ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
+    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); and the harmony's (<see cref="HarmonyNotes" />).
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song, SongDraft staged) =>
         (from set in song.Sets.All
@@ -172,7 +172,58 @@ public static class SongGenerator
             })
         .Concat(from set in song.Sets.All
             from note in set.Choice == SongSets.Key.Name ? KeyNotes(song, staged, set) : set.Choice == SongSets.Tempo.Name ? TempoNotes(song, staged, set) : []
-            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
+        .Concat(HarmonyNotes(song));
+
+    /// <summary>
+    ///     What the values of a section's harmony set play with them or reach beyond the appearances set (<see cref="HarmonySets" />),
+    ///     each told once on the set that does it: a deceptive cadence, whose last pass is played again, where an appearance's
+    ///     chords cadence home as they did not with none set, or no longer, so that it is a pass longer or shorter, its own and,
+    ///     set the song's first section for every appearance, a loop's and the closing section's whose loop starts or stops,
+    ///     told on one of the sets where several reach it, as the harmony set there; a section's own chords' first on no home;
+    ///     and, set the song's first section for every appearance, the section that ends the song, which loops it only where it
+    ///     starts on the song's tonic, looping it now or no longer, its harmony, its lines and its drums with it
+    ///     (<see cref="HarmonySets.DrawnLooped" />), once a song.
+    /// </summary>
+    private static IEnumerable<Overridden> HarmonyNotes(SongDecisions song)
+    {
+        Set[] sets = [..song.Sets.All.Where(x => HarmonySets.Entries.Any(entry => entry.Name == x.Choice))];
+        if (sets.Length == 0 || song.Played.Count == 0)
+            return [];
+        var first = song.KeyOf(song.Played[0]);
+        var firstName = SongDescriptions.RoleName(song.Structure.Roles[song.Played[0]]).ToLowerInvariant();
+        string Name(int index) => SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant();
+        var notes = new List<(Set Set, string Note)>();
+        for (var index = 0; index < song.Played.Count; index++)
+        {
+            var (section, made) = (song.Sections[index], song.SectionAt(index));
+            var harmony = made.HarmonySets;
+            var looped = made.LinesFrom is not null;
+            var flips = looped != harmony.DrawnLooped;
+            var own = song.KeyOf(song.Played[index]) == first;
+            // the sets its harmony takes: a loop's the first's, a section's its own, both where its loop starts or stops
+            Set[] reaching =
+            [
+                ..looped && !flips ? [] : sets.Where(set => Reached(song, set).Contains(index)),
+                ..own || !looped && !flips ? [] : sets.Where(x => x.Section == first && x.Appearance is null)
+            ];
+            // whom a note of another section's names, the closing section whose loop starts or stops or a loop
+            var whom = reaching.Length > 0 && reaching[0].Section == song.KeyOf(song.Played[index]) ? "it" : $"the {Name(index)} that {(flips ? "ends the song" : "loops it")}";
+            var deceives = section.Deceptive is not null;
+            // its passes, the deceptive cadence's last again aside, which a cadence drawn with none set would deceive at two or more
+            if (reaching.Length > 0 && deceives != (harmony.DrawnDeceives && (deceives ? section.Plays - 1 : section.Plays) >= 2))
+                notes.Add((reaching[0], (reaching.Length > 1 ? "with the harmony set here, " : "")
+                                        + (deceives ? $"a deceptive cadence plays {whom} once more, as its chords cadence home"
+                                            : $"the deceptive cadence no longer plays {whom} once more, as its chords do not cadence home")));
+            if (!looped && harmony.Of(SongSets.Chords).Misfit is { Kind: HarmonyMisfitKind.Home } homeless)
+                notes.AddRange(sets.Where(set => set.Choice == SongSets.Chords.Name && Reached(song, set).Contains(index)).Select(set => (set, Words(homeless, 0))));
+            if (flips && sets.FirstOrDefault(x => x.Section == first && x.Appearance is null && x.Choice == SongSets.Chords.Name) is { } chords)
+                notes.Add((chords, looped
+                    ? $"the {Name(index)} that ends the song loops it now: its chords, bass and riff the {firstName}'s, its breakdown and drums with them"
+                    : $"the {Name(index)} that ends the song no longer loops it: its chords, bass and riff its own, its breakdown and drums with them"));
+        }
+        return notes.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.Set.Section.Value, Choice = x.Set.Choice, Appearance = x.Set.Appearance });
+    }
 
     /// <summary>
     ///     What a key set plays with it or reaches beyond the appearances it is set, each told once, where it plays: the song's
@@ -277,7 +328,8 @@ public static class SongGenerator
     ///     A value of a section's harmony set that does not fit it, as a musician reads it (<see cref="HarmonyMisfit" />): a
     ///     pace its phrase does not divide into; a template whose roots its chords' count does not divide, the pace that would
     ///     where one does; or one a root of which its scale lacks above its home chord, named by its numeral and its chord in
-    ///     the appearance's key; led by the section's other set that makes it not fit, where one does.
+    ///     the appearance's key; its own chords, whose count its chords' does not divide, with the counts that would; a template
+    ///     its own chords play in place of; led by the section's other set that makes it not fit, where one does.
     /// </summary>
     /// <param name="tonic">The appearance's tonic as it starts, a pitch class.</param>
     internal static string Words(HarmonyMisfit misfit, int tonic)
@@ -286,9 +338,23 @@ public static class SongGenerator
         static string Pace(double bars) => bars switch { 0.5 => "two a bar", 1 => "a bar each", 2 => "two bars each", _ => throw new ArgumentOutOfRangeException(nameof(bars), bars, null) };
         if (misfit.Kind == HarmonyMisfitKind.Phrase)
             return $"a phrase of {misfit.PhraseBars} bars does not divide into chords {Span(misfit.Bars)} long";
+        if (misfit.Kind == HarmonyMisfitKind.OwnChords)
+            return "your own chords play";
+        if (misfit.Kind == HarmonyMisfitKind.Home)
+        {
+            string NumeralOn(int step) => ChordNames.Numeral(step, misfit.Scale!.Offsets, ChordNames.Of(ChordNames.Triad(step, misfit.Scale.Offsets)));
+            return $"its chords centre on {NumeralOn(0)}: {NumeralOn(misfit.Step.Mod(Scales.StepCount))} is no home";
+        }
         var cause = misfit.Cause is var (entry, option)
             ? entry == SongSets.Mode ? $"with its mode set to {SongSets.ScaleOf(option).Name}, " : $"with its chords' pace set to {Pace(HarmonicRhythm.BarsOf(option))}, "
             : "";
+        if (misfit.Kind == HarmonyMisfitKind.Chords)
+        {
+            // the counts that divide its chords' and may be given, the most first
+            var counts = Enumerable.Range(1, misfit.Chords).Where(x => misfit.Chords % x == 0 && x <= SongSets.Chords.MaxCount).Reverse().ToArray();
+            return $"{cause}the chords change {misfit.Chords} times {(misfit.FirstFourBars ? "in its phrase's first four bars" : "here")}: give "
+                   + $"{string.Join(", ", counts[..^1])} or {counts[^1]}";
+        }
         var template = misfit.Template!;
         var split = template.Label.IndexOf(", ", StringComparison.Ordinal);
         var name = $"{template.Label[(split + 2)..]} ({template.Label[..split]})";
@@ -322,7 +388,8 @@ public static class SongGenerator
     ///     loop's key, its source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); a mode by the rule its
     ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; a progression
     ///     and a chords' pace by theirs, a loop's, a vamp's, planing's or the fact of one that does not fit, named where it
-    ///     applied; and none for an energy.
+    ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; and none
+    ///     for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -363,16 +430,21 @@ public static class SongGenerator
                 [SongSets.Tempo.Name] = (_, staged, set, index) =>
                     staged.Tempos[index] is { Rule: StageRule.First } tempo && Math.Abs(tempo.Tempo - SongSets.TempoOf(set.Option!)) > 1e-9 ? "plays first: set the song's tempo" : null,
                 [SongSets.Mode.Name] = (song, _, set, index) => song.SectionAt(index).HarmonySets.Of(SongSets.Mode) is { Rule: { } rule } mode && mode.Used.Option != set.Option
-                    ? rule == StageRule.First ? "plays first: its mode is the song's: set the song's scale" : LoopRule
+                    ? rule == StageRule.First ? "plays first: its mode is the song's: set the song's scale" : LoopRule(song, index)
                     : null,
                 [SongSets.Progression.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Progression, set, index),
                 [SongSets.HarmonicRhythm.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.HarmonicRhythm, set, index),
+                [SongSets.Chords.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Chords, set, index),
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
             }.ToImmutableDictionary();
 
-        // a loop's harmony, its source's, which a set of the source's reaches
-        private const string LoopRule = "follows the section it loops: set the first section's";
+        // a loop's harmony, its source's, which a set of the source's reaches; where it loops only as the song's first is set its
+        // own chords, which start it on the tonic, that set named
+        private static string LoopRule(SongDecisions song, int index) => song.SectionAt(index).HarmonySets.DrawnLooped
+            ? "follows the section it loops: set the first section's"
+            : $"with your chords on the {SongDescriptions.RoleName(song.Structure.Roles[song.Played[0]]).ToLowerInvariant()} it loops the "
+              + $"{SongDescriptions.RoleName(song.Structure.Roles[song.Played[0]]).ToLowerInvariant()}";
 
         // the rule a section plays a value of its harmony set otherwise by, as its harmony recorded it (HarmonySets): a loop's
         // and a value that does not fit, its facts worded, where it plays another value; and a vamp's and planing's, which take
@@ -380,11 +452,13 @@ public static class SongGenerator
         private static string? HarmonyRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
         {
             var value = song.SectionAt(index).HarmonySets.Of(entry);
-            if (value.Rule is not { } rule || (rule is StageRule.Vamp or StageRule.Planing ? value.Drawn.Option : value.Used.Option) == set.Option)
+            // degrees as they play, laid over and over through the chords compared
+            bool Plays(string? option) => entry.Kind == SetKind.Degrees ? SongSets.PlaysAs(set.Option!, option!) : option == set.Option;
+            if (value.Rule is not { } rule || Plays(rule is StageRule.Vamp or StageRule.Planing ? value.Drawn.Option : value.Used.Option))
                 return null;
             return rule switch
             {
-                StageRule.Loop => LoopRule,
+                StageRule.Loop => LoopRule(song, index),
                 StageRule.Vamp => "vamps on its home, holding one chord",
                 StageRule.Planing => "planes: every chord takes the home chord's shape",
                 // the appearance's tonic as it starts, the song's key and its own

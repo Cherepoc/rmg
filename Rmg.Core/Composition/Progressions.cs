@@ -230,13 +230,19 @@ internal static class Progressions
         ImmutableArray<Weighted<int>> homes =
         [
             ..ByConvention.Weigh(Homes.Select((x, i) => (Option: i, x.Weight)), progression, pool is null ? null : i => pool(Homes[i].Name))
-                .Select(x => new Weighted<int>(x.Weight, steps[x.Value])).Where(x => x.Value == 0 || GetQuality(scale.Offsets, x.Value) != TriadQuality.Other)
+                .Select(x => new Weighted<int>(x.Weight, steps[x.Value])).Where(x => CanBeHome(scale, x.Value))
         ];
         if (!homes.Any(x => x.Weight > 0))
             homes = [new Weighted<int>(1, 0)];
         var away = Tilt.Of(BridgeAwayOdds, role == SectionRole.Bridge ? 1 : 0);
         return context.Pick(away.Weigh(homes, home => home == 0 ? 0 : 1));
     }
+
+    /// <summary>
+    ///     Whether a section's home may be a step of its scale above the tonic: the tonic, or a step whose triad in the scale is
+    ///     major or minor, never harmonic minor's augmented third or Lydian's diminished fourth, which no key is built on.
+    /// </summary>
+    public static bool CanBeHome(Scale scale, int step) => Mod(step) == 0 || GetQuality(scale.Offsets, step) != TriadQuality.Other;
 
     /// <summary>How far a bridge leans its home away from the tonic, as the odds of any other home over the tonic.</summary>
     public const double BridgeAwayOdds = 4;
@@ -521,6 +527,9 @@ internal static class Progressions
     {
         return step.Mod(Scales.StepCount);
     }
+
+    /// <summary>A section's chords' roots as degrees of its scale above its key's tonic, 1 to 7, its home and their steps above it.</summary>
+    public static ImmutableArray<int> DegreesOf(int home, ImmutableArray<int> progression) => [..progression.Select(x => Mod(home + x) + 1)];
 
     /// <summary>The step, moved by octaves to within 3 steps of 0.</summary>
     internal static int Normalize(int step)

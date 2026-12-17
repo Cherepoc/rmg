@@ -89,7 +89,7 @@ public sealed class HarmonyValueTest
         ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(0.5, 0.5, 0.5)))));
 
     /// <summary>
-    ///     Every section set the value of its harmony it drew, its mode, its progression or its chords' pace, what it plays with
+    ///     Every section set the value of its harmony it drew, its mode, its progression, its chords' pace or its own chords, what it plays with
     ///     nothing set, for every appearance, plays the song as it was, note for note, and is never told played otherwise, a
     ///     loop's, drawn its first's, and the first's among them, and in songs whose sections draw templates; and the last
     ///     appearance set it alone, made as a variant of its section, plays as the same variant made by a set that changes
@@ -99,6 +99,7 @@ public sealed class HarmonyValueTest
     [Arguments("section.mode")]
     [Arguments("progression")]
     [Arguments("harmonicRhythm")]
+    [Arguments("section.chords")]
     public async Task AHarmonySetAtTheDrawn_PlaysTheSongAsItWas(string choice)
     {
         var loops = 0;
@@ -515,6 +516,11 @@ public sealed class HarmonyValueTest
             .IsEqualTo("rock's loop (I–♭VII–IV–I) is 4 chords, and the chords change 6 times in its phrase's first four bars: set the chords a bar each");
         await Assert.That(SongGenerator.Words(new HarmonyMisfit(HarmonyMisfitKind.Phrase) { Bars = 2, PhraseBars = 3 }, 0))
             .IsEqualTo("a phrase of 3 bars does not divide into chords two bars long");
+        var chords = new HarmonyMisfit(HarmonyMisfitKind.Chords) { Chords = 8 };
+        await Assert.That(SongGenerator.Words(chords, 0)).IsEqualTo("the chords change 8 times here: give 8, 4, 2 or 1");
+        await Assert.That(SongGenerator.Words(chords with { Chords = 6, FirstFourBars = true, Cause = (SongSets.HarmonicRhythm, "halfBar") }, 0))
+            .IsEqualTo("with its chords' pace set to two a bar, the chords change 6 times in its phrase's first four bars: give 6, 3, 2 or 1");
+        await Assert.That(SongGenerator.Words(new HarmonyMisfit(HarmonyMisfitKind.OwnChords), 0)).IsEqualTo("your own chords play");
     }
 
     /// <summary>
@@ -561,6 +567,13 @@ public sealed class HarmonyValueTest
         .Add(GenreChoices.Phrases.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(GenreChoices.PhrasesName(1), new(1, 1, 1)))));
 
     // the templates as likely as a progression drawn, so that a song's sections draw them
+    // every section vamping, its chords drawn a template of two chords where its scale plays one, so that its drawn
+    // progression repeats through a pattern of four chords or more
+    private static readonly Genre VampingOnTwo = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
+        .Add(GenreChoices.Vamp.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(1, 1, 1)))
+        .Add(GenreChoices.Progression.Name, Rmg.Core.Composition.Progressions.Templates.Where(x => x.Steps.Length == 2)
+            .ToImmutableDictionary(x => x.Name, _ => new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))));
+
     private static readonly Genre Templated = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(
         GenreChoices.Progression.Name, GenreChoices.Progression.Options.ToImmutableDictionary(x => x.Name, _ => new Rmg.Core.Probabilities.ByConvention(1, 1, 1)))));
 
@@ -586,7 +599,7 @@ public sealed class HarmonyValueTest
                 await Assert.That(At<string?>(set, TracePoints.NamedProgression, i)).IsNull().Because(because);
                 turned += At<string?>(song, TracePoints.NamedProgression, i) is null ? 0 : 1;
             }
-            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.Choice == Progression).Select(x => x.Rule).Distinct().Except([VampRule, PlaningRule])).IsEmpty()
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "set" && x.Choice == Progression).Select(x => x.Rule).Distinct().Except([VampRule, PlaningRule])).IsEmpty()
                 .Because($"seed {song.Seed}");
         }
         Console.WriteLine($"{turned} appearances turned a template off");
@@ -755,5 +768,661 @@ public sealed class HarmonyValueTest
             $"{home}: {x.Played + x.Mode + x.Count + x.Held} set, played {x.Played}, refused by the mode {x.Mode}, by the count {x.Count}, held {x.Held}";
         var total = new TemplateTally(tally.Values.Sum(x => x.Played), tally.Values.Sum(x => x.Mode), tally.Values.Sum(x => x.Count), tally.Values.Sum(x => x.Held));
         return string.Join("\n", tally.Select(x => Line($"home {x.Key}", x.Value)).Append(Line("all", total)));
+    }
+
+
+    private static readonly string Chords = SongSets.Chords.Name;
+
+    /// <summary>The degrees a section's own chords give, in order, as the option carries them.</summary>
+    private static int[] DegreesIn(string option) => [..option.Split(' ').Select(int.Parse)];
+
+    // a step moved by octaves to within 3 steps of 0, as a home and the roots above it are kept
+    private static int Within(int step) => (step + 3).Mod(7) - 3;
+
+    /// <summary>Whether a section ends the song on its tonic, its home kept there: the song's last.</summary>
+    private static bool EndsOnTonic(CorpusSong song, int id) => FormOf(song).SectionIds[^1] == id;
+
+    /// <summary>Whether a step of a scale may be a home: the tonic, or a step whose triad is major or minor, worked out from the scale's steps.</summary>
+    private static bool IsHome(Scale scale, int step) => Within(step) == 0 || TriadOn(scale, step) is (4, 7) or (3, 7);
+
+    /// <summary>
+    ///     The home a section's own chords set, in steps above the key's tonic: the first degree's, but the tonic in the section
+    ///     that ends the song, and where the first degree's triad is neither major nor minor.
+    /// </summary>
+    private static int HomeOf(CorpusSong song, int id, int[] given, Scale scale) => EndsOnTonic(song, id) || !IsHome(scale, given[0] - 1) ? 0 : Within(given[0] - 1);
+
+    /// <summary>The degrees given laid over and over through as many chords.</summary>
+    private static int[] Laid(int[] given, int count) => [..Enumerable.Range(0, count).Select(k => given[k % given.Length])];
+
+    /// <summary>Whether degrees given play as the degrees played: as many as they, laid over and over, are the same.</summary>
+    private static bool LaidAs(string given, string played) =>
+        DegreesIn(played) is var chords && chords.Length % DegreesIn(given).Length == 0 && Laid(DegreesIn(given), chords.Length).SequenceEqual(chords);
+
+    /// <summary>A section's role in a song, as the told words name it.</summary>
+    private static string NameOf(CorpusSong song, int id) => SongDescriptions.RoleName(FormOf(song).Roles[id]).ToLowerInvariant();
+
+    /// <summary>
+    ///     That an appearance plays the degrees given, laid over and over through its pattern's chords from its home, as its
+    ///     traced chords have them, each in steps above the home: every chord that starts where the pattern changes, a passing
+    ///     chord's and a six-four's V aside, the degree given there, a phrase longer than four bars its first four bars' again as
+    ///     many bars later as it plays them again; but where a device of the section's colours it, its home held over its second
+    ///     chord, the chords sounding in its last bar turned around, or its last chord opened on the six-four's home.
+    /// </summary>
+    private static async Task PlaysTheDegrees(CorpusSong set, int index, int[] given, int home, string because)
+    {
+        var rhythm = At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, index);
+        var meter = rhythm.Meter;
+        var progression = At<ImmutableArray<int>>(set, TracePoints.Progression, index);
+        var changes = rhythm.Changes;
+        await Assert.That(progression.Length).IsEqualTo(changes.Length).Because(because);
+        int[] drawn = [..Enumerable.Range(0, changes.Length).Where(k => !rhythm.Passing.Any(x => Math.Abs(x - changes[k]) < 1e-9) && !(Math.Abs((rhythm.Resolution ?? -1) - changes[k]) < 1e-9))];
+        var (four, again) = (Meter.DefaultPhraseBars * meter.BarDuration, (meter.PhraseBars - Meter.DefaultPhraseBars) * meter.BarDuration);
+        int Expected(int m) => meter.PhraseBars <= Meter.DefaultPhraseBars || changes[drawn[m]] < four - 1e-9
+            ? Within(given[m % given.Length] - 1 - home)
+            : Expected(Enumerable.Range(0, drawn.Length).Last(j => changes[drawn[j]] <= changes[drawn[m]] - again + 1e-9));
+        var turned = At<(bool Turns, bool Changes)>(set, TracePoints.Turnaround, index).Changes;
+        var sixFour = set.EntryAt(TracePoints.CadentialSixFour, index)!.Value is not null;
+        for (var m = 0; m < drawn.Length; m++)
+        {
+            var (expected, played) = (Expected(m), progression[drawn[m]]);
+            if (expected == played)
+                continue;
+            // a chord sounding in the pattern's last bar, which a turnaround plays
+            var ends = m + 1 < drawn.Length ? changes[drawn[m + 1]] : meter.PatternDuration;
+            var device = m == 1 && played == progression[drawn[0]]
+                         || turned && ends > meter.PatternDuration - meter.BarDuration + 1e-9
+                         || sixFour && m == drawn.Length - 1;
+            await Assert.That(device).IsTrue().Because($"{because}, chord {m} on {played} for {expected}");
+        }
+    }
+
+    /// <summary>Degrees other than a section drew, by the song and the section: the drawn reversed, a pop loop of four, or three chords, which a count of four does not divide.</summary>
+    private static string ChordsOtherThan(string drawn, int seed, int id) => ((seed + id) % 3) switch
+    {
+        0 => SongSets.NameOfDegrees(DegreesIn(drawn).Reverse()),
+        1 => drawn == "6 4 1 5" ? "1 5 6 4" : "6 4 1 5",
+        _ => drawn == "2 5 1" ? "4 5 1" : "2 5 1"
+    };
+
+    /// <summary>
+    ///     Every first chord a section draws is its home, as a set of its own chords takes its home from their first: drawn,
+    ///     a template's and a loop's its first's, so that the drawn degrees set back play the home drawn.
+    /// </summary>
+    [Test]
+    public async Task ADrawnFirstChord_IsTheHome()
+    {
+        var (sections, away) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset).Concat(LoopingSongs(16)).Concat(TemplatedSongs(16)))
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                sections++;
+                away += DegreesIn(ValueAt(song, i, Chords).Drawn.Option!)[0] == At<int>(song, TracePoints.SectionHome, i).Mod(7) + 1 ? 0 : 1;
+            }
+        Console.WriteLine($"{away} of {sections} appearances drew a first chord other than their home");
+        await Assert.That(away).IsEqualTo(0);
+    }
+
+    /// <summary>
+    ///     Every section set degrees other than it drew, for every appearance, plays them where no rule plays it otherwise, laid
+    ///     over and over through its pattern's chords from the home their first sets, the tonic's in the section that ends the
+    ///     song and where the first's chord is no home, recorded, the devices colouring them still; plays its own where its
+    ///     chords' count is no whole number of them, recorded with the counts, which are told; a vamp or planing holding them on
+    ///     their home, told where the set does not play as drawn; and a loop the first's, told where the set does not play as the
+    ///     first's, naming the first's chords where only they make it loop. The record says what each appearance drew, what it
+    ///     plays with nothing set, and what it took; every note stays in its chord's scale; in songs whose sections loop, vamp or
+    ///     plane among them.
+    /// </summary>
+    [Test]
+    public async Task ChordsSet_PlayFromTheirFirstAsHome_ButWhereARuleHoldsThem_OrTheirCountDoesNotFit()
+    {
+        var counts = new Dictionary<string, int>();
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset).Concat(LoopingSongs(16)).Concat(SongsOf(Vamping, 8)).Concat(SongsOf(Planing, 8)))
+        {
+            var form = FormOf(song);
+            var given = PlayedOf(song).ToDictionary(id => id, id => ChordsOtherThan(DrawnOf(song, id, Chords), song.Seed, id));
+            var set = With(song, [..given.Select(x => new Set(form.KeyOf(x.Key), Chords, x.Value, null))]);
+            var harmonies = HarmoniesOf(set);
+            var spans = set.Map.Sections;
+            await Assert.That(spans.Length).IsEqualTo(song.Map.Sections.Length).Because($"seed {song.Seed}");
+            var rules = new Dictionary<int, HashSet<string>>();
+            for (var i = 0; i < spans.Length; i++)
+            {
+                var id = spans[i].SectionId;
+                var because = $"seed {song.Seed}, appearance {i}, {given[id]}";
+                var degrees = DegreesIn(given[id]);
+                var record = ValueAt(set, i, Chords);
+                var (_, drawn, used, rule, misfit) = harmonies[i].Of(SongSets.Chords);
+                await Assert.That(record.Drawn.Option).IsEqualTo(DrawnOf(song, id, Chords)).Because(because);
+                await Assert.That((drawn.Option, used.Option)).IsEqualTo((record.Drawn.Option, record.Used.Option)).Because(because);
+                var count = At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, i).DrawnCount;
+                var laid = SongSets.NameOfDegrees(Laid(degrees, count));
+                var (home, scale) = (At<int>(set, TracePoints.SectionHome, i), ScaleAt(set, i));
+                // a first degree on no home, which the chords play centred on the tonic, where they play other than drawn
+                var homeless = laid != drawn.Option && !EndsOnTonic(set, id) && !IsHome(scale, degrees[0] - 1);
+                string? told = null;
+                switch (rule)
+                {
+                    case StageRule.Loop:
+                        await Assert.That(LoopsAt(set, i)).IsTrue().Because(because);
+                        await Assert.That(used.Option).IsEqualTo(harmonies[0].Of(SongSets.Chords).Used.Option).Because(because);
+                        told = LaidAs(given[id], used.Option!) ? null
+                            : LoopsAt(song, i) ? LoopRule
+                            : $"with your chords on the {NameOf(set, form.SectionIds[0])} it loops the {NameOf(set, form.SectionIds[0])}";
+                        break;
+                    case null:
+                        await Assert.That(LoopsAt(set, i)).IsFalse().Because(because);
+                        await Assert.That(count % degrees.Length).IsEqualTo(0).Because(because);
+                        await Assert.That(used.Option).IsEqualTo(laid).Because(because);
+                        await Assert.That(home).IsEqualTo(laid == drawn.Option ? home : HomeOf(set, id, degrees, scale)).Because(because);
+                        await Assert.That(misfit?.Kind == HarmonyMisfitKind.Home).IsEqualTo(homeless).Because(because);
+                        await PlaysTheDegrees(set, i, degrees, home, because);
+                        counts[homeless ? "homeless" : "compared"] = counts.GetValueOrDefault(homeless ? "homeless" : "compared") + 1;
+                        break;
+                    case StageRule.Fit:
+                        await Assert.That(count % degrees.Length).IsNotEqualTo(0).Because(because);
+                        await Assert.That(used.Option).IsEqualTo(drawn.Option).Because(because);
+                        await Assert.That((misfit!.Kind, misfit.Chords, misfit.FirstFourBars, misfit.Cause))
+                            .IsEqualTo((HarmonyMisfitKind.Chords, count, At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, i).Meter.PhraseBars > Meter.DefaultPhraseBars,
+                                ((Settable, string)?)null)).Because(because);
+                        told = SongGenerator.Words(misfit, TonicAt(set, i));
+                        break;
+                    case StageRule.Vamp or StageRule.Planing:
+                        await Assert.That(rule == StageRule.Vamp ? At<bool>(set, TracePoints.Vamp, i) : set.EntryAt(TracePoints.Planing, i)!.Value is not null).IsTrue().Because(because);
+                        await Assert.That((used.Option, home)).IsEqualTo((laid, HomeOf(set, id, degrees, scale))).Because(because);
+                        told = LaidAs(given[id], drawn.Option!) ? null : rule == StageRule.Vamp ? VampRule : PlaningRule;
+                        break;
+                    default:
+                        throw new InvalidOperationException($"{because}: a chords set recorded {rule}.");
+                }
+                var key = rule?.ToString() ?? "played";
+                counts[key] = counts.GetValueOrDefault(key) + 1;
+                if (told is not null)
+                    (rules.TryGetValue(id, out var all) ? all : rules[id] = []).Add(told);
+            }
+            foreach (var id in given.Keys)
+                await Assert.That(ReportedOf(set, form.KeyOf(id), Chords).Select(x => x.Rule).SingleOrDefault()?.Split("; ") ?? [])
+                    .IsEquivalentTo(rules.GetValueOrDefault(id) ?? []).Because($"seed {song.Seed}, section {id}");
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, every section set its own chords");
+        }
+        Console.WriteLine($"appearances set their own chords: {string.Join(", ", counts.OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value}"))}");
+        await Assert.That(counts.GetValueOrDefault("played")).IsGreaterThan(0);
+        await Assert.That(counts.GetValueOrDefault("compared")).IsGreaterThan(0);
+        await Assert.That(counts.GetValueOrDefault(nameof(StageRule.Fit))).IsGreaterThan(0);
+        await Assert.That(counts.GetValueOrDefault(nameof(StageRule.Loop))).IsGreaterThan(0);
+        await Assert.That(counts.GetValueOrDefault(nameof(StageRule.Vamp))).IsGreaterThan(0);
+        await Assert.That(counts.GetValueOrDefault(nameof(StageRule.Planing))).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A section set the shortest degrees that, laid over and over, play as it drew, "1 5" for a drawn "1 5 1 5", is told
+    ///     nothing, the song as it was: a vamp, which holds its chords as drawn, in songs whose sections vamp over a template of
+    ///     two chords, which repeats through four or more; and a loop set "1 5"
+    ///     as its first is, which plays the first's "1 5 1 5", in songs whose sections loop half the time.
+    /// </summary>
+    [Test]
+    public async Task ChordsSetShorter_ThatPlayAsDrawn_AreToldNothing()
+    {
+        var (vamps, loops) = (0, 0);
+        // the shortest degrees that, laid over and over, play as these
+        static string Shortest(string degrees) => Enumerable.Range(1, DegreesIn(degrees).Length).Select(n => SongSets.NameOfDegrees(DegreesIn(degrees).Take(n)))
+            .First(x => LaidAs(x, degrees));
+        foreach (var song in SongsOf(VampingOnTwo, 32))
+        {
+            var form = FormOf(song);
+            var given = PlayedOf(song).ToDictionary(id => id, id => Shortest(DrawnOf(song, id, Chords)));
+            var set = With(song, [..given.Select(x => new Set(form.KeyOf(x.Key), Chords, x.Value, null))]);
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.Choice == Chords)).IsEmpty().Because($"seed {song.Seed}");
+            await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
+            var harmonies = HarmoniesOf(set);
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                var (id, value) = (song.Map.Sections[i].SectionId, harmonies[i].Of(SongSets.Chords));
+                if (given[id] == value.Drawn.Option)
+                    continue;
+                vamps += value.Rule == StageRule.Vamp ? 1 : 0;
+            }
+        }
+        foreach (var song in LoopingSongs(32))
+        {
+            var form = FormOf(song);
+            var looping = PlayedOf(song).Where(id => Loops(song, id)).ToArray();
+            if (looping.Length == 0 || At<HarmonicRhythm>(song, TracePoints.HarmonicRhythm, 0).DrawnCount % 2 != 0)
+                continue;
+            var set = With(song, [..looping.Prepend(form.SectionIds[0]).Select(id => new Set(form.KeyOf(id), Chords, "1 5", null))]);
+            var harmonies = HarmoniesOf(set);
+            for (var i = 0; i < set.Map.Sections.Length; i++)
+                loops += harmonies[i].Of(SongSets.Chords) is { Rule: StageRule.Loop, Used.Option: var used } && used != "1 5" && LaidAs("1 5", used!) ? 1 : 0;
+            // the loops', the first's own set as it plays, a vamp or planing told where it drew other chords
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "set" && x.Choice == Chords && x.Section != form.KeyOf(form.SectionIds[0]).Value)).IsEmpty()
+                .Because($"seed {song.Seed}");
+        }
+        Console.WriteLine($"{vamps} vamps and {loops} loops set degrees shorter than they play");
+        await Assert.That(vamps).IsGreaterThan(0);
+        await Assert.That(loops).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A section, neither first nor looping, set each degree alone as its whole progression, and its drawn chords reversed,
+    ///     is made, every note in its chord's scale: a home on any degree, the leading tone's diminished chord among them.
+    /// </summary>
+    [Test]
+    public async Task EveryDegreeAlone_AndTheDrawnReversed_KeepEveryNoteInItsScale()
+    {
+        var made = 0;
+        var songs = TestCorpus.Streamed(Enumerable.Range(0, 64), seed =>
+        {
+            var song = TestCorpus.Unset(TestCorpus.Get(seed));
+            if (FreeSection(song) is not { } id)
+                return [];
+            var key = FormOf(song).KeyOf(id);
+            var reversed = SongSets.NameOfDegrees(DegreesIn(DrawnOf(song, id, Chords)).Reverse());
+            return Enumerable.Range(1, 7).Select(x => $"{x}").Append(reversed).Select(x => (Given: x, Song: With(song, new Set(key, Chords, x, null)))).ToArray();
+        }).SelectMany(x => x);
+        foreach (var (given, set) in songs)
+        {
+            made++;
+            await ScalesTest.InItsScale(set, $"seed {set.Seed}, its chords {given}");
+        }
+        Console.WriteLine($"{made} songs set a section's chords");
+        await Assert.That(made).IsGreaterThan(32 * 8);
+    }
+
+    /// <summary>
+    ///     A section, neither first nor the last, set Major and "7 1 4 5", whose first chord, vii°, no key is built on, centres
+    ///     them on the tonic: its home the tonic, its chords vii°–I–IV–V above it, recorded as a first on no home, and told
+    ///     "its chords centre on I: vii° is no home"; every note in its chord's scale.
+    /// </summary>
+    [Test]
+    public async Task ChordsOnADiminishedFirst_CentreOnTheTonic_Told()
+    {
+        var centred = 0;
+        var major = Rmg.Core.Composition.Scales.Major;
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
+        {
+            if (FreeSection(song) is not { } id || EndsOnTonic(song, id))
+                continue;
+            var at = Enumerable.Range(0, song.Map.Sections.Length).First(i => song.Map.Sections[i].SectionId == id);
+            var key = FormOf(song).KeyOf(id);
+            var set = With(song, new Set(key, Mode, SongSets.NameOfScale(major), null), new Set(key, Chords, "7 1 4 5", null));
+            var because = $"seed {song.Seed}";
+            var value = HarmoniesOf(set)[at].Of(SongSets.Chords);
+            await ScalesTest.InItsScale(set, because);
+            if (value.Rule is not null)
+                continue;
+            centred++;
+            await Assert.That(At<int>(set, TracePoints.SectionHome, at)).IsEqualTo(0).Because(because);
+            await Assert.That((value.Misfit?.Kind, value.Misfit?.Step)).IsEqualTo(((HarmonyMisfitKind?)HarmonyMisfitKind.Home, (int?)-1)).Because(because);
+            await PlaysTheDegrees(set, at, [7, 1, 4, 5], 0, because);
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "note" && x.Choice == Chords).Select(x => x.Rule)).Contains("its chords centre on I: vii° is no home")
+                .Because(because);
+        }
+        Console.WriteLine($"{centred} sections centred \"7 1 4 5\" on the tonic");
+        await Assert.That(centred).IsGreaterThan(16);
+    }
+
+    /// <summary>
+    ///     A section, neither first nor looping, set its own chords leaves every other section's plays and deceptive cadence as
+    ///     they were, its own passes moving alone: in songs whose cadences deceive, given their plays' lean, and given a length
+    ///     and none, whose lean is reckoned by every section's cadence as drawn with none set.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ChordsSet_LeaveTheOtherSectionsBarsAndPasses(bool leanGiven)
+    {
+        var (songs, own) = (0, 0);
+        var overrides = leanGiven ? new SongOverrides(Genre: Deceiving, PlaysLean: 0.25) : new SongOverrides(Genre: Deceiving, Length: 150);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, overrides))))
+        {
+            if (FreeSection(song) is not { } id)
+                continue;
+            songs++;
+            var set = With(song, new Set(FormOf(song).KeyOf(id), Chords, ChordsOtherThan(DrawnOf(song, id, Chords), song.Seed, id), null));
+            await Assert.That(LeanOf(set)).IsEqualTo(LeanOf(song)).Because($"seed {song.Seed}");
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                var because = $"seed {song.Seed}, appearance {i}";
+                if (song.Map.Sections[i].SectionId == id)
+                {
+                    own += Equals(At<DeceptiveCadence?>(set, TracePoints.DeceptiveCadence, i), At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, i)) ? 0 : 1;
+                    continue;
+                }
+                await Assert.That(At<int>(set, TracePoints.SectionLength, i)).IsEqualTo(At<int>(song, TracePoints.SectionLength, i)).Because(because);
+                await Assert.That(At<DeceptiveCadence?>(set, TracePoints.DeceptiveCadence, i)).IsEqualTo(At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, i)).Because(because);
+                await Assert.That(set.Map.Sections[i].End - set.Map.Sections[i].Start).IsEqualTo(song.Map.Sections[i].End - song.Map.Sections[i].Start).Because(because);
+            }
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, section {id} set its own chords");
+        }
+        Console.WriteLine($"{songs} songs set a section's chords, its own deceptive cadence moved in {own} appearances");
+        await Assert.That(songs).IsGreaterThan(32);
+        await Assert.That(own).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A section's own chords are refused as no degree from 1 to 7, with a leading zero, as none or more than 64, spaced
+    ///     otherwise than by one space, or given a value; one to 64 of them are kept; and degrees play as others where, laid over
+    ///     and over through as many, they are the same.
+    /// </summary>
+    [Test]
+    public async Task ChordsOutOfTheirDomain_AreRefused()
+    {
+        var section = new SectionKey(1);
+        foreach (var (option, value) in new (string?, double?)[] { ("0", null), ("8", null), ("1 8", null), ("", null), ("1  5", null), ("-1", null), ("01", null), ("1 05", null),
+                     ("1 6 4 5", 1), (null, null), (string.Join(" ", Enumerable.Repeat("1", 65)), null) })
+            await Assert.That(() => SongSets.Check([new Set(section, Chords, option, value)])).Throws<ArgumentException>().Because($"{option} {value}");
+        foreach (var option in new[] { "1", "1 6 4 5", "7 7", string.Join(" ", Enumerable.Repeat("5", 64)) })
+            SongSets.Check([new Set(section, Chords, option, null)]);
+        await Assert.That(() => SongSets.Check([new Set(section, Chords, "1 5", null), new Set(section, Chords, "4", null)])).Throws<ArgumentException>();
+        await Assert.That((SongSets.PlaysAs("1 5", "1 5 1 5"), SongSets.PlaysAs("1 5 1 5", "1 5"), SongSets.PlaysAs("1 5", "1 5 1"), SongSets.PlaysAs("1 5", "1 4 1 5")))
+            .IsEqualTo((true, false, false, false));
+    }
+
+    /// <summary>
+    ///     A template set a section, neither first nor looping, that it plays, set with its own chords too, plays the chords: the
+    ///     template recorded as their own chords playing, and told; set with the template's own degrees, the template plays,
+    ///     nothing told.
+    /// </summary>
+    [Test]
+    public async Task OwnChords_BeATemplateSetWithThem()
+    {
+        var (beaten, kept) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
+        {
+            if (FreeSection(song) is not { } id)
+                continue;
+            var at = Enumerable.Range(0, song.Map.Sections.Length).First(i => song.Map.Sections[i].SectionId == id);
+            var (scale, home, count) = (ScaleAt(song, at), At<int>(song, TracePoints.SectionHome, at), At<HarmonicRhythm>(song, TracePoints.HarmonicRhythm, at).DrawnCount);
+            if (Rmg.Core.Composition.Progressions.Templates.FirstOrDefault(x => Rmg.Core.Composition.Progressions.Named(x.Name, scale, home, count) is not null) is not { } template)
+                continue;
+            var key = FormOf(song).KeyOf(id);
+            var own = SongSets.NameOfDegrees(Rmg.Core.Composition.Progressions.Named(template.Name, scale, home, count)!.Value.Select(x => (home + x).Mod(7) + 1));
+            var withOwn = With(song, new Set(key, Progression, template.Name, null), new Set(key, Chords, own, null));
+            if (HarmoniesOf(withOwn)[at].Of(SongSets.Progression).Rule is null)
+            {
+                kept++;
+                await Assert.That(At<string?>(withOwn, TracePoints.NamedProgression, at)).IsEqualTo(template.Name).Because($"seed {song.Seed}");
+                await Assert.That(withOwn.Song.Edits!.Overridden.Where(x => x.What == "set" && (x.Choice == Progression || x.Choice == Chords))).IsEmpty().Because($"seed {song.Seed}");
+            }
+            await ScalesTest.InItsScale(withOwn, $"seed {song.Seed}, {template.Name} and its own degrees set");
+            var other = own == "1 6 4 5" ? "1 5 6 4" : "1 6 4 5";
+            if (count % 4 != 0)
+                continue;
+            var set = With(song, new Set(key, Progression, template.Name, null), new Set(key, Chords, other, null));
+            var value = HarmoniesOf(set)[at].Of(SongSets.Progression);
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, {template.Name} and {other} set");
+            if (value.Rule is StageRule.Vamp or StageRule.Planing)
+                continue;
+            beaten++;
+            await Assert.That((value.Rule, value.Misfit?.Kind, value.Used.Option)).IsEqualTo((StageRule.Fit, HarmonyMisfitKind.OwnChords, Rmg.Core.Composition.Progressions.Drawn))
+                .Because($"seed {song.Seed}");
+            await Assert.That(At<string?>(set, TracePoints.NamedProgression, at)).IsNull().Because($"seed {song.Seed}");
+            await Assert.That(ReportedOf(set, key, Progression).Single().Rule).IsEqualTo("your own chords play").Because($"seed {song.Seed}");
+        }
+        Console.WriteLine($"{beaten} templates beaten by a section's own chords, {kept} played with their own degrees set");
+        await Assert.That(beaten).IsGreaterThan(8);
+        await Assert.That(kept).IsGreaterThan(8);
+    }
+
+    /// <summary>
+    ///     Chords set the song's first section for every appearance that move its home from the tonic, or to it, stop the
+    ///     section that ends the song looping it, or start it, as that section loops only a first that starts on the tonic: its
+    ///     chords, its bass and riff the first's or its own, its lines' source with them, and its breakdown never where it loops;
+    ///     recorded as drawn, and told once, naming what follows; every other section looping as it did. The section that ends
+    ///     the song set its own drawn chords besides is told it loops by the first's chords where it does so now and they play
+    ///     other than its own. A set of the first section's one appearance alone, the first, tells no loop. Made by construction:
+    ///     a first on the tonic set to start on vi, and one away from it set to start on I, in songs whose sections loop half the
+    ///     time.
+    /// </summary>
+    [Test]
+    public async Task ChordsSetTheFirst_StopOrStartTheLastsLoop_Told()
+    {
+        var (stopped, started, broken, caused) = (0, 0, 0, 0);
+        foreach (var song in LoopingSongs(64))
+        {
+            var form = FormOf(song);
+            var (first, last) = (form.SectionIds[0], form.SectionIds[^1]);
+            if (first == last)
+                continue;
+            var drawn = DegreesIn(DrawnOf(song, first, Chords));
+            var (key, lastKey) = (form.KeyOf(first), form.KeyOf(last));
+            var given = SongSets.NameOfDegrees(drawn.Skip(1).Prepend(drawn[0] == 1 ? 6 : 1));
+            var lastDrawn = DrawnOf(song, last, Chords);
+            var set = With(song, new Set(key, Chords, given, null), new Set(lastKey, Chords, lastDrawn, null));
+            var harmonies = HarmoniesOf(set);
+            var notes = set.Song.Edits!.Overridden.Where(x => x.What == "note" && x.Choice == Chords && x.Section == key.Value && x.Rule.Contains("ends the song")).Select(x => x.Rule).ToArray();
+            var told = new List<string>();
+            var reported = new HashSet<string>();
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                var because = $"seed {song.Seed}, appearance {i}";
+                var (was, now) = (At<bool>(song, TracePoints.Loop, i), At<bool>(set, TracePoints.Loop, i));
+                await Assert.That(harmonies[i].DrawnLooped).IsEqualTo(was).Because(because);
+                await Assert.That(LoopsAt(set, i)).IsEqualTo(now).Because(because);
+                if (now)
+                    await Assert.That(At<bool>(set, TracePoints.Breakdown, i)).IsFalse().Because(because);
+                if (was == now)
+                    continue;
+                // the section that ends the song alone, which loops a first on the tonic only
+                await Assert.That(song.Map.Sections[i].SectionId).IsEqualTo(last).Because(because);
+                await Assert.That(now).IsEqualTo(drawn[0] != 1).Because(because);
+                broken += At<bool>(set, TracePoints.Breakdown, i) == At<bool>(song, TracePoints.Breakdown, i) ? 0 : 1;
+                told.Add(now
+                    ? $"the {NameOf(song, last)} that ends the song loops it now: its chords, bass and riff the {NameOf(song, first)}'s, its breakdown and drums with them"
+                    : $"the {NameOf(song, last)} that ends the song no longer loops it: its chords, bass and riff its own, its breakdown and drums with them");
+                if (now && !LaidAs(lastDrawn, harmonies[i].Of(SongSets.Chords).Used.Option!))
+                    reported.Add($"with your chords on the {NameOf(song, first)} it loops the {NameOf(song, first)}");
+                if (now)
+                    started++;
+                else
+                    stopped++;
+            }
+            await Assert.That(notes).IsEquivalentTo(told.Distinct()).Because($"seed {song.Seed}");
+            caused += reported.Count;
+            await Assert.That(ReportedOf(set, lastKey, Chords).SelectMany(x => x.Rule.Split("; ")).Where(x => x.StartsWith("with your chords"))).IsEquivalentTo(reported).Because($"seed {song.Seed}");
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, its first section set its own chords");
+            if (told.Count == 0)
+                continue;
+            var one = With(song, new Set(key, Chords, given, null) { Appearance = AppearanceOf(song, 0) });
+            await Assert.That(one.Song.Edits!.Overridden.Where(x => x.Rule.Contains("ends the song"))).IsEmpty().Because($"seed {song.Seed}, its first appearance alone");
+        }
+        Console.WriteLine($"the last section's loop stopped in {stopped} appearances and started in {started}, its breakdown moving in {broken}; {caused} told looping by the first's chords");
+        await Assert.That(stopped).IsGreaterThan(0);
+        await Assert.That(started).IsGreaterThan(0);
+        await Assert.That(caused).IsGreaterThan(0);
+    }
+
+    // every section's cadence deceiving where it plays its pattern twice or more, and sections looping half the time
+    private static readonly Genre Deceiving = TestCorpus.Always(GenreChoices.DeceptiveCadence, "sections");
+    private static readonly Genre DeceivingLoops = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
+        .Add(GenreChoices.Loop.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(0.5, 0.5, 0.5)))
+        .Add(GenreChoices.DeceptiveCadence.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(1, 1, 1)))));
+
+    /// <summary>
+    ///     Chords set the song's first section for every appearance that gain or lose its deceptive cadence's pass, cadencing
+    ///     home or not, tell it on the set for every appearance the pass comes or goes in: the first's own, a loop's, which plays
+    ///     the first's chords, and the closing section's whose loop starts or stops; every other section's cadence as it was.
+    ///     Made by construction: a first that deceives set I–IV–V–I, and one that does not I–IV–ii–V, which cadences home, in songs
+    ///     whose cadences deceive and whose sections loop half the time.
+    /// </summary>
+    [Test]
+    public async Task ChordsSetTheFirst_TellTheDeceptivePass_WhereverItMoves()
+    {
+        var (own, loops, closing) = (0, 0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: DeceivingLoops)))))
+        {
+            var form = FormOf(song);
+            var first = form.SectionIds[0];
+            if (At<HarmonicRhythm>(song, TracePoints.HarmonicRhythm, 0).DrawnCount % 4 != 0)
+                continue;
+            var key = form.KeyOf(first);
+            var given = At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, 0) is null ? "1 4 2 5" : "1 4 5 1";
+            var set = With(song, new Set(key, Chords, given, null));
+            var expected = new HashSet<string>();
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                var (was, now) = (At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, i) is not null, At<DeceptiveCadence?>(set, TracePoints.DeceptiveCadence, i) is not null);
+                if (was == now)
+                    continue;
+                var id = song.Map.Sections[i].SectionId;
+                var flips = LoopsAt(song, i) != LoopsAt(set, i);
+                // its own, a loop's, or the closing section's whose loop starts or stops, and none else
+                await Assert.That(id == first || LoopsAt(set, i) || flips).IsTrue().Because($"seed {song.Seed}, appearance {i}");
+                var whom = id == first ? "it" : $"the {NameOf(song, id)} that {(flips ? "ends the song" : "loops it")}";
+                (own, loops, closing) = id == first ? (own + 1, loops, closing) : flips ? (own, loops, closing + 1) : (own, loops + 1, closing);
+                expected.Add(now ? $"a deceptive cadence plays {whom} once more, as its chords cadence home"
+                    : $"the deceptive cadence no longer plays {whom} once more, as its chords do not cadence home");
+            }
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "note" && x.Choice == Chords && x.Rule.Contains("deceptive")).Select(x => x.Rule)).IsEquivalentTo(expected)
+                .Because($"seed {song.Seed}, {given}");
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, its first section set {given}");
+        }
+        Console.WriteLine($"a deceptive pass moved in {own} appearances of the first section, {loops} of its loops and {closing} of a closing section whose loop moved");
+        await Assert.That(own).IsGreaterThan(0);
+        await Assert.That(loops).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A closing section, which ends the song on its tonic, set "6 4 1 5" ends the song on the tonic all the same: its
+    ///     ending's chord the section's home, the bass and the line's last note on the tonic, and every part that plays the chord,
+    ///     the chords, the pad, the rhythm part and the bass, on the tonic's triad or the colour the home chord adds as the song
+    ///     ends with none set, never the vi its first bar starts on; a counter-line holds a note of its own over it, as with none
+    ///     set.
+    /// </summary>
+    [Test]
+    public async Task AClosingSectionStartingOnVi_EndsTheSongOnTheTonic()
+    {
+        var closed = 0;
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
+        {
+            var last = FormOf(song).SectionIds[^1];
+            if (Loops(song, last))
+                continue;
+            var set = With(song, new Set(FormOf(song).KeyOf(last), Chords, "6 4 1 5", null));
+            var ending = set.Map.Ending;
+            if (!FormLayers.HasFinalChord(ending.Kind) || HarmoniesOf(set)[^1].Of(SongSets.Chords).Rule is not null)
+                continue;
+            closed++;
+            var because = $"seed {song.Seed}, {ending.Kind}";
+            var common = set.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+            var tonic = common.GetStateTimeline(StateKinds.KeyOffset).GetEffectiveValueAt(ending.Start).Mod(12);
+            var scale = ScaleAt(set, set.Map.Sections.Length - 1);
+            int[] triad = [..new[] { 0, 2, 4 }.Select(x => (tonic + scale.Offsets[x]).Mod(12))];
+            await Assert.That(common.GetEffectiveStateMapAt(ending.Start + 1e-6).GetStateValue(StateKinds.ChordRoot)).IsEqualTo(0).Because(because);
+            await Assert.That(set.Notes(set.Track(TrackRole.Bass))[^1].Value.Offset.Mod(12)).IsEqualTo(tonic).Because(because);
+            var line = set.Notes(set.Track(Rmg.Tests.Forms.SongEndingTest.LineAtTheEnd(set)));
+            await Assert.That(line.Where(n => Math.Abs(n.Position - line[^1].Position) < 1e-6).Any(n => n.Value.Offset.Mod(12) == tonic)).IsTrue().Because(because);
+            // the parts that play the chord, on the tonic's triad or the colour the song's home chord adds as it ends with none set;
+            // a counter-line holds a note of its own over it, as with none set
+            int[] Final(CorpusSong of, TrackRole role) =>
+                [..of.Rendered.Tracks.Where(x => x.Role == role).SelectMany(x => x.NoteTimeline).Where(x => x.Position >= of.Swing.Apply(of.Map.Ending.Start) - 1e-6).Select(x => x.Value.Offset.Mod(12))];
+            foreach (var role in new[] { TrackRole.Chords, TrackRole.Pad, TrackRole.Rhythm, TrackRole.Bass })
+                await Assert.That(Final(set, role).Except(triad).Except(Final(song, role))).IsEmpty().Because($"{because}, {role}");
+            await ScalesTest.InItsScale(set, because);
+        }
+        Console.WriteLine($"{closed} songs set their closing section \"6 4 1 5\" and close on a chord");
+        await Assert.That(closed).IsGreaterThan(16);
+    }
+
+    /// <summary>
+    ///     How far a section's own chords set move the song, set and unset in the same songs, a section of each, neither first
+    ///     nor looping, set chords other than it drew: the songs whose other sections' notes move, as lines lead in and out of it;
+    ///     and, in songs whose cadences deceive, the appearances whose deceptive cadence, its pass played again, comes or goes,
+    ///     each told as a note; its target in <see cref="HarmonyValueReportTest" />.
+    /// </summary>
+    [Test]
+    public async Task ChordsSet_MoveTheOtherSections_AndTheDeceptivePass()
+    {
+        var (songs, others, gained, lost) = await ChordsMoves(Enumerable.Range(0, 64));
+        Console.WriteLine($"of {songs} songs a section's own chords set moved other sections' notes in {others}; its deceptive pass gained in {gained} appearances and lost in {lost}");
+        // seen of 64 seeds at offset 0, 128 songs set: the others moved in 74, the pass gained in 2 appearances and lost in 15
+        await Assert.That(songs).IsGreaterThan(64);
+        await Assert.That(others).IsGreaterThan(songs / 8);
+        await Assert.That(gained + lost).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     How many songs a section's own chords set moves (<see cref="ChordsSet_MoveTheOtherSections_AndTheDeceptivePass" />),
+    ///     the plain songs' and those of the seeds in a genre whose cadences deceive, each note of a pass gained or lost checked
+    ///     told, and every note of each song set in its chord's scale: the songs set, those whose other sections' notes move, and
+    ///     the appearances that gain a deceptive pass and lose one.
+    /// </summary>
+    internal static async Task<(int Songs, int Others, int Gained, int Lost)> ChordsMoves(IEnumerable<int> seeds)
+    {
+        var seeded = seeds.ToArray();
+        var moves = TestCorpus.Streamed<ChordsMove?>(seeded.Concat(seeded.Select(x => -1 - x)), seed =>
+        {
+            var song = TestCorpus.Unset(seed >= 0 ? TestCorpus.Get(seed) : TestCorpus.Get(-1 - seed, new SongOverrides(Genre: Deceiving)));
+            if (FreeSection(song) is not { } id)
+                return null;
+            var key = FormOf(song).KeyOf(id);
+            var set = With(song, new Set(key, Chords, ChordsOtherThan(DrawnOf(song, id, Chords), song.Seed, id), null));
+            // the notes of every other section's appearances, which a section played longer or shorter moves along
+            string Others(CorpusSong of) => string.Join(" ", of.Map.Sections.Select((span, i) => (span, i)).Where(x => x.span.SectionId != id).Select(x =>
+                string.Join(",", of.Song.Notes!.Where(n => of.Song.TrackDefinitions[n.Key] is PitchInstrumentTrack).SelectMany(n => n.Value)
+                    .Where(n => x.span.IsWithin(n.Position)).Select(n => $"{n.Position - x.span.Start:F3}:{string.Join("+", n.Value.Pitches)}"))));
+            var (gained, lost) = (0, 0);
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                if (song.Map.Sections[i].SectionId != id)
+                    continue;
+                var (was, now) = (At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, i) is not null, At<DeceptiveCadence?>(set, TracePoints.DeceptiveCadence, i) is not null);
+                (gained, lost) = (gained + (now && !was ? 1 : 0), lost + (was && !now ? 1 : 0));
+            }
+            var notes = set.Song.Edits!.Overridden.Where(x => x.What == "note" && x.Choice == Chords && x.Rule.Contains("deceptive")).Select(x => x.Rule).ToHashSet();
+            string? wrong = notes.SetEquals(new[]
+            {
+                gained > 0 ? "a deceptive cadence plays it once more, as its chords cadence home" : null,
+                lost > 0 ? "the deceptive cadence no longer plays it once more, as its chords do not cadence home" : null
+            }.OfType<string>()) ? null : $"seed {song.Seed}: told {string.Join("; ", notes)}, gained {gained}, lost {lost}";
+            return new ChordsMove(set, Others(set) == Others(song) ? 0 : 1, gained, lost, wrong);
+        });
+        var (songs, others, gainedAll, lostAll) = (0, 0, 0, 0);
+        foreach (var move in moves.OfType<ChordsMove>())
+        {
+            if (move.Wrong is { } failed)
+                throw new InvalidOperationException(failed);
+            await ScalesTest.InItsScale(move.Set, $"seed {move.Set.Seed}, a section set its own chords");
+            (songs, others, gainedAll, lostAll) = (songs + 1, others + move.Others, gainedAll + move.Gained, lostAll + move.Lost);
+        }
+        return (songs, others, gainedAll, lostAll);
+    }
+
+    // a song set its own chords, whether its other sections' notes moved, the deceptive passes its section gained and lost, and what was told wrong of them
+    private sealed record ChordsMove(CorpusSong Set, int Others, int Gained, int Lost, string? Wrong);
+
+    /// <summary>
+    ///     A template set the song's first section for every appearance that moves its own or its loops' deceptive cadence tells
+    ///     it on the set, as chords set do, a loop playing the first's harmony as it is set; in songs whose cadences deceive and
+    ///     whose sections loop half the time, the first set a template by the song.
+    /// </summary>
+    [Test]
+    public async Task ATemplateSetTheFirst_TellsItsLoopsDeceptivePass()
+    {
+        var told = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: DeceivingLoops)))))
+        {
+            var form = FormOf(song);
+            var first = form.SectionIds[0];
+            var template = Rmg.Core.Composition.Progressions.Templates[song.Seed % Rmg.Core.Composition.Progressions.Templates.Length].Name;
+            var set = With(song, new Set(form.KeyOf(first), Progression, template, null));
+            var expected = new HashSet<string>();
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+            {
+                var (was, now) = (At<DeceptiveCadence?>(song, TracePoints.DeceptiveCadence, i) is not null, At<DeceptiveCadence?>(set, TracePoints.DeceptiveCadence, i) is not null);
+                if (was == now)
+                    continue;
+                var id = song.Map.Sections[i].SectionId;
+                await Assert.That(id == first || LoopsAt(set, i)).IsTrue().Because($"seed {song.Seed}, appearance {i}");
+                var whom = id == first ? "it" : $"the {NameOf(song, id)} that loops it";
+                expected.Add(now ? $"a deceptive cadence plays {whom} once more, as its chords cadence home"
+                    : $"the deceptive cadence no longer plays {whom} once more, as its chords do not cadence home");
+            }
+            told += expected.Count;
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "note" && x.Choice == Progression && x.Rule.Contains("deceptive")).Select(x => x.Rule)).IsEquivalentTo(expected)
+                .Because($"seed {song.Seed}, {template}");
+            await ScalesTest.InItsScale(set, $"seed {song.Seed}, its first section set {template}");
+        }
+        Console.WriteLine($"{told} deceptive passes told of a template set the first section");
+        await Assert.That(told).IsGreaterThan(0);
     }
 }

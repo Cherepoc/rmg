@@ -33,7 +33,13 @@ public enum SetKind
     Amount,
 
     /// <summary>On or off, 1 or 0, for each option, such as whether a part plays.</summary>
-    Switch
+    Switch,
+
+    /// <summary>
+    ///     Whole numbers from its least to its most, as many as its most count or fewer, one at least, carried in the option
+    ///     spaced, such as a section's chords as degrees, "1 6 4 5" (<see cref="SongSets.DegreesOf" />).
+    /// </summary>
+    Degrees
 }
 
 /// <summary>Where a value set lands (<see cref="Settable" />), which decides whether an appearance's own makes it a variant of its section.</summary>
@@ -62,6 +68,9 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 {
     /// <summary>Whether a value set of it is keyed by its option as well as its section, a setting's and a switch's, each option its own.</summary>
     public bool ByOption => Kind is SetKind.Setting or SetKind.Switch;
+
+    /// <summary>The most numbers a value set of it gives, a degrees' (<see cref="SetKind.Degrees" />); none for any other.</summary>
+    public int? MaxCount { get; init; }
 }
 
 /// <summary>
@@ -209,6 +218,30 @@ public sealed class SongSets
     /// <summary>How long a section's chords last, the genre's spans by their names (<see cref="GenreChoices.HarmonicRhythm" />).</summary>
     public static Settable HarmonicRhythm => Settable[GenreChoices.HarmonicRhythm.Name];
 
+    /// <summary>
+    ///     A section's own chords, each a degree of the section's scale above its key's tonic, 1 to 7, the quality its mode makes
+    ///     it, played over and over through its pattern's chords where their count divides them, the first its home, but in a
+    ///     section that ends the song on its tonic; 64 at most.
+    /// </summary>
+    public static Settable Chords { get; } = new("section.chords", SetKind.Degrees, [], 1, Scales.StepCount, true, SetLanding.Section, false) { MaxCount = 64 };
+
+    /// <summary>The degrees an option of a degrees' entry gives, in order (<see cref="SetKind.Degrees" />); none where it is no whole numbers, single spaced, with no leading zero.</summary>
+    public static ImmutableArray<int>? DegreesOf(string option)
+    {
+        var parts = option.Split(' ');
+        return parts.All(x => x.Length is > 0 and <= 9 && x[0] != '0' && x.All(char.IsAsciiDigit)) ? [..parts.Select(int.Parse)] : null;
+    }
+
+    /// <summary>Degrees as a degrees' entry gives them, its option, spaced (<see cref="DegreesOf" />).</summary>
+    internal static string NameOfDegrees(IEnumerable<int> degrees) => string.Join(" ", degrees);
+
+    /// <summary>
+    ///     Whether degrees given play as degrees played (<see cref="DegreesOf" />): laid over and over through as many, as a
+    ///     section lays them through its chords, so that "1 5" plays as "1 5 1 5".
+    /// </summary>
+    internal static bool PlaysAs(string given, string played) => DegreesOf(given) is { } laid && DegreesOf(played) is { } chords
+                                                                && chords.Length % laid.Length == 0 && chords.Select((x, i) => x == laid[i % laid.Length]).All(x => x);
+
     /// <summary>The scale an option of the entry names (<see cref="Mode" />).</summary>
     public static Scale ScaleOf(string name) => Scales.All.Single(x => GenreChoices.Name(x.Name) == name);
 
@@ -216,7 +249,7 @@ public sealed class SongSets
     internal static string NameOfScale(Scale scale) => GenreChoices.Name(scale.Name);
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
-    public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode }.OrderBy(x => x.Name, StringComparer.Ordinal)];
+    public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
     /// <summary>The genre choices the editor sets a part in a section, its rhythm, its feel, its figure and its arpeggio, which land where the part is made.</summary>
     public static ImmutableArray<GenreChoice> PartChoices { get; } =
@@ -226,7 +259,7 @@ public sealed class SongSets
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
-    ///     time, who plays, its key, its tempo and its mode; each landing where it is decided.
+    ///     time, who plays, its key, its tempo, its mode and its own chords; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
@@ -248,20 +281,28 @@ public sealed class SongSets
 
     /// <summary>
     ///     Whether sets are some: of entries and their options, a pool's by its option alone, a setting's, an amount's and a
-    ///     switch's with a value from its least to its most, whole where it must be, an amount's with no option, one set for every
+    ///     switch's with a value from its least to its most, whole where it must be, an amount's with no option, degrees by their
+    ///     option alone, each a whole number from the least to the most and one to the most count of them, one set for every
     ///     appearance where it is set so only, and one at an address.
     /// </summary>
     public static void Check(ImmutableArray<Set> sets)
     {
         foreach (var set in sets)
         {
-            if (!Settable.TryGetValue(set.Choice, out var entry) || (entry.Kind == SetKind.Amount ? set.Option is not null : !entry.Options.Contains(set.Option!)))
+            if (!Settable.TryGetValue(set.Choice, out var entry) || entry.Kind switch
+                {
+                    SetKind.Amount => set.Option is not null,
+                    SetKind.Degrees => set.Option is null,
+                    _ => !entry.Options.Contains(set.Option!)
+                })
                 throw new ArgumentException($"{set.Choice} {set.Option} is no value a section is set.", nameof(sets));
             // a value out of range, NaN among them, failing the test that it is within
             if (entry.Kind switch
                 {
                     SetKind.Pool => set.Value is not null,
                     SetKind.Switch => set.Value is not (0.0 or 1.0),
+                    SetKind.Degrees => set.Value is not null || DegreesOf(set.Option!) is not { } degrees || degrees.Length > (entry.MaxCount ?? throw new InvalidOperationException($"{entry.Name} has no most count."))
+                                       || degrees.Any(x => x < entry.Min || x > entry.Max),
                     _ => set.Value is not { } value || !(value >= entry.Min && value <= entry.Max) || entry.Whole && value != Math.Round(value)
                 })
                 throw new ArgumentException($"{set.Choice} {set.Option} is set {RangeOf(entry)}.", nameof(sets));
@@ -278,6 +319,7 @@ public sealed class SongSets
     {
         SetKind.Pool => "by its option alone",
         SetKind.Switch => "1 to play or 0 to rest",
+        SetKind.Degrees => $"by its option alone, 1 to {entry.MaxCount} whole numbers from {entry.Min} to {entry.Max}, spaced",
         _ => $"a {(entry.Whole ? "whole " : "")}value from {entry.Min} to {entry.Max}"
     };
 
@@ -306,12 +348,12 @@ public sealed class SongSets
 
     /// <summary>
     ///     The value an entry is set in a section as the appearance read in has it, its own over every appearance's: a pool's
-    ///     option, or the value set at a setting's or a switch's option, or an amount; none where it is not set. Read without
+    ///     option or degrees', or the value set at a setting's or a switch's option, or an amount; none where it is not set. Read without
     ///     a record, where what the section plays is recorded after it (<see cref="AppearanceSets" />).
     /// </summary>
     internal SetValue? Of(Settable entry, SectionKey section, string? option) => entry.Kind switch
     {
-        SetKind.Pool => OptionOf(section, entry.Name) is { } chosen ? new SetValue(chosen, null) : null,
+        SetKind.Pool or SetKind.Degrees => OptionOf(section, entry.Name) is { } chosen ? new SetValue(chosen, null) : null,
         _ => _sets.TryGetValue((section.Value, entry.Name, entry.ByOption ? option : null), out var value) ? new SetValue(option, value) : null
     };
 

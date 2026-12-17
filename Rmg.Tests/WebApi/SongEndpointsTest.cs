@@ -300,7 +300,8 @@ public sealed class SongEndpointsTest
     /// <summary>
     ///     A section's energy set by its section's key, an amount with no option, is what the view says the section plays, beside
     ///     what the song drew; one set with an option or out of its range is refused; and the options name every value of a
-    ///     section's own with its kind and range, a mode's options with their scales.
+    ///     section's own with its kind and range, a mode's options with their scales, and a section's own chords as degrees with
+    ///     their most count; a chords set of a degree out of its range, or given a value, is refused.
     /// </summary>
     [Test]
     public async Task ASectionsEnergySet_IsWhatTheViewSaysItPlays_BesideWhatTheSongDrew()
@@ -321,11 +322,15 @@ public sealed class SongEndpointsTest
             await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
             foreach (var appearance in made.View.Appearances.Where(x => x.Section == section))
                 await Assert.That(appearance.Values["section.energy"]).IsEqualTo(new SectionValueView(drawn, new SetValue(null, 1.25)));
-            foreach (var wrong in new[] { new SetRequest(section, "section.energy", "up", 1), new SetRequest(section, "section.energy", null, 3) })
+            foreach (var wrong in new[]
+                     {
+                         new SetRequest(section, "section.energy", "up", 1), new SetRequest(section, "section.energy", null, 3), new SetRequest(section, "section.chords", "1 8", null),
+                         new SetRequest(section, "section.chords", "1 6 4 5", 1)
+                     })
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
-            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel"]);
+            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.chords", "section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel"]);
             await Assert.That(options.All(x => !x.EveryAppearanceOnly)).IsTrue();
             // a mode's options each with its scale, and no other entry's
             var mode = options.Single(x => x.Name == "section.mode");
@@ -335,6 +340,9 @@ public sealed class SongEndpointsTest
             await Assert.That((energy.Kind, energy.Options.Length, energy.Min, energy.Max, energy.Whole)).IsEqualTo(("amount", 0, -2.0, 2.0, false));
             var plays = options.Single(x => x.Name == "section.plays");
             await Assert.That((plays.Kind, plays.Min, plays.Max, plays.Options.Contains("bass"))).IsEqualTo(("switch", (double?)null, (double?)null, true));
+            var chords = options.Single(x => x.Name == "section.chords");
+            await Assert.That((chords.Kind, chords.Options.Length, chords.Min, chords.Max, chords.Whole, chords.MaxCount)).IsEqualTo(("degrees", 0, 1.0, 7.0, true, 64));
+            await Assert.That(options.Where(x => x != chords).All(x => x.MaxCount is null)).IsTrue();
         }
         finally
         {

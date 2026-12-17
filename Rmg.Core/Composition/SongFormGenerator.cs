@@ -639,7 +639,9 @@ internal sealed class SongFormGenerator
     ///     The ending's bars: the home bar of the song's last section, every pitched track's first note of it moved to
     ///     the downbeat and held, or its first of the section if it rests in that bar, or its last before the section if
     ///     it rests in all of it, the melody's as its last note, on the root; the drums' state with no notes, for the
-    ///     fills to land on; and the bass on the chord's root.
+    ///     fills to land on; and the bass on the chord's root. The chord the section's home, its first bar's where that is
+    ///     its home, as a drawn first chord always is, and the home plain where it starts elsewhere, as chords the editor
+    ///     sets it may (<see cref="SongSets.Chords" />).
     /// </summary>
     /// <param name="length">How long the chord is held, in beats.</param>
     /// <param name="duration">How long the ending is, in beats.</param>
@@ -654,6 +656,11 @@ internal sealed class SongFormGenerator
     )
     {
         var homeBar = lastSection.Timeline.Trim(lastSection.Meter.BarDuration);
+        // the home bar's chord where it is the home, its own colour, move and scale with it, else the home in the section's
+        // scale, unmoved
+        var homeCommon = homeBar.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(StateKinds.ChordRoot) == 0
+            ? homeBar.CommonStateTimelineMap
+            : homeBar.CommonStateTimelineMap.Except([StateKinds.ChordRoot, StateKinds.ChordShift, StateKinds.ScaleAlterations]);
         // every track plays the home bar's chord as its earliest note has it, the downbeat's, whichever note it takes its
         // own state from; where no part plays in the home bar, the home chord as the song last played it, a section's
         // before, rather than the shapes the parts last played, a cadence's among them
@@ -697,8 +704,8 @@ internal sealed class SongFormGenerator
         // so that a note there, as an imitation entering a bar late, plays over it
         var bar = lastSection.Meter.BarDuration;
         var common = duration > bar + 1e-9
-            ? new[] { homeBar.CommonStateTimelineMap, homeBar.CommonStateTimelineMap.GetEffectiveStateMapAt(0).ToStateTimelineMap(duration - bar) }.Unroll()
-            : homeBar.CommonStateTimelineMap;
+            ? new[] { homeCommon, homeCommon.GetEffectiveStateMapAt(0).ToStateTimelineMap(duration - bar) }.Unroll()
+            : homeCommon;
         return TrackEventStateTimelineMap.Merge(
             [
                 TrackEventStateTimelineMap.Create(common.Duration, tracks, common),

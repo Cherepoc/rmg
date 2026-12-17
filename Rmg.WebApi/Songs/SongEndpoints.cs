@@ -217,19 +217,21 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 
 /// <summary>
 ///     A value of a section's own it may be set (<see cref="Settable" />), as a request's set names it: its name, its kind by
-///     name (<c>pool</c>, <c>amount</c> or <c>switch</c>), its options, and the least and the most of an amount, whole where it
-///     must be, none for a pool, set by its option, or a switch, set 1 to play or 0 to rest; whether it is set for every
-///     appearance of a section only; and a mode's options' scales, each its semitones above its tonic.
+///     name (<c>pool</c>, <c>amount</c>, <c>switch</c> or <c>degrees</c>), its options, and the least and the most of an amount
+///     or of each of degrees, whole where it must be, none for a pool, set by its option, or a switch, set 1 to play or 0 to
+///     rest; the most degrees set, given spaced in the option; whether it is set for every appearance of a section only; and
+///     a mode's options' scales, each its semitones above its tonic.
 /// </summary>
+/// <param name="MaxCount">The most numbers a degrees' option gives, a section's own chords' (<see cref="SongSets.Chords" />); none for any other.</param>
 /// <param name="Offsets">Each option's scale, in the options' order, its semitones above its tonic, a mode's (<see cref="SongSets.Mode" />); none for any other.</param>
-public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, bool EveryAppearanceOnly,
+public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, int? MaxCount, bool EveryAppearanceOnly,
     ImmutableArray<ImmutableArray<int>>? Offsets)
 {
     // the mode alone among the entries names scales, whose notes the page shows a mode by, every other entry's options
     // telling what they are by their names
     public static SectionValueOption Of(Settable entry) =>
-        new(entry.Name, char.ToLowerInvariant(entry.Kind.ToString()[0]) + entry.Kind.ToString()[1..], entry.Options, entry.Min, entry.Max, entry.Whole, entry.EveryAppearanceOnly,
-            entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null);
+        new(entry.Name, char.ToLowerInvariant(entry.Kind.ToString()[0]) + entry.Kind.ToString()[1..], entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
+            entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null);
 }
 
 /// <summary>RMG's version: the songs' number, which goes up when the songs change, the edited songs' fingerprint beside it, which an edited link names with it, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>
