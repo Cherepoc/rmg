@@ -48,9 +48,9 @@ internal static class SectionTempo
     public static ByConvention ModulationChance { get; } = new(0, 0.05, 0.5);
 
     /// <summary>
-    ///     Every appearance's tempo as a multiple of the song's, by its place, each drawing from a sequence of its own: the
-    ///     first section's the song's; a section that played before at the tempo it played at, mostly; else now and then the
-    ///     tempo before it by a metric ratio, within the factors' range; else its own, or the song's.
+    ///     What every appearance draws of its tempo, by its place, each from a sequence of its own (<see cref="Play" />): whether it
+    ///     plays at a tempo of its own and which, whether it keeps the one it played at before, and whether it takes the one
+    ///     before it by a metric ratio, and which.
     /// </summary>
     /// <param name="appearances">An appearance's draws, by its place.</param>
     /// <param name="unconventionality">The feel facet of a section's unconventionality, by its id, which its appearances lean by.</param>
@@ -58,36 +58,57 @@ internal static class SectionTempo
     /// <param name="roles">What each section does in the song's form, by its id.</param>
     /// <param name="genre">The genre whose chances of a section's own tempo and of one by a metric ratio an appearance draws (<see cref="GenreChoices.SectionChanges" />).</param>
     /// <param name="departs">Whether the song leaves its time at all, which a section at a tempo of its own does (<see cref="Groove.DepartChance" />).</param>
-    public static ImmutableArray<double> Generate(
+    public static ImmutableArray<Drawn> Draw(
         Func<int, IGenerationContext> appearances,
         Func<int, double> unconventionality,
         IReadOnlyList<int> played,
         IReadOnlyDictionary<int, SectionRole> roles,
         Genre genre,
         bool departs
-    )
-    {
-        var tempos = new List<double>();
-        var last = new Dictionary<int, double>();
-        var (lowest, highest) = (Factors.Min(x => x.Factor), Factors.Max(x => x.Factor));
-        for (var i = 0; i < played.Count; i++)
+    ) =>
+    [
+        ..played.Select((id, i) =>
         {
-            var id = played[i];
             var drawing = appearances(i);
             var facet = unconventionality(id);
             var hasOwn = drawing.TestProbability(SectionContrast.Of(roles[id]).Chance(Chance.At(facet, genre.Chance(GenreChoices.SectionChanges, "tempo")), 1)) && departs;
             var factor = drawing.Pick(ByConvention.Weigh(Factors, facet));
             var keeps = drawing.TestProbability(KeepChance.At(facet));
             var modulates = drawing.TestProbability(ModulationChance.At(facet, genre.Chance(GenreChoices.SectionChanges, "modulation"))) && departs;
-            var ratio = MetricRatios[drawing.GenerateInt(0, MetricRatios.Length)];
-            var modulated = i > 0 ? tempos[i - 1] * ratio : 1;
+            return new Drawn(hasOwn, factor, keeps, modulates, MetricRatios[drawing.GenerateInt(0, MetricRatios.Length)]);
+        })
+    ];
+
+    /// <summary>What an appearance draws of its tempo (<see cref="Draw" />).</summary>
+    public readonly record struct Drawn(bool HasOwn, double Factor, bool Keeps, bool Modulates, double Ratio);
+
+    /// <summary>
+    ///     Every appearance's tempo as a multiple of the song's, by its place, as it draws it (<see cref="Draw" />): the first
+    ///     section's the song's; a section that played before at the tempo it played at, mostly; else now and then the tempo
+    ///     before it by a metric ratio, within the factors' range; else its own, or the song's. An appearance the editor sets a
+    ///     tempo plays it in place of the one it draws, so that the section's later appearances that keep theirs keep it, and
+    ///     one after it taking its tempo by a metric ratio takes it from it; but the song's first appearance, which sets the
+    ///     song's tempo, told as the rule it plays a set otherwise by.
+    /// </summary>
+    /// <param name="played">The song's sections as it plays them, by their ids.</param>
+    /// <param name="given">The tempo the editor sets an appearance, by its place, as a multiple of the song's, none where it is set none (<see cref="SongSets.Tempo" />).</param>
+    public static ImmutableArray<(double Tempo, StageRule? Rule)> Play(ImmutableArray<Drawn> draws, IReadOnlyList<int> played, Func<int, double?> given)
+    {
+        var tempos = new List<(double Tempo, StageRule? Rule)>();
+        var last = new Dictionary<int, double>();
+        var (lowest, highest) = (Factors.Min(x => x.Factor), Factors.Max(x => x.Factor));
+        for (var i = 0; i < played.Count; i++)
+        {
+            var (id, draw) = (played[i], draws[i]);
+            var modulated = i > 0 ? tempos[i - 1].Tempo * draw.Ratio : 1;
             // the first section sets the song's tempo
-            var tempo = id == played[0] ? 1
-                : keeps && last.TryGetValue(id, out var before) ? before
-                : modulates && modulated >= lowest - 1e-9 && modulated <= highest + 1e-9 ? modulated
-                : hasOwn ? factor : 1;
-            tempos.Add(tempo);
-            last[id] = tempo;
+            var drawn = id == played[0] ? 1
+                : draw.Keeps && last.TryGetValue(id, out var before) ? before
+                : draw.Modulates && modulated >= lowest - 1e-9 && modulated <= highest + 1e-9 ? modulated
+                : draw.HasOwn ? draw.Factor : 1;
+            var set = given(i);
+            tempos.Add(set is null ? (drawn, null) : i == 0 ? (drawn, StageRule.First) : (set.Value, null));
+            last[id] = tempos[i].Tempo;
         }
 
         return [..tempos];

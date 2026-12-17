@@ -63,6 +63,16 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
     public bool ByOption => Kind is SetKind.Setting or SetKind.Switch;
 }
 
+/// <summary>Why an appearance plays a key or a tempo the editor sets it otherwise, where a stage plays them (<see cref="SetLanding.Stage" />).</summary>
+public enum StageRule
+{
+    /// <summary>The song's first appearance, whose key and tempo are the song's.</summary>
+    First,
+
+    /// <summary>A loop, which plays in the key of the section it loops.</summary>
+    Loop
+}
+
 /// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
 public sealed record SetValue(string? Option, double? Value);
 
@@ -155,7 +165,17 @@ public sealed class SongSets
 
     /// <summary>An appearance's tempo, as a ratio to the song's, each of the engine's factors and the song's own (<see cref="SectionTempo.Factors" />).</summary>
     public static Settable Tempo { get; } = new("section.tempo", SetKind.Pool,
-        [..SectionTempo.Factors.Select(x => x.Factor).Append(1).Order().Select(RatioOf)], null, null, false, SetLanding.Stage);
+        [..TempoFactors.Order().Select(RatioOf)], null, null, false, SetLanding.Stage);
+
+    // the tempos an appearance is set, the engine's factors and the song's own
+    private static IEnumerable<double> TempoFactors => SectionTempo.Factors.Select(x => x.Factor).Append(1);
+
+    /// <summary>The factor an option of the entry names, the engine's own, 1 for "1:1" (<see cref="Tempo" />).</summary>
+    internal static double TempoOf(string name) =>
+        TempoFactors.SingleOrDefault(x => RatioOf(x) == name) is var factor and > 0 ? factor : throw new ArgumentException($"{name} is no tempo.", nameof(name));
+
+    /// <summary>A tempo as the entry names it, its option, none where it is none of them, as one taken by a metric ratio may be (<see cref="Tempo" />).</summary>
+    internal static string? NameOfTempo(double factor) => TempoFactors.Where(x => Math.Abs(x - factor) < 1e-9).Select(RatioOf).FirstOrDefault();
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo }.OrderBy(x => x.Name, StringComparer.Ordinal)];

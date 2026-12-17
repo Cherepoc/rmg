@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using Rmg.Core;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
@@ -9,7 +10,7 @@ namespace Rmg.Tests.Sets;
 
 /// <summary>
 ///     A value of a section's own set (<see cref="SongSets.Settable" />), its energy, its length, its drums' time feel, who
-///     plays and its texture, as the editor sets it, and the record of what it drew and played (<see cref="SectionValueTrace" />).
+///     plays, its texture, its key and its tempo, as the editor sets it, and the record of what it drew and played (<see cref="SectionValueTrace" />).
 /// </summary>
 public sealed class SectionValueTest
 {
@@ -18,6 +19,8 @@ public sealed class SectionValueTest
     private static readonly string TimeFeel = SongSets.TimeFeel.Name;
     private static readonly string Plays = SongSets.Plays.Name;
     private static readonly string TextureChoice = SongSets.Texture.Name;
+    private static readonly string KeyChoice = SongSets.Key.Name;
+    private static readonly string Tempo = SongSets.Tempo.Name;
 
     private static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
 
@@ -173,22 +176,21 @@ public sealed class SectionValueTest
     }
 
     /// <summary>
-    ///     A set of a value this version does not play yet is reported played otherwise where its appearance plays, and not where
-    ///     its appearance is not played, which is not applied; an energy set is never reported, as it lands.
+    ///     A set of an appearance the song does not play is not applied, and not reported played otherwise, beside sets of the
+    ///     section that are; an energy set is never reported, as it lands.
     /// </summary>
     [Test]
-    public async Task AValueNotPlayedYet_IsReportedWhereItsAppearancePlays()
+    public async Task ASetOfAnAppearanceNotPlayed_IsNotApplied()
     {
         foreach (var song in TestCorpus.Stream(16))
         {
             var form = FormOf(song);
             var key = form.KeyOf(MiddleOf(song));
             var missing = new Appearance(99, 0);
-            var set = With(song, new Set(key, SongSets.Tempo.Name, "3:2", null), new Set(key, SongSets.Key.Name, null, 2) { Appearance = missing }, new Set(key, Energy, null, 1));
+            var set = With(song, new Set(key, Tempo, "3:2", null), new Set(key, KeyChoice, null, 2) { Appearance = missing }, new Set(key, KeyChoice, null, 3), new Set(key, Energy, null, 1));
             var reported = set.Song.Edits!.Overridden.Except(song.Song.Edits!.Overridden).ToArray();
-            await Assert.That(reported.Select(x => (x.Choice, x.Option, x.Section))).IsEquivalentTo([((string?)SongSets.Tempo.Name, (string?)null, (long?)key.Value)])
-                .Because($"seed {song.Seed}");
-            await Assert.That(set.Song.Edits!.NotApplied.Except(song.Song.Edits!.NotApplied).Select(x => (x.Choice, x.Appearance))).IsEquivalentTo([(SongSets.Key.Name, (Appearance?)missing)])
+            await Assert.That(reported.Any(x => x.Choice == Energy || x.Appearance == missing)).IsFalse().Because($"seed {song.Seed}");
+            await Assert.That(set.Song.Edits!.NotApplied.Except(song.Song.Edits!.NotApplied).Select(x => (x.Choice, x.Appearance))).IsEquivalentTo([((string?)KeyChoice, (Appearance?)missing)])
                 .Because($"seed {song.Seed}");
         }
     }
@@ -980,5 +982,390 @@ public sealed class SectionValueTest
 
         // a rule by its words, a part's name left out
         static string Named(string rule) => rule.StartsWith("the song brings") ? "the song brings a part in here" : rule.EndsWith("no notes here") ? "a part has no notes here" : rule;
+    }
+
+    // what an appearance drew and played of its key or its tempo, as the stage that plays them records it
+    private static SectionValueTrace StagedAt(CorpusSong song, int index, string choice) => OwnValuesAt(song, index, choice).Single();
+
+    // the key at a position, in semitones from the song's, as the song's key changes have it, before any chain leading into one
+    private static int KeyAt(CorpusSong song, double position) =>
+        ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).LastOrDefault(x => x.Position <= position + 1e-9)?.Semitones ?? 0;
+
+    // the key an appearance starts in
+    private static int KeyAt(CorpusSong song, int index) => KeyAt(song, song.Map.Sections[index].Start);
+
+    // how far the song's key lifts for good within an appearance, each key once, nearest none: the key its last pattern starts
+    // in above its own, against the one before's
+    private static int LiftIn(CorpusSong song, int index)
+    {
+        int Above(int i) => KeyAt(song, song.Map.Sections[i].Patterns.Last().Start) - (int)StagedAt(song, i, KeyChoice).Drawn.Value!.Value;
+        return (Above(index) - (index > 0 ? Above(index - 1) : 0) + 5).Mod(12) - 5;
+    }
+
+    // an appearance's tempo as a multiple of the song's, as the song's sections play them
+    private static double TempoAt(CorpusSong song, int index) => ((ImmutableArray<double>)song.Trace.Single(x => x.Point == TracePoints.SectionTempo).Value!)[index];
+
+    // whether an appearance loops the song's first section's lines, as it plays, its variant's
+    private static bool LoopsAt(CorpusSong song, int index) => song.EntryAt(TracePoints.LinesFrom, index) is not null;
+
+    /// <summary>
+    ///     Every section set the key it drew, and the tempo where every appearance of it drew one of the entry's, for every
+    ///     appearance, plays the song as it was, note for note, and so does the last appearance set both alone, as neither makes
+    ///     a variant; neither reported played otherwise, nor noted moving the hook intro.
+    /// </summary>
+    [Test]
+    public async Task AKeyAndATempoSetAtTheDrawn_PlayTheSongAsItWas()
+    {
+        var moved = 0;
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var spans = song.Map.Sections;
+            Set[] AtDrawn(int id, IEnumerable<int> appearances, Appearance? appearance)
+            {
+                var key = form.KeyOf(id);
+                var tempos = appearances.Select(i => StagedAt(song, i, Tempo).Drawn.Value!.Value).ToArray();
+                Set[] sets = [new(key, KeyChoice, null, StagedAt(song, appearances.First(), KeyChoice).Drawn.Value) { Appearance = appearance }];
+                return SongSets.NameOfTempo(tempos[0]) is { } ratio && tempos.All(x => Math.Abs(x - tempos[0]) < 1e-9)
+                    ? [..sets, new Set(key, Tempo, ratio, null) { Appearance = appearance }]
+                    : sets;
+            }
+            var every = form.SectionIds.Distinct().SelectMany(id => AtDrawn(id, Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id), null)).ToArray();
+            moved += every.Any(x => x.Choice == KeyChoice && x.Value != 0 || x.Choice == Tempo && x.Option != "1:1") ? 1 : 0;
+            var at = spans.Length - 1;
+            foreach (var set in new[] { With(song, every), With(song, AtDrawn(spans[at].SectionId, [at], AppearanceOf(song, at))) })
+            {
+                await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
+                await Assert.That(set.Variants.SetEquals(song.Variants)).IsTrue().Because($"seed {song.Seed}");
+                await Assert.That(set.Song.Edits!.Overridden.Any(x => (x.Choice == KeyChoice || x.Choice == Tempo) && (x.What == "set" || x.Rule.Contains("hook intro") || x.Rule.Contains("octave"))))
+                    .IsFalse().Because($"seed {song.Seed}");
+            }
+        }
+        Console.WriteLine($"{moved} of 64 songs set a key or a tempo other than the song's");
+        await Assert.That(moved).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A section's key set for every appearance is the key each appearance of it starts in, above whatever the song's key
+    ///     has lifted by then, and noted where the song's key lifts within it; set for one, in that one alone; every other
+    ///     appearance's key exactly as it was, but those after one it reaches that start an octave away, nearest its key, noted;
+    ///     the record says what it drew and played; and the set is reported where the song's first appearance, whose key is the
+    ///     song's, or a loop, in the key of the section it loops, plays it otherwise, and never otherwise.
+    /// </summary>
+    [Test]
+    public async Task AKeySet_IsTheAppearancesKey_OrReported_TheOthersAsTheyWere()
+    {
+        var (reported, lifted, folds) = (0, 0, 0);
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = MiddleOf(song);
+            var key = form.KeyOf(id);
+            var spans = song.Map.Sections;
+            var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
+            var appearance = AppearanceOf(song, at);
+            var value = StagedAt(song, at, KeyChoice).Drawn.Value == 5 ? -2 : 5;
+            foreach (var (set, reached, own) in new[]
+                     {
+                         (With(song, new Set(key, KeyChoice, null, value)), (Func<int, bool>)(i => spans[i].SectionId == id), (Appearance?)null),
+                         (With(song, new Set(key, KeyChoice, null, value) { Appearance = appearance }), i => i == at, appearance)
+                     })
+            {
+                var (rules, lifts, folded) = (new HashSet<string>(), new HashSet<string>(), 0);
+                for (var i = 0; i < spans.Length; i++)
+                {
+                    var because = $"seed {song.Seed}, appearance {i}";
+                    var (record, before) = (StagedAt(set, i, KeyChoice), StagedAt(song, i, KeyChoice));
+                    await Assert.That(record.Drawn).IsEqualTo(before.Drawn).Because(because);
+                    var rule = !reached(i) || before.Drawn.Value == value ? null : i == 0 ? "plays first: set the song's key" : LoopsAt(set, i) ? "follows the section it loops" : null;
+                    if (reached(i) && rule is null)
+                    {
+                        await Assert.That(record.Used).IsEqualTo(new SetValue(null, value)).Because(because);
+                        // the song's key lifted by then, as far as it was above what the section drew
+                        var lift = (KeyAt(song, i) - (int)before.Drawn.Value!.Value).Mod(12);
+                        await Assert.That((KeyAt(set, i) - value).Mod(12)).IsEqualTo(lift).Because(because);
+                        if (LiftIn(song, i) is not 0 and var within)
+                            lifts.Add($"{within:+0;-0}");
+                    }
+                    else if (KeyAt(set, i) != KeyAt(song, i))
+                    {
+                        // an octave from where it started, nearest the key before
+                        // a loop or the first appearance set a key reported, which plays its own all the same, after another
+                        await Assert.That((KeyAt(set, i) - KeyAt(song, i)).Mod(12) == 0 && (!reached(i) || rule is not null)).IsTrue().Because(because);
+                        folded += reached(i) ? 0 : 1;
+                    }
+                    else
+                        await Assert.That(record.Used).IsEqualTo(before.Used).Because(because);
+                    if (rule is not null)
+                        rules.Add(rule);
+                }
+                await Assert.That(ReportedOf(set, key, KeyChoice, own).Select(x => x.Rule.Split("; ")).SingleOrDefault() ?? []).IsEquivalentTo(rules).Because($"seed {song.Seed}");
+                var noted = NotedOf(set, key, KeyChoice, own).Select(x => x.Rule).ToArray();
+                await Assert.That(noted.Where(x => x.Contains("still lifts")).Select(x => x.Split(' ').SkipWhile(w => w != "lifts").ElementAt(1)).ToHashSet().SetEquals(lifts)).IsTrue()
+                    .Because($"seed {song.Seed}: {string.Join(", ", noted)}");
+                await Assert.That(noted.Count(x => x.Contains("an octave")) > 0).IsEqualTo(folded > 0).Because($"seed {song.Seed}");
+                await Assert.That(noted.All(x => x.Contains("still lifts") || x.Contains("an octave") || x.Contains("hook intro"))).IsTrue().Because($"seed {song.Seed}");
+                (reported, lifted, folds) = (reported + (rules.Count > 0 ? 1 : 0), lifted + (lifts.Count > 0 ? 1 : 0), folds + folded);
+            }
+        }
+        Console.WriteLine($"of 128 sets, {reported} reported played otherwise, {lifted} noted lifting, {folds} appearances after them an octave away");
+    }
+
+    /// <summary>
+    ///     A section's tempo set for every appearance is each appearance's tempo, as the song's sections play them; set for one, in
+    ///     that one alone; every other appearance's as it was but where the set reaches it, noted: a later appearance of the
+    ///     section that keeps the tempo it played at, and those after it taking theirs by a metric ratio from the one before; the
+    ///     record says what it drew, as a ratio with no option, and what it played; and the set is reported where the song's
+    ///     first appearance, whose tempo is the song's, plays it otherwise, and never otherwise. The view gives the drawn as a
+    ///     value alone, through the wire as well.
+    /// </summary>
+    [Test]
+    public async Task ATempoSet_IsTheAppearancesTempo_OrReported_TheOthersAsTheyWere()
+    {
+        var reach = new Dictionary<string, int>();
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = MiddleOf(song);
+            var key = form.KeyOf(id);
+            var spans = song.Map.Sections;
+            var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
+            var appearance = AppearanceOf(song, at);
+            var option = Enumerable.Range(0, spans.Length).Any(i => spans[i].SectionId == id && Math.Abs(StagedAt(song, i, Tempo).Drawn.Value!.Value - 4 / 3.0) < 1e-9) ? "3:4" : "4:3";
+            var factor = SongSets.TempoOf(option);
+            // and its first appearance alone, where it plays again, whose later ones may keep it
+            var earliest = Enumerable.Range(0, spans.Length).First(i => spans[i].SectionId == id);
+            var once = AppearanceOf(song, earliest);
+            foreach (var (set, reached, own) in new[]
+                     {
+                         (With(song, new Set(key, Tempo, option, null)), (Func<int, bool>)(i => spans[i].SectionId == id), (Appearance?)null),
+                         (With(song, new Set(key, Tempo, option, null) { Appearance = appearance }), i => i == at, appearance),
+                         (With(song, new Set(key, Tempo, option, null) { Appearance = once }), i => i == earliest, once)
+                     }.Where(x => x.Item3 != once || earliest != at))
+            {
+                var moved = 0;
+                var view = SongViews.Make(set.Song, set.Rendered, set.Trace, set.VariantTrace);
+                for (var i = 0; i < spans.Length; i++)
+                {
+                    var because = $"seed {song.Seed}, appearance {i}";
+                    var (record, before) = (StagedAt(set, i, Tempo), StagedAt(song, i, Tempo));
+                    await Assert.That(record.Drawn).IsEqualTo(before.Drawn).Because(because);
+                    await Assert.That(record.Drawn.Option).IsNull().Because(because);
+                    await Assert.That(record.Used.Value!.Value).IsEqualTo(TempoAt(set, i)).Because(because);
+                    await Assert.That(record.Used.Option).IsEqualTo(SongSets.NameOfTempo(record.Used.Value!.Value)).Because(because);
+                    await Assert.That(view.Appearances[i].Values[Tempo]).IsEqualTo(new SectionValueView(record.Drawn, record.Used)).Because(because);
+                    if (reached(i))
+                        await Assert.That(TempoAt(set, i)).IsEqualTo(i == 0 ? 1 : factor).Within(1e-9).Because(because);
+                    else if (Math.Abs(TempoAt(set, i) - TempoAt(song, i)) > 1e-9)
+                        moved++;
+                    else
+                        await Assert.That(record.Used).IsEqualTo(before.Used).Because(because);
+                }
+                await Assert.That(ReportedOf(set, key, Tempo, own).Select(x => x.Rule)).IsEquivalentTo(reached(0) ? ["plays first: set the song's tempo"] : Array.Empty<string>())
+                    .Because($"seed {song.Seed}");
+                // every appearance the set moves beyond those it reaches noted, as its section's keeping it or by a metric ratio
+                var noted = NotedOf(set, key, Tempo, own).Select(x => x.Rule).Where(x => !x.Contains("hook intro")).ToArray();
+                await Assert.That(noted.Length > 0).IsEqualTo(moved > 0).Because($"seed {song.Seed}");
+                foreach (var rule in noted)
+                {
+                    var kind = rule.Contains("keep it") ? "keep" : rule.Contains("metric ratio") ? "metric ratio" : throw new InvalidOperationException(rule);
+                    reach[kind] = reach.GetValueOrDefault(kind) + 1;
+                }
+                // the view's value through the wire as it gives it, the drawn a number with no option
+                var json = JsonSerializer.Serialize(view.Appearances[at].Values[Tempo], JsonSerializerOptions.Web);
+                await Assert.That(JsonSerializer.Deserialize<SectionValueView>(json, JsonSerializerOptions.Web)).IsEqualTo(view.Appearances[at].Values[Tempo]).Because($"seed {song.Seed}");
+            }
+        }
+        Console.WriteLine("reached beyond the set: " + string.Join(", ", reach.Select(x => $"{x.Key} {x.Value}")));
+        await Assert.That(reach.GetValueOrDefault("keep")).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A key and a tempo set the song's first section, for every appearance, are reported played otherwise in its first
+    ///     appearance alone, whose key and tempo are the song's, and played in its later ones; a key set a loop, in a genre whose
+    ///     sections loop, is reported, as it plays in the key of the section it loops, the song as it was.
+    /// </summary>
+    [Test]
+    public async Task AKeyOrATempoARulePlaysOtherwise_IsReported()
+    {
+        var later = 0;
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var first = form.KeyOf(form.SectionIds[0]);
+            var set = With(song, new Set(first, KeyChoice, null, 2), new Set(first, Tempo, "3:2", null));
+            await Assert.That(ReportedOf(set, first, KeyChoice, null).Select(x => x.Rule)).IsEquivalentTo(["plays first: set the song's key"]).Because($"seed {song.Seed}");
+            await Assert.That(ReportedOf(set, first, Tempo, null).Select(x => x.Rule)).IsEquivalentTo(["plays first: set the song's tempo"]).Because($"seed {song.Seed}");
+            await Assert.That((KeyAt(set, 0), TempoAt(set, 0))).IsEqualTo((0, 1.0)).Because($"seed {song.Seed}");
+            foreach (var i in Enumerable.Range(1, set.Map.Sections.Length - 1).Where(i => set.Map.Sections[i].SectionId == form.SectionIds[0]))
+            {
+                later++;
+                await Assert.That(StagedAt(set, i, KeyChoice).Used).IsEqualTo(new SetValue(null, 2)).Because($"seed {song.Seed}, appearance {i}");
+                await Assert.That(TempoAt(set, i)).IsEqualTo(1.5).Because($"seed {song.Seed}, appearance {i}");
+            }
+        }
+        Console.WriteLine($"{later} later appearances of the first section set a key and a tempo");
+        await Assert.That(later).IsGreaterThan(0);
+        var loops = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Loop, "sections")))))
+        {
+            var form = FormOf(song);
+            foreach (var loop in form.SectionIds.Distinct().Where(x => Loops(song, x)))
+            {
+                loops++;
+                var looped = With(song, new Set(form.KeyOf(loop), KeyChoice, null, 3));
+                await Assert.That(ReportedOf(looped, form.KeyOf(loop), KeyChoice, null).Select(x => x.Rule)).IsEquivalentTo(["follows the section it loops"]).Because($"seed {song.Seed}");
+                await Assert.That(Midi(looped).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
+            }
+        }
+        Console.WriteLine($"{loops} loops set a key");
+        await Assert.That(loops).IsGreaterThan(0);
+    }
+
+    // whether a section loops the song's first's lines, as it is made, its first appearance's
+    private static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id);
+
+    /// <summary>
+    ///     A key set an appearance taken apart from its section, which loops where its section does not or no longer loops
+    ///     where it does, is judged as the appearance plays: reported where it loops, played where it does not.
+    /// </summary>
+    [Test]
+    public async Task AKeySetAnAppearanceTakenApart_IsJudgedAsItLoops()
+    {
+        var (stops, starts) = (0, 0);
+        // sections looping half the time, so that a take draws one into a loop or out of it
+        var half = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(GenreChoices.Loop.Name,
+            ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(0.5, 0.5, 0.5)))));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: half))))
+        {
+            var form = FormOf(song);
+            var spans = song.Map.Sections;
+            foreach (var id in form.SectionIds.Distinct().Where(id => spans.Count(x => x.SectionId == id) > 1))
+            {
+                var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
+                var appearance = AppearanceOf(song, at);
+                foreach (var number in Enumerable.Range(1, 4))
+                {
+                    var take = new Take(form.KeyOf(id), null, number, null) { Appearance = appearance };
+                    var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
+                    if (!taken.Variants.Contains(at) || LoopsAt(taken, at) == Loops(song, id) || taken.Map.Sections.Length != spans.Length)
+                        continue;
+                    var set = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take], Sets = [new Set(form.KeyOf(id), KeyChoice, null, 3) { Appearance = appearance }] });
+                    var because = $"seed {song.Seed}, section {id}, take {number}";
+                    var reported = ReportedOf(set, form.KeyOf(id), KeyChoice, appearance).Select(x => x.Rule).ToArray();
+                    if (LoopsAt(set, at))
+                    {
+                        starts++;
+                        await Assert.That(StagedAt(set, at, KeyChoice).Used).IsEqualTo(StagedAt(set, at, KeyChoice).Drawn).Because(because);
+                        await Assert.That(reported).IsEquivalentTo(StagedAt(set, at, KeyChoice).Drawn.Value == 3 ? Array.Empty<string>() : ["follows the section it loops"]).Because(because);
+                    }
+                    else
+                    {
+                        stops++;
+                        await Assert.That(StagedAt(set, at, KeyChoice).Used).IsEqualTo(new SetValue(null, 3)).Because(because);
+                        await Assert.That(reported).IsEmpty().Because(because);
+                    }
+                    break;
+                }
+            }
+        }
+        Console.WriteLine($"{stops} appearances taken out of their section's loop, {starts} into a loop");
+        await Assert.That(stops + starts).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A key or a tempo set the first chorus alone, in songs opening on its hook, is noted where it takes the hook intro's
+    ///     quote of it away, or brings it, as the chorus no longer starts, or now starts, in the intro's key and at its tempo.
+    /// </summary>
+    [Test]
+    public async Task AKeyOrATempoSetTheFirstChorus_IsNotedWhereItMovesTheHookIntro()
+    {
+        var (songs, noted) = (0, 0);
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Intro, "hook")))))
+        {
+            if (song.Map.Intro.Kind != IntroKind.Hook)
+                continue;
+            songs++;
+            var chorus = song.Map.Intro.Source;
+            var key = FormOf(song).KeyOf(song.Map.Sections[chorus].SectionId);
+            var appearance = AppearanceOf(song, chorus);
+            var drawn = (int)StagedAt(song, chorus, KeyChoice).Drawn.Value!.Value;
+            foreach (var set in new[]
+                     {
+                         new Set(key, KeyChoice, null, drawn == 2 ? 0 : 2) { Appearance = appearance },
+                         new Set(key, Tempo, TempoAt(song, chorus) == 1 ? "3:2" : "1:1", null) { Appearance = appearance }
+                     })
+            {
+                var notes = NotedOf(With(song, set), key, set.Choice, appearance).Where(x => x.Rule.Contains("hook intro")).ToArray();
+                await Assert.That(notes.Length).IsLessThanOrEqualTo(1).Because($"seed {song.Seed}");
+                noted += notes.Length;
+            }
+        }
+        Console.WriteLine($"{noted} of {2 * songs} sets of the first chorus in {songs} songs opening on its hook noted moving the hook intro");
+        await Assert.That(noted).IsGreaterThan(0);
+    }
+
+    /// <summary>A section set a fourth up, for every appearance, plays every chord note in its section's scale in its new key, as a drawn key of its own does.</summary>
+    [Test]
+    public async Task AKeySetAFourthUp_KeepsEveryChordNoteInItsScale()
+    {
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var set = With(song, new Set(form.KeyOf(MiddleOf(song)), KeyChoice, null, 5));
+            var scales = set.Trace.Where(x => x.Point == TracePoints.SectionScale).ToDictionary(x => x.Section, x => (Scale)x.Value!);
+            // but where the chords solo, their notes a solo's line in a line scale of its own (LineScales)
+            foreach (var (index, span, _, _) in set.Map.Plays.Where(x => !(set.Solos.TryGetValue(x.Index, out var solo) && solo.Soloists.Contains(TrackRole.Chords))))
+            foreach (var note in set.Song.Notes![set.Song.Track(TrackRole.Chords)].Where(x => x.Position >= span.Start && x.Position < span.End))
+            {
+                var state = note.Value.State;
+                var scale = Realizer.AlterScaleSteps(scales[span.SectionId].Offsets, state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } altered ? altered.Value : StepAlterations.None);
+                foreach (var pitch in note.Value.Pitches)
+                    await Assert.That(scale.Contains((pitch - state.GetStateValue(StateKinds.KeyOffset) - state.GetStateValue(StateKinds.ChordShift)).Mod(12))).IsTrue()
+                        .Because($"seed {song.Seed} at {note.Position}, appearance {index}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     How often a key and a tempo set play as set, and how often a key set is led into and out of: the same songs' middle
+    ///     section set, for every appearance, a key and a tempo by the seed, other than the song's; each change of key into an
+    ///     appearance it reaches and back out of it counted, and those a chain, a pivot, a pedal or a sequence leads into; and
+    ///     the tempos set in a swung song.
+    /// </summary>
+    [Test]
+    public async Task AKeyAndATempoSet_HowOftenTheyPlayAsSet_AndTheKeyIsPrepared()
+    {
+        var (sets, keys, tempos, changes, prepared, swung) = (0, 0, 0, 0, 0, 0);
+        int[] values = [..Enumerable.Range(-5, 12).Where(x => x != 0)];
+        string[] ratios = [..SongSets.Tempo.Options.Where(x => x != "1:1")];
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = MiddleOf(song);
+            var key = form.KeyOf(id);
+            var set = With(song, new Set(key, KeyChoice, null, values[song.Seed % values.Length]), new Set(key, Tempo, ratios[song.Seed % ratios.Length], null));
+            sets++;
+            keys += ReportedOf(set, key, KeyChoice, null).Length == 0 ? 1 : 0;
+            var playsTempo = ReportedOf(set, key, Tempo, null).Length == 0;
+            tempos += playsTempo ? 1 : 0;
+            swung += playsTempo && set.Swing.Delay > 0 ? 1 : 0;
+            var spans = set.Map.Sections;
+            var keyChanges = (ImmutableArray<KeyChange>)set.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!;
+            var chains = (ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)set.Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!;
+            // the changes where an appearance it reaches starts, and where the one after it starts
+            var starts = Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id).SelectMany(i => i + 1 < spans.Length ? new[] { i, i + 1 } : new[] { i }).Select(i => spans[i].Start).Distinct();
+            foreach (var start in starts.Where(x => keyChanges.Any(c => Math.Abs(c.Position - x) < 1e-9)))
+            {
+                changes++;
+                prepared += chains.Any(x => Math.Abs(x.Change - start) < 1e-9) ? 1 : 0;
+            }
+        }
+        Console.WriteLine($"{keys} of {sets} key sets and {tempos} of {sets} tempo sets played as set; {prepared} of {changes} changes of key into and out of them led into; "
+                          + $"{swung} tempos set in a swung song");
+        // seen at offset 0: 58 of 64 key sets, 58 of 64 tempo sets played as set, 134 of 258 changes led into
+        await Assert.That(keys).IsGreaterThan(sets / 2);
+        await Assert.That(tempos).IsGreaterThan(sets / 2);
+        await Assert.That(prepared).IsGreaterThan(changes / 4);
     }
 }

@@ -97,7 +97,7 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song), ..SectionValuesNoted(song)] } };
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged)] } };
     }
 
     /// <summary>
@@ -124,26 +124,17 @@ public static class SongGenerator
             { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
 
     /// <summary>
-    ///     The values of a section's own the editor sets that this version plays, each as set wherever it reaches, unless a
-    ///     rule plays it otherwise (<see cref="SectionValueOverridden" />): its energy, its length, its drums' time feel, who
-    ///     plays and its texture.
-    ///     Each later step adds its entry here as it lands it, and its test asserts that a set of the entry is no longer
-    ///     reported played otherwise.
-    /// </summary>
-    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name, SongSets.Length.Name, SongSets.TimeFeel.Name, SongSets.Plays.Name, SongSets.Texture.Name];
-
-    /// <summary>
     ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
     ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
     ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
     ///     play, or of who plays of a part the song leaves out, is not applied, told already.
     /// </summary>
-    private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song) =>
+    private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song, SongDraft staged) =>
         from set in song.Sets.All
         where SongSets.PartChoices.All(x => x.Name != set.Choice)
         where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
         let entry = SongSets.Settable[set.Choice]
-        let rules = Reached(song, set).Select(index => SectionValueOverridden(song, set, index)).OfType<string>().Distinct().ToArray()
+        let rules = Reached(song, set).Select(index => SectionValueOverridden(song, staged, set, index)).OfType<string>().Distinct().ToArray()
         where rules.Length > 0
         select new Overridden("set", string.Join("; ", rules))
         {
@@ -163,9 +154,10 @@ public static class SongGenerator
     /// <summary>
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
-    ///     and what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />).
+    ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); and a key and a tempo's
+    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />).
     /// </summary>
-    private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song) =>
+    private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song, SongDraft staged) =>
         (from set in song.Sets.All
             where set.Choice == SongSets.Length.Name
             where Reached(song, set).Any(index => song.Sections[index].Deceptive is not null)
@@ -177,7 +169,70 @@ public static class SongGenerator
             select new Overridden("note", note)
             {
                 Section = set.Section.Value, Choice = set.Choice, Option = SongSets.Settable[set.Choice].ByOption ? set.Option : null, Appearance = set.Appearance
-            });
+            })
+        .Concat(from set in song.Sets.All
+            from note in set.Choice == SongSets.Key.Name ? KeyNotes(song, staged, set) : set.Choice == SongSets.Tempo.Name ? TempoNotes(song, staged, set) : []
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
+
+    /// <summary>
+    ///     What a key set plays with it or reaches beyond the appearances it is set, each told once, where it plays: the song's
+    ///     key lifting for good in an appearance it reaches, the last section's lift or, in a wilder song, any; the appearances
+    ///     after one it reaches, set none of their own, that start an octave away from where they would, nearest its key; and the
+    ///     hook intro, which quotes the first chorus only where the chorus starts in the intro's key (<see cref="HookNote" />).
+    ///     A loop plays in the key of the section it loops, the song's first, whose first appearance's key is the song's, so
+    ///     that a set moves no loop.
+    /// </summary>
+    private static IEnumerable<string> KeyNotes(SongDecisions song, SongDraft staged, Set set)
+    {
+        var keys = staged.Keys;
+        var notes = new List<string>();
+        string Name(int index) => SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant();
+        foreach (var index in Reached(song, set).Where(x => keys[x].Rule is null))
+        {
+            if (SongStages.Nearest(keys[index].Lift) is not 0 and var lift)
+                notes.Add(index == SongStages.LastFull(song) ? $"the last {Name(index)} still lifts {lift:+0;-0}" : $"the {Name(index)} still lifts {lift:+0;-0} within it");
+            // the appearances after it set no key of their own, which start in the key nearest the one before, as long as they
+            // start an octave from where they would with none set
+            for (var later = index + 1; later < keys.Length && keys[later].Starts != keys[later].StartsUnset
+                                        && song.Sets.At(song.AppearancesAt[later]).Of(SongSets.Key, song.KeyOf(song.Played[later]), null) is null; later++)
+                notes.Add($"the {Name(later)} after it plays an octave {(keys[later].Starts < keys[later].StartsUnset ? "lower" : "higher")}, nearest the new key");
+            if (HookNote(staged, index, staged.Hook is { } hook && hook.Still && keys[index].StartsUnset == 0 && hook.TempoAlike) is { } note)
+                notes.Add(note);
+        }
+        return notes.Distinct();
+    }
+
+    /// <summary>
+    ///     What a key or a tempo set of the first chorus does to the hook intro, which quotes the chorus only where it starts in
+    ///     the intro's key and at its tempo: quoting it where it would not with none set, or no longer; none where it does as
+    ///     it would.
+    /// </summary>
+    /// <param name="quotesUnset">Whether the hook intro would quote the chorus without the set.</param>
+    private static string? HookNote(SongDraft staged, int index, bool quotesUnset) =>
+        staged.Hook is not { } hook || hook.Chorus != index || hook.Quotes == quotesUnset ? null
+        : hook.Quotes ? "the hook intro quotes it now, as it starts in the intro's key and at its tempo"
+        : "the hook intro no longer quotes it, as it starts in a key or at a tempo of its own";
+
+    /// <summary>
+    ///     What a tempo set reaches beyond the appearances it is set, each told once: every appearance that plays another tempo
+    ///     than it would without the set, its section's later ones that keep the tempo it played at, and those after it that take
+    ///     theirs by a metric ratio from the one before, as far as the chain goes; and the hook intro (<see cref="HookNote" />).
+    /// </summary>
+    private static IEnumerable<string> TempoNotes(SongDecisions song, SongDraft staged, Set set)
+    {
+        var reached = Reached(song, set).ToHashSet();
+        var without = SectionTempo.Play(staged.TempoDraws, song.Played, SongStages.TemposSet(new SongSets(song.Sets.All.Where(x => x != set)), song));
+        var notes = new List<string>();
+        for (var index = 0; index < song.Played.Count; index++)
+            if (!reached.Contains(index) && Math.Abs(staged.Tempos[index].Tempo - without[index].Tempo) > 1e-9)
+                notes.Add(song.KeyOf(song.Played[index]) == set.Section && staged.TempoDraws[index].Keeps
+                    ? "the section's later appearances keep it, where they keep their tempo"
+                    : "the sections after it that take their tempo by a metric ratio from the one before follow it");
+        foreach (var index in reached.Where(x => staged.Tempos[x].Rule is null))
+            if (HookNote(staged, index, staged.Hook is { } hook && hook.Still && hook.KeyAlike && Math.Abs(without[index].Tempo - without[0].Tempo) < 1e-9) is { } note)
+                notes.Add(note);
+        return notes.Distinct();
+    }
 
     /// <summary>
     ///     What a who-plays or a texture set reaches beyond the appearances it is set, each told once: a part set to rest where the
@@ -222,14 +277,13 @@ public static class SongGenerator
     ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
     ///     plays it as set: a length its pattern of several phrases plays as near as it can; a time feel a breakdown plays in
     ///     half time, and one no drums keep, where the song or the appearance has none, the drums mark the song's form or solo; who
-    ///     plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />); a value this
-    ///     version does not play yet; and none for an energy.
+    ///     plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />); a key and a
+    ///     tempo by the rule the stage that plays them recorded, the song's first appearance's, the song's, and a loop's key, its
+    ///     source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); and none for an energy.
     /// </summary>
-    private static string? SectionValueOverridden(SongDecisions song, Set set, int index)
+    private static string? SectionValueOverridden(SongDecisions song, SongDraft staged, Set set, int index)
     {
         var section = song.Sections[index];
-        if (!SectionValuesPlayed.Contains(set.Choice))
-            return "this version plays the song's own here, as it plays no such value set yet";
         if (set.Choice == SongSets.Length.Name)
         {
             // its passes, a deceiving cadence's last played again aside, which is a note of the cadence's, not an override
@@ -254,6 +308,12 @@ public static class SongGenerator
             return PlaysOverridden(song, set, index);
         if (set.Choice == SongSets.Texture.Name)
             return TextureOverridden(song, SongSets.TextureOf(set.Option!), index);
+        if (set.Choice == SongSets.Key.Name)
+            return staged.Keys[index] is { Rule: { } rule } key && key.Used != (int)set.Value!.Value
+                ? rule == StageRule.First ? "plays first: set the song's key" : "follows the section it loops"
+                : null;
+        if (set.Choice == SongSets.Tempo.Name)
+            return staged.Tempos[index] is { Rule: StageRule.First } tempo && Math.Abs(tempo.Tempo - SongSets.TempoOf(set.Option!)) > 1e-9 ? "plays first: set the song's tempo" : null;
         // its energy, which every appearance it reaches plays as set
         return set.Choice == SongSets.Energy.Name ? null : throw new InvalidOperationException($"{set.Choice} lands with no rule told that plays it otherwise.");
     }

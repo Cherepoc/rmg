@@ -96,7 +96,14 @@ public sealed record KeyChange(double Position, int Semitones)
     /// <param name="liftAt">The appearance, by its place, a last section's lift may come at: the last section, its repeat, or the one before an outro.</param>
     /// <param name="genre">The genre whose lifts and sections' own keys the song takes, where it names them (<see cref="GenreChoices.KeyChanges" />).</param>
     /// <param name="keepsKey">Whether a pattern's start keeps the key whatever it draws, a deceptive cadence's two passes', whose V–vi and V–I a change would undo (<see cref="DeceptiveCadence" />).</param>
-    internal static ImmutableArray<KeyChange> Generate(
+    /// <param name="given">
+    ///     The key the editor sets an appearance, by its place, in semitones from the song's, none where it is set none
+    ///     (<see cref="SongSets.Key" />): played in place of its section's own, every draw made as it was, but by the song's
+    ///     first appearance, which sets the song's key, and by a loop, which plays in the key of the section it loops.
+    /// </param>
+    /// <param name="loopsAt">Whether an appearance loops another section's lines, by its place, as it plays (<see cref="GeneratedSection.LinesFrom" />).</param>
+    /// <returns>The key changes; and every appearance's own key and the key it starts in, as drawn and as played, by its place (<see cref="AppearanceKey" />).</returns>
+    internal static (ImmutableArray<KeyChange> Changes, ImmutableArray<AppearanceKey> Appearances) Generate(
         IGenerationContext context,
         Func<int, int, IGenerationContext> places,
         Func<int, IGenerationContext> sections,
@@ -107,7 +114,9 @@ public sealed record KeyChange(double Position, int Semitones)
         Func<int, int?> linesFrom,
         int liftAt,
         Genre genre,
-        Func<double, bool> keepsKey
+        Func<double, bool> keepsKey,
+        Func<int, int?> given,
+        Func<int, bool> loopsAt
     )
     {
         var (lastSection, ownKey, elsewhere) = (genre.Chance(GenreChoices.KeyChanges, "lastSection"), genre.Chance(GenreChoices.KeyChanges, "sections"),
@@ -127,38 +136,65 @@ public sealed record KeyChange(double Position, int Semitones)
         foreach (var (id, own) in ownKeys)
             StateTrace.RecordSection(TracePoints.SectionKey, SectionGenerator.SectionTrace, id, $"{own}", own);
         var changes = ImmutableArray.CreateBuilder<KeyChange>();
-        // how far the key has moved for good, and the key playing, both from the song's own
+        var appearances = ImmutableArray.CreateBuilder<AppearanceKey>();
+        // how far the key has moved for good, and the key playing, both from the song's own; and the key as it would play with
+        // none set, for whoever set one
         var lift = 0;
-        var key = 0;
-        foreach (var (section, index) in map.Sections.Select((x, i) => (x, i)))
-        foreach (var (pattern, start, _) in section.Patterns)
+        var (key, unset) = (0, 0);
+
+        // a key as a step from the song's own, the one nearest the key before, so that a lift is heard as a lift, and within a
+        // fifth of the song's either way, so that the band's register stays near where the song put it, but for a lift from
+        // within it, which goes on up past it and is brought back at the next change; nor the same key an octave away, which
+        // brings a lift's key back only at a change that moves it
+        int Next(int before, int own, bool isChanging)
         {
-            // the song starts in its own key
-            if (index == 0 && pattern == 0) continue;
-
-            var isLastSection = index == liftAt && pattern == 0;
-            var drawing = isLastSection ? context : places(index, pattern);
-            var chance = isLastSection && cameBack ? LastSectionChance.At(unconventionality, lastSection) : ElsewhereChance.At(unconventionality, elsewhere);
-            // drawn all the same where the pattern keeps the key
-            var isChanging = drawing.TestProbability(chance) && !keepsKey(start);
-            var step = drawing.Pick(ByConvention.Weigh(Steps, unconventionality, genre.Pool<int>(GenreChoices.KeyLift, NameOf)));
-            if (isChanging)
-                lift += step;
-
-            // a key as a step from the song's own, the one nearest the key before, so that a lift is heard as a lift, and within
-            // a fifth of the song's either way, so that the band's register stays near where the song put it, but for a lift from
-            // within it, which goes on up past it and is brought back at the next change
-            var next = key + ((lift + ownKeys[section.SectionId] - key + 6).Mod(12) - 6);
-            next = isChanging && next > key && key <= 7 ? next : next > 7 ? next - 12 : next < -7 ? next + 12 : next;
-            // nor the same key an octave away, which brings a lift's key back only at a change that moves it
-            if ((next - key).Mod(12) == 0) continue;
-
-            key = next;
-            changes.Add(new KeyChange(start, key));
+            var next = before + ((lift + own - before + 6).Mod(12) - 6);
+            next = isChanging && next > before && before <= 7 ? next : next > 7 ? next - 12 : next < -7 ? next + 12 : next;
+            return (next - before).Mod(12) == 0 ? before : next;
         }
 
-        return changes.ToImmutable();
+        foreach (var (section, index) in map.Sections.Select((x, i) => (x, i)))
+        {
+            var drawn = ownKeys[section.SectionId];
+            // the key set it, but the first appearance's, the song's, and a loop's, its source's
+            var set = given(index);
+            var rule = set is null ? (StageRule?)null : index == 0 ? StageRule.First : loopsAt(index) ? StageRule.Loop : null;
+            var own = rule is null ? set ?? drawn : drawn;
+            var (liftBefore, startsIn, startsUnset) = (lift, key, unset);
+            foreach (var (pattern, start, _) in section.Patterns)
+            {
+                // the song starts in its own key
+                if (index == 0 && pattern == 0) continue;
+
+                var isLastSection = index == liftAt && pattern == 0;
+                var drawing = isLastSection ? context : places(index, pattern);
+                var chance = isLastSection && cameBack ? LastSectionChance.At(unconventionality, lastSection) : ElsewhereChance.At(unconventionality, elsewhere);
+                // drawn all the same where the pattern keeps the key
+                var isChanging = drawing.TestProbability(chance) && !keepsKey(start);
+                var step = drawing.Pick(ByConvention.Weigh(Steps, unconventionality, genre.Pool<int>(GenreChoices.KeyLift, NameOf)));
+                if (isChanging)
+                    lift += step;
+
+                var next = Next(key, own, isChanging);
+                if (next != key)
+                    changes.Add(new KeyChange(start, next));
+                (key, unset) = (next, Next(unset, drawn, isChanging));
+                if (pattern == 0)
+                    (startsIn, startsUnset) = (key, unset);
+            }
+            appearances.Add(new AppearanceKey(drawn, own, rule, lift - liftBefore, startsIn, startsUnset));
+        }
+
+        return (changes.ToImmutable(), appearances.ToImmutable());
     }
+
+    /// <summary>
+    ///     An appearance's key (<see cref="Generate" />): its own, in semitones from the song's, as its section drew it and as
+    ///     it plays it, a set's where it is set one; why a set does not play, none where it plays; how far the song's key lifts
+    ///     for good in it; and the key it starts in, as it plays and as it would with none set, which a set before it may play
+    ///     an octave away, nearest its own.
+    /// </summary>
+    internal readonly record struct AppearanceKey(int Drawn, int Used, StageRule? Rule, int Lift, int Starts, int StartsUnset);
 
     /// <summary>The chance a key change is led into by a chain of chords, rather than jumped to; no wilder than a jump.</summary>
     public const double PrepareChance = 0.5;

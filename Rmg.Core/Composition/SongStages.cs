@@ -42,6 +42,21 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableArray<(double Start, double End, double BarDuration)> Stopped { get; init; } = [];
 
+    /// <summary>Every appearance's key as drawn and as played, by its place (<see cref="SongStages.KeyChanges" />); none before.</summary>
+    public ImmutableArray<KeyChange.AppearanceKey> Keys { get; init; } = [];
+
+    /// <summary>What every appearance drew of its tempo, by its place, which its tempo is played from with any sets (<see cref="SectionTempo.Play" />); none before the keys and tempos.</summary>
+    public ImmutableArray<SectionTempo.Drawn> TempoDraws { get; init; } = [];
+
+    /// <summary>Every appearance's tempo as a multiple of the song's as it plays, and why a set does not play, by its place (<see cref="SongStages.KeyChanges" />); none before.</summary>
+    public ImmutableArray<(double Tempo, StageRule? Rule)> Tempos { get; init; } = [];
+
+    /// <summary>
+    ///     Whether the hook intro quotes its chorus, as the chorus's key and tempo let it, and what of them it compares, by the
+    ///     chorus's place (<see cref="SongStages.HookIntro" />); none where the song has no hook intro to quote one.
+    /// </summary>
+    public HookQuote? Hook { get; init; }
+
     /// <summary>
     ///     Every pitched part's instrument in each appearance, planned before the notes, which are realized within its range
     ///     and played on it (<see cref="InstrumentsOverTime.Plan" />); none before it is planned.
@@ -271,7 +286,9 @@ internal static class SongStages
     ///     The song's keys and tempos: a key change at a pattern's start, a middling song's now and then going up for a last
     ///     section that came back before, as for a last chorus, or a section, a chorus the likelier, in a key of its own,
     ///     and the wilder ones' anywhere, each place and each section from a stream of its own; a section at a tempo of its
-    ///     own; and a key change led into by a chain of chords now and then; with the song's state, its swing among it.
+    ///     own; and a key change led into by a chain of chords now and then; with the song's state, its swing among it. An
+    ///     appearance plays the key and the tempo the editor sets it in place of its own (<see cref="SongSets.Key" />,
+    ///     <see cref="SongSets.Tempo" />), every draw made as it was, and what it drew and plays of both is recorded.
     /// </summary>
     internal static SongDraft KeyChanges(SongDecisions song, SongDraft draft)
     {
@@ -291,14 +308,31 @@ internal static class SongStages
             id => song.SectionOf(SectionVariant.Of(id)).LinesFrom,
             LastFull(song),
             song.Genre,
-            KeepsKey
+            KeepsKey,
+            // the key and the tempo the editor sets an appearance (SongSets.Key, SongSets.Tempo), its own over its section's,
+            // a loop as the appearance plays, its variant's
+            index => SetAt(song.Sets, song, index, SongSets.Key) is { Value: { } semitones } ? (int)semitones : null,
+            index => song.SectionAt(index).LinesFrom is not null
         );
-        var sectionTempos = SectionTempo.Generate(place => song.AppearanceStream(SongStream.SectionTempo, place), id => song.SectionOf(SectionVariant.Of(id)).Facets[Facet.Feel], [..song.Played], structure.Roles, song.Genre, song.Departs);
+        var tempoDraws = SectionTempo.Draw(place => song.AppearanceStream(SongStream.SectionTempo, place), id => song.SectionOf(SectionVariant.Of(id)).Facets[Facet.Feel],
+            [..song.Played], structure.Roles, song.Genre, song.Departs);
+        var tempos = SectionTempo.Play(tempoDraws, [..song.Played], TemposSet(song.Sets, song));
+        var drawnTempos = SectionTempo.Play(tempoDraws, [..song.Played], _ => null);
+        ImmutableArray<double> sectionTempos = [..tempos.Select(x => x.Tempo)];
         StateTrace.RecordSong(TracePoints.SectionTempo, string.Join(", ", sectionTempos.Select(x => $"{x:F2}")), sectionTempos);
-        StateTrace.RecordSong(TracePoints.KeyChange, keyChanges.IsEmpty ? "none" : string.Join(", ", keyChanges), keyChanges);
+        // and what each appearance drew and plays of them, its own key as a step from the song's, each key once, nearest the
+        // song's, and its tempo as a ratio to the song's, a number where it is none of the entry's options
+        for (var index = 0; index < form.Map.Sections.Length; index++)
+        {
+            var (id, sets) = (form.Map.Sections[index].SectionId, song.Sets.At(song.AppearancesAt[index]));
+            var (keyDrawn, keyUsed) = (keyChanges.Appearances[index].Drawn, keyChanges.Appearances[index].Used);
+            sets.Decide(SongSets.Key, id, song.KeyOf(id), index, new SetValue(null, Nearest(keyDrawn)), _ => new SetValue(null, Nearest(keyUsed)));
+            sets.Decide(SongSets.Tempo, id, song.KeyOf(id), index, new SetValue(null, drawnTempos[index].Tempo), _ => new SetValue(SongSets.NameOfTempo(sectionTempos[index]), sectionTempos[index]));
+        }
+        StateTrace.RecordSong(TracePoints.KeyChange, keyChanges.Changes.IsEmpty ? "none" : string.Join(", ", keyChanges.Changes), keyChanges.Changes);
         var homes = draft.Timeline.TrackTimelineMap.First(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).Value.StateTimelineMap;
         var (preparedKeys, preparedRoots, chains) = KeyChange.Prepare(
-            keyChanges,
+            keyChanges.Changes,
             draft.Timeline.CommonStateTimelineMap,
             form.Map,
             song.Facets[Facet.Scale],
@@ -319,8 +353,19 @@ internal static class SongStages
             .MergeStateTimelineMap(Rubato.Apply(form.Map, song.Stream(SongStream.Rubato), place => song.AppearanceStream(SongStream.Rubato, place), place => song.Sections[place].Facets[Facet.Form], song.Genre))
             .MergeStateMap(song.CommonStateMap)
             .MergeStateMap(Groove.ToStateMap(song.Swing));
-        return draft with { Timeline = timeline, Chains = chains };
+        return draft with { Timeline = timeline, Chains = chains, Keys = keyChanges.Appearances, TempoDraws = tempoDraws, Tempos = tempos };
     }
+
+    /// <summary>The value sets give an appearance of an entry, by its place, its own over its section's; none where they set none.</summary>
+    private static SetValue? SetAt(SongSets sets, SongDecisions song, int index, Settable entry) =>
+        sets.At(song.AppearancesAt[index]).Of(entry, song.KeyOf(song.Form.Map.Sections[index].SectionId), null);
+
+    /// <summary>The tempo sets give each appearance, by its place, as a multiple of the song's; none where they set none (<see cref="SectionTempo.Play" />).</summary>
+    internal static Func<int, double?> TemposSet(SongSets sets, SongDecisions song) =>
+        index => SetAt(sets, song, index, SongSets.Tempo) is { Option: { } ratio } ? SongSets.TempoOf(ratio) : null;
+
+    /// <summary>A key in semitones from the song's as the editor sets it, each key once, the nearest the song's, from -5 to 6 (<see cref="SongSets.Key" />).</summary>
+    internal static int Nearest(int semitones) => (semitones + 5).Mod(12) - 5;
 
     /// <summary>
     ///     A later appearance's chords now and then substituted, from a stream of its own, planned here and decided under the
@@ -372,7 +417,7 @@ internal static class SongStages
     ///     The last section's place, which a key lifts at and a reharmonisation takes: its repeat where it plays twice, before
     ///     an outro or a riff section closing the song.
     /// </summary>
-    private static int LastFull(SongDecisions song) =>
+    internal static int LastFull(SongDecisions song) =>
         song.SectionIds.Count - 1 + (song.Repeats ? 1 : 0) - (song.Structure.Roles[song.SectionIds[^1]] is SectionRole.Outro or SectionRole.Intro ? 1 : 0);
 
     /// <summary>
@@ -850,16 +895,15 @@ internal static class SongStages
         if (song.FirstChorus is not var (chorus, index) || song.Solos.ContainsKey(index) || lead <= 1e-9)
             return draft;
 
-        // but a chorus in a key or at a tempo of its own, which the intro's would move, and which the lines' quote plays as it is
-        bool Alike<T>(StateKind<T> kind) where T : notnull
-        {
-            var timeline = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(kind);
-            return !timeline.Any(x => x.Position > 1e-9 && x.Position < lead - 1e-9 || x.Position > chorus.Start + 1e-9 && x.Position < chorus.Start + lead - 1e-9)
-                   && Equals(timeline.GetEffectiveValueAt(chorus.Start), timeline.GetEffectiveValueAt(0));
-        }
-
-        if (!Alike(StateKinds.KeyOffset) || !Alike(StateKinds.Tempo))
-            return draft;
+        // but a chorus in a key or at a tempo of its own, which the intro's would move, and which the lines' quote plays as it is:
+        // where neither changes within the stretch quoted or the intro, and the chorus starts in the intro's
+        bool Still<T>(StateKind<T> kind) where T : notnull =>
+            !draft.Timeline.CommonStateTimelineMap.GetStateTimeline(kind).Any(x => x.Position > 1e-9 && x.Position < lead - 1e-9 || x.Position > chorus.Start + 1e-9 && x.Position < chorus.Start + lead - 1e-9);
+        bool StartsAlike<T>(StateKind<T> kind) where T : notnull =>
+            draft.Timeline.CommonStateTimelineMap.GetStateTimeline(kind) is var timeline && Equals(timeline.GetEffectiveValueAt(chorus.Start), timeline.GetEffectiveValueAt(0));
+        var hook = new HookQuote(index, Still(StateKinds.KeyOffset) && Still(StateKinds.Tempo), StartsAlike(StateKinds.KeyOffset), StartsAlike(StateKinds.Tempo));
+        if (!hook.Quotes)
+            return draft with { Hook = hook };
 
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         // a part whose chorus anticipates the change at its phrase's last bar, a note struck an eighth before it and held over
@@ -868,6 +912,7 @@ internal static class SongStages
                                                               && !notes.Any(n => Math.Abs(n.Position - (chorus.Start + lead)) < 1e-6);
         return draft with
         {
+            Hook = hook,
             Notes = NotesOf(draft).ToImmutableSortedDictionary(x => x.Key, x =>
             {
                 var anticipates = Anticipates(x.Value);
@@ -940,4 +985,15 @@ internal static class SongStages
 
         return draft;
     }
+}
+
+/// <summary>
+///     Whether a hook intro quotes its chorus (<see cref="SongStages.HookIntro" />): the chorus, by its place; whether neither
+///     its key nor its tempo changes within the stretch quoted or the intro; and whether it starts in the intro's key and at
+///     its tempo.
+/// </summary>
+internal sealed record HookQuote(int Chorus, bool Still, bool KeyAlike, bool TempoAlike)
+{
+    /// <summary>Whether the intro quotes the chorus, which it does where the chorus plays as the intro would.</summary>
+    public bool Quotes => Still && KeyAlike && TempoAlike;
 }
