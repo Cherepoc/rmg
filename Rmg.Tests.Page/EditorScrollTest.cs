@@ -1,10 +1,12 @@
+using Microsoft.Playwright;
+
 namespace Rmg.Tests.Page;
 
 /// <summary>
 ///     The editing view's lanes as wide as the song is long (full-window §2 and §3): scrolled across, their heads staying
 ///     put; the overview's window over what they show, a click on it scrolling them; the playhead followed while the song
 ///     plays, until a scroll of yours; − Fit + and their keys, remembered; and the inspector beside the map where the
-///     window is wide, under it where it is not.
+///     window is wide, under it where it is not; a block's ⋯ menu wholly in sight, the scroller clipping none of it.
 /// </summary>
 [ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
 public sealed class EditorScrollTest(Site site)
@@ -160,6 +162,34 @@ public sealed class EditorScrollTest(Site site)
         await page.Page.EvaluateAsync("() => window.scrollTo(0, 0)");
         await page.Page.SetViewportSizeAsync(1100, 600);
         await page.Until(async () => (await page.Page.EvaluateAsync<double[]>(boxes)) is var under && under[10] >= under[7], "the inspector under the detail");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ABlocksMenu_AtTheWindowsBottom_OpensWhollyInSight()
+    {
+        await using var page = await OpenLong(site);
+        var block = page.Page.Locator(".map-block").First;
+        // a window of a few lanes' height, the room under the blocks less than a menu's, which one dropped from them would
+        // run past, the lanes' scroller clipping it
+        await page.Page.SetViewportSizeAsync(1280, 400);
+        await block.ClickAsync();
+        await block.Locator(".map-more").ClickAsync();
+        var menu = page.Page.Locator(".map-menu");
+        await page.Until(() => menu.IsVisibleAsync(), "the block's menu");
+        var room = await block.EvaluateAsync<double>("x => innerHeight - x.getBoundingClientRect().bottom");
+        await Assert.That(room).IsLessThan(await menu.EvaluateAsync<double>("x => x.offsetHeight"));
+
+        // every item within the window, under the view's bar, and what is seen at its middle and its corners
+        const string seen = "x => { const r = x.getBoundingClientRect(), bar = document.querySelector('.map-header').getBoundingClientRect().bottom;"
+            + " const inside = r.top >= bar - 0.5 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5;"
+            + " const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2]];"
+            + " const hidden = points.map(([px, py]) => document.elementFromPoint(px, py)).filter(e => !x.closest('.map-menu').contains(e));"
+            + " return inside && hidden.length === 0 ? '' : `${x.textContent} at ${r.top}-${r.bottom} under ${bar} in ${innerHeight}, covered by ${hidden.map(e => e?.className ?? 'nothing')}`; }";
+        var items = menu.GetByRole(AriaRole.Menuitem);
+        await Assert.That(await items.CountAsync()).IsEqualTo(5);
+        for (var i = 0; i < 5; i++)
+            await Assert.That(await items.Nth(i).EvaluateAsync<string>(seen)).IsEqualTo("");
         await Assert.That(page.Errors).IsEmpty();
     }
 }

@@ -2487,7 +2487,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         closeMenu();
         const appearance = song.view.appearances[address.column];
         const { times } = sectionOf(address.section);
-        menu = html("div", "map-menu map-take-options");
+        menu = html("div", "map-menu");
         menu.setAttribute("role", "menu");
         const entry = (text, target) => {
             const item = html("button", null, text);
@@ -2514,9 +2514,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             event.preventDefault();
             event.stopPropagation();
         });
-        anchor.parentElement.append(menu);
-        document.addEventListener("pointerdown", outside, true);
-        menu.querySelector("button")?.focus();
+        showMenu(anchor, anchor.parentElement);
     }
 
     /** The last block's role, as the last repeat's row names it. */
@@ -2929,6 +2927,23 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         menu?.remove();
         menu = null;
         document.removeEventListener("pointerdown", outside, true);
+        document.removeEventListener("scroll", placeMenu, true);
+        window.removeEventListener("resize", placeMenu);
+    }
+
+    /**
+     *     The open menu by what opened it, a block's ⋯ or the die's ▾, held to the window rather than to the lanes or the
+     *     inspector, whose scrollers would clip it: under it, or above it where the window has no room below, and within the
+     *     window under the view's bar, which is over the menus, as a page or the lanes scroll.
+     */
+    function placeMenu() {
+        if (menu === null) return;
+        const box = menu.owner.getBoundingClientRect();
+        const [width, height] = [menu.offsetWidth, menu.offsetHeight];
+        const least = Math.max(header.getBoundingClientRect().bottom, 0);
+        const top = box.bottom + height <= window.innerHeight || box.top - height < least ? box.bottom : box.top - height;
+        menu.style.left = `${Math.max(Math.min(box.left, document.documentElement.clientWidth - width), 0)}px`;
+        menu.style.top = `${Math.max(Math.min(top, window.innerHeight - height), least)}px`;
     }
 
     function outside(event) {
@@ -2976,14 +2991,18 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
             event.preventDefault();
             event.stopPropagation();
         });
-        const box = element.getBoundingClientRect();
-        const lane = sectionTrack.getBoundingClientRect();
-        menu.style.left = `${Math.max(box.left - lane.left, 0)}px`;
-        sectionTrack.append(menu);
-        // on a phone's lane, kept within the screen
-        if (phone.matches) menu.style.left = `${Math.max(Math.min(box.left - lane.left, lane.width - menu.offsetWidth), 0)}px`;
+        showMenu(element, sectionTrack);
+    }
+
+    /** The menu made shown by what opened it, in a box of the map, held to the window (placeMenu), its first item focused. */
+    function showMenu(owner, box) {
+        menu.owner = owner;
+        box.append(menu);
+        placeMenu();
         document.addEventListener("pointerdown", outside, true);
-        menu.querySelector("button:not(:disabled)")?.focus();
+        document.addEventListener("scroll", placeMenu, { capture: true, passive: true });
+        window.addEventListener("resize", placeMenu);
+        menu.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
     }
 
     // a block dragged by a mouse to a place between the others, its place marked as it goes; let go off the lane, nothing
