@@ -156,9 +156,10 @@ public sealed class BarTakeTest(Site site)
         await SelectBar(page, place);
         await Remade(page, () => page.Page.Keyboard.PressAsync("r"));
 
-        // the cell's own take line warns, and its R takes the bar pattern's with it
+        // the cell's own take line warns, among its notes, after one saying how many appearances play the part where it rests
+        // in some, and its R takes the bar pattern's with it
         await Cell(page, place.Column).ClickAsync();
-        await Assert.That(await page.Page.Locator(".map-selected .map-take .map-note").First.TextContentAsync()).IsEqualTo($"Another take replaces your take of bar {place.Bar + 1}'s pattern");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take .map-note").AllTextContentsAsync()).Contains($"Another take replaces your take of bar {place.Bar + 1}'s pattern");
         var request = await Remade(page, async () =>
         {
             await Cell(page, place.Column).FocusAsync();

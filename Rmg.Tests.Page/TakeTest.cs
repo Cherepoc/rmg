@@ -87,6 +87,10 @@ public sealed class TakeTest(Site site)
     private static Task<string> ChordsLane(SongPage page) =>
         page.Page.EvaluateAsync<string>("() => [...document.querySelectorAll('.map-chords .map-chord')].map(x => x.textContent).join(' ')");
 
+    /// <summary>The chords lane's chords, in order, each with where it starts, so that a change of when the chords change counts as one of them.</summary>
+    private static Task<string> ChordsTimed(SongPage page) =>
+        page.Page.EvaluateAsync<string>("() => [...document.querySelectorAll('.map-chords .map-chord')].map(x => `${x.textContent}@${x.style.left}`).join(' ')");
+
     /// <summary>A section's every draw of one concern rolled from the die's ▾ of the head or the cell selected, the song made again by it.</summary>
     private static Task<SongRequest?> FromDieMenu(SongPage page, ILocator element, string entry) => Remade(page, async () =>
     {
@@ -148,6 +152,20 @@ public sealed class TakeTest(Site site)
             }
             """, part);
         return found.ValueKind == JsonValueKind.Null ? ("", -1) : (found.GetProperty("part").GetString()!, found.GetProperty("column").GetInt32());
+    }
+
+    /// <summary>
+    ///     Of the columns, the song's tail left out, where a part with dice that plays elsewhere in the song rests, the one most
+    ///     parts play in, the first such, rather than a section of a few parts that a song plays so on purpose, such as its
+    ///     intro of the chords alone; -1 where none is.
+    /// </summary>
+    private static int RestingColumn(JsonElement view)
+    {
+        var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+        var plays = view.GetProperty("appearances").EnumerateArray().Take(blocks).Select(x => x.GetProperty("plays").EnumerateArray().Select(y => y.GetString()!).ToHashSet()).ToArray();
+        var parts = plays.SelectMany(x => x).Where(x => x != "riffTwin").ToHashSet();
+        var resting = Enumerable.Range(0, plays.Length).Where(c => plays[c].Count > 0 && !parts.IsSubsetOf(plays[c])).ToArray();
+        return resting.Length == 0 ? -1 : resting.MaxBy(c => plays[c].Count);
     }
 
     /// <summary>A part with dice that plays in a column, the first such by its row; none where none does.</summary>
@@ -422,27 +440,33 @@ public sealed class TakeTest(Site site)
     {
         await using var page = await SongPage.Open(site);
         // a section that is not the first, which others may loop, so that the chords of the others stay as they were
-        var view = await OpenMap(page, x => x.GetProperty("appearances").EnumerateArray().Any(y => y.GetProperty("section").GetInt64() != Section(x, 0)));
+        var view = await OpenMap(page, x => x.GetProperty("appearances").EnumerateArray().Take(x.GetProperty("form").GetProperty("sectionIds").GetArrayLength())
+            .Any(y => y.GetProperty("section").GetInt64() != Section(x, 0)));
         var appearances = view.GetProperty("appearances").GetArrayLength();
-        var column = Enumerable.Range(0, appearances).First(c => Section(view, c) != Section(view, 0));
+        var byColumn = await ColumnChords(page);
+        // of those, the song's tail left out, the one changing chords most often, whose chord changes a take draws otherwise most surely
+        var blocks = view.GetProperty("form").GetProperty("sectionIds").GetArrayLength();
+        var column = Enumerable.Range(0, blocks).Where(c => Section(view, c) != Section(view, 0))
+            .MaxBy(c => byColumn[c].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         var section = Section(view, column);
         var columns = ColumnsOf(view, section);
         // the columns of other sections, but those beside this one's: the one before turns towards its first chord (a dominant
         // into it), and the one after may start on its last
         var others = Enumerable.Range(0, appearances).Where(c => Section(view, c) != section && !columns.Contains(c - 1) && !columns.Contains(c + 1)).ToArray();
-        var chords = await ChordsLane(page);
-        var byColumn = await ColumnChords(page);
+        // the chords with where each starts, as a take may draw the same chords at other times, or only their scales, which
+        // the lane does not name
+        var chords = await ChordsTimed(page);
 
         // a chord changes take, rolled again where the chords happen to come out the same
         var request = await FromDieMenu(page, Head(page, column), "Chord changes");
         await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} chords 1"]);
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} chords 1"]);
-        for (var take = 2; take <= 4 && await ChordsLane(page) == chords; take++)
+        for (var take = 2; take <= 6 && await ChordsTimed(page) == chords; take++)
         {
             request = await FromDieMenu(page, Head(page, column), "Chord changes");
             await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} chords {take}"]);
         }
-        await Assert.That(await ChordsLane(page)).IsNotEqualTo(chords);
+        await Assert.That(await ChordsTimed(page)).IsNotEqualTo(chords);
         // the section's chords only: every other section's as they were
         var after = await ColumnChords(page);
         await Assert.That(after.Length).IsEqualTo(byColumn.Length);
@@ -467,7 +491,7 @@ public sealed class TakeTest(Site site)
         if (before == 0)
         {
             if (request is not null) await Assert.That(Concerns(request)).IsEmpty();
-            await Assert.That(await ChordsLane(page)).IsEqualTo(chords);
+            await Assert.That(await ChordsTimed(page)).IsEqualTo(chords);
         }
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -476,8 +500,11 @@ public sealed class TakeTest(Site site)
     public async Task TheDiesWhoPlays_RollsWhichPartsPlayInTheSection_WithItsRowBadgeAndChangesRow()
     {
         await using var page = await SongPage.Open(site);
-        var view = await OpenMap(page);
-        var (part, column) = await PlayingCell(page);
+        // a section some part of the song rests in, as a song whose every section has every part playing may draw them all
+        // again in every take
+        var view = await OpenMap(page, x => RestingColumn(x) >= 0);
+        var column = RestingColumn(view);
+        var part = await PlayingIn(page, column) ?? throw new InvalidOperationException($"No part plays in column {column}.");
         var section = Section(view, column);
         var columns = ColumnsOf(view, section);
         var plays = await PlaysIn(page, columns);
@@ -852,6 +879,15 @@ public sealed class TakeTest(Site site)
         await page.Until(async () => await option.GetAttributeAsync("aria-pressed") == "true", "the fill's switch at This");
     }
 
+    /// <summary>Whether the fill's last bar, before the section it leads into, has a fill now, its Drums cell selected.</summary>
+    private static async Task<bool> HasFill(SongPage page, FillPlace fill)
+    {
+        await Cell(page, "drum", fill.From).ClickAsync();
+        var bar = page.Page.Locator(".map-bar-strip .map-bar").Nth(fill.Bar);
+        await page.Until(() => bar.IsVisibleAsync(), "the fill's last bar");
+        return (await bar.GetAttributeAsync("class"))!.Split(' ').Contains("has-fill");
+    }
+
     /// <summary>The fill's take a request asked for, null for none.</summary>
     private static JsonElement? FillTake(SongRequest request) =>
         request.Body.TryGetProperty("takes", out var takes) ? takes.EnumerateArray().Cast<JsonElement?>().FirstOrDefault(x => x!.Value.TryGetProperty("fill", out var fill) && fill.GetBoolean()) : null;
@@ -990,9 +1026,13 @@ public sealed class TakeTest(Site site)
         await SelectFill(page, fill);
         await Remade(page, () => page.Page.Locator(".map-selected .map-fill-take .map-take-roll").ClickAsync());
 
-        // the drums where the fill leads, the fill staying under their take
+        // the drums where the fill leads, the fill staying under their take; rolled again where their take leaves no line to
+        // carry a fill into the section, the drums coming in late or resting there
+        var take = 1;
         var request = await Press(page, Cell(page, "drum", fill.Into), "r");
-        await Assert.That(Takes(request!)).IsEquivalentTo([$"{into} drum 1", $"{into} fill 1"]);
+        for (; take < 6 && !await HasFill(page, fill); take++)
+            request = await Press(page, Cell(page, "drum", fill.Into), "r");
+        await Assert.That(Takes(request!)).IsEquivalentTo([$"{into} drum {take}", $"{into} fill 1"]);
         await SelectFill(page, fill);
         var note = page.Page.Locator(".map-selected .map-fill-take .map-note").First;
         await Assert.That(await note.TextContentAsync()).StartsWith("A fill of these drums, ");
