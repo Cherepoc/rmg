@@ -1358,6 +1358,45 @@ internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, Sect
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>
 internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool PlaysDrums);
 
+/// <summary>Why an appearance rests or plays a part otherwise than its draws, the song's holding back or who plays as the editor sets it have it (<see cref="GeneratedSection.PlaysRules" />).</summary>
+public enum PlaysRule
+{
+    /// <summary>A breakdown, which leaves out its lines and its pad and plays its riff, its bass and its drums.</summary>
+    Breakdown,
+
+    /// <summary>The song bringing the part in at the appearance, which plays it whatever it draws.</summary>
+    Entering,
+
+    /// <summary>A calm section, which leaves out its guitars but the one breaking its chords, and plays that one.</summary>
+    Calm,
+
+    /// <summary>The chords holding the section's harmony, where the bass rests or nothing else would play.</summary>
+    Harmony,
+
+    /// <summary>A section that would fall silent.</summary>
+    Silent,
+
+    /// <summary>A solo, which its soloists play and the parts around it make room for.</summary>
+    Solo,
+
+    /// <summary>Its texture, playing one part alone throughout.</summary>
+    Texture
+}
+
+/// <summary>What an appearance would play with no value set it that lands in it (<see cref="GeneratedSection.Unset" />).</summary>
+/// <param name="Resting">The parts it would rest.</param>
+/// <param name="Texture">How it would bring its parts in.</param>
+/// <param name="PhraseSilent">The parts each of its phrases would leave out.</param>
+/// <param name="Alone">The parts it would play alone.</param>
+/// <param name="Rules">Why it would rest or play each part otherwise than its draws and the song's holding back have it.</param>
+internal sealed record UnsetArrangement(
+    ImmutableHashSet<TrackRole> Resting,
+    TextureKind Texture,
+    ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent,
+    ImmutableHashSet<TrackRole> Alone,
+    ImmutableDictionary<TrackRole, PlaysRule> Rules
+);
+
 /// <summary>A section's tracks, and what the fills need to know of its rhythm and energy.</summary>
 /// <param name="Rhythm">How far the section's rhythm strays from convention.</param>
 /// <param name="Groove">The states of the rhythm the fills play from.</param>
@@ -1438,6 +1477,30 @@ internal sealed record GeneratedSection(
     /// <summary>The parts its texture plays alone, a phrase or the appearance, none where it plays none alone.</summary>
     public ImmutableHashSet<TrackRole> AloneParts { get; init; } = [];
 
+    /// <summary>
+    ///     The parts the appearance's own draws rest, before it keeps those that played the time before, as parts only join, a
+    ///     later appearance's; the first's as the section was made.
+    /// </summary>
+    public ImmutableHashSet<TrackRole> DrawnResting { get; init; } = [];
+
+    /// <summary>
+    ///     Why each part the appearance rests or plays otherwise than its draws, the song's holding back or who plays as the
+    ///     editor sets it have it, by the last rule that changed it; none for a part none changed (<see cref="SongSets.Plays" />).
+    /// </summary>
+    public ImmutableDictionary<TrackRole, PlaysRule> PlaysRules { get; init; } = ImmutableDictionary<TrackRole, PlaysRule>.Empty;
+
+    /// <summary>The parts the song brings in at the appearance, which play whatever it draws but where the editor sets them to rest.</summary>
+    public ImmutableHashSet<TrackRole> Entering { get; init; } = [];
+
+    /// <summary>Why the appearance plays another texture than the one drawn or set, the last rule that changed it (<see cref="SongSets.Texture" />).</summary>
+    public TextureRule TextureRule { get; init; }
+
+    /// <summary>
+    ///     What the appearance would play with no value set it that lands in it, who plays and its texture, which it records
+    ///     as drawn, and which a set's reach into the section's next appearance is told by; none before it appears.
+    /// </summary>
+    public UnsetArrangement? Unset { get; init; }
+
     /// <summary>The appearance's solo, none where it plays as it is.</summary>
     public SoloPlan? Solo { get; init; }
 
@@ -1487,6 +1550,10 @@ internal sealed record GeneratedSection(
     /// <param name="entering">The parts the song brings in at the appearance, which play whatever it draws, so that they are heard coming in.</param>
     /// <param name="identity">What the appearance is, which its draws are keyed by (<see cref="SongDecisions.IdentityOf" />), wherever it plays.</param>
     /// <param name="isFirst">Whether the song plays the section for the first time in it, where it plays its rests and voice as made.</param>
+    /// <param name="sets">
+    ///     The values the editor sets the appearance that land in it, who plays and its texture, read as it arranges its parts and
+    ///     recorded with what it would play with none set (<see cref="AppearanceSets" />).
+    /// </param>
     public GeneratedSection Appear(
         long identity,
         bool isFirst,
@@ -1498,78 +1565,147 @@ internal sealed record GeneratedSection(
         SoloPlan? solo,
         ImmutableHashSet<TrackRole> held,
         ImmutableHashSet<TrackRole> entering,
-        bool breakdownChorus
+        bool breakdownChorus,
+        AppearanceSets sets
     )
     {
         // a heavy section played as its own where the appearance is no louder than the song, so that it comes back heavy
         if (Form.Kind == SectionFormKind.Heavy && !louder)
-            return (this with { Form = SectionForm.Own }).Appear(identity, isFirst, improvisation, energyStep, louder, before, keepsTexture, solo, held, entering, breakdownChorus);
+            return (this with { Form = SectionForm.Own }).Appear(identity, isFirst, improvisation, energyStep, louder, before, keepsTexture, solo, held, entering, breakdownChorus, sets);
         // the appearance's energy, the section's and its step, leaning its rests and its texture
         var tilt = SectionEnergy.Tilt(Energy + energyStep, Rhythm.Coupling);
         var (drawn, voiced) = isFirst
             ? (Resting, Voiced)
             : Arrangement.DrawRests(new GenerationContext(Seeds.Derive(ArrangementSeed, identity)), tilt, Role, Absent, Genre, Facets[Facet.Form]);
+        var drawnResting = drawn;
         if (!isFirst)
             drawn = drawn.Intersect(before);
-        // a breakdown's lines and pad out every time; and a calm section's guitars but the one breaking its chords, the first
-        // section's too, which an intro of entries builds up, a part coming in late coming in at the next appearance, and the
-        // guitar it keeps playing whatever it draws
-        // a held part resting through a calm section before its entry too, and a part entering here resting through a
-        // breakdown, which leaves its lines out, to come in at the next appearance, its riff, bass and drums carrying it
-        var (breakdownRests, breakdownPlays) = Breakdown ? (Breakdowns.Resting, Breakdowns.Playing) : ([], []);
-        var resting = drawn.Union(held).Union(breakdownRests).Except(entering.Except(breakdownRests)).Except(breakdownPlays.Except(held))
-            .Union(Form.Leaves).Except(Form.Plays.Except(held));
-        // a section keeps its harmony, as its rests alone do
-        resting = Arrangement.KeepingHarmony(resting, Absent);
-        // never silent: the parts held back playing where nothing else would, and every part the song has where its rests
-        // alone leave none, but those its form leaves out, a calm section's guitars, where another part plays, so that a calm
-        // section whose breaking guitar has no note plays none of the riff it rests
-        bool Silent() => !Roles.Values.Distinct().Any(x => !resting.Contains(x) && HasNotes(x));
-        if (Silent())
-            resting = resting.Except(held);
-        if (Silent())
-            resting = resting.Intersect(Absent.Union(Form.Leaves));
-        if (Silent())
-            resting = resting.Intersect(Absent);
-        // how the parts come in over its phrases, from a sequence of its own, by the form facet
-        // of the parts that have notes in the section, so that a part alone is never one that has none
-        var playing = Roles.Values.Distinct().Where(x => !resting.Contains(x) && HasNotes(x)).ToArray();
-        var phrases = Plays * Meter.Phrases;
-        var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, identity), TextureStream)), Facets[Facet.Form], phrases, playing, [..playing, ..Lines.Select(x => Roles[x.Track])], Genre,
-            tilt, DrumJob == DrumJob.Marks, Role, breakdownChorus);
-        ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
-        // a breakdown played steady, its riff through
-        if (keepsTexture || Breakdown)
-            texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady, ImmutableHashSet<TrackRole>.Empty);
-        // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
-        // improvised through
-        if (solo is { IsDrumSolo: true, HitEvery: 0 })
-            return (this with { Voiced = false, Resting = [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }).Appear(identity, isFirst, improvisation);
-        // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
-        // its lines resting
-        if (solo is { IsDrumSolo: true })
-            return (this with { Voiced = false, Resting = resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }).Appear(identity, isFirst, improvisation);
-        // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
-        // whose line it would harmonise as it was
-        if (solo is not null)
+        // who plays and how the parts come in as the editor sets them (SongSets.Plays, SongSets.Texture), arranged as the song
+        // would with none set first, which is recorded as drawn and told a set's reach by, and again with those set otherwise
+        // than it would play them, a set at what it plays changing nothing, and then with every set it still plays otherwise,
+        // so that a set that does not play is one a rule played otherwise; the arranging draws nothing but its texture, from
+        // a sequence of its own each time
+        var unset = Arrange([], [], null);
+        (TrackRole Part, double? Value)[] parts = [..SongSets.Plays.Options.Select(SongSets.PartOf).Where(x => !Absent.Contains(x)).Select(x => (x, sets.Of(SongSets.Plays, SongSets.NameOfPart(x))?.Value))];
+        var setTexture = sets.Of(SongSets.Texture, null)?.Option is { } name ? SongSets.TextureOf(name) : (TextureKind?)null;
+        var (plays, rests, given, arranged) = (ImmutableHashSet<TrackRole>.Empty, ImmutableHashSet<TrackRole>.Empty, (TextureKind?)null, unset);
+        while (true)
         {
-            var soloResting = resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody);
-            // its later passes backed, where it plays two or more, by the first of the riff and the counter-melody the section
-            // has that does not solo, where that rests through the solo by the appearance's draws or to make room for it, not
-            // where the song holds it back yet or the section's form leaves it out; none where it plays already
-            var part = solo.Background is not null && Plays >= 2
-                ? Solos.BackgroundParts.Where(x => !Absent.Contains(x) && HasNotes(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault()
-                : null;
-            (TrackRole, SoloBackground)? background = part is { } backing && soloResting.Contains(backing) && !held.Contains(backing) && !Form.Leaves.Contains(backing) && !breakdownRests.Contains(backing)
-                ? (backing, solo.Background!.Value)
-                : null;
-            return (this with
-            {
-                Voiced = false, Resting = background is { } backs ? soloResting.Remove(backs.Item1) : soloResting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo,
-                Background = background
-            }).Appear(identity, isFirst, 1);
+            // the sets the arrangement plays otherwise and does not take yet
+            var missed = parts.Where(x => x.Value is { } value && arranged.Section.Resting.Contains(x.Part) == (value == 1) && !plays.Contains(x.Part) && !rests.Contains(x.Part)).ToArray();
+            var textureMissed = setTexture is { } kind && kind != arranged.Section.TextureKind && given is null;
+            if (missed.Length == 0 && !textureMissed)
+                break;
+            plays = plays.Union(missed.Where(x => x.Value == 1).Select(x => x.Part));
+            rests = rests.Union(missed.Where(x => x.Value == 0).Select(x => x.Part));
+            given = textureMissed ? setTexture : given;
+            arranged = Arrange(plays, rests, given);
         }
-        return (this with { Voiced = voiced && resting.Contains(TrackRole.Melody), Resting = resting.Union(texture.Resting), PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }).Appear(identity, isFirst, improvisation);
+        foreach (var part in parts)
+        {
+            var option = SongSets.NameOfPart(part.Part);
+            sets.Record(SongSets.Plays, new SetValue(option, unset.Section.Resting.Contains(part.Part) ? 0 : 1), new SetValue(option, arranged.Section.Resting.Contains(part.Part) ? 0 : 1));
+        }
+        sets.Record(SongSets.Texture, new SetValue(SongSets.NameOfTexture(unset.Section.TextureKind), null), new SetValue(SongSets.NameOfTexture(arranged.Section.TextureKind), null));
+        return (arranged.Section with
+        {
+            DrawnResting = drawnResting,
+            Entering = entering,
+            Unset = new UnsetArrangement(unset.Section.Resting, unset.Section.TextureKind, unset.Section.PhraseSilent, unset.Section.AloneParts, unset.Section.PlaysRules)
+        }).Appear(identity, isFirst, arranged.Improvisation);
+
+        // the parts it rests and how it brings them in, with the parts set to play and to rest and the texture set, each rule
+        // that changes a part's resting or the texture told as the reason it plays otherwise
+        (GeneratedSection Section, double Improvisation) Arrange(ImmutableHashSet<TrackRole> plays, ImmutableHashSet<TrackRole> rests, TextureKind? given)
+        {
+            // a part set to play neither resting by its draws nor held back, and one set to rest resting by them and not brought
+            // in where the song brings it in, coming in after it as its draws have it
+            var holding = held.Except(plays);
+            var coming = entering.Except(rests);
+            var resting = drawn.Except(plays).Union(rests).Union(holding);
+            var rules = ImmutableDictionary.CreateBuilder<TrackRole, PlaysRule>();
+            void Step(ImmutableHashSet<TrackRole> next, PlaysRule rule)
+            {
+                foreach (var part in next.SymmetricExcept(resting))
+                    rules[part] = rule;
+                resting = next;
+            }
+
+            // a breakdown's lines and pad out every time; and a calm section's guitars but the one breaking its chords, the first
+            // section's too, which an intro of entries builds up, a part coming in late coming in at the next appearance, and the
+            // guitar it keeps playing whatever it draws
+            // a held part resting through a calm section before its entry too, and a part entering here resting through a
+            // breakdown, which leaves its lines out, to come in at the next appearance, its riff, bass and drums carrying it
+            var (breakdownRests, breakdownPlays) = Breakdown ? (Breakdowns.Resting, Breakdowns.Playing) : ([], []);
+            Step(resting.Union(breakdownRests), PlaysRule.Breakdown);
+            Step(resting.Except(coming.Except(breakdownRests)), PlaysRule.Entering);
+            Step(resting.Except(breakdownPlays.Except(holding)), PlaysRule.Breakdown);
+            Step(resting.Union(Form.Leaves), PlaysRule.Calm);
+            Step(resting.Except(Form.Plays.Except(holding)), PlaysRule.Calm);
+            // a section keeps its harmony, as its rests alone do
+            Step(Arrangement.KeepingHarmony(resting, Absent), PlaysRule.Harmony);
+            // never silent: the parts held back playing where nothing else would, and every part the song has where its rests
+            // alone leave none, but those its form leaves out, a calm section's guitars, where another part plays, so that a calm
+            // section whose breaking guitar has no note plays none of the riff it rests
+            bool Silent() => !Roles.Values.Distinct().Any(x => !resting.Contains(x) && HasNotes(x));
+            if (Silent())
+                Step(resting.Except(holding), PlaysRule.Silent);
+            if (Silent())
+                Step(resting.Intersect(Absent.Union(Form.Leaves)), PlaysRule.Silent);
+            if (Silent())
+                Step(resting.Intersect(Absent), PlaysRule.Silent);
+            // how the parts come in over its phrases, from a sequence of its own, by the form facet
+            // of the parts that have notes in the section, so that a part alone is never one that has none
+            var playing = Roles.Values.Distinct().Where(x => !resting.Contains(x) && HasNotes(x)).ToArray();
+            var phrases = Plays * Meter.Phrases;
+            var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, identity), TextureStream)), Facets[Facet.Form], phrases, playing,
+                [..playing, ..Lines.Select(x => Roles[x.Track])], Genre, tilt, DrumJob == DrumJob.Marks, Role, given, breakdownChorus);
+            ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
+            // a breakdown played steady, its riff through
+            if ((keepsTexture || Breakdown) && texture.Kind != TextureKind.Steady)
+                texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady, ImmutableHashSet<TrackRole>.Empty, keepsTexture ? TextureRule.KeepsTexture : TextureRule.Breakdown);
+            var textureRule = texture.Rule;
+            GeneratedSection Arranged(GeneratedSection section) => section with { PlaysRules = rules.ToImmutable(), TextureRule = textureRule };
+            // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
+            // improvised through
+            if (solo is not null && texture.Kind != (solo is { IsDrumSolo: true, HitEvery: 0 } ? TextureKind.Alone : TextureKind.Steady))
+                textureRule = TextureRule.Solo;
+            if (solo is { IsDrumSolo: true, HitEvery: 0 })
+            {
+                Step([..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PlaysRule.Solo);
+                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }), improvisation);
+            }
+            // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
+            // its lines resting
+            if (solo is { IsDrumSolo: true })
+            {
+                Step(resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PlaysRule.Solo);
+                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }), improvisation);
+            }
+            // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
+            // whose line it would harmonise as it was
+            if (solo is not null)
+            {
+                Step(resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody),
+                    PlaysRule.Solo);
+                // its later passes backed, where it plays two or more, by the first of the riff and the counter-melody the section
+                // has that does not solo, where that rests through the solo by the appearance's draws or to make room for it, not
+                // where the song holds it back yet or the section's form leaves it out; none where it plays already
+                var part = solo.Background is not null && Plays >= 2
+                    ? Solos.BackgroundParts.Where(x => !Absent.Contains(x) && HasNotes(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault()
+                    : null;
+                (TrackRole, SoloBackground)? background = part is { } backing && resting.Contains(backing) && !holding.Contains(backing) && !Form.Leaves.Contains(backing) && !breakdownRests.Contains(backing)
+                    ? (backing, solo.Background!.Value)
+                    : null;
+                if (background is { } backs)
+                    Step(resting.Remove(backs.Item1), PlaysRule.Solo);
+                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo, Background = background }), 1);
+            }
+            // and the parts its texture leaves out throughout, where it plays one part alone in its one phrase
+            var voicedHere = voiced && resting.Contains(TrackRole.Melody);
+            Step(resting.Union(texture.Resting), PlaysRule.Texture);
+            return (Arranged(this with { Voiced = voicedHere, Resting = resting, PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }), improvisation);
+        }
     }
 
     /// <summary>

@@ -69,7 +69,7 @@ public sealed class RiddimTest
         var context = new GenerationContext(5);
         for (var i = 0; i < 50; i++)
         {
-            var (kind, resting, silent, alone) = Texture.Draw(context, 0.5, 2, band, band, genre, default, false, SectionRole.Free);
+            var (kind, resting, silent, alone, _) = Texture.Draw(context, 0.5, 2, band, band, genre, default, false, SectionRole.Free, null);
             await Assert.That(kind).IsEqualTo(TextureKind.Alone);
             await Assert.That(alone.SetEquals(Riddim)).IsTrue();
             await Assert.That(resting).IsEmpty();
@@ -77,11 +77,11 @@ public sealed class RiddimTest
             await Assert.That(silent[1]).IsEmpty();
         }
 
-        await Assert.That(Texture.Draw(context, 0.5, 2, band, band, genre, default, true, SectionRole.Free).Kind).IsEqualTo(TextureKind.Steady);
+        await Assert.That(Texture.Draw(context, 0.5, 2, band, band, genre, default, true, SectionRole.Free, null).Kind).IsEqualTo(TextureKind.Steady);
         TrackRole[] noBass = [TrackRole.Melody, TrackRole.Chords, TrackRole.Drum];
-        await Assert.That(Texture.Draw(context, 0.5, 2, noBass, noBass, genre, default, false, SectionRole.Free).Kind).IsEqualTo(TextureKind.Steady);
+        await Assert.That(Texture.Draw(context, 0.5, 2, noBass, noBass, genre, default, false, SectionRole.Free, null).Kind).IsEqualTo(TextureKind.Steady);
         TrackRole[] riddimOnly = [TrackRole.Bass, TrackRole.Drum];
-        await Assert.That(Texture.Draw(context, 0.5, 2, riddimOnly, riddimOnly, genre, default, false, SectionRole.Free).Kind).IsEqualTo(TextureKind.Steady);
+        await Assert.That(Texture.Draw(context, 0.5, 2, riddimOnly, riddimOnly, genre, default, false, SectionRole.Free, null).Kind).IsEqualTo(TextureKind.Steady);
     }
 
     /// <summary>

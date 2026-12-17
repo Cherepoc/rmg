@@ -125,21 +125,23 @@ public static class SongGenerator
 
     /// <summary>
     ///     The values of a section's own the editor sets that this version plays, each as set wherever it reaches, unless a
-    ///     rule plays it otherwise (<see cref="SectionValueOverridden" />): its energy, its length and its drums' time feel.
+    ///     rule plays it otherwise (<see cref="SectionValueOverridden" />): its energy, its length, its drums' time feel, who
+    ///     plays and its texture.
     ///     Each later step adds its entry here as it lands it, and its test asserts that a set of the entry is no longer
     ///     reported played otherwise.
     /// </summary>
-    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name, SongSets.Length.Name, SongSets.TimeFeel.Name];
+    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name, SongSets.Length.Name, SongSets.TimeFeel.Name, SongSets.Plays.Name, SongSets.Texture.Name];
 
     /// <summary>
     ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
     ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
     ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
-    ///     play is not applied, told already.
+    ///     play, or of who plays of a part the song leaves out, is not applied, told already.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song) =>
         from set in song.Sets.All
         where SongSets.PartChoices.All(x => x.Name != set.Choice)
+        where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
         let entry = SongSets.Settable[set.Choice]
         let rules = Reached(song, set).Select(index => SectionValueOverridden(song, set, index)).OfType<string>().Distinct().ToArray()
         where rules.Length > 0
@@ -160,19 +162,68 @@ public static class SongGenerator
 
     /// <summary>
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
-    ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again.
+    ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
+    ///     and what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />).
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song) =>
-        from set in song.Sets.All
-        where set.Choice == SongSets.Length.Name
-        where Reached(song, set).Any(index => song.Sections[index].Deceptive is not null)
-        select new Overridden("note", "a deceptive cadence plays it once more") { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
+        (from set in song.Sets.All
+            where set.Choice == SongSets.Length.Name
+            where Reached(song, set).Any(index => song.Sections[index].Deceptive is not null)
+            select new Overridden("note", "a deceptive cadence plays it once more") { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Plays.Name || set.Choice == SongSets.Texture.Name
+            where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
+            from note in Reach(song, set)
+            select new Overridden("note", note)
+            {
+                Section = set.Section.Value, Choice = set.Choice, Option = SongSets.Settable[set.Choice].ByOption ? set.Option : null, Appearance = set.Appearance
+            });
+
+    /// <summary>
+    ///     What a who-plays or a texture set reaches beyond the appearances it is set, each told once: a part set to rest where the
+    ///     song brings it in, which comes in after it; the section's next appearance it does not reach, where what the set
+    ///     changes of the parts resting is what that appearance's own draws rest, which it keeps as parts only join, the
+    ///     section's later ones following it; and the hook intro, which quotes an appearance it changes.
+    /// </summary>
+    private static IEnumerable<string> Reach(SongDecisions song, Set set)
+    {
+        var reached = Reached(song, set).ToHashSet();
+        var part = set.Choice == SongSets.Plays.Name ? SongSets.PartOf(set.Option!) : (TrackRole?)null;
+        var name = part is { } named ? SongDescriptions.PartName(named) : null;
+        var notes = new List<string>();
+        foreach (var index in reached.Order())
+        {
+            var section = song.Sections[index];
+            var unset = section.Unset!;
+            if (part is { } entering && set.Value == 0 && section.Entering.Contains(entering) && section.Resting.Contains(entering))
+                notes.Add($"the {name} {(entering == TrackRole.Drum ? "come" : "comes")} in after it instead, where {(entering == TrackRole.Drum ? "their" : "its")} draws play {(entering == TrackRole.Drum ? "them" : "it")}");
+            var changed = section.Resting.SymmetricExcept(unset.Resting);
+            if (Next(song, index) is { } next && !reached.Contains(next) && changed.Intersect(song.Sections[next].DrawnResting) is { IsEmpty: false } follows)
+                notes.Add(part is { } own && follows.Contains(own)
+                    ? set.Value == 1
+                        ? $"the {name} {(own == TrackRole.Drum ? "play" : "plays")} in the section's later appearances too, as parts only join"
+                        : $"the section's later appearances rest the {name} too, as parts only join"
+                    : "the section's later appearances follow the parts it plays, as parts only join");
+            if (song.Form.Map.Intro is { Kind: IntroKind.Hook } intro && intro.Source == index && song.Form.Map.Origin > 1e-9
+                && (!changed.IsEmpty || section.TextureKind != unset.Texture || !section.PhraseSilent.SequenceEqual(unset.PhraseSilent, SetComparer) || !section.AloneParts.SetEquals(unset.Alone)))
+                notes.Add("the hook intro quotes it as it plays here");
+        }
+        return notes.Distinct();
+    }
+
+    // parts' sets compared by their parts
+    private static readonly IEqualityComparer<ImmutableHashSet<TrackRole>> SetComparer = EqualityComparer<ImmutableHashSet<TrackRole>>.Create((x, y) => x!.SetEquals(y!), x => x.Count);
+
+    /// <summary>The section's next appearance after one, none where it plays no more.</summary>
+    private static int? Next(SongDecisions song, int index) =>
+        Enumerable.Range(index + 1, song.Played.Count - index - 1).Cast<int?>().FirstOrDefault(later => song.Played[later!.Value] == song.Played[index]);
 
     /// <summary>
     ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
     ///     plays it as set: a length its pattern of several phrases plays as near as it can; a time feel a breakdown plays in
-    ///     half time, and one no drums keep, where the song or the appearance has none, the drums mark the song's form or solo; a
-    ///     value this version does not play yet; and none for an energy.
+    ///     half time, and one no drums keep, where the song or the appearance has none, the drums mark the song's form or solo; who
+    ///     plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />); a value this
+    ///     version does not play yet; and none for an energy.
     /// </summary>
     private static string? SectionValueOverridden(SongDecisions song, Set set, int index)
     {
@@ -199,9 +250,61 @@ public static class SongGenerator
                 : section.Breakdown ? "a breakdown plays in half time"
                 : throw new InvalidOperationException($"Section {song.Played[index]}'s time feel is set {set.Option} and played {section.TimeFeel} with no rule to play it so.");
         }
+        if (set.Choice == SongSets.Plays.Name)
+            return PlaysOverridden(song, set, index);
+        if (set.Choice == SongSets.Texture.Name)
+            return TextureOverridden(song, SongSets.TextureOf(set.Option!), index);
         // its energy, which every appearance it reaches plays as set
         return set.Choice == SongSets.Energy.Name ? null : throw new InvalidOperationException($"{set.Choice} lands with no rule told that plays it otherwise.");
     }
+
+    /// <summary>
+    ///     The rule an appearance plays a part otherwise than set to play or rest by, the last that changed it there
+    ///     (<see cref="GeneratedSection.PlaysRules" />), or a part set to play with no notes in the section, not to be heard;
+    ///     none where it plays it as set.
+    /// </summary>
+    private static string? PlaysOverridden(SongDecisions song, Set set, int index)
+    {
+        var (section, part) = (song.Sections[index], SongSets.PartOf(set.Option!));
+        var name = SongDescriptions.PartName(part);
+        if (!song.SectionAt(index).HasNotes(part))
+            return set.Value == 1 ? $"the {name} {(part == TrackRole.Drum ? "have" : "has")} no notes here" : null;
+        if (section.Resting.Contains(part) != (set.Value == 1))
+            return null;
+        // a part set otherwise than it plays, which a rule changed from what it was set, the set landing as it is
+        return (section.PlaysRules[part], set.Value == 1) switch
+        {
+            (PlaysRule.Breakdown, true) => "a breakdown leaves out its lines and its pad",
+            (PlaysRule.Breakdown, false) => "a breakdown plays its riff, its bass and its drums",
+            (PlaysRule.Entering, _) => $"the song brings the {name} in here",
+            (PlaysRule.Calm, true) => "a calm section leaves out its guitars but the one breaking its chords",
+            (PlaysRule.Calm, false) => "a calm section keeps the guitar breaking its chords",
+            (PlaysRule.Harmony, _) => "some part must hold the harmony",
+            (PlaysRule.Silent, _) => "the section would fall silent",
+            (PlaysRule.Solo, _) => "a solo plays here",
+            (PlaysRule.Texture, _) => "its texture plays one part alone throughout",
+            var (rule, _) => throw new ArgumentOutOfRangeException(nameof(set), rule, null)
+        };
+    }
+
+    /// <summary>
+    ///     The rule an appearance plays a texture otherwise than set by, the last that changed it there
+    ///     (<see cref="GeneratedSection.TextureRule" />); none where it plays it as set.
+    /// </summary>
+    private static string? TextureOverridden(SongDecisions song, TextureKind kind, int index) => song.Sections[index] is var section && section.TextureKind == kind
+        ? null
+        : section.TextureRule switch
+        {
+            TextureRule.PreChorus => "a pre-chorus builds into the chorus, never thinning nor playing one part alone",
+            TextureRule.BreakdownChorus => "a breakdown chorus builds up from the voice",
+            TextureRule.Phrases => "it plays one phrase, too few to bring its parts in one by one",
+            TextureRule.Parts => "too few of its parts play to bring them in one by one",
+            TextureRule.NoneAlone => "none of its parts can play it alone",
+            TextureRule.KeepsTexture => "it plays every part through, as the song's opening or its stripped ending has it",
+            TextureRule.Breakdown => "a breakdown plays every part through",
+            TextureRule.Solo => "a solo plays here",
+            var rule => throw new ArgumentOutOfRangeException(nameof(index), rule, $"Section {song.Played[index]}'s texture is set {kind} and played {section.TextureKind} with no rule to play it so.")
+        };
 
     /// <summary>The random sequence a stage of the song of the given seed draws from.</summary>
     internal static IGenerationContext CreateStream(ulong seed, SongStream stream)

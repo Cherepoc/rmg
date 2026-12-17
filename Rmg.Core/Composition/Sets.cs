@@ -135,6 +135,21 @@ public sealed class SongSets
     public static Settable Plays { get; } = new("section.plays", SetKind.Switch, [..SongParts.All.Where(x => x.HasNotesOfItsOwn()).Select(x => GenreChoices.Name(x.ToString()))],
         null, null, false, SetLanding.Appearance);
 
+    /// <summary>The part a who-plays set names by its option (<see cref="Plays" />).</summary>
+    internal static TrackRole PartOf(string name) => SongParts.All.Single(x => GenreChoices.Name(x.ToString()) == name);
+
+    /// <summary>A part as a who-plays set names it, its option (<see cref="Plays" />).</summary>
+    internal static string NameOfPart(TrackRole part) => GenreChoices.Name(part.ToString());
+
+    /// <summary>How an appearance brings its parts in over its phrases, the genre's textures by their names (<see cref="GenreChoices.Texture" />).</summary>
+    public static Settable Texture => Settable[GenreChoices.Texture.Name];
+
+    /// <summary>The texture an option of the entry names (<see cref="Texture" />).</summary>
+    internal static TextureKind TextureOf(string name) => Enum.GetValues<TextureKind>().Single(x => GenreChoices.Name(x.ToString()) == name);
+
+    /// <summary>A texture as the entry names it, its option (<see cref="Texture" />).</summary>
+    internal static string NameOfTexture(TextureKind kind) => GenreChoices.Name(kind.ToString());
+
     /// <summary>An appearance's key, in semitones from the song's, each key once, the nearest the song's (<see cref="KeyChange" />).</summary>
     public static Settable Key { get; } = new("section.key", SetKind.Amount, [], -5, 6, true, SetLanding.Stage);
 
@@ -223,15 +238,22 @@ public sealed class SongSets
     /// <param name="rule">What the section plays of the value set or drawn, its rule's where it has one.</param>
     internal SetValue Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn, Func<SetValue, SetValue> rule)
     {
-        var used = rule(entry.Kind switch
-        {
-            SetKind.Pool => OptionOf(section, entry.Name) is { } option ? new SetValue(option, null) : drawn,
-            _ => _sets.TryGetValue((section.Value, entry.Name, entry.ByOption ? drawn.Option : null), out var value) ? drawn with { Value = value } : drawn
-        });
+        var used = rule(Of(entry, section, drawn.Option) ?? drawn);
         StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}",
             new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, drawn, used, appearance));
         return used;
     }
+
+    /// <summary>
+    ///     The value an entry is set in a section as the appearance read in has it, its own over every appearance's: a pool's
+    ///     option, or the value set at a setting's or a switch's option, or an amount; none where it is not set. Read without
+    ///     a record, where what the section plays is recorded after it (<see cref="AppearanceSets" />).
+    /// </summary>
+    internal SetValue? Of(Settable entry, SectionKey section, string? option) => entry.Kind switch
+    {
+        SetKind.Pool => OptionOf(section, entry.Name) is { } chosen ? new SetValue(chosen, null) : null,
+        _ => _sets.TryGetValue((section.Value, entry.Name, entry.ByOption ? option : null), out var value) ? new SetValue(option, value) : null
+    };
 
     /// <summary>Every set, as given.</summary>
     public IEnumerable<Set> All => _given.Select(x => new Set(new SectionKey(x.Key.Section), x.Key.Choice, x.Key.Option, x.Value) { Appearance = x.Key.At });
@@ -289,4 +311,19 @@ public sealed class SongSets
 
     private string? OptionOf(SectionKey section, string choice) =>
         _sets.Keys.Where(x => x.Section == section.Value && x.Choice == choice).Select(x => x.Option).FirstOrDefault();
+}
+
+/// <summary>
+///     The values the editor sets an appearance that land in it, who plays and its texture (<see cref="SetLanding.Appearance" />),
+///     as the appearance has them, its own over its section's: read as it arranges its parts, and what it played of them
+///     recorded once it has, beside what it would have played with none set.
+/// </summary>
+/// <param name="Index">The appearance's place among the song's sections, which its records are made with.</param>
+internal sealed record AppearanceSets(SongSets Sets, int SectionId, SectionKey Section, int Index)
+{
+    /// <summary>The value an entry is set, a switch's at its option, none where it is not set.</summary>
+    public SetValue? Of(Settable entry, string? option) => Sets.Of(entry, Section, option);
+
+    /// <summary>What the appearance plays of an entry and what it would play with none set, recorded (<see cref="SongSets.Decide(Settable, int, SectionKey, int?, SetValue, Func{SetValue, SetValue})" />).</summary>
+    public void Record(Settable entry, SetValue drawn, SetValue played) => Sets.Decide(entry, SectionId, Section, Index, drawn, _ => played);
 }

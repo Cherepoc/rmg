@@ -23,6 +23,37 @@ public enum TextureKind
     Alone
 }
 
+/// <summary>Why an appearance plays another texture than the one drawn or set (<see cref="Texture.Draw" />), the last rule that changed it.</summary>
+public enum TextureRule
+{
+    /// <summary>It plays the one drawn or set.</summary>
+    None,
+
+    /// <summary>A pre-chorus, which builds into the chorus, never thinning nor playing one part alone.</summary>
+    PreChorus,
+
+    /// <summary>A breakdown chorus, built up from the voice.</summary>
+    BreakdownChorus,
+
+    /// <summary>One phrase, too few to bring its parts in one by one.</summary>
+    Phrases,
+
+    /// <summary>Too few of its parts playing to bring them in one by one.</summary>
+    Parts,
+
+    /// <summary>None of its parts able to play alone.</summary>
+    NoneAlone,
+
+    /// <summary>The song's opening or its stripped ending, which plays every part through.</summary>
+    KeepsTexture,
+
+    /// <summary>A breakdown, which plays every part through.</summary>
+    Breakdown,
+
+    /// <summary>A solo, which plays through.</summary>
+    Solo
+}
+
 /// <summary>
 ///     The texture of an appearance of a section: which of the parts that play play in each play of its pattern,
 ///     a phrase or several, so that a section can build up as an intro does, thin out, or play one instrument alone, or a genre's riddim; by the form
@@ -71,7 +102,7 @@ internal static class Texture
     /// <summary>
     ///     An appearance's texture: the parts it leaves out throughout, over those it rests already, those it leaves out in
     ///     each phrase, and where it plays parts alone, those; a texture that needs more phrases or parts than the appearance
-    ///     has plays steady.
+    ///     has plays steady; and the rule that played another texture than the one drawn or given, if any.
     /// </summary>
     /// <param name="form">The form facet of the section's unconventionality.</param>
     /// <param name="phrases">How many phrases the appearance plays, its pattern's every play's.</param>
@@ -85,11 +116,15 @@ internal static class Texture
     /// <param name="energy">The appearance's energy, which the textures of fewer parts lean against.</param>
     /// <param name="drumsMark">Whether the song's drums only mark its form, which leaves them no part to play alone.</param>
     /// <param name="role">The section's role: a pre-chorus, which builds into the chorus, never thins nor plays one part alone.</param>
+    /// <param name="given">
+    ///     The texture the editor sets the appearance in place of the one drawn, none where it sets none (<see cref="SongSets.Texture" />),
+    ///     taken after the draw so that every draw is made, the rules below playing over it.
+    /// </param>
     /// <param name="breakdown">
     ///     Whether the appearance is a breakdown chorus, built up from the melody alone, the drums coming in next, in place of
     ///     its drawn texture, every draw made all the same.
     /// </param>
-    public static (TextureKind Kind, ImmutableHashSet<TrackRole> Resting, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent, ImmutableHashSet<TrackRole> Alone) Draw(
+    public static (TextureKind Kind, ImmutableHashSet<TrackRole> Resting, ImmutableArray<ImmutableHashSet<TrackRole>> PhraseSilent, ImmutableHashSet<TrackRole> Alone, TextureRule Rule) Draw(
         IGenerationContext context,
         double form,
         int phrases,
@@ -99,6 +134,7 @@ internal static class Texture
         Tilt energy,
         bool drumsMark,
         SectionRole role,
+        TextureKind? given,
         bool breakdown = false
     )
     {
@@ -106,11 +142,13 @@ internal static class Texture
         var kind = context.Pick(energy.Weigh(
             ByConvention.Weigh(Kinds.Select(x => (x.Kind, x.Weight)), form, genre.Pool<TextureKind>(GenreChoices.Texture)),
             x => leans[x]));
+        kind = given ?? kind;
+        var rule = TextureRule.None;
         // but a pre-chorus, which builds, played steady where it would thin, the draws made all the same
         if (role == SectionRole.PreChorus && kind is TextureKind.Thin or TextureKind.Alone)
-            kind = TextureKind.Steady;
-        if (breakdown)
-            kind = TextureKind.Build;
+            (kind, rule) = (TextureKind.Steady, TextureRule.PreChorus);
+        if (breakdown && kind != TextureKind.Build)
+            (kind, rule) = (TextureKind.Build, TextureRule.BreakdownChorus);
         TrackRole[] pitched = [..playing.Where(x => x != TrackRole.Drum).Order()];
         // the order the pitched parts come in, drawn whatever the texture, each part's place from a sequence keyed by the
         // part, so that a part resting or held back leaves the others' places and the draws after as they were
@@ -158,16 +196,22 @@ internal static class Texture
                 var silent = Enumerable.Range(0, phrases).Select(phrase => parts.Skip(Playing(phrase)).Union(all.Except(playing)).ToImmutableHashSet()).ToArray();
                 if (kind == TextureKind.Thin)
                     Array.Reverse(silent);
-                return (kind, ImmutableHashSet<TrackRole>.Empty, [..silent], ImmutableHashSet<TrackRole>.Empty);
+                return (kind, ImmutableHashSet<TrackRole>.Empty, [..silent], ImmutableHashSet<TrackRole>.Empty, rule);
             }
             // parts alone for the first phrase, the band coming in after them, as a lone guitar opens a section or a dub's
             // riddim plays stripped, or for the whole of an appearance of one phrase
             case TextureKind.Alone when alone is not null && playing.Count > alone.Count:
                 return phrases >= 2
-                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => !alone.Contains(x))], ..none.Skip(1)], alone)
-                    : (kind, [..all.Where(x => !alone.Contains(x))], none, alone);
+                    ? (kind, ImmutableHashSet<TrackRole>.Empty, [[..all.Where(x => !alone.Contains(x))], ..none.Skip(1)], alone, rule)
+                    : (kind, [..all.Where(x => !alone.Contains(x))], none, alone, rule);
+            // and steady where it needs more phrases or parts than it has
             default:
-                return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none, ImmutableHashSet<TrackRole>.Empty);
+                return (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, none, ImmutableHashSet<TrackRole>.Empty, kind switch
+                {
+                    TextureKind.Build or TextureKind.Thin => phrases < 2 ? TextureRule.Phrases : TextureRule.Parts,
+                    TextureKind.Alone => TextureRule.NoneAlone,
+                    _ => rule
+                });
         }
     }
 }

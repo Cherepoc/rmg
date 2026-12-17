@@ -643,6 +643,13 @@ internal sealed record SongDecisions(
         foreach (var set in overrides.Sets ?? [])
             if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
                 notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
+        // and who plays set of a part the song leaves out, which no appearance plays, where its appearance is played, told already
+        // where it is not
+        foreach (var set in overrides.Sets ?? [])
+            if (set.Choice == SongSets.Plays.Name && absent.Contains(SongSets.PartOf(set.Option!))
+                && played.Where((id, index) => structure.KeyOf(id) == set.Section && (set.Appearance is not { } at || AppearanceAt(index) == at)).Any())
+                notApplied.Add(new NotApplied("set", $"the song has no {SongDescriptions.PartName(SongSets.PartOf(set.Option!))}")
+                    { Section = set.Section.Value, Choice = set.Choice, Part = set.Option, Appearance = set.Appearance });
         // a stream of each appearance's own, as a take of its section has it, as the song's are (AppearanceStream)
         IGenerationContext AppearanceStream(SongStream stream, int index) =>
             new GenerationContext(takes.Apply(Placed(seed, stream, appearances[index]), stream, StreamPlace.OfAppearance(index), structure.KeyOf(played[index]), null));
@@ -762,7 +769,9 @@ internal sealed record SongDecisions(
                 [..lateEntries.Where(x => index < x.Value).Select(x => x.Key)],
                 // and the part the song opens on alone in the first
                 [..lateEntries.Where(x => index == x.Value).Select(x => x.Key), ..index == 0 && plan.First is { } first ? [first] : Array.Empty<TrackRole>(), ..index == 0 && riffIntro ? [TrackRole.Riff] : Array.Empty<TrackRole>()],
-                breakdownChorus && index == sectionIds.Length - 1
+                breakdownChorus && index == sectionIds.Length - 1,
+                // and the values the editor sets the appearance that land in it, as it has them, its own over its section's
+                new AppearanceSets(sets.At(AppearanceAt(index)), id, structure.KeyOf(id), index)
             );
             // as loud as its energy's step from the section's, by the lift's measure of loudness, so that its last chorus
             // plays the louder, and its energy the appearance's, which the fills and the lifts into it read
