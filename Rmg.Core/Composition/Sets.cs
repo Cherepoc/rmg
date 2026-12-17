@@ -5,19 +5,73 @@ using Rmg.Core.Songs;
 namespace Rmg.Core.Composition;
 
 /// <summary>
-///     A value the editor sets a part in a section, for every time it plays (<see cref="SongOverrides.Sets" />): one option
-///     of a genre choice the song decides per section (<see cref="SongSets.Settable" />), a part's rhythm setting at its
-///     value on the genre's scale, from 0 through 0.5, as the songs have it, to 1, or its feel or figure by the option.
+///     A value the editor sets a section, or a part in it, for every time it plays (<see cref="SongOverrides.Sets" />): one
+///     of the entries the song decides per section (<see cref="SongSets.Settable" />), a genre choice's option, a part's
+///     rhythm setting at its value on the genre's scale, from 0 through 0.5, as the songs have it, to 1, or a value of the
+///     section's own, such as its energy, by its amount.
 /// </summary>
 /// <param name="Section">The section, by what it is (<see cref="SongStructure.KeyOf" />), wherever it plays.</param>
-/// <param name="Choice">The genre choice, by its name, such as "rhythm.bass", "feel.bass" or "figure.bass".</param>
-/// <param name="Option">The choice's option: the rhythm's setting, or the feel or figure played.</param>
-/// <param name="Value">A rhythm setting's value, from 0 to 1; none for a feel or a figure.</param>
-public sealed record Set(SectionKey Section, string Choice, string Option, double? Value)
+/// <param name="Choice">The entry, by its name, such as "rhythm.bass", "feel.bass", "figure.bass" or "section.energy".</param>
+/// <param name="Option">The entry's option: the rhythm's setting, the feel or figure played, or the part that plays or rests; none for an amount.</param>
+/// <param name="Value">A setting's value, from 0 to 1, an amount's, or a switch's, 1 on and 0 off; none for a pool's option.</param>
+public sealed record Set(SectionKey Section, string Choice, string? Option, double? Value)
 {
     /// <summary>The one appearance of the section the value is set in, none for every appearance, where it wins over a set for every appearance of its choice (<see cref="Take.Appearance" />).</summary>
     public Appearance? Appearance { get; init; }
 }
+
+/// <summary>What an entry the editor sets is (<see cref="Settable" />), which a value set of it is checked by.</summary>
+public enum SetKind
+{
+    /// <summary>One option of the entry's, such as a part's feel or a section's length.</summary>
+    Pool,
+
+    /// <summary>A value from its least to its most for each option, such as a part's rhythm's speed.</summary>
+    Setting,
+
+    /// <summary>A number from its least to its most, the entry's alone, such as a section's energy or its key.</summary>
+    Amount,
+
+    /// <summary>On or off, 1 or 0, for each option, such as whether a part plays.</summary>
+    Switch
+}
+
+/// <summary>Where a value set lands (<see cref="Settable" />), which decides whether an appearance's own makes it a variant of its section.</summary>
+public enum SetLanding
+{
+    /// <summary>Where the section is made (<see cref="SectionGenerator.Generate" />), an appearance's own made as a variant of it.</summary>
+    Section,
+
+    /// <summary>Where each appearance takes its section (<see cref="GeneratedSection.Appear" />), with no variant.</summary>
+    Appearance,
+
+    /// <summary>In a stage after the song is put together, by each appearance, with no variant.</summary>
+    Stage
+}
+
+/// <summary>
+///     An entry the editor may set a section (<see cref="Set" />): its name, as a request names it, its kind, its options,
+///     its least and its most, and where it lands.
+/// </summary>
+/// <param name="Options">The options it names, a pool's, a setting's or a switch's; none for an amount.</param>
+/// <param name="Min">The least a value set of it is, a setting's or an amount's; none for a pool, set by its option, or a switch, set 0 or 1.</param>
+/// <param name="Max">The most a value set of it is, a setting's or an amount's; none for a pool or a switch.</param>
+/// <param name="Whole">Whether a value set of it is a whole number, a key's semitones.</param>
+public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, SetLanding Landing)
+{
+    /// <summary>Whether a value set of it is keyed by its option as well as its section, a setting's and a switch's, each option its own.</summary>
+    public bool ByOption => Kind is SetKind.Setting or SetKind.Switch;
+}
+
+/// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
+public sealed record SetValue(string? Option, double? Value);
+
+/// <summary>
+///     What a section drew of an entry the editor may set and what it played (<see cref="SongSets.Decide" />), the set's where
+///     it is set, by the entry's name and, a setting's or a switch's, its option.
+/// </summary>
+/// <param name="Appearance">The appearance it was decided in, by its place among the song's sections, an appearance's or a stage's landing; none for the section's.</param>
+public sealed record SectionValueTrace(string Choice, string? Option, SetValue Drawn, SetValue Used, int? Appearance);
 
 /// <summary>
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
@@ -28,22 +82,22 @@ public sealed record Set(SectionKey Section, string Choice, string Option, doubl
 /// </summary>
 public sealed class SongSets
 {
-    private readonly ImmutableDictionary<(long Section, string Choice, string Option, Appearance? At), double?> _given;
+    private readonly ImmutableDictionary<(long Section, string Choice, string? Option, Appearance? At), double?> _given;
 
     // the sets as the appearance read in has them, its own choices' in place of every appearance's
-    private readonly ImmutableDictionary<(long Section, string Choice, string Option), double?> _sets;
+    private readonly ImmutableDictionary<(long Section, string Choice, string? Option), double?> _sets;
 
     public SongSets(IEnumerable<Set> sets) : this(sets.ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option, x.Appearance), x => x.Value), null)
     {
     }
 
-    private SongSets(ImmutableDictionary<(long Section, string Choice, string Option, Appearance? At), double?> given, Appearance? at)
+    private SongSets(ImmutableDictionary<(long Section, string Choice, string? Option, Appearance? At), double?> given, Appearance? at)
     {
         _given = given;
         // what an appearance sets of its own replaces every appearance's at its address: a pool's choice, whose one option it
-        // is, or a rhythm's setting, the rhythm's others as every appearance has them
-        (long, string, string?) Address((long Section, string Choice, string Option, Appearance? At) x) =>
-            (x.Section, x.Choice, Settable[x.Choice].Kind == GenreChoiceKind.Values ? x.Option : null);
+        // is, an amount, or a setting's or a switch's option, its others as every appearance has them
+        (long, string, string?) Address((long Section, string Choice, string? Option, Appearance? At) x) =>
+            (x.Section, x.Choice, Settable[x.Choice].ByOption ? x.Option : null);
         var own = given.Keys.Where(x => x.At is { } a && a == at).Select(Address).ToHashSet();
         _sets = given.Where(x => x.Key.At is null ? !own.Contains(Address(x.Key)) : x.Key.At == at)
             .ToImmutableDictionary(x => (x.Key.Section, x.Key.Choice, x.Key.Option), x => x.Value);
@@ -52,29 +106,114 @@ public sealed class SongSets
     /// <summary>The sets as an appearance of a section plays them, a choice it is set of its own in place of every appearance's of the choice.</summary>
     public SongSets At(Appearance appearance) => new(_given, appearance);
 
-    /// <summary>Whether an appearance of a section is set a value of its own, which it is made apart from the section's other appearances by (a variant).</summary>
-    public bool HasOwn(SectionKey section, Appearance appearance) => _given.Keys.Any(x => x.Section == section.Value && x.At == appearance);
+    /// <summary>
+    ///     Whether an appearance of a section is set a value of its own that lands where the section is made, which it is made
+    ///     apart from the section's other appearances by (a variant); one that lands in the appearance or a stage makes none.
+    /// </summary>
+    public bool HasOwn(SectionKey section, Appearance appearance) =>
+        _given.Keys.Any(x => x.Section == section.Value && x.At == appearance && Settable[x.Choice].Landing == SetLanding.Section);
+
+    /// <summary>A section's energy against the song's, in the place of its own layers of it, the lane's steps (<see cref="SectionEnergy" />).</summary>
+    public static Settable Energy { get; } = new("section.energy", SetKind.Amount, [], -2, 2, false, SetLanding.Section);
+
+    /// <summary>A section's drums in half time, as written or in double time (<see cref="Groove.DrawTimeFeel" />).</summary>
+    public static Settable TimeFeel { get; } = new("section.timeFeel", SetKind.Pool, ["half", "written", "double"], null, null, false, SetLanding.Section);
 
     /// <summary>
-    ///     The choices the editor sets per section, a part's rhythm, its feel and its figure, by their names: those the
-    ///     song decides per section and part, which land where they are decided.
+    ///     Whether a part plays or rests in an appearance, each part with notes of its own by its name (<see cref="Arrangement" />):
+    ///     not the riff's twin, which follows the riff, nor the soloist, whose solos are its own.
     /// </summary>
-    public static ImmutableDictionary<string, GenreChoice> Settable { get; } =
-        GenreChoices.Rhythms.Values.Concat(GenreChoices.PartFeels.Values).Concat(GenreChoices.Figures.Values).Concat(GenreChoices.PartArpeggios.Values).ToImmutableDictionary(x => x.Name);
+    public static Settable Plays { get; } = new("section.plays", SetKind.Switch, [..SongParts.All.Where(x => x.HasNotesOfItsOwn()).Select(x => GenreChoices.Name(x.ToString()))],
+        null, null, false, SetLanding.Appearance);
 
-    /// <summary>Whether sets are some: of settable choices and their options, a rhythm's with a value from 0 to 1 and a pool's with none, and one at an address.</summary>
+    /// <summary>An appearance's key, in semitones from the song's, each key once, the nearest the song's (<see cref="KeyChange" />).</summary>
+    public static Settable Key { get; } = new("section.key", SetKind.Amount, [], -5, 6, true, SetLanding.Stage);
+
+    /// <summary>An appearance's tempo, as a ratio to the song's, each of the engine's factors and the song's own (<see cref="SectionTempo.Factors" />).</summary>
+    public static Settable Tempo { get; } = new("section.tempo", SetKind.Pool,
+        [..SectionTempo.Factors.Select(x => x.Factor).Append(1).Order().Select(RatioOf)], null, null, false, SetLanding.Stage);
+
+    /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
+    public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo }.OrderBy(x => x.Name, StringComparer.Ordinal)];
+
+    /// <summary>The genre choices the editor sets a part in a section, its rhythm, its feel, its figure and its arpeggio, which land where the part is made.</summary>
+    public static ImmutableArray<GenreChoice> PartChoices { get; } =
+        [..GenreChoices.Rhythms.Values, ..GenreChoices.PartFeels.Values, ..GenreChoices.Figures.Values, ..GenreChoices.PartArpeggios.Values];
+
+    /// <summary>
+    ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
+    ///     the section's length and its texture, the genre choices the song decides per section and part, as the genre names
+    ///     their options; and the values of the section's own, its energy, its drums' time, who plays, its key and its tempo;
+    ///     each landing where it is decided.
+    /// </summary>
+    public static ImmutableDictionary<string, Settable> Settable { get; } =
+        PartChoices.Append(GenreChoices.SectionLength).Select(x => EntryOf(x, SetLanding.Section))
+            .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance))
+            .Concat(ByHand)
+            .ToImmutableDictionary(x => x.Name);
+
+    // a genre choice as an entry: a choice of values a setting of each from 0 to 1, a pool one of its options
+    private static Settable EntryOf(GenreChoice choice, SetLanding landing) => choice.Kind == GenreChoiceKind.Values
+        ? new Settable(choice.Name, SetKind.Setting, [..choice.Options.Select(x => x.Name)], 0, 1, false, landing)
+        : new Settable(choice.Name, SetKind.Pool, [..choice.Options.Select(x => x.Name)], null, null, false, landing);
+
+    // a factor as the ratio of the smallest whole numbers that make it, the slower's first, 2:3 for two thirds
+    private static string RatioOf(double factor)
+    {
+        var below = Enumerable.Range(1, 12).First(x => Math.Abs(factor * x - Math.Round(factor * x)) < 1e-9);
+        return $"{Math.Round(factor * below)}:{below}";
+    }
+
+    /// <summary>
+    ///     Whether sets are some: of entries and their options, a pool's by its option alone, a setting's, an amount's and a
+    ///     switch's with a value from its least to its most, whole where it must be, an amount's with no option, and one at an
+    ///     address.
+    /// </summary>
     public static void Check(ImmutableArray<Set> sets)
     {
         foreach (var set in sets)
         {
-            if (!Settable.TryGetValue(set.Choice, out var choice) || choice.Options.All(x => x.Name != set.Option))
-                throw new ArgumentException($"{set.Choice} {set.Option} is no value a section's part is set.", nameof(sets));
-            if (choice.Kind == GenreChoiceKind.Values ? set.Value is not (>= 0 and <= 1) : set.Value is not null)
-                throw new ArgumentException($"{set.Choice} {set.Option} is set {(choice.Kind == GenreChoiceKind.Values ? "a value from 0 to 1" : "by its option alone")}.", nameof(sets));
+            if (!Settable.TryGetValue(set.Choice, out var entry) || (entry.Kind == SetKind.Amount ? set.Option is not null : !entry.Options.Contains(set.Option!)))
+                throw new ArgumentException($"{set.Choice} {set.Option} is no value a section is set.", nameof(sets));
+            // a value out of range, NaN among them, failing the test that it is within
+            if (entry.Kind switch
+                {
+                    SetKind.Pool => set.Value is not null,
+                    SetKind.Switch => set.Value is not (0.0 or 1.0),
+                    _ => set.Value is not { } value || !(value >= entry.Min && value <= entry.Max) || entry.Whole && value != Math.Round(value)
+                })
+                throw new ArgumentException($"{set.Choice} {set.Option} is set {RangeOf(entry)}.", nameof(sets));
         }
-        // one value at an address: a setting of a rhythm, a pool's one option, in every appearance or one
-        if (sets.DistinctBy(x => (x.Section, x.Choice, Settable[x.Choice].Kind == GenreChoiceKind.Values ? x.Option : null, x.Appearance)).Count() < sets.Length)
-            throw new ArgumentException("A section's part is set one value at an address.", nameof(sets));
+        // one value at an address: a setting's or a switch's option, a pool's one option, an amount, in every appearance or one
+        if (sets.DistinctBy(x => (x.Section, x.Choice, Settable[x.Choice].ByOption ? x.Option : null, x.Appearance)).Count() < sets.Length)
+            throw new ArgumentException("A section is set one value at an address.", nameof(sets));
+    }
+
+    // what a value set of an entry is, as a set out of it is told
+    private static string RangeOf(Settable entry) => entry.Kind switch
+    {
+        SetKind.Pool => "by its option alone",
+        SetKind.Switch => "1 to play or 0 to rest",
+        _ => $"a {(entry.Whole ? "whole " : "")}value from {entry.Min} to {entry.Max}"
+    };
+
+    /// <summary>
+    ///     The value an entry plays in a section as the sets have it, the appearance read in's own over every appearance's: the
+    ///     option or the value set, at the drawn's option for a setting or a switch, or the drawn where none is set; recorded
+    ///     with what the song drew (<see cref="TracePoints.SectionValue" />), so that whoever set it sees both. The one place a
+    ///     set is resolved, a landing playing what it returns; where a value is read before it lands, it is decided under a pause.
+    /// </summary>
+    /// <param name="appearance">The appearance it is decided in, by its place among the song's sections, where it lands in the appearance or a stage; none where it lands where the section is made.</param>
+    internal SetValue Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn)
+    {
+        var used = entry.Kind switch
+        {
+            SetKind.Pool => OptionOf(section, entry.Name) is { } option ? new SetValue(option, null) : drawn,
+            _ => _sets.TryGetValue((section.Value, entry.Name, entry.ByOption ? drawn.Option : null), out var value) ? drawn with { Value = value } : drawn
+        };
+        StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}",
+            new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, drawn, used, appearance));
+        return used;
     }
 
     /// <summary>Every set, as given.</summary>
@@ -114,7 +253,7 @@ public sealed class SongSets
 
     /// <summary>The feel a part is set in a section, none where it plays its own.</summary>
     public int? Feel(SectionKey section, RhythmPart part) =>
-        OptionOf(section, GenreChoices.PartFeels[part]) is { } name ? Feels.Weights.Single(x => Feels.NameOf(x.Feel) == name).Feel : null;
+        OptionOf(section, GenreChoices.PartFeels[part].Name) is { } name ? Feels.Weights.Single(x => Feels.NameOf(x.Feel) == name).Feel : null;
 
     /// <summary>
     ///     How a part that plays the chords is set to break them in a section, the figure of its song's vocabulary of the
@@ -122,15 +261,15 @@ public sealed class SongSets
     /// </summary>
     internal ArpeggioFigure? Arpeggio(SectionKey section, TrackRole role, ImmutableArray<ArpeggioFigure> vocabulary)
     {
-        if (!GenreChoices.PartArpeggios.TryGetValue(role, out var choice) || OptionOf(section, choice) is not { } name)
+        if (!GenreChoices.PartArpeggios.TryGetValue(role, out var choice) || OptionOf(section, choice.Name) is not { } name)
             return null;
         var pattern = Enum.GetValues<ArpeggioPattern>().Single(x => GenreChoices.Name(x.ToString()) == name);
         return pattern == ArpeggioPattern.None ? ArpeggioFigure.Whole : vocabulary.FirstOrDefault(x => x.Pattern == pattern) is { Pattern: not ArpeggioPattern.None } own ? own : new ArpeggioFigure(pattern, ArpeggioRhythm.Steady, ChordColour.None);
     }
 
     /// <summary>The figure a player is set in a section, by its name, none where it plays what the section draws.</summary>
-    public string? Figure(SectionKey section, FigurePlayer player) => OptionOf(section, GenreChoices.Figures[player]);
+    public string? Figure(SectionKey section, FigurePlayer player) => OptionOf(section, GenreChoices.Figures[player].Name);
 
-    private string? OptionOf(SectionKey section, GenreChoice choice) =>
-        _sets.Keys.Where(x => x.Section == section.Value && x.Choice == choice.Name).Select(x => x.Option).FirstOrDefault();
+    private string? OptionOf(SectionKey section, string choice) =>
+        _sets.Keys.Where(x => x.Section == section.Value && x.Choice == choice).Select(x => x.Option).FirstOrDefault();
 }

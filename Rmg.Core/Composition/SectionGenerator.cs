@@ -154,7 +154,7 @@ internal sealed class SectionGenerator
     public SectionGenerator For(Appearance appearance) => new(_root ?? this, _takes.At(appearance), _sets.At(appearance));
 
     private SectionDrumGenerator Drums() => new(_tracks, _genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
-        id => _sectionEnergies[id].GetStateValue(CompositionStateKinds.Energy), _meanDistance, _songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets,
+        EnergyAgainstSong, _meanDistance, _songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets,
         CreateSectionTrackLayer, meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), _genre), LetterTakes);
 
     /// <summary>The chance a section's guitars and picked bass chug, their repeats palm-muted, a genre's that the songs never play (<see cref="GenreChoices.Riff" />).</summary>
@@ -337,6 +337,9 @@ internal sealed class SectionGenerator
         var rhythm = RhythmOf(facets);
         var chords = LayerStates.CreateChordPool(unconventionality)(Stream(sectionId, SectionStream.ChordPool));
 
+        // its energy against the song's as drawn and as it plays it, a set's in place of its own layers, recorded here, where it
+        // lands (SectionEnergyOf)
+        DecideEnergy(sectionId);
         var (songStateMap, energy) = GetEnergy(sectionId, rhythm);
         var tilt = SectionEnergy.Tilt(energy, rhythm.Coupling);
 
@@ -368,7 +371,7 @@ internal sealed class SectionGenerator
                 .Add(CompositionStateKinds.ChordPool.Collection, chords)
                 .Add(StateKinds.ChordRoot, home)
                 // the melody higher the more energy the section has than the song, a chorus over its verse
-                .Add(CompositionStateKinds.LineLift, MelodyLayers.EnergyRegister * _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy))
+                .Add(CompositionStateKinds.LineLift, MelodyLayers.EnergyRegister * EnergyAgainstSong(sectionId))
                 .ToStateMap(Stream(sectionId, SectionStream.SectionPool))
         );
         // a loop's chords shaped as the first's, which its riff and bass were made over, its own drawn all the same
@@ -661,7 +664,7 @@ internal sealed class SectionGenerator
         using var pause = StateTrace.Pause();
         var facets = Facets(plan.Id);
         var rhythm = RhythmOf(facets);
-        var (_, energy) = GetEnergy(plan.Id, rhythm);
+        var energy = HarmonyEnergyOf(plan.Id);
         drawn = DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling));
         if (plan.IsFirst && _root is null)
             _loopHead = new LoopHead(plan.Id, plan.Role, DrawForm(plan, facets, drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, plan.Meter);
@@ -684,7 +687,7 @@ internal sealed class SectionGenerator
     {
         var sectionId = plan.Id;
         var breakdown = Breakdowns.MayBreakDown(plan.Role, plan.IsFirst) && BreaksDown(plan.Id, facets, looped);
-        var form = SectionForm.Draw(Stream(sectionId, SectionStream.Form), _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy), facets[Facet.Sound], _genre,
+        var form = SectionForm.Draw(Stream(sectionId, SectionStream.Form), EnergyAgainstSong(sectionId), facets[Facet.Sound], _genre,
             _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !_absent.Contains(x.Value.Role)).ToDictionary(x => x.Key, x => (x.Value.Role, ((PitchInstrumentTrack)x.Value).InstrumentCode)),
             breakdown);
         return (breakdown, form);
@@ -726,7 +729,7 @@ internal sealed class SectionGenerator
     {
         // its riff in power chords, a genre's, which the songs never play, from a sequence of its own, the louder the section the
         // likelier, as a band plays its verse's riff in single notes and its chorus's in power chords
-        var energy = _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy);
+        var energy = EnergyAgainstSong(sectionId);
         var powerChords = Stream(sectionId, SectionStream.PowerChords)
             .TestProbability(SectionEnergy.Tilt(energy, PowerChordCoupling).Chance(PowerChordChance.At(facets[Facet.Sound], _genre.Chance(GenreChoices.Riff, "powerChords")), 1));
         // its guitars' and its picked bass's repeats palm-muted, a genre's, which the songs never play, from a sequence of its own,
@@ -774,7 +777,43 @@ internal sealed class SectionGenerator
     }
 
     /// <summary>The song's state with a section's layers of the energy, which its draws lean by.</summary>
-    private StateMap SongStateMapOf(int sectionId) => _songStateMap.MergeWith(_sectionEnergies[sectionId]);
+    private StateMap SongStateMapOf(int sectionId) => _songStateMap.MergeWith(SectionEnergyOf(sectionId));
+
+    /// <summary>
+    ///     A section's layers of the energy against the song's: those it drew, its recurrence, its arc and its own step, or,
+    ///     where the editor sets it an energy (<see cref="SongSets.Energy" />), one layer of the set's in their place, so that
+    ///     every draw leaning by its energy leans by the set, its own made all the same; a set at the drawn the drawn layers.
+    /// </summary>
+    private StateMap SectionEnergyOf(int sectionId)
+    {
+        // as decided where the section is made, or, read before, such as by its drums planned before the sections, decided
+        // unrecorded, the record the section's own
+        if (!_energiesUsed.TryGetValue(sectionId, out var used))
+        {
+            using var pause = StateTrace.Pause();
+            used = DecideEnergy(sectionId);
+        }
+        var drawn = _sectionEnergies[sectionId];
+        return Math.Abs(used - drawn.GetStateValue(CompositionStateKinds.Energy)) < 1e-9 ? drawn
+            : new StateMapBuilder(Layers.Section, perTrack: false).Add(CompositionStateKinds.Energy, used).ToStateMap();
+    }
+
+    // each section's energy against the song's as it plays it, once decided (DecideEnergy)
+    private readonly Dictionary<int, double> _energiesUsed = [];
+
+    /// <summary>A section's energy against the song's as the sets decide it (<see cref="SongSets.Decide" />), the drawn where none is set, kept for every read after.</summary>
+    private double DecideEnergy(int sectionId) => _energiesUsed[sectionId] =
+        _sets.Decide(SongSets.Energy, sectionId, _keyOf(sectionId), null, new SetValue(null, _sectionEnergies[sectionId].GetStateValue(CompositionStateKinds.Energy))).Value!.Value;
+
+    /// <summary>
+    ///     How loud and busy a section's harmony takes it to be, its scale, how often its chords change and its passing chords:
+    ///     the song's energy and the section's layers of it as drawn, never a set's, so that an energy the editor sets moves
+    ///     its loudness, drums, form and devices but keeps its chords as the song drew them.
+    /// </summary>
+    private double HarmonyEnergyOf(int sectionId) => _songStateMap.MergeWith(_sectionEnergies[sectionId]).GetStateValue(CompositionStateKinds.Energy);
+
+    /// <summary>A section's energy against the song's, as it plays it, drawn or set (<see cref="SectionEnergyOf" />), below 0 the quieter.</summary>
+    public double EnergyAgainstSong(int sectionId) => SectionEnergyOf(sectionId).GetStateValue(CompositionStateKinds.Energy);
 
     /// <summary>
     ///     How loud and busy the section is meant to be: the song's state with the section's layers of the energy, and

@@ -46,6 +46,9 @@ public sealed record Overridden(string What, string Rule)
     /// <summary>The choice a set gives, by its name; none for another value.</summary>
     public string? Choice { get; init; }
 
+    /// <summary>The option a set gives its value at, a setting's or a switch's, such as the part a set plays or rests; none for another set or value.</summary>
+    public string? Option { get; init; }
+
     /// <summary>The one appearance a set gives the value in (<see cref="Composition.Set.Appearance" />); none for every appearance or another value.</summary>
     public Composition.Appearance? Appearance { get; init; }
 }

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Rmg.Core;
+using Rmg.Core.Composition;
+using Rmg.Core.Songs;
 using Rmg.Core.Versions;
 using Rmg.WebApi.Genres;
 using Rmg.WebApi.Songs;
@@ -288,6 +290,46 @@ public sealed class SongEndpointsTest
             await Assert.That(JsonSerializer.Deserialize<SongAnswer>(set, JsonSerializerOptions.Web)!.Midi).IsNotEqualTo(answer.Midi);
             var (wrong, _) = await Generate(store, new GenerateSongRequest("g", Sets: [new SetRequest(section, "rhythm.bass", "speed", 2)]), editing: true, asJson: true);
             await Assert.That(wrong.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
+    ///     A section's energy set by its section's key, an amount with no option, is what the view says the section plays, beside
+    ///     what the song drew; one set with an option or out of its range is refused; and the options name every value of a
+    ///     section's own with its kind and range.
+    /// </summary>
+    [Test]
+    public async Task ASectionsEnergySet_IsWhatTheViewSaysItPlays_BesideWhatTheSongDrew()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            var section = answer.View.Appearances[0].Section;
+            var drawn = answer.View.Appearances[0].Values["section.energy"].Drawn;
+            await Assert.That(answer.View.Appearances[0].Values["section.energy"].Used).IsEqualTo(drawn);
+
+            var request = JsonSerializer.Deserialize<GenerateSongRequest>($$"""{"seed":"g","sets":[{"section":{{section}},"choice":"section.energy","value":1.25}]}""", JsonSerializerOptions.Web)!;
+            var (_, set) = await Generate(store, request, editing: true, asJson: true);
+            var made = JsonSerializer.Deserialize<SongAnswer>(set, JsonSerializerOptions.Web)!;
+            await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
+            foreach (var appearance in made.View.Appearances.Where(x => x.Section == section))
+                await Assert.That(appearance.Values["section.energy"]).IsEqualTo(new SectionValueView(drawn, new SetValue(null, 1.25)));
+            foreach (var wrong in new[] { new SetRequest(section, "section.energy", "up", 1), new SetRequest(section, "section.energy", null, 3) })
+                await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
+
+            var options = SongEndpoints.Options().SectionValues;
+            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.energy", "section.key", "section.plays", "section.tempo", "section.timeFeel"]);
+            var energy = options.Single(x => x.Name == "section.energy");
+            await Assert.That((energy.Kind, energy.Options.Length, energy.Min, energy.Max, energy.Whole)).IsEqualTo(("amount", 0, -2.0, 2.0, false));
+            var plays = options.Single(x => x.Name == "section.plays");
+            await Assert.That((plays.Kind, plays.Min, plays.Max, plays.Options.Contains("bass"))).IsEqualTo(("switch", (double?)null, (double?)null, true));
         }
         finally
         {

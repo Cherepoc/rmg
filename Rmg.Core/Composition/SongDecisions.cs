@@ -67,8 +67,14 @@ internal sealed record SongDecisions(
     /// <summary>Whether the song is made without its stop time, as a listening test compares it, which every stage keeping to it then keeps to.</summary>
     public bool StopTimeSkipped { get; private init; }
 
-    /// <summary>Every section's energy against the song's, its own layers of it, by its id, below 0 the quieter.</summary>
+    /// <summary>Every section's energy against the song's, its own layers of it as drawn, by its id, below 0 the quieter, which how far the song's sections stray on the average is measured by.</summary>
     public required ImmutableDictionary<int, double> SectionEnergies { get; init; }
+
+    /// <summary>
+    ///     Each appearance's section's energy against the song's as it plays it, by its place among the song's sections: its
+    ///     variant's, the section's drawn or set (<see cref="SongSets.Energy" />), before the appearance's step by its place.
+    /// </summary>
+    public required ImmutableArray<double> SectionEnergiesAt { get; init; }
 
     /// <summary>
     ///     Whether each appearance is louder than the song, by its place among the song's sections: where a heavy section plays
@@ -651,9 +657,10 @@ internal sealed record SongDecisions(
         var restedBefore = new Dictionary<int, ImmutableHashSet<TrackRole>>();
         var solos = new Dictionary<int, SoloPlan>();
         var sections = new List<GeneratedSection>();
-        // how loud and busy each appearance is meant to be: its section's energy, stepped by its place in the song
+        // how loud and busy each appearance is meant to be: its section's energy, its variant's where it has one, stepped by its
+        // place in the song
         var energySteps = played.Select((id, index) => SectionEnergy.AppearanceStep(Place(index), averagePlaces[id], SectionEnergy.ContrastOf(genre))).ToArray();
-        List<double> energies = [..played.Select((id, index) => generateSection(id).Energy + energySteps[index])];
+        List<double> energies = [..played.Select((id, index) => MadeAt(index).Energy + energySteps[index])];
         // the parts held back at the song's start, each entering at a later section, from a stream of their own
         var lateEntries = LateEntries.Generate(
             Stream(SongStream.LateEntries),
@@ -873,6 +880,7 @@ internal sealed record SongDecisions(
                 effect => SongGenerator.CreateStream(seed, SongStream.StrongEffects, (int)effect)), mood)
         {
             StopTimeSkipped = stopTimeSkipped, SectionEnergies = sectionEnergies.ToImmutableDictionary(x => x.Key, x => x.Value.GetStateValue(CompositionStateKinds.Energy)),
+            SectionEnergiesAt = [..played.Select((id, index) => (IsVariant(index) ? sectionGenerator.For(AppearanceAt(index)) : sectionGenerator).EnergyAgainstSong(id))],
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
             Sets = sets,

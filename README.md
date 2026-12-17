@@ -119,8 +119,9 @@ Listens on every interface, on port 5000 by default. See [Settings](#settings).
   (`X-Song-Version`), the key the genre is kept by (`X-Genre-Key`) and everything the song drew or was given, with every
   part's channel (`X-Song-Settings`). The file is named `song-<seed>.mid`. The server makes as many songs at once as it
   has cores; the rest wait their turn, a client at a time, and are turned away with 429 or 503 when too many wait.
-- `GET /api/songs/options` lists the tempos a song may be given, in beats a minute by their steps, the meters, and the
-  drum pieces with their groups and notes.
+- `GET /api/songs/options` lists the tempos a song may be given, in beats a minute by their steps, the meters, the
+  drum pieces with their groups and notes, the scales, and the values of a section's own a section may be set, with
+  their kinds, options and ranges.
 - `GET /api/genres/choices` lists the choices a genre may name, with their options and the songs' own amounts;
   `POST /api/genres/preview` and `/api/genres/previews` say what a genre's choices make of their options from the
   plainest songs to the wildest, for the editor's graphs; `GET /api/genres/{key}` returns a genre kept by its key.

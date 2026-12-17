@@ -129,4 +129,68 @@ public sealed class SongViewTest
         // seen 62 of 64, 61 of 64 in the edited corpus
         await Assert.That(otherwise).IsGreaterThan(songs / 2);
     }
+
+    /// <summary>
+    ///     A song's view gives every appearance what it drew of its section's energy and what it plays, the same in a song
+    ///     without sets; and in a song with its middle section set an energy, what the song drew as the song without the set
+    ///     played it, and the set where it reaches.
+    /// </summary>
+    [Test]
+    public async Task ASongsView_GivesEachValueAsDrawnAndAsPlayed_TheDrawnTheUnsetSongsPlayed()
+    {
+        var energy = SongSets.Energy.Name;
+        foreach (var song in TestCorpus.Stream(32))
+        {
+            var view = SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace);
+            foreach (var appearance in view.Appearances)
+                await Assert.That(appearance.Values[energy].Used).IsEqualTo(appearance.Values[energy].Drawn).Because($"seed {song.Seed}, {appearance.Id}");
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var id = form.SectionIds[form.SectionIds.Length / 2];
+            var set = TestCorpus.Get(song.Seed, song.Overrides with { Sets = [..song.Overrides.Sets ?? [], new Set(form.KeyOf(id), energy, null, 1.5)] });
+            var setView = SongViews.Make(set.Song, set.Rendered, set.Trace, set.VariantTrace);
+            foreach (var (appearance, index) in setView.Appearances.Select((x, i) => (x, i)))
+            {
+                await Assert.That(appearance.Values[energy].Drawn).IsEqualTo(view.Appearances[index].Values[energy].Used).Because($"seed {song.Seed}, appearance {index}");
+                await Assert.That(appearance.Values[energy].Used).IsEqualTo(appearance.Id == id ? new SetValue(null, 1.5) : view.Appearances[index].Values[energy].Used)
+                    .Because($"seed {song.Seed}, appearance {index}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     A song's view gives an appearance made as a variant, its energy set for it alone, its variant's energy, and a value
+    ///     decided for it alone in the appearance or a stage, wherever it is recorded, its texture, here a record made by hand
+    ///     on the song's main trace as an appearance's landing would make it, as texture lands nowhere yet; another
+    ///     appearance's such record not its.
+    /// </summary>
+    [Test]
+    public async Task ASongsView_GivesAVariantItsOwnValues_AndThoseDecidedForItAlone_WhereverRecorded()
+    {
+        var (energy, texture) = (SongSets.Energy.Name, GenreChoices.Texture.Name);
+        var songs = 0;
+        foreach (var song in TestCorpus.Stream(16))
+        {
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var identities = (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;
+            var spans = song.Map.Sections;
+            if (spans.GroupBy(x => x.SectionId).Where(x => x.Count() > 1).OrderBy(x => x.Key).FirstOrDefault() is not { } repeated)
+                continue;
+            songs++;
+            var appearances = Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == repeated.Key).ToArray();
+            var (first, at) = (appearances[0], appearances[1]);
+            var set = TestCorpus.Get(song.Seed, song.Overrides with
+            {
+                Sets = [..song.Overrides.Sets ?? [], new Set(form.KeyOf(repeated.Key), energy, null, 1.5) { Appearance = new Appearance(identities[at].Ordinal, identities[at].Copy) }]
+            });
+            await Assert.That(set.Variants.Contains(at)).IsTrue().Because($"seed {song.Seed}");
+            StateTraceEntry Texture(int index, string used) => new(TracePoints.SectionValue, SectionGenerator.SectionTrace, repeated.Key, 0, 0, StateMap.Default, null,
+                new SectionValueTrace(texture, null, new SetValue("steady", null), new SetValue(used, null), index));
+            var view = SongViews.Make(set.Song, set.Rendered, [..set.Trace, Texture(at, "build"), Texture(first, "thin")], set.VariantTrace);
+            await Assert.That(view.Appearances[at].Values[energy].Used).IsEqualTo(new SetValue(null, 1.5)).Because($"seed {song.Seed}");
+            await Assert.That(view.Appearances[at].Values[texture].Used).IsEqualTo(new SetValue("build", null)).Because($"seed {song.Seed}");
+            await Assert.That(view.Appearances[first].Values[texture].Used).IsEqualTo(new SetValue("thin", null)).Because($"seed {song.Seed}");
+            await Assert.That(view.Appearances[first].Values[energy].Used).IsEqualTo(view.Appearances[first].Values[energy].Drawn).Because($"seed {song.Seed}");
+        }
+        await Assert.That(songs).IsGreaterThan(8);
+    }
 }

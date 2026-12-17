@@ -97,7 +97,7 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures)] } };
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song)] } };
     }
 
     /// <summary>
@@ -120,6 +120,28 @@ public static class SongGenerator
             ? "a calm section plays its parts' own rhythms"
             : "a rule of the section plays another figure here, or the part does not play it: its meter, its breakdown, a figure another part shares or a part the song leaves out")
             { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
+
+    /// <summary>
+    ///     The values of a section's own the editor sets that this version plays, each as set wherever it reaches, no rule playing
+    ///     it otherwise: its energy. Each later step adds its entry here as it lands it, and its test asserts that a set of the
+    ///     entry is no longer reported played otherwise.
+    /// </summary>
+    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name];
+
+    /// <summary>
+    ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
+    ///     plays otherwise where its appearance plays, one set for every appearance in any: one this version does not play
+    ///     yet, its appearances playing the song's own. A set whose appearance the song does not play is not applied, told
+    ///     already.
+    /// </summary>
+    private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song) =>
+        from set in song.Sets.All
+        where SongSets.PartChoices.All(x => x.Name != set.Choice) && !SectionValuesPlayed.Contains(set.Choice)
+              && Enumerable.Range(0, song.Played.Count).Any(index => song.KeyOf(song.Played[index]) == set.Section && (set.Appearance is not { } own || song.AppearancesAt[index] == own))
+        select new Overridden("set", "this version plays the song's own here, as it plays no such value set yet")
+        {
+            Section = set.Section.Value, Choice = set.Choice, Option = SongSets.Settable[set.Choice].ByOption ? set.Option : null, Appearance = set.Appearance
+        };
 
     /// <summary>The random sequence a stage of the song of the given seed draws from.</summary>
     internal static IGenerationContext CreateStream(ulong seed, SongStream stream)

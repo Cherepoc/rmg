@@ -54,6 +54,11 @@ public sealed record EndingView(EndingKind Kind, double Start, double End);
 ///     role's its first drum's (<c>feel.bass</c>: <c>straight</c>), its figure, none for a player that plays its own
 ///     rhythm (<c>figure.bass</c>: <c>eighths</c>), and a chords part's arpeggio (<c>arpeggio.chords</c>: <c>up</c>).
 /// </param>
+/// <param name="Values">
+///     What it drew of each value the editor may set a section and what it plays, the set's where it is set, by the entry's
+///     name and, a setting's or a switch's, its option after a dot (<c>section.energy</c>: drawn +0.4, used +1), so that
+///     whoever set it sees what the song chose (<see cref="Composition.SongSets.Settable" />).
+/// </param>
 /// <param name="Letters">Each part's bar patterns over its bars, a letter each bar, as the index of its pattern from 0, by the part, for those of the parts it plays and does not rest with patterns of their own.</param>
 /// <param name="Fill">The drums' fill into it, which a take of its fill draws again (<see cref="Composition.Take.Fill" />); none where none plays.</param>
 public sealed record AppearanceView(
@@ -71,8 +76,12 @@ public sealed record AppearanceView(
     ImmutableArray<TrackRole> Plays,
     ImmutableDictionary<TrackRole, ImmutableArray<int>> Letters,
     ImmutableDictionary<string, string> Chosen,
+    ImmutableDictionary<string, SectionValueView> Values,
     FillView? Fill
 );
+
+/// <summary>A value of an appearance's the editor may set, as the song drew it and as it plays it, the set's where it is set (<see cref="AppearanceView.Values" />).</summary>
+public sealed record SectionValueView(SetValue Drawn, SetValue Used);
 
 /// <summary>The drums' fill into an appearance: the bar it starts in among the song's (<see cref="SongView.Bars" />), and where it starts and ends, in seconds, its end the appearance's start.</summary>
 public sealed record FillView(int Bar, double Start, double End);

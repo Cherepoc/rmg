@@ -169,11 +169,12 @@ internal static class InstrumentsOverTime
     /// </summary>
     /// <param name="sound">Every section's sound facet, by its place among the song's sections.</param>
     /// <param name="energy">
-    ///     Every section's energy against the song's, by its place, its section's in every appearance: a switch likelier the
-    ///     farther it is from the song's than the song's appearances are on the average, and unlikelier the nearer, to a louder
-    ///     instrument in a louder section and a softer one in a quieter (<see cref="SectionEnergy.MoveChance" />,
+    ///     Every section's energy against the song's, by its place, its section's in every appearance, a variant's its own: a
+    ///     switch likelier the farther it is from the song's than the song's appearances are on the average, and unlikelier the
+    ///     nearer, to a louder instrument in a louder section and a softer one in a quieter (<see cref="SectionEnergy.MoveChance" />,
     ///     <see cref="SectionEnergy.Moves{T}" />).
     /// </param>
+    /// <param name="meanDistance">How far the song's appearances stray from its energy on the average (<see cref="SectionEnergy.MeanDistance" />), which a switch's chance leans from, so that a song switches where its energy strays the most, about as often as the chance has it.</param>
     /// <param name="streams">A part's sequence in a section, by the section and the part's track, a riff's twin's its riff's.</param>
     /// <param name="families">A part's draw of whether a switch keeps to its family, by the section and the part's track.</param>
     /// <param name="genre">
@@ -191,6 +192,7 @@ internal static class InstrumentsOverTime
         SongMap map,
         IReadOnlyList<double> sound,
         IReadOnlyList<double> energy,
+        double meanDistance,
         Func<int, int, IGenerationContext> streams,
         Func<int, int, IGenerationContext> families,
         Genre genre,
@@ -201,9 +203,6 @@ internal static class InstrumentsOverTime
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
         // whose own instrument one of them switches to switching itself, a twin's as its riff's
         var pitchedTracks = definitions.Where(x => x.Value is PitchInstrumentTrack).ToDictionary(x => x.Key, x => (PitchInstrumentTrack)x.Value);
-        // how far the song's appearances stray from its energy on the average, which a switch's chance leans from, so that a
-        // song switches where its energy strays the most, about as often as the chance has it
-        var meanDistance = SectionEnergy.MeanDistance(energy);
         var plans = new Dictionary<int, ImmutableArray<SectionInstrument>>();
         foreach (var track in pitchedTracks.Keys)
             PlanOf(track);

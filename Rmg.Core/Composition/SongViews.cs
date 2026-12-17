@@ -44,6 +44,16 @@ public static class SongViews
                     .Select(x => (GenreChoices.PartArpeggios[roles[x.Track]].Name, GenreChoices.Name(((ArpeggioPattern)x.Value!).ToString()))))
                 .DistinctBy(e => e.Item1).ToImmutableDictionary(e => e.Item1, e => e.Item2);
         }
+        // what it drew of each value the editor may set and what it plays: those decided where its section, or its variant, is
+        // made, and those decided for it alone, in the appearance or a stage, in whichever trace they were recorded, over them
+        var values = trace.Concat(variantTrace).Where(x => x.Point == TracePoints.SectionValue).Select(x => (Entry: x, Value: (SectionValueTrace)x.Value!)).ToArray();
+        ImmutableDictionary<string, SectionValueView> ValuesIn(int index)
+        {
+            var own = EntriesOf(index).ToHashSet(ReferenceEqualityComparer.Instance);
+            return values.Where(x => x.Value.Appearance is null ? own.Contains(x.Entry) : x.Value.Appearance == index).OrderBy(x => x.Value.Appearance is not null)
+                .Select(x => x.Value).GroupBy(x => x.Option is { } option ? $"{x.Choice}.{option}" : x.Choice)
+                .ToImmutableDictionary(x => x.Key, x => new SectionValueView(x.Last().Drawn, x.Last().Used));
+        }
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 
         // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
@@ -91,6 +101,7 @@ public static class SongViews
                 playing[index].Where(x => !resting[index].Contains(x) && LettersOf(letters[index], x) is not null).ToImmutableDictionary(x => x,
                     x => LettersOf(letters[index], x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
                 ChosenIn(index),
+                ValuesIn(index),
                 FillInto(span)
             ))
         ];

@@ -713,7 +713,10 @@ internal static class SongStages
                 song.Tracks.Definitions,
                 song.Form.Map,
                 [..song.Sections.Select(x => x.Facets[Facet.Sound])],
-                [..song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])],
+                song.SectionEnergiesAt,
+                // how far the song's appearances stray from its energy on the average, as drawn, a song's value, which a set
+                // section's energy leaves as it was
+                SectionEnergy.MeanDistance(song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])),
                 // a twin as its riff, drawing from the riff's sequences
                 (section, track) => song.Stream(SongStream.InstrumentsOverTime, song.KeyOf(section), song.DrawsAs(track)),
                 (section, track) => song.Stream(SongStream.InstrumentFamilies, song.KeyOf(section), song.DrawsAs(track)),

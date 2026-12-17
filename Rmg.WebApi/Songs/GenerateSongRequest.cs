@@ -373,11 +373,11 @@ public sealed record PlaceRequest(int Base, int Copy);
 public sealed record TakeRequest(long? Section, string? Part, long Take, int? Letter = null, AppearanceRequest? Appearance = null, string? Concern = null, bool? Fill = null);
 
 /// <summary>
-///     A value set (<see cref="Set" />): its section by its key as the view gives it, the genre choice and its option by name, a
-///     rhythm setting's value from 0 to 1, none for a feel or a figure, and the one appearance it is set in, none for every
-///     appearance.
+///     A value set (<see cref="Set" />): its section by its key as the view gives it, the entry and its option by name, none for
+///     an amount, such as a section's energy; a setting's value from 0 to 1, an amount's or a switch's, none for a pool's option,
+///     a feel or a figure; and the one appearance it is set in, none for every appearance.
 /// </summary>
-public sealed record SetRequest(long Section, string Choice, string Option, double? Value, AppearanceRequest? Appearance = null);
+public sealed record SetRequest(long Section, string Choice, string? Option, double? Value, AppearanceRequest? Appearance = null);
 
 /// <summary>An appearance of a section (<see cref="Appearance" />): how many times its section played before it in the form drawn, and its copy, 0 for itself.</summary>
 public sealed record AppearanceRequest(int Ordinal, int Copy);

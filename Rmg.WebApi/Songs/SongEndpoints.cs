@@ -21,19 +21,25 @@ public static class SongEndpoints
         routes.MapPost("/api/songs/generate", (HttpContext context, SongQueue queue, SongLog log, Genres.GenreStore genres, ILoggerFactory loggers, GenerateSongRequest? request) =>
             GenerateSong(context, queue, log, genres, loggers.CreateLogger(typeof(SongEndpoints)), request, isListening, isEditing));
 
-        // what a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters,
-        // its drum pieces and its scales, in the order a request names them by
-        routes.MapGet("/api/songs/options", () => Results.Ok(new SongOptions(
-            [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
-            [..Enumerable.Range(0, LengthScale.Steps).Select(LengthScale.Seconds)],
-            [..Meter.Options.Select(x => Meter.NameOf(x.Meter))],
-            DrumPieces.All,
-            [..Scales.All.Select(x => x.Name)]
-        )));
+        routes.MapGet("/api/songs/options", () => Results.Ok(Options()));
 
         // what the page shows as RMG's version, and whether it offers its map
         routes.MapGet("/api/version", () => Results.Ok(new VersionResponse(SongsVersion.Number, SongsVersion.Edited, SongsVersion.Commit, isEditing)));
     }
+
+    /// <summary>
+    ///     What a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters, its
+    ///     drum pieces and its scales, in the order a request names them by; and the values of a section's own it may be set,
+    ///     each its kind, its options and its range, which no genre names.
+    /// </summary>
+    internal static SongOptions Options() => new(
+        [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
+        [..Enumerable.Range(0, LengthScale.Steps).Select(LengthScale.Seconds)],
+        [..Meter.Options.Select(x => Meter.NameOf(x.Meter))],
+        DrumPieces.All,
+        [..Scales.All.Select(x => x.Name)],
+        [..SongSets.ByHand.Select(SectionValueOption.Of)]
+    );
 
     /// <summary>
     ///     Writes a song as a MIDI file. What it is made of is reported in the headers, since the body is the file
@@ -205,7 +211,20 @@ public static class SongEndpoints
 /// <param name="Meters">The meters, as time signatures.</param>
 /// <param name="DrumPieces">The drum pieces, by the names a request gives them in, with their groups and the notes they sound.</param>
 /// <param name="Modes">The scales a song may start in, by their names.</param>
-public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes);
+/// <param name="SectionValues">The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />).</param>
+public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
+    ImmutableArray<SectionValueOption> SectionValues);
+
+/// <summary>
+///     A value of a section's own it may be set (<see cref="Settable" />), as a request's set names it: its name, its kind by
+///     name (<c>pool</c>, <c>amount</c> or <c>switch</c>), its options, and the least and the most of an amount, whole where it
+///     must be, none for a pool, set by its option, or a switch, set 1 to play or 0 to rest.
+/// </summary>
+public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole)
+{
+    public static SectionValueOption Of(Settable entry) =>
+        new(entry.Name, char.ToLowerInvariant(entry.Kind.ToString()[0]) + entry.Kind.ToString()[1..], entry.Options, entry.Min, entry.Max, entry.Whole);
+}
 
 /// <summary>RMG's version: the songs' number, which goes up when the songs change, the edited songs' fingerprint beside it, which an edited link names with it, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>
 public sealed record VersionResponse(string Version, string Edited, string? Commit, bool Editor);
