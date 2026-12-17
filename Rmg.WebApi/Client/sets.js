@@ -6,9 +6,45 @@ import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppear
  *     (/api/genres/choices) and an option of it: a rhythm setting's value from 0 to 1, 0.5 as the songs have it, or the
  *     option a pool plays, its value none. A set may be of one appearance of its section alone, as a take may (takes.js),
  *     winning there over the set of every appearance. One set at most an address: the section, the choice, for a rhythm
- *     setting the setting, and the appearance. Nothing here asks for a song: the page sends the sets (setsRequest) and the
- *     map shows them.
+ *     setting the setting, and the appearance. A section is set values of its own too, at its head: its energy, its bars,
+ *     how its parts come in, its drums' time, its key and its tempo (SECTION_VALUES). Nothing here asks for a song: the
+ *     page sends the sets (setsRequest) and the map shows them.
  */
+
+/** The drums' time feels in words, by the options the server names them. */
+export const TIME_FEELS = { half: "Half time", written: "As written", double: "Double time" };
+
+/** A section's tempos, as ratios to the song's, the slower's first, the server's nine (SongSets.Tempo). */
+export const TEMPOS = ["2:3", "3:4", "4:5", "9:10", "1:1", "10:9", "5:4", "4:3", "3:2"];
+
+/**
+ *     The values of a section's own set at its head (interaction §4, Values at a section), in the order its Values group
+ *     lists them, each by its entry's name as a set names it, with its row's label and its domain, the server's
+ *     (/api/songs/options, SongSets.ByHand): an amount's least, most and step, energy on the lane's scale in quarters
+ *     and the key in whole semitones from the song's; a pool's options, none for the length's and the texture's, which
+ *     are the genre's (/api/genres/choices).
+ */
+export const SECTION_VALUES = [
+    { choice: "section.energy", label: "Energy", amount: { min: -2, max: 2, step: 0.25, whole: false }, options: null, ends: ["Less energy", "More energy"] },
+    { choice: "sectionLength", label: "Bars", amount: null, options: null },
+    { choice: "texture", label: "How the parts come in", amount: null, options: null },
+    { choice: "section.timeFeel", label: "Drums in half or double time", amount: null, options: Object.keys(TIME_FEELS) },
+    { choice: "section.key", label: "Key", amount: { min: -5, max: 6, step: 1, whole: true }, options: null, ends: ["Lower key", "Raise key"] },
+    { choice: "section.tempo", label: "Tempo", amount: null, options: TEMPOS },
+];
+
+/** A section value's entry (SECTION_VALUES) by its choice; undefined for a part's choice. */
+export const sectionValueOf = (choice) => SECTION_VALUES.find((x) => x.choice === choice);
+
+/** Whether a choice is a value of a section's own, set at its head, rather than a part's (SECTION_VALUES). */
+export const isSectionValue = (choice) => sectionValueOf(choice) !== undefined;
+
+/** Whether a section value set is in its domain: an amount's value within its range, whole where it must be, with no option; a pool's one of its options, a genre's any name, with no value. */
+function isInDomain({ choice, option, value }) {
+    const { amount, options } = sectionValueOf(choice);
+    if (amount !== null) return option === null && Number.isFinite(value) && value >= amount.min && value <= amount.max && (!amount.whole || Number.isInteger(value));
+    return value === null && typeof option === "string" && (options === null || options.includes(option));
+}
 
 /** The drums' roles, each a tab of the Drums cell, in the order the genre editor shows them. */
 export const DRUM_ROLES = ["ground", "backbeat", "time", "colour"];
@@ -83,7 +119,7 @@ export const setPlaying = (sets, section, choice, option = null, at = null) => (
 
 /** The sets in one order, by their section, their choice, their option and their appearance, every appearance's first, so that one set of them asks one way. */
 export function canonical(sets) {
-    return [...sets].sort((a, b) => a.section - b.section || a.choice.localeCompare(b.choice) || a.option.localeCompare(b.option) || byAppearance(a, b));
+    return [...sets].sort((a, b) => a.section - b.section || a.choice.localeCompare(b.choice) || (a.option ?? "").localeCompare(b.option ?? "") || byAppearance(a, b));
 }
 
 /** A set as the page keeps it, of one appearance where one is given: its section, choice, option, value and role. */
@@ -100,11 +136,27 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
     section, choice, option, value, ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
 }));
 
-/** Whether sets read from a link or an entry are some: each a section, a choice the page sets, an option, a value for a rhythm's alone, a role, and the appearance one is of. */
-export function isSetsRead(sets) {
-    return Array.isArray(sets) && sets.every((x) => Number.isInteger(x?.section) && typeof x.choice === "string" && /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice)
-        && typeof x.option === "string" && typeof x.role === "string" && (x.appearance === undefined || isAppearanceRead(x.appearance))
-        && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null));
+/**
+ *     Whether a set read from a link or an entry is one the page plays: a section, a choice the page sets, a role and the
+ *     appearance it is of; a part's an option and a value for a rhythm's alone, from 0 to 1; a section value's in its
+ *     domain (SECTION_VALUES).
+ */
+function isSetRead(x) {
+    if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
+    if (isSectionValue(x.choice)) return isInDomain(x);
+    return /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice) && typeof x.option === "string"
+        && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
+}
+
+/**
+ *     Sets read from a link or an entry, each on its own, as takes are (takes.js readTakes): those the page plays, one at
+ *     an address, and the others, kept unused as they were, which the song plays without.
+ */
+export function readSets(sets) {
+    const read = [];
+    const unused = [];
+    for (const x of sets) (isSetRead(x) && !read.some((y) => isAt(y, x.section, x.choice, x.option, appearanceOfEdit(x))) ? read : unused).push(x);
+    return { sets: read, unused };
 }
 
 /** A rhythm setting's words, its ends at 0 and 1 "less" and "more" where the page has none for it. */

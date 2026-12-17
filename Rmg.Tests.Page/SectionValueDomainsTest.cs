@@ -1,0 +1,66 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Playwright;
+
+namespace Rmg.Tests.Page;
+
+/// <summary>
+///     The page's section values (sets.js SECTION_VALUES) are the server's (<c>/api/songs/options</c>, SongSets.ByHand): each
+///     value the server serves that the Values at a section offer shown as its kind, an amount by a stepper between the
+///     server's least and most, a pool by a select of the server's options in its order. The module is bundled, so that it is
+///     read as the page shows it.
+/// </summary>
+[ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
+public sealed class SectionValueDomainsTest(Site site)
+{
+    private static bool IsView(IResponse x) => x.Url.EndsWith("api/songs/generate") && x.Request.Headers.GetValueOrDefault("accept") == "application/json";
+
+    [Test]
+    public async Task TheValuesAtASection_AreTheServersDomains()
+    {
+        using var client = new HttpClient { BaseAddress = site.Address };
+        var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray()
+            // who plays is set at a cell, not at the section's head
+            .Where(x => x.GetProperty("name").GetString() != "section.plays").Select(x => x.Clone()).ToArray();
+        await Assert.That(served.Select(x => x.GetProperty("name").GetString())).IsEquivalentTo(["section.energy", "section.key", "section.tempo", "section.timeFeel"]);
+
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        var button = page.Page.Locator("#map");
+        await page.Until(() => button.IsVisibleAsync(), "the map offered");
+        await page.Page.RunAndWaitForResponseAsync(() => button.ClickAsync(), IsView);
+        await page.Until(async () => await page.Page.Locator(".map-head").CountAsync() > 0, "the map shown");
+        await page.Page.Locator(".map-head").First.ClickAsync();
+        var values = page.Page.Locator(".map-selected .map-section-values");
+        await values.Locator(":scope > summary").ClickAsync();
+        await page.Until(async () => await values.GetAttributeAsync("open") is not null, "the Values unfolded");
+
+        foreach (var entry in served)
+        {
+            var name = entry.GetProperty("name").GetString()!;
+            var row = values.Locator($".map-section-value[data-value='{name}']");
+            await Assert.That(await row.CountAsync()).IsEqualTo(1);
+            var stepper = row.Locator(".map-stepper");
+            var select = row.Locator("select");
+            if (entry.GetProperty("kind").GetString() == "amount")
+            {
+                await Assert.That(await stepper.CountAsync()).IsEqualTo(1);
+                await Assert.That(await select.CountAsync()).IsEqualTo(0);
+                await Assert.That(double.Parse((await stepper.GetAttributeAsync("data-min"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("min").GetDouble());
+                await Assert.That(double.Parse((await stepper.GetAttributeAsync("data-max"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("max").GetDouble());
+                // a whole amount steps by one
+                if (entry.GetProperty("whole").GetBoolean())
+                    await Assert.That(await row.Locator(".map-stepper-value").TextContentAsync()).DoesNotContain(".");
+            }
+            else
+            {
+                await Assert.That(entry.GetProperty("kind").GetString()).IsEqualTo("pool");
+                await Assert.That(await stepper.CountAsync()).IsEqualTo(0);
+                // the options in order, a drawn value none of them names, listed first and disabled, left out
+                var options = await select.Locator("option:not([disabled])").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)");
+                await Assert.That(options).IsEquivalentTo(entry.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray(), CollectionOrdering.Matching);
+            }
+        }
+        await Assert.That(page.Errors).IsEmpty();
+    }
+}

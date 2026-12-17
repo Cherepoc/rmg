@@ -3618,15 +3618,46 @@ body.editing .map {
     right: 14px;
 }
 
-/* How it plays: a part's rhythm and feel in its section, folded */
-.map-how-plays {
+/* a value of a section's own set, on its head after its takes' badges */
+.map-head-badges > .map-set-badge {
+    position: static;
+    flex-shrink: 0;
+}
+
+/* How it plays: a part's rhythm and feel in its section, folded; and a section's Values at its head */
+.map-how-plays,
+.map-section-values {
     border-top: 1px solid var(--border);
     padding-top: 6px;
 }
 
-.map-how-plays > summary {
+.map-how-plays > summary,
+.map-section-values > summary {
     cursor: pointer;
     font-weight: 600;
+}
+
+/* an amount's stepper: − its value + */
+.map-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-stepper-value {
+    min-width: 7em;
+    text-align: center;
+}
+
+/* the first appearance's key and tempo, the song's: a link to the corner's row */
+.map-song-value-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .map-set-group {
