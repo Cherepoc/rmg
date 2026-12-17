@@ -11,6 +11,7 @@ namespace Rmg.Tests.Sets;
 /// <summary>
 ///     A value of a section's own set (<see cref="SongSets.Settable" />), its energy, its length, its drums' time feel, who
 ///     plays, its texture, its key and its tempo, as the editor sets it, and the record of what it drew and played (<see cref="SectionValueTrace" />).
+///     Each song starts as no set has it (<see cref="TestCorpus.Unset" />), an edited corpus's own left out.
 /// </summary>
 public sealed class SectionValueTest
 {
@@ -41,6 +42,9 @@ public sealed class SectionValueTest
     /// <summary>An appearance by its place among the song's sections, as a set for it alone names it.</summary>
     private static Appearance AppearanceOf(CorpusSong song, int index) => new(IdentitiesOf(song)[index].Ordinal, IdentitiesOf(song)[index].Copy);
 
+    /// <summary>The sections the song plays, by their ids, in the order they first play, an edited form's dropped one left out.</summary>
+    private static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
+
     /// <summary>The song's sections whose energy the tests set, its middle's.</summary>
     private static int MiddleOf(CorpusSong song) => FormOf(song).SectionIds[FormOf(song).SectionIds.Length / 2];
 
@@ -63,10 +67,11 @@ public sealed class SectionValueTest
     [Test]
     public async Task AnEnergySetAtTheDrawn_PlaysTheSongAsItWas()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
-            var set = With(song, [..form.SectionIds.Distinct().Select(id => new Set(form.KeyOf(id), Energy, null, DrawnOf(song, id)))]);
+            // every section the song plays, an edited form's dropped one never made
+            var set = With(song, [..PlayedOf(song).Select(id => new Set(form.KeyOf(id), Energy, null, DrawnOf(song, id)))]);
             await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
             var at = song.Map.Sections.Length - 1;
             var identity = IdentitiesOf(song)[at];
@@ -88,7 +93,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task AnEnergySet_IsTheAppearancesEnergy_SteppedByItsPlace_TheOthersAsTheyWere()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -124,7 +129,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task AnAppearancesOwnEnergy_MakesItAVariant_AndAValueLandingLaterNone()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
@@ -182,7 +187,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task ASetOfAnAppearanceNotPlayed_IsNotApplied()
     {
-        foreach (var song in TestCorpus.Stream(16))
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var key = form.KeyOf(MiddleOf(song));
@@ -205,7 +210,7 @@ public sealed class SectionValueTest
     public async Task AnEnergySetAStepUp_PlaysTheSectionBusierAndFuller_ItsHarmonyAsDrawn()
     {
         var (songs, fuller, busier, harder, sounded, kits, lifts, late) = (0, 0, 0, 0, 0, 0, 0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -302,12 +307,12 @@ public sealed class SectionValueTest
     [Test]
     public async Task ALengthAndATimeFeelSetAtTheDrawn_PlayTheSongAsItWas()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             Set[] AtDrawn(int id, Appearance? appearance) =>
                 [..new[] { Length, TimeFeel }.Select(x => new Set(form.KeyOf(id), x, DrawnOf(song, id, x).Option, null) { Appearance = appearance })];
-            var set = With(song, [..form.SectionIds.Distinct().SelectMany(id => AtDrawn(id, null))]);
+            var set = With(song, [..PlayedOf(song).SelectMany(id => AtDrawn(id, null))]);
             await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
             var at = song.Map.Sections.Length - 1;
             var (id, appearance) = (song.Map.Sections[at].SectionId, AppearanceOf(song, at));
@@ -331,7 +336,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task ALengthSet_IsTheAppearancesPasses_OrReported_TheOthersAsTheyWere()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = NotLastOf(song);
@@ -391,7 +396,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task ATimeFeelSet_IsTheAppearancesTimeFeel_OrReported_TheOthersAsTheyWere()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -446,7 +451,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task ALengthOrATimeFeelARulePlaysOtherwise_IsReported()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(3)))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(3))))))
         {
             var id = NotLastOf(song);
             var key = FormOf(song).KeyOf(id);
@@ -463,7 +468,7 @@ public sealed class SectionValueTest
         }
         var breakdowns = 0;
         var heavy = GenrePresets.With("djent", GenreChoices.Breakdown, ("sections", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: heavy))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: heavy)))))
         {
             var spans = song.Map.Sections;
             var rests = song.Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
@@ -480,7 +485,7 @@ public sealed class SectionValueTest
             await Assert.That(ValueAt(song, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null)).Because($"seed {song.Seed}");
             breakdowns++;
         }
-        foreach (var song in TestCorpus.Stream(8))
+        foreach (var song in TestCorpus.Stream(8).Select(TestCorpus.Unset))
         {
             var key = FormOf(song).KeyOf(MiddleOf(song));
             var set = TestCorpus.Get(song.Seed, song.Overrides with { Parts = (song.Overrides.Parts ?? ImmutableDictionary<TrackRole, bool>.Empty).SetItem(TrackRole.Drum, false),
@@ -490,7 +495,7 @@ public sealed class SectionValueTest
         // a drum solo, its section set double time
         var drumSolos = 0;
         var soloing = Rmg.Tests.Genres.GenrePresets.With("rock", GenreChoices.Solos, ("sections", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1)), Genre: soloing))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1)), Genre: soloing)))))
         {
             if (song.Solos.Where(x => x.Value.IsDrumSolo).Select(x => (int?)x.Key).FirstOrDefault() is not { } index || !song.PlaysDrums
                 || (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! != DrumJob.Groove)
@@ -513,7 +518,7 @@ public sealed class SectionValueTest
     public async Task ATimeFeelSet_MovesTheSectionsDrums()
     {
         var (keeping, moved) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -541,7 +546,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task ALengthSetUnderALengthGiven_LeavesTheOthersAsTheyWere()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var plain = TestCorpus.Get(song.Seed, song.Overrides with { Length = 180 });
             var form = FormOf(plain);
@@ -552,7 +557,7 @@ public sealed class SectionValueTest
             var phrases = plain.Map.Sections[index].Meter.Phrases;
             await Assert.That(PassesAt(set, index)).IsEqualTo(phrases == 1 ? plays : Math.Max(1, (int)Math.Round(plays / (double)phrases))).Because($"seed {plain.Seed}");
             await Assert.That(LengthsBut(set, id).SequenceEqual(LengthsBut(plain, id))).IsTrue().Because($"seed {plain.Seed}");
-            var drawn = With(plain, [..form.SectionIds.Distinct().Select(x => new Set(form.KeyOf(x), Length, DrawnOf(plain, x, Length).Option, null))]);
+            var drawn = With(plain, [..PlayedOf(plain).Select(x => new Set(form.KeyOf(x), Length, DrawnOf(plain, x, Length).Option, null))]);
             await Assert.That(Midi(drawn).SequenceEqual(Midi(plain))).IsTrue().Because($"seed {plain.Seed}");
         }
     }
@@ -566,7 +571,7 @@ public sealed class SectionValueTest
     {
         var turning = 0;
         var genre = GenrePresets.With("postRock", (GenreChoices.Course, [(GenreChoices.Name(SectionCourse.Rising.ToString()), 1)]), (GenreChoices.TimeChanges, [("songs", 1)]));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
         {
             var spans = song.Map.Sections;
             var turned = Turned(song);
@@ -636,7 +641,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task WhoPlaysAndATexture_AreRecordedAsTheyPlay()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             for (var i = 0; i < song.Map.Sections.Length; i++)
             {
@@ -663,7 +668,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task WhoPlaysAndATextureSetAsTheyPlay_PlayTheSongAsItWas()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
@@ -694,7 +699,7 @@ public sealed class SectionValueTest
     public async Task WhoPlaysSet_IsWhatPlays_OrReported_TheOthersAsTheyWere()
     {
         var (sets, played, heard, noted, followed, later) = (0, 0, 0, 0, 0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
@@ -768,7 +773,7 @@ public sealed class SectionValueTest
     public async Task ATextureSet_IsTheAppearancesTexture_OrReported_TheOthersAsTheyWere()
     {
         var (sets, played, noted, followed) = (0, 0, 0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -829,7 +834,7 @@ public sealed class SectionValueTest
         var counts = new Dictionary<string, int>();
         void Count(string rule) => counts[rule] = counts.GetValueOrDefault(rule) + 1;
         SongOverrides Without(CorpusSong song, TrackRole part) => song.Overrides with { Parts = (song.Overrides.Parts ?? ImmutableDictionary<TrackRole, bool>.Empty).SetItem(part, false) };
-        foreach (var song in TestCorpus.Stream(8))
+        foreach (var song in TestCorpus.Stream(8).Select(TestCorpus.Unset))
         {
             var key = FormOf(song).KeyOf(MiddleOf(song));
             // a part the song leaves out
@@ -843,7 +848,7 @@ public sealed class SectionValueTest
         }
         // a breakdown: its melody set to play, its bass to rest and its texture to build
         var heavy = GenrePresets.With("djent", GenreChoices.Breakdown, ("sections", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: heavy))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: heavy)))))
         {
             var spans = song.Map.Sections;
             var breakdown = spans.Select(x => x.SectionId).Distinct().Cast<int?>().FirstOrDefault(id => Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id).All(i => BreaksDownAt(song, i)));
@@ -859,7 +864,7 @@ public sealed class SectionValueTest
             Count("breakdown steady");
         }
         // a calm section's riff set to play
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal"))))))
         {
             if (song.Absent.Contains(TrackRole.Riff) || song.Trace.Where(t => t.Point == TracePoints.SectionForm).FirstOrDefault(t => (SectionFormKind)t.Value! == SectionFormKind.Calm)?.Section is not { } id)
                 continue;
@@ -867,7 +872,7 @@ public sealed class SectionValueTest
             if (PartReportedOf(With(song, new Set(key, Plays, "riff", 1)), key, "riff", null).SingleOrDefault()?.Rule is "a calm section leaves out its guitars but the one breaking its chords")
                 Count("calm");
         }
-        foreach (var song in TestCorpus.Stream(32))
+        foreach (var song in TestCorpus.Stream(32).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var key = form.KeyOf(MiddleOf(song));
@@ -908,7 +913,7 @@ public sealed class SectionValueTest
         }
         // a breakdown chorus, its texture set to thin
         var building = GenrePresets.With("rock", GenreChoices.LastRepeat, ("songs", 1), ("breakdown", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1)), Genre: building))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1)), Genre: building)))))
         {
             if (!(bool)song.Trace.Single(x => x.Point == TracePoints.BreakdownChorus).Value!)
                 continue;
@@ -920,7 +925,7 @@ public sealed class SectionValueTest
         }
         // one part alone set where the genre's only part alone is the riddim and the song has no bass
         var riddim = GenrePresets.With("rock", GenreChoices.Alone, ("riddim", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, new SongOverrides(Genre: riddim, Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Bass, false)))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: riddim, Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Bass, false))))))
         {
             var spans = song.Map.Sections;
             if (Enumerable.Range(0, spans.Length).Cast<int?>().FirstOrDefault(i => !song.Solos.ContainsKey(i!.Value) && !BreaksDownAt(song, i.Value) && i > 0) is not { } at)
@@ -932,7 +937,7 @@ public sealed class SectionValueTest
         }
         // a soloist set to rest in its solo
         var soloing = GenrePresets.With("rock", GenreChoices.Solos, ("sections", 1));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1)), Genre: soloing))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1)), Genre: soloing)))))
         {
             if (song.Solos.FirstOrDefault(x => x.Value.Soloists.Any(p => SongSets.Plays.Options.Contains(SongSets.NameOfPart(p)))) is not { Value: not null } solo)
                 continue;
@@ -959,7 +964,7 @@ public sealed class SectionValueTest
     {
         var counts = new Dictionary<string, int>();
         var (sets, played) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -1017,7 +1022,7 @@ public sealed class SectionValueTest
     public async Task AKeyAndATempoSetAtTheDrawn_PlayTheSongAsItWas()
     {
         var moved = 0;
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
@@ -1030,7 +1035,7 @@ public sealed class SectionValueTest
                     ? [..sets, new Set(key, Tempo, ratio, null) { Appearance = appearance }]
                     : sets;
             }
-            var every = form.SectionIds.Distinct().SelectMany(id => AtDrawn(id, Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id), null)).ToArray();
+            var every = PlayedOf(song).SelectMany(id => AtDrawn(id, Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id), null)).ToArray();
             moved += every.Any(x => x.Choice == KeyChoice && x.Value != 0 || x.Choice == Tempo && x.Option != "1:1") ? 1 : 0;
             var at = spans.Length - 1;
             foreach (var set in new[] { With(song, every), With(song, AtDrawn(spans[at].SectionId, [at], AppearanceOf(song, at))) })
@@ -1056,7 +1061,7 @@ public sealed class SectionValueTest
     public async Task AKeySet_IsTheAppearancesKey_OrReported_TheOthersAsTheyWere()
     {
         var (reported, lifted, folds) = (0, 0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -1123,7 +1128,7 @@ public sealed class SectionValueTest
     public async Task ATempoSet_IsTheAppearancesTempo_OrReported_TheOthersAsTheyWere()
     {
         var reach = new Dictionary<string, int>();
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);
@@ -1189,15 +1194,16 @@ public sealed class SectionValueTest
     public async Task AKeyOrATempoARulePlaysOtherwise_IsReported()
     {
         var later = 0;
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
-            var first = form.KeyOf(form.SectionIds[0]);
+            // the section the song plays first, which an edited order may have played later in the base
+            var (firstId, first) = (song.Map.Sections[0].SectionId, form.KeyOf(song.Map.Sections[0].SectionId));
             var set = With(song, new Set(first, KeyChoice, null, 2), new Set(first, Tempo, "3:2", null));
             await Assert.That(ReportedOf(set, first, KeyChoice, null).Select(x => x.Rule)).IsEquivalentTo(["plays first: set the song's key"]).Because($"seed {song.Seed}");
             await Assert.That(ReportedOf(set, first, Tempo, null).Select(x => x.Rule)).IsEquivalentTo(["plays first: set the song's tempo"]).Because($"seed {song.Seed}");
             await Assert.That((KeyAt(set, 0), TempoAt(set, 0))).IsEqualTo((0, 1.0)).Because($"seed {song.Seed}");
-            foreach (var i in Enumerable.Range(1, set.Map.Sections.Length - 1).Where(i => set.Map.Sections[i].SectionId == form.SectionIds[0]))
+            foreach (var i in Enumerable.Range(1, set.Map.Sections.Length - 1).Where(i => set.Map.Sections[i].SectionId == firstId))
             {
                 later++;
                 await Assert.That(StagedAt(set, i, KeyChoice).Used).IsEqualTo(new SetValue(null, 2)).Because($"seed {song.Seed}, appearance {i}");
@@ -1207,7 +1213,7 @@ public sealed class SectionValueTest
         Console.WriteLine($"{later} later appearances of the first section set a key and a tempo");
         await Assert.That(later).IsGreaterThan(0);
         var loops = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Loop, "sections")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Loop, "sections"))))))
         {
             var form = FormOf(song);
             foreach (var loop in form.SectionIds.Distinct().Where(x => Loops(song, x)))
@@ -1236,7 +1242,7 @@ public sealed class SectionValueTest
         // sections looping half the time, so that a take draws one into a loop or out of it
         var half = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty.Add(GenreChoices.Loop.Name,
             ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(0.5, 0.5, 0.5)))));
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: half))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: half)))))
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
@@ -1281,7 +1287,7 @@ public sealed class SectionValueTest
     public async Task AKeyOrATempoSetTheFirstChorus_IsNotedWhereItMovesTheHookIntro()
     {
         var (songs, noted) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Intro, "hook")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.Always(GenreChoices.Intro, "hook"))))))
         {
             if (song.Map.Intro.Kind != IntroKind.Hook)
                 continue;
@@ -1309,7 +1315,7 @@ public sealed class SectionValueTest
     [Test]
     public async Task AKeySetAFourthUp_KeepsEveryChordNoteInItsScale()
     {
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var set = With(song, new Set(form.KeyOf(MiddleOf(song)), KeyChoice, null, 5));
@@ -1339,7 +1345,7 @@ public sealed class SectionValueTest
         var (sets, keys, tempos, changes, prepared, swung) = (0, 0, 0, 0, 0, 0);
         int[] values = [..Enumerable.Range(-5, 12).Where(x => x != 0)];
         string[] ratios = [..SongSets.Tempo.Options.Where(x => x != "1:1")];
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = MiddleOf(song);

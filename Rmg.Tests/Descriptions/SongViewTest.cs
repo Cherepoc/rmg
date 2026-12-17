@@ -90,7 +90,8 @@ public sealed class SongViewTest
     public async Task ASongsView_ShowsAnAppearanceWithEditsOfItsOwn_AsItsVariantPlays()
     {
         var (otherwise, songs) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        // each song as no set has it, an edited corpus's own left out, which may make another appearance a variant
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             var identities = (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;
@@ -139,7 +140,8 @@ public sealed class SongViewTest
     public async Task ASongsView_GivesEachValueAsDrawnAndAsPlayed_TheDrawnTheUnsetSongsPlayed()
     {
         var energy = SongSets.Energy.Name;
-        foreach (var song in TestCorpus.Stream(32))
+        // each song as no set has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(32).Select(TestCorpus.Unset))
         {
             var view = SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace);
             foreach (var appearance in view.Appearances)
@@ -168,7 +170,8 @@ public sealed class SongViewTest
     {
         var (energy, texture) = (SongSets.Energy.Name, GenreChoices.Texture.Name);
         var songs = 0;
-        foreach (var song in TestCorpus.Stream(16))
+        // each song as no set has it, an edited corpus's own left out
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
         {
             var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
             var identities = (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;

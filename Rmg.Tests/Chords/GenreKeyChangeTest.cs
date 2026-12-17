@@ -8,8 +8,8 @@ namespace Rmg.Tests.Chords;
 /// <summary>Key changes by genre: a blues in one key however wild, a jazz tune's sections in keys of their own oftener than the songs'.</summary>
 public sealed class GenreKeyChangeTest
 {
-    private static double Changing(Genre genre, double scale) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(
-            Facets: TestCorpus.FacetsOf((Facet.Scale, scale)), Genre: genre)))
+    private static double Changing(Genre genre, double scale) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(
+            Facets: TestCorpus.FacetsOf((Facet.Scale, scale)), Genre: genre))))
         .Average(x => ((ImmutableArray<KeyChange>)x.Trace.Single(t => t.Point == TracePoints.KeyChange).Value!).IsEmpty ? 0.0 : 1);
 
     private static Genre Without(string id, string choice) => GenrePresets.Without(id, choice);
@@ -33,7 +33,7 @@ public sealed class GenreKeyChangeTest
     [Test]
     public async Task ASymphonicLift_RisesByAThirdNowAndThen_TheSongsNever()
     {
-        int[] Lifts(Genre genre) => [..TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Scale, 0.5)), Genre: genre)))
+        int[] Lifts(Genre genre) => [..TestCorpus.InParallel(Enumerable.Range(0, 128), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Scale, 0.5)), Genre: genre))))
             .SelectMany(x => (ImmutableArray<KeyChange>)x.Trace.Single(t => t.Point == TracePoints.KeyChange).Value!)
             .Select(x => ((x.Semitones % 12) + 12) % 12)];
         Genre Lifting(Genre genre) => genre with { Choices = genre.Choices.SetItem(GenreChoices.KeyChanges.Name, GenrePresets.With("symphonic", GenreChoices.KeyChanges, ("lastSection", 1), ("sections", 0), ("patterns", 0)).Choices[GenreChoices.KeyChanges.Name]) };

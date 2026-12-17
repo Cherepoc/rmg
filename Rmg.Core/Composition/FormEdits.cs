@@ -10,7 +10,8 @@ namespace Rmg.Core.Composition;
 ///     make edited (<see cref="GivenForm" />): one appearance dropped, moved, or played again after itself; and a take of
 ///     one appearance of a section that plays more than once, its section's or a part's, so that an edited song plays a
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
-///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />).
+///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
+///     for every appearance or one (<see cref="DrawSet" />).
 /// </summary>
 public static class FormEdits
 {
@@ -20,7 +21,8 @@ public static class FormEdits
     /// <summary>
     ///     A song's overrides with a form edit drawn on the form its trace records, from its seed, its plays' lean kept, and a
     ///     take of one appearance drawn after it (<see cref="DrawTake" />) and a take of another kind after that
-    ///     (<see cref="DrawOtherTake" />), as the editor asks for them; the song made with them is the song edited.
+    ///     (<see cref="DrawOtherTake" />) and a value set a section after those (<see cref="DrawSet" />), as the editor asks for
+    ///     them; the song made with them is the song edited.
     /// </summary>
     public static SongOverrides Edit(ulong seed, SongOverrides overrides, IReadOnlyList<StateTraceEntry> trace)
     {
@@ -30,12 +32,15 @@ public static class FormEdits
         var given = Draw(context, form);
         var take = DrawTake(context, form);
         var other = DrawOtherTake(context, form, take);
-        // the other left out where the song is given a take at its address already
+        var set = DrawSet(context, form);
+        // the other left out where the song is given a take at its address already, and the set where it is given a set there
         var taken = overrides.Takes ?? [];
         var others = taken.Any(x => (x.Section, x.Part, x.Letter, x.Concern, x.Fill, x.Appearance) == (other.Section, other.Part, other.Letter, other.Concern, other.Fill, other.Appearance))
             ? []
             : new[] { other };
-        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others] };
+        var sets = overrides.Sets ?? [];
+        var drawn = sets.Any(x => AddressOf(x) == AddressOf(set)) ? [] : new[] { set };
+        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn] };
     }
 
     /// <summary>The parts a take of one appearance is drawn of, none for its section's every draw.</summary>
@@ -80,6 +85,35 @@ public static class FormEdits
             2 => new Take(null, AcrossParts[context.GenerateInt(0, AcrossParts.Length)], 1, null),
             _ => new Take(section, TrackRole.Drum, 1, null) { Fill = true }
         };
+    }
+
+    // where a set lands, one value an address (SongSets.Check)
+    private static (SectionKey, string, string?, Appearance?) AddressOf(Set set) =>
+        (set.Section, set.Choice, SongSets.Settable[set.Choice].ByOption ? set.Option : null, set.Appearance);
+
+    /// <summary>
+    ///     A value set of a kind drawn, each as likely, on a section the drawn form plays, for every appearance of it or one of
+    ///     the drawn form's, as a take of one appearance is drawn (<see cref="DrawTake" />): its energy a step up or down from
+    ///     the song's, its bars, a part playing or resting, how its parts come in, its key, its tempo or its drums' time.
+    /// </summary>
+    public static Set DrawSet(IGenerationContext context, SongStructure form)
+    {
+        int[] ids = [..form.SectionIds.Distinct()];
+        var id = ids[context.GenerateInt(0, ids.Length)];
+        Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(x => x == id)), 0);
+        string Option(Settable entry) => entry.Options[context.GenerateInt(0, entry.Options.Length)];
+        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 7) switch
+        {
+            0 => (SongSets.Energy.Name, null, context.GenerateInt(0, 2) == 0 ? -1.0 : 1.0),
+            1 => (SongSets.Length.Name, Option(SongSets.Length), null),
+            2 => (SongSets.Plays.Name, Option(SongSets.Plays), context.GenerateInt(0, 2)),
+            3 => (SongSets.Texture.Name, Option(SongSets.Texture), null),
+            // a key of the entry's but the song's own
+            4 => (SongSets.Key.Name, null, context.GenerateInt(0, 11) is var step && step < 5 ? step - 5 : step - 4),
+            5 => (SongSets.Tempo.Name, Option(SongSets.Tempo), null),
+            _ => (SongSets.TimeFeel.Name, Option(SongSets.TimeFeel), null)
+        };
+        return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = appearance };
     }
 
     /// <summary>The form drawn with one edit of its order, from the sequence given; a form of one appearance played again.</summary>

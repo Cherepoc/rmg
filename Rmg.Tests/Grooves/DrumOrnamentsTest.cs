@@ -60,7 +60,10 @@ public sealed class DrumOrnamentsTest
                 await Assert.That(holds.At(Hold.Fill, note.Position)).IsEqualTo(strokes == DrumOrnaments.FlamStrokes).Because(because);
                 // a flam on an 8th, a drag on the backbeat, the section's time feel's
                 var beat = map.BeatInBar(note.Position);
-                var feel = (int)song.Trace.First(t => t.Point == TracePoints.TimeFeel && t.Section == song.SpanAt(note.Position)!.SectionId).Value!;
+                // as the appearance plays it, its own variant's where it has one, a hook intro's its chorus's
+                var span = song.SpanAt(note.Position)!;
+                var index = song.Map.Sections.IndexOf(span);
+                var feel = (int)(index >= 0 ? song.EntryAt(TracePoints.TimeFeel, index)! : song.Trace.First(t => t.Point == TracePoints.TimeFeel && t.Section == span.SectionId)).Value!;
                 await Assert.That(strokes == DrumOrnaments.FlamStrokes ? Math.Abs(beat * 2 - Math.Round(beat * 2)) < 1e-6 : map.MeterAt(note.Position).BackbeatsIn(feel).Any(x => Math.Abs(x - beat) < 1e-6))
                     .IsTrue().Because(because);
                 if (strokes == DrumOrnaments.FlamStrokes)

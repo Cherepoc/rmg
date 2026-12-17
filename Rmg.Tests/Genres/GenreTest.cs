@@ -466,8 +466,8 @@ public sealed class GenreTest
         // 64 songs, as a guard on a rare case finds none in fewer at some offsets
         foreach (var seed in Enumerable.Range(0, 64))
         {
-            // a wild song's, which plays them oftenest
-            var song = TestCorpus.Get(seed, new SongOverrides(Base: 0.9, Genre: never));
+            // a wild song's, which plays them oftenest, as no set has it, an edited corpus's own tempo or time left out
+            var song = TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0.9, Genre: never)));
             await Assert.That(((System.Collections.IDictionary)song.Trace.Single(x => x.Point == TracePoints.Polymeter).Value!).Count).IsEqualTo(0);
             await Assert.That(((ImmutableArray<double>)song.Trace.Single(x => x.Point == TracePoints.SectionTempo).Value!).All(x => x == 1)).IsTrue();
             await Assert.That(song.Map.Sections.All(x => x.Meter.HasSameBar(song.Map.Meter))).IsTrue();

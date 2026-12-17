@@ -5,7 +5,7 @@ using Rmg.Core.Songs;
 
 namespace Rmg.Tests.Sets;
 
-/// <summary>A part's rhythm, feel or figure set in a section (<see cref="Set" />), as the editor sets it.</summary>
+/// <summary>A part's rhythm, feel or figure set in a section (<see cref="Set" />), as the editor sets it, each song starting as no set has it (<see cref="TestCorpus.Unset" />).</summary>
 public sealed class SetTest
 {
     private static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
@@ -29,7 +29,7 @@ public sealed class SetTest
     public async Task ASet_DrawsNothing_AndPlaysThePartOtherwise()
     {
         var (changed, songs) = (0, 0);
-        foreach (var song in TestCorpus.Stream(64))
+        foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
@@ -64,7 +64,7 @@ public sealed class SetTest
         // the corpus's songs, and songs of a genre that moves the bass's and the hi-hat's rhythms off the songs'
         var genre = new Genre(new[] { (RhythmPart.Bass, new[] { ("speed", 0.8), ("offbeat", 0.9), ("fullness", 0.3) }), (RhythmPart.Time, [("fineness", 0.2), ("repetition", 0.7)]) }
             .ToImmutableDictionary(x => GenreChoices.Rhythms[x.Item1].Name, x => x.Item2.ToImmutableDictionary(y => y.Item1, y => new Rmg.Core.Probabilities.ByConvention(y.Item2, y.Item2, y.Item2))));
-        foreach (var song in TestCorpus.Stream(16).Concat(Enumerable.Range(0, 8).Select(x => TestCorpus.Get(x, new SongOverrides(Genre: genre)))))
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset).Concat(Enumerable.Range(0, 8).Select(x => TestCorpus.Unset(TestCorpus.Get(x, new SongOverrides(Genre: genre))))))
         {
             var form = FormOf(song);
             var key = form.KeyOf(form.SectionIds[0]);
@@ -81,7 +81,7 @@ public sealed class SetTest
     {
         var (played, overridden) = (0, 0);
         var choice = GenreChoices.Figures[FigurePlayer.Bass].Name;
-        foreach (var song in TestCorpus.Stream(32))
+        foreach (var song in TestCorpus.Stream(32).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = form.SectionIds[0];
@@ -107,7 +107,7 @@ public sealed class SetTest
     public async Task AFeelSet_IsTheFeelThePartPlays()
     {
         var choice = GenreChoices.PartFeels[RhythmPart.Bass].Name;
-        foreach (var song in TestCorpus.Stream(16))
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
         {
             var form = FormOf(song);
             var id = form.SectionIds[0];
@@ -122,7 +122,7 @@ public sealed class SetTest
     public async Task AnArpeggioSet_IsThePatternThePartPlays()
     {
         var (choice, checkedSongs) = (GenreChoices.PartArpeggios[TrackRole.Chords].Name, 0);
-        foreach (var song in TestCorpus.Stream(16))
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
         {
             var chords = song.Song.Track(TrackRole.Chords);
             if (chords < 0)
@@ -144,7 +144,7 @@ public sealed class SetTest
     [Test]
     public async Task ASetOfNoSection_IsNotApplied_AndOneThatIsNoSet_FailsItsCheck()
     {
-        var song = TestCorpus.Get(0);
+        var song = TestCorpus.Unset(TestCorpus.Get(0));
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
         var set = TestCorpus.Get(0, song.Overrides with { Sets = [new Set(missing, Bass, "speed", 1)] });
         // the song's own edits not applied, an edited corpus's take of an appearance its form edit drops, left out

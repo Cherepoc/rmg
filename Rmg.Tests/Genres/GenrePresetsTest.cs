@@ -133,8 +133,11 @@ public sealed class GenrePresetsTest
         var made = TestCorpus.InParallel(Enumerable.Range(0, cases.Length), i =>
         {
             var song = TestCorpus.Get(cases[i].Seed, new SongOverrides(Base: cases[i].Base, Genre: GenrePresets.Genre(cases[i].Preset)));
+            // the sections whose time feel an edited corpus's song is set, which play it as set
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            var set = (song.Overrides.Sets ?? []).Where(x => x.Choice == SongSets.TimeFeel.Name && x.Appearance is null).Select(x => x.Section).ToHashSet();
             return (cases[i].Preset, cases[i].Base, cases[i].Seed, Notes: song.Song.Notes!.Values.Sum(n => n.Count),
-                TimeFeels: song.Trace.Count(x => x.Point == TracePoints.TimeFeel && (int)x.Value! != 0),
+                TimeFeels: song.Trace.Count(x => x.Point == TracePoints.TimeFeel && (int)x.Value! != 0 && !set.Contains(form.KeyOf(x.Section))),
                 Unscaled: song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is Rmg.Core.Songs.PitchInstrumentTrack)
                     .Sum(x => x.Value.Count(n => n.Value.State.GetStateValue(Rmg.Core.Events.StateKinds.ScaleOffsets).IsEmpty && !Risers.IsRiser(n.Value.State)))
                         + song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(Rmg.Core.Events.StateKinds.ScaleOffsets).Count(x => x.Value.IsEmpty));

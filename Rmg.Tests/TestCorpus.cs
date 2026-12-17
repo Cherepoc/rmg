@@ -183,6 +183,13 @@ internal static class TestCorpus
     /// </summary>
     public static CorpusSong Untaken(CorpusSong song) => song.Overrides.Takes is null ? song : Get(song.Seed, song.Overrides with { Takes = null });
 
+    /// <summary>
+    ///     The song made again without the values it was set, an edited corpus's set of a section among them
+    ///     (<see cref="FormEdits.Edit" />), its form edit and takes kept, for a test of what the song draws itself, or that
+    ///     compares a set of its own with the song as no set has it; the song itself where it has none.
+    /// </summary>
+    public static CorpusSong Unset(CorpusSong song) => song.Overrides.Sets is null ? song : Get(song.Seed, song.Overrides with { Sets = null });
+
     /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
     public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
 

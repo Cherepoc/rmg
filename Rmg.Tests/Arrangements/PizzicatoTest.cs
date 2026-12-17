@@ -32,9 +32,12 @@ public sealed class PizzicatoTest
     private static HashSet<int> Plucked(CorpusSong song) =>
         [..song.Trace.Where(x => x.Point == TracePoints.SectionForm && (SectionFormKind)x.Value! == SectionFormKind.Plucked).Select(x => x.Section)];
 
-    /// <summary>The song's sections quieter than the song, by their ids (<see cref="TracePoints.SectionEnergyAgainstSong" />).</summary>
+    /// <summary>The song's sections quieter than the song, by their ids, as they play, drawn or set (<see cref="TracePoints.SectionValue" />).</summary>
     private static HashSet<int> Quieter(CorpusSong song) =>
-        [..song.Trace.Where(x => x.Point == TracePoints.SectionEnergyAgainstSong && (double)x.Value! < -1e-9).Select(x => x.Section)];
+    [
+        ..song.Trace.Where(x => x.Point == TracePoints.SectionValue && x.Value is SectionValueTrace { Choice: var choice, Used.Value: < -1e-9 } && choice == SongSets.Energy.Name)
+            .Select(x => x.Section)
+    ];
 
     /// <summary>
     ///     Every plucked section is quieter than the song, and in each of its appearances every note of a part it plucks, the

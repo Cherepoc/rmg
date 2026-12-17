@@ -46,7 +46,7 @@ public sealed class KeyChangeTest
     public async Task ThePlainestSongs_KeepTheirKey()
     {
         foreach (var seed in Enumerable.Range(0, 8))
-            await Assert.That(Changes(TestCorpus.Get(seed, new SongOverrides(Base: 0)))).IsEmpty();
+            await Assert.That(Changes(TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0))))).IsEmpty();
     }
 
     [Test]
@@ -81,7 +81,7 @@ public sealed class KeyChangeTest
         var middling = new SongOverrides(Base: 0.5, Facets: TestCorpus.FacetsOf((Facet.Scale, 0.5)));
         var lifts = 0;
         // made a few at a time as they are read, rather than all 128 held at once
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, middling)))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Unset(TestCorpus.Get(seed, middling))))
         {
             var keys = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.KeyOffset);
             await Assert.That(Changes(song).All(x => song.Map.Sections.Any(y => y.Start == x.Position))).IsTrue();

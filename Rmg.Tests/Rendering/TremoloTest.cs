@@ -233,8 +233,10 @@ public sealed class TremoloTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var drops = song.Trace.Where(x => x.Point is TracePoints.Drop or TracePoints.FilteredDrop).ToArray();
+            // the span a drop ends, an intro played as a section's span among them, where the first section lifts out of it and drops
+            SectionSpan Before(double drop) => song.PlayedSpans.First(s => Math.Abs(s.End - drop) < 1e-6);
             // the builds' bars, each drop's
-            var spans = drops.Select(x => (double)x.Value!).Select(drop => FormLayers.BuildOf(song.Map, drop, song.Map.Sections.First(s => Math.Abs(s.End - drop) < 1e-6).Meter.BarDuration)).ToArray();
+            var spans = drops.Select(x => (double)x.Value!).Select(drop => FormLayers.BuildOf(song.Map, drop, Before(drop).Meter.BarDuration)).ToArray();
             // no stroke of a build into a drop outside the bars of one, but a note's first an 8th early where its section pushes
             // its changes, the build's first chord with them (Pushes)
             bool Pushing(double position) => song.Map.PlayingAt(position) is { } play
@@ -248,7 +250,7 @@ public sealed class TremoloTest
             foreach (var entry in drops)
             {
                 var drop = (double)entry.Value!;
-                var section = song.Map.Sections.First(x => Math.Abs(x.End - drop) < 1e-6);
+                var section = Before(drop);
                 var bar = section.Meter.BarDuration;
                 var gap = drop - song.Map.BarBefore(drop);
                 var first = gap - FormLayers.BuildRollBars * bar;

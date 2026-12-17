@@ -95,9 +95,10 @@ public sealed class GivenFormTest
             var repeated = TestCorpus.Get(seed, new SongOverrides(LastRepeat: true));
             var never = TestCorpus.Get(seed, new SongOverrides(LastRepeat: false));
             bool Repeats(CorpusSong song) => (bool)song.Trace.Single(x => x.Point == TracePoints.LastRepeat).Value!;
+            // nothing told overridden but of a set, a rule playing it otherwise or a note, as an edited corpus's own may be
             return plain.Map.Intro.Kind == IntroKind.Cold && plain.Trace.Single(x => x.Point == TracePoints.OpeningAlone).Value is null
                    && Repeats(repeated) != repeated.Song.Edits!.Overridden.Any(x => x.What == "lastRepeat")
-                   && !Repeats(never) && never.Song.Edits!.Overridden.IsEmpty ? null : (int?)seed;
+                   && !Repeats(never) && never.Song.Edits!.Overridden.All(x => x.Choice is not null) ? null : (int?)seed;
         }).OfType<int>().ToArray();
         await Assert.That(wrong).IsEmpty();
     }

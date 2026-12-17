@@ -45,12 +45,12 @@ public sealed class InstrumentSwitchByEnergyTest
         var switches = 0;
         foreach (var song in songs)
         {
-            var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergyAgainstSong).ToDictionary(x => x.Section, x => (double)x.Value!);
             var forced = song.Trace.Where(x => x.Point == TracePoints.InstrumentSwitchForced).Select(x => (x.Track, Index: (int)x.Value!)).ToHashSet();
             var switched = Switched(song);
             foreach (var sound in switched)
             {
-                var energy = energies[song.Map.Sections[sound.Index].SectionId];
+                // the appearance's energy against the song's as it plays, drawn or set, its own variant's where it has one
+                var energy = song.EntriesAt(TracePoints.SectionValue, sound.Index).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Choice == SongSets.Energy.Name).Used.Value!.Value;
                 // but a part leaving its own sound to another's taking it there
                 if (!forced.Contains((sound.Track, sound.Index)))
                     await Assert.That(sound.Lean * energy).IsGreaterThan(0).Because($"seed {song.Seed}, appearance {sound.Index}, {sound.Role} {sound.Own} to {sound.Program} at {energy:F2}");

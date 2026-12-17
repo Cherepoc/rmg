@@ -10,6 +10,9 @@ public sealed class TakeTest
 {
     private static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
 
+    /// <summary>The takes a song could not apply, a set an edited corpus's song is given told apart.</summary>
+    private static ImmutableArray<NotApplied> TakesNotApplied(CorpusSong song) => [..song.Song.Edits!.NotApplied.Where(x => x.Edit == "take")];
+
     /// <summary>A section's chords, bar patterns and plays, by section and track, as its trace has them.</summary>
     private static Dictionary<(string Point, int Section, int Track), ImmutableArray<int>> SectionDraws(CorpusSong song) => song.Trace
         .Where(x => x.Point is TracePoints.Progression or TracePoints.BarLetters or TracePoints.SectionLength)
@@ -321,12 +324,12 @@ public sealed class TakeTest
         var song = TestCorpus.Untaken(TestCorpus.Get(0));
         var missing = Enum.GetValues<SectionRole>().Select(x => new SectionKey(~(long)x)).First(x => !FormOf(song).SectionIds.Any(id => FormOf(song).KeyOf(id) == x));
         var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1, null)] });
-        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (int?)null)]);
+        await Assert.That(TakesNotApplied(taken).Select(x => (x.Edit, x.Section, x.Part, x.Letter))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (int?)null)]);
         IEnumerable<(int, double, string)> Notes(CorpusSong x) => x.Song.Notes!.SelectMany(t => t.Value.Select(n => (t.Key, n.Position, string.Join(",", n.Value.Pitches))));
         await Assert.That(Notes(taken).SequenceEqual(Notes(song))).IsTrue();
         // a concern's told by its name, which the page finds the take by
         var chords = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(missing, null, 1, null) { Concern = TakeConcern.Chords }] });
-        await Assert.That(chords.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Concern))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (string?)"chords")]);
+        await Assert.That(TakesNotApplied(chords).Select(x => (x.Edit, x.Section, x.Part, x.Concern))).IsEquivalentTo([("take", (long?)missing.Value, (string?)null, (string?)"chords")]);
     }
 
     /// <summary>
@@ -460,7 +463,7 @@ public sealed class TakeTest
         {
             if (TakeALetter(song) is not var (taken, section, role, letter))
                 continue;
-            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}, {role} {letter} in section {section}: {string.Join("; ", taken.Song.Edits!.NotApplied.Select(x => x.Reason))}");
+            await Assert.That(TakesNotApplied(taken)).IsEmpty().Because($"seed {song.Seed}, {role} {letter} in section {section}: {string.Join("; ", TakesNotApplied(taken).Select(x => x.Reason))}");
             var reach = Changed(song, taken, section, role, letter);
             await Assert.That(reach.Taken).IsGreaterThan(0).Because($"seed {song.Seed}, {role} {letter} in section {section}");
             await Assert.That(reach.Kept).IsEqualTo(0).Because($"seed {song.Seed}, {role} {letter} in section {section}");
@@ -518,9 +521,9 @@ public sealed class TakeTest
         {
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [take] });
             // told by its section, its part by the view's name and its letter, which the page finds the take by
-            await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Letter)))
+            await Assert.That(TakesNotApplied(taken).Select(x => (x.Edit, x.Section, x.Part, x.Letter)))
                 .IsEquivalentTo([("take", take.Section?.Value, (string?)GenreChoices.Name(take.Part!.Value.ToString()), take.Letter)]).Because($"seed {song.Seed}");
-            await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains(reason).Because($"seed {song.Seed}, {take}");
+            await Assert.That(TakesNotApplied(taken)[0].Reason).Contains(reason).Because($"seed {song.Seed}, {take}");
             await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
         }
 
@@ -766,14 +769,14 @@ public sealed class TakeTest
             var id = form.SectionIds[form.SectionIds.Length / 2];
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1, null) { Fill = true }] });
             // none where no fill can lead into any of its appearances, the song as it was
-            if (taken.Song.Edits!.NotApplied is [{ Reason: var reason }])
+            if (TakesNotApplied(taken) is [{ Reason: var reason }])
             {
                 await Assert.That(reason).Contains("no fill can lead into it").Because($"seed {song.Seed}");
                 await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
                 none++;
                 continue;
             }
-            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            await Assert.That(TakesNotApplied(taken)).IsEmpty().Because($"seed {song.Seed}");
             var lines = song.Map.Sections.Where(x => x.SectionId == id).Select(x => Math.Round(x.Start, 6)).ToHashSet();
             var (before, after) = (FillDecisions(song), FillDecisions(taken));
             await Assert.That(after.Keys.Order()).IsEquivalentTo(before.Keys.Order()).Because($"seed {song.Seed}");
@@ -818,14 +821,14 @@ public sealed class TakeTest
             {
                 Takes = [new Take(form.KeyOf(id), TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(identities[index].Ordinal, identities[index].Copy) }]
             });
-            if (taken.Song.Edits!.NotApplied is [{ Reason: var reason }])
+            if (TakesNotApplied(taken) is [{ Reason: var reason }])
             {
                 await Assert.That(reason).Contains("no fill can lead into it").Because($"seed {song.Seed}");
                 await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue().Because($"seed {song.Seed}");
                 none++;
                 continue;
             }
-            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            await Assert.That(TakesNotApplied(taken)).IsEmpty().Because($"seed {song.Seed}");
             var line = Math.Round(span.Start, 6);
             var (before, after) = (FillDecisions(song), FillDecisions(taken));
             await Assert.That(after.Keys.Order()).IsEquivalentTo(before.Keys.Order()).Because($"seed {song.Seed}");
@@ -856,7 +859,7 @@ public sealed class TakeTest
             // the appearance the song plays first, by what it is, which an edited order may have played later in the base
             var (ordinal, copy) = ((ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!)[0];
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true, Appearance = new Appearance(ordinal, copy) }] });
-            var told = taken.Song.Edits!.NotApplied;
+            var told = TakesNotApplied(taken);
             if (song.Map.Intro.Kind is IntroKind.Cold or IntroKind.CountIn)
                 await Assert.That(told).IsNotEmpty().Because($"seed {song.Seed}, {song.Map.Intro.Kind}");
             if (told.IsEmpty)
@@ -886,7 +889,7 @@ public sealed class TakeTest
         await Assert.That(SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Appearances.All(x => x.Fill is null)).IsTrue();
         var key = FormOf(song).KeyOf(song.Map.Sections[^1].SectionId);
         var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true }] });
-        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => x.Reason)).IsEquivalentTo(["the song's drums mark its form, playing no fills"]);
+        await Assert.That(TakesNotApplied(taken).Select(x => x.Reason)).IsEquivalentTo(["the song's drums mark its form, playing no fills"]);
         await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
     }
 
@@ -897,8 +900,8 @@ public sealed class TakeTest
         var song = TestCorpus.Untaken(TestCorpus.Get(0, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Drum, false))));
         var key = FormOf(song).KeyOf(FormOf(song).SectionIds[0]);
         var taken = TestCorpus.Get(0, song.Overrides with { Takes = [new Take(key, TrackRole.Drum, 1, null) { Fill = true }] });
-        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part, x.Fill))).IsEquivalentTo([("take", (long?)key.Value, (string?)"drum", (bool?)true)]);
-        await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains("no drums");
+        await Assert.That(TakesNotApplied(taken).Select(x => (x.Edit, x.Section, x.Part, x.Fill))).IsEquivalentTo([("take", (long?)key.Value, (string?)"drum", (bool?)true)]);
+        await Assert.That(TakesNotApplied(taken)[0].Reason).Contains("no drums");
         await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
     }
 
@@ -956,7 +959,7 @@ public sealed class TakeTest
             var form = FormOf(song);
             var (first, key) = (form.SectionIds[0], form.KeyOf(form.SectionIds[0]));
             var made = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.Drum, 1, null), new Take(key, TrackRole.Drum, 0, null)] });
-            await Assert.That(made.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            await Assert.That(TakesNotApplied(made)).IsEmpty().Because($"seed {song.Seed}");
             bool Reaches(TakenStream x) => SectionOf(made, x.Place) is { } at && at != key && SongTakes.TagOf(x.Stream).Scope is not (StreamScope.Song or StreamScope.Plan)
                                            && x.Part == TrackRole.Drum;
             await Assert.That(Taken(made).Where(x => (x.Taken != x.Own) != Reaches(x))).IsEmpty().Because($"seed {song.Seed}");
@@ -982,8 +985,8 @@ public sealed class TakeTest
     {
         var song = TestCorpus.Untaken(TestCorpus.Stream(64).First(x => x.Absent.Contains(TrackRole.CounterMelody)));
         var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(null, TrackRole.CounterMelody, 1, null)] });
-        await Assert.That(taken.Song.Edits!.NotApplied.Select(x => (x.Edit, x.Section, x.Part))).IsEquivalentTo([("take", (long?)null, (string?)"counterMelody")]);
-        await Assert.That(taken.Song.Edits!.NotApplied[0].Reason).Contains("nothing of the");
+        await Assert.That(TakesNotApplied(taken).Select(x => (x.Edit, x.Section, x.Part))).IsEquivalentTo([("take", (long?)null, (string?)"counterMelody")]);
+        await Assert.That(TakesNotApplied(taken)[0].Reason).Contains("nothing of the");
         await Assert.That(NotesOf(taken).SequenceEqual(NotesOf(song))).IsTrue();
     }
 
@@ -999,7 +1002,7 @@ public sealed class TakeTest
         {
             songs++;
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [..song.Overrides.Takes ?? [], new Take(null, TrackRole.Solo, 1, null)] });
-            await Assert.That(taken.Song.Edits!.NotApplied.Count(x => x.Section is null)).IsEqualTo(0).Because($"seed {song.Seed}");
+            await Assert.That(TakesNotApplied(taken).Count(x => x.Section is null)).IsEqualTo(0).Because($"seed {song.Seed}");
             otherwise += NotesOf(taken).SequenceEqual(NotesOf(song)) ? 0 : 1;
         }
 
@@ -1060,7 +1063,7 @@ public sealed class TakeTest
             var form = FormOf(song);
             var id = form.SectionIds[form.SectionIds.Length / 2];
             var taken = TestCorpus.Get(song.Seed, song.Overrides with { Takes = [new Take(form.KeyOf(id), null, 1, null) { Concern = TakeConcern.Chords }] });
-            await Assert.That(taken.Song.Edits!.NotApplied).IsEmpty().Because($"seed {song.Seed}");
+            await Assert.That(TakesNotApplied(taken)).IsEmpty().Because($"seed {song.Seed}");
             var (others, otherAfter) = (Values(song, OtherPoints), Values(taken, OtherPoints));
             foreach (var (key, value) in others)
                 await Assert.That(otherAfter.GetValueOrDefault(key)).IsEqualTo(value).Because($"seed {song.Seed}, {key}");

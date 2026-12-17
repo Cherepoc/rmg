@@ -69,7 +69,7 @@ public sealed class SectionTempoTest
     public async Task ThePlainestSongs_KeepTheirTempo()
     {
         foreach (var seed in Enumerable.Range(0, 8))
-            await Assert.That(Tempos(TestCorpus.Get(seed, new SongOverrides(Base: 0))).All(x => x == 1)).IsTrue();
+            await Assert.That(Tempos(TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0)))).All(x => x == 1)).IsTrue();
     }
 
     [Test]

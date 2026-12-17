@@ -21,7 +21,7 @@ public static class SongFingerprint
     /// <summary>How many seeds, from 0, are played with each of the values supplied.</summary>
     public const int OverrideSeeds = 8;
 
-    /// <summary>How many songs are played edited, a form edit, a take of one appearance and a take of another kind drawn on each (<see cref="FormEdits.Edit" />), seed by seed from 0, each in a genre after the last.</summary>
+    /// <summary>How many songs are played edited, a form edit, a take of one appearance, a take of another kind and a value set a section drawn on each (<see cref="FormEdits.Edit" />), seed by seed from 0, each in a genre after the last.</summary>
     public const int EditedSongCount = 64;
 
     /// <summary>How many seeds, from 0, are played in each genre.</summary>
