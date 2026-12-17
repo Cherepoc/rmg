@@ -1,4 +1,7 @@
 # The songs' version: deploy.sh bumps the last number when the songs' fingerprint (Rmg --fingerprint) changes, and
-# commits it. Raise the first two by hand, the last back to 000, for a change worth naming.
+# commits it. Raise the first two by hand, the last back to 000, for a change worth naming. Beside it the edited songs'
+# fingerprint (Rmg --fingerprint-edited), which the songs' does not hash, kept by deploy.sh as it changes, which an
+# edited link names with the number.
 version 0.7.003
 fingerprint E8CBCD81AAAEFC5F
+edited BB8C0C2585F725E3

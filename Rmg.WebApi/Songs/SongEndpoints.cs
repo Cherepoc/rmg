@@ -32,7 +32,7 @@ public static class SongEndpoints
         )));
 
         // what the page shows as RMG's version, and whether it offers its map
-        routes.MapGet("/api/version", () => Results.Ok(new VersionResponse(SongsVersion.Number, SongsVersion.Commit, isEditing)));
+        routes.MapGet("/api/version", () => Results.Ok(new VersionResponse(SongsVersion.Number, SongsVersion.Edited, SongsVersion.Commit, isEditing)));
     }
 
     /// <summary>
@@ -207,5 +207,5 @@ public static class SongEndpoints
 /// <param name="Modes">The scales a song may start in, by their names.</param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes);
 
-/// <summary>RMG's version: the songs' number, which goes up when the songs change, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>
-public sealed record VersionResponse(string Version, string? Commit, bool Editor);
+/// <summary>RMG's version: the songs' number, which goes up when the songs change, the edited songs' fingerprint beside it, which an edited link names with it, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>
+public sealed record VersionResponse(string Version, string Edited, string? Commit, bool Editor);

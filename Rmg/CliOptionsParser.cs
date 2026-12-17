@@ -17,7 +17,10 @@ public enum CliCommand
     Fingerprint,
 
     /// <summary>Each corpus song's hash by its seed, so that two builds' lists compared count the songs a change changed.</summary>
-    FingerprintSongs
+    FingerprintSongs,
+
+    /// <summary>The edited songs' fingerprint, which the deploy keeps in the file VERSION beside the songs'.</summary>
+    FingerprintEdited
 }
 
 public sealed record CliParseResult(CliOptions? Options, string? Error, CliCommand Command)
@@ -58,6 +61,8 @@ public static class CliOptionsParser
                                when the songs do
           --fingerprint-songs  Print each corpus song's hash by its seed, two builds' lists compared
                                counting the songs a change changed
+          --fingerprint-edited Print the fingerprint of the edited songs, which changes when an edited
+                               song's takes do
           -h, --help           Show this help
         """;
 
@@ -81,6 +86,8 @@ public static class CliOptionsParser
                 return new CliParseResult(null, null, CliCommand.Fingerprint);
             if (arg == "--fingerprint-songs")
                 return new CliParseResult(null, null, CliCommand.FingerprintSongs);
+            if (arg == "--fingerprint-edited")
+                return new CliParseResult(null, null, CliCommand.FingerprintEdited);
 
             var name = arg;
             string? inlineValue = null;

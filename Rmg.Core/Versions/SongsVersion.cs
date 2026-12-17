@@ -16,6 +16,13 @@ public static partial class SongsVersion
     /// <summary>The number, as major.minor.patch, the patch in three digits at least.</summary>
     public static string Number { get; } = ReadNumber();
 
+    /// <summary>
+    ///     The edited songs' fingerprint the number stands beside (<see cref="SongFingerprint.ComputeEdited" />), 16 hex digits,
+    ///     read from the file VERSION at build, which the deploy keeps: what an edited link names with the number, as the edited
+    ///     songs may change while the songs do not.
+    /// </summary>
+    public static string Edited { get; } = ReadEdited();
+
     /// <summary>The commit RMG is built from, as the build stamps it, or null where it was built outside git.</summary>
     public static string? Commit { get; } = ReadCommit();
 
@@ -64,12 +71,24 @@ public static partial class SongsVersion
         return number!;
     }
 
+    private static string ReadEdited()
+    {
+        var edited = Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(x => x.Key == nameof(Edited))?.Value;
+        if (edited is null || !EditedPattern().IsMatch(edited))
+            throw new InvalidOperationException($"The build stamped no edited songs' fingerprint of 16 hex digits from the file VERSION, but '{edited}'.");
+
+        return edited;
+    }
+
     private static string? ReadCommit()
     {
         var informational = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         var plus = informational?.IndexOf('+') ?? -1;
         return plus < 0 ? null : informational![(plus + 1)..];
     }
+
+    [GeneratedRegex(@"^[0-9A-F]{16}\z")]
+    private static partial Regex EditedPattern();
 
     [GeneratedRegex(@"^(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:[0-9]{3}|[1-9][0-9]{3,8})\z")]
     private static partial Regex NumberPattern();

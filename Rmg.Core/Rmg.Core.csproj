@@ -6,20 +6,26 @@
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
     </PropertyGroup>
 
-    <!-- the songs' version, which the deploy bumps in VERSION when the songs' fingerprint changes (SongsVersion) -->
+    <!-- the songs' version, which the deploy bumps in VERSION when the songs' fingerprint changes, and the edited songs' fingerprint beside it (SongsVersion) -->
     <PropertyGroup>
         <SongsVersionFile>$(MSBuildThisFileDirectory)..\VERSION</SongsVersionFile>
         <SongsVersionText Condition="Exists('$(SongsVersionFile)')">$([System.IO.File]::ReadAllText('$(SongsVersionFile)'))</SongsVersionText>
         <SongsVersion>$([System.Text.RegularExpressions.Regex]::Match('$(SongsVersionText)', '(?m)(?&lt;=^version )\S+'))</SongsVersion>
+        <EditedSongs>$([System.Text.RegularExpressions.Regex]::Match('$(SongsVersionText)', '(?m)(?&lt;=^edited )\S+'))</EditedSongs>
     </PropertyGroup>
 
     <ItemGroup>
         <AssemblyMetadata Include="SongsVersion" Value="$(SongsVersion)" />
+        <AssemblyMetadata Include="Edited" Value="$(EditedSongs)" />
         <UpToDateCheckInput Include="$(SongsVersionFile)" />
     </ItemGroup>
 
     <Target Name="RequireSongsVersion" BeforeTargets="BeforeBuild" Condition="'$(SongsVersion)' == ''">
         <Error Text="No songs' version: $(SongsVersionFile) needs a line 'version 0.5.000'." />
+    </Target>
+
+    <Target Name="RequireEditedSongs" BeforeTargets="BeforeBuild" Condition="'$(EditedSongs)' == ''">
+        <Error Text="No edited songs' fingerprint: $(SongsVersionFile) needs a line 'edited' and its 16 hex digits (Rmg --fingerprint-edited)." />
     </Target>
 
 </Project>

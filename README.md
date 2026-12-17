@@ -76,8 +76,10 @@ The songs' version, such as `0.5.001`, is in `VERSION`. `deploy.sh` compares the
 (`--fingerprint`) with the one recorded there and, when the songs have changed, bumps the last number and
 commits the file; raise the first two by hand for a change worth naming. The version is written into every
 MIDI file, with the commit and the seed, shown on the page, and stored with the page's analytics, so that a
-seed listened to or rated is known by the songs it was heard as. The deploy refuses a working tree with
-changes that are not committed.
+seed listened to or rated is known by the songs it was heard as. Beside it `VERSION` keeps the edited songs'
+fingerprint (`--fingerprint-edited`), which the deploy commits as it changes without bumping the number, and
+an edited song's link names with the number, so that a page says when its takes may sound different. The
+deploy refuses a working tree with changes that are not committed.
 
 ## Web service
 

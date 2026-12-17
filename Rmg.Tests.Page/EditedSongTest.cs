@@ -256,7 +256,8 @@ public sealed class EditedSongTest(Site site)
         var asked = new Uri(copied).Query.TrimStart('?').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
         await Assert.That(asked["song"]).IsEqualTo(seed);
         await Assert.That(asked.ContainsKey("edits")).IsTrue();
-        await Assert.That(asked.ContainsKey("v")).IsTrue();
+        // the version it was made in: the songs' number and the edited songs' fingerprint
+        await Assert.That(asked["v"]).Matches(@"^\d+\.\d+\.\d{3,}-[0-9A-F]{8}$");
         await Assert.That(await page.Status()).Contains("After RMG updates, this link may play a different-sounding song; your changes are kept, and your takes change most. The .mid keeps it as you hear it.");
 
         // the link in a page of its own: the song made with its order, its ✎ entry, and the line saying so
@@ -342,6 +343,61 @@ public sealed class EditedSongTest(Site site)
         await page.Until(async () => await unused.CountAsync() == 2, "one taken out");
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Since(before)).IsEmpty();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The server's version, the songs' number and the first 8 hex digits of its edited songs' fingerprint, as an edited link names them.</summary>
+    private async Task<(string Number, string Edited)> ServersVersion()
+    {
+        using var client = new HttpClient();
+        var version = JsonDocument.Parse(await client.GetStringAsync(new Uri(site.Address, "api/version"))).RootElement;
+        return (version.GetProperty("version").GetString()!, version.GetProperty("edited").GetString()![..8]);
+    }
+
+    [Test]
+    [Arguments("earlier", "An edited song, made with an earlier RMG: the song itself may sound different. 1 change.")]
+    [Arguments("other edited", "An edited song, made with an earlier RMG: its takes may sound different. 1 change.")]
+    [Arguments("this", "An edited song: 1 change.")]
+    public async Task AnEditedLink_SaysWhatMaySoundDifferent_ByTheVersionItWasMadeIn(string made, string said)
+    {
+        var (number, edited) = await ServersVersion();
+        var version = made switch { "earlier" => $"0.0.000-{edited}", "other edited" => $"{number}-00000000", _ => $"{number}-{edited}" };
+        await using var page = await SongPage.Open(site, $"{KeyedLink()}&v={version}");
+        await page.FirstSong();
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song"), "the edited link said");
+        await Assert.That(await page.Status()).StartsWith(said);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task AnEditedEntry_MadeBeforeTheEditedSongsChanged_SaysItsTakesMaySoundDifferent_WhenPlayedFromSoFar()
+    {
+        var (number, edited) = await ServersVersion();
+        await using var page = await SongPage.Open(site, $"{KeyedLink()}&v={number}-{edited}");
+        await page.FirstSong();
+        await page.Until(async () => await Edited(page).CountAsync() == 1, "the link's ✎ entry");
+        // the entry kept as one made before the edited songs changed, as after an update
+        const string older = """
+            () => {
+                const songs = JSON.parse(localStorage.getItem('rmg.songs'));
+                const at = songs.findIndex(x => x.split(':').length >= 4);
+                const fields = songs[at].split(':');
+                const edits = JSON.parse(atob(fields[3].replace(/-/g, '+').replace(/_/g, '/')));
+                if (typeof edits.v !== 'string' || !edits.v.includes('-')) throw new Error(`no version in the entry: ${JSON.stringify(edits)}`);
+                edits.v = edits.v.split('-')[0] + '-00000000';
+                fields[3] = btoa(JSON.stringify(edits)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+                songs[at] = fields.join(':');
+                localStorage.setItem('rmg.songs', JSON.stringify(songs));
+            }
+            """;
+        await page.Page.EvaluateAsync(older);
+
+        // a new visit, its own song first, and the entry played from So far
+        await page.Page.GotoAsync("/");
+        await page.Until(async () => await page.Seed() is var seed && seed != "" && !seed.EndsWith('✎') && await page.IsGenerateEnabled(), "the visit's own song");
+        await Edited(page).First.Locator(".history-open").ClickAsync();
+        await page.Until(async () => await page.Seed() == "7Fq2 ✎", "the edited song back");
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song, made with an earlier RMG: its takes may sound different. 1 change."), "the entry said made earlier");
         await Assert.That(page.Errors).IsEmpty();
     }
 

@@ -65,6 +65,21 @@ public static class SongFingerprint
     }
 
     /// <summary>
+    ///     The fingerprint of the edited songs alone (<see cref="EditedSongs" />), as 16 hex digits, which the songs' version
+    ///     does not hash: the deploy keeps it beside it (<see cref="SongsVersion.Edited" />), so that a page tells an edited
+    ///     link whose takes may sound otherwise since it was made from one whose songs do.
+    /// </summary>
+    public static string ComputeEdited(IReadOnlyList<(string Id, Genre Genre)> genres)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(genres.Count);
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var (_, file) in EditedSongs(genres))
+            hash.AppendData(file);
+        return Convert.ToHexString(hash.GetHashAndReset())[..16];
+    }
+
+    /// <summary>
     ///     Each song's hash of seeds 0 to <paramref name="count" /> - 1, a line a seed, "seed hash", then of each genre's
     ///     songs, "genre/seed hash", and then of the songs of values supplied, "overrides/index/seed hash", every song the
     ///     fingerprint hashes, so that two builds' lists compared count the songs a change changed; and last the edited songs,

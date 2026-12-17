@@ -16,6 +16,16 @@ public sealed class SongsVersionTest
         await Assert.That(file).Contains($"version {SongsVersion.Number}");
     }
 
+    /// <summary>The edited songs' fingerprint stamped from the file's line beside the number, as the page's version answer gives it.</summary>
+    [Test]
+    public async Task TheBuild_StampsTheEditedSongsFingerprintOfTheFileVersion()
+    {
+        var file = await File.ReadAllLinesAsync(FindVersionFile());
+
+        await Assert.That(SongsVersion.Edited).Matches("^[0-9A-F]{16}$");
+        await Assert.That(file).Contains($"edited {SongsVersion.Edited}");
+    }
+
     [Test]
     [Arguments("0.5.000", true)]
     [Arguments("1.12.1000", true)]

@@ -97,6 +97,7 @@ public sealed class CliOptionsParserTest
     [Arguments("--version", CliCommand.Version)]
     [Arguments("--fingerprint", CliCommand.Fingerprint)]
     [Arguments("--fingerprint-songs", CliCommand.FingerprintSongs)]
+    [Arguments("--fingerprint-edited", CliCommand.FingerprintEdited)]
     public async Task CommandOption_ResultsIn_ItsCommand(string option, CliCommand expected)
     {
         var result = Parse("-n", "3", option);

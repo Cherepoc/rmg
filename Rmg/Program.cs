@@ -24,6 +24,12 @@ if (parseResult.Command == CliCommand.Fingerprint)
     return 0;
 }
 
+if (parseResult.Command == CliCommand.FingerprintEdited)
+{
+    Console.Out.WriteLine(SongFingerprint.ComputeEdited(GenrePresetFile.Genres()));
+    return 0;
+}
+
 if (parseResult.Command == CliCommand.FingerprintSongs)
 {
     foreach (var line in SongFingerprint.ComputeBySong(SongFingerprint.CorpusSize, GenrePresetFile.Genres()))

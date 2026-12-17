@@ -249,8 +249,10 @@ let startedListening = null;
 // the songs' version the song on the page was made by, which every event about the song carries: the same seed
 // is another song in another version, and a page open across a deploy still plays the song it got
 let songVersion = null;
-// the songs' version the server makes now, as it says it, and whether it edits songs, offering the map; null until it says
+// the songs' version the server makes now, as it says it, the edited songs' fingerprint beside it, and whether it edits
+// songs, offering the map; null until it says
 let serverVersion = null;
+let serverEdited = null;
 let serverEditor = null;
 // where the next song made starts playing, a listening song's, as { from } in seconds, its own however many start there;
 // none for its start
@@ -464,23 +466,24 @@ function advance() {
 /**
  *     Gets a song and starts it the moment it has reached the player: asking for a song is asking to hear
  *     it, whether by the button, by a seed, from the list, or by the song before it running out. The song is asked for
- *     with the settings given, which become the page's, and the latest ask is the one that plays.
+ *     with the settings given, which become the page's, and the latest ask is the one that plays. Whether the song came.
  */
 async function playNew(seed, origin, asked = settings, { keepsPlace = false, edited = null } = {}) {
     // a new song of Any genre in a preset drawn for it, the page's settings taking it only once the song is on its way,
     // so that a Stop puts back the genre of the song on the page
     if (seed === null && asked === settings && isAnyGenre) asked = { ...settings, genre: drawAnyGenre() };
     // the same song asked for again is the one already on its way: asking anew would only cancel it for nothing
-    if (arrival !== null && arrival.wanted === wantedOf(seed, asked, edited)) return;
+    if (arrival !== null && arrival.wanted === wantedOf(seed, asked, edited)) return false;
 
     const request = ++playRequest;
     const generated = await generate(seed, { asked, keepsPlace, edited });
 
     // the player has to have been handed the song before it can be started on it
     await delivery;
-    if (!generated || request !== playRequest) return;
+    if (!generated || request !== playRequest) return generated;
 
     await withPlayer((player) => startPlaying(player, origin), "Playback failed");
+    return true;
 }
 
 /**
@@ -525,14 +528,15 @@ function wantedOf(seed, songSettings, edited = null) {
 /**
  *     A song's edits as the page writes them into a link and an entry of So far (interaction §6): its order, and what a
  *     link held that could not be used, as JSON in base64url, each left out where it is none, so that later phases add
- *     theirs beside them; none, the song as RMG made it, null.
+ *     theirs beside them; an entry's with the version it was heard in (madeIn), which a link carries as its v; none, the
+ *     song as RMG made it, null.
  */
-function encodeEdits({ form, unused, unusedValues, unusedTakes, takes, sets, values }) {
+function encodeEdits({ form, unused, unusedValues, unusedTakes, takes, sets, values, version = null }) {
     if (form === null && unused === null && countValues(unusedValues) === 0 && unusedTakes.length === 0 && takes.length === 0 && sets.length === 0 && countValues(values) === 0) return null;
     const bytes = new TextEncoder().encode(JSON.stringify({
         ...(form === null ? {} : { form }), ...(unused === null ? {} : { unused }), ...(takes.length === 0 ? {} : { takes }), ...(sets.length === 0 ? {} : { sets }),
         ...(countValues(values) === 0 ? {} : { values: inOrder(values) }), ...(countValues(unusedValues) === 0 ? {} : { unusedValues: inOrder(unusedValues) }),
-        ...(unusedTakes.length === 0 ? {} : { unusedTakes }),
+        ...(unusedTakes.length === 0 ? {} : { unusedTakes }), ...(version === null ? {} : { v: version }),
     }));
     let binary = "";
     for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -558,7 +562,7 @@ function decodeEdits(text) {
         const unusedValues = edits?.unusedValues ?? {};
         return isFormRead(form) && isFormRead(unused) && read !== null && unusedTakes !== null && isSetsRead(sets) && isValuesRead(values) && isValuesRead(unusedValues)
             && (form !== null || unused !== null || takes.length > 0 || sets.length > 0 || countValues(values) > 0 || countValues(unusedValues) > 0 || unusedTakes.length > 0)
-            ? { form, unused, unusedValues, unusedTakes, takes, sets, values }
+            ? { form, unused, unusedValues, unusedTakes, takes, sets, values, version: typeof edits?.v === "string" ? edits.v : null }
             : null;
     } catch {
         return null;
@@ -577,9 +581,35 @@ function isFormRead(form) {
         && Number.isInteger(base.pass) && Array.isArray(form.changes) && form.changes.every(isChange);
 }
 
-/** The edits of the song on the page as encodeEdits writes them; null for none. */
-function songEditsText() {
-    return encodeEdits({ form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, takes: songTakes, sets: songSets, values: songValues });
+/** The edits of the song on the page as encodeEdits writes them, a link's, or an entry's with the version it is heard in; null for none. */
+function songEditsText(isEntry = false) {
+    return encodeEdits({
+        form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, takes: songTakes, sets: songSets, values: songValues,
+        version: isEntry ? madeIn() : null,
+    });
+}
+
+/**
+ *     The version the song on the page is heard in, as an edited link's v and its ✎ entry keep it: the songs' number and,
+ *     where the server has said it, the first 8 hex digits of the edited songs' fingerprint, "0.7.003-BB8C0C25"; null until
+ *     the song says its number.
+ */
+function madeIn() {
+    if (songVersion === null) return null;
+    return serverEdited === null ? songVersion : `${songVersion}-${serverEdited.slice(0, 8)}`;
+}
+
+/**
+ *     What may sound otherwise here in an edited song made in a version (madeIn): "song" where the songs changed since,
+ *     "takes" where only the edited songs did, their fingerprint another; null where neither did, or it cannot say, as of a
+ *     link or an entry that names none.
+ */
+function changedSince(version) {
+    if (version === null || serverVersion === null) return null;
+    const [number, edited] = version.split("-");
+    const order = compareVersions(number, serverVersion);
+    if (order < 0) return "song";
+    return order === 0 && edited !== undefined && serverEdited !== null && edited !== serverEdited.slice(0, 8) ? "takes" : null;
 }
 
 /** How many changes a song's edits have, as Changes counts them, and how many of them were not applied. */
@@ -1149,16 +1179,17 @@ function songLink() {
     address.searchParams.set("settings", formatSettings(heardSettings()));
     if (songGenreKey === null) address.searchParams.delete("genre");
     else address.searchParams.set("genre", songGenreKey);
-    // an edited song's edits, and the songs' version it was made in, which a page of a later one says may sound otherwise;
-    // the edited songs' own fingerprint is not served yet
+    // an edited song's edits, and the version it was made in, the songs' and the edited songs' (madeIn), which a page of a
+    // later one says may sound otherwise
     const edits = songEditsText();
+    const version = madeIn();
     if (edits === null) {
         address.searchParams.delete("edits");
         address.searchParams.delete("v");
     } else {
         address.searchParams.set("edits", edits);
-        if (songVersion === null) address.searchParams.delete("v");
-        else address.searchParams.set("v", songVersion);
+        if (version === null) address.searchParams.delete("v");
+        else address.searchParams.set("v", version);
     }
 
     return address.toString();
@@ -1797,7 +1828,7 @@ function addToHistory(isRemade, keepsPlace) {
  *     on top.
  */
 function placeEdited(isRemade) {
-    const entry = entryOf(songSeed, songSettings, songGenreKey, songEditsText());
+    const entry = entryOf(songSeed, songSettings, songGenreKey, songEditsText(true));
     let item = editedItem(songEntryId);
     if (item === null && songEntryId === null && !isRemade)
         item = [...elements.history.children].find((x) => isEditedItem(x) && x.dataset.entry === entry) ?? null;
@@ -1933,7 +1964,9 @@ async function playFromList(item, origin) {
             form: edits.form, unused: edits.unused, unusedValues: edits.unusedValues, unusedTakes: edits.unusedTakes, takes: edits.takes, sets: edits.sets, values: edits.values, genreKey,
             entryId: item.dataset.editedId,
         };
-    playNew(seed, origin, listed, { keepsPlace: true, edited });
+    const isMade = await playNew(seed, origin, listed, { keepsPlace: true, edited });
+    // a ✎ entry made with an earlier RMG says so once its song is here, as a link does (F7)
+    if (edits !== null && isMade && songEntryId === item.dataset.editedId) sayEditedEntry(edits.version);
 }
 
 /**
@@ -4288,17 +4321,27 @@ async function start() {
 
 /**
  *     What an edited link opened says once its song is here (interaction F7): its changes counted, and those not applied;
- *     made with an earlier RMG, that the song itself may sound different; its order refused, that the song's own plays;
- *     with Map & edit, opening on Changes, or on a phone on its parts list.
+ *     made with an earlier RMG, that the song itself may sound different, or its takes where only the edited songs changed;
+ *     its order refused, that the song's own plays; with Map & edit, opening on Changes, or on a phone on its parts list.
  */
 function sayEditedLink(linked) {
-    const isEarlier = linked.version !== null && serverVersion !== null && compareVersions(linked.version, serverVersion) < 0;
+    sayEdited(changedSince(linked.version), linked.edits.form !== null && songForm === null);
+}
+
+/** What a ✎ entry played from So far says once its song is here, where it was made with an earlier RMG, as a link's line; nothing where it was not. */
+function sayEditedEntry(version) {
+    const changed = changedSince(version);
+    if (changed !== null) sayEdited(changed, false);
+}
+
+/** The edited song on the page said (F7): what may sound different since it was made ("song", "takes", null), its changes, and its order refused. */
+function sayEdited(changed, isRefused) {
     const { changes, notApplied } = countChanges(
         { form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, takes: songTakes, sets: songSets, values: songValues }, songServerNotApplied);
     const counted = `${changes} ${changes === 1 ? "change" : "changes"}${notApplied > 0 ? `, ${notApplied} not applied` : ""}`;
-    const isRefused = linked.edits.form !== null && songForm === null;
-    const text = isEarlier
-        ? `An edited song, made with an earlier RMG: the song itself may sound different. ${counted}.${isRefused ? "" : songForm !== null ? " Its order plays as given." : ""}`
+    const what = { song: "the song itself", takes: "its takes" }[changed];
+    const text = changed !== null
+        ? `An edited song, made with an earlier RMG: ${what} may sound different. ${counted}.${isRefused ? "" : songForm !== null ? " Its order plays as given." : ""}`
         : `An edited song: ${counted}.`;
     sayWith(`${text}${isRefused ? " Its order could not be used: the song's own order plays." : ""}`, [{ label: "Map & edit", action: () => openMapOnChanges() }]);
 }
@@ -4387,8 +4430,9 @@ async function showVersion() {
         const response = await fetch(new URL("api/version", location.href));
         if (!response.ok) return;
 
-        const { version, commit, editor } = await response.json();
+        const { version, edited, commit, editor } = await response.json();
         serverVersion = version;
+        serverEdited = edited;
         serverEditor = editor === true;
         // the map, where the server makes songs with their view
         elements.map.hidden = editor !== true;

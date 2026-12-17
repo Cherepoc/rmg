@@ -172,27 +172,37 @@ step "Building"
 capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet "${unserved[@]}" || die "the build failed."
 
 # The songs' version goes up when the songs change: the fingerprint of the corpus's songs and the page's genres against the one VERSION
-# was last bumped for. A bump is a commit of its own, and the build is done again to stamp the new number.
+# was last bumped for. A bump is a commit of its own, and the build is done again to stamp the new number. The edited songs'
+# fingerprint beside it, which the songs' does not hash, is kept the same way, the number going up only with the songs, so
+# that a page tells an edited link whose takes may sound otherwise.
 step "Checking the songs' version"
 readonly VERSION_FILE="$ROOT/VERSION"
 version="$(sed -n 's/^version //p' "$VERSION_FILE")"
 recorded="$(sed -n 's/^fingerprint //p' "$VERSION_FILE")"
+recorded_edited="$(sed -n 's/^edited //p' "$VERSION_FILE")"
 [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]{3,})$ ]] || die "VERSION has no line 'version 0.5.000', but '$version'."
 framework="$(sed -n 's:.*<TargetFramework>\(.*\)</TargetFramework>.*:\1:p' "$ROOT/Directory.Build.props")"
 songs="$(capped dotnet "$ROOT/Rmg/bin/Release/$framework/Rmg.dll" --fingerprint)" || die "the songs' fingerprint failed."
 fingerprint="$songs"
 # and the page's genres, whose songs the corpus does not play
 fingerprint="$fingerprint-$(sha256sum "$ROOT/Rmg.WebApi/Client/genres.json" | cut -c1-8)"
+edited="$(capped dotnet "$ROOT/Rmg/bin/Release/$framework/Rmg.dll" --fingerprint-edited)" || die "the edited songs' fingerprint failed."
 
-if [[ $fingerprint == "$recorded" ]]; then
+if [[ $fingerprint == "$recorded" && $edited == "$recorded_edited" ]]; then
     note "the songs are as they were: $version"
 elif [[ $BUMP_VERSION != true ]]; then
     note "the songs changed, but kept at $version, as RMG_BUMP_VERSION asks"
 else
-    bumped="$(printf '%d.%d.%03d' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$((10#${BASH_REMATCH[3]} + 1))")"
-    sed -i -e "s/^version .*/version $bumped/" -e "s/^fingerprint .*/fingerprint $fingerprint/" "$VERSION_FILE"
-    git -C "$ROOT" commit -q -m "Songs $bumped" -- VERSION || die "could not commit the songs' version $bumped."
-    note "the songs changed: $version is now $bumped, committed"
+    bumped="$version"
+    [[ $fingerprint == "$recorded" ]] || bumped="$(printf '%d.%d.%03d' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "$((10#${BASH_REMATCH[3]} + 1))")"
+    sed -i -e "s/^version .*/version $bumped/" -e "s/^fingerprint .*/fingerprint $fingerprint/" -e "s/^edited .*/edited $edited/" "$VERSION_FILE"
+    if [[ $bumped != "$version" ]]; then
+        git -C "$ROOT" commit -q -m "Songs $bumped" -- VERSION || die "could not commit the songs' version $bumped."
+        note "the songs changed: $version is now $bumped, committed"
+    else
+        git -C "$ROOT" commit -q -m "Edited songs $edited" -- VERSION || die "could not commit the edited songs' fingerprint $edited."
+        note "the edited songs changed: $version kept, their fingerprint $edited committed"
+    fi
 
     capped dotnet build "$ROOT/Rmg.slnx" -c Release --nologo -v quiet "${unserved[@]}" || die "the build of $bumped failed."
 fi
