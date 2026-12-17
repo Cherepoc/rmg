@@ -275,47 +275,64 @@ public static class SongGenerator
 
     /// <summary>
     ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
-    ///     plays it as set: a length its pattern of several phrases plays as near as it can; a time feel a breakdown plays in
-    ///     half time, and one no drums keep, where the song or the appearance has none, the drums mark the song's form or solo; who
-    ///     plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />); a key and a
-    ///     tempo by the rule the stage that plays them recorded, the song's first appearance's, the song's, and a loop's key, its
-    ///     source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); and none for an energy.
+    ///     plays it as set, by the entry's own wording of it (<see cref="SectionValueRules" />).
     /// </summary>
-    private static string? SectionValueOverridden(SongDecisions song, SongDraft staged, Set set, int index)
+    private static string? SectionValueOverridden(SongDecisions song, SongDraft staged, Set set, int index) => SectionValueRules[set.Choice](song, staged, set, index);
+
+    /// <summary>
+    ///     Each value of a section's own the editor sets, by its entry's name, and the rule an appearance plays it otherwise by,
+    ///     none where it plays it as set: a length its pattern of several phrases plays as near as it can; a time feel a
+    ///     breakdown plays in half time, and one no drums keep, where the song or the appearance has none, the drums mark the
+    ///     song's form or solo; who plays and a texture by their rules (<see cref="PlaysOverridden" />, <see cref="TextureOverridden" />);
+    ///     a key and a tempo by the rule the stage that plays them recorded, the song's first appearance's, the song's, and a
+    ///     loop's key, its source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); a mode by the rule its
+    ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; and none for
+    ///     an energy.
+    /// </summary>
+    internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
+
+    // the table made when first asked, in a class of its own, as the entries are made of the genre choices, whose own making
+    // reads this class's
+    private static class SectionValueRuleTable
     {
-        var section = song.Sections[index];
-        if (set.Choice == SongSets.Length.Name)
-        {
-            // its passes, a deceiving cadence's last played again aside, which is a note of the cadence's, not an override
-            var passes = section.Deceptive is null ? section.Plays : section.Plays - 1;
-            return passes * section.Meter.Phrases == SectionLength.PlaysOf(set.Option!) ? null
-                : $"its pattern is {section.Meter.PatternBarCount} bars, played {passes} {(passes == 1 ? "time" : "times")}, {passes * section.Meter.PatternBarCount} bars";
-        }
-        if (set.Choice == SongSets.TimeFeel.Name)
-        {
-            if (song.Absent.Contains(TrackRole.Drum) || !section.HasDrums)
-                return "no drums play here to keep its time";
-            if (song.DrumJob == DrumJob.Marks)
-                return "the song's drums mark its form, keeping no time";
-            // the drummer soloing, as the song's descriptions tell it (SongDescriptions)
-            if (song.Solos.TryGetValue(index, out var solo) && solo.IsDrumSolo)
-                return "a drum solo plays here";
-            return section.TimeFeel == SongSets.TimeFeelOf(set.Option!) ? null
-                : section.Breakdown ? "a breakdown plays in half time"
-                : throw new InvalidOperationException($"Section {song.Played[index]}'s time feel is set {set.Option} and played {section.TimeFeel} with no rule to play it so.");
-        }
-        if (set.Choice == SongSets.Plays.Name)
-            return PlaysOverridden(song, set, index);
-        if (set.Choice == SongSets.Texture.Name)
-            return TextureOverridden(song, SongSets.TextureOf(set.Option!), index);
-        if (set.Choice == SongSets.Key.Name)
-            return staged.Keys[index] is { Rule: { } rule } key && key.Used != (int)set.Value!.Value
-                ? rule == StageRule.First ? "plays first: set the song's key" : "follows the section it loops"
-                : null;
-        if (set.Choice == SongSets.Tempo.Name)
-            return staged.Tempos[index] is { Rule: StageRule.First } tempo && Math.Abs(tempo.Tempo - SongSets.TempoOf(set.Option!)) > 1e-9 ? "plays first: set the song's tempo" : null;
-        // its energy, which every appearance it reaches plays as set
-        return set.Choice == SongSets.Energy.Name ? null : throw new InvalidOperationException($"{set.Choice} lands with no rule told that plays it otherwise.");
+        public static readonly ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> Rules =
+            new Dictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>>
+            {
+                [SongSets.Length.Name] = (song, _, set, index) =>
+                {
+                    var section = song.Sections[index];
+                    // its passes, a deceiving cadence's last played again aside, which is a note of the cadence's, not an override
+                    var passes = section.Deceptive is null ? section.Plays : section.Plays - 1;
+                    return passes * section.Meter.Phrases == SectionLength.PlaysOf(set.Option!) ? null
+                        : $"its pattern is {section.Meter.PatternBarCount} bars, played {passes} {(passes == 1 ? "time" : "times")}, {passes * section.Meter.PatternBarCount} bars";
+                },
+                [SongSets.TimeFeel.Name] = (song, _, set, index) =>
+                {
+                    var section = song.Sections[index];
+                    if (song.Absent.Contains(TrackRole.Drum) || !section.HasDrums)
+                        return "no drums play here to keep its time";
+                    if (song.DrumJob == DrumJob.Marks)
+                        return "the song's drums mark its form, keeping no time";
+                    // the drummer soloing, as the song's descriptions tell it (SongDescriptions)
+                    if (song.Solos.TryGetValue(index, out var solo) && solo.IsDrumSolo)
+                        return "a drum solo plays here";
+                    return section.TimeFeel == SongSets.TimeFeelOf(set.Option!) ? null
+                        : section.Breakdown ? "a breakdown plays in half time"
+                        : throw new InvalidOperationException($"Section {song.Played[index]}'s time feel is set {set.Option} and played {section.TimeFeel} with no rule to play it so.");
+                },
+                [SongSets.Plays.Name] = (song, _, set, index) => PlaysOverridden(song, set, index),
+                [SongSets.Texture.Name] = (song, _, set, index) => TextureOverridden(song, SongSets.TextureOf(set.Option!), index),
+                [SongSets.Key.Name] = (_, staged, set, index) => staged.Keys[index] is { Rule: { } rule } key && key.Used != (int)set.Value!.Value
+                    ? rule == StageRule.First ? "plays first: set the song's key" : "follows the section it loops"
+                    : null,
+                [SongSets.Tempo.Name] = (_, staged, set, index) =>
+                    staged.Tempos[index] is { Rule: StageRule.First } tempo && Math.Abs(tempo.Tempo - SongSets.TempoOf(set.Option!)) > 1e-9 ? "plays first: set the song's tempo" : null,
+                [SongSets.Mode.Name] = (song, _, set, index) => song.SectionAt(index).HarmonySets.Of(SongSets.Mode) is { Rule: { } rule } mode && mode.Used.Option != set.Option
+                    ? rule == StageRule.First ? "plays first: its mode is the song's: set the song's scale" : "follows the section it loops: set the first section's"
+                    : null,
+                // its energy, which every appearance it reaches plays as set
+                [SongSets.Energy.Name] = (_, _, _, _) => null
+            }.ToImmutableDictionary();
     }
 
     /// <summary>

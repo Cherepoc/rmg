@@ -20,8 +20,8 @@ public sealed class SectionValueDomainsTest(Site site)
     {
         using var client = new HttpClient { BaseAddress = site.Address };
         var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray()
-            // who plays is set at a cell, not at the section's head
-            .Where(x => x.GetProperty("name").GetString() != "section.plays").Select(x => x.Clone()).ToArray();
+            // who plays is set at a cell, not at the section's head, and the mode is not offered at it yet
+            .Where(x => x.GetProperty("name").GetString() is not ("section.plays" or "section.mode")).Select(x => x.Clone()).ToArray();
         await Assert.That(served.Select(x => x.GetProperty("name").GetString())).IsEquivalentTo(["section.energy", "section.key", "section.tempo", "section.timeFeel"]);
 
         await using var page = await SongPage.Open(site);

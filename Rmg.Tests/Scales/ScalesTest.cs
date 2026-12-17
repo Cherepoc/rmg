@@ -124,12 +124,14 @@ public sealed class ScalesTest
     public async Task EveryPitchedNote_IsInItsSectionsScaleAndTheKey_WithTheStepsRaisedWhereTheyAre()
     {
         foreach (var seed in Enumerable.Range(0, 64))
-            await InItsScale(seed);
+            await InItsScale(TestCorpus.Get(seed), $"seed {seed}");
     }
 
-    private static async Task InItsScale(int seed)
+    /// <summary>The central rule over one song: every pitched note in its section's scale and the key, with the steps raised where they are.</summary>
+    /// <param name="because">The song, as a failure names it.</param>
+    internal static async Task InItsScale(CorpusSong corpus, string because)
     {
-        var song = TestCorpus.Get(seed).Song;
+        var song = corpus.Song;
         var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
         var offsets = common.GetStateTimeline(StateKinds.ScaleOffsets);
         var keys = common.GetStateTimeline(StateKinds.KeyOffset);
@@ -139,22 +141,22 @@ public sealed class ScalesTest
         int KeyAt(double position) => keys.GetEffectiveValueAt(position) + common.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordShift);
         var approaches = common.GetStateTimeline(StateKinds.ChordApproach);
         // a bass note leads into a change of chord in the beat before it
-        var changes = TestCorpus.Get(seed).ChordChanges;
+        var changes = corpus.ChordChanges;
         // a section whose melody or riff takes a line scale of its own, whose notes any part may play as a solo or a doubling,
         // wherever the song plays it, an intro quoting it and the ending among them
-        var lineScaled = TestCorpus.Get(seed).Trace.Where(x => x.Point == TracePoints.LineScale && (LineScale)x.Value! > LineScale.Pentatonic).Select(x => x.Section).ToHashSet();
+        var lineScaled = corpus.Trace.Where(x => x.Point == TracePoints.LineScale && (LineScale)x.Value! > LineScale.Pentatonic).Select(x => x.Section).ToHashSet();
         var ownLineScales = song.Map!.Plays.Where(x => lineScaled.Contains(x.Span.SectionId)).Select(x => x.Span).ToArray();
 
         // a pedal's, the bass holding the new key's dominant under the old key's last bar on purpose, however swung
-        var pedals = ((ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)TestCorpus.Get(seed).Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!)
+        var pedals = ((ImmutableArray<(double Change, ImmutableArray<double> Chords, KeyChange.Device Device)>)corpus.Trace.Single(x => x.Point == TracePoints.KeyPreparation).Value!)
             .Where(x => x.Device == KeyChange.Device.Pedal).Select(x => (From: x.Chords[0], To: x.Change)).ToArray();
 
         // the sections that push their changes
-        var pushing = TestCorpus.Get(seed).Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+        var pushing = corpus.Trace.Where(x => x.Point == TracePoints.Push && (bool)x.Value!).Select(x => x.Section).ToHashSet();
         // wherever the song plays them, a hook intro's and the ending's among them, as the pushes walk the plays
         bool Pushes(double position) => song.Map!.PlayingAt(position)?.Span.SectionId is { } section && pushing.Contains(section);
 
-        var tracks = TestCorpus.Get(seed).Rendered.Tracks.Where(x => !x.IsPercussionInstrument).ToArray();
+        var tracks = corpus.Rendered.Tracks.Where(x => !x.IsPercussionInstrument).ToArray();
         // a pinch harmonic, which sounds its string's overtone, the note's octave and fifth, wherever the scale is, as played
         var swing = Render.GetSwing(song);
         var pinched = song.Notes!.Values.SelectMany(x => x).Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Pinch) > 0).Select(x => swing.Apply(x.Position)).ToArray();
@@ -206,7 +208,7 @@ public sealed class ScalesTest
                 var nextScale = Rmg.Core.Composition.Realizer.AlterScaleSteps(offsets.GetEffectiveValueAt(nextChange), AlteredAt(nextChange));
                 pitchClasses.UnionWith(nextScale.Select(x => ((x + KeyAt(nextChange)) % 12 + 12) % 12));
             }
-            await Assert.That(pitchClasses).Contains(note.Value.Offset % 12).Because($"seed {seed}, {track.Role} at {note.Position}");
+            await Assert.That(pitchClasses).Contains(note.Value.Offset % 12).Because($"{because}, {track.Role} at {note.Position}");
         }
     }
 }

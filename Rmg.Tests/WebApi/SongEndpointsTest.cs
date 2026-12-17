@@ -300,7 +300,7 @@ public sealed class SongEndpointsTest
     /// <summary>
     ///     A section's energy set by its section's key, an amount with no option, is what the view says the section plays, beside
     ///     what the song drew; one set with an option or out of its range is refused; and the options name every value of a
-    ///     section's own with its kind and range.
+    ///     section's own with its kind and range, a mode's options with their scales.
     /// </summary>
     [Test]
     public async Task ASectionsEnergySet_IsWhatTheViewSaysItPlays_BesideWhatTheSongDrew()
@@ -325,7 +325,12 @@ public sealed class SongEndpointsTest
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
-            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.energy", "section.key", "section.plays", "section.tempo", "section.timeFeel"]);
+            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel"]);
+            await Assert.That(options.All(x => !x.EveryAppearanceOnly)).IsTrue();
+            // a mode's options each with its scale, and no other entry's
+            var mode = options.Single(x => x.Name == "section.mode");
+            await Assert.That(mode.Offsets!.Value.Select(x => string.Join(" ", x))).IsEquivalentTo(Rmg.Core.Composition.Scales.All.Select(x => string.Join(" ", x.Offsets)), CollectionOrdering.Matching);
+            await Assert.That(options.Where(x => x != mode).All(x => x.Offsets is null)).IsTrue();
             var energy = options.Single(x => x.Name == "section.energy");
             await Assert.That((energy.Kind, energy.Options.Length, energy.Min, energy.Max, energy.Whole)).IsEqualTo(("amount", 0, -2.0, 2.0, false));
             var plays = options.Single(x => x.Name == "section.plays");

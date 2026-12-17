@@ -221,13 +221,13 @@ internal sealed class SectionGenerator
     private LoopHead? _loopHead;
 
     // every section's harmony, drawn once, whether its length is reckoned before it is made or it is made
-    private readonly Dictionary<int, (SectionHarmony Harmony, bool Looped)> _harmonies = [];
+    private readonly Dictionary<int, (SectionHarmony Harmony, bool Looped, HarmonySets Sets)> _harmonies = [];
 
     /// <summary>
     ///     The song's first section as a loop's harmony takes it, before it is made: its role, whether its form leaves its riff
     ///     out, its harmony and its meter (<see cref="LoopSource" />).
     /// </summary>
-    private sealed record LoopHead(int Id, SectionRole Role, bool LeavesRiff, SectionHarmony Harmony, Meter Meter);
+    private sealed record LoopHead(SectionPlan Plan, bool LeavesRiff, SectionHarmony Harmony);
 
     /// <summary>The song's first section as a loop's harmony takes it; an error before its harmony is drawn.</summary>
     private LoopHead Head => (_root ?? this)._loopHead ?? throw new InvalidOperationException("A section loops before the song's first has its harmony.");
@@ -343,8 +343,8 @@ internal sealed class SectionGenerator
         var (songStateMap, energy) = GetEnergy(sectionId, rhythm);
         var tilt = SectionEnergy.Tilt(energy, rhythm.Coupling);
 
-        var (harmony, looped) = HarmonyOf(plan);
-        RecordHarmony(sectionId, harmony, looped);
+        var (harmony, looped, harmonySets) = HarmonyOf(plan);
+        RecordHarmony(sectionId, harmony, looped, harmonySets);
         var (scale, home, harmonicRhythm, progression, chordScales, shifts, _, _, planes, _, _, _, _, sixFour) = harmony;
 
         // the section's change of the song's feel, now and then, from a sequence of its own, by its feel facet
@@ -516,7 +516,7 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        ) { Voiced = voiced, SixFour = sixFour, Course = course, Gated = course != SectionCourse.Flat && _courseReaders.Gate,
+        ) { Voiced = voiced, SixFour = sixFour, Course = course, Gated = course != SectionCourse.Flat && _courseReaders.Gate, HarmonySets = harmonySets,
             // turned by its course but where the editor sets it a time feel other than the song's, which it then keeps
             Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0 && timeFeel == drawnFeel,
             // each part's bar patterns, the drums' the section's scheme's, the riff's its own's
@@ -535,13 +535,19 @@ internal sealed class SectionGenerator
     ///     The section's harmony: its scale, its home, how often its chords change and its progression, turned around now and
     ///     then, the cadence raised, every chord's scale, passing chords and planing now and then, or the song's first
     ///     section's where it loops, and whether it does; each decision from a sequence of its own but the home's and the
-    ///     progression's, the section's own.
+    ///     progression's, the section's own; and what it drew and played of each value of its harmony the editor sets it
+    ///     (<see cref="HarmonySets" />).
     /// </summary>
-    private (SectionHarmony Harmony, bool Looped) DrawHarmony(SectionPlan plan, Unconventionality facets, double energy, Tilt tilt)
+    /// <param name="unset">Whether it is drawn as with no value of its harmony set, nor of the song's first section's, which a loop plays.</param>
+    private (SectionHarmony Harmony, bool Looped, HarmonySets Sets) DrawHarmony(SectionPlan plan, Unconventionality facets, double energy, Tilt tilt, bool unset)
     {
         var sectionId = plan.Id;
         var meter = plan.Meter;
-        var scale = plan.IsFirst ? _songScale : PickScale(sectionId, facets[Facet.Scale], energy, plan.Role);
+        // the mode the editor sets it (SongSets.Mode) in place of its own, its draw made all the same; but the song's first
+        // section's, which is the song's
+        var ownScale = plan.IsFirst ? _songScale : PickScale(sectionId, facets[Facet.Scale], energy, plan.Role);
+        var modeSet = unset ? null : _sets.Of(SongSets.Mode, _keyOf(sectionId), null);
+        var scale = modeSet is { } mode && !plan.IsFirst ? SongSets.ScaleOf(mode.Option!) : ownScale;
         // the section's chords move around its home, which every track's root starts from; the song's last section
         // leads home to its tonic, where the song ends
         var home = Progressions.GenerateHome(Stream(sectionId, SectionStream.Home), scale, plan.Role, _genre, facets[Facet.Progression]);
@@ -627,12 +633,8 @@ internal sealed class SectionGenerator
         if (planes)
             (progression, chordScales, shifts, raisable, raisedStep) = ([..progression.Select(_ => 0)], inModes ? modes : [..chordScales.Select(_ => ChordScale.Section)], planed, null, null);
         // a section of a loop plays the first section's harmony where its meter is the first's, its own drawn all the same
-        // so that its other draws stay, a genre's, from a sequence of its own (GenreChoices.Loop)
-        var loops = Stream(sectionId, SectionStream.Loop).TestProbability(Loop.At(facets[Facet.Form], _genre.Chance(GenreChoices.Loop, "sections")));
-        // or a verse over the intro's riff where the song opens on one whose form plays it, the intro then playing its riff
-        // (SongDecisions), a genre's, from a sequence of its own; none in a song without a riff
-        loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
-                 && plan.Role == SectionRole.Verse && (_root ?? this)._loopHead is { Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
+        // so that its other draws stay (CanLoop)
+        var loops = CanLoop(plan, facets);
         // the named progression it plays, none where it draws its own, vamps or planes, whose chords then slide from home
         // the cadence deceiving, a pass's V moving to vi rather than home, by the progression facet and a genre's, from a
         // sequence of its own, drawn whatever the section's chords, so that a song in none draws as it did; where they
@@ -654,32 +656,94 @@ internal sealed class SectionGenerator
         var harmony = new SectionHarmony(scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, named is not null && !vamps && !planes ? name : null, turns, vamps, deceptive,
             sixFour);
         // but the song's last, which must land the ending home, where the first's home is not the tonic, as its chords'
-        // scales were worked out on its own home
-        var looped = !plan.IsFirst && loops && Head.Meter.Equals(meter) && (!plan.HasTonicHome || Head.Harmony.Home == 0);
-        return (looped ? Head.Harmony : harmony, looped);
+        // scales were worked out on its own home; the first's as drawn with none of its harmony set where this is
+        var head = !loops ? null : unset ? (_root ?? this).UnsetHarmonyOf(Head.Plan) : Head.Harmony;
+        var looped = loops && Head.Plan.Meter.Equals(meter) && (!plan.HasTonicHome || head!.Home == 0);
+        var played = looped ? head! : harmony;
+        // what it drew, as it plays with nothing set, its rules and a loop's first's among them, and what it plays of each value
+        // of its harmony, a set's rule where one plays it otherwise: the first's mode the song's, and a loop's harmony the first's
+        var drawn = unset || !SetReaches(plan, facets) ? played : UnsetDrawOf(plan);
+        StageRule? RuleOf(SetValue? set) => set is null ? null : plan.IsFirst ? StageRule.First : looped ? StageRule.Loop : null;
+        var sets = new HarmonySets([(SongSets.Mode, new SetValue(SongSets.NameOfScale(drawn.Scale), null), new SetValue(SongSets.NameOfScale(played.Scale), null), RuleOf(modeSet))]);
+        return (played, looped, sets);
     }
+
+    /// <summary>
+    ///     Whether a section draws to loop the song's first section's harmony, its meter and its home aside: a genre's, from a
+    ///     sequence of its own (<see cref="GenreChoices.Loop" />), or a verse over the intro's riff where the song opens on one
+    ///     whose form plays it, the intro then playing its riff (<see cref="SongDecisions" />), a genre's, from a sequence of
+    ///     its own, none in a song without a riff; never the first itself.
+    /// </summary>
+    private bool CanLoop(SectionPlan plan, Unconventionality facets)
+    {
+        var sectionId = plan.Id;
+        var loops = Stream(sectionId, SectionStream.Loop).TestProbability(Loop.At(facets[Facet.Form], _genre.Chance(GenreChoices.Loop, "sections")));
+        loops |= Stream(sectionId, SectionStream.VerseOverRiff).TestProbability(SongForms.VerseOverRiffChance.At(facets[Facet.Form], _genre.Chance(GenreChoices.RiffSection, "verses")))
+                 && plan.Role == SectionRole.Verse && (_root ?? this)._loopHead is { Plan.Role: SectionRole.Intro, LeavesRiff: false } && !_absent.Contains(TrackRole.Riff);
+        return loops && !plan.IsFirst;
+    }
+
+    // whether a value of the harmony set reaches a section: its own, or the song's first's where it may loop it
+    private bool SetReaches(SectionPlan plan, Unconventionality facets) => HasHarmonySet(plan) || CanLoop(plan, facets) && HasHarmonySet(Head.Plan);
 
     /// <summary>
     ///     A section's harmony (<see cref="DrawHarmony" />), drawn once and kept, so that the song's length may reckon a
     ///     section's before it is made, by its own draws, nothing traced; the song's first's kept as a loop takes it.
     /// </summary>
-    private (SectionHarmony Harmony, bool Looped) HarmonyOf(SectionPlan plan)
+    private (SectionHarmony Harmony, bool Looped, HarmonySets Sets) HarmonyOf(SectionPlan plan)
     {
         if (_harmonies.TryGetValue(plan.Id, out var drawn))
             return drawn;
         using var pause = StateTrace.Pause();
-        var facets = Facets(plan.Id);
-        var rhythm = RhythmOf(facets);
-        var energy = HarmonyEnergyOf(plan.Id);
-        drawn = DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling));
+        drawn = DrawHarmony(plan, unset: false);
         if (plan.IsFirst && _root is null)
-            _loopHead = new LoopHead(plan.Id, plan.Role, DrawForm(plan, facets, drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony, plan.Meter);
+            _loopHead = new LoopHead(plan, DrawForm(plan, Facets(plan.Id), drawn.Looped).Form.Leaves.Contains(TrackRole.Riff), drawn.Harmony);
         _harmonies[plan.Id] = drawn;
         return drawn;
     }
 
-    /// <summary>Whether a section's cadence deceives where it plays its pattern twice or more, which plays its last pass again, before it is made (<see cref="DeceptiveCadence" />).</summary>
-    public bool Deceives(SectionPlan plan) => HarmonyOf(plan).Harmony.Deceptive is not null;
+    // a section's harmony drawn before it is made, nothing traced, as set or as with none of its harmony set (DrawHarmony)
+    private (SectionHarmony Harmony, bool Looped, HarmonySets Sets) DrawHarmony(SectionPlan plan, bool unset)
+    {
+        using var pause = StateTrace.Pause();
+        var facets = Facets(plan.Id);
+        var rhythm = RhythmOf(facets);
+        var energy = HarmonyEnergyOf(plan.Id);
+        return DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling), unset);
+    }
+
+    // every section's harmony as drawn with none of its harmony set, nor the song's first's, kept apart from the harmonies the
+    // song plays, for a section a set reaches (UnsetDrawOf)
+    private readonly Dictionary<int, SectionHarmony> _unsetHarmonies = [];
+
+    /// <summary>
+    ///     A section's harmony as it is drawn with none of its harmony set (<see cref="HarmonySets" />), nor of the song's
+    ///     first section's, which a loop plays: the harmony it plays where no set reaches it, and otherwise drawn apart
+    ///     (<see cref="UnsetDrawOf" />).
+    /// </summary>
+    private SectionHarmony UnsetHarmonyOf(SectionPlan plan)
+    {
+        var played = HarmonyOf(plan).Harmony;
+        return SetReaches(plan, Facets(plan.Id)) ? UnsetDrawOf(plan) : played;
+    }
+
+    // a section's harmony drawn with none of its harmony set, nor the first's, kept where neither a loop nor the song takes it
+    private SectionHarmony UnsetDrawOf(SectionPlan plan)
+    {
+        if (!_unsetHarmonies.TryGetValue(plan.Id, out var unset))
+            _unsetHarmonies[plan.Id] = unset = DrawHarmony(plan, unset: true).Harmony;
+        return unset;
+    }
+
+    // whether the editor sets a section any value of its harmony
+    private bool HasHarmonySet(SectionPlan plan) => HarmonySets.Entries.Any(x => _sets.Of(x, _keyOf(plan.Id), null) is not null);
+
+    /// <summary>
+    ///     Whether a section's cadence deceives where it plays its pattern twice or more, which plays its last pass again, before
+    ///     it is made (<see cref="DeceptiveCadence" />), as drawn with none of its harmony set (<see cref="UnsetHarmonyOf" />), so
+    ///     that the song's length leans every section as it would with none set.
+    /// </summary>
+    public bool Deceives(SectionPlan plan) => UnsetHarmonyOf(plan).Deceptive is not null;
 
     /// <summary>A section's rhythm, straying as its groove does.</summary>
     private RhythmicUnconventionality RhythmOf(Unconventionality facets) => new(facets[Facet.Groove]) { GrooveHold = RhythmicUnconventionality.HoldOf(_genre) };
@@ -709,9 +773,14 @@ internal sealed class SectionGenerator
     private bool BreaksDown(int sectionId, Unconventionality facets, bool looped) =>
         Stream(sectionId, SectionStream.Breakdown).TestProbability(Breakdowns.Chance.At(facets[Facet.Form], _genre.Chance(GenreChoices.Breakdown, "sections"))) && _departs && !looped;
 
-    /// <summary>A section's harmony traced as it plays, a loop's its source's.</summary>
-    private static void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped)
+    /// <summary>
+    ///     A section's harmony traced as it plays, a loop's its source's, and each value of it the editor may set decided as it
+    ///     drew and played it (<see cref="SongSets.Decide(Settable, int, SectionKey, int?, SetValue, Func{SetValue, SetValue})" />).
+    /// </summary>
+    private void RecordHarmony(int sectionId, SectionHarmony harmony, bool looped, HarmonySets sets)
     {
+        foreach (var (entry, drawn, used, _) in sets.Values)
+            _sets.Decide(entry, sectionId, _keyOf(sectionId), null, drawn, _ => used);
         var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _, sixFour) = harmony;
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
         StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
@@ -1305,6 +1374,20 @@ internal sealed record SectionHarmony(
 );
 
 /// <summary>
+///     What a section drew and played of each value of its harmony the editor may set (<see cref="SongSets.Settable" />), its
+///     mode among them, beside its harmony (<see cref="SectionHarmony" />): what its own draws made, what it plays, and the rule
+///     that plays a set otherwise, none where nothing is set or it plays the set.
+/// </summary>
+internal sealed record HarmonySets(ImmutableArray<(Settable Entry, SetValue Drawn, SetValue Used, StageRule? Rule)> Values)
+{
+    /// <summary>The values of a section's harmony the editor may set.</summary>
+    public static ImmutableArray<Settable> Entries { get; } = [SongSets.Mode];
+
+    /// <summary>What the section drew and played of an entry, and the rule that plays a set of it otherwise.</summary>
+    public (Settable Entry, SetValue Drawn, SetValue Used, StageRule? Rule) Of(Settable entry) => Values.Single(x => x.Entry == entry);
+}
+
+/// <summary>
 ///     A section's deceptive cadence (<see cref="Progressions.DeceptiveRun" />): the pass of its pattern that starts on the
 ///     sixth rather than home, after a pass that ended on the fifth, and the pass after it, its last, the same played again
 ///     from home to its cadence.
@@ -1531,6 +1614,9 @@ internal sealed record GeneratedSection(
 
     /// <summary>Whether its course turns its drums' time feel, a section departing from the song's time on a course that is not flat, in a song whose courses play the feel (<see cref="SectionCourses.Turn" />).</summary>
     public bool Turns { get; init; }
+
+    /// <summary>What it drew and played of each value of its harmony the editor may set, and the rule that plays a set otherwise (<see cref="Composition.HarmonySets" />).</summary>
+    public required HarmonySets HarmonySets { get; init; }
 
     // the sequence an appearance's texture is drawn from, apart from its parts'
     private const int TextureStream = 1000;
