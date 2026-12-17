@@ -7,8 +7,9 @@ import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppear
  *     option a pool plays, its value none. A set may be of one appearance of its section alone, as a take may (takes.js),
  *     winning there over the set of every appearance. One set at most an address: the section, the choice, for a rhythm
  *     setting the setting, and the appearance. A section is set values of its own too, at its head: its energy, its bars,
- *     how its parts come in, its drums' time, its key and its tempo (SECTION_VALUES). Nothing here asks for a song: the
- *     page sends the sets (setsRequest) and the map shows them.
+ *     how its parts come in, its drums' time, its key and its tempo (SECTION_VALUES); and at a part's cell whether the part
+ *     plays there or rests (PLAYS), a switch keyed by the part as its option, 1 plays and 0 rests. Nothing here asks for a
+ *     song: the page sends the sets (setsRequest) and the map shows them.
  */
 
 /** The drums' time feels in words, by the options the server names them. */
@@ -45,6 +46,24 @@ function isInDomain({ choice, option, value }) {
     if (amount !== null) return option === null && Number.isFinite(value) && value >= amount.min && value <= amount.max && (!amount.whole || Number.isInteger(value));
     return value === null && typeof option === "string" && (options === null || options.includes(option));
 }
+
+/** Whether a part plays or rests in a section, set at its cell: the part its option, its value 1 to play and 0 to rest (the server's SongSets.Plays). */
+export const PLAYS = "section.plays";
+
+/** The parts who plays is set of, those with notes of their own, by their names, the server's (SongSets.Plays's options): not the riff's twin, nor the soloist. */
+export const PLAYS_PARTS = ["chords", "melody", "bass", "pad", "counterMelody", "drum", "riff", "rhythm"];
+
+/** Whether a choice is who plays (PLAYS), a part's switch rather than a value of the section's own or a part's choice. */
+export const isPlays = (choice) => choice === PLAYS;
+
+/** The grid's row a set is shown on: who plays' its part, its option; another's its choice's (rowOf). */
+export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : rowOf(set.choice));
+
+/** The part or the drum role a set is of: who plays' its part, its option; another's its choice's (subjectOf). */
+export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : subjectOf(set.choice));
+
+/** Whether a choice's sets are keyed by their option too, each option its own: a rhythm's settings and who plays' parts (the server's Settable.ByOption). */
+const isByOption = (choice) => isRhythm(choice) || isPlays(choice);
 
 /** The drums' roles, each a tab of the Drums cell, in the order the genre editor shows them. */
 export const DRUM_ROLES = ["ground", "backbeat", "time", "colour"];
@@ -107,9 +126,9 @@ export function choicesOf(subject) {
     };
 }
 
-/** Whether a set is at an address: its section, its choice, its setting where the choice is a rhythm's, and its appearance. */
+/** Whether a set is at an address: its section, its choice, its option where the choice is keyed by it, a rhythm's setting or who plays' part, and its appearance. */
 const isAt = (set, section, choice, option, at) =>
-    set.section === section && set.choice === choice && (!isRhythm(choice) || set.option === option) && isSameAppearance(appearanceOfEdit(set), at);
+    set.section === section && set.choice === choice && (!isByOption(choice) || set.option === option) && isSameAppearance(appearanceOfEdit(set), at);
 
 /** The set at an address, one appearance's by it; undefined for none. */
 export const setAt = (sets, section, choice, option = null, at = null) => sets.find((x) => isAt(x, section, choice, option, at));
@@ -139,11 +158,12 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
 /**
  *     Whether a set read from a link or an entry is one the page plays: a section, a choice the page sets, a role and the
  *     appearance it is of; a part's an option and a value for a rhythm's alone, from 0 to 1; a section value's in its
- *     domain (SECTION_VALUES).
+ *     domain (SECTION_VALUES); who plays' one of its parts (PLAYS_PARTS) and 1 or 0.
  */
 function isSetRead(x) {
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
     if (isSectionValue(x.choice)) return isInDomain(x);
+    if (isPlays(x.choice)) return PLAYS_PARTS.includes(x.option) && (x.value === 0 || x.value === 1);
     return /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice) && typeof x.option === "string"
         && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
 }

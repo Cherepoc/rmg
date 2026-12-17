@@ -152,9 +152,11 @@ internet connection.
   grid of its parts by section. A section's order can be changed (drop, move, play again, put back). A section, a part
   in it, a part's bar pattern, its chord changes or who plays in it, a part across the song, or the drums' fill into a
   section can be drawn again (another take, ⚄ or R), or kept as the song made it under a broader take (K, Shift+K for
-  the chords too), in every appearance or in one (A). A part's rhythm and feel can be set per section, and the song's
-  own genre, key, tempo, meter, mood and facets at the map's corner. Every change is listed under Changes, with Undo
-  and Redo; the link carries them. Below 760 px it is a list of the selected section's parts.
+  the chords too), in every appearance or in one (A). A part's rhythm and feel can be set per section, and whether it
+  plays or rests there; a section's own values at its head (its energy, bars, how its parts come in, its drums' half
+  or double time, key and tempo); a part left out of the song at its row's head; and the song's own genre, key, tempo,
+  meter, mood and facets at the map's corner. Every change is listed under Changes, with Undo and Redo; the link
+  carries them. Below 760 px it is a list of the selected section's parts.
 - **Rating.** Like or dislike a song; the ratings go with the analytics, by the songs' version.
 - **So far** lists the last fifty songs, newest first, kept in the browser; a song walked to keeps its place.
 - **Sharing.** The address always follows the song, its settings and its genre,

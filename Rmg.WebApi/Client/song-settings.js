@@ -100,7 +100,8 @@ export function applyReport(settings, report) {
         if (!mix.instrument.isGiven) mix.instrument = { isGiven: false, value: reported.instrument };
         if (!mix.pan.isGiven) mix.pan = { isGiven: false, value: reported.pan };
         channels[part] = reported.channel === null ? null : reported.channel - 1;
-        plays[part] = reported.plays.value;
+        // what the song chose where a value of its own gave the part out or in (song-values.js), as the panels show the draws
+        plays[part] = reported.plays.chose ?? reported.plays.value;
         own[part] = { instrument: reported.instrument, pan: reported.pan };
     }
 

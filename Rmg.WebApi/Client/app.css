@@ -3624,15 +3624,17 @@ body.editing .map {
     flex-shrink: 0;
 }
 
-/* How it plays: a part's rhythm and feel in its section, folded; and a section's Values at its head */
+/* How it plays: a part's rhythm and feel in its section, folded; a section's Values at its head, and a cell's */
 .map-how-plays,
-.map-section-values {
+.map-section-values,
+.map-cell-values {
     border-top: 1px solid var(--border);
     padding-top: 6px;
 }
 
 .map-how-plays > summary,
-.map-section-values > summary {
+.map-section-values > summary,
+.map-cell-values > summary {
     cursor: pointer;
     font-weight: 600;
 }

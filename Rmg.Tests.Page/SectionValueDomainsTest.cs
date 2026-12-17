@@ -63,4 +63,41 @@ public sealed class SectionValueDomainsTest(Site site)
         }
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>
+    ///     The parts the page reads who plays of from a link (sets.js PLAYS_PARTS) are the server's (<c>section.plays</c>'s
+    ///     options): a link setting each of them, and the riff's twin, the soloist and a part of no name, asks for the song
+    ///     with each of the server's and sets the others aside alone, as not used.
+    /// </summary>
+    [Test]
+    public async Task ThePartsWhoPlaysIsReadOf_AreTheServers()
+    {
+        using var client = new HttpClient { BaseAddress = site.Address };
+        var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray()
+            .Single(x => x.GetProperty("name").GetString() == "section.plays").GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray();
+        string[] others = ["riffTwin", "solo", "kazoo"];
+
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        var button = page.Page.Locator("#map");
+        await page.Until(() => button.IsVisibleAsync(), "the map offered");
+        var response = await page.Page.RunAndWaitForResponseAsync(() => button.ClickAsync(), IsView);
+        var first = (await response.JsonAsync())!.Value.GetProperty("view").GetProperty("appearances")[0];
+        var (section, role) = (first.GetProperty("section").GetInt64(), first.GetProperty("role").GetString());
+        var sets = string.Join(",", served.Concat(others).Select(x => $$"""{"section":{{section}},"choice":"section.plays","option":"{{x}}","value":1,"role":"{{role}}"}"""));
+        var uri = new Uri(page.Page.Url);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        query["edits"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($$"""{"sets":[{{sets}}]}""")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+        await using var opened = await SongPage.Open(site, $"{uri.AbsolutePath}?{query}");
+        await opened.FirstSong();
+        var request = opened.Requests.First(x => x.Ended == "200");
+        var asked = request.Body.GetProperty("sets").EnumerateArray().Select(x => x.GetProperty("option").GetString()!).ToArray();
+        await Assert.That(asked).IsEquivalentTo(served);
+        await opened.Until(async () => (await opened.Status()).StartsWith($"An edited song: {served.Length + others.Length} changes, "), "the edited link said");
+        // those set aside, and any of a part the song leaves out, which the server does not apply
+        var notApplied = int.Parse(System.Text.RegularExpressions.Regex.Match(await opened.Status(), @"(\d+) not applied").Groups[1].Value);
+        await Assert.That(notApplied).IsGreaterThanOrEqualTo(others.Length);
+        await Assert.That(opened.Errors).IsEmpty();
+    }
 }

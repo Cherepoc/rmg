@@ -57,7 +57,7 @@ import { harmonyAt, readHarmony } from "./harmony.js";
 import { createMap } from "./map.js";
 import { formRequest, placeAcross, rebuild } from "./order.js";
 import { firstSentence, readSets, setsRequest } from "./sets.js";
-import { countValues, genreOfValue, genreValueOf, inOrder, isValuesRead, overlaid, overriddenBy, SONG_VALUES, usable } from "./song-values.js";
+import { countValues, genreOfValue, genreValueOf, inOrder, isValuesRead, overlaid, overriddenBy, PARTS_VALUE, SONG_VALUES, usable, withoutValues, withPart } from "./song-values.js";
 import { readTakes, takesRequest } from "./takes.js";
 import { readNotes } from "./notes.js";
 import { listenButton } from "./listen.js";
@@ -1353,7 +1353,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // (an undo or a redo puts back the settings and the values together, which no change of the settings takes out)
         const overridden = isRemade && !isUnedited && edit === null ? overriddenBy(pageValues, songSettings, requested) : [];
         const fromEdits = isRemade || edited === null ? null : usable(edited.values, await optionsListed);
-        const values = isRemade ? Object.fromEntries(Object.entries(pageValues).filter(([key]) => !overridden.includes(key))) : fromEdits?.values ?? {};
+        const values = isRemade ? withoutValues(pageValues, overridden) : fromEdits?.values ?? {};
         // the order an edited link held that this version cannot use, which the song plays without, and its takes
         let unusedForm = null;
         let refusedTakes = [];
@@ -3792,8 +3792,17 @@ function songValuesOf(report) {
             keys: ["length"],
         },
     ];
+    // and each part's plays as the corner's rows have their values: whether the song plays it, what it chose, or your setting
+    // for every song gives, where its own value took their place, whether your setting gives it, and why leaving it out of
+    // this song could not be asked for, every part then out
+    const parts = Object.fromEntries(PARTS.map((part) => {
+        const given = songSettings.parts[part].plays;
+        const isEvery = given !== "random";
+        const leavesNone = isEveryPartOff(overlaid(songSettings, withPart(songValues, part, "off"))) ? "every part would be left out, with nothing to play" : null;
+        return [part, { reported: report.parts[part].plays.value, chose: isEvery ? given === "on" : report.parts[part].plays.chose ?? null, isEvery, leavesNone }];
+    }));
     // and the song's tempo in beats a minute, which a section's tempo is a ratio to; null without the server's tempos
-    return { chips, rows, bpm: tempos.length > 0 ? tempos[report.tempo.value] : null };
+    return { chips, rows, parts, bpm: tempos.length > 0 ? tempos[report.tempo.value] : null };
 }
 
 /**
@@ -3837,6 +3846,10 @@ function changeEdits({ form, takes, sets, values, every }, edit) {
             keepAnyGenre(false);
             settings.genre = genreOfValue(every.value);
             showGenre();
+        } else if (every.key === PARTS_VALUE) {
+            // a part's plays, given as the Parts panel gives it
+            settings.parts[every.part].plays = every.value;
+            showEveryPartOff();
         } else setSetting(every.key, { isGiven: true, value: every.value });
         keepCurrentSettings();
         showSettings();

@@ -620,7 +620,7 @@ internal sealed record SongDecisions(
                 notApplied.Add(new NotApplied("take", NoSection(key)) { Section = key.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = take.Letter, Appearance = take.Appearance });
         foreach (var set in overrides.Sets ?? [])
             if (!played.Any(id => structure.KeyOf(id) == set.Section))
-                notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance });
+                notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Part = PartOfSet(set), Appearance = set.Appearance });
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
         // an appearance with edits of its own made as a variant of its section, its takes and sets over the section's and its
@@ -642,7 +642,7 @@ internal sealed record SongDecisions(
                 notApplied.Add(new NotApplied("take", NoAppearance(at)) { Section = take.Section?.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = take.Letter, Appearance = at });
         foreach (var set in overrides.Sets ?? [])
             if (set.Appearance is { } at && played.Any(id => structure.KeyOf(id) == set.Section) && !played.Where((id, index) => structure.KeyOf(id) == set.Section && AppearanceAt(index) == at).Any())
-                notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Appearance = at });
+                notApplied.Add(new NotApplied("set", NoAppearance(at)) { Section = set.Section.Value, Choice = set.Choice, Part = PartOfSet(set), Appearance = at });
         // and who plays set of a part the song leaves out, which no appearance plays, where its appearance is played, told already
         // where it is not
         foreach (var set in overrides.Sets ?? [])
@@ -913,6 +913,9 @@ internal sealed record SongDecisions(
 
     /// <summary>A take's part by its name as the view gives it, none for its section's every draw, so that whoever edited it can tell which take was not applied.</summary>
     private static string? PartOf(Take take) => take.Part is { } part ? GenreChoices.Name(part.ToString()) : null;
+
+    /// <summary>The part a who-plays set names, as a take's part is named, its option; none for another set (<see cref="SongSets.Plays" />).</summary>
+    private static string? PartOfSet(Set set) => set.Choice == SongSets.Plays.Name ? set.Option : null;
 
     /// <summary>Whether a take is of the fill into its section, none for another, so that whoever edited it can tell which take was not applied.</summary>
     private static bool? FillOf(Take take) => take.Fill ? true : null;
