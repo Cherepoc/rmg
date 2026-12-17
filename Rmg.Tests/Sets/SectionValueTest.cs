@@ -3,13 +3,19 @@ using Rmg.Core;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
 using Rmg.Core.Songs;
+using Rmg.Tests.Genres;
 
 namespace Rmg.Tests.Sets;
 
-/// <summary>A value of a section's own set (<see cref="SongSets.Settable" />), its energy, as the editor sets it, and the record of what it drew and played (<see cref="SectionValueTrace" />).</summary>
+/// <summary>
+///     A value of a section's own set (<see cref="SongSets.Settable" />), its energy, its length and its drums' time feel, as
+///     the editor sets it, and the record of what it drew and played (<see cref="SectionValueTrace" />).
+/// </summary>
 public sealed class SectionValueTest
 {
     private static readonly string Energy = SongSets.Energy.Name;
+    private static readonly string Length = SongSets.Length.Name;
+    private static readonly string TimeFeel = SongSets.TimeFeel.Name;
 
     private static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
 
@@ -21,8 +27,14 @@ public sealed class SectionValueTest
         song.EntriesAt(TracePoints.SectionValue, index).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Choice == choice);
 
     /// <summary>A section's energy against the song's as it drew it, as the section itself records it.</summary>
-    private static double DrawnOf(CorpusSong song, int id) =>
-        song.Trace.Where(x => x.Point == TracePoints.SectionValue && x.Section == id).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Choice == Energy).Drawn.Value!.Value;
+    private static double DrawnOf(CorpusSong song, int id) => DrawnOf(song, id, Energy).Value!.Value;
+
+    /// <summary>What a section drew of a value, as the section itself records it.</summary>
+    private static SetValue DrawnOf(CorpusSong song, int id, string choice) =>
+        song.Trace.Where(x => x.Point == TracePoints.SectionValue && x.Section == id).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Choice == choice).Drawn;
+
+    /// <summary>An appearance by its place among the song's sections, as a set for it alone names it.</summary>
+    private static Appearance AppearanceOf(CorpusSong song, int index) => new(IdentitiesOf(song)[index].Ordinal, IdentitiesOf(song)[index].Copy);
 
     /// <summary>The song's sections whose energy the tests set, its middle's.</summary>
     private static int MiddleOf(CorpusSong song) => FormOf(song).SectionIds[FormOf(song).SectionIds.Length / 2];
@@ -251,4 +263,335 @@ public sealed class SectionValueTest
     // the parts entering late and where
     private static IEnumerable<string> Late(CorpusSong song) =>
         ((ImmutableDictionary<TrackRole, int>)song.Trace.Single(x => x.Point == TracePoints.LateEntries).Value!).OrderBy(x => x.Key).Select(x => $"{x.Key} {x.Value}");
+
+    // how many times an appearance plays its section's pattern, a deceiving cadence's last pass again aside, and with it
+    private static int PassesAt(CorpusSong song, int index) => (int)song.EntryAt(TracePoints.SectionLength, index)!.Value!;
+    private static int PlaysAt(CorpusSong song, int index) => PassesAt(song, index) + (song.EntryAt(TracePoints.DeceptiveCadence, index)!.Value is null ? 0 : 1);
+
+    // how an appearance's drums keep time, 1 in half time, -1 in double, and whether it is a breakdown
+    private static int TimeFeelAt(CorpusSong song, int index) => (int)song.EntryAt(TracePoints.TimeFeel, index)!.Value!;
+    private static bool BreaksDownAt(CorpusSong song, int index) => (bool)song.EntryAt(TracePoints.Breakdown, index)!.Value!;
+
+    /// <summary>A section other than the song's last, whose length moves no fade nor a last repeat: the middle one of the others.</summary>
+    private static int NotLastOf(CorpusSong song)
+    {
+        var ids = FormOf(song).SectionIds;
+        var others = ids.Where(x => x != ids[^1]).ToArray();
+        return others[others.Length / 2];
+    }
+
+    // what the song reports played otherwise of a set of a choice of a section's, by its appearance, and what it notes of it
+    private static Overridden[] ReportedOf(CorpusSong song, SectionKey key, string choice, Appearance? appearance) => Told(song, "set", key, choice, appearance);
+    private static Overridden[] NotedOf(CorpusSong song, SectionKey key, string choice, Appearance? appearance) => Told(song, "note", key, choice, appearance);
+
+    private static Overridden[] Told(CorpusSong song, string what, SectionKey key, string choice, Appearance? appearance) =>
+        [..song.Song.Edits!.Overridden.Where(x => x.What == what && x.Choice == choice && x.Section == key.Value && x.Appearance == appearance)];
+
+    // the passes and the records of the length of every section but one, by its id
+    private static IEnumerable<string> LengthsBut(CorpusSong song, int id) => song.Trace
+        .Where(x => x.Section != id && (x.Point == TracePoints.SectionLength || x.Point == TracePoints.SectionValue && ((SectionValueTrace)x.Value!).Choice == Length))
+        .Select(x => $"{x.Section} {x.Point} {x.Value}");
+
+    /// <summary>
+    ///     Every section set the length and the time feel it drew, for every appearance, plays the song as it was, note for
+    ///     note; and the last appearance set them alone plays as the same variant made by a set that changes nothing, as a
+    ///     variant itself may play otherwise than its section (<see cref="AnEnergySetAtTheDrawn_PlaysTheSongAsItWas" />).
+    /// </summary>
+    [Test]
+    public async Task ALengthAndATimeFeelSetAtTheDrawn_PlayTheSongAsItWas()
+    {
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            Set[] AtDrawn(int id, Appearance? appearance) =>
+                [..new[] { Length, TimeFeel }.Select(x => new Set(form.KeyOf(id), x, DrawnOf(song, id, x).Option, null) { Appearance = appearance })];
+            var set = With(song, [..form.SectionIds.Distinct().SelectMany(id => AtDrawn(id, null))]);
+            await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
+            var at = song.Map.Sections.Length - 1;
+            var (id, appearance) = (song.Map.Sections[at].SectionId, AppearanceOf(song, at));
+            var own = With(song, AtDrawn(id, appearance));
+            var inherited = (ImmutableDictionary<string, ImmutableDictionary<string, double>>)song.Trace.Single(x => x.Point == TracePoints.PartRhythms).Value!;
+            var bass = GenreChoices.Rhythms[RhythmPart.Bass].Name;
+            var nothing = With(song, new Set(form.KeyOf(id), bass, "speed", inherited[bass]["speed"]) { Appearance = appearance });
+            await Assert.That(own.Variants.Contains(at) && nothing.Variants.Contains(at)).IsTrue().Because($"seed {song.Seed}");
+            await Assert.That(Midi(own).SequenceEqual(Midi(nothing))).IsTrue().Because($"seed {song.Seed}, its last appearance alone");
+            await Assert.That(own.Song.Edits!.Overridden.Concat(set.Song.Edits!.Overridden).Any(x => (x.Choice == Length || x.Choice == TimeFeel) && x.Rule.Contains("no such value set yet")))
+                .IsFalse().Because($"seed {song.Seed}");
+        }
+    }
+
+    /// <summary>
+    ///     A section's length set for every appearance is how many times each appearance of it plays its pattern, a pattern of
+    ///     several phrases as near as it plays them, its span in the map as long, and reported where its pattern cannot play
+    ///     it, never otherwise, and noted where a deceptive cadence plays it once more; set for one, in that one alone; every
+    ///     other appearance's passes and span as they were; and the record says what it drew and played.
+    /// </summary>
+    [Test]
+    public async Task ALengthSet_IsTheAppearancesPasses_OrReported_TheOthersAsTheyWere()
+    {
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = NotLastOf(song);
+            var key = form.KeyOf(id);
+            var drawn = DrawnOf(song, id, Length).Option!;
+            var plays = SectionLength.PlaysOf(drawn) == 2 ? 4 : 2;
+            var option = SectionLength.NameOf(plays);
+            var spans = song.Map.Sections;
+            var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
+            var appearance = AppearanceOf(song, at);
+            foreach (var (set, reached, own) in new[]
+                     {
+                         (With(song, new Set(key, Length, option, null)), (Func<int, bool>)(i => spans[i].SectionId == id), (Appearance?)null),
+                         (With(song, new Set(key, Length, option, null) { Appearance = appearance }), i => i == at, appearance)
+                     })
+            {
+                await Assert.That(set.Map.Sections.Length).IsEqualTo(spans.Length).Because($"seed {song.Seed}");
+                var (rounds, deceives) = (false, false);
+                for (var i = 0; i < spans.Length; i++)
+                {
+                    var because = $"seed {song.Seed}, appearance {i}";
+                    var (record, before) = (ValueAt(set, i, Length), ValueAt(song, i, Length));
+                    await Assert.That(record.Drawn).IsEqualTo(before.Drawn).Because(because);
+                    if (reached(i))
+                    {
+                        var phrases = set.Map.Sections[i].Meter.Phrases;
+                        var passes = phrases == 1 ? plays : Math.Max(1, (int)Math.Round(plays / (double)phrases));
+                        rounds |= passes * phrases != plays;
+                        deceives |= PlaysAt(set, i) > passes;
+                        await Assert.That(record.Used.Option).IsEqualTo(option).Because(because);
+                        await Assert.That(PassesAt(set, i)).IsEqualTo(passes).Because(because);
+                        await Assert.That(set.Map.Sections[i].Duration - spans[i].Duration)
+                            .IsEqualTo((PlaysAt(set, i) - PlaysAt(song, i)) * spans[i].Meter.PatternDuration).Within(1e-6).Because(because);
+                    }
+                    else
+                    {
+                        await Assert.That(record.Used).IsEqualTo(before.Used).Because(because);
+                        await Assert.That(PlaysAt(set, i)).IsEqualTo(PlaysAt(song, i)).Because(because);
+                        await Assert.That(set.Map.Sections[i].Duration).IsEqualTo(spans[i].Duration).Within(1e-6).Because(because);
+                    }
+                }
+                var reported = ReportedOf(set, key, Length, own);
+                await Assert.That(reported.Length).IsEqualTo(rounds ? 1 : 0).Because($"seed {song.Seed}");
+                await Assert.That(reported.All(x => x.Rule.StartsWith("its pattern is"))).IsTrue().Because($"seed {song.Seed}");
+                await Assert.That(NotedOf(set, key, Length, own).Select(x => x.Rule)).IsEquivalentTo(deceives ? ["a deceptive cadence plays it once more"] : Array.Empty<string>())
+                    .Because($"seed {song.Seed}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     A section's drums' time feel set for every appearance is how they keep time in each appearance of it, but a
+    ///     breakdown's, in half time, as the record has it played; set for one, in that one alone; every other appearance's as
+    ///     it was; and the set reported where a breakdown plays it otherwise or where no drums keep it, no drums playing there,
+    ///     the song's marking its form or soloing, and never otherwise.
+    /// </summary>
+    [Test]
+    public async Task ATimeFeelSet_IsTheAppearancesTimeFeel_OrReported_TheOthersAsTheyWere()
+    {
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = MiddleOf(song);
+            var key = form.KeyOf(id);
+            var option = SongSets.TimeFeelOf(DrawnOf(song, id, TimeFeel).Option!) == 1 ? "double" : "half";
+            var spans = song.Map.Sections;
+            var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
+            var appearance = AppearanceOf(song, at);
+            var marks = (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! == DrumJob.Marks;
+            foreach (var (set, reached, own) in new[]
+                     {
+                         (With(song, new Set(key, TimeFeel, option, null)), (Func<int, bool>)(i => spans[i].SectionId == id), (Appearance?)null),
+                         (With(song, new Set(key, TimeFeel, option, null) { Appearance = appearance }), i => i == at, appearance)
+                     })
+            {
+                var rests = set.Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
+                await Assert.That(rests.Length).IsEqualTo(spans.Length).Because($"seed {song.Seed}");
+                var rules = new HashSet<string>();
+                for (var i = 0; i < spans.Length; i++)
+                {
+                    var because = $"seed {song.Seed}, appearance {i}";
+                    if (reached(i))
+                    {
+                        await Assert.That(ValueAt(set, i, TimeFeel).Used.Option).IsEqualTo(BreaksDownAt(set, i) ? "half" : option).Because(because);
+                        await Assert.That(TimeFeelAt(set, i)).IsEqualTo(BreaksDownAt(set, i) ? 1 : SongSets.TimeFeelOf(option)).Because(because);
+                        if (!set.PlaysDrums || rests[i].Contains(TrackRole.Drum))
+                            rules.Add("no drums");
+                        else if (marks)
+                            rules.Add("mark its form");
+                        else if (set.Solos.TryGetValue(i, out var solo) && solo.IsDrumSolo)
+                            rules.Add("a drum solo");
+                        else if (BreaksDownAt(set, i) && option != "half")
+                            rules.Add("a breakdown");
+                    }
+                    else
+                        await Assert.That(TimeFeelAt(set, i)).IsEqualTo(TimeFeelAt(song, i)).Because(because);
+                }
+                var reported = ReportedOf(set, key, TimeFeel, own);
+                await Assert.That(reported.Length).IsEqualTo(rules.Count > 0 ? 1 : 0).Because($"seed {song.Seed}");
+                foreach (var rule in rules)
+                    await Assert.That(reported.Single().Rule).Contains(rule).Because($"seed {song.Seed}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Each rule that plays a length or a time feel set otherwise, or unheard, reported where it does: a pattern of three
+    ///     phrases set sixteen bars, which it plays once, twelve, or set the length it drew, which it plays as near; a breakdown
+    ///     set double time, which plays in half, its record so, and unset recorded as the song chose half; a drum solo, over
+    ///     which the drums keep no time; and a song whose drums are left out.
+    /// </summary>
+    [Test]
+    public async Task ALengthOrATimeFeelARulePlaysOtherwise_IsReported()
+    {
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: TestCorpus.PhrasesOnly(3)))))
+        {
+            var id = NotLastOf(song);
+            var key = FormOf(song).KeyOf(id);
+            var set = With(song, new Set(key, Length, SectionLength.NameOf(4), null));
+            var index = Enumerable.Range(0, song.Map.Sections.Length).First(i => song.Map.Sections[i].SectionId == id);
+            await Assert.That(set.Map.Sections[index].Meter.Phrases).IsEqualTo(3).Because($"seed {song.Seed}");
+            await Assert.That(PassesAt(set, index)).IsEqualTo(1).Because($"seed {song.Seed}");
+            await Assert.That(ReportedOf(set, key, Length, null).Single().Rule).IsEqualTo($"its pattern is {set.Map.Sections[index].Meter.PatternBarCount} bars, played 1 time, "
+                                                                                       + $"{set.Map.Sections[index].Meter.PatternBarCount} bars").Because($"seed {song.Seed}");
+            // its drawn length, as near as a pattern of three phrases plays it, which no length of four-bar phrases fills
+            var drawn = With(song, new Set(key, Length, DrawnOf(song, id, Length).Option, null));
+            await Assert.That(PassesAt(drawn, index)).IsEqualTo(PassesAt(song, index)).Because($"seed {song.Seed}");
+            await Assert.That(ReportedOf(drawn, key, Length, null).Single().Rule).StartsWith("its pattern is").Because($"seed {song.Seed}");
+        }
+        var breakdowns = 0;
+        var heavy = GenrePresets.With("djent", GenreChoices.Breakdown, ("sections", 1));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: heavy))))
+        {
+            var spans = song.Map.Sections;
+            var rests = song.Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
+            // a section breaking down every time it plays, its drums playing and keeping time
+            var breakdown = spans.Select(x => x.SectionId).Distinct().Cast<int?>().FirstOrDefault(id => Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id)
+                .All(i => BreaksDownAt(song, i) && !rests[i].Contains(TrackRole.Drum)));
+            if (breakdown is not { } id || !song.PlaysDrums || (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! != DrumJob.Groove)
+                continue;
+            var key = FormOf(song).KeyOf(id);
+            var set = With(song, new Set(key, TimeFeel, "double", null));
+            await Assert.That(ReportedOf(set, key, TimeFeel, null).Single().Rule).IsEqualTo("a breakdown plays in half time").Because($"seed {song.Seed}");
+            var index = Enumerable.Range(0, spans.Length).First(i => spans[i].SectionId == id);
+            await Assert.That(ValueAt(set, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null)).Because($"seed {song.Seed}");
+            await Assert.That(ValueAt(song, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null)).Because($"seed {song.Seed}");
+            breakdowns++;
+        }
+        foreach (var song in TestCorpus.Stream(8))
+        {
+            var key = FormOf(song).KeyOf(MiddleOf(song));
+            var set = TestCorpus.Get(song.Seed, song.Overrides with { Parts = (song.Overrides.Parts ?? ImmutableDictionary<TrackRole, bool>.Empty).SetItem(TrackRole.Drum, false),
+                Sets = [new Set(key, TimeFeel, "half", null)] });
+            await Assert.That(ReportedOf(set, key, TimeFeel, null).Single().Rule).IsEqualTo("no drums play here to keep its time").Because($"seed {song.Seed}");
+        }
+        // a drum solo, its section set double time
+        var drumSolos = 0;
+        var soloing = Rmg.Tests.Genres.GenrePresets.With("rock", GenreChoices.Solos, ("sections", 1));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1)), Genre: soloing))))
+        {
+            if (song.Solos.Where(x => x.Value.IsDrumSolo).Select(x => (int?)x.Key).FirstOrDefault() is not { } index || !song.PlaysDrums
+                || (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! != DrumJob.Groove)
+                continue;
+            var key = FormOf(song).KeyOf(song.Map.Sections[index].SectionId);
+            var set = With(song, new Set(key, TimeFeel, "double", null));
+            await Assert.That(ReportedOf(set, key, TimeFeel, null).Single().Rule).Contains("a drum solo plays here").Because($"seed {song.Seed}");
+            drumSolos++;
+        }
+        Console.WriteLine($"{breakdowns} of 16 songs breaking down set double time in a breakdown, {drumSolos} of 32 soloing in a drum solo");
+        await Assert.That(breakdowns).IsGreaterThan(0);
+        await Assert.That(drumSolos).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A section's time feel set otherwise than drawn, for every appearance, moves its drums' onsets in most songs whose
+    ///     drums keep its time.
+    /// </summary>
+    [Test]
+    public async Task ATimeFeelSet_MovesTheSectionsDrums()
+    {
+        var (keeping, moved) = (0, 0);
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var form = FormOf(song);
+            var id = MiddleOf(song);
+            var spans = song.Map.Sections;
+            var reached = Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == id).ToArray();
+            var rests = song.Trace.Where(x => x.Point == TracePoints.Arrangement).Select(x => (ImmutableHashSet<TrackRole>)x.Value!).ToArray();
+            if (!song.PlaysDrums || (DrumJob)song.Trace.Single(x => x.Point == TracePoints.DrumJob).Value! != DrumJob.Groove
+                                 || !reached.Any(i => !rests[i].Contains(TrackRole.Drum) && !BreaksDownAt(song, i)))
+                continue;
+            var option = SongSets.TimeFeelOf(DrawnOf(song, id, TimeFeel).Option!) == 0 ? "half" : "written";
+            var set = With(song, new Set(form.KeyOf(id), TimeFeel, option, null));
+            keeping++;
+            moved += DrumOnsets(song, id).SequenceEqual(DrumOnsets(set, id)) ? 0 : 1;
+        }
+        Console.WriteLine($"{moved} of {keeping} songs whose drums keep the set section's time moved its drums' onsets");
+        // seen 59 of 61 at offset 0
+        await Assert.That(moved).IsGreaterThan(keeping / 2);
+    }
+
+    /// <summary>
+    ///     Under a length given (<see cref="SongOverrides.Length" />), a section set a length other than drawn plays its set's,
+    ///     and every other section plays as many passes, recorded as before, as the song's length is planned at every section's
+    ///     drawn length; and every section set the length it drew plays the song as it was, note for note.
+    /// </summary>
+    [Test]
+    public async Task ALengthSetUnderALengthGiven_LeavesTheOthersAsTheyWere()
+    {
+        foreach (var song in TestCorpus.Stream(64))
+        {
+            var plain = TestCorpus.Get(song.Seed, song.Overrides with { Length = 180 });
+            var form = FormOf(plain);
+            var id = NotLastOf(plain);
+            var plays = SectionLength.PlaysOf(DrawnOf(plain, id, Length).Option!) == 2 ? 4 : 2;
+            var set = With(plain, new Set(form.KeyOf(id), Length, SectionLength.NameOf(plays), null));
+            var index = Enumerable.Range(0, plain.Map.Sections.Length).First(i => plain.Map.Sections[i].SectionId == id);
+            var phrases = plain.Map.Sections[index].Meter.Phrases;
+            await Assert.That(PassesAt(set, index)).IsEqualTo(phrases == 1 ? plays : Math.Max(1, (int)Math.Round(plays / (double)phrases))).Because($"seed {plain.Seed}");
+            await Assert.That(LengthsBut(set, id).SequenceEqual(LengthsBut(plain, id))).IsTrue().Because($"seed {plain.Seed}");
+            var drawn = With(plain, [..form.SectionIds.Distinct().Select(x => new Set(form.KeyOf(x), Length, DrawnOf(plain, x, Length).Option, null))]);
+            await Assert.That(Midi(drawn).SequenceEqual(Midi(plain))).IsTrue().Because($"seed {plain.Seed}");
+        }
+    }
+
+    /// <summary>
+    ///     A section whose course turns its drums' time feel (<see cref="SectionCourses.Turn" />), set another time feel, keeps
+    ///     the set one, its course turning none of its bars; set the one it drew, turned as before.
+    /// </summary>
+    [Test]
+    public async Task ATimeFeelSet_IsNotTurnedByTheSectionsCourse()
+    {
+        var turning = 0;
+        var genre = GenrePresets.With("postRock", (GenreChoices.Course, [(GenreChoices.Name(SectionCourse.Rising.ToString()), 1)]), (GenreChoices.TimeChanges, [("songs", 1)]));
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        {
+            var spans = song.Map.Sections;
+            var turned = Turned(song);
+            // a section its course turns, in a feel of its own, never breaking down
+            var id = spans.Select(x => x.SectionId).Distinct().Cast<int?>().FirstOrDefault(x => spans.Where(s => s.SectionId == x).Any(s => turned.Any(s.IsWithin))
+                                                                                              && SongSets.TimeFeelOf(DrawnOf(song, x!.Value, TimeFeel).Option!) != 0
+                                                                                              && Enumerable.Range(0, spans.Length).Where(i => spans[i].SectionId == x).All(i => !BreaksDownAt(song, i)));
+            if (id is not { } section)
+                continue;
+            turning++;
+            var key = FormOf(song).KeyOf(section);
+            var drawn = DrawnOf(song, section, TimeFeel).Option!;
+            var other = With(song, new Set(key, TimeFeel, drawn == "half" ? "double" : "half", null));
+            await Assert.That(spans.Where(s => s.SectionId == section).Any(s => Turned(other).Any(s.IsWithin))).IsFalse().Because($"seed {song.Seed}");
+            var same = With(song, new Set(key, TimeFeel, drawn, null));
+            await Assert.That(Turned(same).SequenceEqual(turned)).IsTrue().Because($"seed {song.Seed}");
+        }
+        Console.WriteLine($"{turning} of 32 songs with a section its course turns");
+        await Assert.That(turning).IsGreaterThan(0);
+    }
+
+    // where the song's courses turn a bar's time feel (TracePoints.FeelTurns)
+    private static double[] Turned(CorpusSong song) =>
+        [..((ImmutableArray<(double Start, int Step)>)song.Trace.Single(x => x.Point == TracePoints.FeelTurns).Value!).Select(x => x.Start)];
+
+    // where the drums strike in a section's appearances, by their place in it
+    private static IEnumerable<string> DrumOnsets(CorpusSong song, int id) =>
+        song.Map.Sections.Where(s => s.SectionId == id).SelectMany(s => song.Song.Notes!.Where(x => song.IsDrum(x.Key)).SelectMany(x => x.Value)
+            .Where(n => s.IsWithin(n.Position)).Select(n => $"{n.Position - s.Start:F4}").Order());
 }

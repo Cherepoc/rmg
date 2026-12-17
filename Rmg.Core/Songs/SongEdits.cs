@@ -37,7 +37,11 @@ public sealed record NotApplied(string Edit, string Reason)
     public Composition.Appearance? Appearance { get; init; }
 }
 
-/// <summary>A value given that a rule of the song played otherwise, by what it gives (such as <c>lastRepeat</c>), and the rule.</summary>
+/// <summary>
+///     A value given that a rule of the song played otherwise, by what it gives (such as <c>lastRepeat</c> or <c>set</c>), and the
+///     rule; or, as a <c>note</c>, a value set that plays as set and something more, such as a length a deceptive cadence plays
+///     once more.
+/// </summary>
 public sealed record Overridden(string What, string Rule)
 {
     /// <summary>The section a set addresses, by its key (<see cref="SongStructure.KeyOf" />); none for a value of the song's.</summary>

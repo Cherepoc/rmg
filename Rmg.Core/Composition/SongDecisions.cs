@@ -572,8 +572,10 @@ internal sealed record SongDecisions(
         var playsLean = overrides.PlaysLean ?? length?.NearestLean(lean =>
         {
             // a deceiving section's last pass played again, its harmony drawn by its own draws whatever the lean, every
-            // section's in the song's order, the first's first, which a loop's takes
-            var plays = drawn.Prepend(sectionIds[0]).Distinct().ToDictionary(id => id, id => sectionGenerator.DrawPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
+            // section's in the song's order, the first's first, which a loop's takes; each at its plays as drawn, never a
+            // length the editor sets, so that the lean found and every section not set play as they would with no set, and a
+            // section set plays its set's, the song longer or shorter by the difference
+            var plays = drawn.Prepend(sectionIds[0]).Distinct().ToDictionary(id => id, id => sectionGenerator.PlannedPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
                                                                             && sectionGenerator.Deceives(PlanOf(id)) && drawn >= 2 ? drawn + 1 : drawn);
             var fades = Fading(plan.Ending, plays[sectionIds[^1]]);
             var appearances = sectionIds.Length + (Repeats(lastRepeat, fades) ? 1 : 0);
@@ -593,7 +595,9 @@ internal sealed record SongDecisions(
         var improvisation = MelodyLayers.GenerateImprovisation(Stream(SongStream.MelodyImprovisation), songUnconventionality[Facet.Melody]);
         StateTrace.RecordSection(TracePoints.MelodyImprovisation, SongTracks.MelodyTrack, 0, $"{improvisation:F2}", improvisation);
         // a song that fades out plays its last section once more, over which it fades, twice where it plays its pattern
-        // only once, so that the fade takes two plays of its pattern at least
+        // only once, so that the fade takes two plays of its pattern at least, by the section's plays, a length set for every
+        // appearance among them; a known gap: not by a variant's, so that a last appearance set a length of its own fades by
+        // its section's plays
         var fading = Fading(plan.Ending, generateSection(sectionIds[^1]).Plays);
         // and a last section that came back before played once more now and then, as a last chorus is, where it does not
         // fade, from a stream of its own, the last section's lift moving to it

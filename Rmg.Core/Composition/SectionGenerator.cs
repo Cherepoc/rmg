@@ -424,6 +424,11 @@ internal sealed class SectionGenerator
         // a breakdown's and, in a song that leaves its time, a calm section's in half time
         if (breakdown || form.Kind == SectionFormKind.Calm && _departs)
             timeFeel = 1;
+        // or the time feel the editor sets it (SongSets.TimeFeel), in a song that keeps its time too, a set below the song's
+        // leaving it, which draws nothing of its own; a breakdown's in half time whatever is set, recorded as it plays
+        var drawnFeel = timeFeel;
+        timeFeel = SongSets.TimeFeelOf(_sets.Decide(SongSets.TimeFeel, sectionId, _keyOf(sectionId), null, new SetValue(SongSets.NameOfTimeFeel(timeFeel), null),
+            used => breakdown ? new SetValue(SongSets.NameOfTimeFeel(1), null) : used).Option!);
         StateTrace.RecordSection(TracePoints.TimeFeel, SectionTrace, sectionId, $"{timeFeel}", timeFeel);
         // the drums from a sequence of their own, so that the pitched tracks are the same whichever drums the song plays
         var drums = _drums.GenerateDrums(Stream(sectionId, SectionStream.Drums), sectionId, sectionStateMap, activeDrumTrackNumbers, doubles, feelLeads, sectionRoles, sectionStrokes, barDrums, barStateTimelineMap, sectionRhythm, timeFeel, meter).ToArray();
@@ -512,7 +517,8 @@ internal sealed class SectionGenerator
             _genre,
             deceptive
         ) { Voiced = voiced, SixFour = sixFour, Course = course, Gated = course != SectionCourse.Flat && _courseReaders.Gate,
-            Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0,
+            // turned by its course but where the editor sets it a time feel other than the song's, which it then keeps
+            Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0 && timeFeel == drawnFeel,
             // each part's bar patterns, the drums' the section's scheme's, the riff's its own's
             Patterns = pitched.Where(x => x.Patterns > 0).Select(x => (Part: _tracks.Definitions[x.Track].Role.Source(), x.Patterns))
                 .Append((Part: TrackRole.Drum, Patterns: scheme.PatternCount)).DistinctBy(x => x.Part).ToImmutableDictionary(x => x.Part, x => x.Patterns) };
@@ -757,18 +763,28 @@ internal sealed class SectionGenerator
 
     /// <summary>
     ///     How many times a section plays its pattern, from a sequence of its own, by the form facet of the section's
-    ///     unconventionality, the same before the section is made as when it is (<see cref="SectionLength" />).
+    ///     unconventionality, the same before the section is made as when it is (<see cref="SectionLength" />), or the length
+    ///     the editor sets it (<see cref="SongSets.Length" />), drawn all the same; recorded where the section is made.
     /// </summary>
     /// <param name="lean">How far the song's length leans the plays (<see cref="SectionLength.Draw" />).</param>
     /// <param name="phrases">
     ///     How many phrases the section's pattern has: its plays drawn in phrases, a four-bar pattern's, and played as
     ///     near in its longer pattern, once at least, so that a longer pattern plays as long a section.
     /// </param>
-    public int DrawPlays(int sectionId, SectionRole role, double lean, int phrases)
-    {
-        var drawn = SectionLength.Draw(Stream(sectionId, SectionStream.Length), Facets(sectionId)[Facet.Form], role, lean, _genre);
-        return phrases == 1 ? drawn : Math.Max(1, (int)Math.Round(drawn / (double)phrases));
-    }
+    public int DrawPlays(int sectionId, SectionRole role, double lean, int phrases) =>
+        InPattern(SectionLength.PlaysOf(_sets.Decide(SongSets.Length, sectionId, _keyOf(sectionId), null, new SetValue(SectionLength.NameOf(DrawnLength(sectionId, role, lean)), null)).Option!), phrases);
+
+    /// <summary>
+    ///     How many times a section plays its pattern as the song draws it, never as set, which the song's length is planned
+    ///     by, so that a length set leaves every other section's as it was (<see cref="DrawPlays" />).
+    /// </summary>
+    public int PlannedPlays(int sectionId, SectionRole role, double lean, int phrases) => InPattern(DrawnLength(sectionId, role, lean), phrases);
+
+    // a section's length as drawn, in four-bar phrases
+    private int DrawnLength(int sectionId, SectionRole role, double lean) => SectionLength.Draw(Stream(sectionId, SectionStream.Length), Facets(sectionId)[Facet.Form], role, lean, _genre);
+
+    // a length in four-bar phrases as a pattern of phrases plays it, as near, once at least
+    private static int InPattern(int length, int phrases) => phrases == 1 ? length : Math.Max(1, (int)Math.Round(length / (double)phrases));
 
     /// <summary>How far a section strays from convention, facet by facet, each from a sequence of its own, the same however often asked, which the section's meter is drawn by before it is made.</summary>
     public Unconventionality Facets(int sectionId)

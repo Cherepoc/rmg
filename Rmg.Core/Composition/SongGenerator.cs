@@ -97,7 +97,7 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song)] } };
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song), ..SectionValuesNoted(song)] } };
     }
 
     /// <summary>
@@ -118,30 +118,90 @@ public static class SongGenerator
         where missed.Length > 0
         select new Overridden("set", missed.All(variant => song.SectionOf(variant).Form.Kind == SectionFormKind.Calm)
             ? "a calm section plays its parts' own rhythms"
-            : "a rule of the section plays another figure here, or the part does not play it: its meter, its breakdown, a figure another part shares or a part the song leaves out")
+            : "a rule of the section plays another figure here, or the part does not play it: its meter, "
+              + (missed.Any(variant => song.SectionOf(variant).TimeFeel != 0) ? "its drums in half or double time, " : "")
+              + "its breakdown, a figure another part shares or a part the song leaves out")
             { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
 
     /// <summary>
-    ///     The values of a section's own the editor sets that this version plays, each as set wherever it reaches, no rule playing
-    ///     it otherwise: its energy. Each later step adds its entry here as it lands it, and its test asserts that a set of the
-    ///     entry is no longer reported played otherwise.
+    ///     The values of a section's own the editor sets that this version plays, each as set wherever it reaches, unless a
+    ///     rule plays it otherwise (<see cref="SectionValueOverridden" />): its energy, its length and its drums' time feel.
+    ///     Each later step adds its entry here as it lands it, and its test asserts that a set of the entry is no longer
+    ///     reported played otherwise.
     /// </summary>
-    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name];
+    private static ImmutableHashSet<string> SectionValuesPlayed => [SongSets.Energy.Name, SongSets.Length.Name, SongSets.TimeFeel.Name];
 
     /// <summary>
     ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
-    ///     plays otherwise where its appearance plays, one set for every appearance in any: one this version does not play
-    ///     yet, its appearances playing the song's own. A set whose appearance the song does not play is not applied, told
-    ///     already.
+    ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
+    ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
+    ///     play is not applied, told already.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song) =>
         from set in song.Sets.All
-        where SongSets.PartChoices.All(x => x.Name != set.Choice) && !SectionValuesPlayed.Contains(set.Choice)
-              && Enumerable.Range(0, song.Played.Count).Any(index => song.KeyOf(song.Played[index]) == set.Section && (set.Appearance is not { } own || song.AppearancesAt[index] == own))
-        select new Overridden("set", "this version plays the song's own here, as it plays no such value set yet")
+        where SongSets.PartChoices.All(x => x.Name != set.Choice)
+        let entry = SongSets.Settable[set.Choice]
+        let rules = Reached(song, set).Select(index => SectionValueOverridden(song, set, index)).OfType<string>().Distinct().ToArray()
+        where rules.Length > 0
+        select new Overridden("set", string.Join("; ", rules))
         {
-            Section = set.Section.Value, Choice = set.Choice, Option = SongSets.Settable[set.Choice].ByOption ? set.Option : null, Appearance = set.Appearance
+            Section = set.Section.Value, Choice = set.Choice, Option = entry.ByOption ? set.Option : null, Appearance = set.Appearance
         };
+
+    /// <summary>
+    ///     The appearances a value set of a section's own reaches, by their places among the song's sections: its own one, or,
+    ///     set for every appearance, each of the section's that sets none of its own at its address.
+    /// </summary>
+    private static IEnumerable<int> Reached(SongDecisions song, Set set) =>
+        Enumerable.Range(0, song.Played.Count).Where(index => song.KeyOf(song.Played[index]) == set.Section && (set.Appearance is { } own
+            ? song.AppearancesAt[index] == own
+            : !song.Sets.All.Any(x => x.Section == set.Section && x.Choice == set.Choice && (!SongSets.Settable[set.Choice].ByOption || x.Option == set.Option)
+                                     && x.Appearance == song.AppearancesAt[index])));
+
+    /// <summary>
+    ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
+    ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again.
+    /// </summary>
+    private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song) =>
+        from set in song.Sets.All
+        where set.Choice == SongSets.Length.Name
+        where Reached(song, set).Any(index => song.Sections[index].Deceptive is not null)
+        select new Overridden("note", "a deceptive cadence plays it once more") { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
+
+    /// <summary>
+    ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
+    ///     plays it as set: a length its pattern of several phrases plays as near as it can; a time feel a breakdown plays in
+    ///     half time, and one no drums keep, where the song or the appearance has none, the drums mark the song's form or solo; a
+    ///     value this version does not play yet; and none for an energy.
+    /// </summary>
+    private static string? SectionValueOverridden(SongDecisions song, Set set, int index)
+    {
+        var section = song.Sections[index];
+        if (!SectionValuesPlayed.Contains(set.Choice))
+            return "this version plays the song's own here, as it plays no such value set yet";
+        if (set.Choice == SongSets.Length.Name)
+        {
+            // its passes, a deceiving cadence's last played again aside, which is a note of the cadence's, not an override
+            var passes = section.Deceptive is null ? section.Plays : section.Plays - 1;
+            return passes * section.Meter.Phrases == SectionLength.PlaysOf(set.Option!) ? null
+                : $"its pattern is {section.Meter.PatternBarCount} bars, played {passes} {(passes == 1 ? "time" : "times")}, {passes * section.Meter.PatternBarCount} bars";
+        }
+        if (set.Choice == SongSets.TimeFeel.Name)
+        {
+            if (song.Absent.Contains(TrackRole.Drum) || !section.HasDrums)
+                return "no drums play here to keep its time";
+            if (song.DrumJob == DrumJob.Marks)
+                return "the song's drums mark its form, keeping no time";
+            // the drummer soloing, as the song's descriptions tell it (SongDescriptions)
+            if (song.Solos.TryGetValue(index, out var solo) && solo.IsDrumSolo)
+                return "a drum solo plays here";
+            return section.TimeFeel == SongSets.TimeFeelOf(set.Option!) ? null
+                : section.Breakdown ? "a breakdown plays in half time"
+                : throw new InvalidOperationException($"Section {song.Played[index]}'s time feel is set {set.Option} and played {section.TimeFeel} with no rule to play it so.");
+        }
+        // its energy, which every appearance it reaches plays as set
+        return set.Choice == SongSets.Energy.Name ? null : throw new InvalidOperationException($"{set.Choice} lands with no rule told that plays it otherwise.");
+    }
 
     /// <summary>The random sequence a stage of the song of the given seed draws from.</summary>
     internal static IGenerationContext CreateStream(ulong seed, SongStream stream)

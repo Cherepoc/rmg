@@ -119,6 +119,15 @@ public sealed class SongSets
     /// <summary>A section's drums in half time, as written or in double time (<see cref="Groove.DrawTimeFeel" />).</summary>
     public static Settable TimeFeel { get; } = new("section.timeFeel", SetKind.Pool, ["half", "written", "double"], null, null, false, SetLanding.Section);
 
+    /// <summary>A time feel as the entry names it, 1, half time, "half", 0 "written" and -1, double time, "double" (<see cref="TimeFeel" />).</summary>
+    internal static string NameOfTimeFeel(int feel) => TimeFeel.Options[1 - feel];
+
+    /// <summary>The time feel an option of the entry names, 1 for "half", 0 for "written" and -1 for "double" (<see cref="NameOfTimeFeel" />).</summary>
+    internal static int TimeFeelOf(string name) => TimeFeel.Options.IndexOf(name) is var at and >= 0 ? 1 - at : throw new ArgumentException($"{name} is no time feel.", nameof(name));
+
+    /// <summary>How many four-bar phrases a section plays, its pattern played over and over, the genre's lengths by their bars (<see cref="GenreChoices.SectionLength" />).</summary>
+    public static Settable Length => Settable[GenreChoices.SectionLength.Name];
+
     /// <summary>
     ///     Whether a part plays or rests in an appearance, each part with notes of its own by its name (<see cref="Arrangement" />):
     ///     not the riff's twin, which follows the riff, nor the soloist, whose solos are its own.
@@ -204,13 +213,21 @@ public sealed class SongSets
     ///     set is resolved, a landing playing what it returns; where a value is read before it lands, it is decided under a pause.
     /// </summary>
     /// <param name="appearance">The appearance it is decided in, by its place among the song's sections, where it lands in the appearance or a stage; none where it lands where the section is made.</param>
-    internal SetValue Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn)
+    internal SetValue Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn) => Decide(entry, sectionId, section, appearance, drawn, used => used);
+
+    /// <summary>
+    ///     The value an entry plays in a section as the sets have it (<see cref="Decide(Settable, int, SectionKey, int?, SetValue)" />),
+    ///     where a rule of the section plays over a set, such as a breakdown's half time: what the rule makes of it recorded as
+    ///     played.
+    /// </summary>
+    /// <param name="rule">What the section plays of the value set or drawn, its rule's where it has one.</param>
+    internal SetValue Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn, Func<SetValue, SetValue> rule)
     {
-        var used = entry.Kind switch
+        var used = rule(entry.Kind switch
         {
             SetKind.Pool => OptionOf(section, entry.Name) is { } option ? new SetValue(option, null) : drawn,
             _ => _sets.TryGetValue((section.Value, entry.Name, entry.ByOption ? drawn.Option : null), out var value) ? drawn with { Value = value } : drawn
-        };
+        });
         StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}",
             new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, drawn, used, appearance));
         return used;
