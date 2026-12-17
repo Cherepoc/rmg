@@ -135,7 +135,7 @@ const HOW_PHASE = "2e";
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
  *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
  *     <paramref name="getValues" /> this song's own values (song-values.js), <paramref name="getUnusedValues" /> those a link held that this
- *     version cannot use, <paramref name="getEvery" /> your settings for every song, each { key, text }, and
+ *     version cannot use, <paramref name="getUnusedTakes" /> and the takes, as they were, <paramref name="getEvery" /> your settings for every song, each { key, text }, and
  *     <paramref name="letChoose" /> clears one of them, the song choosing it,
  *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getHeard" /> the takes of every
  *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
@@ -144,7 +144,7 @@ const HOW_PHASE = "2e";
  *     and soloed on the page, { mute, solo }, which only the page hears, and <paramref name="toggleListen" /> presses one in
  *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell }) {
+export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, getUnusedTakes, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell }) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -2534,6 +2534,12 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return { lines, notApplied: notApplied.map((x) => ({ index: x.index, text: lineOf(form.base, form.changes[x.index]), reason: x.reason })) };
     }
 
+    /**
+     *     A take a link held that this version cannot play in words, as far as it reads: "a take of the bass", "a take of
+     *     \"kazoo\"", "a take".
+     */
+    const unusedTakeText = (take) => (typeof take?.part === "string" ? `a take of ${PART_NAMES[take.part] === undefined ? `"${take.part}"` : `the ${PART_NAMES[take.part].toLowerCase()}`}` : "a take");
+
     /** What an order a link held that could not be used lists, under From the link, not used: each change, the intro and the last repeat where off. */
     function unusedLinesOf(unused) {
         if (unused === null) return [];
@@ -3710,6 +3716,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         const unused = [
             ...unusedLinesOf(getUnused()),
             ...song.values.rows.filter((x) => x.key in getUnusedValues()).map((x) => ({ value: x.key, text: `its ${lowered(x.name)}` })),
+            ...getUnusedTakes().map((x, take) => ({ take, text: unusedTakeText(x) })),
         ];
         const { lines, notApplied } = linesOf(form);
         // the takes the song plays, by the place each is first heard, an appearance's own in its appearance, and those of a

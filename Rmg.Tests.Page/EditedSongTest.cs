@@ -307,6 +307,45 @@ public sealed class EditedSongTest(Site site)
     }
 
     [Test]
+    public async Task AnEditedLinksTakesThisVersionCannotPlay_AreSetAsideUnderFromTheLink_AndTheRestPlays()
+    {
+        // a take of the drums, one of a section the song has not, and three this version cannot play: of a part it has not,
+        // not a take at all, and a second at the drums' address
+        const string edits = """{"takes":[{"section":0,"role":"verse","part":"drum","take":1},{"section":99,"role":"bridge","part":null,"take":1},"""
+            + """{"section":0,"role":"verse","part":"kazoo","take":1},{"section":"x","take":-1},{"section":0,"role":"verse","part":"drum","take":3}]}""";
+        var text = Convert.ToBase64String(Encoding.UTF8.GetBytes(edits)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        await using var page = await SongPage.Open(site, $"?song=7Fq2&edits={text}");
+        await page.FirstSong();
+
+        // the song made at once with the two it can play, and said as edited, every take counted
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song: 5 changes"), "the edited link said");
+        var asked = page.Requests.Where(x => x.Ended is not null).ToArray();
+        await Assert.That(asked.Select(x => x.Ended)).IsEquivalentTo(["200"]);
+        var sent = asked[0].Body.GetProperty("takes").EnumerateArray().Select(x => $"{x.GetProperty("section").GetInt64()} {x.GetProperty("part")} {x.GetProperty("take").GetInt64()}").ToArray();
+        await Assert.That(sent).IsEquivalentTo(["0 drum 1", "99  1"]);
+        await Assert.That(await Edited(page).CountAsync()).IsEqualTo(1);
+
+        // the three under From the link, not used, the section's take under its own reason
+        await StatusAction(page, "Map & edit").ClickAsync();
+        await page.Until(async () => await page.Page.Locator("#map-changes-tab").GetAttributeAsync("aria-selected") == "true", "the map open on Changes");
+        var skipped = page.Page.Locator("#map-changes .map-not-applied");
+        await page.Until(() => skipped.IsVisibleAsync(), "Not applied shown");
+        var reasons = await skipped.Locator(".map-reason").AllTextContentsAsync();
+        await Assert.That(reasons).Contains("From the link, not used");
+        await Assert.That(reasons).Contains("The song has no bridge now");
+        var unused = skipped.Locator(".map-lines").Nth(reasons.ToList().IndexOf("From the link, not used")).Locator(".map-line");
+        await Assert.That(await unused.Locator("span").AllTextContentsAsync()).IsEquivalentTo(["a take of \"kazoo\"", "a take", "a take of the drums"]);
+
+        // its ✕ takes one out, the song made again by nothing
+        var before = page.Requests.Count;
+        await unused.First.Locator("button").ClickAsync();
+        await page.Until(async () => await unused.CountAsync() == 2, "one taken out");
+        await Task.Delay(SongPage.PastRemake);
+        await Assert.That(page.Since(before)).IsEmpty();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
     public async Task Clear_TakesTheEditedEntries()
     {
         await using var page = await SongPage.Open(site);

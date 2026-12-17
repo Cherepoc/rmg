@@ -1,4 +1,5 @@
 import { capitalised, ROLE_NAMES } from "./order.js";
+import { PARTS } from "./settings.js";
 
 /**
  *     Your takes (interaction §1, §2): another take of a section's draws, or of a part's in it, each at its address, the
@@ -250,4 +251,19 @@ export function isTakesRead(takes) {
         && (x.part !== null || x.concern !== undefined || x.take > 0) && (x.appearance === undefined || isAppearanceRead(x.appearance))
         && (x.fill === undefined || (x.fill === true && x.part === "drum" && x.letter === undefined && x.concern === undefined && x.take > 0))
         && (x.letter === undefined || (Number.isInteger(x.letter) && x.letter >= 0 && x.letter < 26 && x.part !== null && x.take > 0 && Number.isInteger(x.bar) && x.bar >= 0)));
+}
+
+/**
+ *     The takes a link or an entry holds, each read on its own: those this version can play, of a part it knows and one at
+ *     an address, the first there; and the rest, kept as they were, which the song plays without (From the link, not used).
+ */
+export function readTakes(takes) {
+    const read = [];
+    const unused = [];
+    for (const x of takes) {
+        const isUsable = isTakesRead([x]) && (x.part === null || PARTS.includes(x.part))
+            && !read.some((y) => isAt(y, x.section, x.part, letterOfTake(x), appearanceOfEdit(x), concernOfTake(x), fillOfTake(x)));
+        (isUsable ? read : unused).push(x);
+    }
+    return { takes: read, unused };
 }
