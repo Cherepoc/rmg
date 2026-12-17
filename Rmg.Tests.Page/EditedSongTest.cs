@@ -323,4 +323,42 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(await page.Page.EvaluateAsync<string?>("() => localStorage.getItem('rmg.songs')")).IsNull();
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>An edited link of song 7Fq2, its key its own value, which every version reads.</summary>
+    private static string KeyedLink()
+    {
+        var text = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"values":{"key":3}}""")).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        return $"?song=7Fq2&edits={text}";
+    }
+
+    [Test]
+    public async Task OnATouchScreen_AnEditedEntrysMore_OpensAMenu_WhoseRemoveTakesItOut()
+    {
+        await using var page = await SongPage.Open(site, KeyedLink(), phone: true);
+        await page.FirstSong();
+        await page.Until(async () => await Edited(page).CountAsync() == 1, "the link's ✎ entry");
+        var entry = Edited(page).First;
+        var more = entry.Locator(".history-more");
+        // no hover to show the ✕: the ⋯ instead
+        await Assert.That(await entry.Locator(".history-remove").IsHiddenAsync()).IsTrue();
+        await Assert.That(await more.IsVisibleAsync()).IsTrue();
+        await Assert.That(await more.GetAttributeAsync("aria-haspopup")).IsEqualTo("menu");
+
+        // a tap opens its menu, a tap elsewhere closes it
+        await more.TapAsync();
+        var menu = entry.GetByRole(AriaRole.Menu);
+        await page.Until(() => menu.IsVisibleAsync(), "the entry's menu");
+        await Assert.That(await more.GetAttributeAsync("aria-expanded")).IsEqualTo("true");
+        await Assert.That(await menu.GetByRole(AriaRole.Menuitem).AllTextContentsAsync()).IsEquivalentTo(["Remove from So far"]);
+        await page.Page.Locator("#seed").TapAsync();
+        await page.Until(async () => await menu.CountAsync() == 0, "the menu closed");
+        await Assert.That(await more.GetAttributeAsync("aria-expanded")).IsEqualTo("false");
+
+        // and again, its Remove from So far taking the entry out
+        await more.TapAsync();
+        await page.Until(() => menu.IsVisibleAsync(), "the entry's menu again");
+        await menu.GetByRole(AriaRole.Menuitem, new() { Name = "Remove from So far" }).TapAsync();
+        await page.Until(async () => await Edited(page).CountAsync() == 0, "the ✎ entry taken out");
+        await Assert.That(page.Errors).IsEmpty();
+    }
 }

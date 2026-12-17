@@ -2055,20 +2055,74 @@ function createEditedItem(entry, editedId) {
     remove.title = "Remove from So far";
     remove.addEventListener("click", () => removeEdited(item));
 
-    // on a touch screen, with no hover, the ✕ is in the entry's ⋯
+    // on a touch screen, with no hover, the ✕ is in the entry's ⋯, a menu
     const more = document.createElement("button");
     more.type = "button";
     more.className = "history-more";
     more.textContent = "⋯";
     more.setAttribute("aria-label", `More for ${open.getAttribute("aria-label")}`);
+    more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", "false");
-    more.addEventListener("click", () => {
-        const isOpen = item.classList.toggle("is-open");
-        more.setAttribute("aria-expanded", String(isOpen));
-    });
+    more.addEventListener("click", () => (item.querySelector(".history-menu") === null ? openEditedMenu(item, more) : closeEditedMenu(item)));
 
     item.append(open, more, remove);
     return item;
+}
+
+/**
+ *     A ✎ entry's ⋯ opened, on a touch screen: a menu under the entry, in the list, with Remove from So far; closed by its
+ *     ⋯ again, Escape, or a press anywhere else, the arrow keys going through its items.
+ */
+function openEditedMenu(item, more) {
+    for (const other of elements.history.querySelectorAll(".history-edited")) closeEditedMenu(other);
+    const menu = document.createElement("div");
+    menu.className = "history-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", more.getAttribute("aria-label"));
+    const entry = (text, action) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("role", "menuitem");
+        button.textContent = text;
+        button.addEventListener("click", () => {
+            closeEditedMenu(item);
+            action();
+        });
+        return button;
+    };
+    menu.append(entry("Remove from So far", () => removeEdited(item)));
+    menu.addEventListener("keydown", (event) => {
+        const items = [...menu.querySelectorAll("button")];
+        const at = items.indexOf(document.activeElement);
+        if (event.key === "Escape") {
+            closeEditedMenu(item);
+            more.focus();
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    const outside = (event) => {
+        if (!menu.contains(event.target) && !more.contains(event.target)) closeEditedMenu(item);
+    };
+    menu.closing = () => document.removeEventListener("pointerdown", outside, true);
+    document.addEventListener("pointerdown", outside, true);
+    item.classList.add("is-open");
+    more.setAttribute("aria-expanded", "true");
+    item.append(menu);
+    menu.scrollIntoView({ block: "nearest" });
+    menu.querySelector("button").focus({ preventScroll: true });
+}
+
+/** A ✎ entry's menu closed, where it is open. */
+function closeEditedMenu(item) {
+    const menu = item.querySelector(".history-menu");
+    if (menu === null) return;
+    menu.closing();
+    menu.remove();
+    item.classList.remove("is-open");
+    item.querySelector(".history-more").setAttribute("aria-expanded", "false");
 }
 
 /** A ✎ entry taken off the list by its ✕, its changes to undo with it; the song on the page, where it is its, stays as it is. */

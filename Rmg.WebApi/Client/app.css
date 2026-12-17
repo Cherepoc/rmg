@@ -572,12 +572,25 @@ button.icon[aria-pressed="true"],
     font-weight: 600;
 }
 
-/* an edited song's ✎ entry: the song, its ⋯ on a touch screen and its ✕, shown on hover and focus */
+/* an edited song's ✎ entry: the song, its ⋯ on a touch screen, a menu under it, and its ✕, shown on hover and focus */
 .history-edited {
     flex-shrink: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     border-radius: 6px;
+}
+
+.history-menu {
+    flex: 1 0 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 2px 0 4px;
+}
+
+.history-menu button {
+    text-align: left;
+    color: var(--text);
 }
 
 .history-edited .history-open {
@@ -600,8 +613,7 @@ button.icon[aria-pressed="true"],
 }
 
 .history-edited:hover .history-remove,
-.history-edited:focus-within .history-remove,
-.history-edited.is-open .history-remove {
+.history-edited:focus-within .history-remove {
     visibility: visible;
 }
 
@@ -622,7 +634,7 @@ button.icon[aria-pressed="true"],
         display: block;
     }
 
-    .history-edited:not(.is-open) .history-remove {
+    .history-edited .history-remove {
         display: none;
     }
 }
