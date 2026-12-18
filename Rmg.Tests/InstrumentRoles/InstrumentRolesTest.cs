@@ -30,7 +30,8 @@ public sealed class InstrumentRolesTest
         // the plainest sound, its instruments those its plain end weighs, a switch's too
         var plain = new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0)));
         var checkedPrograms = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, plain)))
+        // as the songs draw them, an edited song's instrument set left out
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, plain))))
         foreach (var (track, definition) in song.Song.TrackDefinitions)
         {
             if (definition is not PitchInstrumentTrack part || InstrumentsOverTime.RoleOf(part.Role) is not { } role)
@@ -177,7 +178,8 @@ public sealed class InstrumentRolesTest
                 .SetItem(GenreChoices.InstrumentSwitches.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("louder", new ByConvention(1, 1, 1)).Add("quieter", new ByConvention(1, 1, 1)))
         };
         var sections = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        // the switches the songs draw, an edited song's instrument set left out
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
             foreach (var (index, _, program, _, _) in song.Trace.Where(x => x.Point == TracePoints.InstrumentOverTime)
                          .Select(x => ((int Index, TrackRole Role, int Program, ArticulationMode, int))x.Value!).Where(x => x.Role == TrackRole.CounterMelody))
             {

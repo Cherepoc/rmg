@@ -20,7 +20,8 @@ public sealed class PolymeterTest
             .Add(GenreChoices.PolymeterCell.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty
                 .Add(Polymeter.NameOf(3), new(1, 1, 1)).Add(Polymeter.NameOf(6), new(1, 1, 1)))
             .Add(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("3/4", new(1, 1, 1)));
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: new Genre(choices))));
+        // the meter the genre gives, an edited song's set left out
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: new Genre(choices)))));
         var plans = songs.SelectMany(song => song.Map.Sections.Where(x => song.PolymeterPlans.ContainsKey(x.SectionId)).Select(x => (song.PolymeterPlans[x.SectionId], Bar: x.Meter.Groups.Sum()))).ToArray();
         // a cycle drifting against the bar, the songs' cells', never one of the genre's dividing ones alone nor a composite of
         // them only
@@ -253,7 +254,8 @@ public sealed class PolymeterTest
     {
         var genre = new Genre(ImmutableDictionary<string, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>>.Empty
             .Add(GenreChoices.Polymeter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add("sections", new(1, 1, 1))));
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre)));
+        // as the plainest songs draw them, an edited song's set left out
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre))));
         // every plainest song playing one
         await Assert.That(songs.All(x => !x.PolymeterPlans.IsEmpty)).IsTrue();
         foreach (var (plan, drums, bass) in songs.SelectMany(x => x.PolymeterPlans.Values.Select(plan => (plan, x.PlaysDrums, !x.Absent.Contains(TrackRole.Bass)))))

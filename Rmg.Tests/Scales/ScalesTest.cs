@@ -66,12 +66,12 @@ public sealed class ScalesTest
             var timeline = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.ScaleOffsets);
             var traced = song.Trace.Where(x => x.Point == TracePoints.SectionScale).ToDictionary(x => x.Section, x => ((Scale)x.Value!).Name);
 
-            // every section plays the scale it drew, one of the table's, from its start
-            foreach (var span in song.Map.Sections)
+            // every section plays the scale it drew, one of the table's, from its start, an appearance with a mode of its own its own
+            foreach (var (span, index) in song.Map.Sections.Select((x, i) => (x, i)))
             {
                 var scale = AllScales.SingleOrDefault(x => x.Offsets.SequenceEqual(timeline.GetEffectiveValueAt(span.Start)));
                 await Assert.That(scale).IsNotNull();
-                await Assert.That(scale!.Name).IsEqualTo(traced[span.SectionId]);
+                await Assert.That(scale!.Name).IsEqualTo(((Scale)song.EntryAt(TracePoints.SectionScale, index)!.Value!).Name).Because($"seed {seed}, appearance {index}");
             }
 
             // the song's first section in the song's scale

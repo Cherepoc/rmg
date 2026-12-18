@@ -32,7 +32,7 @@ public static class FormEdits
         var given = Draw(context, form);
         var take = DrawTake(context, form);
         var other = DrawOtherTake(context, form, take);
-        var set = DrawSet(context, form);
+        var set = DrawSet(context, form, ChordsOf(trace));
         // the other left out where the song is given a take at its address already, and the set where it is given a set there
         var taken = overrides.Takes ?? [];
         var others = taken.Any(x => (x.Section, x.Part, x.Letter, x.Concern, x.Fill, x.Appearance) == (other.Section, other.Part, other.Letter, other.Concern, other.Fill, other.Appearance))
@@ -91,18 +91,28 @@ public static class FormEdits
     private static (SectionKey, string, string?, Appearance?) AddressOf(Set set) =>
         (set.Section, set.Choice, SongSets.Settable[set.Choice].ByOption ? set.Option : null, set.Appearance);
 
+    // how many chords each section of a song plays before its devices colour them, as its trace records them unset
+    private static ImmutableDictionary<int, int> ChordsOf(IReadOnlyList<StateTraceEntry> trace) => trace
+        .Where(x => x.Point == TracePoints.SectionValue && x.Appearance is null && x.Value is SectionValueTrace { Choice: var choice } && choice == SongSets.Chords.Name)
+        .DistinctBy(x => x.Section)
+        .ToImmutableDictionary(x => x.Section, x => SongSets.DegreesOf(((SectionValueTrace)x.Value!).Drawn.Option!)!.Value.Length);
+
     /// <summary>
     ///     A value set of a kind drawn, each as likely, on a section the drawn form plays, for every appearance of it or one of
     ///     the drawn form's, as a take of one appearance is drawn (<see cref="DrawTake" />): its energy a step up or down from
-    ///     the song's, its bars, a part playing or resting, how its parts come in, its key, its tempo or its drums' time.
+    ///     the song's, its bars, a part playing or resting, how its parts come in, its key, its tempo, its drums' time, its mode,
+    ///     a template, its chords' pace, its own chords, as many degrees as divide its chords' count, an instrument of a part drawn, or
+    ///     its meter, which is set for every appearance alone.
     /// </summary>
-    public static Set DrawSet(IGenerationContext context, SongStructure form)
+    /// <param name="chords">How many chords each section plays, by its id, which its own chords' count is drawn to divide.</param>
+    public static Set DrawSet(IGenerationContext context, SongStructure form, IReadOnlyDictionary<int, int> chords)
     {
         int[] ids = [..form.SectionIds.Distinct()];
         var id = ids[context.GenerateInt(0, ids.Length)];
         Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(x => x == id)), 0);
         string Option(Settable entry) => entry.Options[context.GenerateInt(0, entry.Options.Length)];
-        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 7) switch
+        (string, string?, double?) Pool(Settable entry) => (entry.Name, Option(entry), null);
+        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13) switch
         {
             0 => (SongSets.Energy.Name, null, context.GenerateInt(0, 2) == 0 ? -1.0 : 1.0),
             1 => (SongSets.Length.Name, Option(SongSets.Length), null),
@@ -111,9 +121,26 @@ public static class FormEdits
             // a key of the entry's but the song's own
             4 => (SongSets.Key.Name, null, context.GenerateInt(0, 11) is var step && step < 5 ? step - 5 : step - 4),
             5 => (SongSets.Tempo.Name, Option(SongSets.Tempo), null),
-            _ => (SongSets.TimeFeel.Name, Option(SongSets.TimeFeel), null)
+            6 => (SongSets.TimeFeel.Name, Option(SongSets.TimeFeel), null),
+            7 => Pool(SongSets.Mode),
+            8 => Pool(SongSets.Progression),
+            9 => Pool(SongSets.HarmonicRhythm),
+            10 => (SongSets.Chords.Name, DrawDegrees(context, chords[id]), null),
+            11 => Pool(SongSets.Instruments[InstrumentParts[context.GenerateInt(0, InstrumentParts.Length)]]),
+            _ => Pool(SongSets.Meter)
         };
-        return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = appearance };
+        return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = SongSets.Settable[drawn.Choice].EveryAppearanceOnly ? null : appearance };
+    }
+
+    /// <summary>The parts an instrument set is drawn of, in order (<see cref="SongSets.Instruments" />).</summary>
+    private static readonly TrackRole[] InstrumentParts = [..SongSets.Instruments.Keys.Order()];
+
+    /// <summary>A section's own chords drawn, as many degrees, each as likely, as a count drawn of those dividing its chords' count.</summary>
+    private static string DrawDegrees(IGenerationContext context, int chords)
+    {
+        int[] counts = [..Enumerable.Range(1, Math.Min(chords, SongSets.Chords.MaxCount!.Value)).Where(x => chords % x == 0)];
+        var count = counts[context.GenerateInt(0, counts.Length)];
+        return SongSets.NameOfDegrees(Enumerable.Range(0, count).Select(_ => context.GenerateInt((int)SongSets.Chords.Min!.Value, (int)SongSets.Chords.Max!.Value + 1)));
     }
 
     /// <summary>The form drawn with one edit of its order, from the sequence given; a form of one appearance played again.</summary>

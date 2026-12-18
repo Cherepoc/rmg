@@ -219,8 +219,8 @@ public sealed class FiguresTest
             Choices = genre.Choices.SetItem(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(MeterName(figure.In), new(1, 1, 1)))
         };
         var (notes, broken, brokenElsewhere) = (0, 0, 0);
-        // the wildest chords, which break the most
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1))))))
+        // the wildest chords, which break the most, an edited song's set left out, an instrument that strums not among them
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1)))))))
         {
             var playing = Playing(song, FigurePlayer.Chords, name);
             // but an appearance under a solo that plays another apart
@@ -520,7 +520,8 @@ public sealed class FiguresTest
         // the wildest songs too, which change their sections' meters
         foreach (var (seed, wild) in Enumerable.Range(0, 64).SelectMany(x => new[] { (x, false), (x, true) }))
         {
-            var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre, Base: wild ? 1 : null, Facets: wild ? null : TestCorpus.FacetsOf((Facet.Feel, 0))));
+            // the meters the songs draw, an edited song's set left out
+            var song = TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Base: wild ? 1 : null, Facets: wild ? null : TestCorpus.FacetsOf((Facet.Feel, 0)))));
             var playing = Playing(song, player, name);
             foreach (var index in playing)
                 await Assert.That(Figures.All.Where(x => x.Name == name).All(x => x.Fits(song.Map.Sections[index].Meter))).IsTrue().Because($"seed {song.Seed}, appearance {index} in {song.Map.Sections[index].Meter}");

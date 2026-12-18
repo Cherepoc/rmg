@@ -13,6 +13,8 @@ public sealed class SectionKeyTest
         // section's own key at its start
         var songs = TestCorpus.Range(128)
             .Where(x => x.Unconventionality[Facet.Scale] <= 0.5)
+            // the keys the songs draw, an edited song's key set of one appearance left out
+            .Select(TestCorpus.Unset)
             .ToArray();
         var ownKeys = 0;
         foreach (var song in songs)

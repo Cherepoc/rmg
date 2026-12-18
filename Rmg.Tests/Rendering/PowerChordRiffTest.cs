@@ -15,9 +15,9 @@ public sealed class PowerChordRiffTest
         {
             // a section that neither chugs nor drones, whose riff plays in power chords throughout (Chugs for one that chugs; one
             // that drones plays single notes over its open string, seeds 15, 19, 25, 39, 44, 62 and 63 at offset 20805000000)
-            var held = song.Trace.Where(x => x.Point is TracePoints.Chugs or TracePoints.Drone && (bool)x.Value!).Select(x => x.Section).ToHashSet();
-            var power = song.Trace.Where(x => x.Point == TracePoints.RiffPowerChords && (bool)x.Value! && !held.Contains(x.Section)).Select(x => x.Section).ToHashSet();
-            foreach (var span in song.Map.Sections.Where(x => power.Contains(x.SectionId)))
+            // each appearance as it plays, a variant's own, an edited song's take's, by its own record
+            bool Is(string point, int index) => song.EntriesAt(point, index).Any(x => (bool)x.Value!);
+            foreach (var span in song.Map.Sections.Where((_, i) => Is(TracePoints.RiffPowerChords, i) && !Is(TracePoints.Chugs, i) && !Is(TracePoints.Drone, i)))
             {
                 sections++;
                 var riff = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.Riff))?.Where(x => x.Position >= span.Start && x.Position < span.End).ToArray() ?? [];

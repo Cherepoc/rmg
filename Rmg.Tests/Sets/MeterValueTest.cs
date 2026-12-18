@@ -44,6 +44,12 @@ public sealed class MeterValueTest
     /// <summary>The sections the song plays, by their ids, in the order they first play.</summary>
     private static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
 
+    /// <summary>The section the song plays first, by its id, an edited order's, which may play its base's first later or not at all.</summary>
+    private static int FirstOf(CorpusSong song) => song.Map.Sections[0].SectionId;
+
+    /// <summary>The section the song plays last, by its id, an edited order's, whose home is the song's tonic.</summary>
+    private static int LastOf(CorpusSong song) => song.Map.Sections[^1].SectionId;
+
     // whether a section loops the song's first's lines, as it is made
     private static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id && x.Appearance is null);
 
@@ -54,8 +60,8 @@ public sealed class MeterValueTest
     private static int? FreeSection(CorpusSong song)
     {
         var form = FormOf(song);
-        var free = PlayedOf(song).Where(id => id != form.SectionIds[0] && !Loops(song, id)).ToArray();
-        return free.Length == 0 ? null : free.Contains(form.SectionIds[form.SectionIds.Length / 2]) ? form.SectionIds[form.SectionIds.Length / 2] : free[0];
+        var free = PlayedOf(song).Where(id => id != FirstOf(song) && !Loops(song, id)).ToArray();
+        return free.Length == 0 ? null : free.Contains(song.Map.Sections[song.Map.Sections.Length / 2].SectionId) ? song.Map.Sections[song.Map.Sections.Length / 2].SectionId : free[0];
     }
 
     private static double LeanOf(CorpusSong song) => (((double Lean, bool HasTarget))song.Trace.Single(x => x.Point == TracePoints.PlaysLean).Value!).Lean;
@@ -116,11 +122,11 @@ public sealed class MeterValueTest
     {
         var songs = 0;
         var genre = Always(OwnMeters);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Meter: new Meter([4, 4, 6])))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Meter: new Meter([4, 4, 6]))))))
         {
             var form = FormOf(song);
             var songName = Meter.NameOf(song.Map.Meter);
-            var own = PlayedOf(song).Where(id => id != form.SectionIds[0] && ValueOf(song, id).Drawn.Option != songName).ToArray();
+            var own = PlayedOf(song).Where(id => id != FirstOf(song) && ValueOf(song, id).Drawn.Option != songName).ToArray();
             if (own.Length == 0)
                 continue;
             songs++;
@@ -150,7 +156,7 @@ public sealed class MeterValueTest
                 continue;
             songs++;
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             var (drawn, songName) = (ValueOf(song, id).Drawn.Option!, Meter.NameOf(song.Map.Meter));
             var given = OtherThan(song.Seed, drawn);
             var firstGiven = OtherThan(song.Seed + 1, songName);
@@ -289,11 +295,12 @@ public sealed class MeterValueTest
         IEnumerable<(CorpusSong Song, Func<CorpusSong, (int Id, string Meter)?> Pick)> cases =
         [
             ..TestCorpus.Stream(32).Select(TestCorpus.Unset).Select(x => (x, (Func<CorpusSong, (int, string)?>)Free)),
-            // a looping section set another bar than the first's, which stops its loop
-            ..SongsOf(loops, 32).Select(x => (x, (Func<CorpusSong, (int, string)?>)(song => PlayedOf(song).Where(id => Loops(song, id)).OrderByDescending(id => FormOf(song).Roles[id] is SectionRole.Bridge or SectionRole.Free)
+            // a looping section set another bar than the first's, which stops its loop, over 64 songs, as its own kit drawn
+            // otherwise with a breakdown is rare (seen 4 at offset 0, 2 edited, none of 32 edited songs)
+            ..SongsOf(loops, 64).Select(x => (x, (Func<CorpusSong, (int, string)?>)(song => PlayedOf(song).Where(id => Loops(song, id)).OrderByDescending(id => FormOf(song).Roles[id] is SectionRole.Bridge or SectionRole.Free)
                 .Select(id => ((int, string)?)(id, OtherThan(song.Seed, Meter.NameOf(song.Map.Meter)))).FirstOrDefault()))),
             // a section in a meter of its own set the song's, which may start its loop
-            ..SongsOf(ownMeters, 32).Select(x => (x, (Func<CorpusSong, (int, string)?>)(song => PlayedOf(song).Where(id => id != FormOf(song).SectionIds[0] && !MetersOf(song)[id].HasSameBar(song.Map.Meter))
+            ..SongsOf(ownMeters, 32).Select(x => (x, (Func<CorpusSong, (int, string)?>)(song => PlayedOf(song).Where(id => id != FirstOf(song) && !MetersOf(song)[id].HasSameBar(song.Map.Meter))
                 .Select(id => ((int, string)?)(id, Meter.NameOf(song.Map.Meter))).FirstOrDefault()))),
             // a section set 3/4 or 6/8, which may begin a waltz or a lilt
             ..SongsOf(feels, 32).Select(x => (x, (Func<CorpusSong, (int, string)?>)(song => FreeSection(song) is { } id ? (id, song.Seed % 2 == 0 ? "3/4" : "6/8") : null))),
@@ -324,7 +331,7 @@ public sealed class MeterValueTest
         foreach (var song in SongsOf(swung, 32).Where(x => SwingOf(x).Delay > 0 && Meter.NameOf(x.Map.Meter) == "4/4"))
         {
             var form = FormOf(song);
-            int[] free = [..PlayedOf(song).Where(id => id != form.SectionIds[0] && !Loops(song, id)).Take(2)];
+            int[] free = [..PlayedOf(song).Where(id => id != FirstOf(song) && !Loops(song, id)).Take(2)];
             if (free.Length == 2)
                 await Reaches(song, [..free.Select(id => (id, "7/8"))], counts);
         }
@@ -367,7 +374,7 @@ public sealed class MeterValueTest
     }
 
     // whether the song's intro opens on its riff alone, as a section looping it makes it
-    private static bool RiffIntro(CorpusSong song) => FormOf(song).Roles[FormOf(song).SectionIds[0]] == SectionRole.Intro && PlayedOf(song).Any(id => Loops(song, id));
+    private static bool RiffIntro(CorpusSong song) => FormOf(song).Roles[FirstOf(song)] == SectionRole.Intro && PlayedOf(song).Any(id => Loops(song, id));
 
     // a section's value made, as its record has it
     private static T? AtSection<T>(CorpusSong song, string point, int id) => song.Trace.Where(x => x.Point == point && x.Section == id && x.Appearance is null).Select(x => (T?)x.Value).FirstOrDefault();
@@ -407,7 +414,7 @@ public sealed class MeterValueTest
         await Assert.That(decisions.MetersReach.DrawnHookIntro).IsEqualTo(song.Map.Intro.Kind == IntroKind.Hook).Because(because);
         var held = HeldOf(set);
         string Name(int id) => SongDescriptions.RoleName(form.Roles[id]).ToLowerInvariant();
-        var first = Name(form.SectionIds[0]);
+        var first = Name(FirstOf(song));
         // each set with the others' alone, and alone
         var without = given.ToDictionary(x => x.Id, x => given.Length == 1 ? song : With(song, [..given.Where(o => o.Id != x.Id).Select(SetOf)]));
         var alone = given.ToDictionary(x => x.Id, x => given.Length == 1 ? set : With(song, SetOf(x)));
@@ -473,7 +480,7 @@ public sealed class MeterValueTest
     private static int? ChorusOf(CorpusSong song)
     {
         var form = FormOf(song);
-        return form.Roles[form.SectionIds[0]] is SectionRole.Chorus or SectionRole.Intro ? null : form.SectionIds.Cast<int?>().FirstOrDefault(x => form.Roles[x!.Value] == SectionRole.Chorus);
+        return form.Roles[FirstOf(song)] is SectionRole.Chorus or SectionRole.Intro ? null : PlayedOf(song).Cast<int?>().FirstOrDefault(x => form.Roles[x!.Value] == SectionRole.Chorus);
     }
 
     private static Swing SwingOf(CorpusSong song) => (Swing)song.Trace.Single(x => x.Point == TracePoints.Swing).Value!;

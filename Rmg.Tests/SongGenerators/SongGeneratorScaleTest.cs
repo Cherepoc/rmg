@@ -19,7 +19,6 @@ public sealed class SongGeneratorScaleTest
         var (outside, checkedNotes) = (0, 0);
         foreach (var song in TestCorpus.Stream(32))
         {
-            var scales = SectionScales(song);
             // every stretch played as a section, an intro played as one and the ending among them, but where the chords solo,
             // their notes a solo's line in a line scale of its own (LineScales)
             foreach (var (index, span, isEnding, _) in song.Map.Plays.Where(x => !(song.Solos.TryGetValue(x.Index, out var solo) && solo.Soloists.Contains(TrackRole.Chords))))
@@ -28,7 +27,8 @@ public sealed class SongGeneratorScaleTest
                 checkedNotes++;
                 outside += span.Start < song.Map.Origin - 1e-9 || isEnding ? 1 : 0;
                 var state = note.Value.State;
-                var scale = Realizer.AlterScaleSteps(scales[span.SectionId].Offsets, state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } altered ? altered.Value : StepAlterations.None);
+                // the appearance's own scale, a variant's set a mode of its own among them
+                var scale = Realizer.AlterScaleSteps(((Scale)song.EntryAt(TracePoints.SectionScale, index)!.Value!).Offsets, state.GetStateValue(StateKinds.ScaleAlterations) is { IsSet: true } altered ? altered.Value : StepAlterations.None);
                 foreach (var pitch in note.Value.Pitches)
                     await Assert.That(scale.Contains((pitch - state.GetStateValue(StateKinds.KeyOffset) - state.GetStateValue(StateKinds.ChordShift)).Mod(12))).IsTrue()
                         .Because($"seed {song.Seed} at {note.Position}, {(isEnding ? "the ending" : $"appearance {index}")}");

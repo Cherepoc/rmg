@@ -59,7 +59,8 @@ public sealed class HarmonyRulesTest
     public async Task AContrastHome_IsAMajorKeysFifth_AndAMinorKeysRelativeMajor()
     {
         var (major, minor) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With(GenreChoices.SectionHome, "contrast")))))
+        // the homes the genre draws, an edited song's set of its own chords, whose first is its home, left out
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: With(GenreChoices.SectionHome, "contrast"))))))
         foreach (var home in song.Trace.Where(x => x.Point == TracePoints.SectionHome && (int)x.Value! != 0))
         {
             var scale = (Scale)song.Trace.Last(x => x.Point == TracePoints.SectionScale && x.Section == home.Section).Value!;
@@ -78,7 +79,8 @@ public sealed class HarmonyRulesTest
     [Test]
     public async Task AGenresSectionHomes_KeepToItsPool()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With(GenreChoices.SectionHome, "tonic")))))
+        // an edited song's set of its own chords, whose first is its home, left out
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: With(GenreChoices.SectionHome, "tonic"))))))
         foreach (var home in song.Trace.Where(x => x.Point == TracePoints.SectionHome))
             await Assert.That((int)home.Value!).IsEqualTo(0).Because($"seed {song.Seed}, section {home.Section}");
     }

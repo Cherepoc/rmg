@@ -42,6 +42,18 @@ public sealed class HarmonyValueTest
     private static string DrawnOf(CorpusSong song, int id, string choice) =>
         song.Trace.Where(x => x.Point == TracePoints.SectionValue && x.Section == id).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Choice == choice).Drawn.Option!;
 
+    /// <summary>
+    ///     A value of its harmony set at what the song drew, made of it: every section played at what it drew for every
+    ///     appearance, and an appearance made as a variant of its own, an edited song's take's, at what it drew itself where that
+    ///     is otherwise, as its harmony is drawn afresh.
+    /// </summary>
+    private static Set[] AtDrawn(CorpusSong song, string choice, Func<string, string> made) =>
+    [
+        ..PlayedOf(song).Select(id => new Set(FormOf(song).KeyOf(id), choice, made(DrawnOf(song, id, choice)), null)),
+        ..song.Variants.Order().Where(i => ValueAt(song, i, choice).Drawn.Option != DrawnOf(song, song.Map.Sections[i].SectionId, choice))
+            .Select(i => new Set(FormOf(song).KeyOf(song.Map.Sections[i].SectionId), choice, made(ValueAt(song, i, choice).Drawn.Option!), null) { Appearance = AppearanceOf(song, i) })
+    ];
+
     /// <summary>The scale an appearance plays, by its place among the song's sections.</summary>
     private static Scale ScaleAt(CorpusSong song, int index) => (Scale)song.EntryAt(TracePoints.SectionScale, index)!.Value!;
 
@@ -53,6 +65,12 @@ public sealed class HarmonyValueTest
     /// <summary>The sections the song plays, by their ids, in the order they first play.</summary>
     private static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
 
+    /// <summary>The section the song plays first, by its id, an edited order's, which may play its base's first later or not at all.</summary>
+    private static int FirstOf(CorpusSong song) => song.Map.Sections[0].SectionId;
+
+    /// <summary>The section the song plays last, by its id, an edited order's, whose home is the song's tonic.</summary>
+    private static int LastOf(CorpusSong song) => song.Map.Sections[^1].SectionId;
+
     // whether a section loops the song's first's lines, as it is made, its first appearance's
     private static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id);
 
@@ -63,8 +81,8 @@ public sealed class HarmonyValueTest
     private static int? FreeSection(CorpusSong song)
     {
         var form = FormOf(song);
-        var free = PlayedOf(song).Where(id => id != form.SectionIds[0] && !Loops(song, id)).ToArray();
-        return free.Length == 0 ? null : free.Contains(form.SectionIds[form.SectionIds.Length / 2]) ? form.SectionIds[form.SectionIds.Length / 2] : free[0];
+        var free = PlayedOf(song).Where(id => id != FirstOf(song) && !Loops(song, id)).ToArray();
+        return free.Length == 0 ? null : free.Contains(song.Map.Sections[song.Map.Sections.Length / 2].SectionId) ? song.Map.Sections[song.Map.Sections.Length / 2].SectionId : free[0];
     }
 
     private static double LeanOf(CorpusSong song) => (((double Lean, bool HasTarget))song.Trace.Single(x => x.Point == TracePoints.PlaysLean).Value!).Lean;
@@ -107,12 +125,12 @@ public sealed class HarmonyValueTest
         {
             var form = FormOf(song);
             loops += PlayedOf(song).Count(id => Loops(song, id));
-            var set = With(song, [..PlayedOf(song).Select(id => new Set(form.KeyOf(id), choice, DrawnOf(song, id, choice), null))]);
+            var set = With(song, AtDrawn(song, choice, x => x));
             await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
             await Assert.That(set.Song.Edits!.Overridden.Where(x => x.Choice == choice)).IsEmpty().Because($"seed {song.Seed}");
             var at = song.Map.Sections.Length - 1;
             var (id, appearance) = (song.Map.Sections[at].SectionId, AppearanceOf(song, at));
-            var own = With(song, new Set(form.KeyOf(id), choice, DrawnOf(song, id, choice), null) { Appearance = appearance });
+            var own = With(song, new Set(form.KeyOf(id), choice, ValueAt(song, at, choice).Drawn.Option, null) { Appearance = appearance });
             var inherited = (ImmutableDictionary<string, ImmutableDictionary<string, double>>)song.Trace.Single(x => x.Point == TracePoints.PartRhythms).Value!;
             var bass = GenreChoices.Rhythms[RhythmPart.Bass].Name;
             var nothing = With(song, new Set(form.KeyOf(id), bass, "speed", inherited[bass]["speed"]) { Appearance = appearance });
@@ -149,7 +167,7 @@ public sealed class HarmonyValueTest
         foreach (var song in songs)
         {
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             var given = PlayedOf(song).ToDictionary(id => id, id => OtherThan(DrawnOf(song, id)));
             var set = With(song, [..given.Select(x => new Set(form.KeyOf(x.Key), Mode, x.Value, null))]);
             var spans = set.Map.Sections;
@@ -209,7 +227,7 @@ public sealed class HarmonyValueTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: deceiving, Length: 150)))))
         {
             var form = FormOf(song);
-            var others = PlayedOf(song).Where(id => id != form.SectionIds[0]).ToArray();
+            var others = PlayedOf(song).Where(id => id != FirstOf(song)).ToArray();
             var set = With(song, [..others.Select(id => new Set(form.KeyOf(id), Mode, SongSets.NameOfScale(Rmg.Core.Composition.Scales.Locrian), null))]);
             await Assert.That(LeanOf(set)).IsEqualTo(LeanOf(song)).Because($"seed {song.Seed}");
             string Deceptions(CorpusSong of) => string.Join(" ", of.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence && x.Track == SectionGenerator.SectionTrace)
@@ -233,7 +251,7 @@ public sealed class HarmonyValueTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: HalfLoops, Length: 150)))))
         {
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             var looping = PlayedOf(song).Where(id => Loops(song, id)).ToArray();
             if (looping.Length == 0)
                 continue;
@@ -291,7 +309,7 @@ public sealed class HarmonyValueTest
         {
             var form = FormOf(song);
             var spans = song.Map.Sections;
-            var repeated = PlayedOf(song).Where(id => id != form.SectionIds[0] && !Loops(song, id) && spans.Count(x => x.SectionId == id) > 1).ToArray();
+            var repeated = PlayedOf(song).Where(id => id != FirstOf(song) && !Loops(song, id) && spans.Count(x => x.SectionId == id) > 1).ToArray();
             if (repeated.Length == 0)
                 continue;
             songs++;
@@ -299,7 +317,8 @@ public sealed class HarmonyValueTest
             var at = Enumerable.Range(0, spans.Length).Last(i => spans[i].SectionId == id);
             var mode = OtherThan(DrawnOf(song, id));
             var set = With(song, new Set(form.KeyOf(id), Mode, mode, null) { Appearance = AppearanceOf(song, at) });
-            await Assert.That(set.Variants).IsEquivalentTo([at]).Because($"seed {song.Seed}");
+            // beside an edited song's own variants, a take's
+            await Assert.That(set.Variants).IsEquivalentTo(song.Variants.Add(at)).Because($"seed {song.Seed}");
             for (var i = 0; i < spans.Length; i++)
                 await Assert.That(SongSets.NameOfScale(ScaleAt(set, i))).IsEqualTo(i == at ? mode : SongSets.NameOfScale(ScaleAt(song, i))).Because($"seed {song.Seed}, appearance {i}");
         }
@@ -632,7 +651,8 @@ public sealed class HarmonyValueTest
                 var because = $"seed {song.Seed}, appearance {i}, {given[id]}";
                 var record = ValueAt(set, i, Pace);
                 var (_, drawn, used, rule, misfit) = harmonies[i].Of(SongSets.HarmonicRhythm);
-                await Assert.That(record.Drawn.Option).IsEqualTo(DrawnOf(song, id, Pace)).Because(because);
+                // what the appearance drew, a variant's its own
+                await Assert.That(record.Drawn.Option).IsEqualTo(ValueAt(song, i, Pace).Drawn.Option).Because(because);
                 await Assert.That((drawn.Option, used.Option)).IsEqualTo((record.Drawn.Option, record.Used.Option)).Because(because);
                 var rhythm = At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, i);
                 var bars = HarmonicRhythm.BarsOf(given[id]);
@@ -690,7 +710,7 @@ public sealed class HarmonyValueTest
         foreach (var song in LoopingSongs(32))
         {
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             if (!PlayedOf(song).Any(id => Loops(song, id)))
                 continue;
             songs++;
@@ -780,7 +800,7 @@ public sealed class HarmonyValueTest
     private static int Within(int step) => (step + 3).Mod(7) - 3;
 
     /// <summary>Whether a section ends the song on its tonic, its home kept there: the song's last.</summary>
-    private static bool EndsOnTonic(CorpusSong song, int id) => FormOf(song).SectionIds[^1] == id;
+    private static bool EndsOnTonic(CorpusSong song, int id) => LastOf(song) == id;
 
     /// <summary>Whether a step of a scale may be a home: the tonic, or a step whose triad is major or minor, worked out from the scale's steps.</summary>
     private static bool IsHome(Scale scale, int step) => Within(step) == 0 || TriadOn(scale, step) is (4, 7) or (3, 7);
@@ -892,7 +912,8 @@ public sealed class HarmonyValueTest
                 var degrees = DegreesIn(given[id]);
                 var record = ValueAt(set, i, Chords);
                 var (_, drawn, used, rule, misfit) = harmonies[i].Of(SongSets.Chords);
-                await Assert.That(record.Drawn.Option).IsEqualTo(DrawnOf(song, id, Chords)).Because(because);
+                // what the appearance drew, a variant's its own
+                await Assert.That(record.Drawn.Option).IsEqualTo(ValueAt(song, i, Chords).Drawn.Option).Because(because);
                 await Assert.That((drawn.Option, used.Option)).IsEqualTo((record.Drawn.Option, record.Used.Option)).Because(because);
                 var count = At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, i).DrawnCount;
                 var laid = SongSets.NameOfDegrees(Laid(degrees, count));
@@ -907,7 +928,7 @@ public sealed class HarmonyValueTest
                         await Assert.That(used.Option).IsEqualTo(harmonies[0].Of(SongSets.Chords).Used.Option).Because(because);
                         told = LaidAs(given[id], used.Option!) ? null
                             : LoopsAt(song, i) ? LoopRule
-                            : $"with your chords on the {NameOf(set, form.SectionIds[0])} it loops the {NameOf(set, form.SectionIds[0])}";
+                            : $"with your chords on the {NameOf(set, FirstOf(song))} it loops the {NameOf(set, FirstOf(song))}";
                         break;
                     case null:
                         await Assert.That(LoopsAt(set, i)).IsFalse().Because(because);
@@ -979,7 +1000,7 @@ public sealed class HarmonyValueTest
         {
             var form = FormOf(song);
             var given = PlayedOf(song).ToDictionary(id => id, id => Shortest(DrawnOf(song, id, Chords)));
-            var set = With(song, [..given.Select(x => new Set(form.KeyOf(x.Key), Chords, x.Value, null))]);
+            var set = With(song, AtDrawn(song, Chords, Shortest));
             await Assert.That(set.Song.Edits!.Overridden.Where(x => x.Choice == Chords)).IsEmpty().Because($"seed {song.Seed}");
             await Assert.That(Midi(set).SequenceEqual(Midi(song))).IsTrue().Because($"seed {song.Seed}");
             var harmonies = HarmoniesOf(set);
@@ -997,12 +1018,12 @@ public sealed class HarmonyValueTest
             var looping = PlayedOf(song).Where(id => Loops(song, id)).ToArray();
             if (looping.Length == 0 || At<HarmonicRhythm>(song, TracePoints.HarmonicRhythm, 0).DrawnCount % 2 != 0)
                 continue;
-            var set = With(song, [..looping.Prepend(form.SectionIds[0]).Select(id => new Set(form.KeyOf(id), Chords, "1 5", null))]);
+            var set = With(song, [..looping.Prepend(FirstOf(song)).Select(id => new Set(form.KeyOf(id), Chords, "1 5", null))]);
             var harmonies = HarmoniesOf(set);
             for (var i = 0; i < set.Map.Sections.Length; i++)
                 loops += harmonies[i].Of(SongSets.Chords) is { Rule: StageRule.Loop, Used.Option: var used } && used != "1 5" && LaidAs("1 5", used!) ? 1 : 0;
             // the loops', the first's own set as it plays, a vamp or planing told where it drew other chords
-            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "set" && x.Choice == Chords && x.Section != form.KeyOf(form.SectionIds[0]).Value)).IsEmpty()
+            await Assert.That(set.Song.Edits!.Overridden.Where(x => x.What == "set" && x.Choice == Chords && x.Section != form.KeyOf(FirstOf(song)).Value)).IsEmpty()
                 .Because($"seed {song.Seed}");
         }
         Console.WriteLine($"{vamps} vamps and {loops} loops set degrees shorter than they play");
@@ -1189,7 +1210,7 @@ public sealed class HarmonyValueTest
         foreach (var song in LoopingSongs(64))
         {
             var form = FormOf(song);
-            var (first, last) = (form.SectionIds[0], form.SectionIds[^1]);
+            var (first, last) = (FirstOf(song), LastOf(song));
             if (first == last)
                 continue;
             var drawn = DegreesIn(DrawnOf(song, first, Chords));
@@ -1260,7 +1281,7 @@ public sealed class HarmonyValueTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: DeceivingLoops)))))
         {
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             if (At<HarmonicRhythm>(song, TracePoints.HarmonicRhythm, 0).DrawnCount % 4 != 0)
                 continue;
             var key = form.KeyOf(first);
@@ -1303,7 +1324,7 @@ public sealed class HarmonyValueTest
         var closed = 0;
         foreach (var song in TestCorpus.Stream(64).Select(TestCorpus.Unset))
         {
-            var last = FormOf(song).SectionIds[^1];
+            var last = LastOf(song);
             if (Loops(song, last))
                 continue;
             var set = With(song, new Set(FormOf(song).KeyOf(last), Chords, "6 4 1 5", null));
@@ -1411,7 +1432,7 @@ public sealed class HarmonyValueTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: DeceivingLoops)))))
         {
             var form = FormOf(song);
-            var first = form.SectionIds[0];
+            var first = FirstOf(song);
             var template = Rmg.Core.Composition.Progressions.Templates[song.Seed % Rmg.Core.Composition.Progressions.Templates.Length].Name;
             var set = With(song, new Set(form.KeyOf(first), Progression, template, null));
             var expected = new HashSet<string>();
