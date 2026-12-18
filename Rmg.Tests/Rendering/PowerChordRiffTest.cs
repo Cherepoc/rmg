@@ -13,9 +13,10 @@ public sealed class PowerChordRiffTest
         int notes = 0, fifths = 0, twinNotes = 0, sections = 0, landings = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("rock")))))
         {
-            // a section that does not chug, whose riff plays in power chords throughout (Chugs for one that does)
-            var chugs = song.Trace.Where(x => x.Point == TracePoints.Chugs && (bool)x.Value!).Select(x => x.Section).ToHashSet();
-            var power = song.Trace.Where(x => x.Point == TracePoints.RiffPowerChords && (bool)x.Value! && !chugs.Contains(x.Section)).Select(x => x.Section).ToHashSet();
+            // a section that neither chugs nor drones, whose riff plays in power chords throughout (Chugs for one that chugs; one
+            // that drones plays single notes over its open string, seeds 15, 19, 25, 39, 44, 62 and 63 at offset 20805000000)
+            var held = song.Trace.Where(x => x.Point is TracePoints.Chugs or TracePoints.Drone && (bool)x.Value!).Select(x => x.Section).ToHashSet();
+            var power = song.Trace.Where(x => x.Point == TracePoints.RiffPowerChords && (bool)x.Value! && !held.Contains(x.Section)).Select(x => x.Section).ToHashSet();
             foreach (var span in song.Map.Sections.Where(x => power.Contains(x.SectionId)))
             {
                 sections++;
@@ -41,8 +42,9 @@ public sealed class PowerChordRiffTest
         await Assert.That(sections).IsGreaterThan(5);
         await Assert.That(landings).IsGreaterThan(10);
         // a note at the top of its range taking its fifth an octave down, its landing on a chord a power chord too
-        // (LineChords.Riff), a fifth told by its pitch classes: 96% over these songs at offsets 0 and a million
-        await Assert.That(fifths / (double)notes).IsGreaterThan(0.9);
+        // (LineChords.Riff), a fifth told by its pitch classes: 96% over these songs at offsets 0 and a million with a droning
+        // section's single notes among them, every note without them (8,001 at offset 0 and 6,457 at 20805000000)
+        await Assert.That(fifths).IsEqualTo(notes);
         await Assert.That(twinNotes).IsEqualTo(0);
     }
 

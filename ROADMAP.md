@@ -1507,6 +1507,16 @@ not traced yet: a suspension's first step not sounded by the chords (seed 37 at 
 country walk-up into a line that has no walk (seed 20, `WalkUpTest`), and a polymeter section under a solo losing its
 figure (seed 38 appearance 1, `SoloWalkTest`).
 
+Run at 20805000000 on 18 December 2026 after the track editor's phase 3b E4: four tests that met songs they could not
+handle fixed (a clap doubling a lead outside the snare cycle, a droning riff's single notes, the deceptive cadence's
+sample widened to 128 songs, a chords set on the first section stopping a later section's loop), each failing at 03cd6548
+too but the last; left, failing at 03cd6548 too: a letter's take told not applied though it changed the song, its redraw
+leaving the part silent in that section, its B bars emptied with its A bars, not understood yet (seed 3, the
+counter-melody's letter 0 in section 3, `TakeTest.ALettersTake_DrawsThatLettersBarPatternsAgain_AndNoOther`;
+`SongDecisions.LetterNotPlayed` judges the section with the take in it). Untold: a set on the first section that stops a
+later section looping, its own set then refused there (the reverse is told). Heard as built: a clap bound to a drum
+outside the snare group plays its lead's backbeat beside a snare playing a polymeter's cycle.
+
 A page test failing now and then by its random song (14 December 2026): `HarmonyTest.TheKeyChordTempoAndMeter_AreShown_AndFollowASeek` needs three places away from a chord change and some songs have two; it wants a song of its own seed.
 
 ### Put off, with their reasons

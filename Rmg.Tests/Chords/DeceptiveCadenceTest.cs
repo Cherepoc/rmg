@@ -16,6 +16,13 @@ public sealed class DeceptiveCadenceTest
 {
     private const int SongCount = 64;
 
+    /// <summary>
+    ///     The songs a genre's share is measured on, twice the rule's, as a genre's sections deceive by their songs, a few of
+    ///     whose progression facets decide 64 songs' share: Cinematic piano's 10% at offset 0 and 9% at a million, but 2% at
+    ///     20805000000.
+    /// </summary>
+    private const int GenreSongCount = 128;
+
     /// <summary>The genres that name it.</summary>
     private static readonly string[] Named = ["chamber", "orchestral", "filmPiano", "symphonic", "ballad", "pop", "soul"];
 
@@ -100,7 +107,7 @@ public sealed class DeceptiveCadenceTest
     private static (double Deceived, double Heard) Measure(string label, Genre genre)
     {
         var (sections, deceived, ends, sixths, bars) = (0, 0, 0, 0, 0.0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, SongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, GenreSongCount), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
             foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence))
@@ -112,7 +119,7 @@ public sealed class DeceptiveCadenceTest
             foreach (var span in song.PlayedSpans)
             {
                 if (song.Trace.FirstOrDefault(x => x.Point == TracePoints.DeceptiveCadence && x.Section == span.SectionId && x.Value is not null) is not null)
-                    bars += span.Meter.PatternBarCount / (double)SongCount;
+                    bars += span.Meter.PatternBarCount / (double)GenreSongCount;
                 foreach (var pass in span.Patterns.Skip(1))
                 {
                     var (_, at, _) = pass;
@@ -151,7 +158,8 @@ public sealed class DeceptiveCadenceTest
     {
         var (deceived, heard) = Measure(genre, GenrePresets.Genre(genre));
         var (_, without) = Measure($"{genre} without it", Without(genre));
-        // seen 11% of Chamber's sections and 8% of Cinematic piano's, 64 songs each (22 November 2026)
+        // seen 11% of Chamber's sections and 8% of Cinematic piano's, 64 songs each (22 November 2026); of 128, 12% and 8% at
+        // offset 0, 8% and 6% at 20805000000, whose first 64 songs' Cinematic piano deceived in 2% (18 December 2026)
         await Assert.That(deceived).IsGreaterThan(0.03).Because(genre);
         // seen V–vi at 6% and 5% of their passes ending on V into another, against none without it
         await Assert.That(heard).IsGreaterThan(without).Because(genre);

@@ -920,7 +920,16 @@ public sealed class HarmonyValueTest
                         break;
                     case StageRule.Fit:
                         await Assert.That(count % degrees.Length).IsNotEqualTo(0).Because(because);
-                        await Assert.That(used.Option).IsEqualTo(drawn.Option).Because(because);
+                        // its own chords as drawn; but where it loops the first with nothing set and not with the first's chords
+                        // set, as their home is no longer the tonic the song's last must end on, its own drawn chords, which
+                        // the song with nothing set plays none of, from its home
+                        if (LoopsAt(song, i))
+                        {
+                            await Assert.That((DegreesIn(used.Option!).Length, DegreesIn(used.Option!)[0])).IsEqualTo((count, home.Mod(7) + 1)).Because(because);
+                            await PlaysTheDegrees(set, i, DegreesIn(used.Option!), home, because);
+                        }
+                        else
+                            await Assert.That(used.Option).IsEqualTo(drawn.Option).Because(because);
                         await Assert.That((misfit!.Kind, misfit.Chords, misfit.FirstFourBars, misfit.Cause))
                             .IsEqualTo((HarmonyMisfitKind.Chords, count, At<HarmonicRhythm>(set, TracePoints.HarmonicRhythm, i).Meter.PhraseBars > Meter.DefaultPhraseBars,
                                 ((Settable, string)?)null)).Because(because);

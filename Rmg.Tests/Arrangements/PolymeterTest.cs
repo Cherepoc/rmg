@@ -211,13 +211,18 @@ public sealed class PolymeterTest
     {
         var (checkedSections, struck) = (0, 0);
         // and its group's other drums, but one bound to the kick, a clap doubling it, which plays the kick's cycle (seed 60 at 0,
-        // a beat after the cells), judged where the kick strikes
+        // a beat after the cells), judged where the kick strikes; and one bound to another drum outside the group, which
+        // plays as its lead does, judged where its lead strikes (seed 44 at 514 at offset 20805000000, a clap doubling a drum
+        // the cycle leaves as it is)
         var snares = DrumGroups.Snare.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         var heads = DrumGroups.SnareHeads.ToHashSet();
         var kicks = DrumGroups.Kick.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         foreach (var song in Polymetric())
         foreach (var (span, plan) in Cycles(song))
         {
+            var leads = song.EntryAt(TracePoints.Doubles, Array.IndexOf([..song.Map.Sections], span))?.Value is ImmutableDictionary<int, Doubling> doubles
+                ? doubles.Where(x => snares.Contains(x.Key) && !heads.Contains(x.Key)).Select(x => x.Value.Lead).Where(x => !snares.Contains(x)).ToHashSet()
+                : [];
             if (!plan.Snare || song.IsSolo(span))
                 continue;
 
@@ -228,7 +233,7 @@ public sealed class PolymeterTest
                 starts.Add(Math.Round(at, 6));
             // but in the bar before a line, a phrase's end, which the fill takes, and on a phrase's first beat, where it lands
             bool Landing(double position) => Math.Abs(Math.IEEERemainder(position - span.Start, span.Meter.PhraseDuration)) < 1e-6 && position > span.Start + 1e-9;
-            var kicked = song.Song.Notes!.Where(x => kicks.Contains(x.Key)).SelectMany(x => x.Value).Select(x => Math.Round(x.Position, 6)).ToHashSet();
+            var kicked = song.Song.Notes!.Where(x => kicks.Contains(x.Key) || leads.Contains(x.Key)).SelectMany(x => x.Value).Select(x => Math.Round(x.Position, 6)).ToHashSet();
             var notes = song.Song.Notes!.Where(x => snares.Contains(x.Key)).SelectMany(x => x.Value.Where(n => heads.Contains(x.Key) || !kicked.Contains(Math.Round(n.Position, 6))))
                 .Where(x => x.Position >= span.Start - 1e-9 && x.Position < span.LastBar - 1e-9 && (x.Position - span.Start) % span.Meter.PhraseDuration < (span.Meter.PhraseBars - 1) * span.Meter.BarDuration
                             && !Landing(x.Position)).ToArray();
