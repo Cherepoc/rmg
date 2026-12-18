@@ -41,7 +41,7 @@ public sealed class InstrumentSwitchByEnergyTest
     public async Task APlainSectionsSwitch_GoesTheEnergysWay()
     {
         var genre = Switching(Genres.GenrePresets.Genre("trance"), new ByConvention(1, 1, 1), new ByConvention(1, 1, 1));
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0)), Genre: genre)));
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0)), Genre: genre))));
         var switches = 0;
         foreach (var song in songs)
         {

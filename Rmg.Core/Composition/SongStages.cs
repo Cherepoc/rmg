@@ -48,6 +48,12 @@ internal sealed record SongDraft(
     /// <summary>What every appearance drew of its tempo, by its place, which its tempo is played from with any sets (<see cref="SectionTempo.Play" />); none before the keys and tempos.</summary>
     public ImmutableArray<SectionTempo.Drawn> TempoDraws { get; init; } = [];
 
+    /// <summary>
+    ///     How the bass played its section's octaves in each appearance it plays in whose section plays them, by its place
+    ///     (<see cref="Articulations.Apply" />); none before the articulations, and none where they were left out.
+    /// </summary>
+    public ImmutableDictionary<int, BassOctaves>? BassOctaves { get; init; }
+
     /// <summary>Every appearance's tempo as a multiple of the song's as it plays, and why a set does not play, by its place (<see cref="SongStages.KeyChanges" />); none before.</summary>
     public ImmutableArray<(double Tempo, StageRule? Rule)> Tempos { get; init; } = [];
 
@@ -1041,4 +1047,19 @@ internal sealed record HookQuote(int Chorus, bool Still, bool KeyAlike, bool Tem
 {
     /// <summary>Whether the intro quotes the chorus, which it does where the chorus plays as the intro would.</summary>
     public bool Quotes => Still && KeyAlike && TempoAlike;
+}
+
+/// <summary>
+///     How a bass played its section's octaves in an appearance: on some note, or on none, as it has no weak note after
+///     another of its chord on its own line, or as every such note doubles another's line, walks or leads into the next
+///     chord, or is held back by more than one of these or by its range.
+/// </summary>
+internal enum BassOctaves
+{
+    Played,
+    NoCandidate,
+    Doubles,
+    Walks,
+    Leads,
+    Blocked
 }

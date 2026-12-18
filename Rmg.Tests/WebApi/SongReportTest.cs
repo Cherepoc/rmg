@@ -23,7 +23,7 @@ public sealed class SongReportTest
         // every value given and its report read, each song's in parallel, the givens of a song in turn
         var checks = TestCorpus.InParallel(Enumerable.Range(0, 64), seed =>
         {
-            var drawn = TestCorpus.Get(seed);
+            var drawn = TestCorpus.Unset(TestCorpus.Get(seed));
             var draws = drawn.Song.Draws!;
             var plain = Report(drawn);
             var pad = draws.Parts.Contains(TrackRole.Pad);
@@ -38,10 +38,10 @@ public sealed class SongReportTest
                 ("key", new SongOverrides(Key: (plain.Key.Value + 5) % 12), x => [x.Key]),
                 ("swing", new SongOverrides(Swing: draws.SwingAmount > 0.5 ? 0.2 : 0.8), x => [x.Swing])
             ];
-            var given = values.SelectMany(value => value.Read(Report(TestCorpus.Get(seed, value.Given with { Form = drawn.Overrides.Form }))).Zip(value.Read(plain),
+            var given = values.SelectMany(value => value.Read(Report(TestCorpus.Unset(TestCorpus.Get(seed, value.Given with { Form = drawn.Overrides.Form })))).Zip(value.Read(plain),
                 (x, unedited) => (Name: $"{value.Name} seed {seed}", x.IsGiven, x.Chose, Unedited: unedited.Value, UneditedChose: unedited.Chose))).ToList();
             // a part given in or out, the pad, which the song can play without and with
-            var parts = Report(TestCorpus.Get(seed, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Pad, !pad), Form: drawn.Overrides.Form)));
+            var parts = Report(TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Pad, !pad), Form: drawn.Overrides.Form))));
             given.Add(($"parts seed {seed}", parts.Parts["pad"].Plays.IsGiven, Chose(parts.Parts["pad"].Plays.Chose), pad ? 1 : 0, Chose(plain.Parts["pad"].Plays.Chose)));
             return given;
         });

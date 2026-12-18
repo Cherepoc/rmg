@@ -14,7 +14,7 @@ public sealed class SungEighthsTest
     public async Task ThePlainestSong_SingsEverySectionInEighths_AndTheWildestNone(double unconventionality)
     {
         var sections = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: unconventionality))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: unconventionality)))))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.SungEighths))
         {
             sections++;

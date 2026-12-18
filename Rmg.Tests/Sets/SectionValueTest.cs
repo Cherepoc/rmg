@@ -481,7 +481,7 @@ public sealed class SectionValueTest
             var set = With(song, new Set(key, TimeFeel, "double", null));
             await Assert.That(ReportedOf(set, key, TimeFeel, null).Single().Rule).IsEqualTo("a breakdown plays in half time").Because($"seed {song.Seed}");
             var index = Enumerable.Range(0, spans.Length).First(i => spans[i].SectionId == id);
-            await Assert.That(ValueAt(set, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null)).Because($"seed {song.Seed}");
+            await Assert.That(ValueAt(set, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null) { Rule = StageRule.Breakdown }).Because($"seed {song.Seed}");
             await Assert.That(ValueAt(song, index, TimeFeel)).IsEqualTo(new SectionValueTrace(TimeFeel, null, new SetValue("half", null), new SetValue("half", null), null)).Because($"seed {song.Seed}");
             breakdowns++;
         }

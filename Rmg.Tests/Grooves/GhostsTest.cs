@@ -39,7 +39,7 @@ public sealed class GhostsTest
         var count = 0;
         foreach (var seed in Enumerable.Range(0, 16))
         {
-            var (with, without) = (TestCorpus.Get(seed, new SongOverrides(Genre: With("funk", 1))), TestCorpus.Get(seed, new SongOverrides(Genre: With("funk", 0))));
+            var (with, without) = (TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: With("funk", 1)))), TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: With("funk", 0)))));
             foreach (var (position, velocity, loudest) in Added(with, without))
             {
                 count++;

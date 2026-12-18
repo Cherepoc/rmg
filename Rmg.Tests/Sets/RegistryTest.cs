@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 2", "step 3", "step 5", "step 6", "step 7", "step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 3", "step 5", "step 6", "step 7", "step 8", "step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,13 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 2
-        Of("sung", "eighths", Class.AwaitingEntry, "step 2"),
-        Every("octaveBass", 1, Class.AwaitingEntry, "step 2"),
-        Every("alternatingBass", 2, Class.AwaitingEntry, "step 2"),
-        Every("hook", 3, Class.AwaitingEntry, "step 2"),
-        Of("riff", "powerChords chugs drone hook", Class.AwaitingEntry, "step 2"),
-        Of("doubling", "twin", Class.AwaitingEntry, "step 2"),
         // its entry in step 3
         Every("hatRolls", 1, Class.AwaitingEntry, "step 3"),
         Every("hatRollRate", 3, Class.AwaitingEntry, "step 3"),
@@ -234,12 +227,12 @@ public sealed class RegistryTest
     private static readonly ImmutableDictionary<string, ImmutableArray<(string File, int Times)>> Allowed = new Dictionary<string, ImmutableArray<(string File, int Times)>>
     {
         ["Alone"] = [("Composition/Sets.cs", 1), ("Composition/Texture.cs", 1)],
-        ["AlternatingBass"] = [("Composition/SectionGenerator.cs", 2)],
+        ["AlternatingBass"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Articulation"] = [("Composition/ArticulationChoices.cs", 4), ("Composition/SongDecisions.cs", 1)],
         ["ArticulationModes"] = [("Composition/InstrumentsOverTime.cs", 1)],
         ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1)],
         ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1)],
-        ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1)],
+        ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1)],
         ["DrumRoles"] = [("Composition/DrumRoles.cs", 6)],
         ["EnsembleHits"] = [("Composition/StopTime.cs", 1)],
@@ -251,13 +244,13 @@ public sealed class RegistryTest
         ["HarmonyDevices"] = [("Composition/InnerLines.cs", 2), ("Composition/Reharmonisation.cs", 1), ("Composition/SectionPedals.cs", 1)],
         ["HatRollRate"] = [("Composition/HatRolls.cs", 1)],
         ["HatRolls"] = [("Composition/HatRolls.cs", 1), ("Composition/Mood.cs", 1)],
-        ["Hook"] = [("Composition/SectionGenerator.cs", 2)],
+        ["Hook"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Instruments"] = [("Composition/InstrumentsOverTime.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongTracks.cs", 1)],
         ["KeyChanges"] = [("Composition/KeyChange.cs", 3), ("Composition/Sets.cs", 1)],
         ["Levels"] = [("Composition/VelocityLayers.cs", 1)],
         ["LineChords"] = [("Composition/LineChords.cs", 1)],
         ["Meter"] = [("Composition/Meter.cs", 1), ("Composition/SectionMeter.cs", 1), ("Composition/Sets.cs", 1)],
-        ["OctaveBass"] = [("Composition/SectionGenerator.cs", 1)],
+        ["OctaveBass"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["PartArpeggios"] = [("Composition/Arpeggios.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongViews.cs", 2)],
         ["PartFeels"] = [("Composition/PatternGenerator.cs", 2), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongTracks.cs", 3)],
         ["Planing"] = [("Composition/SectionGenerator.cs", 2)],
@@ -267,7 +260,7 @@ public sealed class RegistryTest
         ["Push"] = [("Composition/Pushes.cs", 1)],
         ["Rests"] = [("Composition/Arrangement.cs", 1), ("Composition/Sets.cs", 1)],
         ["Rhythms"] = [("Composition/DrumRoles.cs", 3), ("Composition/GenreRhythm.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongDecisions.cs", 1), ("Composition/SongTracks.cs", 2)],
-        ["Riff"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 4), ("Composition/SongStages.cs", 1)],
+        ["Riff"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 4), ("Composition/Sets.cs", 1), ("Composition/SongStages.cs", 1)],
         ["Scale"] = [("Composition/ChordScales.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Scales.cs", 2), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
         ["SectionChanges"] = [("Composition/SectionMeter.cs", 1), ("Composition/SectionTempo.cs", 2), ("Composition/Sets.cs", 2), ("Composition/ShortBars.cs", 1), ("Composition/SongStages.cs", 1)],
         ["SectionHome"] = [("Composition/Progressions.cs", 1), ("Composition/Sets.cs", 1)],
@@ -280,7 +273,7 @@ public sealed class RegistryTest
         ["Soloists"] = [("Composition/Solos.cs", 1)],
         ["Solos"] = [("Composition/Solos.cs", 8)],
         ["StopTime"] = [("Composition/StopTime.cs", 2)],
-        ["Sung"] = [("Composition/BarStateGenerator.cs", 1), ("Composition/SectionGenerator.cs", 2)],
+        ["Sung"] = [("Composition/BarStateGenerator.cs", 1), ("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Texture"] = [("Composition/Sets.cs", 2), ("Composition/Texture.cs", 1)],
         ["Turnaround"] = [("Composition/SectionGenerator.cs", 1)],
         ["Vamp"] = [("Composition/SectionGenerator.cs", 1)],
@@ -402,7 +395,7 @@ public sealed class RegistryTest
     ///     Every entry outside the parts' choices records what it drew and played (<see cref="TracePoints.SectionValue" />)
     ///     wherever it is drawn, in the corpus's songs and in each made edited (<see cref="FormEdits.Edit" />), whose take of one
     ///     appearance plays a variant of its section: one landing where the section is made once in each appearance's section or
-    ///     variant, one set for every appearance only once in each section, and one landing in the appearance or a stage once in
+    ///     variant, a switch's once for each of its options, one set for every appearance only once in each section, and one landing in the appearance or a stage once in
     ///     each appearance, a setting's or a switch's once for each option it records, the same options in every appearance, a
     ///     part's instrument where the song plays the part. RF's part entries are recorded by points of their own.
     /// </summary>
@@ -437,8 +430,10 @@ public sealed class RegistryTest
                 {
                     if (entry.Landing == SetLanding.Section)
                     {
-                        if (song.EntriesAt(TracePoints.SectionValue, index).Count(x => ((SectionValueTrace)x.Value!).Choice == entry.Name) != 1)
-                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than once where appearance {index}'s {(song.Variants.Contains(index) ? "variant" : "section")} is made");
+                        // a switch's every option once, any other entry once
+                        string?[] made = [..song.EntriesAt(TracePoints.SectionValue, index).Select(x => (SectionValueTrace)x.Value!).Where(x => x.Choice == entry.Name).Select(x => x.Option).Order()];
+                        if (!made.SequenceEqual(entry.ByOption ? entry.Options.Order().Cast<string?>() : [null]))
+                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than once{(entry.ByOption ? " an option" : "")} where appearance {index}'s {(song.Variants.Contains(index) ? "variant" : "section")} is made");
                         continue;
                     }
                     string?[] recorded = [..values.Where(x => x.Appearance == index && x.Choice == entry.Name).Select(x => x.Option).Order()];

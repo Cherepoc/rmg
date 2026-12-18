@@ -167,6 +167,9 @@ internal static partial class Articulations
         var stroke = draft.Timeline.CommonStateTimelineMap.GetEffectiveStateMapAt(0).GetStateValue(CompositionStateKinds.Stroke);
         var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         var result = notes.ToBuilder();
+        // the appearances whose section plays the bass in octaves and whose bass plays a note, and what held back each note
+        // that could have taken an octave, a weak note after another of its chord on its own line, null where one took it
+        var octaveBass = new Dictionary<int, HashSet<BassOctaves>>();
         foreach (var (track, timeline) in notes)
         {
             if (song.Tracks.Definitions[track] is not PitchInstrumentTrack part)
@@ -244,11 +247,20 @@ internal static partial class Articulations
                 var walks = state.GetStateValue(CompositionStateKinds.Walk) > 0;
                 var sameChordBefore = i > 0 && timeline[i - 1].Value.State.GetStateValue(StateKinds.ChordChange) == state.GetStateValue(StateKinds.ChordChange)
                                       && song.Form.Map.PlayingAt(timeline[i - 1].Position)?.Index == section;
-                if (part.Role == TrackRole.Bass && ownLine && !doubled && !walks && sameChordBefore && section >= 0 && song.Sections[section].OctaveBass && !song.Sections[section].Chugs && weak && !leads
-                    && played[i - 1] is var before && (octaved[i - 1] || before.All(x => x + 12 <= top) || before.All(x => x - 12 >= bottom)))
+                var octaves = part.Role == TrackRole.Bass && section >= 0 && song.Sections[section].OctaveBass && !song.Sections[section].Chugs;
+                var candidates = octaves ? octaveBass.TryGetValue(section, out var held) ? held : octaveBass[section] = [] : null;
+                if (octaves && ownLine && sameChordBefore && weak)
                 {
-                    pitches = octaved[i - 1] ? played[i - 2 < 0 ? 0 : i - 2] : [..before.Select(x => before.All(y => y + 12 <= top) ? x + 12 : x - 12)];
-                    octaved[i] = !octaved[i - 1];
+                    var before = played[i - 1];
+                    var fits = octaved[i - 1] || before.All(x => x + 12 <= top) || before.All(x => x - 12 >= bottom);
+                    if (!doubled && !walks && !leads && fits)
+                    {
+                        pitches = octaved[i - 1] ? played[i - 2 < 0 ? 0 : i - 2] : [..before.Select(x => before.All(y => y + 12 <= top) ? x + 12 : x - 12)];
+                        octaved[i] = !octaved[i - 1];
+                        candidates!.Add(BassOctaves.Played);
+                    }
+                    else
+                        candidates!.Add(doubled ? BassOctaves.Doubles : walks ? BassOctaves.Walks : leads ? BassOctaves.Leads : BassOctaves.Blocked);
                 }
                 // a bass on a cycle of its chord's steps, its strong notes taking them by turns while the chord lasts, an
                 // alternation's from the step its line landed the chord on, as its approach led into it, the root where it landed
@@ -379,7 +391,16 @@ internal static partial class Articulations
             if (timeline.Any(x => Has(x.Value, PartArticulation.Frames)))
                 result[track] = Frames(timeline, position => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position)));
 
-        return draft with { Notes = result.ToImmutable() };
+        // played where a note took an octave, else held back by what held back every note that could have, more than one
+        // thing or its range alike told as blocked, or by its having no such note
+        return draft with
+        {
+            Notes = result.ToImmutable(),
+            BassOctaves = octaveBass.ToImmutableDictionary(x => x.Key, x => x.Value.Contains(BassOctaves.Played) ? BassOctaves.Played
+                : x.Value.Count == 0 ? BassOctaves.NoCandidate
+                : x.Value.Count == 1 ? x.Value.Single()
+                : BassOctaves.Blocked)
+        };
     }
 
     /// <summary>

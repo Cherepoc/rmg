@@ -209,7 +209,13 @@ public static class SongGenerator
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
     ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
     ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />); the
-    ///     harmony's (<see cref="HarmonyNotes" />); and a meter's (<see cref="MeterNotes" />).
+    ///     harmony's (<see cref="HarmonyNotes" />); a meter's (<see cref="MeterNotes" />); a riff's device set otherwise than drawn
+    ///     in a song with no riff: its chugs, which mute the other guitars' and a picked bass's repeats where one plays, and its
+    ///     others, heard only where the riff plays as a section would otherwise be silent, where it plays in none; what a device
+    ///     set moves of the others or of a loop (<see cref="DeviceReach" />); and a bass's octaves set where an appearance's bass
+    ///     plays them on no note, as they move only a weak note after another of its chord on its own line, not one doubling a
+    ///     line, a walk's or one leading into the next chord, told why where one thing alone held them back
+    ///     (<see cref="OctavesNote" />), and nothing where the articulations, which play them, were left out.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song, SongDraft staged) =>
         (from set in song.Sets.All
@@ -232,6 +238,22 @@ public static class SongGenerator
             from note in InstrumentNotes(song, staged, set)
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
         .Concat(HarmonyNotes(song))
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Riff.Name && song.Absent.Contains(TrackRole.Riff)
+            let changed = Reached(song, set).Where(index => song.SectionAt(index).DeviceOf(SongSets.Riff, set.Option).Drawn.Value != set.Value).ToArray()
+            let note = set.Option == "chugs"
+                ? set.Value == 1 && changed.Any(index => PartPlays(song, staged, index, Articulations.Chugs))
+                    ? "the song has no riff: the guitars' and a picked bass's repeats are muted here, and the bass plays no octaves" : null
+                : changed.Length > 0 && !changed.Any(index => PartPlays(song, staged, index, (role, _) => role == TrackRole.Riff))
+                    ? "the song has no riff: a riff left out plays only where a section would otherwise be silent, as none here is" : null
+            where note is not null
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
+        .Concat(DeviceReach(song))
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.OctaveBass.Name && set.Value == 1 && staged.BassOctaves is not null
+            let unplayed = Reached(song, set).Select(index => staged.BassOctaves!.GetValueOrDefault(index, BassOctaves.Played)).Where(x => x != BassOctaves.Played).Distinct().ToArray()
+            where unplayed is [var only] && OctavesNote(only) is not null
+            select new Overridden("note", OctavesNote(unplayed[0])!) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.Meter.Name
             from note in MeterNotes(song, staged, set)
@@ -436,6 +458,85 @@ public static class SongGenerator
         : hook.Quotes ? "the hook intro quotes it now, as it starts in the intro's key and at its tempo"
         : "the hook intro no longer quotes it, as it starts in a key or at a tempo of its own";
 
+    /// <summary>Whether a part plays a note as an appearance, by its place, an intro's window or the ending's as it plays them, by its role and the program it plays the note on.</summary>
+    private static bool PartPlays(SongDecisions song, SongDraft staged, int index, Func<TrackRole, int, bool> who) =>
+        song.Tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack).Any(x => staged.Notes!.GetValueOrDefault(x.Key)?.Any(n =>
+            song.Form.Map.PlayingAt(n.Position)?.Index == index && who(x.Value.Role, InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)x.Value).InstrumentCode))) == true);
+
+    /// <summary>
+    ///     The devices of its riff, bass or melody a section plays otherwise than it drew, set nothing of their own, told on the set
+    ///     that moves them: a chugging riff, its twin leading or its drone set turning another device of its section on or off by
+    ///     the rule between them (<see cref="DeviceMoves" />); and a value set of the song's first section, every appearance's,
+    ///     that a section looping it plays too, its riff and bass the first's.
+    /// </summary>
+    private static IEnumerable<Overridden> DeviceReach(SongDecisions song)
+    {
+        string Name(int index) => SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant();
+        // whether an appearance plays a device of its section otherwise than drawn, set nothing at it
+        bool Moved(int index, Settable entry, string? option) =>
+            song.SectionAt(index).DeviceOf(entry, option) is var device && device.Used != device.Drawn
+            && song.Sets.At(song.AppearancesAt[index]).Of(entry, song.KeyOf(song.Played[index]), option) is null;
+        var notes = new List<(Set Set, string Note)>();
+        foreach (var set in song.Sets.All.Where(x => SongSets.LineDevices.Any(entry => entry.Name == x.Choice)))
+        {
+            var entry = SongSets.Settable[set.Choice];
+            foreach (var index in Reached(song, set))
+            {
+                var own = song.SectionAt(index).DeviceOf(entry, set.Option);
+                if (own.Used == own.Drawn)
+                    continue;
+                foreach (var (target, option, words) in DeviceMoves.Where(x => x.Source == entry && x.Option == set.Option).SelectMany(x => x.Targets))
+                    if (Moved(index, target, option))
+                        notes.Add((set, $"{words} {(song.SectionAt(index).DeviceOf(target, option).Used.Value == 1 ? "play" : "stop")}{(words.EndsWith('s') ? "" : "s")} here, as {DeviceWords(entry, set.Option!, own.Used.Value == 1)}"));
+            }
+            if (set.Appearance is not null)
+                continue;
+            for (var index = 0; index < song.Played.Count; index++)
+                if (song.SectionAt(index).LinesFrom is { } source && song.KeyOf(source) == set.Section && Moved(index, entry, set.Option))
+                    notes.Add((set, $"the {Name(index)} that loops it plays it too"));
+        }
+        return notes.Distinct().Select(x => new Overridden("note", x.Note)
+            { Section = x.Set.Section.Value, Choice = x.Set.Choice, Option = SongSets.Settable[x.Set.Choice].ByOption ? x.Set.Option : null, Appearance = x.Set.Appearance });
+    }
+
+    /// <summary>
+    ///     The devices a device of a section turns on or off by its rules (<see cref="SectionGenerator" />), each with the words
+    ///     that name it: a chugging riff its drone and its bass's octaves, its twin leading its chugs, its drone and its power
+    ///     chords, and its drone its power chords; made when asked, as the entries are made of the genre choices, whose own
+    ///     making reads this class's.
+    /// </summary>
+    private static (Settable Source, string Option, (Settable Target, string? Option, string Words)[] Targets)[] DeviceMoves =>
+    [
+        (SongSets.Riff, "chugs", [(SongSets.Riff, "drone", "the drone"), (SongSets.OctaveBass, "octaves", "the bass's octaves")]),
+        (SongSets.TwinLead, "twin", [(SongSets.Riff, "chugs", "the riff's chugs"), (SongSets.Riff, "drone", "the drone"), (SongSets.Riff, "powerChords", "the riff's power chords")]),
+        (SongSets.Riff, "drone", [(SongSets.Riff, "powerChords", "the riff's power chords")])
+    ];
+
+    /// <summary>What a riff's device or its twin's leading set does, playing or not, as a note tells why another device moves.</summary>
+    private static string DeviceWords(Settable entry, string option, bool plays) => (option, plays) switch
+    {
+        ("chugs", true) => "the riff chugs",
+        ("chugs", false) => "the riff no longer chugs",
+        ("twin", true) => "the twin leads",
+        ("twin", false) => "the twin no longer leads",
+        ("drone", true) => "the riff drones",
+        _ => "the riff no longer drones"
+    };
+
+    /// <summary>
+    ///     Why a bass set to play octaves plays them on no note of the appearances it reaches, all alike: its having no weak note
+    ///     after another of its chord on its own line, or every such note's doubling another part's line, walking or leading into
+    ///     the next chord; none where more than one thing or its range holds them back.
+    /// </summary>
+    private static string? OctavesNote(BassOctaves octaves) => octaves switch
+    {
+        BassOctaves.NoCandidate => "octaves need a busier bass: set its speed",
+        BassOctaves.Doubles => "the bass doubles another part's line here, which takes no octaves",
+        BassOctaves.Walks => "the bass walks here, which takes no octaves",
+        BassOctaves.Leads => "the bass's every repeat leads into the next chord here, which takes no octaves",
+        _ => null
+    };
+
     /// <summary>
     ///     What a tempo set reaches beyond the appearances it is set, each told once: every appearance that plays another tempo
     ///     than it would without the set, its section's later ones that keep the tempo it played at, and those after it that take
@@ -580,7 +681,8 @@ public static class SongGenerator
     ///     and a chords' pace by theirs, a loop's, a vamp's, planing's or the fact of one that does not fit, named where it
     ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; a part's
     ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); a meter by the
-    ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); and none for an energy.
+    ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); a device of the bass, the riff or the
+    ///     melody by the rule its section recorded (<see cref="GeneratedSection.Devices" />); and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -631,7 +733,8 @@ public static class SongGenerator
                     : null,
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
-            }.Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+            }.Concat(SongSets.LineDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) => DeviceRule(song, x, set, index)))))
+            .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
 
         // the rule a part plays its instrument set otherwise by, as the plan recorded it: its appearance's form holding it to
@@ -641,6 +744,31 @@ public static class SongGenerator
                 ? $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} "
                   + $"holds the {SongDescriptions.PartName(part)} on {GeneralMidi.Programs[program.Used].ToLowerInvariant()}"
                 : null;
+
+        // the rule a section plays a device of its bass, its riff or its melody set otherwise by, as the section recorded it
+        // (GeneratedSection.Devices): a loop's, playing its source's lines; a breakdown's, whose riff chugs and which no twin
+        // leads; the twin's, leading the riff in single notes; another device's of the section that excludes it, as a chugging
+        // riff does a drone and a bass's octaves, or a drone power chords; and a bass, a melody or a twin the song leaves out
+        private static string? DeviceRule(SongDecisions song, Settable entry, Set set, int index)
+        {
+            var section = song.SectionAt(index);
+            if (section.DeviceOf(entry, set.Option).Rule is not { } rule)
+                return null;
+            bool Plays(string option) => section.DeviceOf(SongSets.Riff, option).Used.Value == 1;
+            return rule switch
+            {
+                StageRule.Loop when entry == SongSets.TwinLead => "a loop plays the first section's riff, which no twin leads",
+                StageRule.Loop => LoopRule(song, index),
+                StageRule.Breakdown => entry == SongSets.TwinLead ? "a breakdown has no twin lead" : "a breakdown's riff chugs on its pedal",
+                StageRule.Twin => "the riff's twin leads here, the riff in single notes",
+                StageRule.Excludes when entry == SongSets.OctaveBass => "the section chugs: its bass plays no octaves",
+                StageRule.Excludes when set.Option == "drone" => Plays("chugs") ? "the riff chugs here, on no open string" : "the riff's twin leads here, the riff in single notes",
+                StageRule.Excludes => "the riff drones here, in single notes",
+                StageRule.Absent when entry == SongSets.TwinLead => "the song has no twin to lead its riff",
+                StageRule.Absent => $"the song has no {SongDescriptions.PartName(entry == SongSets.OctaveBass || entry == SongSets.BassCycle ? TrackRole.Bass : TrackRole.Melody)}",
+                _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device records.")
+            };
+        }
 
         // a loop's harmony, its source's, which a set of the source's reaches; where it loops only as the song's first is set its
         // own chords, which start it on the tonic, that set named

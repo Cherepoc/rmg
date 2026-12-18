@@ -54,9 +54,9 @@ public sealed class GenreTest
             ("locrian", 0), ("mixolydian", 0), ("dorian", 0));
         for (var seed = 0; seed < 16; seed++)
         {
-            var song = TestCorpus.Get(seed, new SongOverrides(Genre: thirteen));
+            var song = TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: thirteen)));
             await Assert.That(Meter.NameOf((Meter)song.Trace.Single(x => x.Point == TracePoints.Meter).Value!)).IsEqualTo("13/16").Because($"seed {seed}");
-            await Assert.That(TestCorpus.Get(seed, new SongOverrides(Genre: harmonic)).Trace.Where(x => x.Point == TracePoints.SectionScale).Select(x => ((Scale)x.Value!).Name).Distinct())
+            await Assert.That(TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: harmonic))).Trace.Where(x => x.Point == TracePoints.SectionScale).Select(x => ((Scale)x.Value!).Name).Distinct())
                 .IsEquivalentTo([Rmg.Core.Composition.Scales.HarmonicMinor.Name]).Because($"seed {seed}");
         }
     }
@@ -227,7 +227,7 @@ public sealed class GenreTest
         var changed = 0;
         foreach (var seed in Enumerable.Range(0, 8))
         {
-            var song = TestCorpus.Get(seed, new SongOverrides(Base: 1, Genre: genre));
+            var song = TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 1, Genre: genre)));
             var meters = (ImmutableDictionary<int, Meter>)song.Trace.Single(x => x.Point == TracePoints.SectionMeter).Value!;
             await Assert.That(meters.Values.All(x => Meter.NameOf(x) is "4/4" or "3/4")).IsTrue();
             var scales = song.Trace.Where(x => x.Point == TracePoints.SectionScale).Select(x => ((Scale)x.Value!).Name).ToArray();

@@ -102,7 +102,19 @@ public enum StageRule
     Planing,
 
     /// <summary>A value the section holds as it is, as a held home holds its first chord.</summary>
-    Held
+    Held,
+
+    /// <summary>A breakdown, whose riff chugs on its pedal and which no twin leads.</summary>
+    Breakdown,
+
+    /// <summary>A part the song leaves out, whose device nothing plays.</summary>
+    Absent,
+
+    /// <summary>The riff's twin leading, the riff in single notes, neither in power chords nor chugging.</summary>
+    Twin,
+
+    /// <summary>Another device of the section's that excludes it, as a chugging riff a drone and a bass's octaves.</summary>
+    Excludes
 }
 
 /// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
@@ -113,7 +125,11 @@ public sealed record SetValue(string? Option, double? Value);
 ///     it is set, by the entry's name and, a setting's or a switch's, its option.
 /// </summary>
 /// <param name="Appearance">The appearance it was decided in, by its place among the song's sections, an appearance's or a stage's landing; none for the section's.</param>
-public sealed record SectionValueTrace(string Choice, string? Option, SetValue Drawn, SetValue Used, int? Appearance);
+public sealed record SectionValueTrace(string Choice, string? Option, SetValue Drawn, SetValue Used, int? Appearance)
+{
+    /// <summary>The rule that plays a set otherwise, where a landing records it (<see cref="SongSets.Switch" />); none where nothing is set, it plays as set or its landing records none.</summary>
+    public StageRule? Rule { get; init; }
+}
 
 /// <summary>
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
@@ -306,6 +322,48 @@ public sealed class SongSets
     /// <summary>A program as a part's instrument entry names it, its option, every General MIDI instrument's name, the role's own or not (<see cref="Instruments" />).</summary>
     internal static string NameOfProgram(TrackRole part, int program) => GenreChoices.Name(InstrumentsOverTime.RoleOf(part)!.Everything.Single(x => x.Program == program).Name);
 
+    /// <summary>Whether a section's bass plays in octaves, its weak notes after one of the same chord an octave from it (<see cref="GenreChoices.OctaveBass" />).</summary>
+    public static Settable OctaveBass { get; } = new("octaveBass", SetKind.Switch, ["octaves"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.OctaveBass) };
+
+    /// <summary>
+    ///     The cycle a section's bass plays on its strong beats while a chord lasts: none, its root and fifth by turns, or a
+    ///     boogie, which plays over the alternation (<see cref="GenreChoices.AlternatingBass" />).
+    /// </summary>
+    public static Settable BassCycle { get; } = new("section.bassCycle", SetKind.Pool, ["none", "rootAndFifth", "boogie"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.AlternatingBass)
+    };
+
+    /// <summary>A bass cycle as the entry names it, a boogie's over an alternation's (<see cref="BassCycle" />).</summary>
+    internal static string NameOfCycle(bool alternates, bool boogie) => BassCycle.Options[boogie ? 2 : alternates ? 1 : 0];
+
+    /// <summary>
+    ///     The section's riff's devices, each on or off: in power chords, its and the guitars' repeats palm-muted, droning on
+    ///     its open string, and on a hook, its first bar's notes kept over the chords after it (<see cref="GenreChoices.Riff" />).
+    /// </summary>
+    public static Settable Riff { get; } = new("riff", SetKind.Switch, ["powerChords", "chugs", "drone", "hook"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.Riff, "powerChords", "chugs", "drone", "hook")
+    };
+
+    /// <summary>
+    ///     Whether a section's melody plays on a hook, its repeats its first bar's, a chorus's by its role or any other's, its
+    ///     repeats moved along the scale as the section draws it (<see cref="GenreChoices.Hook" />).
+    /// </summary>
+    public static Settable Hook { get; } = new("section.hook", SetKind.Switch, ["hook"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Hook) };
+
+    /// <summary>Whether a section's melody is sung in 8ths, no note of it shorter (<see cref="GenreChoices.Sung" />).</summary>
+    public static Settable Sung { get; } = new("sung", SetKind.Switch, ["eighths"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Sung, "eighths") };
+
+    /// <summary>Whether the riff's twin leads a section, the riff busier and in single notes, played as a soloist plays (<see cref="GenreChoices.Doubling" />).</summary>
+    public static Settable TwinLead { get; } = new("section.twinLead", SetKind.Switch, ["twin"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.Doubling, "twin")
+    };
+
+    /// <summary>The devices of a section's bass, its riff and its melody the editor sets (<see cref="SectionGenerator" />).</summary>
+    public static ImmutableArray<Settable> LineDevices { get; } = [OctaveBass, BassCycle, Riff, Hook, Sung, TwinLead];
+
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
@@ -324,6 +382,7 @@ public sealed class SongSets
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
             .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance, GenreChoices.Alone))
             .Concat(ByHand)
+            .Concat(LineDevices)
             .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 
@@ -414,6 +473,38 @@ public sealed class SongSets
             new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, drawn, used, appearance));
         return used;
     }
+
+    /// <summary>
+    ///     The value an entry plays in a section as the sets have it (<see cref="Decide(Settable, int, SectionKey, int?, SetValue)" />),
+    ///     where the section's rules play over what it draws and what it is set alike, such as a loop's its source's: what it
+    ///     drew recorded as the rules play it with nothing set, the section's other values as they draw, so that it is what
+    ///     plays unset; what it played as they play the set, or the drawn where none is, the other values as they play; and the
+    ///     rule that played the set otherwise, where one did.
+    /// </summary>
+    /// <param name="rule">
+    ///     What the section plays of the value set or drawn, and the rule it plays it by, none where it plays it as it is; told
+    ///     whether it plays it unset, so that a rule reading another value reads it as drawn there and as played otherwise.
+    /// </param>
+    internal SectionValueTrace Decide(Settable entry, int sectionId, SectionKey section, int? appearance, SetValue drawn, Func<SetValue, bool, (SetValue Plays, StageRule? Rule)> rule)
+    {
+        var played = rule(drawn, true).Plays;
+        var set = Of(entry, section, drawn.Option);
+        var (used, by) = rule(set ?? drawn, false);
+        var value = new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, played, used, appearance) { Rule = set is not null && used != set ? by : null };
+        StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}", value);
+        return value;
+    }
+
+    /// <summary>
+    ///     Whether a switch's option plays in a section, as the sets have it, over what the section drew
+    ///     (<see cref="Decide(Settable, int, SectionKey, int?, SetValue, Func{SetValue, bool, (SetValue, StageRule?)})" />), 1 on
+    ///     and 0 off: what it drew and what it played recorded as the section's rules play them, and the rule that played the
+    ///     set otherwise.
+    /// </summary>
+    /// <param name="rule">Whether the section plays the option drawn or set on, unset or not, and the rule it plays it by, none where it plays it as it is.</param>
+    internal SectionValueTrace Switch(Settable entry, string option, int sectionId, SectionKey section, int? appearance, bool drawn, Func<bool, bool, (bool Plays, StageRule? Rule)> rule) =>
+        Decide(entry, sectionId, section, appearance, new SetValue(option, drawn ? 1 : 0),
+            (value, unset) => rule(value.Value == 1, unset) is var (plays, by) ? (new SetValue(option, plays ? 1 : 0), by) : default);
 
     /// <summary>
     ///     The value an entry is set in a section as the appearance read in has it, its own over every appearance's: a pool's
