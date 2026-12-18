@@ -97,7 +97,59 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged)] } };
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged)] },
+            Offers = OffersOf(song, staged) };
+    }
+
+    /// <summary>
+    ///     What the editor may set the song's sections (<see cref="SongOffers" />): the options of the harmony's values the
+    ///     song's genre names, those its pool weighs at some end, the songs' own where it gives none; and what each template and
+    ///     each chords' pace would do in each appearance, as its harmony offers them, a template's chords named and a misfit
+    ///     worded in the appearance's key as it starts, a loop's every one its loop's rule, which a set of it there meets; whether
+    ///     its chords are held on its home, a vamp or planing; the tonic it is named in, its key's lift included; each degree's
+    ///     chord and numeral in its mode as it plays and as it drew it; and the counts of degrees its own chords are given in,
+    ///     those that divide its chords', the most first, as a count that does not is told.
+    /// </summary>
+    private static SongOffers OffersOf(SongDecisions song, SongDraft staged)
+    {
+        var genre = song.Genre;
+        ImmutableArray<string> Named(GenreChoice choice) => genre.Gives(choice) && genre.Pool<string>(choice, x => x) is { } pool
+            ? [..choice.Options.Select(x => x.Name).Distinct().Where(x => pool(x) is not null)]
+            : [..choice.Options.Where(x => x.IsPlayed).Select(x => x.Name).Distinct()];
+        var named = new Dictionary<string, ImmutableArray<string>>
+        {
+            [SongSets.Mode.Name] = Named(GenreChoices.Scale),
+            [SongSets.Progression.Name] = Named(GenreChoices.Progression),
+            [SongSets.HarmonicRhythm.Name] = Named(GenreChoices.HarmonicRhythm)
+        }.ToImmutableDictionary();
+        var key = song.CommonStateMap.GetStateValue(StateKinds.KeyOffset);
+        return new SongOffers(named, [
+            ..Enumerable.Range(0, song.Played.Count).Select(index =>
+            {
+                var tonic = (key + staged.Keys[index].Starts).Mod(12);
+                var made = song.SectionAt(index);
+                var harmony = made.HarmonySets;
+                // a loop's harmony its source's, which no set of its own moves
+                var loop = made.LinesFrom is null ? null : SectionValueRuleTable.LoopRule(song, index);
+                ImmutableArray<DegreeName> Degrees(string mode)
+                {
+                    var offsets = SongSets.ScaleOf(mode).Offsets;
+                    return
+                    [
+                        ..Enumerable.Range(0, Scales.StepCount).Select(step => (Step: step, Quality: ChordNames.Of(ChordNames.Triad(step, offsets))))
+                            .Select(x => new DegreeName(ChordNames.Numeral(x.Step, offsets, x.Quality), ChordNames.KeyNames[(tonic + offsets[x.Step]).Mod(12)] + x.Quality.Suffix))
+                    ];
+                }
+                var chords = SongSets.DegreesOf(harmony.Of(SongSets.Chords).Used.Option!)!.Value.Length;
+                return new AppearanceOffers([
+                    ..harmony.Offers.Select(x => new SetOffer(x.Entry.Name, x.Option,
+                        loop is null && !x.Chords.IsEmpty ? string.Join("–", x.Chords.Select(c => ChordNames.KeyNames[(tonic + c.Semitones).Mod(12)] + c.Suffix)) : null,
+                        loop ?? (x.Misfit is null ? null : Words(x.Misfit, tonic)), loop is not null ? "follows the loop" : x.Misfit is null ? null : ShortWords(x.Misfit)))
+                ], harmony.Held switch { StageRule.Vamp => "vamp", StageRule.Planing => "planing", _ => null }, tonic,
+                    Degrees(harmony.Of(SongSets.Mode).Used.Option!), Degrees(harmony.Of(SongSets.Mode).Drawn.Option!),
+                    [..Enumerable.Range(1, Math.Min(chords, SongSets.Chords.MaxCount!.Value)).Where(x => chords % x == 0).Reverse()]);
+            })
+        ]);
     }
 
     /// <summary>
@@ -494,6 +546,24 @@ public static class SongGenerator
     }
 
     /// <summary>
+    ///     A misfit in a few words, as an option the editor cannot offer says it beside its name (<see cref="Words" /> in full):
+    ///     "4 chords, 2 here", "no ♭VII above its home", "a phrase of 3 bars".
+    /// </summary>
+    internal static string ShortWords(HarmonyMisfit misfit)
+    {
+        string Needs() => ChordNames.DegreeNumeral(misfit.Step, misfit.Semitones);
+        return misfit.Kind switch
+        {
+            HarmonyMisfitKind.Count => $"{misfit.Template!.Steps.Length} chords, {misfit.Chords} here",
+            HarmonyMisfitKind.Interval => $"no {Needs()} above its home",
+            HarmonyMisfitKind.MajorFifth => $"no major {Needs()} above its home",
+            HarmonyMisfitKind.Quality => $"no chord on {Needs()} above its home",
+            HarmonyMisfitKind.Phrase => $"a phrase of {misfit.PhraseBars} bars",
+            _ => throw new ArgumentOutOfRangeException(nameof(misfit), misfit.Kind, null)
+        };
+    }
+
+    /// <summary>
     ///     The rule an appearance plays a value set it otherwise by, or not to be heard, read from what it plays, none where it
     ///     plays it as set, by the entry's own wording of it (<see cref="SectionValueRules" />).
     /// </summary>
@@ -574,7 +644,7 @@ public static class SongGenerator
 
         // a loop's harmony, its source's, which a set of the source's reaches; where it loops only as the song's first is set its
         // own chords, which start it on the tonic, that set named
-        private static string LoopRule(SongDecisions song, int index) => song.SectionAt(index).HarmonySets.DrawnLooped
+        internal static string LoopRule(SongDecisions song, int index) => song.SectionAt(index).HarmonySets.DrawnLooped
             ? "follows the section it loops: set the first section's"
             : $"with your chords on the {SongDescriptions.RoleName(song.Structure.Roles[song.Played[0]]).ToLowerInvariant()} it loops the "
               + $"{SongDescriptions.RoleName(song.Structure.Roles[song.Played[0]]).ToLowerInvariant()}";

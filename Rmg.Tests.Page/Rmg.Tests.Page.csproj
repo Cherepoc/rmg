@@ -13,6 +13,8 @@
     <ItemGroup>
       <!-- built first, and started as it is published, rather than referenced -->
       <ProjectReference Include="..\Rmg.WebApi\Rmg.WebApi.csproj" ReferenceOutputAssembly="false" />
+      <!-- the engine, whose rules a test compares the page's with, as the server keeps them -->
+      <ProjectReference Include="..\Rmg.Core\Rmg.Core.csproj" />
     </ItemGroup>
 
     <!--

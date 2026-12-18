@@ -19,6 +19,7 @@ public static class SongViews
     public static SongView Make(Song song, RenderedSong rendered, IReadOnlyList<StateTraceEntry> trace, IReadOnlyList<StateTraceEntry> variantTrace)
     {
         var map = song.Map!;
+        var offers = song.Offers ?? throw new ArgumentException("A song viewed is a generated one, with what its sections may be set.", nameof(song));
         var structure = (SongStructure)trace.First(x => x.Point == TracePoints.SongForm).Value!;
         // each appearance by what it is, its section's appearance in the form drawn and its copy
         var identities = (ImmutableArray<(int Ordinal, int Copy)>)trace.First(x => x.Point == TracePoints.AppearanceIdentities).Value!;
@@ -107,7 +108,8 @@ public static class SongViews
                     x => LettersOf(letters[index], x)!.Value is var pattern ? [..Enumerable.Range(0, span.BarCount).Select(bar => pattern[bar % pattern.Length])] : ImmutableArray<int>.Empty),
                 ChosenIn(index),
                 ValuesIn(index),
-                FillInto(span)
+                FillInto(span),
+                offers.Appearances[index]
             ))
         ];
         return new SongView(
@@ -120,7 +122,8 @@ public static class SongViews
             lean,
             hasTarget,
             song.Edits ?? SongEdits.None,
-            (ImmutableDictionary<string, ImmutableDictionary<string, double>>)trace.First(x => x.Point == TracePoints.PartRhythms).Value!
+            (ImmutableDictionary<string, ImmutableDictionary<string, double>>)trace.First(x => x.Point == TracePoints.PartRhythms).Value!,
+            offers.Genre
         );
     }
 }

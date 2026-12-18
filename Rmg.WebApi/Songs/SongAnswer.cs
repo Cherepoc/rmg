@@ -25,7 +25,8 @@ public sealed record SongViewResponse(
     double PlaysLean,
     bool HasTarget,
     SongEdits Edits,
-    ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms
+    ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms,
+    ImmutableDictionary<string, ImmutableArray<string>> GenreOptions
 )
 {
     public static SongViewResponse Of(SongView view) => new(
@@ -33,7 +34,7 @@ public sealed record SongViewResponse(
         new SpanResponse(Name(view.Intro.Kind), view.Intro.Start, view.Intro.End),
         [
             ..view.Appearances.Select(x => new AppearanceResponse(x.Section, x.Id, Name(x.Role), x.Ordinal, x.Copy, x.Start, x.End, x.FirstBar, x.BarCount, x.Energy, x.Passes,
-                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value), x.Chosen, x.Values, x.Fill))
+                [..x.Plays.Select(Name)], x.Letters.ToImmutableDictionary(l => Name(l.Key), l => l.Value), x.Chosen, x.Values, x.Fill, x.Offers))
         ],
         new SpanResponse(Name(view.Ending.Kind), view.Ending.Start, view.Ending.End),
         view.Bars,
@@ -41,7 +42,8 @@ public sealed record SongViewResponse(
         view.PlaysLean,
         view.HasTarget,
         view.Edits,
-        view.Rhythms
+        view.Rhythms,
+        view.GenreOptions
     );
 
     private static string Name<T>(T value) where T : notnull
@@ -57,7 +59,7 @@ public sealed record FormResponse(ImmutableArray<int> SectionIds, ImmutableDicti
 /// <summary>An intro or an ending: its kind, and where it plays, in seconds.</summary>
 public sealed record SpanResponse(string Kind, double Start, double End);
 
-/// <summary>An appearance of a section (<see cref="AppearanceView" />), its role and its parts by name, and the drums' fill into it.</summary>
+/// <summary>An appearance of a section (<see cref="AppearanceView" />), its role and its parts by name, the drums' fill into it, and what each option of a value set it would do there.</summary>
 public sealed record AppearanceResponse(
     long Section,
     int Id,
@@ -74,5 +76,6 @@ public sealed record AppearanceResponse(
     ImmutableDictionary<string, ImmutableArray<int>> Letters,
     ImmutableDictionary<string, string> Chosen,
     ImmutableDictionary<string, SectionValueView> Values,
-    FillView? Fill
+    FillView? Fill,
+    AppearanceOffers Offers
 );

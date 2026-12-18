@@ -33,6 +33,9 @@ public sealed class Song
     /// <summary>What a generated song's edits came to, those not applied and those a rule played otherwise; none for a song made otherwise.</summary>
     public SongEdits? Edits { get; init; }
 
+    /// <summary>What the editor may set a generated song's sections and what each would do there (<see cref="SongOffers" />); none for a song made otherwise.</summary>
+    public SongOffers? Offers { get; init; }
+
     /// <summary>
     ///     Every playing track's notes, by its number, as the song's generation decided them from its state; none for a
     ///     song made otherwise, which <c>Render</c> decides them for.

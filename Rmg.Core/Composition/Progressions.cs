@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
+using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
@@ -116,6 +117,18 @@ internal static class Progressions
             return null;
         var template = Templates.Single(x => x.Name == name);
         return [..Enumerable.Range(0, count).Select(i => Normalize(template.Steps[i % template.Steps.Length]))];
+    }
+
+    /// <summary>
+    ///     A template's chord on a root of it, a step above a section's home, as the section plays it where the template fits
+    ///     (<see cref="MisfitOf" />): its root in semitones above the section's tonic, and its name's suffix, its triad's as the
+    ///     scale makes it, a major fifth's major where the template names it so, as the cadence raises it.
+    /// </summary>
+    internal static (int Semitones, string Suffix) ChordOf(ProgressionTemplate template, Scale scale, int home, int step)
+    {
+        var degree = Mod(home + step);
+        var quality = ChordNames.Of(ChordNames.Triad(degree, scale.Offsets));
+        return (scale.Offsets[degree], template.MajorFifth && Mod(step) == 4 && !quality.Major ? "" : quality.Suffix);
     }
 
     /// <summary>

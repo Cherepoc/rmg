@@ -595,6 +595,8 @@ internal sealed class SectionGenerator
             : null;
         ImmutableArray<int> numerals = given is { } laid && chordsMisfit is null ? [..Enumerable.Range(0, drawnCount).Select(i => laid[i % laid.Length])] : ownDegrees;
         var ownChords = !numerals.SequenceEqual(ownDegrees);
+        // the home a template plays from, before the section's own chords move it
+        var templateHome = home;
         HarmonyMisfit? homeless = null;
         if (ownChords)
         {
@@ -728,7 +730,9 @@ internal sealed class SectionGenerator
         ])
         {
             // whether it loops and its cadence deceives as with none of its harmony set
-            DrawnLooped = reaches ? UnsetDrawOf(plan).Looped : looped, DrawnDeceives = (reaches ? UnsetDrawOf(plan).Harmony : played).Deceptive is not null
+            DrawnLooped = reaches ? UnsetDrawOf(plan).Looped : looped, DrawnDeceives = (reaches ? UnsetDrawOf(plan).Harmony : played).Deceptive is not null,
+            Offers = unset ? [] : OffersOf(plan, scale, templateHome, drawnCount, meter, modeSet, ownScale, paceSet, ownRhythm, facets),
+            Held = played.Vamps ? StageRule.Vamp : played.Planes ? StageRule.Planing : null
         };
         return (played, looped, sets);
     }
@@ -758,6 +762,21 @@ internal sealed class SectionGenerator
         var ownHome = plan.HasTonicHome ? 0 : Progressions.GenerateHome(Stream(plan.Id, SectionStream.Home), ownScale, plan.Role, _genre, facets[Facet.Progression]);
         return Progressions.MisfitOf(name, ownScale, ownHome, count) is null ? misfit with { Cause = (SongSets.Mode, mode.Option!) } : misfit;
     }
+
+    /// <summary>
+    ///     What each template and each chords' pace would do set the section, as it is made with the sets it has: a template's
+    ///     chords from its home where it fits, its misfit as a set of it would be told it else (<see cref="ProgressionMisfit" />),
+    ///     and a pace's misfit where its phrase does not share it alike; drawing nothing, so that the song is as it was.
+    /// </summary>
+    private ImmutableArray<HarmonyOffer> OffersOf(SectionPlan plan, Scale scale, int home, int count, Meter meter, SetValue? modeSet, Scale ownScale, SetValue? paceSet,
+        HarmonicRhythm ownRhythm, Unconventionality facets) =>
+    [
+        ..Progressions.Templates.Select(template => Progressions.MisfitOf(template.Name, scale, home, count) is null
+            ? new HarmonyOffer(SongSets.Progression, template.Name, null, [..template.Steps.Select(step => Progressions.ChordOf(template, scale, home, step))])
+            : new HarmonyOffer(SongSets.Progression, template.Name, ProgressionMisfit(plan, template.Name, scale, home, count, meter, modeSet, ownScale, paceSet, ownRhythm, facets), [])),
+        ..HarmonicRhythm.Spans.Select(x => x.Span.Value).Select(bars => new HarmonyOffer(SongSets.HarmonicRhythm, HarmonicRhythm.NameOf(bars),
+            HarmonicRhythm.Fits(bars, meter) ? null : new HarmonyMisfit(HarmonyMisfitKind.Phrase) { Bars = bars, PhraseBars = meter.PhraseBars }, []))
+    ];
 
     /// <summary>
     ///     Whether a section draws to loop the song's first section's harmony, its meter and its home aside: a genre's, from a
@@ -1508,7 +1527,20 @@ internal sealed record HarmonySets(ImmutableArray<HarmonyValue> Values)
 
     /// <summary>What the section drew and played of an entry, the rule that plays a set of it otherwise and why it does not fit.</summary>
     public HarmonyValue Of(Settable entry) => Values.Single(x => x.Entry == entry);
+
+    /// <summary>What each template and each chords' pace would do set the section, as the editor offers them (<see cref="HarmonyOffer" />); none for a section drawn unset.</summary>
+    public ImmutableArray<HarmonyOffer> Offers { get; init; } = [];
+
+    /// <summary>Whether its chords are held on its home as it plays them, a vamp's one chord (<see cref="StageRule.Vamp" />) or planing's shape (<see cref="StageRule.Planing" />); none where they move.</summary>
+    public StageRule? Held { get; init; }
 }
+
+/// <summary>
+///     What a value of a section's harmony would do set it, as it is made with the sets it has: a template's or a chords'
+///     pace's, by its option, the facts of the section it does not fit, none where it plays; and a template's chords where it
+///     plays, each its root in semitones above the section's tonic and its name's suffix, one pass of its roots.
+/// </summary>
+internal sealed record HarmonyOffer(Settable Entry, string Option, HarmonyMisfit? Misfit, ImmutableArray<(int Semitones, string Suffix)> Chords);
 
 /// <summary>What a section drew and played of a value of its harmony the editor may set (<see cref="HarmonySets" />).</summary>
 /// <param name="Drawn">What it plays with nothing set, its rules and a loop's first's among them.</param>

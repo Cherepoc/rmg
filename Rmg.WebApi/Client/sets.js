@@ -1,3 +1,4 @@
+import { DEGREES, degreesOf } from "./degrees.js";
 import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppearanceRead, isSameAppearance } from "./takes.js";
 
 /**
@@ -18,12 +19,19 @@ export const TIME_FEELS = { half: "Half time", written: "As written", double: "D
 /** A section's tempos, as ratios to the song's, the slower's first, the server's nine (SongSets.Tempo). */
 export const TEMPOS = ["2:3", "3:4", "4:5", "9:10", "1:1", "10:9", "5:4", "4:3", "3:2"];
 
+export { DEGREES, degreesOf, playsAs, readNumerals } from "./degrees.js";
+
+/** The modes a section is set, the server's thirteen scales by their names (SongSets.Mode), in its order. */
+export const MODES = ["naturalMinor", "major", "dorian", "mixolydian", "harmonicMinor", "phrygian", "lydian", "melodicMinor", "harmonicMajor", "locrian", "phrygianDominant",
+    "hungarianMinor", "doubleHarmonicMajor"];
+
 /**
  *     The values of a section's own set at its head (interaction §4, Values at a section), in the order its Values group
  *     lists them, each by its entry's name as a set names it, with its row's label and its domain, the server's
  *     (/api/songs/options, SongSets.ByHand): an amount's least, most and step, energy on the lane's scale in quarters
- *     and the key in whole semitones from the song's; a pool's options, none for the length's and the texture's, which
- *     are the genre's (/api/genres/choices).
+ *     and the key in whole semitones from the song's; a pool's options, none for the length's, the texture's, the
+ *     progression's and the chords' pace's, which are the genre's (/api/genres/choices); degrees' range and most count, a
+ *     section's own chords', shown on the progression's row (<c>shownWith</c>), as both are its chords.
  */
 export const SECTION_VALUES = [
     { choice: "section.energy", label: "Energy", amount: { min: -2, max: 2, step: 0.25, whole: false }, options: null, ends: ["Less energy", "More energy"] },
@@ -32,6 +40,10 @@ export const SECTION_VALUES = [
     { choice: "section.timeFeel", label: "Drums in half or double time", amount: null, options: Object.keys(TIME_FEELS) },
     { choice: "section.key", label: "Key", amount: { min: -5, max: 6, step: 1, whole: true }, options: null, ends: ["Lower key", "Raise key"] },
     { choice: "section.tempo", label: "Tempo", amount: null, options: TEMPOS },
+    { choice: "section.mode", label: "Mode", amount: null, options: MODES },
+    { choice: "progression", label: "Chords", amount: null, options: null },
+    { choice: "section.chords", label: "Chords", amount: null, options: null, degrees: DEGREES, shownWith: "progression" },
+    { choice: "harmonicRhythm", label: "Chords' pace", amount: null, options: null },
 ];
 
 /** A section value's entry (SECTION_VALUES) by its choice; undefined for a part's choice. */
@@ -40,10 +52,11 @@ export const sectionValueOf = (choice) => SECTION_VALUES.find((x) => x.choice ==
 /** Whether a choice is a value of a section's own, set at its head, rather than a part's (SECTION_VALUES). */
 export const isSectionValue = (choice) => sectionValueOf(choice) !== undefined;
 
-/** Whether a section value set is in its domain: an amount's value within its range, whole where it must be, with no option; a pool's one of its options, a genre's any name, with no value. */
+/** Whether a section value set is in its domain: an amount's value within its range, whole where it must be, with no option; degrees' by their option alone (degreesOf); a pool's one of its options, a genre's any name, with no value. */
 function isInDomain({ choice, option, value }) {
-    const { amount, options } = sectionValueOf(choice);
+    const { amount, options, degrees } = sectionValueOf(choice);
     if (amount !== null) return option === null && Number.isFinite(value) && value >= amount.min && value <= amount.max && (!amount.whole || Number.isInteger(value));
+    if (degrees !== undefined) return value === null && degreesOf(option) !== null;
     return value === null && typeof option === "string" && (options === null || options.includes(option));
 }
 
@@ -222,3 +235,4 @@ export function firstSentence(text) {
     const at = text.search(/[.:]\s/);
     return at < 0 ? text : text.slice(0, at + 1).replace(/:$/, ".");
 }
+

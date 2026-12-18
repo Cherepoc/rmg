@@ -20,12 +20,13 @@ public sealed class SectionValueDomainsTest(Site site)
     {
         using var client = new HttpClient { BaseAddress = site.Address };
         var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray()
-            // who plays is set at a cell, not at the section's head, and the mode, the chords, the meter and the parts' instruments
-            // are not offered at it yet
-            .Where(x => x.GetProperty("name").GetString() is not ("section.plays" or "section.mode" or "section.chords" or "section.meter")
+            // who plays is set at a cell, not at the section's head, and the meter and the parts' instruments are not offered at
+            // it yet
+            .Where(x => x.GetProperty("name").GetString() is not ("section.plays" or "section.meter")
                         && !x.GetProperty("name").GetString()!.StartsWith("section.instrument."))
             .Select(x => x.Clone()).ToArray();
-        await Assert.That(served.Select(x => x.GetProperty("name").GetString())).IsEquivalentTo(["section.energy", "section.key", "section.tempo", "section.timeFeel"]);
+        await Assert.That(served.Select(x => x.GetProperty("name").GetString()))
+            .IsEquivalentTo(["section.energy", "section.key", "section.tempo", "section.timeFeel", "section.mode", "section.chords"]);
 
         await using var page = await SongPage.Open(site);
         await page.FirstSong();
@@ -41,6 +42,16 @@ public sealed class SectionValueDomainsTest(Site site)
         foreach (var entry in served)
         {
             var name = entry.GetProperty("name").GetString()!;
+            // a section's own chords on the chords' row, the progression's, its field the degrees' domain
+            if (entry.GetProperty("kind").GetString() == "degrees")
+            {
+                var field = values.Locator(".map-section-value[data-value='progression'] .map-chords-field");
+                await Assert.That(await field.CountAsync()).IsEqualTo(1);
+                await Assert.That(int.Parse((await field.GetAttributeAsync("data-min"))!)).IsEqualTo((int)entry.GetProperty("min").GetDouble());
+                await Assert.That(int.Parse((await field.GetAttributeAsync("data-max"))!)).IsEqualTo((int)entry.GetProperty("max").GetDouble());
+                await Assert.That(int.Parse((await field.GetAttributeAsync("data-max-count"))!)).IsEqualTo(entry.GetProperty("maxCount").GetInt32());
+                continue;
+            }
             var row = values.Locator($".map-section-value[data-value='{name}']");
             await Assert.That(await row.CountAsync()).IsEqualTo(1);
             var stepper = row.Locator(".map-stepper");
@@ -60,10 +71,44 @@ public sealed class SectionValueDomainsTest(Site site)
                 await Assert.That(entry.GetProperty("kind").GetString()).IsEqualTo("pool");
                 await Assert.That(await stepper.CountAsync()).IsEqualTo(0);
                 // the options in order, a drawn value none of them names, listed first and disabled, left out
+                var listed = entry.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray();
+                // a mode's options, its genre's first
+                if (name == "section.mode")
+                {
+                    var modes = await select.Locator("option").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)");
+                    await Assert.That(modes).IsEquivalentTo(listed);
+                    continue;
+                }
                 var options = await select.Locator("option:not([disabled])").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)");
-                await Assert.That(options).IsEquivalentTo(entry.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray(), CollectionOrdering.Matching);
+                await Assert.That(options).IsEquivalentTo(listed, CollectionOrdering.Matching);
             }
         }
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     The page's reading of degrees as they play (degrees.js playsAs), a section's own chords laid over and over, the
+    ///     server's (SongSets.PlaysAs): the same on pairs given and played, those that play, those that do not, and those that
+    ///     are no degrees.
+    /// </summary>
+    [Test]
+    public async Task ThePagesDegreesPlayingAsSet_AreTheServers()
+    {
+        (string Given, string Played)[] pairs =
+        [
+            ("1 5", "1 5 1 5"), ("1 5", "1 5"), ("1", "1 1 1 1"), ("1 5", "1 5 1 4"), ("1 5 4", "1 5 4 1"), ("1 6 4 5", "1 6 4 5 1 6 4 5"), ("6 4", "4 6 4 6"),
+            ("1 2 3", "1 2"), ("1 05", "1 5"), ("1 8", "1 8"), ("1  5", "1 5 1 5"), ("7", "7 7"), ("", "1")
+        ];
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        var played = await page.Page.EvaluateAsync<bool[]>("""
+            async ([source, pairs]) => {
+                const { playsAs } = await import(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+                return pairs.map(([given, played]) => playsAs(given, played));
+            }
+            """, new object[] { File.ReadAllText(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "degrees.js")), pairs.Select(x => new[] { x.Given, x.Played }).ToArray() });
+        foreach (var ((given, playedAs), page_) in pairs.Zip(played))
+            await Assert.That(page_).IsEqualTo(Rmg.Core.Composition.SongSets.PlaysAs(given, playedAs)).Because($"\"{given}\" as \"{playedAs}\"");
         await Assert.That(page.Errors).IsEmpty();
     }
 

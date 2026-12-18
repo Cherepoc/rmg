@@ -3651,6 +3651,29 @@ body.editing .map {
     text-align: center;
 }
 
+/* your own chords: their numerals typed, Set beside them, and what they play below */
+.map-chords-own {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.map-chords-own[hidden] {
+    display: none;
+}
+
+.map-chords-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-chords-field {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+}
+
 /* the first appearance's key and tempo, the song's: a link to the corner's row */
 .map-song-value-link {
     padding: 0;
