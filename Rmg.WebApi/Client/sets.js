@@ -1,4 +1,5 @@
 import { DEGREES, degreesOf } from "./degrees.js";
+import { INSTRUMENT_FAMILIES } from "./instruments.js";
 import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppearanceRead, isSameAppearance } from "./takes.js";
 
 /**
@@ -25,13 +26,18 @@ export { DEGREES, degreesOf, playsAs, readNumerals } from "./degrees.js";
 export const MODES = ["naturalMinor", "major", "dorian", "mixolydian", "harmonicMinor", "phrygian", "lydian", "melodicMinor", "harmonicMajor", "locrian", "phrygianDominant",
     "hungarianMinor", "doubleHarmonicMajor"];
 
+/** The meters a section is set, the server's by their names (SongSets.Meter), in its order. */
+export const METERS = ["4/4", "3/4", "6/8", "5/4", "7/8", "5/8", "2+2+2+3/8", "7/4", "11/8", "13/16", "15/16", "12/8", "9/8", "13/8"];
+
 /**
  *     The values of a section's own set at its head (interaction §4, Values at a section), in the order its Values group
  *     lists them, each by its entry's name as a set names it, with its row's label and its domain, the server's
  *     (/api/songs/options, SongSets.ByHand): an amount's least, most and step, energy on the lane's scale in quarters
  *     and the key in whole semitones from the song's; a pool's options, none for the length's, the texture's, the
  *     progression's and the chords' pace's, which are the genre's (/api/genres/choices); degrees' range and most count, a
- *     section's own chords', shown on the progression's row (<c>shownWith</c>), as both are its chords.
+ *     section's own chords', shown on the progression's row (<c>shownWith</c>), as both are its chords; and whether it is
+ *     set for every appearance only (<c>everyOnly</c>, the server's EveryAppearanceOnly), the meter's, which a link is read
+ *     by before the server lists its options, the row reading the served one once it has; tested against it.
  */
 export const SECTION_VALUES = [
     { choice: "section.energy", label: "Energy", amount: { min: -2, max: 2, step: 0.25, whole: false }, options: null, ends: ["Less energy", "More energy"] },
@@ -44,6 +50,7 @@ export const SECTION_VALUES = [
     { choice: "progression", label: "Chords", amount: null, options: null },
     { choice: "section.chords", label: "Chords", amount: null, options: null, degrees: DEGREES, shownWith: "progression" },
     { choice: "harmonicRhythm", label: "Chords' pace", amount: null, options: null },
+    { choice: "section.meter", label: "Meter", amount: null, options: METERS, everyOnly: true },
 ];
 
 /** A section value's entry (SECTION_VALUES) by its choice; undefined for a part's choice. */
@@ -69,11 +76,54 @@ export const PLAYS_PARTS = ["chords", "melody", "bass", "pad", "counterMelody", 
 /** Whether a choice is who plays (PLAYS), a part's switch rather than a value of the section's own or a part's choice. */
 export const isPlays = (choice) => choice === PLAYS;
 
-/** The grid's row a set is shown on: who plays' its part, its option; another's its choice's (rowOf). */
-export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : rowOf(set.choice));
+/**
+ *     The parts an instrument is set of in an appearance, the server's (SongSets.Instruments): those with notes of their own
+ *     but the drums, not the riff's twin, nor the soloist. Kept here, as INSTRUMENTS is, as a link is read before the server
+ *     lists its options (/api/songs/options); tested against them.
+ */
+export const INSTRUMENT_PARTS = ["melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm"];
 
-/** The part or the drum role a set is of: who plays' its part, its option; another's its choice's (subjectOf). */
-export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : subjectOf(set.choice));
+/** The choice a part's instrument is set by in an appearance: "section.instrument.bass". */
+export const instrumentChoice = (part) => `section.instrument.${part}`;
+
+/** The part a choice sets the instrument of, null for another choice. */
+export const instrumentPartOf = (choice) => (INSTRUMENT_PARTS.find((x) => instrumentChoice(x) === choice) ?? null);
+
+/** Whether a choice is a part's instrument in an appearance, a value of its cell's rather than of How it plays. */
+export const isInstrument = (choice) => instrumentPartOf(choice) !== null;
+
+/**
+ *     Every General MIDI instrument as a part's instrument names it, its option, by its program, the server's
+ *     (SongSets.Instruments: GeneralMidi.Programs by GenreChoices.Name), each with its name, its label (instruments.js).
+ *     Kept here, as a link's sets are read before the server lists its options, and its names labelled where it could not;
+ *     the cell's row offers the served ones; tested against them.
+ */
+export const INSTRUMENTS = [
+    "acousticGrandPiano", "brightAcousticPiano", "electricGrandPiano", "honkyTonkPiano", "electricPiano1", "electricPiano2", "harpsichord", "clavinet", "celesta",
+    "glockenspiel", "musicBox", "vibraphone", "marimba", "xylophone", "tubularBells", "dulcimer", "drawbarOrgan", "percussiveOrgan", "rockOrgan", "churchOrgan",
+    "reedOrgan", "accordion", "harmonica", "tangoAccordion", "acousticGuitarNylon", "acousticGuitarSteel", "electricGuitarJazz", "electricGuitarClean",
+    "electricGuitarMuted", "overdrivenGuitar", "distortionGuitar", "guitarHarmonics", "acousticBass", "electricBassFinger", "electricBassPick", "fretlessBass",
+    "slapBass1", "slapBass2", "synthBass1", "synthBass2", "violin", "viola", "cello", "contrabass", "tremoloStrings", "pizzicatoStrings", "orchestralHarp", "timpani",
+    "stringEnsemble1", "stringEnsemble2", "synthStrings1", "synthStrings2", "choirAahs", "voiceOohs", "synthVoice", "orchestraHit", "trumpet", "trombone", "tuba",
+    "mutedTrumpet", "frenchHorn", "brassSection", "synthBrass1", "synthBrass2", "sopranoSax", "altoSax", "tenorSax", "baritoneSax", "oboe", "englishHorn", "bassoon",
+    "clarinet", "piccolo", "flute", "recorder", "panFlute", "blownBottle", "shakuhachi", "whistle", "ocarina", "lead1Square", "lead2Sawtooth", "lead3Calliope",
+    "lead4Chiff", "lead5Charang", "lead6Voice", "lead7Fifths", "lead8BassAndLead", "pad1NewAge", "pad2Warm", "pad3Polysynth", "pad4Choir", "pad5Bowed", "pad6Metallic",
+    "pad7Halo", "pad8Sweep", "rainFX1", "soundtrackFX2", "crystalFX3", "atmosphereFX4", "brightnessFX5", "goblinsFX6", "echoesFX7", "sciFiFX8", "sitar", "banjo",
+    "shamisen", "koto", "kalimba", "bagpipe", "fiddle", "shanai", "tinkleBell", "agogo", "steelDrums", "woodblock", "taikoDrum", "melodicTom", "synthDrum",
+    "reverseCymbal", "guitarFretNoise", "breathNoise", "seashore", "birdTweet", "telephoneRing", "helicopter", "applause", "gunshot",
+].map((option, program) => ({ option, label: INSTRUMENT_FAMILIES.flatMap((x) => x.instruments)[program] }));
+
+/** An instrument's name by its option, the option itself where it is none of them. */
+export const instrumentLabel = (option) => INSTRUMENTS.find((x) => x.option === option)?.label ?? option;
+
+/** Whether a choice is set at a part's cell as one of its Values: who plays, and the part's instrument. */
+export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice);
+
+/** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; another's its choice's (rowOf). */
+export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? rowOf(set.choice));
+
+/** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; another's its choice's (subjectOf). */
+export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? subjectOf(set.choice));
 
 /** Whether a choice's sets are keyed by their option too, each option its own: a rhythm's settings and who plays' parts (the server's Settable.ByOption). */
 const isByOption = (choice) => isRhythm(choice) || isPlays(choice);
@@ -171,12 +221,14 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
 /**
  *     Whether a set read from a link or an entry is one the page plays: a section, a choice the page sets, a role and the
  *     appearance it is of; a part's an option and a value for a rhythm's alone, from 0 to 1; a section value's in its
- *     domain (SECTION_VALUES); who plays' one of its parts (PLAYS_PARTS) and 1 or 0.
+ *     domain (SECTION_VALUES), of every appearance where it is set so only; who plays' one of its parts (PLAYS_PARTS) and 1 or
+ *     0; a part's instrument one of the General MIDI instruments (INSTRUMENTS), with no value.
  */
 function isSetRead(x) {
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
-    if (isSectionValue(x.choice)) return isInDomain(x);
+    if (isSectionValue(x.choice)) return isInDomain(x) && (x.appearance === undefined || sectionValueOf(x.choice).everyOnly !== true);
     if (isPlays(x.choice)) return PLAYS_PARTS.includes(x.option) && (x.value === 0 || x.value === 1);
+    if (isInstrument(x.choice)) return x.value === null && INSTRUMENTS.some((y) => y.option === x.option);
     return /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice) && typeof x.option === "string"
         && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
 }

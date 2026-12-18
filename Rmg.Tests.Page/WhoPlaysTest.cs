@@ -104,10 +104,14 @@ public sealed class WhoPlaysTest(Site site)
     ///     or more, the part of the first of <paramref name="parts" /> that one is of: its first column and its part; none
     ///     where none is.
     /// </summary>
-    private static (int Column, string Part)? Playing(JsonElement view, int times, params string[] parts) =>
+    private static (int Column, string Part)? Playing(JsonElement view, int times, params string[] parts) => Playing(view, times, false, parts);
+
+    /// <summary>As <see cref="Playing(JsonElement, int, string[])" />, the part playing in another section too where <paramref name="isElsewhere" />, so that resting it in this one leaves its row.</summary>
+    private static (int Column, string Part)? Playing(JsonElement view, int times, bool isElsewhere, params string[] parts) =>
         parts.SelectMany(part => Enumerable.Range(0, Count(view)).Select(c => (Column: c, Part: part)))
             .Where(x => Columns(view, Section(view, x.Column)) is var columns && columns.Length >= times && columns[0] == x.Column
-                        && columns.All(c => Plays(view, c, x.Part, "drawn") == 1 && Plays(view, c, x.Part, "used") == 1))
+                        && columns.All(c => Plays(view, c, x.Part, "drawn") == 1 && Plays(view, c, x.Part, "used") == 1)
+                        && (!isElsewhere || Enumerable.Range(0, Count(view)).Any(c => !columns.Contains(c) && Plays(view, c, x.Part, "used") == 1)))
             .Cast<(int, string)?>().FirstOrDefault();
 
     private static ILocator Cell(SongPage page, string part, int column) => page.Page.Locator($".map-cell[data-part='{part}']").Nth(column);
@@ -149,9 +153,10 @@ public sealed class WhoPlaysTest(Site site)
     public async Task APartRestedInASection_EmptiesItsCells_IsMarkedAndListed_AndUndoPlaysItAgain()
     {
         await using var page = await SongPage.Open(site);
-        // the pad, or another part that keeps no harmony and no line the song must keep
-        var view = await OpenMap(page, x => Playing(x, 1, "pad", "counterMelody", "rhythm") is not null);
-        var (column, part) = Playing(view, 1, "pad", "counterMelody", "rhythm")!.Value;
+        // the pad, or another part that keeps no harmony and no line the song must keep, playing in another section too, so
+        // that resting it here keeps its row and the selection on it
+        var view = await OpenMap(page, x => Playing(x, 1, true, "pad", "counterMelody", "rhythm") is not null);
+        var (column, part) = Playing(view, 1, true, "pad", "counterMelody", "rhythm")!.Value;
         var section = Section(view, column);
         var columns = Columns(view, section);
         await Unfold(page, part, column);

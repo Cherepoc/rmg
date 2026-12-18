@@ -130,6 +130,7 @@ const map = createMap({
     getEvery: () => everySongSettings(),
     letChoose: (key) => letSongChoose(key),
     getChoices: () => genreChoices,
+    getSectionOptions: () => sectionValueOptions,
     getHeard: () => [pageTakes, songTakes, ...editHistory.undo.map((x) => x.state.takes), ...editHistory.redo.map((x) => x.state.takes)],
     getUnused: () => songUnused,
     getUnusedValues: () => songUnusedValues,
@@ -2653,6 +2654,8 @@ let tempos = [];
 let lengths = [];
 // how many modes and meters the server lists, { mode, meter }, once it has, null where it could not; a promise until then
 let optionsListed = null;
+// the values of a section's own the server lists, which the map sets (its SectionValueOption), null until it has
+let sectionValueOptions = null;
 
 /** A length in seconds as minutes and seconds, "2:49", rounded. */
 const formatLength = (seconds) => minutesAndSeconds(Math.round(seconds));
@@ -2912,6 +2915,7 @@ async function listChoices() {
         const options = await response.json();
         tempos = options.tempos;
         lengths = options.lengths;
+        sectionValueOptions = options.sectionValues;
         // a piece of a group the page shows no row for left off its chips, the lists after it filled all the same
         for (const piece of options.drumPieces) {
             groupRows.get(piece.group.toLowerCase())?.chips.append(createDrumPieceChip(piece));

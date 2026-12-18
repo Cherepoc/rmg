@@ -420,7 +420,7 @@ public sealed class ChordValuesTest(Site site)
         var view = (await OpenMap(page, x => Repeated(x) >= 0, "preset:rock")).GetProperty("view");
         var section = Section(view, Repeated(view));
         var columns = Columns(view, section);
-        var role = Appearance(view, columns[0]).GetProperty("role").GetString()!;
+        var role = SongPage.RoleWord(Appearance(view, columns[0]));
         var at = Appearance(view, columns[1]);
         var appearance = $"{at.GetProperty("ordinal").GetInt32()}/{at.GetProperty("copy").GetInt32()}";
 

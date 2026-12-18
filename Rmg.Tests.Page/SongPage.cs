@@ -49,6 +49,15 @@ public sealed class SongRequest(JsonElement body, string? accept = null)
 /// </summary>
 public sealed class SongPage : IAsyncDisposable
 {
+    /// <summary>An appearance's section's word, as the map says it mid-sentence, by its role in the view: "section" for a free one.</summary>
+    public static string RoleWord(JsonElement appearance) => appearance.GetProperty("role").GetString() switch
+    {
+        "free" => "section",
+        "preChorus" => "pre-chorus",
+        "postChorus" => "post-chorus",
+        var role => role!
+    };
+
     private readonly IBrowserContext _context;
     private readonly List<SongRequest> _requests = [];
     private readonly Dictionary<IRequest, SongRequest> _byRequest = [];

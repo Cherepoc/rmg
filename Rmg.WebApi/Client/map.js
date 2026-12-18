@@ -9,9 +9,9 @@ import {
     startForm, barBefore,
 } from "./order.js";
 import {
-    choicesOf, clamped, DEGREES, degreesOf, drumStep, DRUM_ROLES, firstSentence, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS,
-    playsAs, readNumerals, rowOf, rowOfSet, SECTION_VALUES, sectionValueOf, setAt, setOf, setPlaying, STEP, subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet,
-    wordsOf,
+    choicesOf, clamped, DEGREES, degreesOf, drumStep, DRUM_ROLES, firstSentence, INSTRUMENTS, instrumentChoice, instrumentLabel, instrumentPartOf, isCellValue, isInstrument,
+    isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOf, rowOfSet, SECTION_VALUES, sectionValueOf, setAt, setOf, setPlaying, STEP,
+    subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet, wordsOf,
 } from "./sets.js";
 import {
     acrossName, appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, fillOfTake, hasDice, heardAt, isAcross, isSameAppearance, letterOfTake,
@@ -139,14 +139,18 @@ const HOW_PHASE = "3a";
  *     <paramref name="getValues" /> this song's own values (song-values.js), <paramref name="getUnusedValues" /> those a link held that this
  *     version cannot use, <paramref name="getUnusedTakes" /> and the takes, as they were, <paramref name="getUnusedSets" /> and the set values, <paramref name="getEvery" /> your settings for every song, each { key, text }, and
  *     <paramref name="letChoose" /> clears one of them, the song choosing it,
- *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getHeard" /> the takes of every
+ *     <paramref name="getChoices" /> the genre choices the server lists, which name them, <paramref name="getSectionOptions" /> the values
+ *     of a section's own the server lists (/api/songs/options), null until it has, <paramref name="getHeard" /> the takes of every
  *     state of the song's changes, which number the next take, <paramref name="change" /> takes them changed, with what
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, <paramref name="getListen" /> says whether a part is muted
  *     and soloed on the page, { mute, solo }, which only the page hears, and <paramref name="toggleListen" /> presses one in
  *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
  */
-export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getHeard, getUnused, getUnusedValues, getUnusedTakes, getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell }) {
+export function createMap({
+    back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
+    getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell,
+}) {
     const region = html("section", "map");
     region.id = "map-region";
     region.setAttribute("aria-label", "Map of the song");
@@ -839,14 +843,14 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
     const switchKey = (at) => `${at.kind === "cell" ? rows[at.row].part : ""}|${columnKeys[at.column]}`;
 
     /**
-     *     Whether a selection offers the switch: a section, or a part in it that takes takes, or whose who plays the view
-     *     offers, where it rests too, whose section plays more than once; the intro and the hook intro are no appearance,
+     *     Whether a selection offers the switch: a section, or a part in it that takes takes, or whose who plays or instrument
+     *     the view offers, where it rests too, whose section plays more than once; the intro and the hook intro are no appearance,
      *     and the riff's twin has no dice.
      */
     function offersSwitch(at) {
         if (song === null || at === null || !["cell", "head", "block"].includes(at.kind)) return false;
         if (at.kind === "cell" && !(hasDice(rows[at.row].part) && song.view.appearances[at.column].plays.includes(rows[at.row].part))
-            && playsValueAt(at.column, rows[at.row].part) === undefined) return false;
+            && !hasCellValues(at.column, rows[at.row].part)) return false;
         return sectionOf(song.view.appearances[at.column].section).times > 1;
     }
 
@@ -1567,10 +1571,11 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return DRUM_ROLES.filter((role) => `feel.${role}` in chosen);
     }
 
-    /** What a set does, in words: "note lengths, a step toward shorter notes", "figure, a pulse in even 8ths"; a section value's "energy, +1.0". */
+    /** What a set does, in words: "note lengths, a step toward shorter notes", "figure, a pulse in even 8ths"; a section value's "energy, +1.0"; an instrument's "instrument, Violin". */
     function setText(set) {
         if (isSectionValue(set.choice)) return `${lowered(sectionValueLabel(set.choice))}, ${sectionValueText(set.choice, set, firstColumnOf(set))}`;
         if (isPlays(set.choice)) return playsText(set);
+        if (isInstrument(set.choice)) return `instrument, ${instrumentLabel(set.option)}`;
         if (isRhythm(set.choice)) {
             const from = song === null ? 0.5 : inheritedOf(set.choice, set.option);
             return `${lowered(settingLabel(set.choice, set.option))}, ${moveWords(set.option, set.value, from)}`;
@@ -1670,10 +1675,10 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         }
         const row = rows.findIndex((x) => x.part === rowOfSet(set));
         if (column === undefined || row < 0) return;
-        // who plays at its cell's Values, unfolded; another set at How it plays
-        if (isPlays(set.choice)) isValuesOpen = true;
+        // who plays and an instrument at its cell's Values, unfolded; another set at How it plays
+        if (isCellValue(set.choice)) isValuesOpen = true;
         else isHowOpen = true;
-        if (!isPlays(set.choice) && rowOf(set.choice) === "drum") drumTab = tab ?? subjectOf(set.choice);
+        if (!isCellValue(set.choice) && rowOf(set.choice) === "drum") drumTab = tab ?? subjectOf(set.choice);
         showTab(false);
         atSwitch({ kind: "cell", row, column }, appearanceOfEdit(set) !== null);
         focusGrid({ row: row + 1, column: column + 1 });
@@ -2096,6 +2101,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         if (option === null) return "none";
         if (choice === "section.timeFeel") return lowered(TIME_FEELS[option] ?? option);
         if (choice === "section.mode") return optionLabel("scale", option);
+        if (choice === "section.meter") return option;
         if (choice === "progression") return option === "drawn" ? "the song's own" : optionLabel(choice, option);
         if (choice === "section.chords") return numeralsText(option, column);
         return lowered(optionLabel(choice, option));
@@ -2181,10 +2187,18 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return { control: select, shown: select };
     }
 
-    /** A section value set at its head, in the appearances it reaches: one set, in place of any at its address, as one change. */
+    /**
+     *     A section value set at its head, in the appearances it reaches: one set, in place of any at its address, as one
+     *     change; one set for every appearance only, at This, said so: "Meter set for every chorus (it cannot differ between
+     *     choruses): 3/4."
+     */
     function putSectionValue(address, choice, option, value) {
         const set = setOf({ section: address.section, choice, option, value, role: address.role }, address.at);
-        changeSets(address, withSet(getSets(), set), `${setLine(set)}.`);
+        const word = sectionWord(sectionOf(address.section).role ?? address.role);
+        const message = address.isEveryOnly === true
+            ? `${sectionValueLabel(choice)} set for every ${word} (it cannot differ between ${plural(word)}): ${sectionValueText(choice, set)}.`
+            : `${setLine(set)}.`;
+        changeSets(address, withSet(getSets(), set), message);
     }
 
     /** Each value's help on its row, the length's and the texture's their genre choice's description. */
@@ -2194,6 +2208,7 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         "section.key": "The key the section plays in, in semitones from the song's.",
         "section.tempo": "The section's tempo, as a ratio to the song's.",
         "section.mode": "The mode the section's chords and lines are in, on its key. Its chords move with it, and a progression may no longer fit it.",
+        "section.meter": "The section's meter, every time it plays. Its phrases keep their bars; its drums, the song's swing and whether it loops the first section follow it.",
         progression: "The section's chords: the song's own, a progression the genre names, or your own numerals, each a degree of the section's mode above its key, the mode making each chord major, minor or diminished. A passing chord, a turnaround or a borrowed chord may still colour it.",
         harmonicRhythm: "How often the section's chords change. A pace its phrase does not share alike is not offered.",
     };
@@ -2279,12 +2294,18 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      *     options, showing what plays there, and its state, "+1.0 · song chose +0.4 · set by you" with Remove where it is
      *     set, else what the song chose; where it plays otherwise, its notes, its place's step for energy, the song's first
      *     appearance's key and tempo the song's, and where the appearances drew it otherwise. At Every it reads the section's
-     *     first appearance that is no variant (columnRead).
+     *     first appearance that is no variant (columnRead). A value set for every appearance only, the meter, reads and writes
+     *     every appearance's at This too, labelled "every chorus only", as the first section's mode and meter are the song's.
      */
-    function sectionValueRow(address, choice) {
-        const { label, amount, options: listed } = sectionValueOf(choice);
+    function sectionValueRow(selection, choice) {
+        const { label, amount, options: listed, everyOnly: fallback = false } = sectionValueOf(choice);
+        // a value set for every appearance only set so at This too, which its row and its change say: the server's
+        // EveryAppearanceOnly as it serves it, the page's own (SECTION_VALUES, which a link is read by) until it has
+        const everyOnly = getSectionOptions()?.find((x) => x.name === choice)?.everyAppearanceOnly ?? fallback;
+        const isEveryOnly = everyOnly && selection.at !== null;
+        const address = isEveryOnly ? { ...selection, at: null, isEveryOnly } : selection;
         const { columns, times } = sectionOf(address.section);
-        const column = columnRead(address.section, address.at);
+        const column = columnRead(address.section, selection.at);
         const appearance = song.view.appearances[column];
         const value = appearance.values?.[choice];
         const options = listed ?? choiceOf(choice)?.options.map((x) => x.name);
@@ -2294,12 +2315,13 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         // a mode's and a pace's options their genre's first, those that cannot play here marked why
         const marked = choice === "section.mode" || choice === "harmonicRhythm" ? genreMarked(choice, options, column) : { options, markOf: undefined };
         const { control, shown } = amount !== null ? stepper(address, choice, set?.value ?? value.drawn.value) : optionSelect(address, choice, marked.options, value.drawn, set, marked.markOf);
-        // the song's first appearance plays in the song's key and at its tempo, whatever is set it, and its first section in its mode,
-        // every time
+        // the song's first appearance plays in the song's key and at its tempo, whatever is set it, and its first section in its mode
+        // and its meter, every time
+        const isFirstSections = choice === "section.mode" || choice === "section.meter";
         const isSongs = ((choice === "section.key" || choice === "section.tempo") && columns[0] === 0 && (address.at === null || address.column === 0))
-            || (choice === "section.mode" && columns[0] === 0);
-        // and a set there reaches no other appearance, so that its control is off; a mode set there none at all
-        if (isSongs && (times === 1 || address.at !== null || choice === "section.mode")) for (const element of control === shown ? [control] : shown.querySelectorAll("button")) element.disabled = true;
+            || (isFirstSections && columns[0] === 0);
+        // and a set there reaches no other appearance, so that its control is off; a mode or a meter set there none at all
+        if (isSongs && (times === 1 || address.at !== null || isFirstSections)) for (const element of control === shown ? [control] : shown.querySelectorAll("button")) element.disabled = true;
         const said = (x) => sectionValueText(choice, x);
         const state = valueState({ address, choice, set, own, drawn: value.drawn, said, otherwise: () => playedOtherwise(address, choice, set, own) });
         const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note");
@@ -2309,14 +2331,16 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         notes.push(...variesOf({ ...address, column }, (x) => (x.values?.[choice] === undefined ? undefined : said(x.values[choice].drawn)), (x) => x));
         const remove = own === undefined ? null : () => removeSets(address, [own], setLine(own));
         const row = setRow({
-            label, control, shown, state, notes, help: helpOf(SECTION_VALUE_HELP[choice] ?? choiceOf(choice)?.description, null), remove,
+            label: isEveryOnly ? `${label} · every ${sectionWord(address.role)} only` : label, control, shown, state, notes,
+            help: helpOf(SECTION_VALUE_HELP[choice] ?? choiceOf(choice)?.description, null), remove,
             use: useOf(address, own === undefined ? [] : [own], sectionTarget(address.section, address.role)), focusKey: choice,
         });
         row.classList.add("map-section-value");
         row.dataset.value = choice;
+        if (isEveryOnly) row.dataset.everyOnly = "true";
         if (isSongs) {
-            const what = { "section.key": "key", "section.tempo": "tempo", "section.mode": "mode" }[choice];
-            const note = html("p", "map-note map-song-value", `${address.at === null && times > 1 && what !== "mode" ? `${capitalised(columnNames[0])} plays` : "Plays"} in the song's ${what}: `);
+            const what = { "section.key": "key", "section.tempo": "tempo", "section.mode": "mode", "section.meter": "meter" }[choice];
+            const note = html("p", "map-note map-song-value", `${address.at === null && times > 1 && !isFirstSections ? `${capitalised(columnNames[0])} plays` : "Plays"} in the song's ${what}: `);
             const link = html("button", "map-song-value-link", "set it at the song");
             link.type = "button";
             link.title = `Select the song's ${what}`;
@@ -2579,14 +2603,17 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
      */
     const playsValueAt = (column, part) => song.view.appearances[column]?.values?.[`${PLAYS}.${part}`];
 
+    /** Whether the view offers a part Values at a cell: who plays, or its instrument. */
+    const hasCellValues = (column, part) => playsValueAt(column, part) !== undefined || instrumentValueAt(column, part) !== undefined;
+
     /**
-     *     The address a cell's Values set who plays at: its section, its part, its column and its section's role, and its
-     *     appearance at This; a cell that rests too. Null where the view offers its part no who plays there.
+     *     The address a cell's Values set who plays and the instrument at: its section, its part, its column and its section's
+     *     role, and its appearance at This; a cell that rests too. Null where the view offers its part neither there.
      */
     function playsAddress(at) {
         if (song === null || at?.kind !== "cell") return null;
         const { part } = rows[at.row];
-        if (playsValueAt(at.column, part) === undefined) return null;
+        if (!hasCellValues(at.column, part)) return null;
         const appearance = song.view.appearances[at.column];
         return { section: appearance.section, part, concern: null, column: at.column, role: appearance.role, at: isThis(at) ? appearanceOf(appearance) : null };
     }
@@ -2647,15 +2674,77 @@ export function createMap({ back, playOrPause, stop, playFrom, getForm, getTakes
         return row;
     }
 
-    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays. */
+    // --- a part's instrument at a cell ----------------------------------------------------------------------------------------
+
+    /**
+     *     What the view gives a part's instrument in an appearance, { drawn, used }, each by its option, the instrument's name:
+     *     undefined where the server offers none, a part with no instrument of its own to set, as the drums, the riff's twin or
+     *     the soloist, or one the song leaves out.
+     */
+    const instrumentValueAt = (column, part) => (instrumentPartOf(instrumentChoice(part)) === null ? undefined : song.view.appearances[column]?.values?.[instrumentChoice(part)]);
+
+    /** A part's instrument's options as the server serves them (/api/songs/options): { options, own }, every General MIDI instrument and the role's own, those it lists first; the instruments in their order and none its own where it could not be had. */
+    function instrumentOptions(part) {
+        const served = getSectionOptions()?.find((x) => x.name === instrumentChoice(part));
+        return served === undefined ? { options: INSTRUMENTS.map((x) => x.option), own: [] } : { options: served.options, own: served.roleOptions ?? [] };
+    }
+
+    /** An instrument set at a cell, in the appearances it reaches: one set, in place of any at its address, as one change. */
+    function putInstrument(address, option) {
+        const set = setOf({ section: address.section, choice: instrumentChoice(address.part), option, value: null, role: address.role }, address.at);
+        changeSets(address, withSet(getSets(), set), `${setLine(set)}.`);
+    }
+
+    /** The instrument's help on its row. */
+    const INSTRUMENT_HELP = "The instrument the part plays in the section. Its notes move to its register; its rhythm, its voicings and its articulations stay those of its own instrument.";
+
+    /**
+     *     A cell's row of the part's instrument (interaction §4, Values at a cell): the role's instruments by name first, then
+     *     every other, showing what plays there, and its state, "Violin · song chose Electric Guitar (clean) · set by you" with
+     *     Remove where it is set, else what the song chose, one outside the role's list "not in the list"; where a form holds
+     *     the part to another, as the server words it. It reads the cell's own appearance; the row head keeps the part's own.
+     */
+    function instrumentRow(address) {
+        const choice = instrumentChoice(address.part);
+        const value = instrumentValueAt(address.column, address.part);
+        const { own, playing: set } = setsOfRow(address, choice);
+        const { options, own: listed } = instrumentOptions(address.part);
+        const select = document.createElement("select");
+        select.className = "map-set-select";
+        const group = (label, list) => {
+            const element = document.createElement("optgroup");
+            element.label = label;
+            element.append(...list.map((x) => new Option(`${instrumentLabel(x)}${set === undefined && x === value.drawn.option ? " · chosen by the song" : ""}`, x)));
+            return element;
+        };
+        const others = options.filter((x) => !listed.includes(x));
+        select.append(...(listed.length === 0 ? [group("Instruments", others)] : [group(`${PART_NAMES[address.part]} instruments`, listed), group("Other instruments", others)]));
+        select.value = set?.option ?? value.used.option;
+        select.addEventListener("change", () => putInstrument(address, select.value));
+        const said = (x) => `${instrumentLabel(x.option)}${listed.length === 0 || listed.includes(x.option) ? "" : " · not in the list"}`;
+        const state = valueState({ address, choice, set, own, drawn: value.drawn, said, otherwise: () => playedOtherwise(address, choice, set, own, { said }) });
+        const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note").map(capitalised);
+        const remove = own === undefined ? null : () => removeSets(address, [own], setLine(own));
+        const row = setRow({
+            label: "Instrument", control: select, state, notes, help: helpOf(INSTRUMENT_HELP, null), remove,
+            use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, address.part, address.role)), focusKey: choice,
+        });
+        row.classList.add("map-instrument-value");
+        row.dataset.value = choice;
+        return row;
+    }
+
+    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays and the part's instrument, each where the view offers it. */
     function cellValues(address) {
         const box = html("details", "map-cell-values");
         box.open = isValuesOpen;
         box.addEventListener("toggle", () => (isValuesOpen = box.open));
-        const own = setAt(getSets(), address.section, PLAYS, address.part, address.at) === undefined ? 0 : 1;
+        const own = getSets().filter((x) => x.section === address.section && isCellValue(x.choice) && rowOfSet(x) === address.part && isSameAppearance(appearanceOfEdit(x), address.at)).length;
         const summary = html("summary", null, own === 0 ? "Values" : `Values (${own} set by you)`);
         summary.dataset.focusKey = "values";
-        box.append(summary, playsRow(address));
+        box.append(summary);
+        if (playsValueAt(address.column, address.part) !== undefined) box.append(playsRow(address));
+        if (instrumentValueAt(address.column, address.part) !== undefined) box.append(instrumentRow(address));
         return box;
     }
 

@@ -635,6 +635,8 @@ public sealed class TakeTest(Site site)
         var rolled = await ChordsLane(page);
         var request = await Press(page, Cell(page, part, column), "Shift+K");
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} * 1", $"{section} chords 0", $"{section} {part} 0"]);
+        // the take 0 alone, no set of the section's harmony beside it (it keeps nothing more: KeepChordsReportTest)
+        await Assert.That(request!.Body.TryGetProperty("sets", out var sets) ? sets.GetArrayLength() : 0).IsEqualTo(0);
         await page.Until(async () => await Badge(Cell(page, part, column)) == "kept =", "the badge =");
         await Assert.That(await ConcernBadge(Head(page, column), "chords")).IsEqualTo("kept C=");
         // the section's own badge whole on its head beside the concern's

@@ -66,13 +66,7 @@ public sealed class AppearanceTest(Site site)
     }
 
     /// <summary>A section's word, as the map says it mid-sentence, by its role.</summary>
-    private static string Word(JsonElement appearance) => appearance.GetProperty("role").GetString() switch
-    {
-        "free" => "section",
-        "preChorus" => "pre-chorus",
-        "postChorus" => "post-chorus",
-        var role => role!
-    };
+    private static string Word(JsonElement appearance) => SongPage.RoleWord(appearance);
 
     private static async Task<int> Shown(SongPage page) => int.Parse(await page.Page.Locator(".map").GetAttributeAsync("data-shown") ?? "0");
 
