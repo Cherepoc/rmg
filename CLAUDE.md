@@ -77,7 +77,8 @@
   as the song's, its sections straying a little around it as around a drawn one, and a base as the centre its facets
   and sections stray around, so that a supplied 0 or 1, which nothing strays from, is the plainest or the wildest
   song. Every such value draws from a stream of its own, so that supplying one leaves the rest of the song as the seed
-  made it.
+  made it. A new genre choice's options are classed in the registry's table (`RegistryTest`), and one drawn below the
+  song belongs to a settable entry, read through `SongSets.Decide`, or is classed `Later` with its reason.
 - **No silent defaults** in wiring: a missing argument or entry fails.
 - **The page is tested in a browser** (`Rmg.Tests.Page`): a change to `Rmg.WebApi/Client/` runs those tests, and a new
   behaviour of the page gets one there, rather than being tried by hand in Chrome, which is for looking at the page.

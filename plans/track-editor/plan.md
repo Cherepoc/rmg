@@ -174,8 +174,9 @@ A song is its seed, its settings and its edits; never its notes.
      - One draw is one row. An entry heard only under some values of another is marked so, as data. The arpeggio is
        its own entry, drawn per section and part for the chords and the rhythm part (`C/SectionGenerator.cs:1020-1035`),
        and heard unless the figure strikes whole chords (`C/Figures.cs:569`).
-   - **Scope.** `SetAt`, one field: the narrowest address a set reaches, and whether one appearance may differ. Rows
-     are listed by `SetAt`, not by what a song drew, so a figure row exists though songs never draw one.
+   - **Scope.** An entry names the genre options it covers (`Names`) and its landing; rows are listed by the entries a
+     part or section has, not by what a song drew, so a figure row exists though songs never draw one. No `SetAt`
+     field on the genre choices (the owner, 18 December 2026).
    - **Landing.** Each entry says how a set lands: replaced after the draw, as state at a new **`SectionTrack`** depth,
      or looked up per play after assembly.
      - `SectionTrack` is depth 3, between Section and BarPattern, which become 4 and 5. This changes no song: every
@@ -184,15 +185,19 @@ A song is its seed, its settings and its edits; never its notes.
      back the inherited value changes nothing, so the round trip and "used as given" hold. There are no composite
      entries: a control that moves several values at once, such as All drums, is the page writing one exact set each.
    - **Completeness, structural.** None of these checks can fail by the day's songs.
-     - Every genre choice declares `SetAt`, required from RF. Until 3c's audit, the choices not yet audited are a
-       frozen list in a test, so a new choice cannot be left unaudited.
-     - Two static tests: every narrower option belongs to one entry, and every entry has a landing.
-     - **Settable options are typed.** A settable option's value is meant to be reached through its entry's deciding
-       call. The API and tests read it through `Peek`, and a static test bans `Peek` inside `C/`. So nothing throws on
-       a user's request, and no device can skip a set. An option read at both song and section level (`Scale`,
-       `Meter`) is two entries. This costs RF about one step.
+     - **The audit** (the owner, 18 December 2026). One frozen classification table in a test: every option of
+       `GenreChoices.All` is named by an entry, or listed as `AwaitingEntry` (its entry due later in 3c), `Later`
+       (deferred, with its reason) or `SongWide` with a reason word (song, lean, finer, mix, form). A new choice or
+       option fails the test until it is classed. 3c's first step writes it, reading every read site.
+     - **The guard against a set skipped** (the owner, 18 December 2026). A static source test lists, for each choice
+       an entry covers or awaits, the files of `C/` allowed to name it; a new reader fails until it routes through
+       `Decide` or is allowed. A corpus rule: every entry but RF's part entries, which keep their own points, records its
+       drawn and used value wherever it is drawn.
+       `Decide` stays the one resolver, with a small switch helper over a bool draw. No typed choices, no `Peek`, no
+       further verbs. An option read at both song and section level (`Scale`, `Meter`) is a song value and a section
+       entry.
+     - A static test: every entry has a landing that agrees with where its draw is made.
      - The corpus coverage share is a printed report.
-     - A choice wrongly declared song-wide is found by a one-time audit of the 189 choices.
    - **Words.** Each entry carries a public label, worded slider ends ("longer notes ↔ shorter notes", kept beside
      `GenreRhythm.Settings` so the genre editor shares them) and a one-sentence help. Option labels stay the genre's.
      "All drums" is a tab on the page that writes each role's set: the registry serves each entry's step and ends, and
@@ -209,7 +214,14 @@ A song is its seed, its settings and its edits; never its notes.
      takes its source's key. Each is reported as overridden where it applies.
    - **Swing and the waltz** stay the song's: they are rendered from its start (the owner: no new devices).
    - **Per section in 3c:** drum roles, level, articulation and tremolo (`r6-choices` §1.5). **Deferred:** pocket per
-     section. Pocket per part is dropped: there is no draw and no option to set.
+     section; and, by the owner's smaller 3c (18 December 2026), the doublings but the twin lead, a mutating section,
+     the cadence raise, the cadential six-four, chordal dominants, surf drops, and as settings planing's modes, a hook's
+     moves and a polymeter's closing cycle; the section's structure (breakdown, loop, the section's forms, course,
+     phrases, phrase bars and scheme, the short bar, drops, rubato, a verse over the intro's riff); and, found in step
+     1's audit, drawn below the song, deferred: a section's change of feel, the lines' and the riff's scales, a
+     section's fill feet, a drum solo's feet, a melody's rests at half a phrase and its bar in triplets, and the mix
+     dipping before a section; each the classification table's `Later`. Pocket per part is dropped: there is no draw
+     and no option to set.
 
 8. **What follows what.** What is touched changes, and what is made from it follows. These couplings past the target
    are shown as reach, never prevented:
@@ -269,13 +281,13 @@ A song is its seed, its settings and its edits; never its notes.
 
 The page renders from what the engine keeps, and names no device:
 - every stream member has a concern;
-- every genre choice has its `SetAt`, and every narrower option an entry with a landing;
+- every genre option is classed in the audit's table, and every one drawn below the song belongs to a settable entry,
+  read through `SongSets.Decide`, or is classed `Later` with its reason;
 - the view is what the trace recorded.
 
 The upkeep goes into `CLAUDE.md` with the phases that add its tests, a clause at a time:
 
-> A new stream member gets a concern; a new genre choice declares where it can be set, and a narrower one belongs to a
-> settable entry; a section's streams are keyed by its `SectionKey`; a stage reaches a section through `SectionAt`, and
+> A new stream member gets a concern; a new genre choice's narrower options belong to a settable entry; a section's streams are keyed by its `SectionKey`; a stage reaches a section through `SectionAt`, and
 > what it plays reads the order, what a section draws the base; the edited songs are counted beside the 256.
 
 ## Tests and measures
@@ -328,7 +340,7 @@ cannot come before.
 | 1b | Detail | Piano roll or drum grid, letters, Loop, the cache, a read-only Selected, part export | 1a | 4-6 |
 | 2a | The form | Drop, move or add another of an appearance, each change undoable, Put back, Restore the song's order; the intro and the last repeat switched off. The pipeline: request builder, Changes, Undo and Redo, Remove, messages, Back, ✎ entry, link, edited songs and their fingerprint, the minimal edit record. Engine: `GivenForm`, the base/order rule, identity and place, `line.Appear`, `LastRepeat`. Includes 2 steps of edited-form triage | 0, 1b | 13-16 |
 | 2b | First takes | Another take on a cell or section, the stepper, Original, badges, covered cells, Keep the original; sections kept and Let the sections change; `TakeDomain`, section points and tags, the drums' reach measured | 2a | 6-8 |
-| RF | Rhythm and feel | A part's rhythm (busyness, figure) and its feel in a section, every appearance; the drums by role and All drums. Engine: the registry core, `SetAt` required, `SectionTrack`, the rhythm layer, `Peek` and its static test | 2b | 6-8 |
+| RF | Rhythm and feel | A part's rhythm (busyness, figure) and its feel in a section, every appearance; the drums by role and All drums. Engine: the registry core, `SectionTrack`, the rhythm layer (`SetAt` and `Peek` replaced by 3c's classification table and allowed readers, the owner, 18 December 2026) | 2b | 6-8 |
 | 2d | Every stream | Engine: `SongStreams`, positions, every tag | 2b | 6-8 |
 | 2f | This one | The switch, one-appearance takes and sets, Use in every chorus, own edits through form changes; variants, `SectionAt` for the 49 stage reads, the 23 points per variant | 2d, RF | 11-13 |
 | 2c | Hearing takes | Hear unedited, the bar-pattern take with its bar-letters take point, the 760-1039 px sheet | 2b | 3-5 |

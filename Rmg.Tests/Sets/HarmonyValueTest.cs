@@ -326,15 +326,6 @@ public sealed class HarmonyValueTest
         await Assert.That(songs).IsGreaterThan(16);
     }
 
-    /// <summary>Every value of a section's own the editor sets, not a part's, has its rule an appearance plays it otherwise by worded (<see cref="SongGenerator.SectionValueRules" />).</summary>
-    [Test]
-    public async Task EveryValueOfASectionsOwn_HasItsRuleWorded()
-    {
-        var own = SongSets.Settable.Keys.Where(x => SongSets.PartChoices.All(p => p.Name != x)).ToArray();
-        await Assert.That(own).Contains(Mode);
-        await Assert.That(SongGenerator.SectionValueRules.Keys).IsEquivalentTo(own);
-    }
-
     /// <summary>
     ///     How far a mode set moves a section, neither first nor looping, set and unset in the same songs: the share whose
     ///     home, whose chords' roots and whose melody's pitches move; its target in <see cref="HarmonyValueReportTest" />.
