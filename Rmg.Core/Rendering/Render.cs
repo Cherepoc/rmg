@@ -187,18 +187,18 @@ public static class Render
             );
             if (song.TrackDefinitions[trackNumber] is PitchInstrumentTrack pitchInstrumentTrack)
             {
+                // the instrument given wherever the part plays its own or a colour of it, and every other it plays, a section's
+                // switch, drawn or set, and a switched instrument's colours, as they are
+                var given = mix.Of(pitchInstrumentTrack.Role)?.Instrument;
+                var sounded = given ?? pitchInstrumentTrack.InstrumentCode;
+                var programChanges = ProgramChanges(trackNotes, pitchInstrumentTrack.InstrumentCode, swing, given);
                 // a driven guitar played twice, by the instrument it sounds, the drawn or the one given, or one a section switches
                 // it to, all the way to the side it drew where it plays driven, its second take on the other, and at the pan it
                 // drew where it plays alone, clean or muted
-                var programChanges = ProgramChanges(trackNotes, pitchInstrumentTrack.InstrumentCode, swing);
-                var given = mix.Of(pitchInstrumentTrack.Role)?.Instrument;
-                var doubles = given is { } givenProgram
-                    ? DoubleTracking.Doubles(pitchInstrumentTrack.Role, givenProgram)
-                    : programChanges.Select(x => x.Program).Prepend(pitchInstrumentTrack.InstrumentCode).Any(x => DoubleTracking.Doubles(pitchInstrumentTrack.Role, x));
+                var doubles = programChanges.Select(x => x.Program).Prepend(sounded).Any(x => DoubleTracking.Doubles(pitchInstrumentTrack.Role, x));
                 // a driven guitar's pinch, played on the harmonics, doubled with the notes around it
-                bool Driven(double position) => given is not null
-                    || programChanges.LastOrDefault(x => x.Position <= position + 1e-9, (0, pitchInstrumentTrack.InstrumentCode)).Item2 is var program
-                    && (InstrumentTraits.Has(program, InstrumentTrait.Driven) || program == Composition.Expression.GuitarHarmonics);
+                bool Driven(double position) => programChanges.LastOrDefault(x => x.Position <= position + 1e-9, (0, sounded)).Item2 is var program
+                                                && (InstrumentTraits.Has(program, InstrumentTrait.Driven) || program == Composition.Expression.GuitarHarmonics);
                 var side = Math.Sign(pitchInstrumentTrack.Pan) is 0 ? 1.0 : Math.Sign(pitchInstrumentTrack.Pan);
                 double PanAt(double position) => doubles && Driven(position) ? side : pitchInstrumentTrack.Pan;
                 var pan = PanAt(0);
@@ -280,8 +280,8 @@ public static class Render
             renderedTracks.Add(percussionTrack);
         }
 
-        // every part as it is asked to sound, over the song's volume; an instrument given
-        // holds throughout, its changes let go of
+        // every part as it is asked to sound, over the song's volume; an instrument given in place of its own, its changes
+        // played
         var mixed = renderedTracks
             .Select(track => (Track: track, Mix: mix.Of(track.Role)))
             .Select(x => new RenderedTrack(
@@ -296,7 +296,7 @@ public static class Render
             {
                 IsDouble = x.Track.IsDouble,
                 IsRiser = x.Track.IsRiser,
-                ProgramChanges = x.Mix?.Instrument is null ? x.Track.ProgramChanges : [],
+                ProgramChanges = x.Track.ProgramChanges,
                 PitchBends = x.Track.PitchBends,
                 // a pan given holds throughout, its sweep let go of
                 Controllers = [..x.Track.Controllers.Where(c => c.Controller != 10 || x.Mix?.Pan is null)],
@@ -320,13 +320,19 @@ public static class Render
     }
 
     /// <summary>Where a track's instrument changes, a note playing another than the one before it, swung as the note is.</summary>
-    private static ImmutableArray<(double Position, int Program)> ProgramChanges(EventTimeline<RealizedNote> notes, int own, Swing swing)
+    /// <param name="own">The part's own program, which its notes play where they play no other.</param>
+    /// <param name="given">
+    ///     The program played in place of the part's own and its colours, a mixer's (<see cref="InstrumentsOverTime.OwnSounds" />);
+    ///     none for none, and the part's own its colours as they are.
+    /// </param>
+    private static ImmutableArray<(double Position, int Program)> ProgramChanges(EventTimeline<RealizedNote> notes, int own, Swing swing, int? given)
     {
         var changes = ImmutableArray.CreateBuilder<(double, int)>();
-        var playing = own;
+        var ownSounds = InstrumentsOverTime.OwnSounds(own);
+        var playing = given ?? own;
         foreach (var note in notes)
         {
-            var program = InstrumentsOverTime.ProgramOf(note.Value.State, own);
+            var program = InstrumentsOverTime.ProgramOf(note.Value.State, own) is var played && given is { } mixed && mixed != own && ownSounds.Contains(played) ? mixed : played;
             if (program == playing)
                 continue;
 

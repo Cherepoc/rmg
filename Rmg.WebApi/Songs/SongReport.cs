@@ -26,6 +26,10 @@ namespace Rmg.WebApi.Songs;
 /// <param name="Intensity">How intense its mood is, from 0, the calmest, to 61, the fiercest.</param>
 /// <param name="Seconds">How long it plays, in seconds.</param>
 /// <param name="Sections">Every section it plays, in its order: where it starts, its role and the parts that solo it.</param>
+/// <param name="SecondTakes">
+///     The programs a doubled part's second take plays on another, by the first take's, every other on the same
+///     (<see cref="SongMix.SecondTakes" />), as a part's instrument given plays on its second take's channel.
+/// </param>
 public sealed record SongReport(
     Drawn<int> Unconventionality,
     ImmutableSortedDictionary<string, Drawn<int>> Facets,
@@ -41,7 +45,8 @@ public sealed record SongReport(
     Drawn<int> Darkness,
     Drawn<int> Intensity,
     double Seconds,
-    ImmutableArray<SectionReport> Sections
+    ImmutableArray<SectionReport> Sections,
+    ImmutableSortedDictionary<int, int> SecondTakes
 )
 {
     public static SongReport Of(Song song, RenderedSong rendered, SongOverrides overrides)
@@ -75,7 +80,9 @@ public sealed record SongReport(
                     risers.TryGetValue(role, out var riser) ? riser + 1 : null,
                     levels.GetValueOrDefault(role, 1),
                     own[role].InstrumentCode,
-                    GenerateSongRequest.ToPanStep(own[role].Pan)
+                    GenerateSongRequest.ToPanStep(own[role].Pan),
+                    // the programs its own instrument sounds on, which a mixer's instrument plays in place of; none for the drums
+                    role == TrackRole.Drum ? [] : SongMix.OwnSounds(own[role].InstrumentCode)
                 )
             ),
             // the pieces it would have drawn not known, as it draws its drums with those given
@@ -94,7 +101,8 @@ public sealed record SongReport(
             [
                 ..song.Map!.Sections.Zip(draws.Appearances, (span, appearance) =>
                     new SectionReport(rendered.SecondsAt(span.Start), Name(appearance.Role), [..appearance.Soloists.Select(Name)]))
-            ]
+            ],
+            SongMix.SecondTakes
         );
     }
 
@@ -136,4 +144,9 @@ public static class Drawn
 /// </param>
 /// <param name="Instrument">The General MIDI program the song gives it, the drums' kit, whatever the mix plays.</param>
 /// <param name="Pan">Where the song sits it, from 0, left, through 31, the middle, to 61, right, whatever the mix does.</param>
-public sealed record PartReport(Drawn<bool> Plays, int? Channel, int? Double, int? Riser, double Level, int Instrument, int Pan);
+/// <param name="Sounds">
+///     The programs its own instrument sounds on, the instrument first, then its colours, which an instrument the mix gives
+///     plays in place of, wherever the part plays them, every other program it switches to played as it is
+///     (<see cref="SongMix.OwnSounds" />); none for the drums, whose kit the mix gives throughout.
+/// </param>
+public sealed record PartReport(Drawn<bool> Plays, int? Channel, int? Double, int? Riser, double Level, int Instrument, int Pan, ImmutableArray<int> Sounds);

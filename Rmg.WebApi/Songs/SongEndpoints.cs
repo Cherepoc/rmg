@@ -30,7 +30,7 @@ public static class SongEndpoints
     /// <summary>
     ///     What a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters, its
     ///     drum pieces and its scales, in the order a request names them by; and the values of a section's own it may be set,
-    ///     each its kind, its options and its range, which no genre names.
+    ///     each its kind, its options and its range, which no genre names, and each part's instrument, its role's own listed first.
     /// </summary>
     internal static SongOptions Options() => new(
         [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
@@ -38,7 +38,8 @@ public static class SongEndpoints
         [..Meter.Options.Select(x => Meter.NameOf(x.Meter))],
         DrumPieces.All,
         [..Scales.All.Select(x => x.Name)],
-        [..SongSets.ByHand.Select(SectionValueOption.Of)]
+        // and every part's instrument, by its name
+        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Select(SectionValueOption.Of)]
     );
 
     /// <summary>
@@ -211,7 +212,10 @@ public static class SongEndpoints
 /// <param name="Meters">The meters, as time signatures.</param>
 /// <param name="DrumPieces">The drum pieces, by the names a request gives them in, with their groups and the notes they sound.</param>
 /// <param name="Modes">The scales a song may start in, by their names.</param>
-/// <param name="SectionValues">The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />).</param>
+/// <param name="SectionValues">
+///     The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />), and each
+///     part's instrument (<see cref="SongSets.Instruments" />).
+/// </param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
     ImmutableArray<SectionValueOption> SectionValues);
 
@@ -224,14 +228,18 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 /// </summary>
 /// <param name="MaxCount">The most numbers a degrees' option gives, a section's own chords' (<see cref="SongSets.Chords" />); none for any other.</param>
 /// <param name="Offsets">Each option's scale, in the options' order, its semitones above its tonic, a mode's (<see cref="SongSets.Mode" />); none for any other.</param>
+/// <param name="RoleOptions">
+///     The options that are the role's own, a part's instrument's, the first of its options, every other General MIDI
+///     instrument after them (<see cref="SongSets.RoleOptionsOf" />); none for any other.
+/// </param>
 public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, int? MaxCount, bool EveryAppearanceOnly,
-    ImmutableArray<ImmutableArray<int>>? Offsets)
+    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions)
 {
     // the mode alone among the entries names scales, whose notes the page shows a mode by, every other entry's options
     // telling what they are by their names
     public static SectionValueOption Of(Settable entry) =>
         new(entry.Name, char.ToLowerInvariant(entry.Kind.ToString()[0]) + entry.Kind.ToString()[1..], entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
-            entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null);
+            entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry));
 }
 
 /// <summary>RMG's version: the songs' number, which goes up when the songs change, the edited songs' fingerprint beside it, which an edited link names with it, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>

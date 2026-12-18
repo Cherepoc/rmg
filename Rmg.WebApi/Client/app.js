@@ -7,6 +7,7 @@ import { hideWork, showWork } from "./busy.js";
 import { encodeMp3, renderSong } from "./export.js";
 import { createMediaControls } from "./media-session.js";
 import { getPlayer } from "./player.js";
+import { mapPrograms } from "./midi-filter.js";
 import { createPulse } from "./pulse.js";
 import {
     askToPersist,
@@ -171,6 +172,14 @@ let channels = {};
 let levels = {};
 // a part's other channels, its second take's and the riff's twin's, which follow its mix, each on its side
 let others = {};
+// the programs every part's own instrument sounds on, which an instrument given plays in place of, and the programs a
+// second take plays on another (playedFile)
+let sounds = {};
+let secondTakes = {};
+// the song's file as it came, which the player plays under the mix on the page (playedFile), and the instrument it was
+// asked with for every part, null for its own
+let songFile = null;
+let fileInstruments = {};
 let partsInSong = {};
 let drumGroupsPresent = [];
 let drumPiecesPlayed = [];
@@ -1428,7 +1437,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
                 : null;
         // only once the whole song is here: a body that fails halfway leaves the old song as it was
         const made = applyReport(newer === null ? settings : requested, report);
-        ({ settings, channels, levels, others, own } = made);
+        ({ settings, channels, levels, others, own, sounds, secondTakes } = made);
         partsInSong = made.plays;
         drumGroupsPresent = made.drumGroups;
         drumPiecesPlayed = made.drumPieces;
@@ -1545,7 +1554,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             scheduleRegeneration();
         }
 
-        pendingSong = song;
+        songFile = song.slice(0);
+        fileInstruments = Object.fromEntries(PARTS.map((part) => [part, requested.parts[part].instrument.isGiven ? requested.parts[part].instrument.value : null]));
+        pendingSong = playedFile();
         pendingSwap = swapTo ?? isRemade;
         hasSong = true;
         if (!isRemade) isSongRandom = isRolled;
@@ -2926,7 +2937,7 @@ async function listChoices() {
  *     one that keeps its own, and the level it plays at under the faders.
  */
 function channelsOf(part) {
-    return [...(channels[part] == null ? [] : [{ channel: channels[part], mirrored: false, level: levels[part] }]), ...(others[part] ?? [])];
+    return [...(channels[part] == null ? [] : [{ channel: channels[part], mirrored: false, level: levels[part], sounds: sounds[part], isSecond: false }]), ...(others[part] ?? [])];
 }
 
 /** A pan step on the other side of the middle, as far from it. */
@@ -3382,10 +3393,45 @@ function setPartInstrument(part, instrument, isChange) {
     if (isChange) track("mix_changed", { detail: "instrument" });
     settingsChanged(false);
 
-    // the page and the download are right whatever the audio does, so the player is told separately
-    // a riser keeps its own sound
-    for (const { channel } of channelsOf(part).filter((x) => x.program == null))
-        withPlayer((player) => player.setChannelInstrument(channel, instrument.value, instrument.isGiven), "Could not set the instrument");
+    // the page and the download are right whatever the audio does, so the player is told separately: the drums' kit
+    // throughout, any other part's instrument where it plays its own, its switches as they are, its file played again from
+    // where it is; a riser keeps its own sound
+    if (part === "drum") {
+        for (const { channel } of channelsOf(part).filter((x) => x.program == null))
+            withPlayer((player) => player.setChannelInstrument(channel, instrument.value, instrument.isGiven), "Could not set the instrument");
+    } else if (isChange) replayMix();
+}
+
+/**
+ *     The song's file as the player plays it under the mix on the page, as the download does (the server's Render): a
+ *     part's instrument given in place of its own and its colours, the programs the report says its own sounds on, and of
+ *     the instrument its file was asked with, wherever the part plays them, every other program it switches to, drawn or
+ *     set, as the file has it, and its own given its colours as they are; its second take's on the second take's programs.
+ */
+function playedFile() {
+    const programs = new Map();
+    for (const part of PARTS) {
+        const { isGiven, value } = settings.parts[part].instrument;
+        const asked = fileInstruments[part];
+        if (part === "drum" || !isGiven || value === asked) continue;
+        for (const { channel, program, sounds: ownSounds, isSecond } of channelsOf(part)) {
+            if (program != null) continue;
+            const take = (x) => (isSecond ? secondTakes[x] ?? x : x);
+            // its own instrument given plays its colours as they are, as no instrument given does
+            const from = [...(value === ownSounds[0] ? [] : ownSounds), ...(asked === null ? [] : [asked])];
+            programs.set(channel, { from: new Set(from.map(take)), to: take(value) });
+        }
+    }
+    return programs.size === 0 ? songFile.slice(0) : mapPrograms(songFile, programs).buffer;
+}
+
+/** The song on the page played again under the mix's instruments, from where it is, playing if it was; a song on its way takes them when it comes. */
+function replayMix() {
+    if (songFile === null || arrival !== null) return;
+    // one not yet the player's, waiting for the first gesture, goes on waiting as it was
+    if (pendingSong === null) pendingSwap = true;
+    pendingSong = playedFile();
+    deliver();
 }
 
 function setPartVolume(part, step) {
@@ -3445,15 +3491,16 @@ function createOption(value, name) {
  *     Puts the mix on the page onto the player, after a new sound bank and after every new song, whose file sets its own
  *     channels as written, carrying its instruments, volumes and pans. A bank resets every channel to the first program, so what the song
  *     asked for is as lost as what anybody picked, and the drum channel forgets it is one. Every channel is told what it
- *     plays, how loud and where, but only a choice made here is locked, so a channel the song owns is still the song's
- *     to set when it starts over.
+ *     plays, how loud and where, but only the drums' kit given is locked, as it plays throughout: a part's instrument
+ *     given is in the file the player plays (playedFile), which sets it where the part plays its own and its switches
+ *     elsewhere, so a channel is still the song's to set when it starts over.
  */
 function applyMix(player) {
     for (const part of PARTS)
         for (const { channel, mirrored, program, level } of channelsOf(part)) {
             const mix = settings.parts[part];
             if (part === "drum") player.setChannelDrums(channel, true);
-            player.setChannelInstrument(channel, program ?? mix.instrument.value, program == null && mix.instrument.isGiven);
+            player.setChannelInstrument(channel, program ?? mix.instrument.value, program == null && part === "drum" && mix.instrument.isGiven);
             player.setChannelVolume(channel, fromStep(settings.volume) * fromStep(mix.volume) * level);
             player.setChannelPan(channel, toMidiPan(mirrored ? mirrorPan(mix.pan.value) : mix.pan.value));
         }

@@ -81,7 +81,8 @@ const RISER_PROGRAM = 119;
  *     The settings with what the song drew where nothing was given, from the server's report of it, what it would have
  *     drawn where the song's own value was given in their place, and what the song
  *     is made of: every part's channel, from 0, as the file has it, whether it is in the song, its own instrument and
- *     pan, whatever the mix plays, the drum groups it plays and its drum pieces, given or drawn.
+ *     pan, whatever the mix plays, the programs its own instrument sounds on, the drum groups it plays and its drum
+ *     pieces, given or drawn.
  */
 export function applyReport(settings, report) {
     const next = structuredClone(settings);
@@ -107,14 +108,18 @@ export function applyReport(settings, report) {
 
     // a part's other channels, mixed as it is: its second take, a doubled driven guitar's, on the other side, its riser,
     // and the riff's twin, on the other side too, with its own second take back on the riff's
-    // each at its track's own level, as the file writes it, a doubled part's takes under the others' (a riser whole)
+    // each at its track's own level, as the file writes it, a doubled part's takes under the others' (a riser whole), with
+    // the programs its own instrument sounds on, which an instrument given plays in place of (playedFile), a second take's
+    // on its second take's
     const level = (part) => report.parts[part].level;
+    const sounds = (part) => report.parts[part].sounds;
     const seconds = (part) => (report.parts[part].double == null ? [] : [report.parts[part].double - 1]);
+    const second = (part, channel, mirrored) => ({ channel, mirrored, level: level(part), sounds: sounds(part), isSecond: true });
     const riser = (part) => (report.parts[part].riser == null ? [] : [{ channel: report.parts[part].riser - 1, mirrored: false, program: RISER_PROGRAM, level: 1 }]);
-    const others = Object.fromEntries(PARTS.map((part) => [part, [...seconds(part).map((channel) => ({ channel, mirrored: true, level: level(part) })), ...riser(part)]]));
+    const others = Object.fromEntries(PARTS.map((part) => [part, [...seconds(part).map((channel) => second(part, channel, true)), ...riser(part)]]));
     const twin = report.parts.riffTwin.channel;
     if (twin != null)
-        others.riff.push({ channel: twin - 1, mirrored: true, level: level("riffTwin") }, ...seconds("riffTwin").map((channel) => ({ channel, mirrored: false, level: level("riffTwin") })));
+        others.riff.push({ channel: twin - 1, mirrored: true, level: level("riffTwin"), sounds: sounds("riffTwin"), isSecond: false }, ...seconds("riffTwin").map((channel) => second("riffTwin", channel, false)));
     const levels = Object.fromEntries(PARTS.map((part) => [part, level(part)]));
 
     return {
@@ -122,6 +127,8 @@ export function applyReport(settings, report) {
         channels,
         levels,
         others,
+        sounds: Object.fromEntries(PARTS.map((part) => [part, sounds(part)])),
+        secondTakes: report.secondTakes,
         plays,
         own,
         drumGroups: report.drumGroups.map((group) => group.toLowerCase()),

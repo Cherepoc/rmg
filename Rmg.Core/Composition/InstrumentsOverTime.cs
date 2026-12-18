@@ -128,6 +128,20 @@ internal static class InstrumentsOverTime
         [56] = [59]
     }.ToImmutableDictionary();
 
+    /// <summary>
+    ///     The programs a part's own instrument sounds on, itself first, then its colours, which are no switch: its variants
+    ///     (<see cref="Variants" />), a clean or a jazz guitar's dead notes on the muted guitar (<see cref="Articulations.MutedProgram" />)
+    ///     and a driven guitar's pinches on the harmonics (<see cref="Expression.Pinches" />); a mixer's instrument plays every
+    ///     one of them, the song's switches as they are (<see cref="Rendering.Render" />).
+    /// </summary>
+    public static ImmutableArray<int> OwnSounds(int program) =>
+    [
+        ..new[] { program }.Concat(Variants.GetValueOrDefault(program, []))
+            .Concat(Articulations.MutedProgram.Contains(program) ? [Articulations.MutedGuitar] : [])
+            .Concat(Expression.Pinches(program) ? [Expression.GuitarHarmonics] : [])
+            .Distinct()
+    ];
+
     /// <summary>The instruments of a role, which a section switches a part among.</summary>
     internal static InstrumentRole? RoleOf(TrackRole role) => role switch
     {
@@ -187,6 +201,11 @@ internal static class InstrumentsOverTime
     ///     (<see cref="Keeps" />): a part keeping apart from one held there keeps apart from the form's program, and a part
     ///     one held there keeps apart from does too, as the held part cannot move.
     /// </param>
+    /// <param name="given">
+    ///     The program the editor sets a part in an appearance, by the appearance's place and the part's role, the riff's twin
+    ///     the riff's (<see cref="SongSets.Instruments" />), which it plays in place of the one it would, every draw made as it
+    ///     was, its articulation's variant and bars drawn for it; none where none is set.
+    /// </param>
     public static ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
@@ -197,7 +216,8 @@ internal static class InstrumentsOverTime
         Func<int, int, IGenerationContext> families,
         Genre genre,
         IReadOnlySet<int> playing,
-        Func<int, IReadOnlyDictionary<int, int>> held
+        Func<int, IReadOnlyDictionary<int, int>> held,
+        Func<int, TrackRole, int?> given
     )
     {
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
@@ -259,7 +279,9 @@ internal static class InstrumentsOverTime
                 var switched = keeps && kin.Length > 0 ? context.Pick([..kin.Select(x => new Weighted<RoleInstrument>(Weight(x), x))]).Program
                     : any ? role.Pick(context, role.Of(pool), Weight, pool is not null, [own, ..others]).Program
                     : context.Pick([new Weighted<int>(1, own)]);
-                var program = switches ? switched : pitched.InstrumentCode;
+                // or the one set, a twin's its riff's, the parts planned after it keeping apart from it
+                var set = given(index, pitched.Role.Source());
+                var program = set ?? (switches ? switched : own);
                 var mode = context.Pick(ByConvention.Weigh(Modes, sound[index], genre.Pool<ArticulationMode>(GenreChoices.ArticulationModes)));
                 // a variant the genre's pool of the part leaves out, a slapped bass in a metal band's, never plays, drawn all the
                 // same; one the role never lists, a guitar's muted strings or a violin's pizzicato, is the player's own; and one
@@ -270,7 +292,8 @@ internal static class InstrumentsOverTime
                 var leftOut = pool is not null && role.Instruments.FirstOrDefault(x => x.Program == drawnVariant) is { } listed && !(Weight(listed) > 0);
                 var (variants, variant) = leftOut ? (ImmutableArray<int>.Empty, program) : (drawnVariants, drawnVariant);
                 ImmutableArray<bool> bars = [..Enumerable.Range(0, span.BarCount).Select(_ => context.TestProbability(BarChance))];
-                return new SectionInstrument(switches, forced, program, mode, variants, variant, bars);
+                // a set switching wherever it is not the part's own, a drawn switch as drawn, its own where nothing else is left
+                return new SectionInstrument(set is { } setTo ? setTo != own : switches, forced && set is null, program, mode, variants, variant, bars);
             })];
         }
     }
@@ -390,11 +413,19 @@ internal static class InstrumentsOverTime
 }
 
 /// <summary>
-///     A part's instrument in an appearance (<see cref="InstrumentsOverTime.Plan" />): whether it switched, and whether it had
-///     to as a part it keeps apart from plays its own there, the instrument it plays, how it plays its articulation's variant,
-///     the variants it has, the one it plays, and the bars it plays it in.
+///     A part's instrument in an appearance (<see cref="InstrumentsOverTime.Plan" />): whether it switched, drawn, its own where
+///     nothing else is left, or set another than its own, and whether it had to as a part it keeps apart from plays its own there, the instrument it plays, how it
+///     plays its articulation's variant, the variants it has, the one it plays, and the bars it plays it in.
 /// </summary>
 public sealed record SectionInstrument(bool Switches, bool Forced, int Program, ArticulationMode Mode, ImmutableArray<int> Variants, int Variant, ImmutableArray<bool> Bars);
+
+/// <summary>
+///     A part's instrument in an appearance as the editor may set it (<see cref="SongSets.Instruments" />): the program it would
+///     play with none set, the one it plays, and why a set plays otherwise, its appearance's form holding the part to one
+///     (<see cref="StageRule.Held" />), recorded wherever the form holds it; and the parts whose set there moves it, as it keeps
+///     apart from them, or from a part that does, playing another instrument than it would without that one set.
+/// </summary>
+public sealed record PartProgram(int Drawn, int Used, StageRule? Rule, ImmutableArray<TrackRole> MovedBy);
 
 /// <summary>An instrument a part switches to, and the part's octaves on it (<see cref="CompositionStateKinds.Instrument" />).</summary>
 public readonly record struct PartInstrument(int Program, int MinOctave, int MaxOctave);

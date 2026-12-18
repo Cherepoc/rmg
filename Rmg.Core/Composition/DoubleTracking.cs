@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
@@ -23,11 +24,9 @@ internal static class DoubleTracking
     public static bool Doubles(TrackRole role, int program) =>
         role is TrackRole.Riff or TrackRole.RiffTwin or TrackRole.Rhythm or TrackRole.Chords && InstrumentTraits.Has(program, InstrumentTrait.Driven);
 
-    /// <summary>The second take's program: the other driven guitar, overdriven for distortion and back, or the same for any other.</summary>
-    public static int SecondTake(int program) => program switch
-    {
-        29 => 30,
-        30 => 29,
-        _ => program
-    };
+    /// <summary>The programs a second take plays on another: the other driven guitar, overdriven for distortion and back.</summary>
+    public static ImmutableSortedDictionary<int, int> SecondTakes { get; } = new Dictionary<int, int> { [29] = 30, [30] = 29 }.ToImmutableSortedDictionary();
+
+    /// <summary>The second take's program: the other driven guitar (<see cref="SecondTakes" />), or the same for any other.</summary>
+    public static int SecondTake(int program) => SecondTakes.GetValueOrDefault(program, program);
 }

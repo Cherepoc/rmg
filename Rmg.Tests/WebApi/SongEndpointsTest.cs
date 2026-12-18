@@ -330,7 +330,19 @@ public sealed class SongEndpointsTest
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
-            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(["section.chords", "section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel"]);
+            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo([
+                "section.chords", "section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
+                "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
+                "section.instrument.rhythm"
+            ]);
+            // a part's instrument every General MIDI instrument, its role's own first, and no other entry a role's
+            foreach (var instrument in options.Where(x => x.Name.StartsWith("section.instrument.")))
+            {
+                var role = instrument.RoleOptions!.Value;
+                await Assert.That((instrument.Kind, instrument.Options.Length, instrument.Options.Distinct().Count(), role.IsEmpty)).IsEqualTo(("pool", 128, 128, false));
+                await Assert.That(instrument.Options.Take(role.Length)).IsEquivalentTo(role, CollectionOrdering.Matching);
+            }
+            await Assert.That(options.Where(x => !x.Name.StartsWith("section.instrument.")).All(x => x.RoleOptions is null)).IsTrue();
             await Assert.That(options.All(x => !x.EveryAppearanceOnly)).IsTrue();
             // a mode's options each with its scale, and no other entry's
             var mode = options.Single(x => x.Name == "section.mode");

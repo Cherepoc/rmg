@@ -242,7 +242,7 @@ internal static class Expression
     }
 
     /// <summary>Whether a program is a driven guitar, which pinches.</summary>
-    private static bool Pinches(int program) => InstrumentTraits.Has(program, InstrumentTrait.Driven);
+    internal static bool Pinches(int program) => InstrumentTraits.Has(program, InstrumentTrait.Driven);
 
     /// <summary>How far a part's tone closes at its deepest, in its quietest section, in the brightness controller's steps, short of a filter's reach.</summary>
     internal const int ToneReach = 16;

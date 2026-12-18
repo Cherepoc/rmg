@@ -27,6 +27,16 @@ public sealed record SongMix(double Volume, ImmutableDictionary<TrackRole, PartM
         return role == TrackRole.RiffTwin && Parts.TryGetValue(TrackRole.Riff, out var riff) ? riff with { Pan = -riff.Pan } : null;
     }
 
+    /// <summary>
+    ///     The programs a part's own instrument sounds on, the instrument first, then its colours, every one of which a part's
+    ///     instrument given plays in place of, every other program it switches to, drawn or set, played as it is
+    ///     (<see cref="Composition.InstrumentsOverTime.OwnSounds" />).
+    /// </summary>
+    public static ImmutableArray<int> OwnSounds(int program) => Composition.InstrumentsOverTime.OwnSounds(program);
+
+    /// <summary>The programs a doubled part's second take plays on another, every other on the same (<see cref="Composition.DoubleTracking.SecondTakes" />).</summary>
+    public static ImmutableSortedDictionary<int, int> SecondTakes => Composition.DoubleTracking.SecondTakes;
+
     /// <summary>The names of the drum groups the song plays a note of.</summary>
     public static ImmutableArray<string> DrumGroupsOf(Song song)
     {

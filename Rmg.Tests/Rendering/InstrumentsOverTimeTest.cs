@@ -81,11 +81,11 @@ public sealed class InstrumentsOverTimeTest
 
     /// <summary>
     ///     A change of instrument written before the notes it plays: every note a part's track strikes in the file sounds on
-    ///     the instrument its place has, the track's first or its latest change at or before the note; and a given
-    ///     instrument holds throughout.
+    ///     the instrument its place has, the track's first or its latest change at or before the note; a given instrument's
+    ///     in <see cref="Rmg.Tests.Sets.InstrumentValueTest" />.
     /// </summary>
     [Test]
-    public async Task AChangeOfInstrument_IsWrittenBeforeItsNote_AndAGivenInstrument_HoldsThroughout()
+    public async Task AChangeOfInstrument_IsWrittenBeforeItsNote()
     {
         var (changing, notes) = (0, 0);
         var wrong = new List<string>();
@@ -119,11 +119,6 @@ public sealed class InstrumentsOverTimeTest
         await Assert.That(wrong).IsEmpty();
         await Assert.That(changing).IsGreaterThan(0);
         await Assert.That(notes).IsGreaterThan(100);
-
-        var first = TestCorpus.Get(1, Sound(1));
-        var role = first.Rendered.Tracks.First(x => !x.ProgramChanges.IsEmpty).Role;
-        var given = Render.RenderSong(first.Song, SongMix.None with { Parts = ImmutableDictionary<TrackRole, PartMix>.Empty.Add(role, new PartMix(5, 1, null)) });
-        await Assert.That(given.Tracks.Single(x => x.Role == role).ProgramChanges).IsEmpty();
     }
 
     [Test]

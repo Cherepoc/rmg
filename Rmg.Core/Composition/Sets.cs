@@ -248,6 +248,33 @@ public sealed class SongSets
     /// <summary>A scale as the entry names it, its option (<see cref="Mode" />).</summary>
     internal static string NameOfScale(Scale scale) => GenreChoices.Name(scale.Name);
 
+    /// <summary>
+    ///     The instrument each part with notes of its own plays in an appearance, in place of the one its plan has there, by
+    ///     the part: the chords, the melody, the bass, the pad, the counter-melody, the riff and the rhythm part, each a pool over
+    ///     its genre choice's options, every General MIDI instrument by its name (<see cref="GenreChoices.Instruments" />); not
+    ///     the riff's twin, which plays what the riff is set, nor the soloist, whose solos are its own.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Instruments { get; } = GenreChoices.InstrumentPools.Where(x => x.Role != TrackRole.Solo)
+        .ToImmutableDictionary(x => x.Role, x => new Settable($"section.{GenreChoices.Instruments[x.Role].Name}", SetKind.Pool,
+            [..GenreChoices.Instruments[x.Role].Options.Select(o => o.Name)], null, null, false, SetLanding.Stage, false));
+
+    /// <summary>
+    ///     The options an entry lists as its role's own, a part's instrument's, which its options list first, every other General
+    ///     MIDI instrument after them (<see cref="InstrumentRole.Everything" />); none for any other entry.
+    /// </summary>
+    public static ImmutableArray<string>? RoleOptionsOf(Settable entry) => InstrumentPartOf(entry.Name) is { } part
+        ? [..InstrumentsOverTime.RoleOf(part)!.Instruments.Select(x => GenreChoices.Name(x.Name))]
+        : null;
+
+    /// <summary>The part an instrument entry is of, by its name; none for another entry (<see cref="Instruments" />).</summary>
+    internal static TrackRole? InstrumentPartOf(string choice) => Instruments.Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
+
+    /// <summary>The program an option of a part's instrument entry names (<see cref="Instruments" />).</summary>
+    internal static int ProgramOf(TrackRole part, string name) => InstrumentsOverTime.RoleOf(part)!.Everything.Single(x => GenreChoices.Name(x.Name) == name).Program;
+
+    /// <summary>A program as a part's instrument entry names it, its option, every General MIDI instrument's name, the role's own or not (<see cref="Instruments" />).</summary>
+    internal static string NameOfProgram(TrackRole part, int program) => GenreChoices.Name(InstrumentsOverTime.RoleOf(part)!.Everything.Single(x => x.Program == program).Name);
+
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
@@ -259,12 +286,14 @@ public sealed class SongSets
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
-    ///     time, who plays, its key, its tempo, its mode and its own chords; each landing where it is decided.
+    ///     time, who plays, its key, its tempo, its mode and its own chords, and each part's instrument; each landing where it
+    ///     is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
             .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance))
             .Concat(ByHand)
+            .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 
     // a genre choice as an entry: a choice of values a setting of each from 0 to 1, a pool one of its options

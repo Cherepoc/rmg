@@ -63,6 +63,16 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableDictionary<int, ImmutableArray<SectionInstrument>>? Instruments { get; init; }
 
+    /// <summary>
+    ///     Every appearance's instrument of each part the editor may set it, by its place and the part, as it would play with
+    ///     none set and as it plays, and why a set plays otherwise (<see cref="SongStages.InstrumentPlan" />); none before it is planned.
+    /// </summary>
+    public ImmutableArray<ImmutableDictionary<TrackRole, PartProgram>>? PartPrograms { get; init; }
+
+    /// <summary>The parts' instruments the editor may set, as planned (<see cref="PartPrograms" />); it fails before.</summary>
+    public ImmutableArray<ImmutableDictionary<TrackRole, PartProgram>> Programs =>
+        PartPrograms ?? throw new InvalidOperationException("The parts' instruments are read before they are planned.");
+
     /// <summary>The parts' instruments as planned (<see cref="Instruments" />), which a stage after the plan reads; it fails before.</summary>
     public ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Planned =>
         Instruments ?? throw new InvalidOperationException("The instruments are read before they are planned.");
@@ -749,28 +759,63 @@ internal static class SongStages
     /// <summary>
     ///     The parts' instruments over the song, planned before the notes by every section's sound facet, a twin's as its
     ///     riff's, from the sections alone, before the stages that read where a part plays its own, a melody raised only on
-    ///     its own (<see cref="OctaveUp" />); its tracks' state given after them (<see cref="InstrumentChoices" />).
+    ///     its own (<see cref="OctaveUp" />); its tracks' state given after them (<see cref="InstrumentChoices" />). A part plays
+    ///     the instrument the editor sets it in an appearance in place of the one it would (<see cref="SongSets.Instruments" />),
+    ///     the riff's twin the riff's, every draw made as it was, and what it would play and plays is recorded, as its option's
+    ///     name, every program's.
     /// </summary>
-    internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft) =>
-        draft with
+    internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft)
+    {
+        ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(Func<int, TrackRole, int?> given) => InstrumentsOverTime.Plan(
+            song.Tracks.Definitions,
+            song.Form.Map,
+            [..song.Sections.Select(x => x.Facets[Facet.Sound])],
+            song.SectionEnergiesAt,
+            // how far the song's appearances stray from its energy on the average, as drawn, a song's value, which a set
+            // section's energy leaves as it was
+            SectionEnergy.MeanDistance(song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])),
+            // a twin as its riff, drawing from the riff's sequences
+            (section, track) => song.Stream(SongStream.InstrumentsOverTime, song.KeyOf(section), song.DrawsAs(track)),
+            (section, track) => song.Stream(SongStream.InstrumentFamilies, song.KeyOf(section), song.DrawsAs(track)),
+            song.Genre,
+            song.Playing.Keys.ToHashSet(),
+            // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
+            index => song.Sections[index].Form.Programs,
+            given
+        );
+        // the instrument the editor sets a part in an appearance (SongSets.Instruments), its own over its section's, and the plan
+        // with none set, which it would play, made again only where one is set
+        int? Set(int index, TrackRole part) => SongSets.Instruments.TryGetValue(part, out var entry) && SetAt(song.Sets, song, index, entry) is { Option: { } name }
+            ? SongSets.ProgramOf(part, name)
+            : null;
+        var planned = Plan(Set);
+        var unset = song.Sets.All.Any(x => SongSets.Instruments.Values.Any(entry => entry.Name == x.Choice)) ? Plan((_, _) => null) : planned;
+        // and the plan without each part's set alone, where it is set somewhere, which tells the parts its set moves
+        var trackOf = song.Playing.TrackOf();
+        var withoutSet = SongSets.Instruments.Keys.Where(part => trackOf.ContainsKey(part) && Enumerable.Range(0, song.Form.Map.Sections.Length).Any(index => Set(index, part) is not null))
+            .ToDictionary(part => part, part => Plan((index, given) => given == part ? null : Set(index, given)));
+        // and what each appearance would play and plays of each part the song plays, the program its form holds the part to
+        // there, which its notes keep, its rule, and the parts whose set moves it there
+        ImmutableArray<ImmutableDictionary<TrackRole, PartProgram>> programs =
+        [
+            ..song.Form.Map.Sections.Select((span, index) => SongSets.Instruments.Keys.Where(trackOf.ContainsKey).ToImmutableDictionary(part => part, part =>
+            {
+                var track = trackOf[part];
+                ImmutableArray<TrackRole> movedBy = [..withoutSet.Where(x => x.Key != part && x.Value[track][index].Program != planned[track][index].Program).Select(x => x.Key).Order()];
+                return song.Sections[index].Form.Programs.TryGetValue(track, out var held)
+                    ? new PartProgram(held, held, StageRule.Held, [])
+                    : new PartProgram(unset[track][index].Program, planned[track][index].Program, null, movedBy);
+            }))
+        ];
+        for (var index = 0; index < programs.Length; index++)
         {
-            Instruments = InstrumentsOverTime.Plan(
-                song.Tracks.Definitions,
-                song.Form.Map,
-                [..song.Sections.Select(x => x.Facets[Facet.Sound])],
-                song.SectionEnergiesAt,
-                // how far the song's appearances stray from its energy on the average, as drawn, a song's value, which a set
-                // section's energy leaves as it was
-                SectionEnergy.MeanDistance(song.Form.Map.Sections.Select(x => song.SectionEnergies[x.SectionId])),
-                // a twin as its riff, drawing from the riff's sequences
-                (section, track) => song.Stream(SongStream.InstrumentsOverTime, song.KeyOf(section), song.DrawsAs(track)),
-                (section, track) => song.Stream(SongStream.InstrumentFamilies, song.KeyOf(section), song.DrawsAs(track)),
-                song.Genre,
-                song.Playing.Keys.ToHashSet(),
-                // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
-                index => song.Sections[index].Form.Programs
-            )
-        };
+            var (id, sets) = (song.Form.Map.Sections[index].SectionId, song.Sets.At(song.AppearancesAt[index]));
+            foreach (var (part, program) in programs[index])
+                sets.Decide(SongSets.Instruments[part], id, song.KeyOf(id), index, new SetValue(SongSets.NameOfProgram(part, program.Drawn), null),
+                    _ => new SetValue(SongSets.NameOfProgram(part, program.Used), null));
+        }
+        return draft with { Instruments = planned, PartPrograms = programs };
+    }
 
     /// <summary>
     ///     The parts' instruments as planned (<see cref="InstrumentPlan" />), an instrument a part switches to its track's state

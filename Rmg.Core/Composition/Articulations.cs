@@ -126,10 +126,10 @@ internal static partial class Articulations
     private const double Sixteenth = 0.25;
 
     /// <summary>The guitars whose dead notes sound on General MIDI's muted guitar, a jazz guitar and a clean one.</summary>
-    private static readonly int[] MutedProgram = [26, 27];
+    internal static readonly int[] MutedProgram = [26, 27];
 
     /// <summary>General MIDI's muted guitar.</summary>
-    private const int MutedGuitar = 28;
+    internal const int MutedGuitar = 28;
 
     /// <summary>What a ringing note keeps out of: stop time and a part stopped by the form, whose silence it would fill.</summary>
     internal const Hold RingsOutOf = Hold.Stop | Hold.Cut;
@@ -171,7 +171,13 @@ internal static partial class Articulations
         {
             if (song.Tracks.Definitions[track] is not PitchInstrumentTrack part)
                 continue;
-            var (bottom, top) = Realizer.GetRange(part);
+            // a note's range, as the Realizer placed it: that of an instrument its section switches it to, drawn or set, but
+            // a note its appearance's form holds to a program of the form's and a solo's, placed in the part's own
+            (int Low, int High) RangeOf(StateMap state, int section) =>
+                state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true, Value: var on } && state.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                                                                        && !(section >= 0 && song.Sections[section].Form.Programs.ContainsKey(track))
+                    ? Realizer.RangeOf(on.MinOctave, on.MaxOctave, on.Program, Registers.TuningOn(part, on.Program))
+                    : Realizer.GetRange(part);
             // every strong note's place among the strong notes of its chord in its section, from 0, a weak note's -1
             var strongPlaces = new int[timeline.Count];
             for (var (k, last) = (0, -1); k < timeline.Count; k++)
@@ -203,6 +209,7 @@ internal static partial class Articulations
                 var (rolls, deadNotes, stabs) = (Has(note.Value, PartArticulation.Rolls), Has(note.Value, PartArticulation.DeadNotes), Has(note.Value, PartArticulation.Stabs));
                 // the appearance it plays as, an intro's and the ending's too
                 var section = song.Form.Map.PlayingAt(note.Position)?.Index ?? -1;
+                var (bottom, top) = RangeOf(state, section);
                 // a repeat of the note before as it is played, a bass cycle's step or an octave taken
                 var repeats = i > 0 && played[i - 1].SequenceEqual(note.Value.Pitches);
                 var weak = state.GetStateValue(CompositionStateKinds.BeatRank) > 0;

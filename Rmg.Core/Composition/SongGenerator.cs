@@ -127,12 +127,13 @@ public static class SongGenerator
     ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
     ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
     ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
-    ///     play, or of who plays of a part the song leaves out, is not applied, told already.
+    ///     play, or of who plays or the instrument of a part the song leaves out, is not applied, told already.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song, SongDraft staged) =>
         from set in song.Sets.All
         where SongSets.PartChoices.All(x => x.Name != set.Choice)
         where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
+        where SongSets.InstrumentPartOf(set.Choice) is not { } part || !song.Absent.Contains(part)
         let entry = SongSets.Settable[set.Choice]
         let rules = Reached(song, set).Select(index => SectionValueOverridden(song, staged, set, index)).OfType<string>().Distinct().ToArray()
         where rules.Length > 0
@@ -155,7 +156,8 @@ public static class SongGenerator
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
     ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
-    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); and the harmony's (<see cref="HarmonyNotes" />).
+    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />); and the
+    ///     harmony's (<see cref="HarmonyNotes" />).
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song, SongDraft staged) =>
         (from set in song.Sets.All
@@ -173,7 +175,53 @@ public static class SongGenerator
         .Concat(from set in song.Sets.All
             from note in set.Choice == SongSets.Key.Name ? KeyNotes(song, staged, set) : set.Choice == SongSets.Tempo.Name ? TempoNotes(song, staged, set) : []
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where SongSets.InstrumentPartOf(set.Choice) is { } part && !song.Absent.Contains(part)
+            from note in InstrumentNotes(song, staged, set)
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
         .Concat(HarmonyNotes(song));
+
+    /// <summary>
+    ///     What a part's instrument set plays with it or reaches beyond the part, each told once, in each appearance it reaches
+    ///     that plays it and would play another with none set: the part resting there, which no one hears on it; its solo, on the
+    ///     instrument its line was planned for; its notes in another part's sound, which take that part's; another part's in its
+    ///     sound, which take it, the riff's twin, which plays what the riff is set, among them; and a part keeping apart from it,
+    ///     or from a part that does, set none of its own there, which plays another instrument than it would without this set
+    ///     (<see cref="PartProgram.MovedBy" />), not one another set moves.
+    /// </summary>
+    private static IEnumerable<string> InstrumentNotes(SongDecisions song, SongDraft staged, Set set)
+    {
+        var part = SongSets.InstrumentPartOf(set.Choice)!.Value;
+        var name = SongDescriptions.PartName(part);
+        var trackOf = song.Playing.TrackOf();
+        var notes = new List<string>();
+        foreach (var index in Reached(song, set))
+        {
+            var program = staged.Programs[index][part];
+            if (program.Rule is not null || set.Option == SongSets.NameOfProgram(part, program.Drawn))
+                continue;
+            var span = song.Form.Map.Sections[index];
+            TimelineItem<RealizedNote>[] NotesOf(TrackRole role) => trackOf.TryGetValue(role, out var track) && staged.Notes!.TryGetValue(track, out var notes)
+                ? [..notes.Where(x => song.Form.Map.PlayingAt(x.Position)?.Index == index)]
+                : [];
+            var own = NotesOf(part);
+            if (own.Length == 0)
+                notes.Add($"the {name} rests here, unheard on it");
+            if (own.Any(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0))
+                notes.Add($"the {name}'s solo plays on the instrument its line was planned for");
+            foreach (var other in own.Select(x => x.Value.State.GetStateValue(CompositionStateKinds.SoundsAs)).Where(x => x > 0).Distinct().Order())
+                notes.Add($"its notes in the {SongDescriptions.PartName((TrackRole)(other - 1))}'s sound take the {SongDescriptions.PartName((TrackRole)(other - 1))}'s");
+            if (part == TrackRole.Riff && NotesOf(TrackRole.RiffTwin).Length > 0)
+                notes.Add("the riff's twin plays it too");
+            foreach (var role in SongParts.All.Where(x => x != part && NotesOf(x).Any(n => n.Value.State.GetStateValue(CompositionStateKinds.SoundsAs) == (int)part + 1)))
+                notes.Add($"the {SongDescriptions.PartName(role)}'s notes in its sound play it too");
+            // the parts this set moves there alone, as the plan without it tells (PartProgram.MovedBy), not those another set does
+            foreach (var (role, moved) in staged.Programs[index].OrderBy(x => x.Key))
+                if (moved.MovedBy.Contains(part) && song.Sets.At(song.AppearancesAt[index]).Of(SongSets.Instruments[role], song.KeyOf(span.SectionId), null) is null)
+                    notes.Add($"the {SongDescriptions.PartName(role)} plays another instrument than it would, keeping apart");
+        }
+        return notes.Distinct();
+    }
 
     /// <summary>
     ///     What the values of a section's harmony set play with them or reach beyond the appearances set (<see cref="HarmonySets" />),
@@ -388,8 +436,9 @@ public static class SongGenerator
     ///     loop's key, its source's (<see cref="SongDraft.Keys" />, <see cref="SongDraft.Tempos" />); a mode by the rule its
     ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; a progression
     ///     and a chords' pace by theirs, a loop's, a vamp's, planing's or the fact of one that does not fit, named where it
-    ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; and none
-    ///     for an energy.
+    ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; a part's
+    ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); and none for an
+    ///     energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -437,7 +486,16 @@ public static class SongGenerator
                 [SongSets.Chords.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Chords, set, index),
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
-            }.ToImmutableDictionary();
+            }.Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
+
+        // the rule a part plays its instrument set otherwise by, as the plan recorded it: its appearance's form holding it to
+        // one, a heavy section's strings in tremolo, where it is another than set
+        private static string? InstrumentRule(SongDecisions song, SongDraft staged, TrackRole part, Set set, int index) =>
+            staged.Programs[index].TryGetValue(part, out var program) && program.Rule is StageRule.Held && SongSets.NameOfProgram(part, program.Used) != set.Option
+                ? $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} "
+                  + $"holds the {SongDescriptions.PartName(part)} on {GeneralMidi.Programs[program.Used].ToLowerInvariant()}"
+                : null;
 
         // a loop's harmony, its source's, which a set of the source's reaches; where it loops only as the song's first is set its
         // own chords, which start it on the tonic, that set named
