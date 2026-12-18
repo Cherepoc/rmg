@@ -45,12 +45,17 @@ public static class SongViews
                 .DistinctBy(e => e.Item1).ToImmutableDictionary(e => e.Item1, e => e.Item2);
         }
         // what it drew of each value the editor may set and what it plays: those decided where its section, or its variant, is
-        // made, and those decided for it alone, in the appearance or a stage, in whichever trace they were recorded, over them
+        // made, those set for every appearance only, decided for its section before any is made, which a variant makes no
+        // more (Settable.EveryAppearanceOnly), and those decided for it alone, in the appearance or a stage, in whichever trace
+        // they were recorded, over them
         var values = trace.Concat(variantTrace).Where(x => x.Point == TracePoints.SectionValue).Select(x => (Entry: x, Value: (SectionValueTrace)x.Value!)).ToArray();
         ImmutableDictionary<string, SectionValueView> ValuesIn(int index)
         {
             var own = EntriesOf(index).ToHashSet(ReferenceEqualityComparer.Instance);
-            return values.Where(x => x.Value.Appearance is null ? own.Contains(x.Entry) : x.Value.Appearance == index).OrderBy(x => x.Value.Appearance is not null)
+            bool Section((StateTraceEntry Entry, SectionValueTrace Value) x) => own.Contains(x.Entry)
+                                                                                || x.Entry.Appearance is null && x.Entry.Section == map.Sections[index].SectionId
+                                                                                                              && SongSets.Settable.TryGetValue(x.Value.Choice, out var entry) && entry.EveryAppearanceOnly;
+            return values.Where(x => x.Value.Appearance is null ? Section(x) : x.Value.Appearance == index).OrderBy(x => x.Value.Appearance is not null)
                 .Select(x => x.Value).GroupBy(x => x.Option is { } option ? $"{x.Choice}.{option}" : x.Choice)
                 .ToImmutableDictionary(x => x.Key, x => new SectionValueView(x.Last().Drawn, x.Last().Used));
         }

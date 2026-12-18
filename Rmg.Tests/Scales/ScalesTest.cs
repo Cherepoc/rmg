@@ -129,7 +129,12 @@ public sealed class ScalesTest
 
     /// <summary>The central rule over one song: every pitched note in its section's scale and the key, with the steps raised where they are.</summary>
     /// <param name="because">The song, as a failure names it.</param>
-    internal static async Task InItsScale(CorpusSong corpus, string because)
+    internal static Task InItsScale(CorpusSong corpus, string because) => InItsScale(corpus, because, (_, _) => false);
+
+    /// <summary>The central rule over one song, but for the notes a test keeps from it, by their part and their place as rendered.</summary>
+    /// <param name="because">The song, as a failure names it.</param>
+    /// <param name="kept">Whether a part's note at a place is kept from the rule, as a known failure older than the test's change.</param>
+    internal static async Task InItsScale(CorpusSong corpus, string because, Func<TrackRole, double, bool> kept)
     {
         var song = corpus.Song;
         var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
@@ -196,7 +201,7 @@ public sealed class ScalesTest
             // and a chromatic walk-up's note, a wild song's way into a chord by semitones (LineFills.WalkUps)
             var isChromaticWalk = sounding?.Value.State is { } walked && walked.GetStateValue(CompositionStateKinds.Walk) > 0
                                                                      && (ChordApproach)walked.GetStateValue(CompositionStateKinds.LineApproach) == ChordApproach.ChromaticWalk;
-            if (isChromaticApproach || isChromaticWalk || isPedal || ownScale || soloApproach || ownLineScales.Any(x => note.Position >= x.Start && note.Position < x.End) || pinched.Any(x => Math.Abs(x - note.Position) < 1e-3) || planed.Any(x => Math.Abs(x - note.Position) < 1e-3))
+            if (kept(track.Role, note.Position) || isChromaticApproach || isChromaticWalk || isPedal || ownScale || soloApproach || ownLineScales.Any(x => note.Position >= x.Start && note.Position < x.End) || pinched.Any(x => Math.Abs(x - note.Position) < 1e-3) || planed.Any(x => Math.Abs(x - note.Position) < 1e-3))
                 continue;
 
             var scale = Rmg.Core.Composition.Realizer.AlterScaleSteps(offsets.GetEffectiveValueAt(note.Position), AlteredAt(note.Position));

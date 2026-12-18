@@ -75,6 +75,9 @@ public readonly record struct Swing(double Delay, double Period, double Lilt, do
     /// </summary>
     public ImmutableArray<(double Start, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
 
+    /// <summary>Whether another swing plays its pairs and threes as this one does, its waltz aside.</summary>
+    public bool PairsAs(Swing other) => Math.Abs(Delay - other.Delay) < 1e-9 && Math.Abs(Period - other.Period) < 1e-9 && Math.Abs(Lilt - other.Lilt) < 1e-9;
+
     /// <summary>Whether the song swings its pairs or lilts its threes.</summary>
     public bool Plays => Delay > 0 || Lilt > 0;
 

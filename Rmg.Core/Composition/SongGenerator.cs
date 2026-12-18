@@ -156,8 +156,8 @@ public static class SongGenerator
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
     ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
-    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />); and the
-    ///     harmony's (<see cref="HarmonyNotes" />).
+    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />); the
+    ///     harmony's (<see cref="HarmonyNotes" />); and a meter's (<see cref="MeterNotes" />).
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesNoted(SongDecisions song, SongDraft staged) =>
         (from set in song.Sets.All
@@ -179,7 +179,79 @@ public static class SongGenerator
             where SongSets.InstrumentPartOf(set.Choice) is { } part && !song.Absent.Contains(part)
             from note in InstrumentNotes(song, staged, set)
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
-        .Concat(HarmonyNotes(song));
+        .Concat(HarmonyNotes(song))
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Meter.Name
+            from note in MeterNotes(song, staged, set)
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice });
+
+    /// <summary>
+    ///     What a meter set reaches beyond the bars it is set, each told once, where the section plays a meter other than it
+    ///     drew (<see cref="MeterReach" />): the section looping the song's first now or no longer, as a loop plays in the first's
+    ///     meter, and so breaking down now or no longer, as a loop never does, and its cadence deceiving, its last pass played
+    ///     again, now or no longer; the sections whose drums the song draws otherwise, its own kit and those the song's drums are
+    ///     spread over; the song's swing and its waltz, which every meter it plays shapes, and its hook intro, which quotes the
+    ///     chorus in the first section's bar only, coming or going, what opens the song in its place named; the intro opening on
+    ///     its riff alone, as it does where a section loops it, or no longer, its riff then coming in late where it was drawn to; each song-wide move told on every set taking a part in it, with the others where several do
+    ///     (<see cref="MetersReach" />); and the fill or the kick-out into each appearance after one it reaches, of another
+    ///     section, in the bar before it, which is in its meter (<see cref="Hold.Fill" />, <see cref="Hold.KickOut" />).
+    /// </summary>
+    private static IEnumerable<string> MeterNotes(SongDecisions song, SongDraft staged, Set set)
+    {
+        int[] reached = [..Reached(song, set)];
+        if (reached.Length == 0 || song.MeterValues[song.Played[reached[0]]].Reach is not { } reach || song.MetersReach is not { } all)
+            return [];
+        string Name(int id) => SongDescriptions.RoleName(song.Structure.Roles[id]).ToLowerInvariant();
+        var (own, first) = (song.Played[reached[0]], Name(song.Played[0]));
+        // a song-wide move, with the other meter sets where several take a part in it
+        string With(Func<int, MeterReach, bool> part, string note) =>
+            song.MeterValues.Count(x => x.Value.Reach is { } other && part(x.Key, other)) > 1 ? $"with your other meter sets, {note}" : note;
+        // whether a section set its meter loops otherwise than it would with its meter as drawn
+        bool LoopFlips(int id, MeterReach of) => song.SectionOf(SectionVariant.Of(id)).LinesFrom is not null != of.DrawnLooped;
+        var notes = new List<string>();
+        var made = song.SectionAt(reached[0]);
+        var looped = made.LinesFrom is not null;
+        if (LoopFlips(own, reach))
+            notes.Add(looped
+                ? $"it loops the {first} now, in the {first}'s meter: its chords, bass and riff the {first}'s"
+                : $"it no longer loops the {first}, in a meter of its own: its chords, bass and riff its own");
+        if (made.Breakdown != reach.DrawnBreaksDown)
+            notes.Add(made.Breakdown ? "it breaks down now, as it no longer loops" : "it no longer breaks down, as a loop never does");
+        foreach (var index in reached)
+        {
+            var section = song.Sections[index];
+            var deceives = section.Deceptive is not null;
+            // its passes, the deceptive cadence's last again aside, which a cadence drawn so would deceive at two or more
+            if (deceives != (reach.DrawnDeceives && (deceives ? section.Plays - 1 : section.Plays) >= 2))
+                notes.Add(deceives ? "a deceptive cadence plays it once more, as its chords cadence home" : "the deceptive cadence no longer plays it once more");
+        }
+        foreach (var id in reach.KitsMoved)
+            notes.Add(id == own ? "its kit is drawn otherwise with it" : $"the {Name(id)}'s kit takes other drums, as the song's drums are spread over its sections");
+        var swing = song.Swing;
+        if (reach.Swing && !swing.PairsAs(all.DrawnSwing))
+            notes.Add(With((_, x) => x.Swing, "the song's swing moves with it, song-wide, as every meter it plays shapes it"));
+        if (reach.Waltz && Math.Abs(swing.Waltz - all.DrawnSwing.Waltz) > 1e-9)
+            notes.Add(With((_, x) => x.Waltz, swing.Waltz > 0 == all.DrawnSwing.Waltz > 0 ? "the song's waltz moves with it, song-wide"
+                : swing.Waltz > 0 ? "the song waltzes now where its bars are in three" : "the song no longer waltzes, as none of its bars is in three"));
+        var hook = song.Form.Map.Intro.Kind == IntroKind.Hook;
+        if (reach.HookIntro && hook != all.DrawnHookIntro)
+            notes.Add(With((_, x) => x.HookIntro, hook
+                ? "the song opens on its hook intro now, as the chorus plays in the first section's bar"
+                : $"the song opens {song.Form.Map.Intro.Kind switch { IntroKind.CountIn => "on a count-in", IntroKind.Entries => "on its parts coming in one by one", _ => "on its first section" }} "
+                  + "in place of its hook intro, as the chorus plays in another bar than the first section's"));
+        if (LoopFlips(own, reach) && all.RiffIntro != all.DrawnRiffIntro)
+            notes.Add(With(LoopFlips,
+                all.RiffIntro ? "the intro opens on its riff alone now, as a section loops it"
+                : all.RiffLate ? "the intro no longer opens on its riff alone, its riff coming in late, as drawn"
+                : "the intro no longer opens on its riff alone, its riff playing from the start with the band"));
+        foreach (var index in reached.Where(x => x + 1 < song.Played.Count && song.Played[x + 1] != own))
+        {
+            Hold[] kinds = [..staged.Held.Where(x => x.Kind is Hold.Fill or Hold.KickOut && Math.Abs(x.End - song.Form.Map.Sections[index + 1].Start) < 1e-6).Select(x => x.Kind)];
+            if (kinds.Length > 0)
+                notes.Add($"the {(kinds.Contains(Hold.Fill) ? "fill" : "kick dropping out")} into the {Name(song.Played[index + 1])} after it plays in its meter");
+        }
+        return notes.Distinct();
+    }
 
     /// <summary>
     ///     What a part's instrument set plays with it or reaches beyond the part, each told once, in each appearance it reaches
@@ -437,8 +509,8 @@ public static class SongGenerator
     ///     harmony recorded (<see cref="HarmonySets" />), the first section's the song's and a loop's its source's; a progression
     ///     and a chords' pace by theirs, a loop's, a vamp's, planing's or the fact of one that does not fit, named where it
     ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; a part's
-    ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); and none for an
-    ///     energy.
+    ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); a meter by the
+    ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -484,6 +556,9 @@ public static class SongGenerator
                 [SongSets.Progression.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Progression, set, index),
                 [SongSets.HarmonicRhythm.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.HarmonicRhythm, set, index),
                 [SongSets.Chords.Name] = (song, staged, set, index) => HarmonyRule(song, staged, SongSets.Chords, set, index),
+                [SongSets.Meter.Name] = (song, _, set, index) => song.MeterValues[song.Played[index]] is { Rule: StageRule.First } meter && Meter.NameOf(meter.Used) != set.Option
+                    ? "plays first: its meter is the song's: set the song's meter"
+                    : null,
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
             }.Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>

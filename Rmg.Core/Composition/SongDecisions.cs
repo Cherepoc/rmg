@@ -88,6 +88,12 @@ internal sealed record SongDecisions(
     /// <summary>The values the editor sets its parts in its sections, which the stages after assembly play too (<see cref="SongSets" />).</summary>
     public required SongSets Sets { get; init; }
 
+    /// <summary>What every section drew and plays of its meter, by its id, and what a meter set reaches beyond it (<see cref="MeterValue" />).</summary>
+    public required ImmutableDictionary<int, MeterValue> MeterValues { get; init; }
+
+    /// <summary>What the meters the editor sets reach song-wide, as the song would play with every one of them as drawn; none where none plays another than drawn (<see cref="Composition.MetersReach" />).</summary>
+    public required MetersReach? MetersReach { get; init; }
+
     /// <summary>The takes the song is given, which every stream placed in a section is drawn by (<see cref="SongTakes" />).</summary>
     public required SongTakes Takes { get; init; }
 
@@ -496,8 +502,9 @@ internal sealed record SongDecisions(
             structure.KeyOf
         );
         var plan = formGenerator.Plan(sectionIds);
-        // a section in a meter of its own now and then, a chorus the likelier, each drawing from a stream of its own
-        var sectionMeters = SectionMeter.Generate(
+        // a section in a meter of its own now and then, a chorus the likelier, each drawing from a stream of its own, or the
+        // one the editor sets it
+        var meterValues = SectionMeter.Generate(
             id => SongGenerator.CreateStream(seed, SongStream.SectionMeter, structure.KeyOf(id)),
             meter,
             id => sectionGenerator.Facets(id)[Facet.Feel],
@@ -505,34 +512,50 @@ internal sealed record SongDecisions(
             sectionIds[0],
             structure.Roles,
             genre,
-            departs
+            departs,
+            sets,
+            structure.KeyOf
         );
-        // a section's pattern several phrases where a genre has longer progressions, each section's from a stream of its own,
-        // by its own facet, as every section's meter is
-        if (genre.Pool<int>(GenreChoices.Phrases, GenreChoices.PhrasesName) is { } phrasePool)
-            sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
-            {
-                Phrases = SongGenerator.CreateStream(seed, SongStream.SectionPhrases, structure.KeyOf(x.Key))
-                    .Pick(ByConvention.Weigh(GenreChoices.PhraseWeights, sectionGenerator.Facets(x.Key)[Facet.Form], phrasePool))
-            });
-        // a section's phrase of three bars or of four and two now and then, each from a stream of its own
-        sectionMeters = sectionMeters.ToImmutableDictionary(x => x.Key, x => x.Value with
+        var phrasePool = genre.Pool<int>(GenreChoices.Phrases, GenreChoices.PhrasesName);
+        // a section's meter in its phrases, the one it plays and the one it drew alike, each drawn from a stream of its own:
+        // its pattern several phrases where a genre has longer progressions, by its own facet, as every section's meter is,
+        // and its phrase of three bars or of four and two now and then
+        Meter Phrased(int id, Meter sectionMeter)
         {
-            PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, structure.KeyOf(x.Key)), sectionGenerator.Facets(x.Key)[Facet.Form], genre, x.Value.Phrases)
-        });
+            var phrased = phrasePool is null
+                ? sectionMeter
+                : sectionMeter with
+                {
+                    Phrases = SongGenerator.CreateStream(seed, SongStream.SectionPhrases, structure.KeyOf(id))
+                        .Pick(ByConvention.Weigh(GenreChoices.PhraseWeights, sectionGenerator.Facets(id)[Facet.Form], phrasePool))
+                };
+            return phrased with
+            {
+                PhraseBars = PhraseLengths.Draw(SongGenerator.CreateStream(seed, SongStream.SectionPhraseBars, structure.KeyOf(id)), sectionGenerator.Facets(id)[Facet.Form], genre, phrased.Phrases)
+            };
+        }
+        meterValues = meterValues.ToImmutableDictionary(x => x.Key, x => x.Value with { Drawn = Phrased(x.Key, x.Value.Drawn), Used = Phrased(x.Key, x.Value.Used) });
+        var sectionMeters = meterValues.ToImmutableDictionary(x => x.Key, x => x.Value.Used);
         StateTrace.RecordSong(TracePoints.SectionMeter, string.Join(", ", sectionMeters.Select(x => $"{x.Key} {x.Value}")), sectionMeters);
+        // the sections the editor sets a meter other than they drew, and every section's meter with some of theirs as drawn,
+        // which the song's swing as drawn is reckoned by, and what each set reaches song-wide
+        int[] metersSet = [..meterValues.Where(x => !x.Value.Used.Equals(x.Value.Drawn)).Select(x => x.Key).Order()];
+        ImmutableDictionary<int, Meter> DrawnAt(IEnumerable<int> ids) => ids.Aggregate(sectionMeters, (meters, id) => meters.SetItem(id, meterValues[id].Drawn));
+        var drawnMeters = DrawnAt(metersSet);
         // how the song swings, which its tempo sets the notes of, every meter of its sections, the base's, so that an order
         // edited leaves it as it was, from a stream of its own
-        var swing = Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, overrides.Swing,
-            genre);
-        // and the swing it would have drawn, from its sequence again where one is given
-        var drawnSwing = overrides.Swing is null
-            ? swing
-            : Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, null, genre);
+        Swing SwingOver(ImmutableDictionary<int, Meter> meters, double? given) =>
+            Groove.Generate(Stream(SongStream.Groove), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, meters.Values, given, genre);
+        var swing = SwingOver(sectionMeters, overrides.Swing);
+        // and the swing it would have drawn, from its sequence again where one is given or a meter set, by the meters drawn
+        var drawnSwing = overrides.Swing is null && metersSet.Length == 0 ? swing : SwingOver(drawnMeters, null);
         // and whether a bar of three pulses waltzes, a decision of its own from a stream of its own
-        swing = Groove.Waltz(Stream(SongStream.Waltz), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, sectionMeters.Values, swing, genre);
+        Swing Waltzed(ImmutableDictionary<int, Meter> meters, Swing swung) =>
+            Groove.Waltz(Stream(SongStream.Waltz), commonStateMap.GetStateValue(StateKinds.Tempo), songUnconventionality[Facet.Feel], meter, meters.Values, swung, genre);
+        swing = Waltzed(sectionMeters, swing);
         StateTrace.RecordSong(TracePoints.Swing, $"{swing.Delay:F3} of {swing.Period}, lilt {swing.Lilt:F3}, waltz {swing.Waltz:F3}", swing);
         // a hook intro where the song has a chorus to quote, and where it has none another of the genre's intros
+        var hookPlanned = plan.Intro == IntroKind.Hook;
         var hook = SongFormGenerator.HookOf(sectionIds, structure.Roles, sectionMeters);
         if (plan.Intro == IntroKind.Hook && hook is null)
             plan = formGenerator.WithoutHook(plan);
@@ -551,15 +574,38 @@ internal sealed record SongDecisions(
         // a section's place in the form, its drums drawn by it
         SectionPlan PlanOf(int id) => new(id, id == plan.TonicHomeSectionId, id == sectionIds[0], structure.Roles[id], sectionMeters[id]);
         // every section's, the base's, the order's first first, whose harmony a loop's planning reads
-        var sectionDrums = drawn.Prepend(sectionIds[0]).Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
-        if (!absent.Contains(TrackRole.Drum))
-            sectionDrums = DrumCoverage.Cover(
-                Stream(SongStream.DrumCoverage),
-                tracks.SongDrums,
-                sectionDrums,
-                drawn.CountBy(x => x).ToDictionary(),
-                id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false)
-            );
+        var plannedDrums = drawn.Prepend(sectionIds[0]).Distinct().ToImmutableDictionary(id => id, id => sectionGenerator.DrawDrums(PlanOf(id)));
+        // every drum of the song's in a section, those drawn again as a section of the kit as a plan has them
+        ImmutableDictionary<int, SectionDrums> Covered(ImmutableDictionary<int, SectionDrums> planned, Func<int, SectionDrums> asKit) => absent.Contains(TrackRole.Drum)
+            ? planned
+            : DrumCoverage.Cover(Stream(SongStream.DrumCoverage), tracks.SongDrums, planned, drawn.CountBy(x => x).ToDictionary(), asKit);
+        var sectionDrums = Covered(plannedDrums, id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false));
+        // what the meters set reach song-wide, as the song would play with every one of them as drawn: its swing and its waltz
+        // and its hook intro, the riff intro's added once the sections are made
+        bool HookOver(ImmutableDictionary<int, Meter> meters) => hookPlanned && overrides.Intro != false && SongFormGenerator.HookOf(sectionIds, structure.Roles, meters) is not null;
+        Swing SwungOver(ImmutableDictionary<int, Meter> meters) => Waltzed(meters, SwingOver(meters, overrides.Swing));
+        var metersReach = metersSet.Length == 0 ? null : new MetersReach(SwungOver(drawnMeters), HookOver(drawnMeters));
+        // what a section's meter set reaches beyond its bars, as the song would play with its meter as drawn and every other
+        // section's as it plays: its loop, its cadence's deceiving, its breakdown and, in a song with drums, the drums of every
+        // section, each drawn again from its own stream as the song drew it, nothing traced; and whether it takes a part in
+        // moving the swing, the waltz or the hook intro song-wide, alone among the sets or beside them (MeterReach)
+        MeterReach ReachOf(int id)
+        {
+            using var pause = StateTrace.Pause();
+            var drawnPlan = PlanOf(id) with { Meter = meterValues[id].Drawn };
+            var (drawnLooped, drawnDeceives) = sectionGenerator.InMeter(drawnPlan);
+            var drawnDrums = Covered(plannedDrums.SetItem(id, sectionGenerator.DrawDrums(drawnPlan, drawnLooped, null)),
+                other => other == id ? sectionGenerator.DrawDrums(drawnPlan, drawnLooped, false) : sectionGenerator.DrawDrums(PlanOf(other), isPercussionOnly: false));
+            // the meters with this set alone of them, and with every set but this
+            var (alone, without) = (DrawnAt(metersSet.Where(x => x != id)), DrawnAt([id]));
+            var (swingAlone, swingWithout) = (SwungOver(alone), SwungOver(without));
+            return new MeterReach(drawnLooped, sectionGenerator.BreaksDown(drawnPlan, drawnLooped), drawnDeceives,
+                absent.Contains(TrackRole.Drum) ? [] : [..sectionDrums.Keys.Order().Where(x => !sectionDrums[x].PlaysAs(drawnDrums[x]))],
+                !swingAlone.PairsAs(metersReach!.DrawnSwing) || !swingWithout.PairsAs(swing),
+                Math.Abs(swingAlone.Waltz - metersReach.DrawnSwing.Waltz) > 1e-9 || Math.Abs(swingWithout.Waltz - swing.Waltz) > 1e-9,
+                HookOver(alone) != metersReach.DrawnHookIntro || HookOver(without) != HookOver(sectionMeters));
+        }
+        meterValues = meterValues.ToImmutableDictionary(x => x.Key, x => metersSet.Contains(x.Key) ? x.Value with { Reach = ReachOf(x.Key) } : x.Value);
         // how many times more a song that fades or strips plays its last section, by how often the section plays its pattern
         static int Fading(EndingKind ending, int plays) => ending is not (EndingKind.Fade or EndingKind.Strip) ? 0 : plays == 1 ? 2 : 1;
         bool Repeats(bool drawn, int fades) =>
@@ -574,7 +620,8 @@ internal sealed record SongDecisions(
             // a deceiving section's last pass played again, its harmony drawn by its own draws whatever the lean, every
             // section's in the song's order, the first's first, which a loop's takes; each at its plays as drawn, never a
             // length the editor sets, so that the lean found and every section not set play as they would with no set, and a
-            // section set plays its set's, the song longer or shorter by the difference
+            // section set plays its set's, the song longer or shorter by the difference; a known gap: every section's meter as
+            // set, so that a meter set leans every section's passes anew where no lean is given, as the page always gives it
             var plays = drawn.Prepend(sectionIds[0]).Distinct().ToDictionary(id => id, id => sectionGenerator.PlannedPlays(id, structure.Roles[id], lean, sectionMeters[id].Phrases) is var drawn
                                                                             && sectionGenerator.Deceives(PlanOf(id)) && drawn >= 2 ? drawn + 1 : drawn);
             var fades = Fading(plan.Ending, plays[sectionIds[^1]]);
@@ -692,6 +739,14 @@ internal sealed record SongDecisions(
         if (plan.First is { } opening)
             lateEntries = lateEntries.Remove(opening);
         var riffIntro = structure.Roles[played[0]] == SectionRole.Intro && played.Any(id => generateSection(id).LinesFrom == played[0]);
+        // and as it would with every meter set as drawn, a section looping the intro or not as it would, its riff held back or not
+        if (metersReach is not null)
+            metersReach = metersReach with
+            {
+                RiffIntro = riffIntro, RiffLate = lateEntries.ContainsKey(TrackRole.Riff),
+                DrawnRiffIntro = structure.Roles[played[0]] == SectionRole.Intro
+                                 && played.Any(id => meterValues[id].Reach is { } reach ? reach.DrawnLooped : generateSection(id).LinesFrom == played[0])
+            };
         if (riffIntro)
             lateEntries = lateEntries.Remove(TrackRole.Riff);
         StateTrace.RecordSong(TracePoints.LateEntries, string.Join(", ", lateEntries.Select(x => $"{x.Key} at {x.Value}")), lateEntries);
@@ -903,6 +958,8 @@ internal sealed record SongDecisions(
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
             Sets = sets,
+            MeterValues = meterValues,
+            MetersReach = metersReach,
             Takes = takes,
             Chose = new SongChoices(drawnBase, drawnFacets, [..SongParts.All.Except(drawnAbsent)], drawnMood, drawnScale, drawnMeter,
                 drawnCommon.GetStateValue(StateKinds.Tempo), drawnCommon.GetStateValue(StateKinds.KeyOffset), drawnSwing.Amount),

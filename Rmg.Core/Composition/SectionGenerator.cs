@@ -803,6 +803,20 @@ internal sealed class SectionGenerator
         return DrawHarmony(plan, facets, energy, SectionEnergy.Tilt(energy, rhythm.Coupling), unset);
     }
 
+    /// <summary>
+    ///     Whether a section would loop the song's first and its cadence deceive in another meter than it plays, the one its
+    ///     plan gives, as a meter set reaches it: its harmony drawn again in that meter, nothing traced nor kept, as it is set,
+    ///     the first's as it plays; once its own is drawn (<see cref="HarmonyOf" />), whose record with none of its harmony set
+    ///     it reads as kept.
+    /// </summary>
+    public (bool Looped, bool Deceives) InMeter(SectionPlan plan)
+    {
+        if (!_harmonies.ContainsKey(plan.Id))
+            throw new InvalidOperationException($"Section {plan.Id} is drawn in another meter before its own harmony.");
+        var (harmony, looped, _) = DrawHarmony(plan, unset: false);
+        return (looped, harmony.Deceptive is not null);
+    }
+
     // every section's harmony as drawn with none of its harmony set, nor the song's first's, kept apart from the harmonies the
     // song plays, for a section a set reaches (UnsetDrawOf)
     private readonly Dictionary<int, (SectionHarmony Harmony, bool Looped, HarmonySets Sets)> _unsetHarmonies = [];
@@ -861,7 +875,10 @@ internal sealed class SectionGenerator
     ///     Whether a section is a heavy band's breakdown (<see cref="DrawForm" />), before it is made, as its kit is drawn by
     ///     it; its harmony drawn first, as a loop's reads the song's first's, a loop's never one.
     /// </summary>
-    public bool BreaksDown(SectionPlan plan) => HarmonyOf(plan).Looped is var looped && Breakdowns.MayBreakDown(plan.Role, plan.IsFirst) && BreaksDown(plan.Id, Facets(plan.Id), looped);
+    public bool BreaksDown(SectionPlan plan) => BreaksDown(plan, HarmonyOf(plan).Looped);
+
+    /// <summary>Whether a section is a heavy band's breakdown (<see cref="DrawForm" />), looping the song's first or not, as a meter set may have it loop.</summary>
+    public bool BreaksDown(SectionPlan plan, bool looped) => Breakdowns.MayBreakDown(plan.Role, plan.IsFirst) && BreaksDown(plan.Id, Facets(plan.Id), looped);
 
     /// <summary>A breakdown's draw, a genre's, from a sequence of its own, in a song that leaves its time, but a section looping another's lines.</summary>
     private bool BreaksDown(int sectionId, Unconventionality facets, bool looped) =>
@@ -923,6 +940,9 @@ internal sealed class SectionGenerator
     ///     ground led by its kick, which plays with the riff.
     /// </summary>
     public SectionDrums DrawDrums(SectionPlan plan, bool? isPercussionOnly = null) => _drums.DrawDrums(plan.Id, plan.Role, BreaksDown(plan), isPercussionOnly);
+
+    /// <summary>A section's drums (<see cref="DrawDrums(SectionPlan, bool?)" />), looping the song's first or not, as a meter set may have it loop.</summary>
+    public SectionDrums DrawDrums(SectionPlan plan, bool looped, bool? isPercussionOnly) => _drums.DrawDrums(plan.Id, plan.Role, BreaksDown(plan, looped), isPercussionOnly);
 
     /// <summary>
     ///     How many times a section plays its pattern, from a sequence of its own, by the form facet of the section's
@@ -1622,7 +1642,17 @@ internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, Sect
 
 /// <summary>A section's drums: whether it plays its percussion without the drum kit, and the kit it plays.</summary>
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>
-internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool PlaysDrums);
+internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool PlaysDrums)
+{
+    /// <summary>Whether another section's drums play as these: percussion alone or not, the same kit, its leads, its drums' roles and doubles, and playing where it first plays or not.</summary>
+    public bool PlaysAs(SectionDrums other)
+    {
+        static bool Alike<TKey, TValue>(ImmutableDictionary<TKey, TValue> one, ImmutableDictionary<TKey, TValue> another) where TKey : notnull =>
+            one.Count == another.Count && one.All(x => another.TryGetValue(x.Key, out var value) && Equals(value, x.Value));
+        return IsPercussionOnly == other.IsPercussionOnly && PlaysDrums == other.PlaysDrums && Kit.Drums.SequenceEqual(other.Kit.Drums)
+               && Alike(Kit.Leads, other.Kit.Leads) && Alike(Kit.Roles, other.Kit.Roles) && Alike(Kit.Doubles, other.Kit.Doubles);
+    }
+}
 
 /// <summary>Why an appearance rests or plays a part otherwise than its draws, the song's holding back or who plays as the editor sets it have it (<see cref="GeneratedSection.PlaysRules" />).</summary>
 public enum PlaysRule

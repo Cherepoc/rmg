@@ -75,11 +75,12 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 
 /// <summary>
 ///     Why a value set plays otherwise, recorded where the rule applies: a key or a tempo where a stage plays them
-///     (<see cref="SetLanding.Stage" />), and a section's harmony where it is drawn (<see cref="HarmonySets" />).
+///     (<see cref="SetLanding.Stage" />), a section's harmony where it is drawn (<see cref="HarmonySets" />), and its meter
+///     where every section's is (<see cref="MeterValue" />).
 /// </summary>
 public enum StageRule
 {
-    /// <summary>The song's first appearance, whose key, tempo and mode are the song's.</summary>
+    /// <summary>The song's first appearance, whose key, tempo, mode and meter are the song's.</summary>
     First,
 
     /// <summary>A loop, which plays in the key and the harmony of the section it loops.</summary>
@@ -242,6 +243,18 @@ public sealed class SongSets
     internal static bool PlaysAs(string given, string played) => DegreesOf(given) is { } laid && DegreesOf(played) is { } chords
                                                                 && chords.Length % laid.Length == 0 && chords.Select((x, i) => x == laid[i % laid.Length]).All(x => x);
 
+    /// <summary>
+    ///     A section's meter, every time it plays, each of the meters by its name as the genre's choice of the song's names it
+    ///     (<see cref="GenreChoices.Meter" />, <see cref="Composition.Meter.NameOf" />), its phrases as the section's; the song's
+    ///     first section's the song's. Set for every appearance only, as the song reads every section's meter before any is
+    ///     made: its swing and its waltz, its hook intro, its loops and its drums.
+    /// </summary>
+    public static Settable Meter { get; } = new("section.meter", SetKind.Pool, [..Composition.Meter.Options.Select(x => Composition.Meter.NameOf(x.Meter))], null, null, false,
+        SetLanding.Section, true);
+
+    /// <summary>The meter an option of the entry names, its groups in their usual order (<see cref="Meter" />).</summary>
+    internal static Composition.Meter MeterOf(string name) => Composition.Meter.Options.Select(x => x.Meter).Single(x => Composition.Meter.NameOf(x) == name);
+
     /// <summary>The scale an option of the entry names (<see cref="Mode" />).</summary>
     public static Scale ScaleOf(string name) => Scales.All.Single(x => GenreChoices.Name(x.Name) == name);
 
@@ -276,7 +289,7 @@ public sealed class SongSets
     internal static string NameOfProgram(TrackRole part, int program) => GenreChoices.Name(InstrumentsOverTime.RoleOf(part)!.Everything.Single(x => x.Program == program).Name);
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
-    public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords }.OrderBy(x => x.Name, StringComparer.Ordinal)];
+    public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
     /// <summary>The genre choices the editor sets a part in a section, its rhythm, its feel, its figure and its arpeggio, which land where the part is made.</summary>
     public static ImmutableArray<GenreChoice> PartChoices { get; } =
@@ -286,8 +299,8 @@ public sealed class SongSets
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
-    ///     time, who plays, its key, its tempo, its mode and its own chords, and each part's instrument; each landing where it
-    ///     is decided.
+    ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, and each part's instrument; each landing
+    ///     where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))

@@ -325,13 +325,13 @@ public sealed class SongEndpointsTest
             foreach (var wrong in new[]
                      {
                          new SetRequest(section, "section.energy", "up", 1), new SetRequest(section, "section.energy", null, 3), new SetRequest(section, "section.chords", "1 8", null),
-                         new SetRequest(section, "section.chords", "1 6 4 5", 1)
+                         new SetRequest(section, "section.chords", "1 6 4 5", 1), new SetRequest(section, "section.meter", "3/4", null, new AppearanceRequest(0, 0))
                      })
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo([
-                "section.chords", "section.energy", "section.key", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
+                "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
                 "section.instrument.rhythm"
             ]);
@@ -343,7 +343,11 @@ public sealed class SongEndpointsTest
                 await Assert.That(instrument.Options.Take(role.Length)).IsEquivalentTo(role, CollectionOrdering.Matching);
             }
             await Assert.That(options.Where(x => !x.Name.StartsWith("section.instrument.")).All(x => x.RoleOptions is null)).IsTrue();
-            await Assert.That(options.All(x => !x.EveryAppearanceOnly)).IsTrue();
+            // the meter alone set for every appearance only, each of the meters by its name
+            await Assert.That(options.Where(x => x.EveryAppearanceOnly).Select(x => x.Name)).IsEquivalentTo(["section.meter"]);
+            var meter = options.Single(x => x.Name == "section.meter");
+            await Assert.That(meter.Options).IsEquivalentTo(Rmg.Core.Composition.Meter.Options.Select(x => Rmg.Core.Composition.Meter.NameOf(x.Meter)), CollectionOrdering.Matching);
+            await Assert.That((meter.Kind, meter.Options.Distinct().Count())).IsEqualTo(("pool", Rmg.Core.Composition.Meter.Options.Length));
             // a mode's options each with its scale, and no other entry's
             var mode = options.Single(x => x.Name == "section.mode");
             await Assert.That(mode.Offsets!.Value.Select(x => string.Join(" ", x))).IsEquivalentTo(Rmg.Core.Composition.Scales.All.Select(x => string.Join(" ", x.Offsets)), CollectionOrdering.Matching);
