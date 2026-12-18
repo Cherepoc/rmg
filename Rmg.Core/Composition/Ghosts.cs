@@ -29,17 +29,33 @@ internal static class Ghosts
 
     /// <summary>
     ///     Every section's draw of each 16th of its bar, as its appearances play it (<see cref="SectionVariant" />), none where it does not ghost, its decision from a sequence of its own
-    ///     by its groove facet, a genre's, none where the drums mark the form, drawn for every section so that the draws are as many (<see cref="SongDecisions.Ghosts" />).
+    ///     by its groove facet, a genre's, or as the editor sets the variant (<see cref="SongSets.Ghosts" />), none where the drums mark the form, the song's snares keep no
+    ///     backbeat or the drums rest throughout every appearance of it, drawn for every section so that the draws are as many; with what it drew and played and the rule that played a set otherwise (<see cref="SongDecisions.Ghosts" />).
     /// </summary>
-    internal static ImmutableDictionary<SectionVariant, ImmutableArray<double>?> Draws(SongDecisions song) =>
-        song.Variants.ToImmutableDictionary(variant => variant, variant =>
+    internal static ImmutableDictionary<SectionVariant, (ImmutableArray<double>? Draws, SectionValueTrace Value)> Draws(SongDecisions song)
+    {
+        // the song's snares keeping the backbeat, as their roles are drawn for the song, which ghost around it
+        var snares = song.Tracks.DrumsOf(DrumRole.Backbeat).Any(x => DrumGroups.SnareHeads.Contains(x));
+        return song.Variants.ToImmutableDictionary(variant => variant, variant =>
         {
             var context = song.Stream(SongStream.Ghosts, variant);
             var ghosts = context.TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Ghosts, "sections")));
             ImmutableArray<double> draws = [..Enumerable.Range(0, (int)Math.Round(song.SectionMeters[variant.Id].BarDuration / Length)).Select(_ => context.GenerateDouble())];
-            // none where the drums mark the form, which keep no time to ghost around, drawn all the same
-            return ghosts && song.DrumJob == DrumJob.Groove ? draws : (ImmutableArray<double>?)null;
+            // none where the drums mark the form, which keep no time to ghost around, nor where no snare keeps the backbeat, nor
+            // where the drums rest throughout every appearance of it, as it plays or would with no value set, drawn all the same
+            int[] own = [..Enumerable.Range(0, song.Form.Map.Sections.Length).Where(i => song.VariantAt(i) == variant)];
+            SectionValueTrace value;
+            using (song.Recording(variant))
+                value = song.SetsOf(variant).Switch(SongSets.Ghosts, "ghosts", variant.Id, song.KeyOf(variant.Id), null, ghosts,
+                    (x, unset) => !x ? (false, null)
+                        : song.Absent.Contains(TrackRole.Drum) ? (false, StageRule.Absent)
+                        : song.DrumJob != DrumJob.Groove ? (false, StageRule.Marks)
+                        : !snares ? (false, StageRule.Absent)
+                        : own.Length > 0 && own.All(i => song.Sections[i].RestsThroughout(TrackRole.Drum, unset)) ? (false, StageRule.Absent)
+                        : (true, null));
+            return (value.Used.Value == 1 ? draws : (ImmutableArray<double>?)null, value);
         });
+    }
 
     /// <summary>
     ///     A snare's ghost notes, a funk or soul drummer's: in a ghosting section, its snares keeping the backbeat play soft
@@ -53,7 +69,7 @@ internal static class Ghosts
     {
         var notes = SongStages.NotesOf(draft);
         var snares = song.Tracks.DrumsOf(DrumRole.Backbeat).Where(x => notes.ContainsKey(x) && DrumGroups.SnareHeads.Contains(x)).ToArray();
-        var ghosting = song.Ghosts;
+        var ghosting = song.Ghosts.ToImmutableDictionary(x => x.Key, x => x.Value.Draws);
         // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
         foreach (var variant in song.Variants)
             using (song.Recording(variant))

@@ -226,7 +226,8 @@ public sealed class AppearanceEditTest
     [Test]
     public async Task AnEditOfAnAppearanceNotPlayed_IsNotApplied()
     {
-        var song = TestCorpus.Untaken(TestCorpus.Get(0));
+        // an edited song's set left out, as the edits below take its place (seed 0's ghosts)
+        var song = TestCorpus.Unset(TestCorpus.Untaken(TestCorpus.Get(0)));
         var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
         var key = form.KeyOf(form.SectionIds[0]);
         var missing = new Appearance(99, 0);

@@ -283,7 +283,7 @@ public sealed class InstrumentValueTest
                     {
                         // the instrument's lowest as tuned, and its top, or past it as far as the octaves it is given reach
                         var bottom = InstrumentRanges.Of(on.Program).Low + tuning;
-                        var top = Realizer.RangeOf(on.MinOctave, on.MaxOctave, on.Program, tuning).High;
+                        var top = TestCorpus.RangeAsPlayed(set, track, note).High;
                         await Assert.That(note.Value.Pitches.All(x => x >= bottom && x <= top)).IsTrue().Because($"{because} in {bottom}-{top}");
                     }
                     else

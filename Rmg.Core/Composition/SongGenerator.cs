@@ -249,11 +249,24 @@ public static class SongGenerator
             where note is not null
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(DeviceReach(song))
+        .Concat(DrumDeviceReach(song, staged))
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.OctaveBass.Name && set.Value == 1 && staged.BassOctaves is not null
             let unplayed = Reached(song, set).Select(index => staged.BassOctaves!.GetValueOrDefault(index, BassOctaves.Played)).Where(x => x != BassOctaves.Played).Distinct().ToArray()
             where unplayed is [var only] && OctavesNote(only) is not null
             select new Overridden("note", OctavesNote(unplayed[0])!) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Stops.Name && set.Value == 1 && !song.Stopping.Values.IsEmpty
+            where Reached(song, set).Any(index => song.Stopping.Values[index] is { Used.Value: 1, Drawn.Value: not 1 } && !staged.Stopped.Any(x => Math.Abs(x.Start - song.Form.Map.Sections[index].Start) < 1e-9))
+            select new Overridden("note", "the band plays on here: a call and its answer or a drop's build keeps the stop out, or no part carries its rests")
+                { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.EnsembleHits.Name && set.Value == 1
+            where Reached(song, set).Any(index => song.Hitting.Values.GetValueOrDefault(song.VariantAt(index)) is { Plays: true, Value.Drawn.Value: not 1 } hits && !hits.Held.ContainsKey(index)
+                                                  && song.Form.Map.Sections[index] is var span && span.Bar(span.BarCount - 1) is var bar
+                                                  && !staged.Stopped.Any(x => Math.Abs(x.Start - bar.Start) < 1e-9))
+            select new Overridden("note", "the band plays on here: its last bar's ground strikes no note to hit on, or too many to rest between, or a call, a build or a polymeter keeps them out")
+                { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.Meter.Name
             from note in MeterNotes(song, staged, set)
@@ -500,6 +513,57 @@ public static class SongGenerator
     }
 
     /// <summary>
+    ///     The devices of its drums or its band a section plays otherwise than it drew, set nothing of their own there, told on
+    ///     the set that moves them: a polymeter set turning the push off or on, as its cycle runs across the changes; a stop or
+    ///     ensemble hits set turning the polymeter off or on, as the band strikes the bar's first beat, and a stop set taking
+    ///     the bar the section's ensemble hits would strike or giving it back; and a polymeter set of the song's first section,
+    ///     every appearance's, that a section looping it plays too. None where the stages deciding them were left out.
+    /// </summary>
+    private static IEnumerable<Overridden> DrumDeviceReach(SongDecisions song, SongDraft staged)
+    {
+        string Name(int index) => SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant();
+        // whether an appearance plays a device otherwise than drawn, set nothing at it
+        bool Unset(int index, Settable entry, string option) => song.Sets.At(song.AppearancesAt[index]).Of(entry, song.KeyOf(song.Played[index]), option) is null;
+        bool Moved(SectionValueTrace? value) => value is not null && value.Used.Value != value.Drawn.Value;
+        var pushing = song.Pushing(staged.PolymeterValues);
+        var notes = new List<(Set Set, string Note)>();
+        foreach (var set in song.Sets.All.Where(x => x.Choice == SongSets.Polymeter.Name || x.Choice == SongSets.Stops.Name || x.Choice == SongSets.EnsembleHits.Name))
+        {
+            foreach (var index in Reached(song, set))
+            {
+                var variant = song.VariantAt(index);
+                var cycle = staged.PolymeterValues.GetValueOrDefault(variant);
+                if (set.Choice == SongSets.Polymeter.Name)
+                {
+                    if (Moved(cycle) && Moved(pushing[variant].Value) && Unset(index, SongSets.Push, "changes"))
+                        notes.Add((set, pushing[variant].Plays ? "its changes are pushed now, as no cycle runs across them" : "its changes stay on the bar, as its cycle runs across them"));
+                    continue;
+                }
+                var own = set.Choice == SongSets.Stops.Name
+                    ? song.Stopping.Values.IsEmpty ? null : song.Stopping.Values[index]
+                    : song.Hitting.Values.GetValueOrDefault(variant)?.Value;
+                if (!Moved(own))
+                    continue;
+                if (Moved(cycle) && Unset(index, SongSets.Polymeter, "cycle"))
+                    notes.Add((set, cycle!.Used.Value == 1 ? "its polymeter plays now, as the band no longer strikes the bar's first beat" : "its polymeter stops, as the band strikes the bar's first beat"));
+                // the bar its ensemble hits strike, its last, taken by stop time or given back
+                var span = song.Form.Map.Sections[index];
+                var bar = span.Bar(span.BarCount - 1);
+                bool Strikes(ImmutableArray<(double Start, double End, double BarDuration)> bars) => bars.Any(x => Math.Abs(x.Start - bar.Start) < 1e-9);
+                if (set.Choice == SongSets.Stops.Name && Strikes(song.Hitting.Unset) != Strikes(song.Hitting.Bars) && Unset(index, SongSets.EnsembleHits, "hits"))
+                    notes.Add((set, Strikes(song.Hitting.Bars) ? "its ensemble hits strike its last bar now, as stop time leaves it" : "its ensemble hits give way to stop time, which plays their bar"));
+            }
+            if (set.Choice != SongSets.Polymeter.Name || set.Appearance is not null)
+                continue;
+            for (var index = 0; index < song.Played.Count; index++)
+                if (song.SectionAt(index).LinesFrom is { } source && song.KeyOf(source) == set.Section && Moved(staged.PolymeterValues.GetValueOrDefault(song.VariantAt(index)))
+                    && Unset(index, SongSets.Polymeter, "cycle"))
+                    notes.Add((set, $"the {Name(index)} that loops it plays it too"));
+        }
+        return notes.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.Set.Section.Value, Choice = x.Set.Choice, Appearance = x.Set.Appearance });
+    }
+
+    /// <summary>
     ///     The devices a device of a section turns on or off by its rules (<see cref="SectionGenerator" />), each with the words
     ///     that name it: a chugging riff its drone and its bass's octaves, its twin leading its chugs, its drone and its power
     ///     chords, and its drone its power chords; made when asked, as the entries are made of the genre choices, whose own
@@ -734,6 +798,8 @@ public static class SongGenerator
                 // its energy, which every appearance it reaches plays as set
                 [SongSets.Energy.Name] = (_, _, _, _) => null
             }.Concat(SongSets.LineDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) => DeviceRule(song, x, set, index)))))
+            .Concat(SongSets.DrumDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                DrumDeviceRule(song, staged, x, set, index)))))
             .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
 
@@ -769,6 +835,83 @@ public static class SongGenerator
                 _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device records.")
             };
         }
+
+        // the rule an appearance plays a device of its drums or its band set otherwise by, as the stage that decides it recorded
+        // it, its section's for every appearance of it, or the appearance's own where others play it (HeldDevice): a part the
+        // song leaves out or the appearance rests, its snare keeping no backbeat or its hi-hat no time, its drums marking the
+        // form, a solo's or a polymeter's push, a polymeter's breakdown, stop or loop, and stop time's or ensemble hits'
+        // condition, worded by what holds it; none where the stage that decides it was left out
+        private static string? DrumDeviceRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
+        {
+            var variant = song.VariantAt(index);
+            var (value, held) = entry == SongSets.Ghosts ? (song.Ghosts[variant].Value, null)
+                : entry == SongSets.HatRolls ? (song.HatRolls.Values.SingleOrDefault(x => x.Appearance == index), null)
+                : entry == SongSets.Push ? song.Pushing(staged.PolymeterValues)[variant] is var push ? (push.Value, push.Held) : default
+                : entry == SongSets.Polymeter ? (staged.PolymeterValues.GetValueOrDefault(variant), null)
+                : entry == SongSets.Stops ? (song.Stopping.Values.IsEmpty ? null : song.Stopping.Values[index], null)
+                : entry == SongSets.EnsembleHits ? song.Hitting.Values.GetValueOrDefault(variant) is { } hits ? (hits.Value, hits.Held) : default
+                : throw new InvalidOperationException($"{entry.Name} is no device of the drums'.");
+            if (value is null)
+                return null;
+            var section = song.Sections[index];
+            // an appearance's own rule told where the set plays it otherwise than drawn, as a set at the drawn changes nothing:
+            // its own hold, or the parts a section's device plays on resting throughout it where others of its appearances
+            // play them
+            var rests = value.Used.Value == 1 && value.Drawn.Value != 1
+                        && (entry == SongSets.Ghosts ? section.RestsThroughout(TrackRole.Drum, false)
+                            : entry == SongSets.Polymeter && staged.PolymeterPlans.GetValueOrDefault(variant) is { } plan
+                              && plan.Parts.Concat(plan.Kick ? [TrackRole.Drum] : []).All(role => section.RestsThroughout(role, false)));
+            var rule = value.Rule ?? (rests ? StageRule.Absent : value.Used.Value == 1 && value.Drawn.Value != 1 && held?.TryGetValue(index, out var own) == true ? own : null);
+            if (rule is null)
+                return null;
+            var drums = song.Absent.Contains(TrackRole.Drum);
+            return (entry.Name, rule) switch
+            {
+                (_, StageRule.Absent) when drums => "the song has no drums",
+                ("ghosts", StageRule.Absent) when !song.Tracks.DrumsOf(DrumRole.Backbeat).Any(x => DrumGroups.SnareHeads.Contains(x)) => "no snare of the song's keeps the backbeat to ghost around",
+                ("hatRolls", StageRule.Absent) when !song.Tracks.DrumsOf(DrumRole.Time).Contains(DrumGroups.GetTrackNumber(DrumDefinitions.HiHat)) => "the song's hi-hat keeps no time to roll",
+                ("ghosts" or "hatRolls", StageRule.Absent) => "the drums rest here",
+                ("ghosts", StageRule.Marks) => "the song's drums mark its form, keeping no time to ghost around",
+                ("hatRolls", StageRule.Marks) => "the song's drums mark its form, keeping no time to roll",
+                ("push", StageRule.Excludes) => staged.Polymeters.Contains(variant)
+                    ? "the section runs a polymeter, whose cycle runs across its changes"
+                    : "a solo plays here, over changes on the bar",
+                ("polymeter", StageRule.Breakdown) => "a breakdown's kick locks to its riff, in no cycle",
+                ("polymeter", StageRule.Excludes) => "the section stops or strikes ensemble hits, the band on the bar's first beat",
+                ("polymeter", StageRule.Loop) => PolymeterLoopRule(song, staged, index),
+                ("polymeter", StageRule.Absent) when staged.PolymeterPlans.ContainsKey(variant) => "no part that plays its cycle plays here, resting or left out by its texture",
+                ("polymeter", StageRule.Absent) => "no riff nor bass plays a cycle here: the song leaves them out or pins them to their figures",
+                ("section.stops", StageRule.Requires) => song.Solos.ContainsKey(index) ? "a solo plays here, over the band as it was"
+                    : index == 0 && song.Form.Map.Intro is { Kind: IntroKind.Entries, Window.IsBefore: false } ? "the intro brings the band in over it"
+                    : "its texture brings its parts in over its first phrase",
+                ("ensembleHits", StageRule.Requires) => HitsRule(song, index),
+                _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device of the drums records.")
+            };
+        }
+
+        // a loop's cycle, its source's: as the source plays it, which a set of the source's reaches; or, where the source's own
+        // rules keep its cycle out of it, the cycle the source drew, which the loop plays all the same and a set of the source's
+        // at what it plays leaves
+        private static string PolymeterLoopRule(SongDecisions song, SongDraft staged, int index)
+        {
+            var source = SectionVariant.Of(song.SectionAt(index).LinesFrom!.Value);
+            var name = SongDescriptions.RoleName(song.Structure.Roles[source.Id]).ToLowerInvariant();
+            return !staged.PolymeterPlans.ContainsKey(source)
+                ? $"it loops the {name}, whose riff and bass play no cycle: the song leaves them out or pins them to their figures"
+                : staged.PolymeterValues[source].Drawn.Value != 1 && staged.PolymeterDrew.Contains(source)
+                ? $"it loops the {name}, whose cycle it plays as the {name} drew it, though the {name}'s own breakdown, stop or resting parts keep it out there"
+                : $"it loops the {name}, whose cycle it plays: set the {name}'s";
+        }
+
+        // why an appearance strikes no ensemble hits into the next section: the song's end, a solo, the intro bringing the band
+        // in, a drop, no louder section after it, or stop time in its last bar
+        private static string HitsRule(SongDecisions song, int index) =>
+            index + 1 >= song.Form.Map.Sections.Length ? "the song ends after it: hits lead into a louder section"
+            : song.Solos.ContainsKey(index) ? "a solo plays here, over the band as it was"
+            : index == 0 && song.Form.Map.Intro is { Kind: IntroKind.Entries, Window.IsBefore: false } ? "the intro brings the band in over it"
+            : song.DropsInto(index) ? "the next section drops, the band falling silent or filtered into it"
+            : !song.LiftsInto(index) ? "hits lead into a louder section, and the next is not"
+            : "stop time plays its last bar";
 
         // a loop's harmony, its source's, which a set of the source's reaches; where it loops only as the song's first is set its
         // own chords, which start it on the tonic, that set named

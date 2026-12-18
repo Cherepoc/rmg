@@ -181,6 +181,21 @@ internal static class TestCorpus
     ///     (<see cref="FormEdits.Edit" />), its form edit kept, for a test that compares a take of its own with the song as no
     ///     take has it; the song itself where it has none.
     /// </summary>
+    /// <summary>
+    ///     A pitched note's range as the realizer placed it (<see cref="Realizer.RangeAsPlayed" />), its appearance's form read
+    ///     from the trace: a calm, heavy or plucked form holds the part where the note keeps a program other than the one its
+    ///     section switches it to, the form's.
+    /// </summary>
+    public static (int Low, int High) RangeAsPlayed(CorpusSong song, int track, TimelineItem<RealizedNote> note)
+    {
+        var state = note.Value.State;
+        var kept = state.GetStateValue(CompositionStateKinds.Program) - 1;
+        var section = song.Map.PlayingAt(note.Position) is { } play ? song.Map.Sections[play.Index].SectionId : (int?)null;
+        var formHolds = section is { } id && song.Trace.FirstOrDefault(x => x.Point == TracePoints.SectionForm && x.Section == id)?.Value is SectionFormKind kind and not SectionFormKind.Own
+                        && state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true, Value.Program: var on } && kept >= 0 && kept != on;
+        return Realizer.RangeAsPlayed((PitchInstrumentTrack)song.Song.TrackDefinitions[track], state, formHolds);
+    }
+
     public static CorpusSong Untaken(CorpusSong song) => song.Overrides.Takes is null ? song : Get(song.Seed, song.Overrides with { Takes = null });
 
     /// <summary>

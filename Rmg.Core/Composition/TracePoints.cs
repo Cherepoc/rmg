@@ -78,6 +78,13 @@ internal static class TracePoints
     /// <summary>Where the time drums roll, the rolls the hat strikes a note in to roll from, from a roll's start to the beat it rolls into, at its rate a beat (an <c>ImmutableArray</c> of <c>(double From, double To, int Rate)</c>).</summary>
     public const string HatRolls = "Hat rolls";
 
+    /// <summary>
+    ///     The bars a hat roll is free to play in, no fill, build roll, stop time as drawn or played, drum solo nor the form's
+    ///     stopping the hats meeting them, each its start and end, in a song whose hi-hat keeps time (an <c>ImmutableArray</c> of
+    ///     <c>(double Start, double End)</c>).
+    /// </summary>
+    public const string HatRollBars = "Hat roll bars";
+
     /// <summary>A line part's notes leaning on a tension, landing on one, and in all, as it is placed (a tuple of three <c>int</c>s).</summary>
     public const string LineDevices = "Line devices";
 

@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 3", "step 5", "step 6", "step 7", "step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 5", "step 6", "step 7", "step 8", "step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,16 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 3
-        Every("hatRolls", 1, Class.AwaitingEntry, "step 3"),
-        Every("hatRollRate", 3, Class.AwaitingEntry, "step 3"),
-        Every("ghosts", 1, Class.AwaitingEntry, "step 3"),
-        Every("ghostNotes", 1, Class.AwaitingEntry, "step 3"),
-        Every("stopTime", 2, Class.AwaitingEntry, "step 3"),
-        Every("ensembleHits", 1, Class.AwaitingEntry, "step 3"),
-        Every("push", 1, Class.AwaitingEntry, "step 3"),
-        Every("polymeter", 2, Class.AwaitingEntry, "step 3"),
-        Every("polymeterCell", 11, Class.AwaitingEntry, "step 3"),
         // its entry in step 5
         Every("deceptiveCadence", 1, Class.AwaitingEntry, "step 5"),
         Every("turnaround", 1, Class.AwaitingEntry, "step 5"),
@@ -235,15 +225,15 @@ public sealed class RegistryTest
         ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1)],
         ["DrumRoles"] = [("Composition/DrumRoles.cs", 6)],
-        ["EnsembleHits"] = [("Composition/StopTime.cs", 1)],
+        ["EnsembleHits"] = [("Composition/Sets.cs", 1), ("Composition/StopTime.cs", 1)],
         ["FeelChances"] = [("Composition/Groove.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["Figures"] = [("Composition/Figures.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1), ("Composition/SongViews.cs", 1)],
-        ["GhostNotes"] = [("Composition/Ghosts.cs", 1)],
-        ["Ghosts"] = [("Composition/Ghosts.cs", 1), ("Composition/Mood.cs", 1)],
+        ["GhostNotes"] = [("Composition/Ghosts.cs", 1), ("Composition/Sets.cs", 1)],
+        ["Ghosts"] = [("Composition/Ghosts.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["HarmonicRhythm"] = [("Composition/HarmonicRhythm.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
         ["HarmonyDevices"] = [("Composition/InnerLines.cs", 2), ("Composition/Reharmonisation.cs", 1), ("Composition/SectionPedals.cs", 1)],
-        ["HatRollRate"] = [("Composition/HatRolls.cs", 1)],
-        ["HatRolls"] = [("Composition/HatRolls.cs", 1), ("Composition/Mood.cs", 1)],
+        ["HatRollRate"] = [("Composition/HatRolls.cs", 1), ("Composition/Sets.cs", 1)],
+        ["HatRolls"] = [("Composition/HatRolls.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["Hook"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Instruments"] = [("Composition/InstrumentsOverTime.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongTracks.cs", 1)],
         ["KeyChanges"] = [("Composition/KeyChange.cs", 3), ("Composition/Sets.cs", 1)],
@@ -254,10 +244,10 @@ public sealed class RegistryTest
         ["PartArpeggios"] = [("Composition/Arpeggios.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongViews.cs", 2)],
         ["PartFeels"] = [("Composition/PatternGenerator.cs", 2), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongTracks.cs", 3)],
         ["Planing"] = [("Composition/SectionGenerator.cs", 2)],
-        ["Polymeter"] = [("Composition/Polymeter.cs", 2)],
-        ["PolymeterCell"] = [("Composition/Polymeter.cs", 1)],
+        ["Polymeter"] = [("Composition/Polymeter.cs", 2), ("Composition/Sets.cs", 1)],
+        ["PolymeterCell"] = [("Composition/Polymeter.cs", 1), ("Composition/Sets.cs", 1)],
         ["Progression"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
-        ["Push"] = [("Composition/Pushes.cs", 1)],
+        ["Push"] = [("Composition/Pushes.cs", 1), ("Composition/Sets.cs", 1)],
         ["Rests"] = [("Composition/Arrangement.cs", 1), ("Composition/Sets.cs", 1)],
         ["Rhythms"] = [("Composition/DrumRoles.cs", 3), ("Composition/GenreRhythm.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongDecisions.cs", 1), ("Composition/SongTracks.cs", 2)],
         ["Riff"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 4), ("Composition/Sets.cs", 1), ("Composition/SongStages.cs", 1)],
@@ -272,7 +262,7 @@ public sealed class RegistryTest
         ["SoloShare"] = [("Composition/DrumSolos.cs", 1), ("Composition/Solos.cs", 1)],
         ["Soloists"] = [("Composition/Solos.cs", 1)],
         ["Solos"] = [("Composition/Solos.cs", 8)],
-        ["StopTime"] = [("Composition/StopTime.cs", 2)],
+        ["StopTime"] = [("Composition/Sets.cs", 1), ("Composition/StopTime.cs", 2)],
         ["Sung"] = [("Composition/BarStateGenerator.cs", 1), ("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Texture"] = [("Composition/Sets.cs", 2), ("Composition/Texture.cs", 1)],
         ["Turnaround"] = [("Composition/SectionGenerator.cs", 1)],

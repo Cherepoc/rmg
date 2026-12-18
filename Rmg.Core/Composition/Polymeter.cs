@@ -132,7 +132,12 @@ internal static class Polymeter
         public const int Section = int.MaxValue;
     }
 
-    /// <summary>Every section's polymeter, as its appearances play it (<see cref="SectionVariant" />), each drawing from a sequence of its own; none for one it does not play.</summary>
+    /// <summary>
+    ///     Every section's polymeter, as its appearances play it (<see cref="SectionVariant" />), each drawing from a sequence of
+    ///     its own: whether it drew one, and the cycle it plays where it does or is set to, its sequence's draws after the one
+    ///     that decides it, so that a cycle set where none was drawn is the one a section drawing it would play; none where no
+    ///     part plays it.
+    /// </summary>
     /// <param name="sections">A section's draws.</param>
     /// <param name="feel">A section's feel facet.</param>
     /// <param name="closings">A section's sequence of whether its cycle closes on the bar (<see cref="CloseChance" />).</param>
@@ -141,7 +146,7 @@ internal static class Polymeter
     /// <param name="absent">The parts the song leaves out.</param>
     /// <param name="genre">The genre whose chance of a polymeter a section draws (<see cref="GenreChoices.Polymeter" />).</param>
     /// <param name="pinned">The parts the song pins to their figures, which play them every bar and join no cycle.</param>
-    public static ImmutableDictionary<SectionVariant, Plan> Generate(
+    public static ImmutableDictionary<SectionVariant, (bool Drawn, Plan? Plan)> Generate(
         Func<SectionVariant, IGenerationContext> sections,
         Func<SectionVariant, IGenerationContext> closings,
         Func<SectionVariant, double> feel,
@@ -152,13 +157,13 @@ internal static class Polymeter
         ImmutableHashSet<RhythmPart> pinned
     )
     {
-        var plans = ImmutableDictionary.CreateBuilder<SectionVariant, Plan>();
+        var plans = ImmutableDictionary.CreateBuilder<SectionVariant, (bool, Plan?)>();
         foreach (var variant in variants)
         {
             var context = sections(variant);
             var unconventionality = feel(variant);
-            if (!context.TestProbability(Chance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "sections"))))
-                continue;
+            // the cycle drawn after whether it plays, on the section's own sequences, which nothing else draws from
+            var drawn = context.TestProbability(Chance.At(unconventionality, genre.Chance(GenreChoices.Polymeter, "sections")));
 
             var bar = meters[variant.Id].Groups.Sum();
             // the lengths as the genre weighs them, where it names them
@@ -200,10 +205,8 @@ internal static class Polymeter
             // but a part the song pins, which keeps its figure, and one it leaves out, the bass where neither riff nor bass
             // plays, drawn for all the same so that the draws are as many; none where no part plays the cycle
             parts = [..parts.Where(x => !absent.Contains(x) && (GenreRhythm.PartOf(x) is not { } part || !pinned.Contains(part)))];
-            if (parts.IsEmpty)
-                continue;
             var cycleKick = kick && !pinned.Contains(RhythmPart.Ground);
-            plans[variant] = new Plan(cells, parts, cycleKick, runsOn ? Plan.Section : frame, snare && cycleKick && !pinned.Contains(RhythmPart.Backbeat), grows);
+            plans[variant] = (drawn, parts.IsEmpty ? null : new Plan(cells, parts, cycleKick, runsOn ? Plan.Section : frame, snare && cycleKick && !pinned.Contains(RhythmPart.Backbeat), grows));
         }
 
         return plans.ToImmutable();

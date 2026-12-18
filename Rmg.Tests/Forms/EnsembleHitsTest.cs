@@ -119,7 +119,8 @@ public sealed class EnsembleHitsTest
     [Test]
     public async Task ThePlainestSongs_StrikeNoBar()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
+        // an edited song's hits set left out, which opens the song's gate (seed 11's ensembleHits)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0)))))
             await Assert.That(Struck(song).Any()).IsFalse().Because($"seed {song.Seed}");
     }
 

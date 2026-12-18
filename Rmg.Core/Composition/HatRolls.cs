@@ -43,15 +43,33 @@ internal static class HatRolls
     ///     The rolls the song plays, each bar's decision, a genre's, from a sequence of its own for each appearance, drawn for
     ///     every bar so that the draws are as many, none where the drums mark the form, before a fill or stop time keeps one out (<see cref="SongDecisions.HatRolls" />).
     /// </summary>
-    internal static ImmutableArray<(double From, double To, int Rate)> Planned(SongDecisions song)
+    /// <remarks>
+    ///     The share of an appearance's bars that roll as the editor sets it (<see cref="SongSets.HatRolls" />), in place of the
+    ///     chance it draws each bar's by, recorded with it, once for each appearance: none where the drums mark the form, the
+    ///     song's hi-hat keeps no time or the drums rest throughout the appearance, as it plays or would with no value set, the
+    ///     rule recorded.
+    /// </remarks>
+    internal static (ImmutableArray<(double From, double To, int Rate)> Rolls, ImmutableArray<SectionValueTrace> Values) Planned(SongDecisions song)
     {
         var rolls = new List<(double From, double To, int Rate)>();
+        // the song's hi-hat keeping time, as the roles are drawn for the song, which rolls
+        var hat = song.Tracks.DrumsOf(DrumRole.Time).Contains(DrumGroups.GetTrackNumber(DrumDefinitions.HiHat));
+        var shares = new Dictionary<int, SectionValueTrace>();
         // the sections and an intro of entries' window, which plays as the first, its own sequence the first's
         foreach (var (index, span, _, _) in song.Form.Map.Plays.Where(x => !x.IsEnding))
         {
             var context = song.AppearanceStream(SongStream.HatRolls, index);
             var groove = song.SectionAt(index).Facets[Facet.Groove];
-            var chance = Chance.At(groove, song.Genre.Chance(GenreChoices.HatRolls, "bars"));
+            var id = song.Played[index];
+            var value = shares.TryGetValue(index, out var decided) ? decided : shares[index] = song.Sets.At(song.AppearancesAt[index]).Decide(SongSets.HatRolls, id, song.KeyOf(id), index,
+                new SetValue("bars", Chance.At(groove, song.Genre.Chance(GenreChoices.HatRolls, "bars"))),
+                (x, unset) => x.Value == 0 ? (x, null)
+                    : song.Absent.Contains(TrackRole.Drum) ? (x with { Value = 0 }, StageRule.Absent)
+                    : song.DrumJob != DrumJob.Groove ? (x with { Value = 0 }, StageRule.Marks)
+                    : !hat ? (x with { Value = 0 }, StageRule.Absent)
+                    : song.Sections[index].RestsThroughout(TrackRole.Drum, unset) ? (x with { Value = 0 }, StageRule.Absent)
+                    : (x, null));
+            var chance = value.Used.Value!.Value;
             var rates = ByConvention.Weigh(Rates, groove, song.Genre.Pool<int>(GenreChoices.HatRollRate, NameOf));
             // every bar, a short last one's too, the bar before the next section where a roll is most at home
             foreach (var (_, start, end) in span.Bars)
@@ -61,13 +79,13 @@ internal static class HatRolls
                 ImmutableArray<Weighted<double>> ends = [..pulses.Select(x => new Weighted<double>(x == end ? BarEndOdds : 1, x))];
                 // drawn for every bar, so that the draws are as many
                 var (rolls1, rate, length, into) = (context.TestProbability(chance), context.Pick(rates), context.Pick(Lengths), context.Pick(ends));
-                // none where the drums mark the form, which keep no time to roll from
-                if (rolls1 && song.DrumJob == DrumJob.Groove)
+                // none where the drums mark the form, which keep no time to roll from, its chance none
+                if (rolls1)
                     rolls.Add((into - length, into, rate));
             }
         }
 
-        return [..rolls];
+        return ([..rolls], [..shares.OrderBy(x => x.Key).Select(x => x.Value)]);
     }
 
     /// <summary>
@@ -81,13 +99,22 @@ internal static class HatRolls
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var notes = SongStages.NotesOf(draft);
+        // decided in every song, whatever plays them, so that each appearance records them
+        var planned = song.HatRolls.Rolls;
         var times = song.Tracks.DrumsOf(DrumRole.Time).Where(x => notes.ContainsKey(x) && x == DrumGroups.GetTrackNumber(DrumDefinitions.HiHat)).ToArray();
         if (times.Length == 0)
             return draft;
 
         // but where a fill plays, from its first note to its line, a build roll, in stop time, and where the form stops the hats
         var holds = draft.Holds(song);
-        var rolls = song.HatRolls.Where(r => !times.Any(track => holds.Meets(KeepsOutOf, r.From, r.To, track))).ToArray();
+        var rolls = planned.Where(r => !times.Any(track => holds.Meets(KeepsOutOf, r.From, r.To, track))).ToArray();
+        // the bars free of them all, stop time as drawn among them, which a share of bars set is measured over
+        ImmutableArray<(double Start, double End)> free =
+        [
+            ..song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => x.Span.Bars)
+                .Where(x => !times.Any(track => holds.Meets(KeepsOutOf | Hold.Stopping, x.Start, x.End, track))).Select(x => (x.Start, x.End)).Distinct()
+        ];
+        StateTrace.RecordSong(TracePoints.HatRollBars, $"{free.Length} bars", free);
 
         var result = notes.ToBuilder();
         // the rolls played, those the hat strikes a note in to roll from

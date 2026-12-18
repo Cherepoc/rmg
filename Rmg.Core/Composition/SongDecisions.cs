@@ -62,7 +62,14 @@ internal sealed record SongDecisions(
     ///     Where the song plays in stop time, its phrases' start, end and bar, as drawn, decided once for the stages before
     ///     stop time that keep to it (<see cref="Composition.StopTime" />); those after keep to what it played (<see cref="SongDraft.Stopped" />).
     /// </summary>
-    public ImmutableArray<(double Start, double End, double BarDuration)> StopTime => _stopTime ??= StopTimeSkipped ? [] : [..Composition.StopTime.Phrases(this)];
+    public ImmutableArray<(double Start, double End, double BarDuration)> StopTime => Stopping.Phrases;
+
+    /// <summary>
+    ///     Where the song plays in stop time (<see cref="StopTime" />), where it would with no value set (<c>Unset</c>), and what
+    ///     each appearance drew and played of it, by its place, none where the song is made without it (<see cref="SongSets.Stops" />).
+    /// </summary>
+    public (ImmutableArray<(double Start, double End, double BarDuration)> Phrases, ImmutableArray<(double Start, double End, double BarDuration)> Unset, ImmutableArray<SectionValueTrace> Values) Stopping =>
+        _stopTime ??= StopTimeSkipped ? ([], [], []) : Composition.StopTime.Phrases(this) is var (phrases, unset, values) ? ([..phrases], [..unset], values) : default;
 
     /// <summary>Whether the song is made without its stop time, as a listening test compares it, which every stage keeping to it then keeps to.</summary>
     public bool StopTimeSkipped { get; private init; }
@@ -100,25 +107,48 @@ internal sealed record SongDecisions(
     /// <summary>What the song drew for every value it can be given, where it was given another too (<see cref="SongChoices" />).</summary>
     public required SongChoices Chose { get; init; }
 
-    private ImmutableArray<(double Start, double End, double BarDuration)>? _stopTime;
+    private (ImmutableArray<(double Start, double End, double BarDuration)> Phrases, ImmutableArray<(double Start, double End, double BarDuration)> Unset, ImmutableArray<SectionValueTrace> Values)? _stopTime;
 
     /// <summary>
     ///     Where the band strikes ensemble hits, each bar's start, end and length, as drawn, decided once for the stages before
     ///     stop time that keep to it, as its own phrases (<see cref="Composition.StopTime.HitBars" />).
     /// </summary>
-    public ImmutableArray<(double Start, double End, double BarDuration)> EnsembleHits => field.IsDefault ? field = StopTimeSkipped ? [] : [..Composition.StopTime.HitBars(this)] : field;
+    public ImmutableArray<(double Start, double End, double BarDuration)> EnsembleHits => Hitting.Bars;
 
-    /// <summary>Which sections push their chord changes, as their appearances play them (<see cref="Composition.Pushes.Pushing" />).</summary>
-    public ImmutableDictionary<SectionVariant, bool> Pushing => field ??= Composition.Pushes.Pushing(this);
+    /// <summary>
+    ///     Where the band strikes ensemble hits (<see cref="EnsembleHits" />), where it would with no value set (<c>Unset</c>),
+    ///     and what each section drew and played of them, as its appearances play it, none where the song is made without stop
+    ///     time (<see cref="SongSets.EnsembleHits" />).
+    /// </summary>
+    public (ImmutableArray<(double Start, double End, double BarDuration)> Bars, ImmutableArray<(double Start, double End, double BarDuration)> Unset, ImmutableDictionary<SectionVariant, HeldDevice> Values) Hitting =>
+        field.Bars.IsDefault ? field = StopTimeSkipped ? ([], [], ImmutableDictionary<SectionVariant, HeldDevice>.Empty)
+            : Composition.StopTime.HitBars(this) is var (bars, unset, values) ? ([..bars], [..unset], values) : default : field;
+
+    /// <summary>
+    ///     Which sections push their chord changes, as their appearances play them, decided once, by the first reader, after the
+    ///     polymeters it reads, and recorded (<see cref="Composition.Pushes.Pushing" />); every reader passes the polymeters the
+    ///     draft carries from their stage, a later call with others an error.
+    /// </summary>
+    public ImmutableDictionary<SectionVariant, HeldDevice> Pushing(ImmutableDictionary<SectionVariant, SectionValueTrace> polymeters)
+    {
+        if (_pushing is { } decided)
+            return ReferenceEquals(decided.Polymeters, polymeters)
+                ? decided.Pushing
+                : throw new InvalidOperationException("The pushes are decided once, after the polymeters; a later reader passed other polymeters.");
+        _pushing = (polymeters, Composition.Pushes.Pushing(this, polymeters));
+        return _pushing.Value.Pushing;
+    }
+
+    private (ImmutableDictionary<SectionVariant, SectionValueTrace> Polymeters, ImmutableDictionary<SectionVariant, HeldDevice> Pushing)? _pushing;
 
     /// <summary>Whether each appearance is slid down into with a surf drop, should the lift into it be louder (<see cref="Composition.SurfDrops.Drops" />).</summary>
     public ImmutableArray<bool> SurfDrops => field.IsDefault ? field = Composition.SurfDrops.Drops(this) : field;
 
-    /// <summary>Every section's ghost notes' draws, as its appearances play it, none where it ghosts none (<see cref="Composition.Ghosts.Draws" />).</summary>
-    public ImmutableDictionary<SectionVariant, ImmutableArray<double>?> Ghosts => field ??= Composition.Ghosts.Draws(this);
+    /// <summary>Every section's ghost notes' draws, as its appearances play it, none where it ghosts none, and what it drew and played of them (<see cref="Composition.Ghosts.Draws" />).</summary>
+    public ImmutableDictionary<SectionVariant, (ImmutableArray<double>? Draws, SectionValueTrace Value)> Ghosts => field ??= Composition.Ghosts.Draws(this);
 
     /// <summary>The hi-hat rolls the song plays, before a fill or stop time keeps one out (<see cref="Composition.HatRolls.Planned" />).</summary>
-    public ImmutableArray<(double From, double To, int Rate)> HatRolls => field.IsDefault ? field = Composition.HatRolls.Planned(this) : field;
+    public (ImmutableArray<(double From, double To, int Rate)> Rolls, ImmutableArray<SectionValueTrace> Values) HatRolls => field.Rolls.IsDefault ? field = Composition.HatRolls.Planned(this) : field;
 
     /// <summary>Whether the song's snare flams in its fills and drags into its backbeats (<see cref="Composition.DrumOrnaments.Rudiments" />).</summary>
     public (bool Flams, bool Drags) Rudiments => _rudiments ??= Composition.DrumOrnaments.Rudiments(this);

@@ -60,7 +60,14 @@ internal static class StopTime
     ///     Where the song plays in stop time: a stop-time section's first appearance's first phrase, and a later one's by its
     ///     chance, from a sequence of its own for each, but a solo's; its start, end and bar.
     /// </summary>
-    internal static (double Start, double End, double BarDuration)[] Phrases(SongDecisions song)
+    /// <remarks>
+    ///     Each appearance stops as the editor sets it (<see cref="SongSets.Stops" />), in place of what it drew, its section's
+    ///     draw and its return's and the song's, in a song that stops or not, every draw made all the same; but where a solo
+    ///     plays, its texture thins its first phrase or an intro builds it, the rule recorded, unset as its texture would be
+    ///     with no value set it; recorded with what it drew, once for each appearance; and the phrases it would stop in with
+    ///     none set, which the stages deciding by them unset read (<see cref="SongDecisions.Stopping" />).
+    /// </remarks>
+    internal static ((double Start, double End, double BarDuration)[] Phrases, (double Start, double End, double BarDuration)[] Unset, ImmutableArray<SectionValueTrace> Values) Phrases(SongDecisions song)
     {
         // in a song that stops at all, every section drawn all the same
         var stops = Stops(song);
@@ -82,13 +89,17 @@ internal static class StopTime
         bool Stopped(int index) => stopping[song.VariantAt(index)] && (again[index] || song.Form.Map.TimesBefore(index) == 0);
         // and but in a solo, whose soloists play over the band as loud as it was measured, as a push leaves a solo be, and an
         // appearance whose texture leaves parts out of its first phrase, building or opening on one part alone, as the
-        // section an intro builds is left
-        bool Thinned(int index) => song.Sections[index].TextureKind is TextureKind.Build or TextureKind.Alone;
-        return
+        // section an intro builds is left; the solos as drawn, which no value set moves
+        bool Thinned(int index, bool unset) => (unset ? song.Sections[index].Unset?.Texture ?? song.Sections[index].TextureKind : song.Sections[index].TextureKind)
+            is TextureKind.Build or TextureKind.Alone;
+        ImmutableArray<SectionValueTrace> values =
         [
-            ..sections.Where((x, i) => Stopped(i) && x != built && !song.Solos.ContainsKey(i) && !Thinned(i))
-                .Select(x => (x.Start, Math.Min(x.End, x.Start + x.Meter.PhraseDuration), x.Meter.BarDuration))
+            ..sections.Select((x, i) => song.Sets.At(song.AppearancesAt[i]).Switch(SongSets.Stops, "stopTime", x.SectionId, song.KeyOf(x.SectionId), i, Stopped(i),
+                (on, unset) => on && (x == built || song.Solos.ContainsKey(i) || Thinned(i, unset)) ? (false, StageRule.Requires) : (on, null)))
         ];
+        (double Start, double End, double BarDuration)[] At(Func<SectionValueTrace, SetValue> value) =>
+            [..sections.Where((_, i) => value(values[i]).Value == 1).Select(x => (x.Start, Math.Min(x.End, x.Start + x.Meter.PhraseDuration), x.Meter.BarDuration))];
+        return (At(x => x.Used), At(x => x.Drawn), values);
     }
 
     /// <summary>
@@ -110,26 +121,50 @@ internal static class StopTime
     ///     song ends; a section's decision, from
     ///     a sequence of its own, drawn for every section.
     /// </summary>
-    internal static (double Start, double End, double BarDuration)[] HitBars(SongDecisions song)
+    /// <remarks>
+    ///     Each section strikes them as the editor sets its variant (<see cref="SongSets.EnsembleHits" />), in place of what it
+    ///     drew, its draw and the song's, in a song that stops or not, every draw made all the same, recorded with what it drew,
+    ///     once for each variant; none where every appearance of it goes into no louder section, the last, a solo's, a built
+    ///     one's, a drop's or one stop time plays the bar of, the rule recorded, unset as stop time would play with no value set;
+    ///     and, where only some do, those kept out each by its rule, told rather than recorded; and the bars it would strike with
+    ///     none set, which the stages deciding by them unset read (<see cref="SongDecisions.Hitting" />).
+    /// </remarks>
+    internal static ((double Start, double End, double BarDuration)[] Bars, (double Start, double End, double BarDuration)[] Unset, ImmutableDictionary<SectionVariant, HeldDevice> Values) HitBars(SongDecisions song)
     {
         // in a song that stops at all, every section drawn all the same
         var stops = Stops(song);
-        var hits = song.Variants.ToDictionary(variant => variant, variant => song.Stream(SongStream.EnsembleHits, variant)
-            .TestProbability(HitsChance.At(song.SectionOf(variant).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops);
         var sections = song.Form.Map.Sections;
         // nor the first section where an intro brings the band in part by part over it, as stop time leaves it
         var intro = song.Form.Map.Intro;
         var built = intro.Kind == IntroKind.Entries && !intro.Window.IsBefore ? 0 : -1;
-        return
-        [
-            ..sections.Select((x, i) => (Span: x, Index: i))
-                .Where(x => x.Index + 1 < sections.Length && hits[song.VariantAt(x.Index)] && !song.Solos.ContainsKey(x.Index) && x.Index != built
-                            && song.LiftsInto(x.Index)
-                            && !song.DropsInto(x.Index))
-                .Select(x => (Bar: x.Span.Bar(x.Span.BarCount - 1), x.Span.Meter.BarDuration))
-                .Where(x => !song.StopTime.Any(s => s.Start < x.Bar.End - 1e-9 && s.End > x.Bar.Start + 1e-9))
-                .Select(x => (x.Bar.Start, x.Bar.End, x.BarDuration))
-        ];
+        // the bar an appearance strikes, its last, where it goes into a louder section, by its place, as stop time plays or
+        // would with none set; none where it does not
+        (double Start, double End, double BarDuration)? BarOf(int index, bool unset)
+        {
+            var span = sections[index];
+            var bar = span.Bar(span.BarCount - 1);
+            return index + 1 < sections.Length && !song.Solos.ContainsKey(index) && index != built && song.LiftsInto(index) && !song.DropsInto(index)
+                   && !(unset ? song.Stopping.Unset : song.Stopping.Phrases).Any(s => s.Start < bar.End - 1e-9 && s.End > bar.Start + 1e-9)
+                ? (bar.Start, bar.End, span.Meter.BarDuration)
+                : null;
+        }
+        var bars = Enumerable.Range(0, sections.Length).Select(i => BarOf(i, false)).ToArray();
+        var unsetBars = Enumerable.Range(0, sections.Length).Select(i => BarOf(i, true)).ToArray();
+        var values = song.Variants.ToImmutableDictionary(variant => variant, variant =>
+        {
+            var drawn = song.Stream(SongStream.EnsembleHits, variant)
+                .TestProbability(HitsChance.At(song.SectionOf(variant).Facets[Facet.Form], song.Genre.Chance(GenreChoices.EnsembleHits, "sections"))) && stops;
+            int[] own = [..Enumerable.Range(0, sections.Length).Where(i => song.VariantAt(i) == variant)];
+            // none where no appearance of it strikes its bar
+            bool Refused(bool unset) => own.Length > 0 && own.All(i => (unset ? unsetBars : bars)[i] is null);
+            using (song.Recording(variant))
+                return new HeldDevice(song.SetsOf(variant).Switch(SongSets.EnsembleHits, "hits", variant.Id, song.KeyOf(variant.Id), null, drawn,
+                        (x, unset) => x && Refused(unset) ? (false, StageRule.Requires) : (x, null)),
+                    Refused(false) ? ImmutableDictionary<int, StageRule>.Empty : own.Where(i => bars[i] is null).ToImmutableDictionary(i => i, _ => StageRule.Requires));
+        });
+        (double Start, double End, double BarDuration)[] At(Func<SectionValueTrace, SetValue> value, (double Start, double End, double BarDuration)?[] of) =>
+            [..Enumerable.Range(0, sections.Length).Where(i => value(values[song.VariantAt(i)].Value).Value == 1 && of[i] is not null).Select(i => of[i]!.Value)];
+        return (At(x => x.Used, bars), At(x => x.Drawn, unsetBars), values);
     }
 
     /// <summary>
@@ -146,7 +181,9 @@ internal static class StopTime
     /// </summary>
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
-        StateTrace.RecordSong(TracePoints.Stops, $"{Stops(song)}", Stops(song));
+        // whether the song stops, as it drew or as a set opens it, as a section's ghosts and pushes are recorded as they play
+        var opened = Stops(song) || song.Stopping.Values.Any(x => x.Used.Value == 1) || song.Hitting.Values.Values.Any(x => x.Plays);
+        StateTrace.RecordSong(TracePoints.Stops, $"{opened}", opened);
         // but in a calling verse, whose answer stop time would cut to a hit a bar
         var holds = draft.Holds(song);
         // and no hits in a section running a polymeter, whose cycle runs to its end

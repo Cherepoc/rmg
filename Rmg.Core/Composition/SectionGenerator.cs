@@ -1832,6 +1832,14 @@ internal sealed record GeneratedSection(
     /// <summary>Whether a part has notes in the section, as the riff's twin, the solo part or a line whose patterns came out empty have none.</summary>
     public bool HasNotes(TrackRole role) => Roles.Any(x => x.Value == role && Timeline.TrackTimelineMap.TryGetValue(x.Key, out var track) && track.EventTimeline.Count > 0);
 
+    /// <summary>
+    ///     Whether the appearance leaves a part out throughout, resting it or its texture silencing it in every phrase, as it
+    ///     plays, or as it would with no value set it that lands in it (<see cref="Unset" />).
+    /// </summary>
+    public bool RestsThroughout(TrackRole role, bool unset) => unset && Unset is { } drawn
+        ? drawn.Resting.Contains(role) || drawn.PhraseSilent is [_, ..] && drawn.PhraseSilent.All(x => x.Contains(role))
+        : Resting.Contains(role) || PhraseSilent is [_, ..] && PhraseSilent.All(x => x.Contains(role));
+
     /// <summary>The phrase the drums come in at, a build bringing them in late; 0 where they play from the start.</summary>
     public int DrumsFrom => PhraseSilent.Select((parts, phrase) => parts.Contains(TrackRole.Drum) ? phrase + 1 : 0).DefaultIfEmpty(0).Max();
 

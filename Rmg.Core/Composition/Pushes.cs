@@ -18,9 +18,30 @@ internal static class Pushes
     ///     Which sections push their changes, as their appearances play them (<see cref="SectionVariant" />), each a section's
     ///     decision from a sequence of its own, by its groove facet, a genre's (<see cref="SongDecisions.Pushing" />).
     /// </summary>
-    internal static ImmutableDictionary<SectionVariant, bool> Pushing(SongDecisions song) =>
-        song.Variants.ToImmutableDictionary(variant => variant,
-            variant => song.Stream(SongStream.Pushes, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections"))));
+    /// <remarks>
+    ///     Each as the editor sets the variant (<see cref="SongSets.Push" />), in place of what it drew, recorded with it: where
+    ///     the variant runs a polymeter, whose cycle runs across the changes, they stay on the bar, the rule recorded, unset as
+    ///     its polymeter would play with none set; and the appearances of it a solo plays in, the rule recorded where a solo
+    ///     plays every one of them, and each kept out by its rule, told rather than recorded, where the others push.
+    /// </remarks>
+    /// <param name="polymeters">What each section drew and played of its polymeter (<see cref="SongDraft.PolymeterValues" />), none where the polymeters were left out.</param>
+    internal static ImmutableDictionary<SectionVariant, HeldDevice> Pushing(SongDecisions song, ImmutableDictionary<SectionVariant, SectionValueTrace> polymeters)
+    {
+        // a variant's appearances, by their places, as their own spans play, the ending's final chord the ending's
+        var own = song.Form.Map.Plays.Where(x => x.IsOwn && !x.IsEnding).ToLookup(x => song.VariantAt(x.Index));
+        return song.Variants.ToImmutableDictionary(variant => variant, variant =>
+        {
+            var drawn = song.Stream(SongStream.Pushes, variant).TestProbability(Chance.At(song.SectionOf(variant).Facets[Facet.Groove], song.Genre.Chance(GenreChoices.Push, "sections")));
+            // its polymeter as it plays, or would with none set
+            bool Cycles(bool unset) => polymeters.TryGetValue(variant, out var cycle) && (unset ? cycle.Drawn : cycle.Used).Value == 1;
+            int[] soloed = [..own[variant].Where(x => song.Solos.ContainsKey(x.Index)).Select(x => x.Index)];
+            var everyOne = soloed.Length > 0 && soloed.Length == own[variant].Count();
+            using (song.Recording(variant))
+                return new HeldDevice(song.SetsOf(variant).Switch(SongSets.Push, "changes", variant.Id, song.KeyOf(variant.Id), null, drawn,
+                        (x, unset) => x && (Cycles(unset) || everyOne) ? (false, StageRule.Excludes) : (x, null)),
+                    everyOne ? ImmutableDictionary<int, StageRule>.Empty : soloed.ToImmutableDictionary(x => x, _ => StageRule.Excludes));
+        });
+    }
 
     /// <summary>What a pushing section's stretch keeps out of: a solo, a polymeter, whose cycle runs across the changes, and the ending's final chord.</summary>
     internal const Hold KeepsOutOf = Hold.Solo | Hold.Polymeter | Hold.Final;
@@ -41,17 +62,17 @@ internal static class Pushes
     /// </summary>
     internal static (double At, double BarDuration, int Index)[] Changes(SongDecisions song, SongDraft draft)
     {
-        var pushing = song.Pushing;
         // but in a solo, in a polymeter, whose cycle runs across the changes, and in stop time and out of it, whose hits stay
         // on the bar
         var changes = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.ChordChange).Select(x => x.Position).ToArray();
         // nor into a kick-out, where the kick and the bass leave the change they would push
         var holds = draft.Holds(song);
+        var pushing = song.Pushing(draft.PolymeterValues);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord, which the
         // band strikes together where it lands, a cadenza's last chord among it
         return
         [
-            ..song.Form.Map.Plays.Where(x => pushing[song.VariantAt(x.Index)] && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
+            ..song.Form.Map.Plays.Where(x => pushing[song.VariantAt(x.Index)].Plays && !holds.Meets(KeepsOutOf, x.Span.Start, x.Span.End))
                 .SelectMany(play => changes.Where(x => play.Span.Bars.Skip(1).Any(bar => Math.Abs(bar.Start - x) < 1e-6))
                     .Select(x => (At: x, play.Span.Meter.BarDuration, play.Index)))
                 .Where(x => !holds.At(Hold.Stop, x.At) && !holds.At(Hold.Stop, x.At - 1e-6) && !holds.Meets(Hold.KickOut, x.At - Early, x.At))
@@ -60,11 +81,11 @@ internal static class Pushes
 
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
-        var pushing = song.Pushing;
+        var pushing = song.Pushing(draft.PolymeterValues);
         // recorded as an appearance's own where it is its variant (StateTraceEntry.Appearance)
         foreach (var variant in song.Variants)
             using (song.Recording(variant))
-                StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, variant.Id, $"{pushing[variant]}", pushing[variant]);
+                StateTrace.RecordSection(TracePoints.Push, SectionGenerator.SectionTrace, variant.Id, $"{pushing[variant].Plays}", pushing[variant].Plays);
         var pushes = Changes(song, draft);
         if (pushes.Length == 0)
             return draft;
@@ -140,4 +161,18 @@ internal static class Pushes
 
         return draft with { Notes = result.ToImmutable() };
     }
+}
+
+/// <summary>
+///     What a section's device decided once for its variant drew and played (<see cref="SongSets.Switch" />), and the
+///     appearances of it that play it otherwise by a rule of their own, by their places among the song's sections, where
+///     others play it: a solo's or a polymeter's push, ensemble hits with no louder section after them.
+/// </summary>
+internal sealed record HeldDevice(SectionValueTrace Value, ImmutableDictionary<int, StageRule> Held)
+{
+    /// <summary>Whether the variant plays it, but where an appearance's own rule holds it.</summary>
+    public bool Plays => Value.Used.Value == 1;
+
+    /// <summary>Whether the variant would play it with no value set, but where an appearance's own rule holds it.</summary>
+    public bool Drew => Value.Drawn.Value == 1;
 }

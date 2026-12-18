@@ -469,7 +469,8 @@ public sealed class FiguresTest
         var kicks = DrumGroups.Kick.Tracks.ToHashSet();
         var snares = DrumGroups.Snare.Tracks.ToHashSet();
         var (kickHits, snareHits) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Feel, 0))))))
+        // an edited song's ghosts set left out (seed 0's, ghosting its snare between the backbeat)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Feel, 0)))))))
         {
             // but a pushing section's, whose kick pushes a bar's change an 8th early (Pushes)
             var pushing = Pushing(song);
@@ -748,7 +749,8 @@ public sealed class FiguresTest
             ? new HashSet<int> { DrumGroups.GetTrackNumber(DrumDefinitions.Claves) }
             : DrumGroups.Snare.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         var (hits, sections, playing) = (0, 0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: given))))
+        // an edited song's ghosts set left out (seed 0's, ghosting the bossa's snare off its clave)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: given)))))
         {
             sections += song.Map.Sections.Length;
             playing += names.Sum(name => Playing(song, player, name).Count);

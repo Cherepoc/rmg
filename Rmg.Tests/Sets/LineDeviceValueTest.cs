@@ -27,7 +27,7 @@ public sealed class LineDeviceValueTest
         (ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!;
 
     /// <summary>An appearance by its place among the song's sections, as a set for it alone names it.</summary>
-    private static Appearance AppearanceOf(CorpusSong song, int index) => new(IdentitiesOf(song)[index].Ordinal, IdentitiesOf(song)[index].Copy);
+    internal static Appearance AppearanceOf(CorpusSong song, int index) => new(IdentitiesOf(song)[index].Ordinal, IdentitiesOf(song)[index].Copy);
 
     /// <summary>What an appearance drew and played of a device, by its place among the song's sections, its own variant's or its section's.</summary>
     internal static SectionValueTrace ValueAt(CorpusSong song, int index, Settable entry, string? option) =>
@@ -47,13 +47,13 @@ public sealed class LineDeviceValueTest
         : new SetValue(option, 1 - value.Value);
 
     /// <summary>The sections the song plays, by their ids, in the order they first play.</summary>
-    private static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
+    internal static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
 
     // whether a section loops the song's first's lines, as it is made
     private static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id);
 
     // whether a section breaks down, as it is made
-    private static bool BreaksDown(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.Breakdown && x.Section == id && (bool)x.Value!);
+    internal static bool BreaksDown(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.Breakdown && x.Section == id && (bool)x.Value!);
 
     /// <summary>A section of the song's that is not its first and does not loop, the middle one's where it is such, none where the song has none.</summary>
     internal static int? FreeSection(CorpusSong song, Func<int, bool>? also = null)
@@ -65,7 +65,7 @@ public sealed class LineDeviceValueTest
     /// <summary>The song with sets added to those it was made with.</summary>
     internal static CorpusSong With(CorpusSong song, params Set[] sets) => TestCorpus.Get(song.Seed, song.Overrides with { Sets = [..song.Overrides.Sets ?? [], ..sets] });
 
-    private static byte[] Midi(CorpusSong song)
+    internal static byte[] Midi(CorpusSong song)
     {
         using var stream = new MemoryStream();
         song.Rendered.Write(stream, null);
@@ -73,7 +73,7 @@ public sealed class LineDeviceValueTest
     }
 
     // what the song reports played otherwise of a device set, a section's for every appearance
-    private static Overridden[] Told(CorpusSong song, SectionKey key, Settable entry, string? option) =>
+    internal static Overridden[] Told(CorpusSong song, SectionKey key, Settable entry, string? option) =>
         [..song.Song.Edits!.Overridden.Where(x => x.What == "set" && x.Choice == entry.Name && x.Section == key.Value && x.Option == (entry.ByOption ? option : null))];
 
     /// <summary>A genre whose sections play each device half the time, at every end, the songs' own everywhere else.</summary>
@@ -84,7 +84,7 @@ public sealed class LineDeviceValueTest
         }.GroupBy(x => x.Choice.Name).ToImmutableDictionary(x => x.Key, x => x.ToImmutableDictionary(o => o.Option, _ => new ByConvention(0.5, 0.5, 0.5)))));
 
     /// <summary>The parts given a song, each in it or left out.</summary>
-    private static ImmutableDictionary<TrackRole, bool> PartsOf(params (TrackRole Part, bool In)[] parts) => parts.ToImmutableDictionary(x => x.Part, x => x.In);
+    internal static ImmutableDictionary<TrackRole, bool> PartsOf(params (TrackRole Part, bool In)[] parts) => parts.ToImmutableDictionary(x => x.Part, x => x.In);
 
     // a riff and its twin, so that the twin may lead
     internal static readonly ImmutableDictionary<TrackRole, bool> Twinned = PartsOf((TrackRole.Riff, true), (TrackRole.RiffTwin, true), (TrackRole.Bass, true), (TrackRole.Melody, true));
@@ -190,14 +190,14 @@ public sealed class LineDeviceValueTest
     ///     A form of a verse and a chorus, played verse, chorus, verse, chorus, verse, so that the chorus is neither the song's
     ///     first nor its last, the section whose home is the tonic, as the song ends there, the verse.
     /// </summary>
-    private static readonly GivenForm VerseChorus = new(new SongStructure([0, 1, 0, 1, 0],
+    internal static readonly GivenForm VerseChorus = new(new SongStructure([0, 1, 0, 1, 0],
         ImmutableDictionary<int, SectionRole>.Empty.Add(0, SectionRole.Verse).Add(1, SectionRole.Chorus)));
 
     /// <summary>
     ///     A genre whose every section but the first loops the first, and whose songs keep their time and give every section a
     ///     pattern of two phrases of four bars, every section in the same meter, as a loop's must be.
     /// </summary>
-    private static readonly Genre Looping = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
+    internal static readonly Genre Looping = GenrePresets.Checked(new(ImmutableDictionary<string, ImmutableDictionary<string, ByConvention>>.Empty
         .Add(GenreChoices.Loop.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("sections", new ByConvention(1, 1, 1)))
         .Add(GenreChoices.TimeChanges.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("songs", new ByConvention(0, 0, 0)))
         .Add(GenreChoices.Phrases.Name, ImmutableDictionary<string, ByConvention>.Empty.Add(GenreChoices.PhrasesName(2), new ByConvention(1, 1, 1)))

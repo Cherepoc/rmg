@@ -102,8 +102,9 @@ public static class FormEdits
     ///     the drawn form's, as a take of one appearance is drawn (<see cref="DrawTake" />): its energy a step up or down from
     ///     the song's, its bars, a part playing or resting, how its parts come in, its key, its tempo, its drums' time, its mode,
     ///     a template, its chords' pace, its own chords, as many degrees as divide its chords' count, an instrument of a part drawn,
-    ///     its meter, which is set for every appearance alone, or a device of its bass, its riff or its melody, a switch's option
-    ///     on or off or the bass's cycle.
+    ///     its meter, which is set for every appearance alone, a device of its bass, its riff or its melody, a switch's option
+    ///     on or off or the bass's cycle, or one of its drums or its band, a switch on or off or the share of its bars that roll, a
+    ///     quarter's step from none to every one.
     /// </summary>
     /// <param name="chords">How many chords each section plays, by its id, which its own chords' count is drawn to divide.</param>
     public static Set DrawSet(IGenerationContext context, SongStructure form, IReadOnlyDictionary<int, int> chords)
@@ -115,7 +116,11 @@ public static class FormEdits
         (string, string?, double?) Pool(Settable entry) => (entry.Name, Option(entry), null);
         // a switch's option on or off
         (string, string?, double?) Switch(Settable entry) => (entry.Name, Option(entry), context.GenerateInt(0, 2));
-        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + SongSets.LineDevices.Length) switch
+        // a setting's option at a quarter's step from its least to its most
+        (string, string?, double?) Setting(Settable entry) => (entry.Name, Option(entry), entry.Min + (entry.Max - entry.Min) * context.GenerateInt(0, 5) / 4.0);
+        (string, string?, double?) Device(Settable entry) => entry.Kind switch { SetKind.Switch => Switch(entry), SetKind.Setting => Setting(entry), _ => Pool(entry) };
+        ImmutableArray<Settable> devices = [..SongSets.LineDevices, ..SongSets.DrumDevices];
+        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + devices.Length) switch
         {
             0 => (SongSets.Energy.Name, null, context.GenerateInt(0, 2) == 0 ? -1.0 : 1.0),
             1 => (SongSets.Length.Name, Option(SongSets.Length), null),
@@ -131,8 +136,8 @@ public static class FormEdits
             10 => (SongSets.Chords.Name, DrawDegrees(context, chords[id]), null),
             11 => Pool(SongSets.Instruments[InstrumentParts[context.GenerateInt(0, InstrumentParts.Length)]]),
             12 => Pool(SongSets.Meter),
-            // a device of the bass's, the riff's or the melody's
-            var kind => SongSets.LineDevices[kind - 13] is { Kind: SetKind.Switch } entry ? Switch(entry) : Pool(SongSets.LineDevices[kind - 13])
+            // a device of the bass's, the riff's or the melody's, or of the drums' or the band's
+            var kind => Device(devices[kind - 13])
         };
         return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = SongSets.Settable[drawn.Choice].EveryAppearanceOnly ? null : appearance };
     }

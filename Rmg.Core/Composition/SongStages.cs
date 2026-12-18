@@ -42,6 +42,15 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableArray<(double Start, double End, double BarDuration)> Stopped { get; init; } = [];
 
+    /// <summary>What each section drew and played of its polymeter, as its appearances play it, and the rule that played a set otherwise (<see cref="SongSets.Polymeter" />); none before the polymeters.</summary>
+    public ImmutableDictionary<SectionVariant, SectionValueTrace> PolymeterValues { get; init; } = ImmutableDictionary<SectionVariant, SectionValueTrace>.Empty;
+
+    /// <summary>The sections whose cycle would play as drawn, a part playing it, before a rule of their own keeps it out, which a loop's rule is told by; none before the polymeters.</summary>
+    public ImmutableHashSet<SectionVariant> PolymeterDrew { get; init; } = [];
+
+    /// <summary>The cycle each section would play, its source's for a loop, played or not; none where no part plays it, or before the polymeters.</summary>
+    public ImmutableDictionary<SectionVariant, Polymeter.Plan> PolymeterPlans { get; init; } = ImmutableDictionary<SectionVariant, Polymeter.Plan>.Empty;
+
     /// <summary>Every appearance's key as drawn and as played, by its place (<see cref="SongStages.KeyChanges" />); none before.</summary>
     public ImmutableArray<KeyChange.AppearanceKey> Keys { get; init; } = [];
 
@@ -443,7 +452,11 @@ internal static class SongStages
     internal static SongDraft Polymeter(SongDecisions song, SongDraft draft)
     {
         var holds = draft.Holds(song);
-        var stopped = song.Form.Map.Sections.Select((s, i) => (s, i)).Where(x => holds.Meets(Hold.Stopping, x.s.Start, x.s.End)).Select(x => song.VariantAt(x.i)).ToHashSet();
+        var sections = song.Form.Map.Sections;
+        var stopped = sections.Select((s, i) => (s, i)).Where(x => holds.Meets(Hold.Stopping, x.s.Start, x.s.End)).Select(x => song.VariantAt(x.i)).ToHashSet();
+        // and those that would stop or strike hits with no value set, as stop time would play them
+        var stoppedUnset = sections.Select((s, i) => (s, i))
+            .Where(x => song.Stopping.Unset.Concat(song.Hitting.Unset).Any(h => h.Start < x.s.End - 1e-9 && h.End > x.s.Start + 1e-9)).Select(x => song.VariantAt(x.i)).ToHashSet();
         var drawn = Composition.Polymeter.Generate(
             variant => song.Stream(SongStream.Polymeter, variant),
             variant => song.Stream(SongStream.Polymeter, variant, Composition.Polymeter.ClosingPlace),
@@ -455,18 +468,47 @@ internal static class SongStages
             song.Pinned
         );
         // a section that loops another's lines runs its source section's cycle, or none where its source runs none, its own
-        // drawn all the same
-        var polymeters = song.Variants
-            .Select(variant => (Variant: variant, Plan: drawn.GetValueOrDefault(song.SectionOf(variant).LinesFrom is { } source ? SectionVariant.Of(source) : variant)))
-            .Where(x => x.Plan is not null)
-            .Where(x => !song.SectionOf(x.Variant).Breakdown && !stopped.Contains(x.Variant)).ToImmutableDictionary(x => x.Variant, x => x.Plan!);
-        // but a breakdown, its kick locked to the riff, and a section in stop time or striking ensemble hits as drawn
-        // (Hold.Stopping), whose band hits the bar's first beat,
-        // drawn all the same
+        // drawn all the same; but a breakdown, its kick locked to the riff, and a section in stop time or striking ensemble hits
+        // (Hold.Stopping), whose band hits the bar's first beat, drawn all the same, unset as they would play with none set; and
+        // a section whose every appearance leaves its riff and its bass out, by who plays or its texture; each as the editor
+        // sets its variant (SongSets.Polymeter), what it drew and played recorded, a loop's its source's, and none where no
+        // part plays the cycle
+        // a section's cycle as it is set or drawn, a part playing it, before its own breakdown or stop, as a loop takes its
+        // source's, a set at what the source played unset changing nothing of it, as a value set back at what it inherits
+        var decided = new Dictionary<SectionVariant, SectionValueTrace>();
+        bool Cycles(SectionVariant variant, bool on) => on && drawn[variant].Plan is not null;
+        bool SetOrDrawn(SectionVariant variant, bool unset) =>
+            Cycles(variant, !unset && song.SetsOf(variant).Of(SongSets.Polymeter, song.KeyOf(variant.Id), "cycle") is { } set && set.Value != decided[variant].Drawn.Value
+                ? set.Value == 1
+                : drawn[variant].Drawn);
+        // whether every appearance of a section leaves out every part that plays a cycle, its riff, bass and chords and its
+        // drums where the kick plays it, by who plays or its texture
+        bool Rests(SectionVariant variant, Composition.Polymeter.Plan? plan, bool unset) =>
+            plan is not null && Enumerable.Range(0, sections.Length).Where(i => song.VariantAt(i) == variant).ToArray() is [_, ..] own
+            && own.All(i => plan.Parts.Concat(plan.Kick ? [TrackRole.Drum] : []).All(role => song.Sections[i].RestsThroughout(role, unset)));
+        foreach (var variant in song.Variants)
+        {
+            var section = song.SectionOf(variant);
+            var source = section.LinesFrom is { } from ? SectionVariant.Of(from) : (SectionVariant?)null;
+            var plan = drawn[source ?? variant].Plan;
+            using (song.Recording(variant))
+                decided[variant] = song.SetsOf(variant).Switch(SongSets.Polymeter, "cycle", variant.Id, song.KeyOf(variant.Id), null, drawn[variant].Drawn, (x, unset) =>
+                    section.Breakdown ? (false, StageRule.Breakdown)
+                    : (unset ? stoppedUnset : stopped).Contains(variant) ? (false, StageRule.Excludes)
+                    : source is { } loops ? SetOrDrawn(loops, unset) && Rests(variant, plan, unset) ? (false, StageRule.Absent) : (SetOrDrawn(loops, unset), StageRule.Loop)
+                    : x && !Cycles(variant, x) ? (false, StageRule.Absent)
+                    : x && Rests(variant, plan, unset) ? (false, StageRule.Absent)
+                    : (x, null));
+        }
+        // the sections whose cycle, its own or its source's, would play with no rule of its own keeping it out, which a loop's
+        // rule is told by
+        var drew = song.Variants.Where(x => Cycles(x, drawn[x].Drawn)).ToImmutableHashSet();
+        var polymeters = song.Variants.Where(x => decided[x].Used.Value == 1)
+            .ToImmutableDictionary(x => x, x => drawn[song.SectionOf(x).LinesFrom is { } source ? SectionVariant.Of(source) : x].Plan!);
         // recorded by the sections themselves, and each appearance's own variant's, its own cycle or none, as its own
         // (StateTraceEntry.Appearance)
-        var sections = polymeters.Where(x => x.Key.Own is null).ToImmutableDictionary(x => x.Key.Id, x => x.Value);
-        StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", sections.Select(x => $"{x.Key} {x.Value}")), sections);
+        var bySection = polymeters.Where(x => x.Key.Own is null).ToImmutableDictionary(x => x.Key.Id, x => x.Value);
+        StateTrace.RecordSong(TracePoints.Polymeter, string.Join(", ", bySection.Select(x => $"{x.Key} {x.Value}")), bySection);
         foreach (var variant in song.Variants.Where(x => x.Own is not null))
             using (song.Recording(variant))
             {
@@ -476,6 +518,10 @@ internal static class SongStages
         return draft with
         {
             Polymeters = [..polymeters.Keys],
+            PolymeterValues = decided.ToImmutableDictionary(),
+            PolymeterDrew = drew,
+            PolymeterPlans = song.Variants.Select(x => (Variant: x, drawn[song.SectionOf(x).LinesFrom is { } source ? SectionVariant.Of(source) : x].Plan))
+                .Where(x => x.Plan is not null).ToImmutableDictionary(x => x.Variant, x => x.Plan!),
             // held where it plays, an intro's window and a hook intro as their sources
             Held = [..draft.Held, ..song.Form.Map.Plays.Where(x => !x.IsEnding && polymeters.ContainsKey(song.VariantAt(x.Index))).Select(x => x.Span).Select(x => new HeldSpan(Hold.Polymeter, x.Start, x.End, null))],
             Timeline = Composition.Polymeter.Apply(

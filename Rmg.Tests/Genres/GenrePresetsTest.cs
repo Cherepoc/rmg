@@ -218,7 +218,8 @@ public sealed class GenrePresetsTest
                 .SetItem(GenreChoices.HarmonyInterval.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("seconds", new ByConvention(1, 1, 1)))
                 .SetItem(GenreChoices.SectionHome.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("tonic", new ByConvention(0, 0, 1)))
         };
-        foreach (var song in Enumerable.Range(0, 16).Select(seed => TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre))))
+        // an edited song's chords set left out, whose own chords keep their home (seed 12's section.chords)
+        foreach (var song in Enumerable.Range(0, 16).Select(seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0, Genre: genre)))))
         {
             await Assert.That(song.Song.Notes!.Values.Sum(x => x.Count)).IsGreaterThan(0);
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.SectionHome).All(x => (int)x.Value! == 0)).IsTrue().Because($"seed {song.Seed}");

@@ -77,6 +77,13 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 
     /// <summary>The most numbers a value set of it gives, a degrees' (<see cref="SetKind.Degrees" />); none for any other.</summary>
     public int? MaxCount { get; init; }
+
+    /// <summary>
+    ///     Whether a value set on plays where the song drew the device off for the whole song, its gate closed, as stop time and
+    ///     ensemble hits play in a song that never stops (<see cref="StopTime.Stops" />); one that does not is played off there by
+    ///     the gate's rule.
+    /// </summary>
+    public bool OpensSongGate { get; init; }
 }
 
 /// <summary>
@@ -113,8 +120,14 @@ public enum StageRule
     /// <summary>The riff's twin leading, the riff in single notes, neither in power chords nor chugging.</summary>
     Twin,
 
-    /// <summary>Another device of the section's that excludes it, as a chugging riff a drone and a bass's octaves.</summary>
-    Excludes
+    /// <summary>Another device of the section's that excludes it, as a chugging riff a drone and a bass's octaves, a solo a push, stop time a polymeter.</summary>
+    Excludes,
+
+    /// <summary>The song's drums marking its form, keeping no time for a ghost note or a hat roll to play around.</summary>
+    Marks,
+
+    /// <summary>A device's condition the section does not meet, as ensemble hits a louder section after them, or stop time a band to stop.</summary>
+    Requires
 }
 
 /// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
@@ -364,6 +377,58 @@ public sealed class SongSets
     /// <summary>The devices of a section's bass, its riff and its melody the editor sets (<see cref="SectionGenerator" />).</summary>
     public static ImmutableArray<Settable> LineDevices { get; } = [OctaveBass, BassCycle, Riff, Hook, Sung, TwinLead];
 
+    /// <summary>
+    ///     Whether a section's snare plays ghost notes around its backbeat, the song's snares keeping it, as their roles are
+    ///     drawn for the song, not a section's (<see cref="GenreChoices.Ghosts" />, how many its lean).
+    /// </summary>
+    public static Settable Ghosts { get; } = new("ghosts", SetKind.Switch, ["ghosts"], null, null, false, SetLanding.Section, false)
+    {
+        Names = [..NamesOf(GenreChoices.Ghosts), ..NamesOf(GenreChoices.GhostNotes)]
+    };
+
+    /// <summary>
+    ///     How often a bar of an appearance rolls where no fill, build or stop takes it, its hi-hat keeping time rolling into one
+    ///     of its beats, in place of the chance the song draws each bar's by, the roll's speed as the song draws it
+    ///     (<see cref="GenreChoices.HatRolls" />, its speed's pool its lean).
+    /// </summary>
+    public static Settable HatRolls { get; } = new("hatRolls", SetKind.Setting, ["bars"], 0, 1, false, SetLanding.Stage, false)
+    {
+        Names = [..NamesOf(GenreChoices.HatRolls), ..NamesOf(GenreChoices.HatRollRate)]
+    };
+
+    /// <summary>Whether a section's band pushes its chord changes an eighth early, every part that strikes them and the kick and crash (<see cref="GenreChoices.Push" />).</summary>
+    public static Settable Push { get; } = new("push", SetKind.Switch, ["changes"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Push) };
+
+    /// <summary>
+    ///     Whether a section runs its riff and bass, and the kick it draws, in a cycle across the bar, the cycle as the section
+    ///     draws it (<see cref="GenreChoices.Polymeter" />, whether it closes and its cells' lengths its leans).
+    /// </summary>
+    public static Settable Polymeter { get; } = new("polymeter", SetKind.Switch, ["cycle"], null, null, false, SetLanding.Section, false)
+    {
+        Names = [..NamesOf(GenreChoices.Polymeter), ..NamesOf(GenreChoices.PolymeterCell)]
+    };
+
+    /// <summary>
+    ///     Whether an appearance plays its first phrase in stop time, the whole band striking each bar's first beat under the
+    ///     lines, in a song that stops or not (<see cref="GenreChoices.StopTime" />, its sections' and their later appearances').
+    /// </summary>
+    public static Settable Stops { get; } = new("section.stops", SetKind.Switch, ["stopTime"], null, null, false, SetLanding.Stage, false)
+    {
+        Names = NamesOf(GenreChoices.StopTime), OpensSongGate = true
+    };
+
+    /// <summary>
+    ///     Whether a section's band strikes its last bar before a louder section in ensemble hits, on the ground's notes, in a
+    ///     song that stops or not (<see cref="GenreChoices.EnsembleHits" />).
+    /// </summary>
+    public static Settable EnsembleHits { get; } = new("ensembleHits", SetKind.Switch, ["hits"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.EnsembleHits), OpensSongGate = true
+    };
+
+    /// <summary>The drums' and the band's devices of a section the editor sets, decided in the stages that play them (<see cref="SongStages" />).</summary>
+    public static ImmutableArray<Settable> DrumDevices { get; } = [Ghosts, HatRolls, Push, Polymeter, Stops, EnsembleHits];
+
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
@@ -375,14 +440,15 @@ public sealed class SongSets
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
-    ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, and each part's instrument; each landing
-    ///     where it is decided.
+    ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, each part's instrument, and the devices of
+    ///     its lines, its drums and its band; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
             .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance, GenreChoices.Alone))
             .Concat(ByHand)
             .Concat(LineDevices)
+            .Concat(DrumDevices)
             .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 

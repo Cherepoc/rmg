@@ -37,7 +37,8 @@ public sealed class StopsReportTest
     public async Task ASongThatDoesNotStop_PlaysNoStopTime_NorHits()
     {
         var kept = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal")))))
+        // an edited song's stops or hits set left out, which opens the song's gate (seed 11's ensembleHits)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal"))))))
         {
             if ((bool)song.Trace.Single(x => x.Point == TracePoints.Stops).Value!)
                 continue;

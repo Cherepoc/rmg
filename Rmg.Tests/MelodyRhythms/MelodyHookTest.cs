@@ -21,8 +21,9 @@ public sealed class MelodyHookTest
     [Test]
     public async Task AChorus_IsOnItsHook_InThePlainestSongs_AndNeverInTheWildest_AndNoOtherSection()
     {
-        var plain = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Hooks(TestCorpus.Get(seed, Melody(0)))).SelectMany(x => x).ToArray();
-        var wild = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Hooks(TestCorpus.Get(seed, Melody(1)))).SelectMany(x => x).ToArray();
+        // an edited song's hook set left out (seed 5's section.hook)
+        var plain = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Hooks(TestCorpus.Unset(TestCorpus.Get(seed, Melody(0))))).SelectMany(x => x).ToArray();
+        var wild = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => Hooks(TestCorpus.Unset(TestCorpus.Get(seed, Melody(1))))).SelectMany(x => x).ToArray();
 
         await Assert.That(plain.Count(x => x.IsChorus)).IsGreaterThan(10);
         await Assert.That(plain.Where(x => x.IsChorus).All(x => x.Hooks)).IsTrue();
