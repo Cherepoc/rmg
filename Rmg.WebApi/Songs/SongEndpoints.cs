@@ -30,7 +30,8 @@ public static class SongEndpoints
     /// <summary>
     ///     What a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters, its
     ///     drum pieces and its scales, in the order a request names them by; and the values of a section's own it may be set,
-    ///     each its kind, its options and its range, which no genre names, and each part's instrument, its role's own listed first.
+    ///     each its kind, its options and its range, which no genre names, each part's instrument, its role's own listed first,
+    ///     and the devices of its lines, its drums and its band, each with its group, its part and its rows' words.
     /// </summary>
     internal static SongOptions Options() => new(
         [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
@@ -38,8 +39,8 @@ public static class SongEndpoints
         [..Meter.Options.Select(x => Meter.NameOf(x.Meter))],
         DrumPieces.All,
         [..Scales.All.Select(x => x.Name)],
-        // and every part's instrument, by its name
-        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Select(SectionValueOption.Of)]
+        // and every part's instrument, by its name, and the devices, in the registry's order
+        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.LineDevices).Concat(SongSets.DrumDevices).Select(SectionValueOption.Of)]
     );
 
     /// <summary>
@@ -213,8 +214,9 @@ public static class SongEndpoints
 /// <param name="DrumPieces">The drum pieces, by the names a request gives them in, with their groups and the notes they sound.</param>
 /// <param name="Modes">The scales a song may start in, by their names.</param>
 /// <param name="SectionValues">
-///     The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />), and each
-///     part's instrument (<see cref="SongSets.Instruments" />).
+///     The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />), each part's
+///     instrument (<see cref="SongSets.Instruments" />), and the devices of its lines, its drums and its band
+///     (<see cref="SongSets.LineDevices" />, <see cref="SongSets.DrumDevices" />).
 /// </param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
     ImmutableArray<SectionValueOption> SectionValues);
@@ -232,14 +234,29 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 ///     The options that are the role's own, a part's instrument's, the first of its options, every other General MIDI
 ///     instrument after them (<see cref="SongSets.RoleOptionsOf" />); none for any other.
 /// </param>
+/// <param name="Group">
+///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c> or <c>drums</c>, <see cref="Settable.Group" />);
+///     none for an entry whose rows the page words itself.
+/// </param>
+/// <param name="Part">The part whose cell shows its rows, by its name, <c>drum</c> for the drums'; none for one shown at the section's head or with no group.</param>
+/// <param name="Words">
+///     Its rows' words (<see cref="Settable.Words" />): a setting's and a switch's one for each option, in their order, a
+///     pool's one, each its label, its help, what may still vary under a set, its ends and what a share is of; none with no group.
+/// </param>
+/// <param name="Step">The step a setting's slider moves by (<see cref="Settable.Step" />); none for any other.</param>
 public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, int? MaxCount, bool EveryAppearanceOnly,
-    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions)
+    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions, string? Group, string? Part, ImmutableArray<SetWords>? Words, double? Step)
 {
     // the mode alone among the entries names scales, whose notes the page shows a mode by, every other entry's options
     // telling what they are by their names
     public static SectionValueOption Of(Settable entry) =>
-        new(entry.Name, char.ToLowerInvariant(entry.Kind.ToString()[0]) + entry.Kind.ToString()[1..], entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
-            entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry));
+        new(entry.Name, NameOf(entry.Kind.ToString()), entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
+            entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry),
+            entry.Group is { } group ? NameOf(group.ToString()) : null, entry.Group is not null && entry.Part is { } part ? GenreChoices.Name(part.ToString()) : null,
+            entry.Group is null ? null : entry.Words, entry.Step);
+
+    // a name as the page reads it, its first letter lower case
+    private static string NameOf(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 }
 
 /// <summary>RMG's version: the songs' number, which goes up when the songs change, the edited songs' fingerprint beside it, which an edited link names with it, and the commit it is built from; and whether the page offers its map (<see cref="ServerSettings.IsEditing" />).</summary>

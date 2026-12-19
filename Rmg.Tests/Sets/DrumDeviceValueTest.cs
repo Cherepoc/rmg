@@ -181,6 +181,28 @@ public sealed class DrumDeviceValueTest
         await Assert.That(songs).IsGreaterThan(16);
     }
 
+    /// <summary>
+    ///     Ghosts and hat rolls, where the song's drums mark its form, offer their on and their most off by its rule before any
+    ///     is set, recorded and offered in words and in short, at every appearance: in songs whose genre's drums mark the form.
+    /// </summary>
+    [Test]
+    public async Task GhostsAndRolls_WhereTheDrumsMarkTheForm_AreOfferedOff_BeforeTheyAreSet()
+    {
+        foreach (var song in SongsOf(Marking, null, 12))
+        foreach (var index in Enumerable.Range(0, song.Map.Sections.Length))
+        {
+            var offers = song.Song.Offers!.Appearances[index].Options;
+            foreach (var (entry, option, words) in new[] { (SongSets.Ghosts, "ghosts", "ghost around"), (SongSets.HatRolls, "bars", "roll") })
+            {
+                var because = $"seed {song.Seed}, {entry.Name} at {index}";
+                await Assert.That(DeviceAt(song, index, entry).Refused).IsEquivalentTo([new RefusedValue(new SetValue(option, 1), StageRule.Marks)]).Because(because);
+                await Assert.That(offers.Where(x => x.Choice == entry.Name)).IsEquivalentTo([
+                    new SetOffer(entry.Name, option, null, $"the song's drums mark its form, keeping no time to {words}", "the drums mark the form") { Value = 1 }
+                ]).Because(because);
+            }
+        }
+    }
+
     /// <summary>Songs that never stop nor solo, whose sections run a polymeter half the time and never break down.</summary>
     private static readonly Genre Cycling = GenreOf((GenreChoices.Polymeter, "sections", 0.5), (GenreChoices.Stops, "songs", 0), (GenreChoices.Breakdown, "sections", 0),
         (GenreChoices.Solos, "sections", 0));
@@ -191,6 +213,12 @@ public sealed class DrumDeviceValueTest
     /// <summary>A riff and a bass, which a polymeter's cycle runs on.</summary>
     private static readonly ImmutableDictionary<TrackRole, bool> RiffAndBass = PartsOf((TrackRole.Riff, true), (TrackRole.Bass, true), (TrackRole.Drum, true));
 
+    /// <summary>
+    ///     A riff and a bass and no soloist's part, which the song would place a solo of its own on, keeping out the push of a
+    ///     section it solos in every appearance of (seed 12 at offset 20806000000 soloed its only verse).
+    /// </summary>
+    private static readonly ImmutableDictionary<TrackRole, bool> RiffAndBassUnsoloed = RiffAndBass.Add(TrackRole.Solo, false);
+
     /// <summary>Songs that never stop nor solo nor break down, whose sections push every change and run no polymeter.</summary>
     private static readonly Genre Pushing = GenreOf((GenreChoices.Push, "sections", 1), (GenreChoices.Polymeter, "sections", 0), (GenreChoices.Stops, "songs", 0),
         (GenreChoices.Breakdown, "sections", 0), (GenreChoices.Solos, "sections", 0));
@@ -199,13 +227,13 @@ public sealed class DrumDeviceValueTest
     ///     A push set where a polymeter is set too plays none, its cycle running across the changes, the rule recorded and told,
     ///     what it drew the push it plays unset; and a polymeter set alone turns the push it drew off, told on the polymeter's set,
     ///     the push's record as it drew and played it, no rule: in songs that push every change and run no polymeter, a riff and
-    ///     a bass among their parts.
+    ///     a bass among their parts and no soloist.
     /// </summary>
     [Test]
     public async Task APolymeterSet_ExcludesThePush()
     {
         var (songs, cycled) = (0, 0);
-        foreach (var song in SongsOf(Pushing, RiffAndBass, 24))
+        foreach (var song in SongsOf(Pushing, RiffAndBassUnsoloed, 24))
         {
             if (FreeSection(song) is not { } id)
                 continue;
@@ -623,7 +651,8 @@ public sealed class DrumDeviceValueTest
     /// <summary>
     ///     A device of a section's landing set one appearance makes it a variant of its section, playing the set, every other
     ///     appearance's device as it was, recorded as it was but a push or hits every appearance left of the section refuses,
-    ///     recorded where it was told; one of a stage's set one appearance makes none.
+    ///     recorded where it was told, and the values its rules would refuse were they set, which read the appearances left, as
+    ///     where they all rest; one of a stage's set one appearance makes none.
     /// </summary>
     [Test]
     public async Task AnAppearancesOwnDevice_MakesAVariant_WhereItsSectionDecidesIt()
@@ -653,7 +682,8 @@ public sealed class DrumDeviceValueTest
                         else if (entry == SongSets.EnsembleHits)
                             await Assert.That(Traced(set, i, entry)).IsEqualTo(Traced(song, i, entry)).Because($"seed {song.Seed}, hits at {i}");
                         else
-                            await Assert.That(DeviceAt(set, i, entry)).IsEqualTo(DeviceAt(song, i, entry)).Because($"seed {song.Seed}, {entry.Name} at {i}");
+                            await Assert.That(DeviceAt(set, i, entry) with { Refused = [] }).IsEqualTo(DeviceAt(song, i, entry) with { Refused = [] })
+                                .Because($"seed {song.Seed}, {entry.Name} at {i}");
             var stop = With(song, DeviceSet(key, SongSets.Stops, OtherThan(DeviceAt(song, at, SongSets.Stops)), at, song));
             await Assert.That(stop.Variants).IsEquivalentTo(song.Variants).Because($"seed {song.Seed}");
         }

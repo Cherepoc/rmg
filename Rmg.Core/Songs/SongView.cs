@@ -96,13 +96,14 @@ public sealed record FillView(int Bar, double Start, double End);
 /// </summary>
 /// <param name="Genre">
 ///     The options of each section value its genre's pool names, by the entry's name: a mode's scales, the progressions and the
-///     chords' paces, each the songs' own where the genre names none.
+///     chords' paces, each the songs' own where the genre names none; and a device's options its genre may draw, a switch's and
+///     a setting's those it may play on (<see cref="Rmg.Core.Composition.Settable.Chances" />).
 /// </param>
 /// <param name="Appearances">What each option would do in each appearance, by its place among the song's (<see cref="AppearanceOffers" />).</param>
 public sealed record SongOffers(ImmutableDictionary<string, ImmutableArray<string>> Genre, ImmutableArray<AppearanceOffers> Appearances);
 
 /// <summary>What each option of a value would do set an appearance (<see cref="SetOffer" />), and how its chords are held as it plays them.</summary>
-/// <param name="Options">Each template's and each chords' pace's.</param>
+/// <param name="Options">Each template's and each chords' pace's, and each value of a device a rule of the appearance would play otherwise.</param>
 /// <param name="Held">
 ///     <c>vamp</c> where it vamps on its home, holding one chord, <c>planing</c> where every chord takes the home chord's shape,
 ///     whatever its progression; none where its chords move.
@@ -121,11 +122,16 @@ public sealed record DegreeName(string Numeral, string Chord);
 ///     What an option of a value would do set an appearance, as it is made with the sets it has, so that the editor offers
 ///     only what plays: a template's chords from the section's home, named in its key, "Am–G–D–Am", where it fits, and why
 ///     it does not else, as a set of it would be told, at length and in short; a chords' pace's alike, its chords none; and in
-///     a loop, which plays its source's harmony, every one's its loop's.
+///     a loop, which plays its source's harmony, every one's its loop's; and a device's value a rule of the appearance would
+///     play otherwise, as a set of it would be told (<see cref="Rmg.Core.Composition.SectionValueTrace.Refused" />).
 /// </summary>
-/// <param name="Choice">The entry's name, <c>progression</c> or <c>harmonicRhythm</c>.</param>
-/// <param name="Option">The option, a template's or a span's name.</param>
+/// <param name="Choice">The entry's name, <c>progression</c>, <c>harmonicRhythm</c> or a device's.</param>
+/// <param name="Option">The option, a template's, a span's or a device's name.</param>
 /// <param name="Chords">A template's chords where it fits, one pass of its roots; none else, and for a pace.</param>
 /// <param name="Misfit">Why it does not fit, as a set of it would be told, a loop's its loop's; none where it plays.</param>
 /// <param name="Short">Why it does not fit in a few words, beside its name; none where it plays.</param>
-public sealed record SetOffer(string Choice, string Option, string? Chords, string? Misfit, string? Short);
+public sealed record SetOffer(string Choice, string Option, string? Chords, string? Misfit, string? Short)
+{
+    /// <summary>The value of a switch's or a setting's option it offers, 1 on and 0 off, a setting's most; none for a pool's.</summary>
+    public double? Value { get; init; }
+}

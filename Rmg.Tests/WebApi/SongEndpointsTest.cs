@@ -333,8 +333,28 @@ public sealed class SongEndpointsTest
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo([
                 "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
-                "section.instrument.rhythm"
+                "section.instrument.rhythm", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
+                "section.stops", "ensembleHits"
             ]);
+            // the devices each with its group and its rows' words, a part's style and the drums' at the part's cell, the band's
+            // at the section's head; a setting's and a switch's a row for each option, its ends off and on or least and most, a
+            // pool's one, its ends its options'; and no other entry with either
+            foreach (var device in options.Where(x => x.Group is not null))
+            {
+                var words = device.Words!.Value;
+                await Assert.That(words.Length).IsEqualTo(device.Kind == "pool" ? 1 : device.Options.Length).Because(device.Name);
+                await Assert.That(words.All(x => x.Label.Length > 0 && x.Help.EndsWith('.') && x.Help.Count(c => c == '.') == 1 && !x.Help.Contains(": ")
+                                                 && x.Varies.EndsWith('.') && x.Varies.Count(c => c == '.') == 1 && x.Ends.All(e => e.Length > 0 && char.IsLower(e[0]))
+                                                 && x.Ends.Length == (device.Kind == "pool" ? device.Options.Length : 2))).IsTrue().Because(device.Name);
+                await Assert.That(device.Kind == "setting" ? device.Step > 0 : device.Step is null).IsTrue().Because(device.Name);
+                await Assert.That(device.Group is "style" or "drums" ? device.Part is not null : device.Part is null).IsTrue().Because(device.Name);
+            }
+            // each device's chances, as its genre's options are known by, among the genre options it names
+            foreach (var entry in SongSets.LineDevices.Concat(SongSets.DrumDevices))
+                await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);
+            await Assert.That(options.Where(x => x.Group is not null).GroupBy(x => x.Group).ToDictionary(x => x.Key!, x => x.Count()))
+                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 6, ["drums"] = 2, ["effects"] = 4 });
+            await Assert.That(options.Where(x => x.Group is null).All(x => x.Part is null && x.Words is null)).IsTrue();
             // a part's instrument every General MIDI instrument, its role's own first, and no other entry a role's
             foreach (var instrument in options.Where(x => x.Name.StartsWith("section.instrument.")))
             {

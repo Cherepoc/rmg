@@ -3624,17 +3624,19 @@ body.editing .map {
     flex-shrink: 0;
 }
 
-/* How it plays: a part's rhythm and feel in its section, folded; a section's Values at its head, and a cell's */
+/* How it plays: a part's rhythm and feel in its section, folded; a section's Values at its head, and a cell's; its effects and tricks */
 .map-how-plays,
 .map-section-values,
-.map-cell-values {
+.map-cell-values,
+.map-effects {
     border-top: 1px solid var(--border);
     padding-top: 6px;
 }
 
 .map-how-plays > summary,
 .map-section-values > summary,
-.map-cell-values > summary {
+.map-cell-values > summary,
+.map-effects > summary {
     cursor: pointer;
     font-weight: 600;
 }
@@ -3746,6 +3748,20 @@ body.editing .map {
     flex-wrap: wrap;
     gap: 4px;
     margin: 6px 0;
+}
+
+/* the drums' devices of the section, after the Drums cell's tabs */
+.map-drum-devices {
+    border-top: 1px solid var(--border);
+    margin-top: 6px;
+}
+
+/* why a rule keeps a device's share at none here, in short, its whole reason its title */
+.map-set-off {
+    color: var(--muted);
+    font-size: 12px;
+    font-style: italic;
+    margin-left: 6px;
 }
 
 .map-drum-tab[aria-selected="true"] {

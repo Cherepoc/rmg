@@ -263,6 +263,58 @@ public sealed class LineDeviceValueTest
     }
 
     /// <summary>
+    ///     A loop's devices, which play its source's whatever it is set, offer every value but the one it plays off, by the loop's
+    ///     rule, before any is set: recorded and offered in words and in short, its twin's lead on by its own; each song's
+    ///     chorus looping its verse, none set.
+    /// </summary>
+    [Test]
+    public async Task ALoopsDevices_AreOfferedOff_BeforeTheyAreSet()
+    {
+        var songs = 0;
+        (Settable, string?)[] lines = [..Options.Where(x => x.Entry != SongSets.Hook && x.Entry != SongSets.Sung)];
+        foreach (var song in LoopingChoruses(16))
+        {
+            songs++;
+            var index = song.Map.Sections.Select((x, i) => (x, i)).First(x => x.x.SectionId == 1).i;
+            var offers = song.Song.Offers!.Appearances[index].Options;
+            foreach (var (entry, option) in lines)
+            {
+                var value = ValueOf(song, 1, entry, option);
+                SetValue[] others = entry.Kind == SetKind.Pool
+                    ? [..entry.Options.Where(x => x != value.Used.Option).Select(x => new SetValue(x, null))]
+                    : [new SetValue(option, 1 - value.Used.Value)];
+                var because = $"seed {song.Seed}, {entry.Name} {option}";
+                await Assert.That(value.Refused).IsEquivalentTo(others.Select(x => new RefusedValue(x, StageRule.Loop))).Because(because);
+                var words = entry == SongSets.TwinLead ? "a loop plays the first section's riff, which no twin leads" : "follows the section it loops: set the first section's";
+                await Assert.That(offers.Where(x => x.Choice == entry.Name && (entry.Kind == SetKind.Pool || x.Option == option)))
+                    .IsEquivalentTo(others.Select(x => new SetOffer(entry.Name, x.Option!, null, words, "follows the loop") { Value = x.Value })).Because(because);
+            }
+            // its source's, which loops nothing, offers none off but where another device keeps one out
+            await Assert.That(song.Song.Offers.Appearances[0].Options.Where(x => x.Choice == SongSets.BassCycle.Name)).IsEmpty().Because($"seed {song.Seed}");
+        }
+        await Assert.That(songs).IsEqualTo(16);
+    }
+
+    /// <summary>
+    ///     A device's options its genre may draw, a chance of the genre's above 0 at an end, offered as the genre's, and those it
+    ///     never draws not: in songs whose riff never chugs nor drones nor plays a hook, every other device drawn half the time,
+    ///     and in songs whose bass never alternates nor walks a boogie.
+    /// </summary>
+    [Test]
+    public async Task ADevicesGenreOptions_AreThoseItsGenreDraws()
+    {
+        foreach (var song in SongsOf(HalvesUnchugged, Twinned, 4))
+        {
+            var genre = song.Song.Offers!.Genre;
+            await Assert.That(genre[SongSets.Riff.Name]).IsEquivalentTo(["powerChords"]).Because($"seed {song.Seed}");
+            await Assert.That(genre[SongSets.BassCycle.Name]).IsEquivalentTo(SongSets.BassCycle.Options).Because($"seed {song.Seed}");
+            await Assert.That(genre[SongSets.OctaveBass.Name]).IsEquivalentTo(["octaves"]).Because($"seed {song.Seed}");
+        }
+        var plain = SongsOf(GenrePresets.With("djent", GenreChoices.AlternatingBass, ("sections", 0), ("boogie", 0)), null, 1).Single();
+        await Assert.That(plain.Song.Offers!.Genre[SongSets.BassCycle.Name]).IsEquivalentTo(["none"]);
+    }
+
+    /// <summary>
     ///     A riff set to chug turns off the drone its section drew, set nothing of its own, told on the chugs set: in songs
     ///     whose riff always drones and never chugs, with no twin to lead, no loop and no bridge to break down.
     /// </summary>

@@ -84,6 +84,53 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
     ///     the gate's rule.
     /// </summary>
     public bool OpensSongGate { get; init; }
+
+    /// <summary>The group of rows the editor shows it in (<see cref="SetGroup" />); none for an entry whose rows the page words itself.</summary>
+    public SetGroup? Group { get; init; }
+
+    /// <summary>The part whose cell shows its rows, the drums' for a drum device; none for one of the section's, shown at its head.</summary>
+    public TrackRole? Part { get; init; }
+
+    /// <summary>
+    ///     Its rows' words, as the editor shows them (<see cref="SetWords" />): a setting's and a switch's one for each of its
+    ///     options, in their order, each a row; a pool's one, its row's, its ends its options' in their order. Empty for an
+    ///     entry with no group.
+    /// </summary>
+    public ImmutableArray<SetWords> Words { get; init; } = [];
+
+    /// <summary>
+    ///     The genre's chances that draw each of a device's options, by the option, each as one of its <see cref="Names" />
+    ///     names it, any of them above 0 at an end making the option one of the genre's; an option with none, such as a bass
+    ///     cycle's none, every genre's. Empty for an entry with no group.
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableArray<string>> Chances { get; init; } = ImmutableDictionary<string, ImmutableArray<string>>.Empty;
+
+    /// <summary>The step a value set of it moves by, as the editor offers it, a setting's; none for another, or where it moves by any.</summary>
+    public double? Step { get; init; }
+}
+
+/// <summary>A group of rows the editor shows entries in (<see cref="Settable.Group" />), by what they are of.</summary>
+public enum SetGroup
+{
+    /// <summary>A part's own way of playing its line in a section, at its cell: a bass's octaves, a riff's chugs.</summary>
+    Style,
+
+    /// <summary>The section's own tricks, the band's, at its head, each on or off: a push, stop time.</summary>
+    Effects,
+
+    /// <summary>The drums' own devices in a section, at their cell, after their roles: ghost notes, hat rolls.</summary>
+    Drums
+}
+
+/// <summary>
+///     A row's words, as the editor shows an entry's option (<see cref="Settable.Words" />): its short label, its help in one
+///     sentence, what may still vary under a set of it (<c>Varies</c>), and its ends: a switch's words for off and on, each saying what plays, a setting's at its least and its most,
+///     a pool's each option's.
+/// </summary>
+public sealed record SetWords(string Label, string Help, string Varies, ImmutableArray<string> Ends)
+{
+    /// <summary>What a setting's share is of, as a value is said, "30% of free bars"; none for another, or a share of the whole.</summary>
+    public string? Of { get; init; }
 }
 
 /// <summary>
@@ -142,7 +189,23 @@ public sealed record SectionValueTrace(string Choice, string? Option, SetValue D
 {
     /// <summary>The rule that plays a set otherwise, where a landing records it (<see cref="SongSets.Switch" />); none where nothing is set, it plays as set or its landing records none.</summary>
     public StageRule? Rule { get; init; }
+
+    /// <summary>
+    ///     The values a rule of the section would play otherwise were they set, each with its rule, a device's
+    ///     (<see cref="Settable.Group" />), as the section plays its other values: a switch's on or off, a pool's options, a
+    ///     setting's most; none for another entry, or where a landing records none.
+    /// </summary>
+    public ImmutableArray<RefusedValue> Refused { get; init; } = ImmutableArray<RefusedValue>.Empty;
+
+    // alike where everything it records is, its refusals by their values in order
+    public bool Equals(SectionValueTrace? other) => other is not null && Choice == other.Choice && Option == other.Option && Drawn == other.Drawn && Used == other.Used
+                                                    && Appearance == other.Appearance && Rule == other.Rule && Refused.SequenceEqual(other.Refused);
+
+    public override int GetHashCode() => HashCode.Combine(Choice, Option, Drawn, Used, Appearance, Rule, Refused.Length);
 }
+
+/// <summary>A value a rule of the section would play otherwise were it set, and the rule (<see cref="SectionValueTrace.Refused" />).</summary>
+public sealed record RefusedValue(SetValue Value, StageRule Rule);
 
 /// <summary>
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
@@ -336,7 +399,11 @@ public sealed class SongSets
     internal static string NameOfProgram(TrackRole part, int program) => GenreChoices.Name(InstrumentsOverTime.RoleOf(part)!.Everything.Single(x => x.Program == program).Name);
 
     /// <summary>Whether a section's bass plays in octaves, its weak notes after one of the same chord an octave from it (<see cref="GenreChoices.OctaveBass" />).</summary>
-    public static Settable OctaveBass { get; } = new("octaveBass", SetKind.Switch, ["octaves"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.OctaveBass) };
+    public static Settable OctaveBass { get; } = new("octaveBass", SetKind.Switch, ["octaves"], null, null, false, SetLanding.Section, false) {
+        Names = NamesOf(GenreChoices.OctaveBass), Group = SetGroup.Style, Part = TrackRole.Bass, Chances = ChancesOf("octaves", "octaveBass.sections"),
+        Words = [new("Octaves", "Whether the bass plays a weak note after another of the same chord an octave from it; a walk, a doubled line or a note leading into the next chord keeps its own.",
+            LineVaries, ["no octaves", "octaves"])]
+    };
 
     /// <summary>
     ///     The cycle a section's bass plays on its strong beats while a chord lasts: none, its root and fifth by turns, or a
@@ -344,8 +411,17 @@ public sealed class SongSets
     /// </summary>
     public static Settable BassCycle { get; } = new("section.bassCycle", SetKind.Pool, ["none", "rootAndFifth", "boogie"], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.AlternatingBass)
+        Names = NamesOf(GenreChoices.AlternatingBass), Group = SetGroup.Style, Part = TrackRole.Bass, Chances = ChancesOf("rootAndFifth", "alternatingBass.sections").Add("boogie", ["alternatingBass.boogie"]),
+        Words = [new("Cycle", "Whether the bass plays its root on its strong beats while a chord lasts, its root and fifth by turns, or a boogie.",
+            "Its notes between them and its rhythm still vary as the section draws them.", ["no cycle", "root and fifth", "a boogie"])]
     };
+
+    // a device's option drawn by chances of its genre's (Settable.Chances)
+    private static ImmutableDictionary<string, ImmutableArray<string>> ChancesOf(string option, params string[] chances) =>
+        ImmutableDictionary<string, ImmutableArray<string>>.Empty.Add(option, [..chances]);
+
+    // what may still vary under a set of a line's device: its notes and rhythm
+    private const string LineVaries = "Its notes and its rhythm still vary as the section draws them.";
 
     /// <summary>A bass cycle as the entry names it, a boogie's over an alternation's (<see cref="BassCycle" />).</summary>
     internal static string NameOfCycle(bool alternates, bool boogie) => BassCycle.Options[boogie ? 2 : alternates ? 1 : 0];
@@ -356,22 +432,37 @@ public sealed class SongSets
     /// </summary>
     public static Settable Riff { get; } = new("riff", SetKind.Switch, ["powerChords", "chugs", "drone", "hook"], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.Riff, "powerChords", "chugs", "drone", "hook")
+        Names = NamesOf(GenreChoices.Riff, "powerChords", "chugs", "drone", "hook"), Group = SetGroup.Style, Part = TrackRole.Riff, Chances = new[] { "powerChords", "chugs", "drone", "hook" }.ToImmutableDictionary(x => x, x => ImmutableArray.Create($"riff.{x}")),
+        Words =
+        [
+            new("Power chords", "Whether the riff plays its notes as power chords, each with its fifth, rather than single notes.", LineVaries, ["single notes", "power chords"]),
+            new("Chugs", "Whether the riff's repeated notes are palm-muted, and the other guitars' and a picked bass's with them.", LineVaries, ["no chugs", "chugs"]),
+            new("Drone", "Whether the riff drones on its open string between its notes, in single notes.", LineVaries, ["no drone", "a drone"]),
+            new("Hook", "Whether the riff keeps its first bar's notes over the chords after it, rather than following each chord.", LineVaries, ["no hook", "a hook"])
+        ]
     };
 
     /// <summary>
     ///     Whether a section's melody plays on a hook, its repeats its first bar's, a chorus's by its role or any other's, its
     ///     repeats moved along the scale as the section draws it (<see cref="GenreChoices.Hook" />).
     /// </summary>
-    public static Settable Hook { get; } = new("section.hook", SetKind.Switch, ["hook"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Hook) };
+    public static Settable Hook { get; } = new("section.hook", SetKind.Switch, ["hook"], null, null, false, SetLanding.Section, false) {
+        Names = NamesOf(GenreChoices.Hook), Group = SetGroup.Style, Part = TrackRole.Melody, Chances = ChancesOf("hook", "hook.choruses", "hook.sections"),
+        Words = [new("Hook", "Whether the melody repeats its first bar's rhythm, its repeats moved along the scale.", LineVaries, ["no hook", "a hook"])]
+    };
 
     /// <summary>Whether a section's melody is sung in 8ths, no note of it shorter (<see cref="GenreChoices.Sung" />).</summary>
-    public static Settable Sung { get; } = new("sung", SetKind.Switch, ["eighths"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Sung, "eighths") };
+    public static Settable Sung { get; } = new("sung", SetKind.Switch, ["eighths"], null, null, false, SetLanding.Section, false) {
+        Names = NamesOf(GenreChoices.Sung, "eighths"), Group = SetGroup.Style, Part = TrackRole.Melody, Chances = ChancesOf("eighths", "sung.eighths"),
+        Words = [new("In 8ths", "Whether the melody is sung in 8ths, no note of it shorter.", LineVaries, ["no 8ths run", "sung in 8ths"])]
+    };
 
     /// <summary>Whether the riff's twin leads a section, the riff busier and in single notes, played as a soloist plays (<see cref="GenreChoices.Doubling" />).</summary>
     public static Settable TwinLead { get; } = new("section.twinLead", SetKind.Switch, ["twin"], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.Doubling, "twin")
+        Names = NamesOf(GenreChoices.Doubling, "twin"), Group = SetGroup.Style, Part = TrackRole.Riff, Chances = ChancesOf("twin", "doubling.twin"),
+        Words = [new("Twin lead", "Whether the riff's twin leads the section beside the riff, which plays busier and in single notes.", "The twin's notes still follow the riff's as the section draws them.",
+            ["no twin lead", "a twin lead"])]
     };
 
     /// <summary>The devices of a section's bass, its riff and its melody the editor sets (<see cref="SectionGenerator" />).</summary>
@@ -383,7 +474,9 @@ public sealed class SongSets
     /// </summary>
     public static Settable Ghosts { get; } = new("ghosts", SetKind.Switch, ["ghosts"], null, null, false, SetLanding.Section, false)
     {
-        Names = [..NamesOf(GenreChoices.Ghosts), ..NamesOf(GenreChoices.GhostNotes)]
+        Names = [..NamesOf(GenreChoices.Ghosts), ..NamesOf(GenreChoices.GhostNotes)], Group = SetGroup.Drums, Part = TrackRole.Drum, Chances = ChancesOf("ghosts", "ghosts.sections"),
+        Words = [new("Ghost notes", "Whether the snare plays soft ghost notes around its backbeat, as many as the song draws.", "Which 16ths it ghosts still varies as the section draws them.",
+            ["no ghost notes", "ghost notes"])]
     };
 
     /// <summary>
@@ -393,11 +486,17 @@ public sealed class SongSets
     /// </summary>
     public static Settable HatRolls { get; } = new("hatRolls", SetKind.Setting, ["bars"], 0, 1, false, SetLanding.Stage, false)
     {
-        Names = [..NamesOf(GenreChoices.HatRolls), ..NamesOf(GenreChoices.HatRollRate)]
+        Names = [..NamesOf(GenreChoices.HatRolls), ..NamesOf(GenreChoices.HatRollRate)], Group = SetGroup.Drums, Part = TrackRole.Drum, Step = 0.05, Chances = ChancesOf("bars", "hatRolls.bars"),
+        Words = [new("Hat rolls", "The share of its free bars, those no fill, build or stop takes, whose hi-hat rolls into a beat.",
+            "Which bars roll, how long and how fast still vary as the song draws them.", ["no rolls", "every free bar"]) { Of = "free bars" }]
     };
 
     /// <summary>Whether a section's band pushes its chord changes an eighth early, every part that strikes them and the kick and crash (<see cref="GenreChoices.Push" />).</summary>
-    public static Settable Push { get; } = new("push", SetKind.Switch, ["changes"], null, null, false, SetLanding.Section, false) { Names = NamesOf(GenreChoices.Push) };
+    public static Settable Push { get; } = new("push", SetKind.Switch, ["changes"], null, null, false, SetLanding.Section, false) {
+        Names = NamesOf(GenreChoices.Push), Group = SetGroup.Effects, Chances = ChancesOf("changes", "push.sections"),
+        Words = [new("Push", "Whether the band pushes its chord changes an eighth early, every part that strikes them and the kick and crash with it.", "Which changes it pushes still follows the chords as the section draws them.",
+            ["changes on the beat", "changes pushed"])]
+    };
 
     /// <summary>
     ///     Whether a section runs its riff and bass, and the kick it draws, in a cycle across the bar, the cycle as the section
@@ -405,7 +504,9 @@ public sealed class SongSets
     /// </summary>
     public static Settable Polymeter { get; } = new("polymeter", SetKind.Switch, ["cycle"], null, null, false, SetLanding.Section, false)
     {
-        Names = [..NamesOf(GenreChoices.Polymeter), ..NamesOf(GenreChoices.PolymeterCell)]
+        Names = [..NamesOf(GenreChoices.Polymeter), ..NamesOf(GenreChoices.PolymeterCell)], Group = SetGroup.Effects, Chances = ChancesOf("cycle", "polymeter.sections"),
+        Words = [new("Polymeter", "Whether the riff, the bass and the kick run in a cycle across the bar, its length as the section draws it.",
+            "Its cycle's length still varies as the section draws it.", ["no polymeter", "polymeter across the bar"])]
     };
 
     /// <summary>
@@ -414,7 +515,9 @@ public sealed class SongSets
     /// </summary>
     public static Settable Stops { get; } = new("section.stops", SetKind.Switch, ["stopTime"], null, null, false, SetLanding.Stage, false)
     {
-        Names = NamesOf(GenreChoices.StopTime), OpensSongGate = true
+        Names = NamesOf(GenreChoices.StopTime), OpensSongGate = true, Group = SetGroup.Effects, Chances = ChancesOf("stopTime", "stopTime.sections"),
+        Words = [new("Stop time", "Whether the whole band strikes each bar's first beat of the first phrase and rests under the lines, even in a song that never stops otherwise.",
+            "The parts that carry its bars still follow the section as it plays.", ["no stop time", "stop time"])]
     };
 
     /// <summary>
@@ -423,7 +526,9 @@ public sealed class SongSets
     /// </summary>
     public static Settable EnsembleHits { get; } = new("ensembleHits", SetKind.Switch, ["hits"], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.EnsembleHits), OpensSongGate = true
+        Names = NamesOf(GenreChoices.EnsembleHits), OpensSongGate = true, Group = SetGroup.Effects, Chances = ChancesOf("hits", "ensembleHits.sections"),
+        Words = [new("Ensemble hits", "Whether the band strikes together on the kick's notes of the last bar before a louder section, even in a song that never stops otherwise.",
+            "Its hits still fall where the section's kick plays them.", ["no ensemble hits", "ensemble hits"])]
     };
 
     /// <summary>The drums' and the band's devices of a section the editor sets, decided in the stages that play them (<see cref="SongStages" />).</summary>
@@ -556,7 +661,21 @@ public sealed class SongSets
         var played = rule(drawn, true).Plays;
         var set = Of(entry, section, drawn.Option);
         var (used, by) = rule(set ?? drawn, false);
-        var value = new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, played, used, appearance) { Rule = set is not null && used != set ? by : null };
+        // and each value a device may be set that a rule would play otherwise, as the section plays its other values
+        ImmutableArray<SetValue> values = entry.Group is null ? []
+            : entry.Kind switch
+            {
+                SetKind.Switch => [drawn with { Value = 0 }, drawn with { Value = 1 }],
+                SetKind.Pool => [..entry.Options.Select(x => new SetValue(x, null))],
+                SetKind.Setting => [drawn with { Value = entry.Max }],
+                _ => throw new InvalidOperationException($"{entry.Name} is a device of no kind a device's value is set.")
+            };
+        ImmutableArray<RefusedValue> refused = [..values.Select(x => (Value: x, Plays: rule(x, false))).Where(x => x.Plays.Plays != x.Value && x.Plays.Rule is not null)
+            .Select(x => new RefusedValue(x.Value, x.Plays.Rule!.Value))];
+        var value = new SectionValueTrace(entry.Name, entry.ByOption ? drawn.Option : null, played, used, appearance)
+        {
+            Rule = set is not null && used != set ? by : null, Refused = refused.IsEmpty ? ImmutableArray<RefusedValue>.Empty : refused
+        };
         StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}", value);
         return value;
     }

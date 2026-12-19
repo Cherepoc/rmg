@@ -120,13 +120,52 @@ export const instrumentLabel = (option) => INSTRUMENTS.find((x) => x.option === 
 export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice);
 
 /** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; another's its choice's (rowOf). */
-export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? rowOf(set.choice));
+export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? deviceOf(set.choice).part : rowOf(set.choice)));
 
 /** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; another's its choice's (subjectOf). */
-export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? subjectOf(set.choice));
+export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? deviceOf(set.choice).part : subjectOf(set.choice)));
 
-/** Whether a choice's sets are keyed by their option too, each option its own: a rhythm's settings and who plays' parts (the server's Settable.ByOption). */
-const isByOption = (choice) => isRhythm(choice) || isPlays(choice);
+/**
+ *     The entries the server serves (/api/songs/options, its SectionValueOption), which the page builds the rows of those
+ *     with a group from (servedDevices), and reads a link's sets of them by; null until it has. The page names none of them.
+ */
+let served = null;
+
+/** The entries the server serves, kept as the page builds rows and reads sets by them (served). */
+export function serve(entries) {
+    served = entries;
+}
+
+/** The entries the server serves (served), every one, the page's own values' and its devices'; null until it has, or where it could not be asked. */
+export const servedEntries = () => served;
+
+/** A device the server serves (/api/songs/options, an entry with a group), by its choice: its kind, options, range, group, part and words; undefined for another choice or until served. */
+export const deviceOf = (choice) => served?.find((x) => x.name === choice && x.group != null);
+
+/** Whether a choice is a device the server serves (deviceOf). */
+export const isDevice = (choice) => deviceOf(choice) !== undefined;
+
+/** Whether a choice is one of the section's own effects and tricks, shown at its head (group "effects"). */
+export const isEffect = (choice) => deviceOf(choice)?.group === "effects";
+
+/** Whether a choice is set at a section's head: one of its own values (SECTION_VALUES) or its effects and tricks. */
+export const isHeadValue = (choice) => isSectionValue(choice) || isEffect(choice);
+
+/** The devices of a group the server serves, a part's of it where one is given, in its order; none until served. */
+export const servedDevices = (group, part = null) => (served ?? []).filter((x) => x.group === group && (part === null || x.part === part));
+
+/** A device's row's words at its option (the server's SetWords): a setting's and a switch's the option's own, a pool's its one. */
+export const deviceWords = (device, option) => device.words[device.kind === "pool" ? 0 : device.options.indexOf(option)];
+
+/** Whether a choice is none the page knows by itself, a device or a choice of a later version, read by its served entry once the server has served them. */
+const isOther = (choice) => !isSectionValue(choice) && !isPlays(choice) && !isInstrument(choice) && !/^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(choice);
+
+/**
+ *     Whether a choice's sets are keyed by their option too, each option its own: a rhythm's settings, who plays' parts and a
+ *     device's switches and settings (the server's Settable.ByOption); until the entries are served, any choice the page
+ *     does not know by itself, so that a link's sets of them are each kept until they are read by their entries.
+ */
+const isByOption = (choice) => isRhythm(choice) || isPlays(choice) || ["switch", "setting"].includes(deviceOf(choice)?.kind) || (served === null && isOther(choice));
 
 /** The drums' roles, each a tab of the Drums cell, in the order the genre editor shows them. */
 export const DRUM_ROLES = ["ground", "backbeat", "time", "colour"];
@@ -219,28 +258,47 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
 }));
 
 /**
+ *     Whether a value set of a device is in its served domain (deviceOf): one of its options, a switch's 1 or 0, a setting's
+ *     a value from its least to its most, a pool's none; of every appearance where it is set so only.
+ */
+function isDeviceRead(device, { option, value, appearance }) {
+    if (!device.options.includes(option) || (appearance !== undefined && device.everyAppearanceOnly)) return false;
+    if (device.kind === "switch") return value === 0 || value === 1;
+    if (device.kind === "setting") return typeof value === "number" && value >= device.min && value <= device.max;
+    return value === null;
+}
+
+/**
  *     Whether a set read from a link or an entry is one the page plays: a section, a choice the page sets, a role and the
  *     appearance it is of; a part's an option and a value for a rhythm's alone, from 0 to 1; a section value's in its
  *     domain (SECTION_VALUES), of every appearance where it is set so only; who plays' one of its parts (PLAYS_PARTS) and 1 or
- *     0; a part's instrument one of the General MIDI instruments (INSTRUMENTS), with no value.
+ *     0; a part's instrument one of the General MIDI instruments (INSTRUMENTS), with no value; a device's in its served
+ *     domain (isDeviceRead), any other choice with an option and a value none or a number kept until the entries are served,
+ *     and read by them then (readSets), unless the page has asked and could not be served them (isFinal).
  */
-function isSetRead(x) {
+function isSetRead(x, isFinal) {
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
     if (isSectionValue(x.choice)) return isInDomain(x) && (x.appearance === undefined || sectionValueOf(x.choice).everyOnly !== true);
     if (isPlays(x.choice)) return PLAYS_PARTS.includes(x.option) && (x.value === 0 || x.value === 1);
     if (isInstrument(x.choice)) return x.value === null && INSTRUMENTS.some((y) => y.option === x.option);
-    return /^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(x.choice) && typeof x.option === "string"
-        && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
+    if (isOther(x.choice)) {
+        if (served !== null) return isDevice(x.choice) && isDeviceRead(deviceOf(x.choice), x);
+        return !isFinal && typeof x.option === "string" && (x.value === null || Number.isFinite(x.value));
+    }
+    return typeof x.option === "string" && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
 }
 
 /**
  *     Sets read from a link or an entry, each on its own, as takes are (takes.js readTakes): those the page plays, one at
- *     an address, and the others, kept unused as they were, which the song plays without.
+ *     an address, and the others, kept unused as they were, which the song plays without. Read before the server serves its
+ *     entries, a set of a choice the page does not know by itself is kept, and read again once it has (served); read once the
+ *     page has asked for them (<paramref name="isFinal" />) where it could not be, such a set is unused, as the page knows
+ *     none of its domain.
  */
-export function readSets(sets) {
+export function readSets(sets, { isFinal = false } = {}) {
     const read = [];
     const unused = [];
-    for (const x of sets) (isSetRead(x) && !read.some((y) => isAt(y, x.section, x.choice, x.option, appearanceOfEdit(x))) ? read : unused).push(x);
+    for (const x of sets) (isSetRead(x, isFinal) && !read.some((y) => isAt(y, x.section, x.choice, x.option, appearanceOfEdit(x))) ? read : unused).push(x);
     return { sets: read, unused };
 }
 

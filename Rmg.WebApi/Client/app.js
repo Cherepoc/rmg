@@ -57,7 +57,7 @@ import { since, tell, track } from "./tally.js";
 import { harmonyAt, readHarmony } from "./harmony.js";
 import { createMap } from "./map.js";
 import { formRequest, placeAcross, rebuild } from "./order.js";
-import { firstSentence, readSets, setsRequest } from "./sets.js";
+import { firstSentence, readSets, serve, servedEntries, setsRequest } from "./sets.js";
 import { countValues, genreOfValue, genreValueOf, inOrder, isValuesRead, overlaid, overriddenBy, PARTS_VALUE, SONG_VALUES, usable, withoutValues, withPart } from "./song-values.js";
 import { readTakes, takesRequest } from "./takes.js";
 import { readNotes } from "./notes.js";
@@ -130,7 +130,7 @@ const map = createMap({
     getEvery: () => everySongSettings(),
     letChoose: (key) => letSongChoose(key),
     getChoices: () => genreChoices,
-    getSectionOptions: () => sectionValueOptions,
+    getSectionOptions: servedEntries,
     getHeard: () => [pageTakes, songTakes, ...editHistory.undo.map((x) => x.state.takes), ...editHistory.redo.map((x) => x.state.takes)],
     getUnused: () => songUnused,
     getUnusedValues: () => songUnusedValues,
@@ -1356,8 +1356,11 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         let form = isRemade ? pageForm : edited?.form ?? null;
         // and its takes
         let takes = isRemade ? pageTakes : edited?.takes ?? [];
-        // and its set values
-        let sets = isRemade ? pageSets : edited?.sets ?? [];
+        // and its set values, an edited song's read again once the server has served its entries, which a set of a device is
+        // read by (sets.js readSets), those not in their domains kept unused, and where it could not serve them, every set of
+        // a choice the page does not know by itself
+        const fromSets = isRemade || edited === null ? null : (await optionsListed, readSets(edited.sets ?? [], { isFinal: true }));
+        let sets = isRemade ? pageSets : fromSets?.sets ?? [];
         // and its own values: a remake's as the page has them but those a change of the settings for every song gave
         // otherwise, which it takes out (interaction §6); an edited song's those this version can use, the others kept unused
         // (an undo or a redo puts back the settings and the values together, which no change of the settings takes out)
@@ -1463,7 +1466,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             songUnused = unusedForm ?? edited?.unused ?? null;
             songUnusedValues = { ...(edited?.unusedValues ?? {}), ...(fromEdits?.unused ?? {}) };
             songUnusedTakes = [...(edited?.unusedTakes ?? []), ...refusedTakes];
-            songUnusedSets = [...(edited?.unusedSets ?? []), ...refusedSets];
+            songUnusedSets = [...(edited?.unusedSets ?? []), ...(fromSets?.unused ?? []), ...refusedSets];
             songEntryId = edited?.entryId ?? null;
             editHistory = { undo: [], redo: [] };
             // and is heard edited
@@ -2654,8 +2657,6 @@ let tempos = [];
 let lengths = [];
 // how many modes and meters the server lists, { mode, meter }, once it has, null where it could not; a promise until then
 let optionsListed = null;
-// the values of a section's own the server lists, which the map sets (its SectionValueOption), null until it has
-let sectionValueOptions = null;
 
 /** A length in seconds as minutes and seconds, "2:49", rounded. */
 const formatLength = (seconds) => minutesAndSeconds(Math.round(seconds));
@@ -2915,7 +2916,7 @@ async function listChoices() {
         const options = await response.json();
         tempos = options.tempos;
         lengths = options.lengths;
-        sectionValueOptions = options.sectionValues;
+        serve(options.sectionValues);
         // a piece of a group the page shows no row for left off its chips, the lists after it filled all the same
         for (const piece of options.drumPieces) {
             groupRows.get(piece.group.toLowerCase())?.chips.append(createDrumPieceChip(piece));

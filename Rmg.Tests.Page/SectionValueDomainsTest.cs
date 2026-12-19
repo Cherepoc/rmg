@@ -21,8 +21,10 @@ public sealed class SectionValueDomainsTest(Site site)
     {
         using var client = new HttpClient { BaseAddress = site.Address };
         var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray()
-            // who plays and the parts' instruments are set at a cell, not at the section's head
-            .Where(x => x.GetProperty("name").GetString() is not "section.plays" && !x.GetProperty("name").GetString()!.StartsWith("section.instrument."))
+            // who plays and the parts' instruments are set at a cell, not at the section's head, and the devices, with a group,
+            // in their own rows (DeviceValuesTest)
+            .Where(x => x.GetProperty("name").GetString() is not "section.plays" && !x.GetProperty("name").GetString()!.StartsWith("section.instrument.")
+                        && (!x.TryGetProperty("group", out var group) || group.ValueKind == JsonValueKind.Null))
             .Select(x => x.Clone()).ToArray();
         await Assert.That(served.Select(x => x.GetProperty("name").GetString()))
             .IsEquivalentTo(["section.energy", "section.key", "section.tempo", "section.timeFeel", "section.mode", "section.chords", "section.meter"]);

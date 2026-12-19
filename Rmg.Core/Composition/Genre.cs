@@ -144,6 +144,18 @@ public sealed record Genre(ImmutableDictionary<string, ImmutableDictionary<strin
         : null;
 
     /// <summary>
+    ///     A chance's chances at its ends by its name as an entry names it, "choice.option" (<see cref="Settable.Names" />), as
+    ///     <see cref="Chance(GenreChoice, string)" /> gives them.
+    /// </summary>
+    public ByConvention? Chance(string name)
+    {
+        var at = name.IndexOf('.');
+        if (!Choices.TryGetValue(name[..at], out var chances))
+            return null;
+        return chances.TryGetValue(name[(at + 1)..], out var chance) ? chance : default(ByConvention);
+    }
+
+    /// <summary>
     ///     A chance's chances at its ends; never where the genre names the choice but not the chance; none where it does not
     ///     name the choice, for the chance as it is.
     /// </summary>

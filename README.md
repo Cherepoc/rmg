@@ -121,8 +121,9 @@ Listens on every interface, on port 5000 by default. See [Settings](#settings).
   has cores; the rest wait their turn, a client at a time, and are turned away with 429 or 503 when too many wait.
 - `GET /api/songs/options` lists the tempos a song may be given, in beats a minute by their steps, the meters, the
   drum pieces with their groups and notes, the scales, and the values of a section's own a section may be set, with
-  their kinds, options and ranges, whether one is set for every appearance only, and each part's instrument's own
-  options, listed first.
+  their kinds, options and ranges, whether one is set for every appearance only, each part's instrument's own
+  options, listed first, and the devices of a section's lines, drums and band, each with its group, its part and its
+  rows' words (a label, a sentence of help, what may still vary, its ends), which the map builds their rows from.
 - `GET /api/genres/choices` lists the choices a genre may name, with their options and the songs' own amounts;
   `POST /api/genres/preview` and `/api/genres/previews` say what a genre's choices make of their options from the
   plainest songs to the wildest, for the editor's graphs; `GET /api/genres/{key}` returns a genre kept by its key.
@@ -154,9 +155,10 @@ internet connection.
   in it, a part's bar pattern, its chord changes or who plays in it, a part across the song, or the drums' fill into a
   section can be drawn again (another take, ⚄ or R), or kept as the song made it under a broader take (K, Shift+K for
   the chords too), in every appearance or in one (A). A part's rhythm and feel can be set per section, whether it plays or rests there and the instrument it
-  plays; a section's own values at its head (its energy, bars, how its parts come in, its drums' half or double time,
+  plays, and its style (the bass's octaves and cycle, the riff's power chords, chugs, drone and hook, the melody's hook
+  and 8ths, the twin lead), the drums' ghost notes and how often their hi-hat rolls; a section's own values at its head (its energy, bars, how its parts come in, its drums' half or double time,
   key, tempo, mode, chords, as the genre's progressions or your own numerals, their pace, and its meter, for every
-  appearance); a part left out of the song at its row's head; and the song's own genre, key, tempo,
+  appearance) and its effects and tricks (a push, a polymeter, stop time, ensemble hits), each on or off; a part left out of the song at its row's head; and the song's own genre, key, tempo,
   meter, mood and facets at the map's corner. Every change is listed under Changes, with Undo and Redo; the link
   carries them. Below 760 px it is a list of the selected section's parts.
 - **Rating.** Like or dislike a song; the ratings go with the analytics, by the songs' version.

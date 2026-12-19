@@ -9,9 +9,9 @@ import {
     startForm, barBefore,
 } from "./order.js";
 import {
-    choicesOf, clamped, DEGREES, degreesOf, drumStep, DRUM_ROLES, firstSentence, INSTRUMENTS, instrumentChoice, instrumentLabel, instrumentPartOf, isCellValue, isInstrument,
-    isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOf, rowOfSet, SECTION_VALUES, sectionValueOf, setAt, setOf, setPlaying, STEP,
-    subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet, wordsOf,
+    choicesOf, clamped, DEGREES, degreesOf, deviceOf, deviceWords, drumStep, DRUM_ROLES, firstSentence, INSTRUMENTS, instrumentChoice, instrumentLabel, instrumentPartOf,
+    isCellValue, isDevice, isEffect, isHeadValue, isInstrument, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOf, rowOfSet,
+    SECTION_VALUES, sectionValueOf, servedDevices, setAt, setOf, setPlaying, STEP, subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet, wordsOf,
 } from "./sets.js";
 import {
     acrossName, appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, fillOfTake, hasDice, heardAt, isAcross, isSameAppearance, letterOfTake,
@@ -1576,6 +1576,7 @@ export function createMap({
         if (isSectionValue(set.choice)) return `${lowered(sectionValueLabel(set.choice))}, ${sectionValueText(set.choice, set, firstColumnOf(set))}`;
         if (isPlays(set.choice)) return playsText(set);
         if (isInstrument(set.choice)) return `instrument, ${instrumentLabel(set.option)}`;
+        if (isDevice(set.choice)) return deviceSetText(deviceOf(set.choice), set);
         if (isRhythm(set.choice)) {
             const from = song === null ? 0.5 : inheritedOf(set.choice, set.option);
             return `${lowered(settingLabel(set.choice, set.option))}, ${moveWords(set.option, set.value, from)}`;
@@ -1599,7 +1600,7 @@ export function createMap({
     const sectionTarget = (section, role, at = null) => capitalised(setWhere(section, role, at));
 
     /** A set's target and what it does, as Changes and a change's message say them: "Bass in every chorus: figure, …", "The bridge: energy, +1.0". */
-    const setLine = (set) => `${isSectionValue(set.choice) ? sectionTarget(set.section, set.role, appearanceOfEdit(set)) : setTarget(set.section, subjectOfSet(set), set.role, appearanceOfEdit(set))}: ${setText(set)}`;
+    const setLine = (set) => `${isHeadValue(set.choice) ? sectionTarget(set.section, set.role, appearanceOfEdit(set)) : setTarget(set.section, subjectOfSet(set), set.role, appearanceOfEdit(set))}: ${setText(set)}`;
 
     /** All drums' target in words: "Drums in every chorus", "Drums in the 2nd chorus". */
     const drumsTarget = (section, role, at) => `Drums in ${setWhere(section, role, at)}`;
@@ -1610,11 +1611,11 @@ export function createMap({
      *     ("note"); none where it said nothing.
      */
     const setOverridden = (section, choice, at, what = "set", option = null) => (song?.view.edits?.overridden ?? [])
-        .filter((x) => x.what === what && x.section === section && x.choice === choice && (option === null || x.option === option) && isSameAppearance(x.appearance ?? null, at))
+        .filter((x) => x.what === what && x.section === section && x.choice === choice && (option === null || x.option == null || x.option === option) && isSameAppearance(x.appearance ?? null, at))
         .map((x) => x.rule);
 
-    /** Who plays' part a set's rules and notes are told by (setOverridden), none for another set's. */
-    const optionTold = (set) => (isPlays(set.choice) ? set.option : null);
+    /** The option a set's rules and notes are told by (setOverridden): who plays' part, a device's switch's or setting's option; none for another set's. */
+    const optionTold = (set) => (isPlays(set.choice) || ["switch", "setting"].includes(deviceOf(set.choice)?.kind) ? set.option : null);
 
     /** Why the song did not apply a set, at its section and its choice: its section gone, or the server's reason; null where it applied. */
     function setNotApplied(set) {
@@ -1664,10 +1665,11 @@ export function createMap({
     /** A set's target selected, from its row in Changes: its part's cell in its appearance's column, or its section's first, How it plays unfolded at its tab. */
     function selectSet(set, tab = null) {
         const column = firstColumnOf(set);
-        // a section value's at its section's head, its Values unfolded
-        if (isSectionValue(set.choice)) {
+        // a section value's at its section's head, its Values unfolded, or its effects and tricks
+        if (isHeadValue(set.choice)) {
             if (column === undefined) return;
-            isValuesOpen = true;
+            if (isEffect(set.choice)) isEffectsOpen = true;
+            else isValuesOpen = true;
             showTab(false);
             atSwitch({ kind: "head", column }, appearanceOfEdit(set) !== null);
             focusGrid({ row: 0, column: column + 1 });
@@ -1776,7 +1778,7 @@ export function createMap({
     /**
      *     A row of How it plays: its label and control, its state in words ("chosen by the song", "set by you", what a rule
      *     played instead, why it was not applied), its notes, its help with "more", and Remove where it is set; Delete and
-     *     Backspace on it its Remove.
+     *     Backspace on it its Remove. Its state and its help describe its control (aria-describedby).
      */
     function setRow({ label, control, shown = control, state, notes = [], help = null, remove = null, use = null, focusKey }) {
         const row = html("div", "map-set");
@@ -1788,6 +1790,10 @@ export function createMap({
         name.htmlFor = control.id;
         head.append(name, shown);
         const said = html("p", "map-set-state", state);
+        // its state and its help describe its control, read out with it, where the control has no description of its own
+        said.id = `${control.id}-state`;
+        if (help !== null) help.id = `${control.id}-help`;
+        if (!control.hasAttribute("aria-describedby")) control.setAttribute("aria-describedby", help === null ? said.id : `${said.id} ${help.id}`);
         if (remove !== null) {
             const button = html("button", "map-set-remove", "Remove · Delete");
             button.type = "button";
@@ -1810,8 +1816,11 @@ export function createMap({
         return row;
     }
 
-    /** A row's help: the description's first sentence, the rest behind "more", then what may still vary under a set of its kind, none for a section value's. */
-    function helpOf(description, kind) {
+    /**
+     *     A row's help: the description's first sentence, the rest behind "more", then what may still vary under a set, of its
+     *     kind or as the server words it (<paramref name="varies" />), none for a section value's.
+     */
+    function helpOf(description, kind, varies = kind === null ? null : VARIES[kind]) {
         const help = html("div", "map-set-help");
         const first = firstSentence(description ?? "");
         if (first !== "") help.append(html("p", null, first));
@@ -1820,7 +1829,7 @@ export function createMap({
             more.append(html("summary", null, "more"), html("p", null, description));
             help.append(more);
         }
-        if (kind !== null) help.append(html("p", "map-set-varies", VARIES[kind]));
+        if (varies !== null) help.append(html("p", "map-set-varies", varies));
         return help;
     }
 
@@ -1859,27 +1868,39 @@ export function createMap({
         });
     }
 
+    /**
+     *     A slider between its ends in words, stepped, its value said (aria-valuetext), a tick where the song plays it with
+     *     none set; a rhythm setting's (sliderRow) and a device's (deviceRow).
+     */
+    function rangeOf({ id, min, max, step, value, tick, ends, valueText, changed }) {
+        const input = document.createElement("input");
+        input.type = "range";
+        input.className = "map-set-slider";
+        input.min = String(min);
+        input.max = String(max);
+        input.step = String(step);
+        input.value = String(value);
+        input.setAttribute("aria-valuetext", valueText);
+        input.addEventListener("change", () => changed(Number(input.value)));
+        const shown = html("span", "map-set-range");
+        const ticks = document.createElement("datalist");
+        ticks.id = `map-set-ticks-${id}`.replace(/[^\w-]/g, "-");
+        ticks.append(new Option("", String(tick)));
+        input.setAttribute("list", ticks.id);
+        shown.append(html("span", "map-set-end", ends[0]), input, html("span", "map-set-end", ends[1]), ticks);
+        return { input, shown };
+    }
+
     /** A slider of a rhythm setting, its ends in words, centred on as the song plays, stepped where the engine steps it. */
     function sliderRow(address, choice, setting) {
         const words = wordsOf(setting);
         const inherited = inheritedOf(choice, setting);
         const { own, playing: set } = setsOfRow(address, choice, setting);
-        const input = document.createElement("input");
-        input.type = "range";
-        input.className = "map-set-slider";
-        input.min = "0";
-        input.max = "1";
-        input.step = words.isStepped ? String(STEP) : "0.05";
-        input.value = String(set?.value ?? inherited);
+        const { input, shown: control } = rangeOf({
+            id: `${choice}-${setting}`, min: 0, max: 1, step: words.isStepped ? STEP : 0.05, value: set?.value ?? inherited, tick: inherited, ends: words.ends,
+            valueText: set === undefined ? "as the song plays" : moveWords(setting, set.value, inherited), changed: (x) => putSet(address, choice, setting, x),
+        });
         const label = settingLabel(choice, setting);
-        input.setAttribute("aria-valuetext", set === undefined ? "as the song plays" : moveWords(setting, set.value, inherited));
-        input.addEventListener("change", () => putSet(address, choice, setting, Number(input.value)));
-        const control = html("span", "map-set-range");
-        const ticks = document.createElement("datalist");
-        ticks.id = `map-set-ticks-${choice}-${setting}`.replace(/[^\w-]/g, "-");
-        ticks.append(new Option("", String(inherited)));
-        input.setAttribute("list", ticks.id);
-        control.append(html("span", "map-set-end", words.ends[0]), input, html("span", "map-set-end", words.ends[1]), ticks);
         const reason = set === undefined ? null : setNotApplied(set);
         const by = own === undefined ? everyText(address) : "set by you";
         const state = (set === undefined ? "As the song plays, chosen by the song"
@@ -1961,6 +1982,158 @@ export function createMap({
         return lines;
     }
 
+    // --- the devices the server serves: a part's style, the drums' and the section's effects and tricks --------------------
+
+    // whether a section's effects and tricks are unfolded, kept across selections
+    let isEffectsOpen = false;
+
+    /**
+     *     A device's value in words, as the server words its row (its SetWords): a switch's its end, "changes pushed", "no
+     *     octaves"; a pool's its option's, "root and fifth"; a setting's its share, of what where the server says, "30% of
+     *     free bars".
+     */
+    function deviceValueText(device, { option, value }) {
+        const words = deviceWords(device, option);
+        if (device.kind === "switch") return words.ends[value === 1 ? 1 : 0];
+        if (device.kind === "pool") return words.ends[device.options.indexOf(option)] ?? option;
+        return `${Math.round(100 * value)}%${words.of == null ? "" : ` of ${words.of}`}`;
+    }
+
+    /** A device's set in words, as Changes and a change's message say it: a switch's and a pool's its value's, "changes pushed"; a setting's its label's too, "hat rolls, 30% of free bars". */
+    function deviceSetText(device, set) {
+        const said = deviceValueText(device, set);
+        return device.kind === "setting" ? `${lowered(deviceWords(device, set.option).label)}, ${said}` : said;
+    }
+
+    /** A device set, at a cell or a section's head, in the appearances it reaches: one set, in place of any at its address, as one change. */
+    function putDevice(address, device, option, value) {
+        const set = setOf({ section: address.section, choice: device.name, option, value, role: address.role }, address.at);
+        changeSets(address, withSet(getSets(), set), `${setLine(set)}.`);
+    }
+
+    /**
+     *     A device's row (interaction §4, How it plays, Effects and tricks), built from the server's entry (sets.js deviceOf):
+     *     a switch's on and off, each by its words, a pool's options, a setting's slider between its worded ends; showing what
+     *     plays at the column its section's rows read (columnRead), and its state, "Changes on the beat · song chose changes
+     *     pushed · set by you" with Remove where it is set, else what the song chose; where it plays otherwise, the server's
+     *     rule, its notes of what else it reaches, and where the appearances drew it otherwise. A value a rule of the column
+     *     would play otherwise, as the view offers it, off, marked by why in short, its whole reason its title; one its genre
+     *     never draws marked "not one of Rock's" (genreOptionsOf). None where the view gives it no value there, as where its
+     *     part rests throughout.
+     */
+    function deviceRow(address, device, option) {
+        const isPool = device.kind === "pool";
+        const key = isPool ? device.name : `${device.name}.${option}`;
+        const column = columnRead(address.section, address.at);
+        const value = column === undefined ? undefined : song.view.appearances[column].values?.[key];
+        if (value === undefined) return null;
+        const words = deviceWords(device, option);
+        const { own, playing: set } = setsOfRow(address, device.name, isPool ? null : option);
+        const said = (x) => deviceValueText(device, x);
+        // what a rule of the column would play otherwise were it set, and whether its genre draws it, a switch's on and a
+        // setting's share, a pool's option
+        const refusedOf = (x) => song.view.appearances[column].offers?.options.find((o) => o.choice === device.name && o.option === x.option && (o.value ?? null) === x.value);
+        const named = genreOptionsOf(device.name);
+        const isNamed = (x) => named === undefined || (!isPool && x.value === 0) || named.includes(x.option);
+        const notes = [];
+        let control;
+        let shown;
+        if (device.kind === "setting") {
+            const most = refusedOf({ option, value: device.max });
+            ({ input: control, shown } = rangeOf({
+                id: key, min: device.min, max: device.max, step: device.step, value: set?.value ?? value.used.value, tick: value.drawn.value, ends: words.ends,
+                valueText: said(set ?? value.used), changed: (x) => putDevice(address, device, option, x),
+            }));
+            // a share a rule keeps at none off, but where it is set, so that its set may be moved and removed
+            if (most !== undefined) {
+                control.disabled = set === undefined;
+                const off = html("span", "map-set-off", most.short);
+                off.title = most.misfit;
+                shown.append(off);
+            }
+            if (!isNamed({ option, value: device.max })) notes.push(`Not one of ${genreOwn()}.`);
+        } else {
+            const select = document.createElement("select");
+            select.className = "map-set-select";
+            const choices = isPool ? device.options.map((x) => ({ option: x, value: null })) : [1, 0].map((x) => ({ option, value: x }));
+            for (const x of choices) {
+                const isDrawn = isPool ? x.option === value.drawn.option : x.value === value.drawn.value;
+                const refused = refusedOf(x);
+                const item = new Option(`${capitalised(said(x))}${set === undefined && isDrawn ? " · chosen by the song" : ""}`
+                    + `${isNamed(x) ? "" : ` · not one of ${genreOwn()}`}${refused === undefined ? "" : ` · ${refused.short}`}`, isPool ? x.option : String(x.value));
+                if (refused !== undefined) {
+                    item.disabled = true;
+                    item.title = refused.misfit;
+                }
+                select.append(item);
+            }
+            select.value = isPool ? set?.option ?? value.used.option : String(set?.value ?? value.used.value);
+            select.addEventListener("change", () => (isPool ? putDevice(address, device, select.value, null) : putDevice(address, device, option, Number(select.value))));
+            control = select;
+            shown = select;
+        }
+        const told = isPool ? null : option;
+        const state = valueState({
+            address, choice: device.name, option: told, set, own, drawn: value.drawn, said,
+            otherwise: () => playedOtherwise(address, device.name, set, own, { key, said }),
+        });
+        if (set !== undefined) notes.push(...setOverridden(set.section, device.name, appearanceOfEdit(set), "note", told).map(capitalised));
+        notes.push(...variesOf({ ...address, column }, (x) => (x.values?.[key] === undefined ? undefined : said(x.values[key].drawn)), (x) => x));
+        const remove = own === undefined ? null : () => removeSets(address, [own], setLine(own));
+        const target = address.part === null ? sectionTarget(address.section, address.role) : setTarget(address.section, address.part, address.role);
+        const row = setRow({
+            label: words.label, control, shown, state, notes, help: helpOf(words.help, null, words.varies), remove,
+            use: useOf(address, own === undefined ? [] : [own], target), focusKey: key,
+        });
+        row.classList.add("map-device");
+        row.dataset.value = key;
+        return row;
+    }
+
+    /** The rows of a group's devices the server serves (sets.js servedDevices), a cell's its part's: a row for each option of a switch or a setting, one for a pool; those the view gives a value. */
+    const deviceRows = (address, group) => servedDevices(group, group === "effects" ? null : address.part)
+        .flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => deviceRow(address, device, option)))
+        .filter((x) => x !== null);
+
+    /** A part's Style at its cell (interaction §4, How it plays): its devices' rows under their heading; none where it has none. */
+    function styleRows(address) {
+        const rows = deviceRows(address, "style");
+        return rows.length === 0 ? [] : [html("h5", "map-set-group", "Style"), ...rows];
+    }
+
+    /** The Drums cell's devices of the section's (interaction §4, the Drums cell), after its tabs: ghost notes and hat rolls, as the server serves them. */
+    function drumDeviceRows(address) {
+        const rows = deviceRows(address, "drums");
+        if (rows.length === 0) return [];
+        const box = html("div", "map-drum-devices");
+        box.append(...rows);
+        return [box];
+    }
+
+    /**
+     *     A section's Effects and tricks at its head (interaction §4), folded, remembering whether they are unfolded: a row for
+     *     each of its own devices the server serves; how many of its switches play at the column its rows read counted in its
+     *     summary, and how many are set by you at the address, which the head's ● marks, "Effects and tricks (2 on, 1 set by
+     *     you)"; none where the view gives none of them.
+     */
+    function effectsAndTricks(address) {
+        const rows = deviceRows(address, "effects");
+        if (rows.length === 0) return null;
+        const column = columnRead(address.section, address.at);
+        const values = song.view.appearances[column]?.values ?? {};
+        const switches = servedDevices("effects").filter((device) => device.kind === "switch").flatMap((device) => device.options.map((option) => ({ device, option })));
+        const on = switches.filter(({ device, option }) => values[`${device.name}.${option}`]?.used.value === 1).length;
+        const mine = servedDevices("effects").flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => setsOfRow(address, device.name, option).own))
+            .filter((x) => x !== undefined).length;
+        const box = html("details", "map-effects");
+        box.open = isEffectsOpen;
+        box.addEventListener("toggle", () => (isEffectsOpen = box.open));
+        const summary = html("summary", null, `Effects and tricks (${on} on${mine === 0 ? "" : `, ${mine} set by you`})`);
+        summary.dataset.focusKey = "effects";
+        box.append(summary, ...rows);
+        return box;
+    }
+
     /**
      *     How it plays at a cell (interaction §4): a part's rhythm and feel in its section, for every appearance of it,
      *     folded; the Drums cell's tabs, All drums and a role each. None for a part without choices of its own here.
@@ -1975,11 +2148,11 @@ export function createMap({
         summary.dataset.focusKey = "how";
         box.append(summary);
         if (getChoices() === null) {
-            box.append(html("p", "map-note", "How it plays needs the genre choices, which could not be fetched."));
+            box.append(html("p", "map-note", "How it plays needs the genre choices, which could not be fetched."), ...(isDrums ? drumDeviceRows(address) : styleRows(address)));
             return box;
         }
         if (!isDrums) {
-            box.append(...subjectRows(address, address.part));
+            box.append(...subjectRows(address, address.part), ...styleRows(address));
             return box;
         }
         const strip = html("div", "map-drum-tabs");
@@ -2013,7 +2186,7 @@ export function createMap({
         panel.append(...(drumTab === "all" ? allDrumsRows(address) : rolesPlaying(address.section, address.at).includes(drumTab)
             ? subjectRows(address, drumTab)
             : [html("p", "map-note", `${subjectName(drumTab)}: not played here`)]));
-        box.append(strip, panel);
+        box.append(strip, panel, ...drumDeviceRows(address));
         return box;
     }
 
@@ -2053,7 +2226,7 @@ export function createMap({
             message: `Removed: ${text.replace(/ · set by you$/, "")}.`,
             target: column === undefined ? null : columnKeys[column],
             section: set.section,
-            part: isSectionValue(set.choice) ? null : rowOfSet(set),
+            part: isHeadValue(set.choice) ? null : rowOfSet(set),
             at: appearanceOfEdit(set),
         });
     }
@@ -2875,8 +3048,8 @@ export function createMap({
             });
             const concernsSaid = concerns.map((x) => `, ${CONCERN_NAMES[x.concern].toLowerCase()}: ${x.take === 0 ? "original kept" : `your take ${x.take}`}${x.isHere ? only(role) : ""}`).join("");
             // and a value of the section's own set, this appearance's boxed
-            const isValueHere = getSets().some((x) => x.section === section && isSectionValue(x.choice) && isSameAppearance(appearanceOfEdit(x), at));
-            const isValue = isValueHere || getSets().some((x) => x.section === section && isSectionValue(x.choice) && appearanceOfEdit(x) === null);
+            const isValueHere = getSets().some((x) => x.section === section && isHeadValue(x.choice) && isSameAppearance(appearanceOfEdit(x), at));
+            const isValue = isValueHere || getSets().some((x) => x.section === section && isHeadValue(x.choice) && appearanceOfEdit(x) === null);
             const valueSaid = isValue ? `, set by you${isValueHere ? only(role) : ""}` : "";
             head.setAttribute("aria-label", `${head.dataset.label}${own === undefined ? "" : `, your take ${own.take}${here === undefined ? "" : only(role)}`}${concernsSaid}${valueSaid}`);
             if (own === undefined && concerns.length === 0 && !isValue) return;
@@ -3361,11 +3534,19 @@ export function createMap({
         return { lines, notApplied: notApplied.map((x) => ({ index: x.index, text: lineOf(form.base, form.changes[x.index]), reason: x.reason })) };
     }
 
-    /** A set a link held that the page or the server could not use, as Changes names it: "energy in the bridge", "a set value". */
-    const unusedSetText = (set) => (isSectionValue(set?.choice) && Number.isInteger(set.section) && typeof set.role === "string"
-        && (set.appearance === undefined || (Number.isInteger(set.appearance?.ordinal) && Number.isInteger(set.appearance.copy)))
-        ? `${lowered(sectionValueLabel(set.choice))} in ${sectionOf(set.section).columns.length > 0 ? setWhere(set.section, set.role, appearanceOfEdit(set)) : `the ${sectionWord(set.role)}`}`
-        : "a set value");
+    /**
+     *     A set a link held that the page or the server could not use, as Changes names it: "energy in the bridge", a device's
+     *     by its served label at its option, "chugs in the verse", "a set value" where it reads no further.
+     */
+    const unusedSetText = (set) => {
+        const device = deviceOf(set?.choice);
+        const label = device === undefined ? (isSectionValue(set?.choice) ? sectionValueLabel(set.choice) : undefined)
+            : device.kind === "pool" ? device.words[0].label : device.options.includes(set.option) ? deviceWords(device, set.option).label : undefined;
+        return label !== undefined && Number.isInteger(set.section) && typeof set.role === "string"
+            && (set.appearance === undefined || (Number.isInteger(set.appearance?.ordinal) && Number.isInteger(set.appearance.copy)))
+            ? `${lowered(label)} in ${sectionOf(set.section).columns.length > 0 ? setWhere(set.section, set.role, appearanceOfEdit(set)) : `the ${sectionWord(set.role)}`}`
+            : "a set value";
+    };
 
     /**
      *     A take a link held that this version cannot play in words, as far as it reads: "a take of the bass", "a take of
@@ -4273,6 +4454,9 @@ export function createMap({
             }
             // and, at a section's head or its block, its values
             if (address.section !== null && address.part === null) lines.push(sectionValues(address));
+            // and its effects and tricks
+            const effects = address.section !== null && address.part === null ? effectsAndTricks(address) : null;
+            if (effects !== null) lines.push(effects);
         }
         // and, at a cell, its Values, who plays, where it rests too
         const playsAt = playsAddress(selected);
@@ -4675,7 +4859,7 @@ export function createMap({
                 const placeOf = (edit) => (appearanceOfEdit(edit) === null ? -1 : firstOf(edit));
                 const items = [
                     ...applied.map((take) => ({ first: sectionFirst(take), place: placeOf(take), part: placeInSection(take), kind: 0, take })),
-                    ...setsApplied.map((row) => ({ first: sectionFirst(row.set), place: placeOf(row.set), part: isSectionValue(row.set.choice) ? -1 : ROW_PARTS.indexOf(rowOfSet(row.set)), kind: 1, row })),
+                    ...setsApplied.map((row) => ({ first: sectionFirst(row.set), place: placeOf(row.set), part: isHeadValue(row.set.choice) ? -1 : ROW_PARTS.indexOf(rowOfSet(row.set)), kind: 1, row })),
                 ].sort((a, b) => a.first - b.first || a.place - b.place || a.part - b.part || a.kind - b.kind);
                 const list = html("ul", "map-lines");
                 for (const { take, row } of items) {

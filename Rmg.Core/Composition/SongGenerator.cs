@@ -121,7 +121,11 @@ public static class SongGenerator
             [SongSets.Mode.Name] = Named(GenreChoices.Scale),
             [SongSets.Progression.Name] = Named(GenreChoices.Progression),
             [SongSets.HarmonicRhythm.Name] = Named(GenreChoices.HarmonicRhythm)
-        }.ToImmutableDictionary();
+        }.Concat(Devices.Select(entry => KeyValuePair.Create(entry.Name, Drawn(entry)))).ToImmutableDictionary();
+        // a device's options its genre may draw, a chance of the genre's above 0 at an end drawing it, an option no chance draws
+        // every genre's (Settable.Chances)
+        ImmutableArray<string> Drawn(Settable entry) => [..entry.Options.Where(option => !entry.Chances.TryGetValue(option, out var chances)
+            || chances.Any(x => genre.Chance(x) is not { } chance || chance.Plain > 0 || chance.Tuned > 0 || chance.Wild > 0))];
         var key = song.CommonStateMap.GetStateValue(StateKinds.KeyOffset);
         return new SongOffers(named, [
             ..Enumerable.Range(0, song.Played.Count).Select(index =>
@@ -144,13 +148,46 @@ public static class SongGenerator
                 return new AppearanceOffers([
                     ..harmony.Offers.Select(x => new SetOffer(x.Entry.Name, x.Option,
                         loop is null && !x.Chords.IsEmpty ? string.Join("–", x.Chords.Select(c => ChordNames.KeyNames[(tonic + c.Semitones).Mod(12)] + c.Suffix)) : null,
-                        loop ?? (x.Misfit is null ? null : Words(x.Misfit, tonic)), loop is not null ? "follows the loop" : x.Misfit is null ? null : ShortWords(x.Misfit)))
+                        loop ?? (x.Misfit is null ? null : Words(x.Misfit, tonic)), loop is not null ? "follows the loop" : x.Misfit is null ? null : ShortWords(x.Misfit))),
+                    ..DeviceOffers(song, staged, index)
                 ], harmony.Held switch { StageRule.Vamp => "vamp", StageRule.Planing => "planing", _ => null }, tonic,
                     Degrees(harmony.Of(SongSets.Mode).Used.Option!), Degrees(harmony.Of(SongSets.Mode).Drawn.Option!),
                     [..Enumerable.Range(1, Math.Min(chords, SongSets.Chords.MaxCount!.Value)).Where(x => chords % x == 0).Reverse()]);
             })
         ]);
     }
+
+    // the devices the editor sets, a part's and the section's (SongSets.LineDevices, SongSets.DrumDevices), read as a song is
+    // made, as the entries are made after the genre's choices
+    private static IEnumerable<Settable> Devices => SongSets.LineDevices.Concat(SongSets.DrumDevices);
+
+    /// <summary>
+    ///     Each value of a device that a rule of an appearance would play otherwise were it set there, as the appearance plays
+    ///     its other values (<see cref="SectionValueTrace.Refused" />): a switch's on or off, a setting's most, a pool's option,
+    ///     off, by its rule in words and in short; none where the stage that decides it was left out.
+    /// </summary>
+    private static IEnumerable<SetOffer> DeviceOffers(SongDecisions song, SongDraft staged, int index) =>
+        from entry in Devices
+        from option in entry.Kind == SetKind.Pool ? [null] : entry.Options.Select(x => (string?)x)
+        let value = entry.Group == SetGroup.Style ? song.SectionAt(index).DeviceOf(entry, option) : SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value
+        where value is not null
+        from refused in value.Refused
+        select new SetOffer(entry.Name, refused.Value.Option!, null,
+            entry.Group == SetGroup.Style ? SectionValueRuleTable.DeviceWords(song, entry, option, refused.Rule, index) : SectionValueRuleTable.DrumDeviceWords(song, staged, entry, refused.Rule, index),
+            ShortRule(refused.Rule)) { Value = entry.Kind == SetKind.Pool ? null : refused.Value.Value };
+
+    // a device's rule in short, as an option it keeps out is marked
+    private static string ShortRule(StageRule rule) => rule switch
+    {
+        StageRule.Loop => "follows the loop",
+        StageRule.Breakdown => "a breakdown",
+        StageRule.Twin => "the twin leads",
+        StageRule.Excludes => "kept out here",
+        StageRule.Absent => "not played here",
+        StageRule.Marks => "the drums mark the form",
+        StageRule.Requires => "not here",
+        _ => throw new InvalidOperationException($"{rule} keeps no device's value out.")
+    };
 
     /// <summary>
     ///     Each figure the editor set a player in a section that a rule of the section played otherwise where it plays: one
@@ -815,12 +852,15 @@ public static class SongGenerator
         // (GeneratedSection.Devices): a loop's, playing its source's lines; a breakdown's, whose riff chugs and which no twin
         // leads; the twin's, leading the riff in single notes; another device's of the section that excludes it, as a chugging
         // riff does a drone and a bass's octaves, or a drone power chords; and a bass, a melody or a twin the song leaves out
-        private static string? DeviceRule(SongDecisions song, Settable entry, Set set, int index)
+        private static string? DeviceRule(SongDecisions song, Settable entry, Set set, int index) =>
+            song.SectionAt(index).DeviceOf(entry, set.Option).Rule is { } rule ? DeviceWords(song, entry, set.Option, rule, index) : null;
+
+        // a rule of a device of the bass, the riff or the melody in words, as a set's or an option's it would play otherwise
+        // (DeviceRule, DeviceOffers)
+        internal static string DeviceWords(SongDecisions song, Settable entry, string? option, StageRule rule, int index)
         {
             var section = song.SectionAt(index);
-            if (section.DeviceOf(entry, set.Option).Rule is not { } rule)
-                return null;
-            bool Plays(string option) => section.DeviceOf(SongSets.Riff, option).Used.Value == 1;
+            bool Plays(string riff) => section.DeviceOf(SongSets.Riff, riff).Used.Value == 1;
             return rule switch
             {
                 StageRule.Loop when entry == SongSets.TwinLead => "a loop plays the first section's riff, which no twin leads",
@@ -828,7 +868,7 @@ public static class SongGenerator
                 StageRule.Breakdown => entry == SongSets.TwinLead ? "a breakdown has no twin lead" : "a breakdown's riff chugs on its pedal",
                 StageRule.Twin => "the riff's twin leads here, the riff in single notes",
                 StageRule.Excludes when entry == SongSets.OctaveBass => "the section chugs: its bass plays no octaves",
-                StageRule.Excludes when set.Option == "drone" => Plays("chugs") ? "the riff chugs here, on no open string" : "the riff's twin leads here, the riff in single notes",
+                StageRule.Excludes when option == "drone" => Plays("chugs") ? "the riff chugs here, on no open string" : "the riff's twin leads here, the riff in single notes",
                 StageRule.Excludes => "the riff drones here, in single notes",
                 StageRule.Absent when entry == SongSets.TwinLead => "the song has no twin to lead its riff",
                 StageRule.Absent => $"the song has no {SongDescriptions.PartName(entry == SongSets.OctaveBass || entry == SongSets.BassCycle ? TrackRole.Bass : TrackRole.Melody)}",
@@ -844,13 +884,7 @@ public static class SongGenerator
         private static string? DrumDeviceRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
         {
             var variant = song.VariantAt(index);
-            var (value, held) = entry == SongSets.Ghosts ? (song.Ghosts[variant].Value, null)
-                : entry == SongSets.HatRolls ? (song.HatRolls.Values.SingleOrDefault(x => x.Appearance == index), null)
-                : entry == SongSets.Push ? song.Pushing(staged.PolymeterValues)[variant] is var push ? (push.Value, push.Held) : default
-                : entry == SongSets.Polymeter ? (staged.PolymeterValues.GetValueOrDefault(variant), null)
-                : entry == SongSets.Stops ? (song.Stopping.Values.IsEmpty ? null : song.Stopping.Values[index], null)
-                : entry == SongSets.EnsembleHits ? song.Hitting.Values.GetValueOrDefault(variant) is { } hits ? (hits.Value, hits.Held) : default
-                : throw new InvalidOperationException($"{entry.Name} is no device of the drums'.");
+            var (value, held) = DrumDeviceValue(song, staged, entry, index);
             if (value is null)
                 return null;
             var section = song.Sections[index];
@@ -862,8 +896,28 @@ public static class SongGenerator
                             : entry == SongSets.Polymeter && staged.PolymeterPlans.GetValueOrDefault(variant) is { } plan
                               && plan.Parts.Concat(plan.Kick ? [TrackRole.Drum] : []).All(role => section.RestsThroughout(role, false)));
             var rule = value.Rule ?? (rests ? StageRule.Absent : value.Used.Value == 1 && value.Drawn.Value != 1 && held?.TryGetValue(index, out var own) == true ? own : null);
-            if (rule is null)
-                return null;
+            return rule is { } by ? DrumDeviceWords(song, staged, entry, by, index) : null;
+        }
+
+        // what an appearance drew and played of a device of its drums or its band, as the stage that decides it recorded it, and
+        // the appearances' own rules where others play it (HeldDevice); none where the stage was left out
+        internal static (SectionValueTrace? Value, ImmutableDictionary<int, StageRule>? Held) DrumDeviceValue(SongDecisions song, SongDraft staged, Settable entry, int index)
+        {
+            var variant = song.VariantAt(index);
+            return entry == SongSets.Ghosts ? (song.Ghosts[variant].Value, null)
+                : entry == SongSets.HatRolls ? (song.HatRolls.Values.SingleOrDefault(x => x.Appearance == index), null)
+                : entry == SongSets.Push ? song.Pushing(staged.PolymeterValues)[variant] is var push ? (push.Value, push.Held) : default
+                : entry == SongSets.Polymeter ? (staged.PolymeterValues.GetValueOrDefault(variant), null)
+                : entry == SongSets.Stops ? (song.Stopping.Values.IsEmpty ? null : song.Stopping.Values[index], null)
+                : entry == SongSets.EnsembleHits ? song.Hitting.Values.GetValueOrDefault(variant) is { } hits ? (hits.Value, hits.Held) : default
+                : throw new InvalidOperationException($"{entry.Name} is no device of the drums'.");
+        }
+
+        // a rule of a device of the drums or the band in words, as a set's or an option's it would play otherwise
+        // (DrumDeviceRule, DeviceOffers)
+        internal static string DrumDeviceWords(SongDecisions song, SongDraft staged, Settable entry, StageRule rule, int index)
+        {
+            var variant = song.VariantAt(index);
             var drums = song.Absent.Contains(TrackRole.Drum);
             return (entry.Name, rule) switch
             {
