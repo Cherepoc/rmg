@@ -217,11 +217,21 @@ internal static partial class Articulations
             // the step of its cycle the chord a bass cycles on starts at, the one its line landed the chord on
             var cycleStart = 0;
             var played = new ImmutableArray<int>[timeline.Count];
-            // the strumming grid, the shortest step between the part's chords, a 16th at the finest, a strum down on its
-            // even steps from each beat and up on its odd; its own chords', not a walk's into a change, which its few quick
-            // chords would set the whole song's hand by
-            var strummed = timeline.Where(x => x.Value.Pitches.Length > 1 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).Select(x => x.Position).ToArray();
-            var grid = Math.Max(0.25, strummed.Zip(strummed.Skip(1), (a, b) => b - a).Where(x => x > 1e-6).DefaultIfEmpty(0.5).Min());
+            // how far into its beat a place lies, in quarters
+            double FromBeat(double position)
+            {
+                var beat = song.Form.Map.BeatInBar(position);
+                return beat - song.Form.Map.MeterAt(position).Pulses.Last(x => x <= beat + 1e-9);
+            }
+
+            // the strumming grid, each appearance's, the shortest step between the part's chords there or from a beat to one
+            // of them, a 16th at the finest, a strum down on its even steps from each beat and up on its odd, so that a chord
+            // off the beat swings up however far the next lies; its own chords', not a walk's into a change, which its few quick
+            // chords would set the hand by, and an appearance's own, so that another's pushed or quicker chords leave its hand
+            // as it was
+            var grids = timeline.Where(x => x.Value.Pitches.Length > 1 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0)
+                .GroupBy(x => song.Form.Map.PlayingAt(x.Position)?.Index ?? -1, x => x.Position)
+                .ToDictionary(x => x.Key, x => Math.Max(0.25, x.Zip(x.Skip(1), (a, b) => b - a).Concat(x.Select(FromBeat)).Where(d => d > 1e-6).DefaultIfEmpty(0.5).Min()));
 
             result[track] = EventTimeline.Create(timeline.Duration, timeline.Select((note, i) =>
             {
@@ -316,13 +326,6 @@ internal static partial class Articulations
                     var nearest = last - under <= under + 12 - last ? under : under + 12;
                     pitches = [nearest >= bottom && nearest <= top ? nearest : nearest == under && under + 12 <= top ? under + 12 : nearest - 12 >= bottom ? nearest - 12 : pitches[0]];
                 }
-                // how far into its beat a place lies, in quarters
-                double FromBeat(double position)
-                {
-                    var beat = song.Form.Map.BeatInBar(position);
-                    return beat - song.Form.Map.MeterAt(position).Pulses.Last(x => x <= beat + 1e-9);
-                }
-
                 // the stroke in beats at the tempo there
                 double Beats(double seconds) => seconds * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(note.Position));
                 // but an ornamented note, whose quick notes are played on every pitch at once, an octave line's trill
@@ -330,7 +333,7 @@ internal static partial class Articulations
                 if (note.Value.Pitches.Length > 1 && !ornamented && InstrumentTraits.Has(program, InstrumentTrait.Strums))
                     // down on the grid's even steps from the beat and up on its odd, as the hand swings, every beat down, a compound
                     // beat's three 8ths down-up-down
-                    state = state.With(CompositionStateKinds.Strum, (long)Math.Floor(FromBeat(note.Position) / grid + 1e-9) % 2 == 0 ? Beats(stroke) : -Beats(stroke));
+                    state = state.With(CompositionStateKinds.Strum, (long)Math.Floor(FromBeat(note.Position) / grids.GetValueOrDefault(section, 0.5) + 1e-9) % 2 == 0 ? Beats(stroke) : -Beats(stroke));
                 // a piano's chord held a beat or longer rolled upward, slower, where its part rolls, but where it stabs, which
                 // holds no chord that long
                 else if (rolls && !stabs && !ornamented && note.Value.Pitches.Length >= 3 && note.Value.Duration >= 1 - 1e-9 && InstrumentTraits.Has(program, InstrumentTrait.Rolls))

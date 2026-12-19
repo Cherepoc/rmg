@@ -21,9 +21,17 @@ public sealed class StrumTest
                 continue;
             var rendered = song.Rendered.Tracks.Where(x => !x.IsPercussionInstrument && !x.IsDouble && x.Role == part.Role).SelectMany(x => x.NoteTimeline).ToArray();
             int Program(RealizedNote note) => InstrumentsOverTime.ProgramOf(note.State, part.InstrumentCode);
-            // the strumming grid, the shortest step between the part's own chords, not a walk's into a change, a 16th at the finest
-            var chords = notes.Where(x => x.Value.Pitches.Length > 1 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0).Select(x => x.Position).ToArray();
-            var grid = Math.Max(0.25, chords.Zip(chords.Skip(1), (a, b) => b - a).Where(x => x > 1e-6).DefaultIfEmpty(0.5).Min());
+            double FromBeat(double position)
+            {
+                var inBar = song.Map.BeatInBar(position);
+                return inBar - song.Map.MeterAt(position).Pulses.Last(x => x <= inBar + 1e-9);
+            }
+
+            // the strumming grid, each appearance's, the shortest step between the part's own chords there or from a beat to
+            // one, not a walk's into a change, a 16th at the finest
+            var grids = notes.Where(x => x.Value.Pitches.Length > 1 && x.Value.State.GetStateValue(CompositionStateKinds.Walk) == 0)
+                .GroupBy(x => song.Map.PlayingAt(x.Position)?.Index ?? -1, x => x.Position)
+                .ToDictionary(x => x.Key, x => Math.Max(0.25, x.Zip(x.Skip(1), (a, b) => b - a).Concat(x.Select(FromBeat)).Where(d => d > 1e-6).DefaultIfEmpty(0.5).Min()));
             (double Position, double Strum)? previous = null;
             foreach (var note in notes.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Strum) != 0))
             {
@@ -41,8 +49,8 @@ public sealed class StrumTest
                 down += strum > 0 ? 1 : 0;
                 // down on every beat, a compound one's too, counted from the beat, and down and up in turn on the strumming grid
                 // within the beat: a chord a step after another the other way
-                var inBar = song.Map.BeatInBar(note.Position);
-                var beat = inBar - song.Map.MeterAt(note.Position).Pulses.Last(x => x <= inBar + 1e-9);
+                var beat = FromBeat(note.Position);
+                var grid = grids.GetValueOrDefault(song.Map.PlayingAt(note.Position)?.Index ?? -1, 0.5);
                 if (beat < 1e-6)
                     await Assert.That(strum).IsGreaterThan(0).Because($"seed {song.Seed}, {part.Role} at {note.Position}");
                 else if (previous is { } last && Math.Abs(note.Position - last.Position - grid) < 1e-6 && last.Position >= note.Position - beat - 1e-6)

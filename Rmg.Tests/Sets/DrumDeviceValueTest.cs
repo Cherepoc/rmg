@@ -259,6 +259,56 @@ public sealed class DrumDeviceValueTest
         await Assert.That(cycled).IsGreaterThan(songs / 2);
     }
 
+    /// <summary>Latin songs that never push, whose chords a guitar strums on the beat and off it.</summary>
+    private static readonly Genre Unpushed = GenrePresets.With("latin", (GenreChoices.Push, [("sections", 0)]));
+
+    /// <summary>
+    ///     The notes an appearance plays as they are heard, each part's by its instrument: a note's place, as rendered, after
+    ///     its timing and its strum, its length to where the next of its key starts, as MIDI plays it, and its velocity, each by
+    ///     the appearance it plays as: every appearance's.
+    /// </summary>
+    private static string[][] Heard(CorpusSong song)
+    {
+        var tracks = Rmg.Core.Rendering.Render.RenderSong(song.Song).Tracks;
+        return [..song.Map.Sections.Select(x => In(x.Start, x.End))];
+
+        string[] In(double start, double end) => [..tracks.SelectMany(track => track.NoteTimeline.GroupBy(x => x.Value.Offset).SelectMany(key =>
+        {
+            var notes = key.OrderBy(x => x.Position + x.Value.Shift).ToArray();
+            return notes.Select((x, i) => (Note: x, End: i + 1 < notes.Length ? Math.Min(x.Position + x.Value.Shift + x.Value.Duration, notes[i + 1].Position + notes[i + 1].Value.Shift) : x.Position + x.Value.Shift + x.Value.Duration))
+                .Where(x => x.Note.Position >= start - 1e-6 && x.Note.Position < end - 1e-6)
+                .Select(x => $"{track.Role}/{track.PitchInstrumentCode}:{x.Note.Value.Offset}:{x.Note.Position + x.Note.Value.Shift - start:F3}:{x.End - x.Note.Position - x.Note.Value.Shift:F3}:{x.Note.Value.Velocity:F3}");
+        })).Order()];
+    }
+
+    /// <summary>
+    ///     A push set on in a section of a song that pushes nowhere leaves every other appearance's notes as they are heard, their
+    ///     strums among them, whose hand swings by the steps of its own appearance's chords, not the pushed ones' (seeds 146 and
+    ///     185 at offset 20806000000 strummed every off-beat chord of the song up once the chorus pushed): in Latin songs that
+    ///     never push.
+    /// </summary>
+    [Test]
+    public async Task APushSet_LeavesTheOtherAppearances_AsHeard()
+    {
+        var (songs, pushed) = (0, 0);
+        foreach (var song in SongsOf(Unpushed, null, 128))
+        {
+            if (FreeSection(song) is not { } id)
+                continue;
+            songs++;
+            var set = With(song, DeviceSet(FormOf(song).KeyOf(id), SongSets.Push, 1));
+            if (ValueOf(set, id, SongSets.Push, "changes").Used.Value != 1)
+                continue;
+            pushed++;
+            var (before, after) = (Heard(song), Heard(set));
+            for (var i = 0; i < song.Map.Sections.Length; i++)
+                if (song.Map.Sections[i].SectionId != id)
+                    await Assert.That(after[i].Except(before[i]).Concat(before[i].Except(after[i])).Take(8)).IsEmpty().Because($"seed {song.Seed}, appearance {i}");
+        }
+        Console.WriteLine($"{songs} songs set a section's push on, {pushed} pushing");
+        await Assert.That(pushed).IsGreaterThan(songs / 2);
+    }
+
     /// <summary>
     ///     A polymeter set where none was drawn plays the cycle the section draws where its genre runs one in every section: songs
     ///     that never stop and never run one, set one, and the same songs of a genre that runs one in every section.

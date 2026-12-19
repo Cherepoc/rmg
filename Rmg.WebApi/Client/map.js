@@ -4378,12 +4378,16 @@ export function createMap({
         detail.dataset.notes = String(drawn);
     }
 
+    // how early a note may sound and still be its appearance's, in seconds: one its timing or a grace note plays ahead of the
+    // appearance's first beat, not a pushed 8th
+    const SOUNDS_AHEAD = 0.05;
+
     /** Each cell's notes as one text, by its part and its appearance's identity, the tail's by its place in it, times from the appearance's start. */
     function hashesOf(view) {
         const hashes = new Map();
         for (const { part, notes } of rows) {
             view.appearances.forEach((x, c) => {
-                const inside = notes.filter((n) => n.start >= x.start - 1e-6 && n.start < x.end - 1e-6);
+                const inside = notes.filter((n) => n.start >= x.start - SOUNDS_AHEAD && n.start < x.end - SOUNDS_AHEAD);
                 hashes.set(`${part}|${columnKeys[c]}`, inside.map((n) => `${n.pitch},${(n.start - x.start).toFixed(2)},${(n.end - n.start).toFixed(2)},${n.velocity}`).join(";"));
             });
         }
