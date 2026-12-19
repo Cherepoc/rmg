@@ -731,7 +731,13 @@ public sealed class SoloTest
                         // third, the rest of the run moved with it (SoloLines.Land)
                         var landed = b.Value.State.GetStateValue(CompositionStateKinds.BeatRank) == 0 && BandSteps(song, b.Position) is { } band && LeavesOutItsThird(song, b.Position)
                                      && band.Contains(b.Value.State.GetStateValue(StateKinds.ScaleStep).Mod(Rmg.Core.Composition.Scales.StepCount));
-                        await Assert.That(Math.Abs(move) <= 3 || restarts || landed).IsTrue().Because($"seed {song.Seed} at {b.Position}");
+                        // or a cell starting on its anchor, moved on to the chord's next note, as a figure of the scale anchored on
+                        // the chord's moves (SoloLines.Cells), past a step of the scale where the chord leaves its third out
+                        // (seed 39 at offset 20806000000, a run down cells of three over a chord of a root and a fifth)
+                        var tones = ChordTones(song, b.Position, b.Value.State);
+                        var (low, high) = (Math.Min(a.Value.Pitches[0], b.Value.Pitches[0]), Math.Max(a.Value.Pitches[0], b.Value.Pitches[0]));
+                        var anchored = starts.Contains(i) && tones.Contains(b.Value.Pitches[0].Mod(12)) && !Enumerable.Range(low + 1, Math.Max(0, high - low - 1)).Any(x => tones.Contains(x.Mod(12)));
+                        await Assert.That(Math.Abs(move) <= 3 || restarts || landed || anchored).IsTrue().Because($"seed {song.Seed} at {b.Position}");
                     }
                 }
                 if (gesture == SoloGesture.Held && played.Length > 0)

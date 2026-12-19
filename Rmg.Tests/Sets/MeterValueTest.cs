@@ -445,8 +445,11 @@ public sealed class MeterValueTest
                 expected[kit == id ? "its kit is drawn otherwise with it" : $"the {Name(kit)}'s kit takes other drums, as the song's drums are spread over its sections"] = kit == id ? "own kit" : "other kit";
             if (!swing.PairsAs(unset) && Moves(id, (x, y) => !SwingOf(x).PairsAs(SwingOf(y))))
                 expected[Shared(x => Moves(x, (a, b) => !SwingOf(a).PairsAs(SwingOf(b))), "the song's swing moves with it, song-wide, as every meter it plays shapes it")] = "swing";
-            if (swing.Waltz != unset.Waltz && Moves(id, (x, y) => SwingOf(x).Waltz != SwingOf(y).Waltz))
-                expected[Shared(x => Moves(x, (a, b) => SwingOf(a).Waltz != SwingOf(b).Waltz), swing.Waltz > 0 == unset.Waltz > 0 ? "the song's waltz moves with it, song-wide"
+            // a waltz moved by more than a rounding's residue, as the song reckons it (seed 10 at offset 20806000000 waltzed by
+            // 1e-16 in a 12/16 chorus, as none)
+            static bool WaltzMoves(Swing one, Swing other) => Math.Abs(one.Waltz - other.Waltz) > 1e-9;
+            if (WaltzMoves(swing, unset) && Moves(id, (x, y) => WaltzMoves(SwingOf(x), SwingOf(y))))
+                expected[Shared(x => Moves(x, (a, b) => WaltzMoves(SwingOf(a), SwingOf(b))), swing.Waltz > 0 == unset.Waltz > 0 ? "the song's waltz moves with it, song-wide"
                     : swing.Waltz > 0 ? "the song waltzes now where its bars are in three" : "the song no longer waltzes, as none of its bars is in three")] = "waltz";
             if (Hook(set) != Hook(song) && Moves(id, (x, y) => Hook(x) != Hook(y)))
                 expected[Shared(x => Moves(x, (a, b) => Hook(a) != Hook(b)), Hook(set)

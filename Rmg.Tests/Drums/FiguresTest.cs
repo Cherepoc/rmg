@@ -232,6 +232,10 @@ public sealed class FiguresTest
             // a bar the claves rest in
             var track = song.Track(TrackRole.Chords);
             var hits = Hits(song, new HashSet<int> { track }, playing).Select(x => x.Position).ToHashSet();
+            // and a push's note, the next bar's strike played an eighth early, which a bar of the part's own rhythm pushes
+            // onto a clave stroke (seed 43 at offset 20806000000, a phrase's last bar pushed into the bar before)
+            var pushed = song.Trace.Where(x => x.Point == TracePoints.PushedChanges && x.Track == track).SelectMany(x => (ImmutableArray<double>)x.Value!)
+                .Select(x => x - Pushes.Early).ToArray();
             foreach (var note in song.Song.Notes!.GetValueOrDefault(track)?.ToArray() ?? [])
             {
                 // the sections the figure is not in, whose broken chords break still
@@ -243,7 +247,7 @@ public sealed class FiguresTest
                 // in its sections, one in clave with the claves' strokes, which it follows, but in a solo of the chords' own
                 if (note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 1
                     || !spans.Any(x => note.Position > x.Start - 1e-9 && note.Position < x.End - 1e-9)
-                    || figure.Follows is not null && (!hits.Contains(note.Position) || !claves.Any(x => Math.Abs(x - note.Position) < 1e-6)))
+                    || figure.Follows is not null && (!hits.Contains(note.Position) || !claves.Any(x => Math.Abs(x - note.Position) < 1e-6) || pushed.Any(x => Math.Abs(x - note.Position) < 1e-6)))
                     continue;
                 notes++;
                 if (Arpeggios.PatternOf(note.Value.State) != ArpeggioPattern.None)

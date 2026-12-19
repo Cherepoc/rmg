@@ -155,7 +155,7 @@ public sealed class InstrumentValueTest
                 await Assert.That(record.Used).IsEqualTo(before.Used).Because(because);
                 await Assert.That(reported.Single()).Contains(" holds the ").Because(because);
             }
-            var playedOn = PlayedOn(ProgramOf(part, record.Used.Option!));
+            var playedOn = ColouredOn(ProgramOf(part, record.Used.Option!));
             var definition = (PitchInstrumentTrack)set.Song.TrackDefinitions[track];
             foreach (var note in NotesIn(set, track, at).Where(PlaysItsOwn))
             {
@@ -218,7 +218,7 @@ public sealed class InstrumentValueTest
         await Assert.That(heldCount).IsGreaterThan(0);
     }
 
-    /// <summary>The riff's twin plays the instrument the riff is set in an appearance, as the riff does, and the twin's notes there are noted.</summary>
+    /// <summary>The riff's twin plays the instrument the riff is set in an appearance, as the riff does, its colours too, and the twin's notes there are noted.</summary>
     [Test]
     public async Task TheRiffsTwin_FollowsARiffSet()
     {
@@ -241,7 +241,8 @@ public sealed class InstrumentValueTest
             twins++;
             var definition = (PitchInstrumentTrack)set.Song.TrackDefinitions[twin];
             foreach (var note in NotesIn(set, twin, at).Where(PlaysItsOwn))
-                await Assert.That(PlayedOn(program)).Contains(InstrumentsOverTime.ProgramOf(note.Value.State, definition.InstrumentCode)).Because($"{because}, at {note.Position}");
+                // or a colour of it, a driven guitar's pinch on the harmonics (seed 9 at offset 20806000000)
+                await Assert.That(ColouredOn(program)).Contains(InstrumentsOverTime.ProgramOf(note.Value.State, definition.InstrumentCode)).Because($"{because}, at {note.Position}");
             await Assert.That(Told(set, "note", given).Select(x => x.Rule)).Contains("the riff's twin plays it too").Because(because);
         }
         // seen 11 of 16 at offset 0
