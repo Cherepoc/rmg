@@ -181,6 +181,7 @@ public static class SongGenerator
         : SongSets.StageDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.StageDeviceWords(song, staged, entry, option, rule, index))
         : SongSets.SoundDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.SoundDeviceWords(song, staged, entry, option, rule, index))
         : SongSets.SoloDevices.Contains(entry) ? (song.Soloing.Values.GetValueOrDefault((index, entry.Name, option!)), _ => SectionValueRuleTable.SoloCause(song, entry, option!, index))
+        : SongSets.DrumRoleDevices.Contains(entry) ? (song.DrumRoleAt(song.Played[index], entry), rule => SectionValueRuleTable.DrumRoleWords(song, entry, rule, index))
         : throw new InvalidOperationException($"{entry.Name} is no device.");
 
     // a device's rule in short, as an option it keeps out is marked
@@ -262,7 +263,7 @@ public static class SongGenerator
     ///     harmony's (<see cref="HarmonyNotes" />); a meter's (<see cref="MeterNotes" />); a riff's device set otherwise than drawn
     ///     in a song with no riff: its chugs, which mute the other guitars' and a picked bass's repeats where one plays, and its
     ///     others, heard only where the riff plays as a section would otherwise be silent, where it plays in none; what a device
-    ///     set moves of the others or of a loop (<see cref="DeviceReach" />); and a bass's octaves set where an appearance's bass
+    ///     set moves of the others or of a loop (<see cref="DeviceReach" />), and a drum's role set's (<see cref="DrumRoleReach" />); and a bass's octaves set where an appearance's bass
     ///     plays them on no note, as they move only a weak note after another of its chord on its own line, not one doubling a
     ///     line, a walk's or one leading into the next chord, told why where one thing alone held them back
     ///     (<see cref="OctavesNote" />), and nothing where the articulations, which play them, were left out.
@@ -314,6 +315,7 @@ public static class SongGenerator
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(DeviceReach(song))
         .Concat(DrumDeviceReach(song, staged))
+        .Concat(DrumRoleReach(song))
         .Concat(SoundDeviceReach(song, staged))
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.OctaveBass.Name && set.Value == 1 && staged.BassOctaves is not null
@@ -683,6 +685,53 @@ public static class SongGenerator
     }
 
     /// <summary>
+    ///     What a drum's role set otherwise than its section drew reaches beyond the drum, told on the set: a lead role it
+    ///     leaves, which the kit gives another drum or none; a lead role it is set that another drum keeps leading, the drum
+    ///     playing it beside; and other sections' kits changed, as the song joins a drum the section's kit takes in or leaves
+    ///     out to one of them to keep every drum heard (<see cref="DrumCoverage.CoverAlike" />), told of the section's drums'
+    ///     roles set together where more than one moves its kit, as the kit is chosen again by them all. Ghost notes and hat
+    ///     rolls follow the roles the song gives its drums, not a section's.
+    /// </summary>
+    private static IEnumerable<Overridden> DrumRoleReach(SongDecisions song)
+    {
+        var notes = new List<(Set Set, string Note)>();
+        // a section's drums' roles set that play otherwise than drawn
+        bool Moves(Set set, int id) => song.DrumRoleAt(id, SongSets.Settable[set.Choice]) is { } value && value.Used != value.Drawn;
+        foreach (var set in song.Sets.All.Where(x => SongSets.DrumOfEntry(x.Choice) is not null))
+        {
+            var drum = SongSets.DrumOfEntry(set.Choice)!;
+            var name = drum.Name.ToLowerInvariant();
+            foreach (var id in Reached(song, set).Select(index => song.Played[index]).Distinct())
+            {
+                if (!Moves(set, id))
+                    continue;
+                var (value, drums) = (song.DrumRoleAt(id, SongSets.Settable[set.Choice])!, song.Drums[id]);
+                var (drawn, used) = (SongSets.DrumRoleOf(value.Drawn.Option!), SongSets.DrumRoleOf(value.Used.Option!));
+                string Role(DrumRole role) => SongSets.NameOfRole(role);
+                if (drums.DrawnKit.Leads.GetValueOrDefault(drawn) == drum)
+                    notes.Add((set, drums.Kit.Leads.GetValueOrDefault(drawn) is { } other
+                        ? $"the {other.Name.ToLowerInvariant()} takes the {Role(drawn)} the {name} leaves"
+                        : $"no drum keeps the {Role(drawn)} the {name} leaves"));
+                if (drums.Kit.Leads.GetValueOrDefault(used) is { } leader && leader != drum)
+                    notes.Add((set, $"the {leader.Name.ToLowerInvariant()} still leads the {Role(used)}, the {name} playing it beside"));
+                // the drums this section's kit takes in or leaves out against the unset song's, and the other sections a drum of
+                // them moves into or out of
+                var moved = drums.Kit.Drums.Except(song.DrumsUnset[id].Kit.Drums).Union(song.DrumsUnset[id].Kit.Drums.Except(drums.Kit.Drums)).ToHashSet();
+                string[] others = [..song.Drums.Keys.Order().Where(x => song.KeyOf(x) != song.KeyOf(id))
+                    .Where(x => song.Drums[x].Kit.Drums.Except(song.DrumsUnset[x].Kit.Drums).Union(song.DrumsUnset[x].Kit.Drums.Except(song.Drums[x].Kit.Drums)).Any(moved.Contains))
+                    .Select(x => SongDescriptions.RoleName(song.Structure.Roles[x]).ToLowerInvariant()).Distinct()];
+                if (others.Length == 0)
+                    continue;
+                var together = song.Sets.All.Count(x => x.Section == set.Section && SongSets.DrumOfEntry(x.Choice) is not null && Moves(x, id)) > 1;
+                notes.Add((set, together
+                    ? $"to keep every drum heard, the song changes the kit of its {string.Join(" and ", others)}, by the drums' roles set here together"
+                    : $"to keep every drum heard, the song changes the kit of its {string.Join(" and ", others)}"));
+            }
+        }
+        return notes.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.Set.Section.Value, Choice = x.Set.Choice, Appearance = x.Set.Appearance });
+    }
+
+    /// <summary>
     ///     The devices of a part's sound an appearance plays otherwise than it drew, set nothing of their own there, told on the
     ///     set that moves them: a part's picking set, finer or coarser than drawn, turning its build off or on, as its steps can
     ///     climb or cannot from where it picks (<see cref="Articulations.Choose" />). None where the stage deciding them was left out.
@@ -959,7 +1008,24 @@ public static class SongGenerator
             .Concat(SongSets.SoundDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 staged.StageDevice(song, x, set.Option, index).Value is { Rule: { } rule } ? SoundDeviceWords(song, staged, x, set.Option, rule, index) : null))))
             .Concat(SongSets.SoloDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
-                song.Soloing.Values.GetValueOrDefault((index, x.Name, set.Option!)) is { Rule: not null } ? SoloCause(song, x, set.Option!, index) : null)))).ToImmutableDictionary();
+                song.Soloing.Values.GetValueOrDefault((index, x.Name, set.Option!)) is { Rule: not null } ? SoloCause(song, x, set.Option!, index) : null))))
+            .Concat(SongSets.DrumRoleDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
+                song.DrumRoleAt(song.Played[index], x) is { Rule: { } rule } value && value.Used.Option != set.Option ? DrumRoleWords(song, x, rule, index) : null)))).ToImmutableDictionary();
+
+        // a rule of a drum's role in words, as a set's or an option's it would play otherwise (DeviceOffers): a section of
+        // percussion only, which plays none of the kit's; a breakdown's ground, led by its kick locked to the riff
+        // (SectionDrumGenerator.DrawDrums); a song that leaves its drums out or a drum the song does not have is not applied,
+        // told already
+        internal static string DrumRoleWords(SongDecisions song, Settable entry, StageRule rule, int index)
+        {
+            var drum = (SongSets.DrumOfEntry(entry.Name) ?? throw new InvalidOperationException($"{entry.Name} is no drum's role.")).Name.ToLowerInvariant();
+            return rule switch
+            {
+                StageRule.Requires => $"the {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} plays percussion only, without the {drum}",
+                StageRule.Breakdown => $"a breakdown's {drum} leads the ground, locked to its riff",
+                _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no drum's role records.")
+            };
+        }
 
         // why who solos or a way of its solo set on plays off in an appearance, as the solo's decision found it
         // (SoloValues.Causes): its first appearance, a breakdown, a calm section, the head played out or a stripped ending,

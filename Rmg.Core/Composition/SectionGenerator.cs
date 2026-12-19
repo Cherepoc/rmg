@@ -155,7 +155,8 @@ internal sealed class SectionGenerator
 
     private SectionDrumGenerator Drums() => new(_tracks, _genre, id => SongStateMapOf(id).GetStateValue(CompositionStateKinds.Energy),
         EnergyAgainstSong, _meanDistance, _songPercussion, Stream, Stream, (id, role, tilt) => FirstRests(id, role, tilt).Resting, Facets,
-        CreateSectionTrackLayer, meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), _genre), LetterTakes);
+        CreateSectionTrackLayer, meter => _generators(meter).Patterns, (id, role) => _sets.Of(_keyOf(id), DrumRoles.PartOf(role), _genre), LetterTakes,
+        (id, entry, drawn, rule) => _sets.Decide(entry, id, _keyOf(id), null, drawn, rule), (id, entry) => _sets.Of(entry, _keyOf(id), null) is not null, _absent.Contains(TrackRole.Drum));
 
     /// <summary>The chance a section's guitars and picked bass chug, their repeats palm-muted, a genre's that the songs never play (<see cref="GenreChoices.Riff" />).</summary>
     public static Probabilities.ByConvention ChugChance { get; } = new(0, 0, 0);
@@ -1790,6 +1791,18 @@ internal sealed record SectionPlan(int Id, bool HasTonicHome, bool IsFirst, Sect
 /// <param name="PlaysDrums">Whether its drums play where it first plays, rather than rest for a breakdown.</param>
 internal sealed record SectionDrums(bool IsPercussionOnly, SectionKit Kit, bool PlaysDrums)
 {
+    /// <summary>The kit it plays with none of its drums' roles set, before the song joins a drum to it (<see cref="SongSets.DrumRoleDevices" />).</summary>
+    public required SectionKit DrawnKit { get; init; }
+
+    /// <summary>What each of the song's drums drew and plays of its role in the section, by the drum's order, recorded once the song's drums are all heard (<see cref="SongSets.DrumRoleDevices" />); none where the song leaves its drums out.</summary>
+    public required ImmutableArray<SectionValueTrace> RoleValues { get; init; }
+
+    /// <summary>The drums whose roles the editor sets that play as set, each in the role set (<see cref="SongSets.DrumRoleDevices" />); none where none is set.</summary>
+    public required ImmutableDictionary<PercussionInstrumentDefinition, DrumRole> RolesSet { get; init; }
+
+    /// <summary>The section's drums with none of their roles set: its kit drawn, before the song joins a drum to it.</summary>
+    public SectionDrums Unset() => this with { Kit = DrawnKit };
+
     /// <summary>Whether another section's drums play as these: percussion alone or not, the same kit, its leads, its drums' roles and doubles, and playing where it first plays or not.</summary>
     public bool PlaysAs(SectionDrums other)
     {

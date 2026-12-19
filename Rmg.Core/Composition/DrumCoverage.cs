@@ -67,6 +67,37 @@ internal static class DrumCoverage
         return covered.ToImmutable();
     }
 
+    /// <summary>
+    ///     Every drum heard, in sections whose drums' roles the editor sets (<see cref="SongSets.DrumRoleDevices" />), as the song
+    ///     joins them with none set, so that a role set moves no other section's drums but to keep every drum heard: each section
+    ///     played as a kit again where it played it so, its kit as it plays unset where that plays every drum set in the role set
+    ///     and its kit chosen by the roles set otherwise, given the drums the song joined to it unset, then every drum still in
+    ///     no section's kit joined as <see cref="Cover" /> joins it. With none set, or every one set as it plays, the very sections
+    ///     the song covers.
+    /// </summary>
+    /// <param name="sections">Every section's drums, as drawn and set.</param>
+    /// <param name="unset">Every section's drums with none of their roles set, every drum heard (<see cref="Cover" />).</param>
+    public static ImmutableDictionary<int, SectionDrums> CoverAlike(
+        IGenerationContext context,
+        ImmutableArray<PercussionInstrumentDefinition> songDrums,
+        ImmutableDictionary<int, SectionDrums> sections,
+        ImmutableDictionary<int, SectionDrums> unset,
+        IReadOnlyDictionary<int, int> plays,
+        Func<int, SectionDrums> asKit
+    )
+    {
+        var alike = sections.ToImmutableDictionary(x => x.Key, x =>
+        {
+            var section = unset[x.Key].IsPercussionOnly != x.Value.IsPercussionOnly ? asKit(x.Key) : x.Value;
+            // the kit as it plays unset where that plays every drum set in the role set, a drum joined to it too
+            if (section.RolesSet.All(set => unset[x.Key].Kit.Drums.Contains(set.Key) && unset[x.Key].Kit.Roles[set.Key] == set.Value))
+                section = section.Unset();
+            var joined = unset[x.Key].Kit.Drums.Except(section.DrawnKit.Drums).ToHashSet();
+            return section with { Kit = section.Kit with { Drums = [..DrumGroups.AllDrums.Where(d => section.Kit.Drums.Contains(d) || joined.Contains(d))] } };
+        });
+        return Cover(context, songDrums, alike, plays, asKit);
+    }
+
     private static bool Fits(PercussionInstrumentDefinition drum, SectionDrums section) =>
         !section.IsPercussionOnly || drum.Family.HasFlag(DrumFamily.Percussion);
 }

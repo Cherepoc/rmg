@@ -7,8 +7,11 @@ namespace Rmg.Tests.DrumKits;
 
 public sealed class DrumCoverageTest
 {
-    private static SectionDrums Section(bool isPercussionOnly, bool playsDrums, params PercussionInstrumentDefinition[] drums) =>
-        new(isPercussionOnly, new SectionKit([..drums], drums.Take(1).ToImmutableDictionary(x => x.MainRole), Song.ToImmutableDictionary(x => x, x => x.MainRole), ImmutableDictionary<PercussionInstrumentDefinition, PercussionInstrumentDefinition>.Empty), playsDrums);
+    private static SectionDrums Section(bool isPercussionOnly, bool playsDrums, params PercussionInstrumentDefinition[] drums)
+    {
+        var kit = new SectionKit([..drums], drums.Take(1).ToImmutableDictionary(x => x.MainRole), Song.ToImmutableDictionary(x => x, x => x.MainRole), ImmutableDictionary<PercussionInstrumentDefinition, PercussionInstrumentDefinition>.Empty);
+        return new SectionDrums(isPercussionOnly, kit, playsDrums) { DrawnKit = kit, RoleValues = [], RolesSet = ImmutableDictionary<PercussionInstrumentDefinition, DrumRole>.Empty };
+    }
 
     private static readonly ImmutableArray<PercussionInstrumentDefinition> Song =
         [DrumDefinitions.Kick, DrumDefinitions.AcousticSnare, DrumDefinitions.HiHat, DrumDefinitions.Cabasa, DrumDefinitions.Conga, DrumDefinitions.Bongo, DrumDefinitions.Tom];

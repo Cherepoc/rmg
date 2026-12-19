@@ -273,7 +273,7 @@ public sealed class MeterValueTest
         await Assert.That(() => SongSets.Check([new Set(section, MeterChoice, "3/4", 1)])).Throws<ArgumentException>();
         await Assert.That(() => SongSets.Check([new Set(section, MeterChoice, "4/3", null)])).Throws<ArgumentException>();
         await Assert.That(SongSets.Meter.EveryAppearanceOnly).IsTrue();
-        await Assert.That(SongSets.Settable.Values.Where(x => x.EveryAppearanceOnly).Select(x => x.Name)).IsEquivalentTo([MeterChoice]);
+        await Assert.That(SongSets.Settable.Values.Where(x => x.EveryAppearanceOnly).Select(x => x.Name)).IsEquivalentTo([MeterChoice, ..SongSets.DrumRoleDevices.Select(x => x.Name)]);
     }
 
     /// <summary>

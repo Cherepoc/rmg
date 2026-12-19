@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 9"],
+        [Class.AwaitingEntry] = [],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,12 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 9
-        Every("drumRoleMoves", 2, Class.AwaitingEntry, "step 9"),
-        Every("drumRole.ground", 23, Class.AwaitingEntry, "step 9"),
-        Every("drumRole.backbeat", 23, Class.AwaitingEntry, "step 9"),
-        Every("drumRole.time", 23, Class.AwaitingEntry, "step 9"),
-        Every("drumRole.colour", 23, Class.AwaitingEntry, "step 9"),
         // structure
         Every("loop", 1, Class.Later, "structure"),
         Of("rubato", "returns changes", Class.Later, "structure"),
@@ -204,8 +198,8 @@ public sealed class RegistryTest
         ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1), ("Composition/Sets.cs", 1)],
         ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
-        ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1)],
-        ["DrumRoles"] = [("Composition/DrumRoles.cs", 6)],
+        ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1), ("Composition/Sets.cs", 1)],
+        ["DrumRoles"] = [("Composition/DrumRoles.cs", 6), ("Composition/Sets.cs", 1)],
         ["EnsembleHits"] = [("Composition/Sets.cs", 1), ("Composition/StopTime.cs", 1)],
         ["FeelChances"] = [("Composition/Groove.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["Figures"] = [("Composition/Figures.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1), ("Composition/SongViews.cs", 1)],
@@ -367,7 +361,7 @@ public sealed class RegistryTest
     ///     Every entry outside the parts' choices records what it drew and played (<see cref="TracePoints.SectionValue" />)
     ///     wherever it is drawn, in the corpus's songs and in each made edited (<see cref="FormEdits.Edit" />), whose take of one
     ///     appearance plays a variant of its section: one landing where the section is made once in each appearance's section or
-    ///     variant, a switch's once for each of its options, one set for every appearance only once in each section, and one landing in the appearance or a stage once in
+    ///     variant, a switch's once for each of its options, one set for every appearance only once in each section, a drum's role where the song has the drum, and one landing in the appearance or a stage once in
     ///     each appearance, a setting's or a switch's once for each option it records, the same options in every appearance, a
     ///     part's instrument where the song plays the part. RF's part entries are recorded by points of their own.
     /// </summary>
@@ -387,13 +381,16 @@ public sealed class RegistryTest
             variants += song.Variants.Count;
             var values = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.SectionValue).Select(x => (SectionValueTrace)x.Value!).ToArray();
             var roles = song.Song.TrackDefinitions.Values.Select(x => x.Role).Where(x => !song.Absent.Contains(x)).ToHashSet();
+            var drums = song.Song.TrackDefinitions.Keys.Where(x => x >= DrumGroups.FirstTrackNumber).Select(DrumGroups.GetDrum).ToHashSet();
             foreach (var entry in OwnEntries)
             {
                 if (entry.EveryAppearanceOnly)
                 {
+                    // a drum's role none where the song has no such drum or leaves its drums out
+                    var times = SongSets.DrumOfEntry(entry.Name) is { } drum && (!drums.Contains(drum) || song.Absent.Contains(TrackRole.Drum)) ? 0 : 1;
                     foreach (var id in song.Map.Sections.Select(x => x.SectionId).Distinct())
-                        if (song.Trace.Count(x => x.Point == TracePoints.SectionValue && x.Section == id && ((SectionValueTrace)x.Value!) is { Appearance: null } value && value.Choice == entry.Name) != 1)
-                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than once in section {id}");
+                        if (song.Trace.Count(x => x.Point == TracePoints.SectionValue && x.Section == id && ((SectionValueTrace)x.Value!) is { Appearance: null } value && value.Choice == entry.Name) != times)
+                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than {(times == 0 ? "never" : "once")} in section {id}");
                     continue;
                 }
                 // the options a setting or a switch records, the song's, alike in every appearance

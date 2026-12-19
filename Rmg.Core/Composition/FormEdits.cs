@@ -32,7 +32,7 @@ public static class FormEdits
         var given = Draw(context, form);
         var take = DrawTake(context, form);
         var other = DrawOtherTake(context, form, take);
-        var set = DrawSet(context, form, ChordsOf(trace));
+        var set = DrawSet(context, form, ChordsOf(trace), DrumRolesOf(trace));
         // the other left out where the song is given a take at its address already, and the set where it is given a set there
         var taken = overrides.Takes ?? [];
         var others = taken.Any(x => (x.Section, x.Part, x.Letter, x.Concern, x.Fill, x.Appearance) == (other.Section, other.Part, other.Letter, other.Concern, other.Fill, other.Appearance))
@@ -97,6 +97,13 @@ public static class FormEdits
         .DistinctBy(x => x.Section)
         .ToImmutableDictionary(x => x.Section, x => SongSets.DegreesOf(((SectionValueTrace)x.Value!).Drawn.Option!)!.Value.Length);
 
+    // the drums' role entries of the drums a song's trace records a role of, in their order, none where the song leaves its drums out
+    private static ImmutableArray<Settable> DrumRolesOf(IReadOnlyList<StateTraceEntry> trace)
+    {
+        var recorded = trace.Where(x => x.Point == TracePoints.SectionValue && x.Value is SectionValueTrace).Select(x => ((SectionValueTrace)x.Value!).Choice).ToHashSet();
+        return [..SongSets.DrumRoleDevices.Where(x => recorded.Contains(x.Name))];
+    }
+
     /// <summary>
     ///     A value set of a kind drawn, each as likely, on a section the drawn form plays, for every appearance of it or one of
     ///     the drawn form's, as a take of one appearance is drawn (<see cref="DrawTake" />): its energy a step up or down from
@@ -106,10 +113,12 @@ public static class FormEdits
     ///     on or off or the bass's cycle, one of its drums or its band, a switch on or off or the share of its bars that roll, a
     ///     quarter's step from none to every one, one of its harmony, a switch on or off, one its stages decide, a switch's
     ///     option on or off or its pedal's place, a part's level at a quarter's step, a part soloing or not, a way of its solo on or
-    ///     off, or of a part drawn its articulation or its tremolo on or off or its variant's mode.
+    ///     off, or of a part drawn its articulation or its tremolo on or off or its variant's mode, or of a drum drawn its role,
+    ///     which is set for every appearance alone.
     /// </summary>
     /// <param name="chords">How many chords each section plays, by its id, which its own chords' count is drawn to divide.</param>
-    public static Set DrawSet(IGenerationContext context, SongStructure form, IReadOnlyDictionary<int, int> chords)
+    /// <param name="drumRoles">The drums' role entries a drum's role is drawn of, the song's drums'; none where it leaves its drums out, no drum's role then drawn.</param>
+    public static Set DrawSet(IGenerationContext context, SongStructure form, IReadOnlyDictionary<int, int> chords, IReadOnlyList<Settable> drumRoles)
     {
         int[] ids = [..form.SectionIds.Distinct()];
         var id = ids[context.GenerateInt(0, ids.Length)];
@@ -124,8 +133,9 @@ public static class FormEdits
         // the devices of the section's own and the parts' levels, each one, and those of a part's own, each family one, of a part
         // drawn
         ImmutableArray<Settable> devices = [..SongSets.LineDevices, ..SongSets.DrumDevices, ..SongSets.HarmonyDevices, ..SongSets.StageDevices, SongSets.Levels, ..SongSets.SoloDevices];
-        var families = SongSets.PartDevices;
-        Settable OfPart(ImmutableDictionary<TrackRole, Settable> family) => family[family.Keys.Order().ElementAt(context.GenerateInt(0, family.Count))];
+        // and of a drum drawn its role, where the song has drums whose roles it records
+        IReadOnlyList<Settable>[] families = [..SongSets.PartDevices.Select(x => x.OrderBy(e => e.Key).Select(e => e.Value).ToArray()), ..drumRoles.Count > 0 ? new[] { drumRoles } : []];
+        Settable OfPart(IReadOnlyList<Settable> family) => family[context.GenerateInt(0, family.Count)];
         (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + devices.Length + families.Length) switch
         {
             0 => (SongSets.Energy.Name, null, context.GenerateInt(0, 2) == 0 ? -1.0 : 1.0),
@@ -145,7 +155,7 @@ public static class FormEdits
             // a device of the bass's, the riff's or the melody's, of the drums' or the band's, of the harmony's, of the stages', the
             // parts' levels, or who solos and how
             var kind when kind - 13 < devices.Length => Device(devices[kind - 13]),
-            // or a part's articulation, tremolo or variant
+            // or a part's articulation, tremolo or variant, or a drum's role
             var kind => Device(OfPart(families[kind - 13 - devices.Length]))
         };
         return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = SongSets.Settable[drawn.Choice].EveryAppearanceOnly ? null : appearance };

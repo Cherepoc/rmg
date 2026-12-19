@@ -29,6 +29,9 @@ internal sealed class SectionDrumGenerator
     private readonly Func<Meter, PatternGenerator> _patterns;
     private readonly Func<int, DrumRole, StateMap> _set;
     private readonly Func<int, Func<int, int, ulong, ulong>> _letterTakes;
+    private readonly Func<int, Settable, SetValue, Func<SetValue, bool, (SetValue Plays, StageRule? Rule)>, SectionValueTrace> _decide;
+    private readonly Func<int, Settable, bool> _isSet;
+    private readonly bool _drumsAbsent;
 
     /// <param name="energy">A section's energy, the song's with the section's layers of it, as the section has it.</param>
     /// <param name="sectionEnergy">A section's energy against the song's, its own layers of it, below 0 the quieter.</param>
@@ -41,6 +44,9 @@ internal sealed class SectionDrumGenerator
     /// <param name="patterns">The patterns' generator of a meter.</param>
     /// <param name="set">A drum's layer in a section as the editor sets the drums of its role there (<see cref="SongSets" />).</param>
     /// <param name="letterTakes">A section's tracks' bar patterns' seeds as takes of their letters have them (<see cref="PatternGenerator.DrawSeeds" />).</param>
+    /// <param name="decide">What a section plays of a value the editor may set it, by the section, the entry, what it drew and its rule (<see cref="SongSets.Decide(Settable, int, SectionKey, int?, SetValue, Func{SetValue, bool, (SetValue, StageRule?)})" />).</param>
+    /// <param name="isSet">Whether the editor sets a section a value of an entry, by the section and the entry.</param>
+    /// <param name="drumsAbsent">Whether the song leaves its drums out.</param>
     public SectionDrumGenerator(
         SongTracks tracks,
         Genre genre,
@@ -55,10 +61,13 @@ internal sealed class SectionDrumGenerator
         Func<IGenerationContext, int, SectionRhythm, Tilt, DrumRole?, StateMap> trackLayer,
         Func<Meter, PatternGenerator> patterns,
         Func<int, DrumRole, StateMap> set,
-        Func<int, Func<int, int, ulong, ulong>> letterTakes
+        Func<int, Func<int, int, ulong, ulong>> letterTakes,
+        Func<int, Settable, SetValue, Func<SetValue, bool, (SetValue Plays, StageRule? Rule)>, SectionValueTrace> decide,
+        Func<int, Settable, bool> isSet,
+        bool drumsAbsent
     )
     {
-        (_set, _letterTakes) = (set, letterTakes);
+        (_set, _letterTakes, _decide, _isSet, _drumsAbsent) = (set, letterTakes, decide, isSet, drumsAbsent);
         (_tracks, _genre, _energy, _sectionEnergy, _meanDistance, _songPercussion) = (tracks, genre, energy, sectionEnergy, meanDistance, songPercussion);
         (_stream, _trackStream, _firstRests, _facets, _trackLayer, _patterns) = (stream, trackStream, firstRests, facets, trackLayer, patterns);
     }
@@ -146,7 +155,10 @@ internal sealed class SectionDrumGenerator
     ///     A section's drums, drawn before the sections are made, so that the song sees them all (<see cref="DrumCoverage" />):
     ///     whether it plays percussion only, a percussion song's every section and now and then a section of a song of the
     ///     kit and percussion, unless the song says, the roles it draws again for the song's drums, and its kit by them,
-    ///     each from a sequence of its own.
+    ///     each from a sequence of its own; and the role the editor sets a drum in place of the one its kit plays it in
+    ///     (<see cref="SongSets.DrumRoleDevices" />), the kit chosen again by the roles set, its draws made as they were, a drum
+    ///     set a lead role leading it and no other, so that another drum takes a lead it leaves, and every drum set in the kit in
+    ///     the role set.
     /// </summary>
     /// <param name="breakdown">Whether the section is a heavy band's breakdown, whose ground its kick leads, as it plays with the riff.</param>
     public SectionDrums DrawDrums(int sectionId, SectionRole role, bool breakdown, bool? isPercussionOnly = null)
@@ -165,7 +177,44 @@ internal sealed class SectionDrumGenerator
         var roles = _tracks.SongDrums.OrderBy(DrumGroups.GetTrackNumber)
             .ToImmutableDictionary(x => x, x => DrumRoles.DrawSection(_trackStream(sectionId, SectionStream.DrumRoles, DrumGroups.GetTrackNumber(x)), x, SongRole(DrumGroups.GetTrackNumber(x)), rhythm.Value, _genre,
                 _sectionEnergy(sectionId), _meanDistance, rhythm.Coupling, songLoudness));
-        return new SectionDrums(percussionOnly, DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles, DrumRoles.MayLead(_genre), breakdown), playsDrums);
+        var mayLead = DrumRoles.MayLead(_genre);
+        SectionKit Kit(IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> set) =>
+            DrumKitGenerator.SelectKit(_stream(sectionId, SectionStream.Kit), _stream(sectionId, SectionStream.KitCompanion), _tracks.SongDrums, tilt, percussionOnly, roles.SetItems(set), mayLead,
+                set, breakdown);
+        var drawnKit = Kit(ImmutableDictionary<PercussionInstrumentDefinition, DrumRole>.Empty);
+        // its drums' roles as the editor sets them, where the song plays its drums, which a song that leaves them out does not apply
+        var values = _drumsAbsent ? ImmutableSortedDictionary<PercussionInstrumentDefinition, SectionValueTrace>.Empty : SetRoles(sectionId, drawnKit, percussionOnly, mayLead, breakdown);
+        // the drums set that play as set, each in its kit in the role set
+        var set = values.Where(x => x.Value.Rule is null && _isSet(sectionId, SongSets.DrumRoleEntry(x.Key))).ToImmutableDictionary(x => x.Key, x => SongSets.DrumRoleOf(x.Value.Used.Option!));
+        // the kit chosen again by them, each leading the role it is set or playing it beside the drum that leads it, and no
+        // other, which the song keeps where the kit it plays unset plays them so (DrumCoverage.CoverAlike)
+        var kit = set.IsEmpty ? drawnKit : Kit(set);
+        return new SectionDrums(percussionOnly, kit, playsDrums) { DrawnKit = drawnKit, RoleValues = [..values.Values], RolesSet = set };
+    }
+
+    /// <summary>
+    ///     What each of the song's drums plays of its role in a section as the editor sets it (<see cref="SongSets.DrumRoleDevices" />),
+    ///     what it drew the role its kit plays it in, unrecorded, as the section's drums are drawn more than once, the song
+    ///     recording them once it has made every drum heard (<see cref="SongSets.Record" />): one of the kit's in a section of
+    ///     percussion only, which plays none of them, as drawn; and a breakdown's ground led by its kick, locked to the riff,
+    ///     whatever it is set.
+    /// </summary>
+    private ImmutableSortedDictionary<PercussionInstrumentDefinition, SectionValueTrace> SetRoles(int sectionId, SectionKit drawnKit, bool percussionOnly,
+        Func<PercussionInstrumentDefinition, DrumRole, bool> mayLead, bool breakdown)
+    {
+        using var pause = StateTrace.Pause();
+        // the breakdown's ground led by a drum whose own role it is and which may take it, the kick, as it plays with the riff
+        // (DrumKitGenerator.SelectKit), not one drawn into it where none may
+        bool RiffLocked(PercussionInstrumentDefinition drum) =>
+            drawnKit.Leads.GetValueOrDefault(DrumRole.Ground) == drum && drum.MainRole == DrumRole.Ground && mayLead(drum, DrumRole.Ground);
+        return _tracks.SongDrums.ToImmutableSortedDictionary(x => x, drum =>
+        {
+            var drawn = new SetValue(SongSets.NameOfRole(drawnKit.Roles[drum]), null);
+            return _decide(sectionId, SongSets.DrumRoleEntry(drum), drawn, (value, _) =>
+                percussionOnly && !drum.Family.HasFlag(DrumFamily.Percussion) ? (drawn, StageRule.Requires)
+                : breakdown && RiffLocked(drum) ? (new SetValue(SongSets.NameOfRole(DrumRole.Ground), null), StageRule.Breakdown)
+                : (value, null));
+        }, Comparer<PercussionInstrumentDefinition>.Create((x, y) => DrumGroups.GetTrackNumber(x).CompareTo(DrumGroups.GetTrackNumber(y))));
     }
 
     /// <summary>The role a drum plays in the section: its own, where it draws the drum's again, or the song's.</summary>

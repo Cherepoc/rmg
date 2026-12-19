@@ -500,7 +500,7 @@ public sealed class StageDeviceValueTest
     {
         var form = FormOf(TestCorpus.Get(0));
         var chords = form.SectionIds.Distinct().ToDictionary(x => x, _ => 4);
-        Set[] drawn = [..Enumerable.Range(0, 4000).Select(seed => FormEdits.DrawSet(new GenerationContext((ulong)seed), form, chords))];
+        Set[] drawn = [..Enumerable.Range(0, 4000).Select(seed => FormEdits.DrawSet(new GenerationContext((ulong)seed), form, chords, SongSets.DrumRoleDevices))];
         foreach (var set in drawn)
             SongSets.Check([set]);
         foreach (var (entry, option) in Devices)

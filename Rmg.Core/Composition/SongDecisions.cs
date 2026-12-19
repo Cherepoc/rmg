@@ -104,6 +104,18 @@ internal sealed record SongDecisions(
     /// <summary>What the meters the editor sets reach song-wide, as the song would play with every one of them as drawn; none where none plays another than drawn (<see cref="Composition.MetersReach" />).</summary>
     public required MetersReach? MetersReach { get; init; }
 
+    /// <summary>
+    ///     Every section's drums, by its id, and what each drum drew and plays of its role there (<see cref="SectionDrums.RoleValues" />),
+    ///     each drum of the song's heard in one of them.
+    /// </summary>
+    public required ImmutableDictionary<int, SectionDrums> Drums { get; init; }
+
+    /// <summary>Every section's drums as the song would play them with none of their roles set, each drum heard in one of them, the very drums where none is set otherwise than drawn.</summary>
+    public required ImmutableDictionary<int, SectionDrums> DrumsUnset { get; init; }
+
+    /// <summary>What a section drew and plays of a drum's role, none where the song has no such drum (<see cref="SongSets.DrumRoleDevices" />).</summary>
+    public SectionValueTrace? DrumRoleAt(int sectionId, Settable entry) => Drums[sectionId].RoleValues.FirstOrDefault(x => x.Choice == entry.Name);
+
     /// <summary>The takes the song is given, which every stream placed in a section is drawn by (<see cref="SongTakes" />).</summary>
     public required SongTakes Takes { get; init; }
 
@@ -612,7 +624,19 @@ internal sealed record SongDecisions(
         ImmutableDictionary<int, SectionDrums> Covered(ImmutableDictionary<int, SectionDrums> planned, Func<int, SectionDrums> asKit) => absent.Contains(TrackRole.Drum)
             ? planned
             : DrumCoverage.Cover(Stream(SongStream.DrumCoverage), tracks.SongDrums, planned, drawn.CountBy(x => x).ToDictionary(), asKit);
-        var sectionDrums = Covered(plannedDrums, id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false));
+        // and with their drums' roles set, each drum joined where the song joins it with none set, so that a role set moves
+        // another section's drums only to keep every drum heard (DrumCoverage.CoverAlike), its drums with none set beside them
+        (ImmutableDictionary<int, SectionDrums> Drums, ImmutableDictionary<int, SectionDrums> Unset) CoveredAsSet(ImmutableDictionary<int, SectionDrums> planned, Func<int, SectionDrums> asKit)
+        {
+            var unset = Covered(planned.ToImmutableDictionary(x => x.Key, x => x.Value.Unset()), id => asKit(id).Unset());
+            return (absent.Contains(TrackRole.Drum) ? planned
+                : DrumCoverage.CoverAlike(Stream(SongStream.DrumCoverage), tracks.SongDrums, planned, unset, drawn.CountBy(x => x).ToDictionary(), asKit), unset);
+        }
+        var (sectionDrums, unsetDrums) = CoveredAsSet(plannedDrums, id => sectionGenerator.DrawDrums(PlanOf(id), isPercussionOnly: false));
+        // what each section drew and plays of its drums' roles, recorded once every drum is heard, for its every appearance
+        foreach (var (id, drums) in sectionDrums.OrderBy(x => x.Key))
+            foreach (var value in drums.RoleValues)
+                SongSets.Record(id, value);
         // what the meters set reach song-wide, as the song would play with every one of them as drawn: its swing and its waltz
         // and its hook intro, the riff intro's added once the sections are made
         bool HookOver(ImmutableDictionary<int, Meter> meters) => hookPlanned && overrides.Intro != false && SongFormGenerator.HookOf(sectionIds, structure.Roles, meters) is not null;
@@ -627,8 +651,8 @@ internal sealed record SongDecisions(
             using var pause = StateTrace.Pause();
             var drawnPlan = PlanOf(id) with { Meter = meterValues[id].Drawn };
             var (drawnLooped, drawnDeceives) = sectionGenerator.InMeter(drawnPlan);
-            var drawnDrums = Covered(plannedDrums.SetItem(id, sectionGenerator.DrawDrums(drawnPlan, drawnLooped, null)),
-                other => other == id ? sectionGenerator.DrawDrums(drawnPlan, drawnLooped, false) : sectionGenerator.DrawDrums(PlanOf(other), isPercussionOnly: false));
+            var drawnDrums = CoveredAsSet(plannedDrums.SetItem(id, sectionGenerator.DrawDrums(drawnPlan, drawnLooped, null)),
+                other => other == id ? sectionGenerator.DrawDrums(drawnPlan, drawnLooped, false) : sectionGenerator.DrawDrums(PlanOf(other), isPercussionOnly: false)).Drums;
             // the meters with this set alone of them, and with every set but this
             var (alone, without) = (DrawnAt(metersSet.Where(x => x != id)), DrawnAt([id]));
             var (swingAlone, swingWithout) = (SwungOver(alone), SwungOver(without));
@@ -736,6 +760,11 @@ internal sealed record SongDecisions(
                 && played.Where((id, index) => structure.KeyOf(id) == set.Section && (set.Appearance is not { } at || AppearanceAt(index) == at)).Any())
                 notApplied.Add(new NotApplied("set", $"the song has no {SongDescriptions.PartName(part)}")
                     { Section = set.Section.Value, Choice = set.Choice, Part = SongSets.NameOfPart(part), Appearance = set.Appearance });
+        // and a drum's role set of a drum the song does not have, in a song with drums, where its section is played
+        foreach (var set in overrides.Sets ?? [])
+            if (SongSets.DrumOfEntry(set.Choice) is { } drum && !absent.Contains(TrackRole.Drum) && !tracks.SongDrums.Contains(drum) && played.Any(id => structure.KeyOf(id) == set.Section))
+                notApplied.Add(new NotApplied("set", $"the song has no {drum.Name.ToLowerInvariant()}")
+                    { Section = set.Section.Value, Choice = set.Choice, Part = SongSets.NameOfPart(TrackRole.Drum), Appearance = set.Appearance });
         // a stream of each appearance's own, as a take of its section has it, as the song's are (AppearanceStream)
         IGenerationContext AppearanceStream(SongStream stream, int index) =>
             new GenerationContext(takes.Apply(Placed(seed, stream, appearances[index]), stream, StreamPlace.OfAppearance(index), structure.KeyOf(played[index]), null));
@@ -1019,6 +1048,8 @@ internal sealed record SongDecisions(
             Soloing = new SoloValues(soloValues.ToImmutable(), soloCauses.ToImmutable(), soloistPlace, soloMoved.ToImmutable()),
             MeterValues = meterValues,
             MetersReach = metersReach,
+            Drums = sectionDrums,
+            DrumsUnset = unsetDrums,
             Takes = takes,
             Chose = new SongChoices(drawnBase, drawnFacets, [..SongParts.All.Except(drawnAbsent)], drawnMood, drawnScale, drawnMeter,
                 drawnCommon.GetStateValue(StateKinds.Tempo), drawnCommon.GetStateValue(StateKinds.KeyOffset), drawnSwing.Amount),

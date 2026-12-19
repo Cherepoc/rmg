@@ -247,8 +247,8 @@ public sealed class SectionValueDomainsTest(Site site)
         using var client = new HttpClient { BaseAddress = site.Address };
         var served = JsonDocument.Parse(await client.GetStringAsync("api/songs/options")).RootElement.GetProperty("sectionValues").EnumerateArray().Select(x => x.Clone()).ToArray();
         var everyOnly = served.Where(x => x.GetProperty("everyAppearanceOnly").GetBoolean()).ToArray();
-        await Assert.That(everyOnly.Select(x => x.GetProperty("name").GetString())).IsEquivalentTo(["section.meter"]);
-        var meter = everyOnly[0].GetProperty("options")[1].GetString()!;
+        await Assert.That(everyOnly.Select(x => x.GetProperty("name").GetString()).Where(x => !x!.StartsWith("section.drumRole."))).IsEquivalentTo(["section.meter"]);
+        var meter = everyOnly.Single(x => x.GetProperty("name").GetString() == "section.meter").GetProperty("options")[1].GetString()!;
         var instrument = served.Single(x => x.GetProperty("name").GetString() == "section.instrument.bass").GetProperty("options")[5].GetString()!;
 
         await using var page = await SongPage.Open(site);

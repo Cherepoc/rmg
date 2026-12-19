@@ -2090,8 +2090,13 @@ export function createMap({
         return row;
     }
 
-    /** The rows of a group's devices the server serves (sets.js servedDevices), a cell's its part's: a row for each option of a switch or a setting, one for a pool; those the view gives a value. */
+    /**
+     *     The rows of a group's devices the server serves (sets.js servedDevices), a cell's its part's: a row for each option of
+     *     a switch or a setting, one for a pool; those the view gives a value. Not a drum's role (section.drumRole), which the
+     *     drums' own rows are to set.
+     */
     const deviceRows = (address, group) => servedDevices(group, group === "effects" ? null : address.part)
+        .filter((device) => !device.name.startsWith("section.drumRole."))
         .flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => deviceRow(address, device, option)))
         .filter((x) => x !== null);
 

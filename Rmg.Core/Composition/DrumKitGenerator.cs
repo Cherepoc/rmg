@@ -29,6 +29,11 @@ internal static class DrumKitGenerator
     /// <param name="tilt">The section's pull of its energy.</param>
     /// <param name="roles">Every one of the song's drums' role in the section, as the song and the section draw it.</param>
     /// <param name="mayLead">Whether a drum may take a lead role none of the section's drums plays (<see cref="DrumRoles.MayLead" />).</param>
+    /// <param name="set">
+    ///     The drums the editor sets a role, each leading the role it is set before any drum the section draws into it, where its
+    ///     group grooves, taking no other, and playing in the kit in the role it is set wherever it leads none, as a hi-hat set
+    ///     to colour does, or another set drum leads its role (<see cref="SongSets.DrumRoleDevices" />); with none set, the kit as drawn.
+    /// </param>
     /// <param name="companions">The sequence of whether a kit keeps a lead's companion of its role (<see cref="CompanionChance" />), apart from the kit's.</param>
     /// <param name="ownGround">Whether a drum whose main role is the ground leads it where the song has one, the kick, as a breakdown's plays with the riff.</param>
     public static SectionKit SelectKit(
@@ -39,6 +44,7 @@ internal static class DrumKitGenerator
         bool isPercussionOnly,
         IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> roles,
         Func<PercussionInstrumentDefinition, DrumRole, bool> mayLead,
+        IReadOnlyDictionary<PercussionInstrumentDefinition, DrumRole> set,
         bool ownGround
     )
     {
@@ -58,9 +64,12 @@ internal static class DrumKitGenerator
             // keeping a tom groove's time beside the hi-hat
             var playing = grooving.Where(x => roles[x] == lead).ToArray();
             var own = grooving.Where(x => x.MainRole == lead).ToArray();
-            // where none plays it, or a breakdown's ground, those that may take it, so that a genre's lead is one its pool names
-            var takers = grooving.Where(x => mayLead(x, lead)).ToArray();
+            // where none plays it, or a breakdown's ground, those that may take it, so that a genre's lead is one its pool names,
+            // but a drum set another role
+            var takers = grooving.Where(x => mayLead(x, lead) && (!set.TryGetValue(x, out var given) || given == lead)).ToArray();
             var candidates = ownGround && lead == DrumRole.Ground && own.Intersect(takers).ToArray() is { Length: > 0 } ground ? ground
+                // the drums set to play it, before any the section draws into it
+                : playing.Where(set.ContainsKey).ToArray() is { Length: > 0 } chosen ? chosen
                 : playing.Intersect(own).ToArray() is { Length: > 0 } both ? [..both, ..playing.Where(x => !LeadRoles.Contains(x.MainRole))]
                 : playing.Length > 0 ? playing : takers;
             if (candidates.Length == 0)
@@ -81,12 +90,16 @@ internal static class DrumKitGenerator
             }
         }
 
+        // and every drum set a role, in the role it is set, where no lead took it in, as a drum set a role colours or keeps
+        // time beside another leading it; none in a section of percussion only that is the kit's alone, which its rule keeps out
+        kit.AddRange(songDrums.Where(x => set.ContainsKey(x) && !kit.Contains(x) && (!isPercussionOnly || family.Contains(x))));
+
         // every drum's role in the section, a lead's the one it leads
         var sectionRoles = songDrums.ToImmutableDictionary(x => x, x => roles[x]).SetItems(leads.Select(x => KeyValuePair.Create(x.Value, x.Key)));
         if (isPercussionOnly)
         {
             var more = family.Except(kit).Select(x => new Weighted<PercussionInstrumentDefinition>(tilt.Weigh(x.Weight, x.Loudness), x));
-            kit.AddRange(PickWeighted(context, more, PercussionSections.MaxActiveDrums - kit.Count));
+            kit.AddRange(PickWeighted(context, more, Math.Max(0, PercussionSections.MaxActiveDrums - kit.Count)));
             return new SectionKit([..kit], leads.ToImmutable(), sectionRoles, ImmutableDictionary<PercussionInstrumentDefinition, PercussionInstrumentDefinition>.Empty);
         }
 

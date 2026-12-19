@@ -813,6 +813,39 @@ public sealed class SongSets
     /// <summary>Who solos in an appearance and how, decided before its sections are arranged (<see cref="SongDecisions" />).</summary>
     public static ImmutableArray<Settable> SoloDevices { get; } = [Soloing, SoloWays];
 
+    /// <summary>
+    ///     The role each drum plays in a section's groove, by the drum, one entry for each drum a song may have, in the order of
+    ///     their groups (<see cref="DrumGroups.AllDrums" />): the ground, the backbeat, the time or colour, in place of the role
+    ///     the section draws it, before the section's kit is chosen by the roles, so that the kit, the drums every section plays
+    ///     to keep each heard and their rhythms follow it (<see cref="GenreChoices.DrumRoles" />, how often a section moves a
+    ///     drum its lean). Set for every appearance only, as the song reads every section's drums before any is made; ghost
+    ///     notes and hat rolls follow the roles the song gives its drums.
+    /// </summary>
+    public static ImmutableArray<Settable> DrumRoleDevices { get; } =
+    [
+        ..DrumGroups.AllDrums.Select(drum => new Settable($"section.drumRole.{DrumPieces.NameOf(drum)}", SetKind.Pool, [..Enum.GetValues<DrumRole>().Select(NameOfRole)], null, null, false,
+            SetLanding.Section, true)
+        {
+            Names = [..GenreChoices.DrumRoles.Values.OrderBy(x => x.Name, StringComparer.Ordinal).SelectMany(x => NamesOf(x)), ..NamesOf(GenreChoices.DrumRoleMoves)],
+            Group = SetGroup.Drums, Part = TrackRole.Drum,
+            Words = [new($"{drum.Name}'s role", $"The role the {drum.Name.ToLowerInvariant()} plays in the groove every time the section plays, grounding it, on the backbeat, keeping time or colouring it.",
+                "Its rhythm still varies as the section draws it, and ghost notes and hat rolls follow the roles the song gives its drums.", ["the ground", "the backbeat", "the time", "colour"])]
+        })
+    ];
+
+    /// <summary>A drum's role as its entry names it, its option (<see cref="DrumRoleDevices" />).</summary>
+    internal static string NameOfRole(DrumRole role) => GenreChoices.Name(role.ToString());
+
+    /// <summary>The role an option of a drum's role entry names (<see cref="DrumRoleDevices" />).</summary>
+    internal static DrumRole DrumRoleOf(string name) => Enum.GetValues<DrumRole>().Single(x => NameOfRole(x) == name);
+
+    /// <summary>A drum's role entry (<see cref="DrumRoleDevices" />).</summary>
+    internal static Settable DrumRoleEntry(PercussionInstrumentDefinition drum) => DrumRoleDevices[DrumGroups.AllDrums.IndexOf(drum)];
+
+    /// <summary>The drum a drum's role entry is of, by the entry's name; none for another entry (<see cref="DrumRoleDevices" />).</summary>
+    internal static PercussionInstrumentDefinition? DrumOfEntry(string choice) =>
+        DrumRoleDevices.Select((x, i) => (x.Name, i)).Where(x => x.Name == choice).Select(x => DrumGroups.AllDrums[x.i]).FirstOrDefault();
+
     /// <summary>The devices of a part's sound the editor sets, decided in the stages that play them (<see cref="SongStages" />): its articulations, its tremolo, its instrument's variant, by the part, and the parts' levels.</summary>
     public static ImmutableArray<Settable> SoundDevices { get; } =
     [
@@ -824,20 +857,26 @@ public sealed class SongSets
 
     /// <summary>
     ///     The part an entry of a part's own sets, by the entry's name: an instrument's, an articulation's, a tremolo's and a
-    ///     variant's, and a level's and who solos by its option; none for any other entry.
+    ///     variant's, a drum's role the drums', and a level's and who solos by its option; none for any other entry.
     /// </summary>
     internal static TrackRole? PartOfEntry(string choice, string? option) =>
         choice == Levels.Name || choice == Soloing.Name ? option is null ? null : LevelPartOf(option)
+        : DrumOfEntry(choice) is not null ? TrackRole.Drum
         : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
 
     /// <summary>
-    ///     The family an entry is of, the name its parts' entries share, "section.articulation" for each part's articulation, so
-    ///     that they name the genre's options they share as one; an entry's own name for any other.
+    ///     The family an entry is of, the name its parts' or its drums' entries share, "section.articulation" for each part's
+    ///     articulation, "section.drumRole" for each drum's role, so that they name the genre's options they share as one; an
+    ///     entry's own name for any other.
     /// </summary>
-    public static string FamilyOf(Settable entry) => PartDevices.Any(x => x.Values.Contains(entry)) ? entry.Name[..entry.Name.LastIndexOf('.')] : entry.Name;
+    public static string FamilyOf(Settable entry) =>
+        PartDevices.Any(x => x.Values.Contains(entry)) || DrumRoleDevices.Contains(entry) ? entry.Name[..entry.Name.LastIndexOf('.')] : entry.Name;
 
-    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's, those its stages decide, its parts' sound and who solos and how, in that order.</summary>
-    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices, ..SoloDevices];
+    /// <summary>
+    ///     Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's, those
+    ///     its stages decide, its parts' sound, who solos and how, and its drums' roles, in that order.
+    /// </summary>
+    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices, ..SoloDevices, ..DrumRoleDevices];
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
