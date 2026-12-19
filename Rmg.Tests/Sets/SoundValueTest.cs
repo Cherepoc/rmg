@@ -66,7 +66,7 @@ public sealed class SoundValueTest
         return
         [
             ..notes.Where(x => x.IsWithin(span.Start, span.End) && x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == 0
-                               && (switched ? x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0 : !InstrumentsOverTime.Keeps(x.Value.State)))
+                               && (switched ? x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0 : !InstrumentsOverTime.Keeps(x.Value.State, false)))
         ];
     }
 

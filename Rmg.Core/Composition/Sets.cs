@@ -119,7 +119,10 @@ public enum SetGroup
     Effects,
 
     /// <summary>The drums' own devices in a section, at their cell, after their roles: ghost notes, hat rolls.</summary>
-    Drums
+    Drums,
+
+    /// <summary>Who solos in an appearance, each part's at its cell beside who plays.</summary>
+    Solos
 }
 
 /// <summary>
@@ -140,7 +143,7 @@ public sealed record SetWords(string Label, string Help, string Varies, Immutabl
 /// </summary>
 public enum StageRule
 {
-    /// <summary>The song's first appearance, whose key, tempo, mode and meter are the song's.</summary>
+    /// <summary>The song's first appearance, whose key, tempo, mode and meter are the song's, and which never solos.</summary>
     First,
 
     /// <summary>A loop, which plays in the key and the harmony of the section it loops.</summary>
@@ -158,7 +161,7 @@ public enum StageRule
     /// <summary>A value the section holds as it is, as a held home holds its first chord.</summary>
     Held,
 
-    /// <summary>A breakdown, whose riff chugs on its pedal and which no twin leads.</summary>
+    /// <summary>A breakdown, whose riff chugs on its pedal, which no twin leads and which plays no solo, a breakdown chorus's built up from the voice among them.</summary>
     Breakdown,
 
     /// <summary>A part the song leaves out, whose device nothing plays.</summary>
@@ -170,13 +173,13 @@ public enum StageRule
     /// <summary>Another device of the section's that excludes it, as a chugging riff a drone and a bass's octaves, a solo a push, stop time a polymeter.</summary>
     Excludes,
 
-    /// <summary>The song's drums marking its form, keeping no time for a ghost note or a hat roll to play around.</summary>
+    /// <summary>The song's drums marking its form, keeping no time for a ghost note or a hat roll to play around, nor a groove to solo or trade from.</summary>
     Marks,
 
     /// <summary>A device's condition the section does not meet, as ensemble hits a louder section after them, or stop time a band to stop.</summary>
     Requires,
 
-    /// <summary>A calm or a plucked section, whose broken chords ring and whose guitars pick no tremolo and build none.</summary>
+    /// <summary>A calm or a plucked section, whose broken chords ring, whose guitars pick no tremolo and build none, and which a calm one plays no solo over.</summary>
     Calm
 }
 
@@ -377,10 +380,11 @@ public sealed class SongSets
     /// <summary>
     ///     The instrument each part with notes of its own plays in an appearance, in place of the one its plan has there, by
     ///     the part: the chords, the melody, the bass, the pad, the counter-melody, the riff and the rhythm part, each a pool over
-    ///     its genre choice's options, every General MIDI instrument by its name (<see cref="GenreChoices.Instruments" />); not
-    ///     the riff's twin, which plays what the riff is set, nor the soloist, whose solos are its own.
+    ///     its genre choice's options, every General MIDI instrument by its name (<see cref="GenreChoices.Instruments" />), and
+    ///     the solo part's; a part's solo plays on the instrument set, as it plays on the one its line was planned for unset; not
+    ///     the riff's twin, which plays what the riff is set.
     /// </summary>
-    public static ImmutableDictionary<TrackRole, Settable> Instruments { get; } = GenreChoices.InstrumentPools.Where(x => x.Role != TrackRole.Solo)
+    public static ImmutableDictionary<TrackRole, Settable> Instruments { get; } = GenreChoices.InstrumentPools
         .ToImmutableDictionary(x => x.Role, x => new Settable($"section.{GenreChoices.Instruments[x.Role].Name}", SetKind.Pool,
             [..GenreChoices.Instruments[x.Role].Options.Select(o => o.Name)], null, null, false, SetLanding.Stage, false) { Names = NamesOf(GenreChoices.Instruments[x.Role]) });
 
@@ -662,6 +666,9 @@ public sealed class SongSets
     /// <summary>The devices of a section's lines and harmony the editor sets, decided in the stages that play them after the song is put together (<see cref="SongStages" />).</summary>
     public static ImmutableArray<Settable> StageDevices { get; } = [Pedal, InnerHarmony, CallAndResponse, SoloAnswers, LineChords];
 
+    // the parts whose sound the editor sets, each with an instrument of its own but the soloist, whose solos are its own
+    private static IEnumerable<TrackRole> SoundParts => Instruments.Keys.Where(x => x != TrackRole.Solo);
+
     /// <summary>
     ///     How a part articulates its notes in an appearance, each on or off, by the part, the options its role plays
     ///     (<see cref="Composition.Articulations.Allows" />): a line's steps slurred, a piano's held chords rolled, the chords struck short,
@@ -669,7 +676,7 @@ public sealed class SongSets
     ///     place of the part's own for the song (<see cref="GenreChoices.Articulation" />); not the riff's twin, which plays as
     ///     the riff, nor the soloist, whose solos are its own.
     /// </summary>
-    public static ImmutableDictionary<TrackRole, Settable> Articulations { get; } = Instruments.Keys.ToImmutableDictionary(role => role, role =>
+    public static ImmutableDictionary<TrackRole, Settable> Articulations { get; } = SoundParts.ToImmutableDictionary(role => role, role =>
     {
         ImmutableArray<string> options = [..Composition.Articulations.Flags.Select(x => x.Option).Where(x => Composition.Articulations.Allows(role, x))];
         return new Settable($"section.articulation.{NameOfPart(role)}", SetKind.Switch, options, null, null, false, SetLanding.Stage, false)
@@ -699,7 +706,7 @@ public sealed class SongSets
     ///     appearance or over a build into a drop, a line's or a part's chords, by the part (<see cref="Composition.Articulations.Allows" />,
     ///     <see cref="GenreChoices.Articulation" />, its speed and whether it is carried through its rests the song's).
     /// </summary>
-    public static ImmutableDictionary<TrackRole, Settable> Tremolos { get; } = Instruments.Keys
+    public static ImmutableDictionary<TrackRole, Settable> Tremolos { get; } = SoundParts
         .Where(role => Composition.Articulations.Allows(role, "tremolo") || Composition.Articulations.Allows(role, "tremoloBuild"))
         .ToImmutableDictionary(role => role, role =>
         {
@@ -727,7 +734,7 @@ public sealed class SongSets
     ///     instrument of its own, a slapped bass or a muted guitar: never, in a bar now and then, or on its accents, by the part
     ///     (<see cref="GenreChoices.ArticulationModes" />, <see cref="InstrumentsOverTime.Variants" />); the riff's twin the riff's.
     /// </summary>
-    public static ImmutableDictionary<TrackRole, Settable> ArticulationModes { get; } = Instruments.Keys.ToImmutableDictionary(role => role, role =>
+    public static ImmutableDictionary<TrackRole, Settable> ArticulationModes { get; } = SoundParts.ToImmutableDictionary(role => role, role =>
         new Settable($"section.articulationMode.{NameOfPart(role)}", SetKind.Pool, [..InstrumentsOverTime.Modes.Select(x => NameOfMode(x.Mode))], null, null, false, SetLanding.Stage, false)
         {
             Names = NamesOf(GenreChoices.ArticulationModes), Group = SetGroup.Style, Part = role,
@@ -760,6 +767,52 @@ public sealed class SongSets
     /// <summary>The part a level's option names, the drums as one (<see cref="Levels" />).</summary>
     internal static TrackRole LevelPartOf(string option) => Enum.GetValues<TrackRole>().Single(x => GenreChoices.Name(x.ToString()) == option);
 
+    /// <summary>
+    ///     Which parts solo in an appearance, each on or off, by the part, the drums alone or trading with a pitched solo by its
+    ///     ways (<see cref="SoloWays" />): the soloists it drew, those set on joining them and those set off leaving, a pitched
+    ///     solo played in place of the melody, how several share it and its step as the appearance draws them, where it drew
+    ///     none too (<see cref="GenreChoices.Solos" />, <see cref="GenreChoices.Soloists" />, how many and how they share it its
+    ///     leans).
+    /// </summary>
+    public static Settable Soloing { get; } = new("section.solos", SetKind.Switch, [..Composition.Solos.Soloists.Select(x => NameOfPart(x.Part))], null, null, false,
+        SetLanding.Appearance, false)
+    {
+        Names = [..NamesOf(GenreChoices.Solos, "sections"), ..NamesOf(GenreChoices.Soloists), ..NamesOf(GenreChoices.SoloCount), ..NamesOf(GenreChoices.SoloShare)],
+        Group = SetGroup.Solos,
+        Chances = Composition.Solos.Soloists.ToImmutableDictionary(x => NameOfPart(x.Part), x => ImmutableArray.Create($"{GenreChoices.Soloists.Name}.{NameOfPart(x.Part)}")),
+        Words = [..Composition.Solos.Soloists.Select(x => SongDescriptions.PartName(x.Part)).Select(part => new SetWords("Solos here",
+            $"Whether the {part} {(part.EndsWith('s') ? "solo" : "solos")} here, a pitched solo in place of the melody and the drums alone or trading turns with it.",
+            "Its line, how several soloists share it and its ways still vary as the song draws them.", ["no solo", "a solo"]))]
+    };
+
+    /// <summary>
+    ///     The ways an appearance's solo plays, each on or off: trading with the drums, twinned by a second part, the band's
+    ///     hits under a drum solo, a line of its own over the chords, rolled round the tune, and its later passes backed
+    ///     (<see cref="GenreChoices.Solos" />); played where its solo can take them, the solo itself as who solos has it.
+    /// </summary>
+    public static Settable SoloWays { get; } = new("solos", SetKind.Switch, ["trades", "twins", "hits", "own", "rolls", "backgrounds"], null, null, false, SetLanding.Appearance, false)
+    {
+        Names = NamesOf(GenreChoices.Solos, "trades", "twins", "hits", "own", "rolls", "backgrounds"), Group = SetGroup.Effects,
+        Chances = new[] { "trades", "twins", "hits", "own", "rolls", "backgrounds" }.ToImmutableDictionary(x => x, x => ImmutableArray.Create($"{GenreChoices.Solos.Name}.{x}")),
+        Words =
+        [
+            new("Trades", "Whether a pitched solo trades turns with the drums, as a jazz band trades fours.", SoloVaries, ["no trades", "trades with the drums"]),
+            new("Twin", "Whether a solo of one pitched part is played by a second part with it a third away, a twin-guitar break.", SoloVaries, ["one part", "twinned"]),
+            new("Hits", "Whether the band strikes its chord together under a drum solo, every bar or every second, rather than resting.",
+                "Whether it strikes every bar or every second still varies as the song draws it.", ["the band resting", "the band's hits"]),
+            new("Own line", "Whether a pitched solo plays a line of its own over the chords rather than on the melody's.", SoloVaries, ["on the melody", "a line of its own"]),
+            new("Rolls", "Whether a solo on the melody rolls 8ths of its chords round the tune's notes, as a bluegrass break does.", SoloVaries, ["the tune as sung", "rolled round the tune"]),
+            new("Backgrounds", "Whether the riff or the counter-melody backs a pitched solo's later passes, where it plays two or more and the part would rest.",
+                "How it backs them still varies as the song draws it.", ["no backing", "backed"])
+        ]
+    };
+
+    // what may still vary under a set of a solo's way: its line
+    private const string SoloVaries = "Its line still varies as the song draws it.";
+
+    /// <summary>Who solos in an appearance and how, decided before its sections are arranged (<see cref="SongDecisions" />).</summary>
+    public static ImmutableArray<Settable> SoloDevices { get; } = [Soloing, SoloWays];
+
     /// <summary>The devices of a part's sound the editor sets, decided in the stages that play them (<see cref="SongStages" />): its articulations, its tremolo, its instrument's variant, by the part, and the parts' levels.</summary>
     public static ImmutableArray<Settable> SoundDevices { get; } =
     [
@@ -771,10 +824,10 @@ public sealed class SongSets
 
     /// <summary>
     ///     The part an entry of a part's own sets, by the entry's name: an instrument's, an articulation's, a tremolo's and a
-    ///     variant's, and a level's by its option; none for any other entry.
+    ///     variant's, and a level's and who solos by its option; none for any other entry.
     /// </summary>
     internal static TrackRole? PartOfEntry(string choice, string? option) =>
-        choice == Levels.Name ? option is null ? null : LevelPartOf(option)
+        choice == Levels.Name || choice == Soloing.Name ? option is null ? null : LevelPartOf(option)
         : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
 
     /// <summary>
@@ -783,8 +836,8 @@ public sealed class SongSets
     /// </summary>
     public static string FamilyOf(Settable entry) => PartDevices.Any(x => x.Values.Contains(entry)) ? entry.Name[..entry.Name.LastIndexOf('.')] : entry.Name;
 
-    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's, those its stages decide and its parts' sound, in that order.</summary>
-    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices];
+    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's, those its stages decide, its parts' sound and who solos and how, in that order.</summary>
+    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices, ..SoloDevices];
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];

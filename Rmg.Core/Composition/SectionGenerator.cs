@@ -1957,6 +1957,51 @@ internal sealed record GeneratedSection(
     /// <summary>The part backing its solo's later passes and how, none where none does (<see cref="Solos.Backgrounds" />).</summary>
     public (TrackRole Part, SoloBackground Kind)? Background { get; init; }
 
+    /// <summary>The parts the appearance rests as arranged before its solo, whichever it plays (<see cref="RestingWith" />).</summary>
+    public ImmutableHashSet<TrackRole> SoloFree { get; init; } = [];
+
+    /// <summary>The parts its texture leaves out throughout, where it plays no solo.</summary>
+    public ImmutableHashSet<TrackRole> TextureResting { get; init; } = [];
+
+    /// <summary>Each part that may back a solo that the appearance keeps from backing one, with why in words (<see cref="BackingOf" />).</summary>
+    public ImmutableDictionary<TrackRole, string> BackingKept { get; init; } = ImmutableDictionary<TrackRole, string>.Empty;
+
+    /// <summary>
+    ///     The parts the appearance rests with a solo, as arranged before it (<see cref="SoloFree" />): a drum solo every part but
+    ///     the drums, one over the band's hits its lines, a pitched solo the counter-melody and the pad, and the riff's twin where
+    ///     the riff solos, but its soloists, the melody, whose line it is, and the part backing it; and with none, the parts its
+    ///     texture leaves out throughout.
+    /// </summary>
+    public ImmutableHashSet<TrackRole> RestingWith(SoloPlan? solo) => solo switch
+    {
+        null => SoloFree.Union(TextureResting),
+        { IsDrumSolo: true, HitEvery: 0 } => [..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)],
+        { IsDrumSolo: true } => SoloFree.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]),
+        _ => SoloFree.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists)
+            .Remove(TrackRole.Melody).Except(BackingOf(solo) is { } backing ? [backing.Part] : [])
+    };
+
+    // the part that would back a pitched solo's later passes, the first of the riff and the counter-melody the section has with
+    // notes that does not solo
+    private TrackRole? Backer(SoloPlan solo) =>
+        Solos.BackgroundParts.Where(x => !Absent.Contains(x) && HasNotes(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault();
+
+    /// <summary>
+    ///     The part backing a pitched solo backed in the appearance and how (<see cref="Solos.Backgrounds" />), where it plays
+    ///     two passes or more: the first of the riff and the counter-melody the section has that does not solo, where it rests
+    ///     through the solo, by the appearance's draws or to make room for it, not where the song holds it back yet, the section's
+    ///     form or a breakdown leaves it out (<see cref="BackingKept" />); none otherwise.
+    /// </summary>
+    public (TrackRole Part, SoloBackground Kind)? BackingOf(SoloPlan? solo) =>
+        solo is { IsDrumSolo: false, Background: { } kind } && Plays >= 2 && Backer(solo) is { } part && !BackingKept.ContainsKey(part) ? (part, kind) : null;
+
+    /// <summary>Why a pitched solo backed plays with no background in the appearance, in words; none where one backs it (<see cref="BackingOf" />).</summary>
+    public string? BackingCause(SoloPlan solo) =>
+        BackingOf(solo) is not null ? null
+        : Backer(solo) is not { } part ? "no riff nor counter-melody plays here free to back it"
+        : Plays < 2 ? "the solo plays a single pass here, with no later one to back"
+        : BackingKept[part];
+
     /// <summary>
     ///     Whether the voice's draw left the appearance, a verse, without its melody (<see cref="GenreChoices.Voice" />), its
     ///     melody resting as it plays, not one a solo takes or plays through.
@@ -2124,46 +2169,38 @@ internal sealed record GeneratedSection(
             if ((keepsTexture || Breakdown) && texture.Kind != TextureKind.Steady)
                 texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady, ImmutableHashSet<TrackRole>.Empty, keepsTexture ? TextureRule.KeepsTexture : TextureRule.Breakdown);
             var textureRule = texture.Rule;
+            // the parts that may back a solo kept from it: held back yet, left out by the section's form or a breakdown, or the
+            // riff playing through, which the solo leaves playing
+            var kept = Solos.BackgroundParts.Select(x => (Part: x, Cause: holding.Contains(x) ? $"the song holds the {SongDescriptions.PartName(x)} back yet"
+                    : Form.Leaves.Contains(x) ? $"the section's form leaves the {SongDescriptions.PartName(x)} out"
+                    : breakdownRests.Contains(x) ? $"the breakdown leaves the {SongDescriptions.PartName(x)} out"
+                    : x == TrackRole.Riff && !resting.Contains(x) ? "the riff plays on through the solo here, backing none of its passes"
+                    : null))
+                .Where(x => x.Cause is not null).ToImmutableDictionary(x => x.Part, x => x.Cause!);
+            var free = this with { SoloFree = resting, TextureResting = texture.Resting, BackingKept = kept };
             GeneratedSection Arranged(GeneratedSection section) => section with { PlaysRules = rules.ToImmutable(), TextureRule = textureRule };
             // a solo plays through: a drum solo the drums alone, a pitched one its soloists and the melody, whose line it is,
             // improvised through
             if (solo is not null && texture.Kind != (solo is { IsDrumSolo: true, HitEvery: 0 } ? TextureKind.Alone : TextureKind.Steady))
                 textureRule = TextureRule.Solo;
-            if (solo is { IsDrumSolo: true, HitEvery: 0 })
-            {
-                Step([..Roles.Values.Distinct().Where(x => x != TrackRole.Drum)], PlaysRule.Solo);
-                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }), improvisation);
-            }
-            // or the drums over the band's hits, the band playing its chords and its bass, which stop time strikes as hits, and
-            // its lines resting
-            if (solo is { IsDrumSolo: true })
-            {
-                Step(resting.Union([TrackRole.Melody, TrackRole.CounterMelody, TrackRole.Pad, TrackRole.Solo]), PlaysRule.Solo);
-                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }), improvisation);
-            }
-            // and the counter-melody and the pad make room for it, unless they solo, and the riff's twin where the riff solos,
-            // whose line it would harmonise as it was
+            // a drum solo the drums alone; the drums over the band's hits, the band playing its chords and its bass, which stop
+            // time strikes as hits, and its lines resting; a pitched solo, the counter-melody and the pad making room for it,
+            // unless they solo, and the riff's twin where the riff solos, whose line it would harmonise as it was, its later
+            // passes backed where they are (RestingWith)
             if (solo is not null)
-            {
-                Step(resting.Union([TrackRole.CounterMelody, TrackRole.Pad]).Union(solo.Soloists.Contains(TrackRole.Riff) ? [TrackRole.RiffTwin] : []).Except(solo.Soloists).Remove(TrackRole.Melody),
-                    PlaysRule.Solo);
-                // its later passes backed, where it plays two or more, by the first of the riff and the counter-melody the section
-                // has that does not solo, where that rests through the solo by the appearance's draws or to make room for it, not
-                // where the song holds it back yet or the section's form leaves it out; none where it plays already
-                var part = solo.Background is not null && Plays >= 2
-                    ? Solos.BackgroundParts.Where(x => !Absent.Contains(x) && HasNotes(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault()
-                    : null;
-                (TrackRole, SoloBackground)? background = part is { } backing && resting.Contains(backing) && !holding.Contains(backing) && !Form.Leaves.Contains(backing) && !breakdownRests.Contains(backing)
-                    ? (backing, solo.Background!.Value)
-                    : null;
-                if (background is { } backs)
-                    Step(resting.Remove(backs.Item1), PlaysRule.Solo);
-                return (Arranged(this with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo, Background = background }), 1);
-            }
+                Step(free.RestingWith(solo with { Background = null }), PlaysRule.Solo);
+            if (free.BackingOf(solo) is { } backs)
+                Step(resting.Remove(backs.Part), PlaysRule.Solo);
+            if (solo is { IsDrumSolo: true, HitEvery: 0 })
+                return (Arranged(free with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Alone, AloneParts = [TrackRole.Drum], Solo = solo }), improvisation);
+            if (solo is { IsDrumSolo: true })
+                return (Arranged(free with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo }), improvisation);
+            if (solo is not null)
+                return (Arranged(free with { Voiced = false, Resting = resting, PhraseSilent = steady, TextureKind = TextureKind.Steady, Solo = solo, Background = free.BackingOf(solo) }), 1);
             // and the parts its texture leaves out throughout, where it plays one part alone in its one phrase
             var voicedHere = voiced && resting.Contains(TrackRole.Melody);
-            Step(resting.Union(texture.Resting), PlaysRule.Texture);
-            return (Arranged(this with { Voiced = voicedHere, Resting = resting, PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }), improvisation);
+            Step(free.RestingWith(null), PlaysRule.Texture);
+            return (Arranged(free with { Voiced = voicedHere, Resting = resting, PhraseSilent = texture.PhraseSilent, TextureKind = texture.Kind, AloneParts = texture.Alone }), improvisation);
         }
     }
 

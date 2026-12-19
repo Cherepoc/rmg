@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,12 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 8
-        Every("solos", 7, Class.AwaitingEntry, "step 8"),
-        Every("soloCount", 3, Class.AwaitingEntry, "step 8"),
-        Every("soloShare", 2, Class.AwaitingEntry, "step 8"),
-        Every("soloists", 9, Class.AwaitingEntry, "step 8"),
-        Every("instrument.solo", 128, Class.AwaitingEntry, "step 8"),
         // its entry in step 9
         Every("drumRoleMoves", 2, Class.AwaitingEntry, "step 9"),
         Every("drumRole.ground", 23, Class.AwaitingEntry, "step 9"),
@@ -245,10 +239,10 @@ public sealed class RegistryTest
         ["SectionLength"] = [("Composition/SectionLength.cs", 1), ("Composition/Sets.cs", 2)],
         ["SectionPedal"] = [("Composition/SectionPedals.cs", 1), ("Composition/Sets.cs", 1)],
         ["SoloAnswers"] = [("Composition/SoloAnswers.cs", 1), ("Composition/Sets.cs", 1)],
-        ["SoloCount"] = [("Composition/DrumSolos.cs", 1), ("Composition/Solos.cs", 1)],
-        ["SoloShare"] = [("Composition/DrumSolos.cs", 1), ("Composition/Solos.cs", 1)],
-        ["Soloists"] = [("Composition/Solos.cs", 1)],
-        ["Solos"] = [("Composition/Solos.cs", 8)],
+        ["SoloCount"] = [("Composition/DrumSolos.cs", 1), ("Composition/Sets.cs", 1), ("Composition/Solos.cs", 1)],
+        ["SoloShare"] = [("Composition/DrumSolos.cs", 1), ("Composition/Sets.cs", 1), ("Composition/Solos.cs", 1)],
+        ["Soloists"] = [("Composition/Sets.cs", 2), ("Composition/Solos.cs", 1)],
+        ["Solos"] = [("Composition/Sets.cs", 3), ("Composition/Solos.cs", 8)],
         ["StopTime"] = [("Composition/Sets.cs", 1), ("Composition/StopTime.cs", 2)],
         ["Sung"] = [("Composition/BarStateGenerator.cs", 1), ("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Texture"] = [("Composition/Sets.cs", 2), ("Composition/Texture.cs", 1)],

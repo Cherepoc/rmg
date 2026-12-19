@@ -309,7 +309,7 @@ internal static class TracePoints
     /// </summary>
     public const string Solo = "Solo";
 
-    /// <summary>A pitched solo a second part joins as its twin, a third apart (an <c>(int Index, TrackRole Second)</c>, by the appearance's place; <see cref="Composition.Solos.WithTwin" />).</summary>
+    /// <summary>A pitched solo a second part joins as its twin, a third apart (an <c>(int Index, TrackRole Second)</c>, by the appearance's place; <see cref="Composition.Solos.Twinned" />).</summary>
     public const string SoloTwin = "Solo twin";
 
     /// <summary>

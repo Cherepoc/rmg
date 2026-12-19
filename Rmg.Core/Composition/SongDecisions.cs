@@ -95,6 +95,9 @@ internal sealed record SongDecisions(
     /// <summary>The values the editor sets its parts in its sections, which the stages after assembly play too (<see cref="SongSets" />).</summary>
     public required SongSets Sets { get; init; }
 
+    /// <summary>What every appearance drew and plays of who solos and how, why a rule plays a set otherwise, and where the song placed its solo part's own solo (<see cref="Composition.SoloValues" />).</summary>
+    public required SoloValues Soloing { get; init; }
+
     /// <summary>What every section drew and plays of its meter, by its id, and what a meter set reaches beyond it (<see cref="MeterValue" />).</summary>
     public required ImmutableDictionary<int, MeterValue> MeterValues { get; init; }
 
@@ -796,55 +799,73 @@ internal sealed record SongDecisions(
         // nor over the appearances a stripped song adds for its ending, whose parts leave one by one, which a solo resting
         // them would leave none of
         bool Strips(int index) => plan.Ending == EndingKind.Strip && index >= played.Length - fading;
-        bool PlaysNoSolo(int index) => generateSection(played[index]) is { Breakdown: true } or { Form.Kind: SectionFormKind.Calm } || breakdownChorus && index == sectionIds.Length - 1
-                                       || head.Contains(index) || Strips(index);
+        // the rule keeping every solo out of an appearance, with its words, none where it plays one
+        (StageRule Rule, string Cause)? KeepsOut(int index) =>
+            generateSection(played[index]) is { Breakdown: true } ? (StageRule.Breakdown, "a breakdown plays no solo, its band resting to its chugs")
+            : generateSection(played[index]) is { Form.Kind: SectionFormKind.Calm } ? (StageRule.Calm, "a calm section plays no solo, its guitars resting to its broken chords")
+            : breakdownChorus && index == sectionIds.Length - 1 ? (StageRule.Breakdown, "a breakdown chorus builds up from the voice, with no solo")
+            : head.Contains(index) ? (StageRule.Requires, "the head played out plays the tune, with no solo")
+            : Strips(index) ? (StageRule.Requires, "the song's ending leaves its parts one by one, with none left to solo over")
+            : null;
+        bool PlaysNoSolo(int index) => KeepsOut(index) is not null;
         // a later appearance played as a solo now and then, each from a sequence of its own, by the section's facets, and
-        // one the soloist's where the song has it, in an appearance that plays one
-        var drawnSolos = Composition.Solos.WithSoloist(
+        // one the soloist's where the song has it, in an appearance that plays one; and what a solo set there takes of its
+        // draws, made all the same
+        SoloDraw[] soloDraws = [..played.Select((id, index) => Composition.Solos.DrawWhole(AppearanceStream(SongStream.Solos, index), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))];
+        var placedSolos = Composition.Solos.WithSoloist(
             Stream(SongStream.SoloistSolo),
-            [..played.Select((id, index) => Composition.Solos.Draw(AppearanceStream(SongStream.Solos, index), index, structure.Roles[id], generateSection(id).Facets, partsAt[index], genre))],
+            [..soloDraws.Select(x => x.Solo)],
             [..played.Select(id => structure.Roles[id])],
             [..played.Select(id => generateSection(id).Facets[Facet.Melody])],
             [..SongParts.All.Except(absent)],
             [..played.Select((_, index) => PlaysNoSolo(index))],
             genre
         );
-        // and none drawn where it plays none, the appearance played as it is, its draws made all the same
-        drawnSolos = [..drawnSolos.Select((x, index) => PlaysNoSolo(index) ? null : x)];
-        // a pitched solo trading with the drums now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithTrade(AppearanceStream(SongStream.SoloTrades, index), x,
-            generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre))];
-        // and a solo on the melody rolling round the tune now and then, each from a sequence of its own
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithRolls(AppearanceStream(SongStream.SoloRolls, index), x,
-            generateSection(played[index]).Facets[Facet.Melody], genre))];
-        // and played by two parts together a third apart now and then, each from a sequence of its own
-        // the appearances a twin joins, which the trace records
-        var twinned = new HashSet<int>();
-        drawnSolos = [..drawnSolos.Select((x, index) =>
+        // the appearance the song placed its solo part's own solo in, where it placed one
+        var soloistPlace = Enumerable.Range(0, played.Length).Where(index => !ReferenceEquals(placedSolos[index], soloDraws[index].Solo)).Cast<int?>().FirstOrDefault();
+        // and its solo's ways, each from a sequence of its own, drawn whatever the solo: a pitched solo trading with the drums
+        // now and then, a solo on the melody rolling round the tune, one played by two parts together a third apart, a
+        // pitched solo's later passes backed, which part backs it and whether it plays left to the appearance
+        // (GeneratedSection.Appear), and a drum solo over the band's hits
+        SoloWaysDrawn[] soloWays =
+        [
+            ..played.Select((id, index) =>
+            {
+                var facets = generateSection(id).Facets;
+                var trades = Composition.Solos.DrawTrade(AppearanceStream(SongStream.SoloTrades, index), facets[Facet.Melody], genre);
+                var rolls = Composition.Solos.DrawRolls(AppearanceStream(SongStream.SoloRolls, index), facets[Facet.Melody], genre);
+                var (twins, twinStep) = Composition.Solos.DrawTwin(AppearanceStream(SongStream.SoloTwins, index), facets[Facet.Melody], genre);
+                var (backs, backKind) = Composition.Solos.DrawBackground(AppearanceStream(SongStream.SoloBackgrounds, index), facets[Facet.Form], genre);
+                var (hits, second) = Composition.Solos.DrawHits(AppearanceStream(SongStream.SoloHits, index), facets[Facet.Groove], genre);
+                return new SoloWaysDrawn(trades, rolls, twins, twinStep, backs, backKind, hits, second);
+            })
+        ];
+        // and who solos and how as the editor sets it over what each appearance drew (SongSets.Soloing, SongSets.SoloWays),
+        // none where it plays none, the drums marking the form soloing and trading in none, recorded with what it would play
+        // with none set; the appearances a twin joins, which the trace records
+        var soloValues = ImmutableDictionary.CreateBuilder<(int, string, string), SectionValueTrace>();
+        var soloCauses = ImmutableDictionary.CreateBuilder<(int, string, string), string>();
+        SoloPlace[] soloPlaces =
+        [
+            ..played.Select((id, index) => new SoloPlace(index, id, structure.KeyOf(id), sets.At(AppearanceAt(index)), soloDraws[index], placedSolos[index], soloWays[index],
+                partsAt[index], [..SongParts.All.Except(absent)], KeepsOut(index), drumJob != DrumJob.Groove, stopTimeSkipped))
+        ];
+        SoloDecision.Decided[] soloDecided = [..soloPlaces.Select(SoloDecision.Decide)];
+        foreach (var (decided, index) in soloDecided.Select((x, i) => (x, i)))
         {
-            var twin = Composition.Solos.WithTwin(AppearanceStream(SongStream.SoloTwins, index), x,
-                generateSection(played[index]).Facets[Facet.Melody], partsAt[index], genre);
-            if (!ReferenceEquals(twin, x))
-                twinned.Add(index);
-            return twin;
-        })];
-        // and a pitched solo's later passes backed now and then, each from a sequence of its own, which part backs it and
-        // whether it plays left to the appearance (GeneratedSection.Appear)
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithBackground(AppearanceStream(SongStream.SoloBackgrounds, index), x,
-            generateSection(played[index]).Facets[Facet.Form], genre))];
-        // and a drum solo over the band's hits now and then, from a sequence of its own, drawn all the same where the song
-        // plays no stop time to strike them, which leaves the solo as it is
-        drawnSolos = [..drawnSolos.Select((x, index) => Composition.Solos.WithHits(AppearanceStream(SongStream.SoloHits, index), x,
-            generateSection(played[index]).Facets[Facet.Groove], genre) is var hit && stopTimeSkipped ? x : hit)];
-        // drums that only mark the form neither solo nor trade, as they play no groove to solo from, the appearance played as
-        // it is, or by its pitched soloists alone
-        if (drumJob != DrumJob.Groove)
-            drawnSolos = [..drawnSolos.Select(x => x is { IsDrumSolo: true } ? null : x is { TradesWithDrums: true } ? x with { Soloists = [..x.Soloists.Where(s => s != TrackRole.Drum)] } : x)];
+            foreach (var value in decided.Values)
+                soloValues[(index, value.Choice, value.Option!)] = value;
+            foreach (var (key, cause) in decided.Causes)
+                soloCauses[(index, key.Choice, key.Option)] = cause;
+        }
+        // the parts a solo set otherwise than it would play unset moves in each appearance, which its section's later
+        // appearances follow
+        var soloMoved = ImmutableDictionary.CreateBuilder<int, ImmutableHashSet<TrackRole>>();
         for (var index = 0; index < played.Length; index++)
         {
             cancellation.ThrowIfCancellationRequested();
             var id = played[index];
-            var solo = drawnSolos[index];
+            var solo = soloDecided[index].Solo;
             var energyStep = energySteps[index];
             var section = MadeAt(index).Appear(
                 IdentityOf(identities[index]),
@@ -872,11 +893,18 @@ internal sealed record SongDecisions(
                 Energy = section.Energy + energyStep
             };
             StateTrace.RecordSection(TracePoints.AppearanceEnergy, SectionGenerator.SectionTrace, id, $"{section.Energy:F2}", (index, section.Energy));
+            // and its backgrounds as the appearance, arranged, backs its solo, set or not
+            var (backgrounds, backgroundsCause) = SoloDecision.DecideBackgrounds(soloPlaces[index], section.BackingCause);
+            soloValues[(index, backgrounds.Choice, backgrounds.Option!)] = backgrounds;
+            if (backgroundsCause is not null)
+                soloCauses[(index, backgrounds.Choice, backgrounds.Option!)] = backgroundsCause;
+            if (section.Resting.SymmetricExcept(section.RestingWith(soloDecided[index].Unset)) is { IsEmpty: false } moved)
+                soloMoved[index] = moved;
             if (solo is not null)
             {
                 solos[index] = solo;
                 StateTrace.RecordSection(TracePoints.Solo, SectionGenerator.SectionTrace, id, $"{string.Join(", ", solo.Soloists)} {solo.Mode}", (index, solo));
-                if (twinned.Contains(index))
+                if (soloDecided[index].Twinned)
                     StateTrace.RecordSection(TracePoints.SoloTwin, SectionGenerator.SectionTrace, id, $"{solo.Soloists[^1]}", (index, solo.Soloists[^1]));
             }
             if (section.Background is { } background)
@@ -988,6 +1016,7 @@ internal sealed record SongDecisions(
             Louder = [..energies.Select(x => x > songStateMap.GetStateValue(CompositionStateKinds.Energy) + 1e-9)],
             Edits = new SongEdits(notApplied.ToImmutable(), overridden.ToImmutable()),
             Sets = sets,
+            Soloing = new SoloValues(soloValues.ToImmutable(), soloCauses.ToImmutable(), soloistPlace, soloMoved.ToImmutable()),
             MeterValues = meterValues,
             MetersReach = metersReach,
             Takes = takes,

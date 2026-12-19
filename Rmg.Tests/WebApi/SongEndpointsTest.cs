@@ -333,10 +333,11 @@ public sealed class SongEndpointsTest
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo([
                 "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
-                "section.instrument.rhythm", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
+                "section.instrument.rhythm", "section.instrument.solo", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
                 "section.stops", "ensembleHits", "turnaround", "vamp", "planing", "deceptiveCadence", "section.pedal", "harmonyDevices", "callAndResponse", "soloAnswers", "lineChords",
                 ..new[] { "articulation", "articulationMode" }.SelectMany(x => new[] { "bass", "chords", "counterMelody", "melody", "pad", "riff", "rhythm" }.Select(p => $"section.{x}.{p}")),
-                "section.tremolo.chords", "section.tremolo.melody", "section.tremolo.pad", "section.tremolo.riff", "section.tremolo.rhythm", "levels"
+                "section.tremolo.chords", "section.tremolo.melody", "section.tremolo.pad", "section.tremolo.riff", "section.tremolo.rhythm", "levels",
+                "section.solos", "solos"
             ]);
             // the devices each with its group and its rows' words, a part's style and the drums' at the part's cell, the band's
             // at the section's head; a setting's and a switch's a row for each option, its ends off and on or least and most, a
@@ -356,7 +357,7 @@ public sealed class SongEndpointsTest
             foreach (var entry in SongSets.Devices)
                 await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);
             await Assert.That(options.Where(x => x.Group is not null).GroupBy(x => x.Group).ToDictionary(x => x.Key!, x => x.Count()))
-                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 26, ["drums"] = 2, ["effects"] = 13 });
+                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 26, ["drums"] = 2, ["effects"] = 14, ["solos"] = 1 });
             await Assert.That(options.Where(x => x.Group is null).All(x => x.Part is null && x.Words is null)).IsTrue();
             // a part's instrument every General MIDI instrument, its role's own first, and no other entry a role's
             foreach (var instrument in options.Where(x => x.Name.StartsWith("section.instrument.")))

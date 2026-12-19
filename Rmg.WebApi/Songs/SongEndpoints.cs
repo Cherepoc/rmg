@@ -215,8 +215,8 @@ public static class SongEndpoints
 /// <param name="Modes">The scales a song may start in, by their names.</param>
 /// <param name="SectionValues">
 ///     The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />), each part's
-///     instrument (<see cref="SongSets.Instruments" />), and the devices of its lines, its drums and its band
-///     (<see cref="SongSets.LineDevices" />, <see cref="SongSets.DrumDevices" />).
+///     instrument (<see cref="SongSets.Instruments" />), and its devices, its lines', its drums', its band's and who solos
+///     (<see cref="SongSets.Devices" />).
 /// </param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
     ImmutableArray<SectionValueOption> SectionValues);
@@ -235,7 +235,7 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 ///     instrument after them (<see cref="SongSets.RoleOptionsOf" />); none for any other.
 /// </param>
 /// <param name="Group">
-///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c> or <c>drums</c>, <see cref="Settable.Group" />);
+///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c>, <c>drums</c> or <c>solos</c>, <see cref="Settable.Group" />);
 ///     none for an entry whose rows the page words itself.
 /// </param>
 /// <param name="Part">The part whose cell shows its rows, by its name, <c>drum</c> for the drums'; none for one shown at the section's head or with no group.</param>

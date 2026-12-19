@@ -531,9 +531,9 @@ public sealed class DeviceValuesTest(Site site)
         foreach (var (target, part, box) in new[] { (Head(page, column), (string?)null, ".map-effects"), (Cell(page, "bass", column), "bass", ".map-how-plays"), (Cell(page, "drum", column), "drum", ".map-how-plays") })
         {
             await Unfold(page, target, box);
-            // the parts' levels, a style of no one part, have no row yet
+            // the parts' levels, a style of no one part, and who solos have no row yet
             foreach (var device in served.Where(x => x.GetProperty("part").ValueKind == JsonValueKind.Null
-                         ? part is null && x.GetProperty("group").GetString() != "style"
+                         ? part is null && x.GetProperty("group").GetString() == "effects"
                          : x.GetProperty("part").GetString() == part))
             {
                 var name = device.GetProperty("name").GetString()!;

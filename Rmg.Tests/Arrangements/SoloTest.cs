@@ -33,11 +33,11 @@ public sealed class SoloTest
         var plain = Unconventionality.Generate(0, _ => context);
         var wild = Unconventionality.Generate(1, _ => context);
 
-        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.Draw(context, 1, SectionRole.Free, plain, Band, Genre.None) is null)).IsTrue();
-        var solos = Enumerable.Range(0, 4000).Count(_ => Solos.Draw(context, 1, SectionRole.Free, wild, Band, Genre.None) is not null) / 4000.0;
+        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.DrawWhole(context, 1, SectionRole.Free, plain, Band, Genre.None).Solo is null)).IsTrue();
+        var solos = Enumerable.Range(0, 4000).Count(_ => Solos.DrawWhole(context, 1, SectionRole.Free, wild, Band, Genre.None).Solo is not null) / 4000.0;
         await Assert.That(solos).IsEqualTo(0.5).Within(0.03);
         // and never the song's first section
-        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.Draw(context, 0, SectionRole.Free, wild, Band, Genre.None) is null)).IsTrue();
+        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.DrawWhole(context, 0, SectionRole.Free, wild, Band, Genre.None).Solo is null)).IsTrue();
     }
 
     /// <summary>A pitched solo never trading with the drums at the melody facet's plain end, as often as Trade has it at the wild; the songs' own never twinned.</summary>
@@ -47,9 +47,9 @@ public sealed class SoloTest
         var context = new GenerationContext(3);
         var solo = new SoloPlan([TrackRole.Solo], SoloMode.Trading, 0, true, 0, false);
         TrackRole[] parts = [..Band, TrackRole.Solo, TrackRole.Riff];
-        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.WithTrade(context, solo, 0, parts, Genre.None) == solo)).IsTrue();
-        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.WithTwin(context, solo, 0, parts, Genre.None) == solo && Solos.WithTwin(context, solo, 1, parts, Genre.None) == solo)).IsTrue();
-        var trades = Enumerable.Range(0, 4000).Count(_ => Solos.WithTrade(context, solo, 1, parts, Genre.None)!.TradesWithDrums) / 4000.0;
+        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.Traded(solo, Solos.DrawTrade(context, 0, Genre.None), parts) == solo)).IsTrue();
+        await Assert.That(Enumerable.Range(0, 1000).All(_ => Solos.DrawTwin(context, 0, Genre.None) is (false, _) && Solos.DrawTwin(context, 1, Genre.None) is (false, _))).IsTrue();
+        var trades = Enumerable.Range(0, 4000).Count(_ => Solos.Traded(solo, Solos.DrawTrade(context, 1, Genre.None), parts)!.TradesWithDrums) / 4000.0;
         await Assert.That(trades).IsEqualTo(Solos.Trade.Wild).Within(0.03);
     }
 
@@ -58,7 +58,7 @@ public sealed class SoloTest
     {
         var context = new GenerationContext(2);
         var middling = Unconventionality.Generate(0.5, _ => context);
-        double Rate(SectionRole role) => Enumerable.Range(0, 8000).Count(_ => Solos.Draw(context, 1, role, middling, Band, Genre.None) is not null) / 8000.0;
+        double Rate(SectionRole role) => Enumerable.Range(0, 8000).Count(_ => Solos.DrawWhole(context, 1, role, middling, Band, Genre.None).Solo is not null) / 8000.0;
 
         var (bridge, verse, chorus, preChorus) = (Rate(SectionRole.Bridge), Rate(SectionRole.Verse), Rate(SectionRole.Chorus), Rate(SectionRole.PreChorus));
         await Assert.That(bridge).IsGreaterThan(verse);

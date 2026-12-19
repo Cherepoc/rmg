@@ -180,11 +180,13 @@ public static class SongGenerator
         : SongSets.DrumDevices.Contains(entry) ? (SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value, rule => SectionValueRuleTable.DrumDeviceWords(song, staged, entry, rule, index))
         : SongSets.StageDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.StageDeviceWords(song, staged, entry, option, rule, index))
         : SongSets.SoundDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.SoundDeviceWords(song, staged, entry, option, rule, index))
+        : SongSets.SoloDevices.Contains(entry) ? (song.Soloing.Values.GetValueOrDefault((index, entry.Name, option!)), _ => SectionValueRuleTable.SoloCause(song, entry, option!, index))
         : throw new InvalidOperationException($"{entry.Name} is no device.");
 
     // a device's rule in short, as an option it keeps out is marked
     private static string ShortRule(StageRule rule) => rule switch
     {
+        StageRule.First => "plays first",
         StageRule.Loop => "follows the loop",
         StageRule.Breakdown => "a breakdown",
         StageRule.Twin => "the twin leads",
@@ -254,7 +256,8 @@ public static class SongGenerator
     /// <summary>
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
-    ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
+    ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); the solo part set not to
+    ///     solo where the song placed its own solo, which it places nowhere else; a key and a tempo's
     ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />), and the parts a variant set moves, keeping apart (<see cref="KeptApart" />); the
     ///     harmony's (<see cref="HarmonyNotes" />); a meter's (<see cref="MeterNotes" />); a riff's device set otherwise than drawn
     ///     in a song with no riff: its chugs, which mute the other guitars' and a picked bass's repeats where one plays, and its
@@ -277,6 +280,16 @@ public static class SongGenerator
             {
                 Section = set.Section.Value, Choice = set.Choice, Option = SongSets.Settable[set.Choice].ByOption ? set.Option : null, Appearance = set.Appearance
             })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Soloing.Name
+            where SoloReach(song, set)
+            select new Overridden("note", "the section's later appearances follow the parts it plays, as parts only join")
+                { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.Soloing.Name && set.Option == SongSets.NameOfPart(TrackRole.Solo) && set.Value == 0
+            where song.Soloing.SoloistPlace is { } place && Reached(song, set).Contains(place)
+            select new Overridden("note", "the song placed its solo part here; it is not placed elsewhere")
+                { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(from set in song.Sets.All
             from note in set.Choice == SongSets.Key.Name ? KeyNotes(song, staged, set) : set.Choice == SongSets.Tempo.Name ? TempoNotes(song, staged, set) : []
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
@@ -434,8 +447,7 @@ public static class SongGenerator
 
     /// <summary>
     ///     What a part's instrument set plays with it or reaches beyond the part, each told once, in each appearance it reaches
-    ///     that plays it and would play another with none set: the part resting there, which no one hears on it; its solo, on the
-    ///     instrument its line was planned for; its notes in another part's sound, which take that part's; another part's in its
+    ///     that plays it and would play another with none set: the part resting there, which no one hears on it; its notes in another part's sound, which take that part's; another part's in its
     ///     sound, which take it, the riff's twin, which plays what the riff is set, among them; and a part keeping apart from it,
     ///     or from a part that does, set none of its own there, which plays another instrument than it would without this set
     ///     (<see cref="PartProgram.MovedBy" />), not one another set moves.
@@ -458,8 +470,6 @@ public static class SongGenerator
             var own = NotesOf(part);
             if (own.Length == 0)
                 notes.Add($"the {name} rests here, unheard on it");
-            if (own.Any(x => x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) != 0))
-                notes.Add($"the {name}'s solo plays on the instrument its line was planned for");
             foreach (var other in own.Select(x => x.Value.State.GetStateValue(CompositionStateKinds.SoundsAs)).Where(x => x > 0).Distinct().Order())
                 notes.Add($"its notes in the {SongDescriptions.PartName((TrackRole)(other - 1))}'s sound take the {SongDescriptions.PartName((TrackRole)(other - 1))}'s");
             if (part == TrackRole.Riff && NotesOf(TrackRole.RiffTwin).Length > 0)
@@ -781,6 +791,19 @@ public static class SongGenerator
         return notes.Distinct();
     }
 
+    /// <summary>
+    ///     Whether a who-solos set reaches beyond the appearances it is set: one it reaches playing its part otherwise than it
+    ///     would unset, whose solo rests or plays parts otherwise for it, that its section's next appearance, which the set does
+    ///     not reach, would rest by its own draws, keeping them as parts only join (<see cref="Reach" />).
+    /// </summary>
+    private static bool SoloReach(SongDecisions song, Set set)
+    {
+        var reached = Reached(song, set).ToHashSet();
+        return reached.Any(index => song.Soloing.Values.TryGetValue((index, set.Choice, set.Option!), out var value) && value.Used != value.Drawn
+                                    && song.Soloing.Moved.TryGetValue(index, out var moved)
+                                    && Next(song, index) is { } next && !reached.Contains(next) && !moved.Intersect(song.Sections[next].DrawnResting).IsEmpty);
+    }
+
     // parts' sets compared by their parts
     private static readonly IEqualityComparer<ImmutableHashSet<TrackRole>> SetComparer = EqualityComparer<ImmutableHashSet<TrackRole>>.Create((x, y) => x!.SetEquals(y!), x => x.Count);
 
@@ -934,7 +957,17 @@ public static class SongGenerator
             .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 InstrumentRule(song, staged, x.Key, set, index)))))
             .Concat(SongSets.SoundDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
-                staged.StageDevice(song, x, set.Option, index).Value is { Rule: { } rule } ? SoundDeviceWords(song, staged, x, set.Option, rule, index) : null)))).ToImmutableDictionary();
+                staged.StageDevice(song, x, set.Option, index).Value is { Rule: { } rule } ? SoundDeviceWords(song, staged, x, set.Option, rule, index) : null))))
+            .Concat(SongSets.SoloDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
+                song.Soloing.Values.GetValueOrDefault((index, x.Name, set.Option!)) is { Rule: not null } ? SoloCause(song, x, set.Option!, index) : null)))).ToImmutableDictionary();
+
+        // why who solos or a way of its solo set on plays off in an appearance, as the solo's decision found it
+        // (SoloValues.Causes): its first appearance, a breakdown, a calm section, the head played out or a stripped ending,
+        // which play none; a part not in the song or not yet, a pitched solo with no melody to take the place of, the drums
+        // marking the form or soloing alone; and each way's condition
+        internal static string SoloCause(SongDecisions song, Settable entry, string option, int index) =>
+            song.Soloing.Causes.TryGetValue((index, entry.Name, option), out var cause) ? cause
+                : throw new InvalidOperationException($"{entry.Name} {option} is kept out of appearance {index} by a rule that names no cause.");
 
         // a rule of a device of a part's sound in words, as a set's or an option's it would play otherwise (DeviceOffers): a calm
         // or a plucked section's broken chords ringing and a calm one's guitars picking no tremolo and building none; a build's

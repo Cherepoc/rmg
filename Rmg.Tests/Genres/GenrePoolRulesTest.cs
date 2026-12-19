@@ -9,9 +9,9 @@ namespace Rmg.Tests.Genres;
 /// <summary>A genre's pools of the solos' counts and shares and of the part opening a song, kept to however wild the song.</summary>
 public sealed class GenrePoolRulesTest
 {
-    /// <summary>The songs of a genre as drawn and at the ends of the facet its choice leans by, the melody's for the solos', a third of each.</summary>
+    /// <summary>The songs of a genre as drawn and at the ends of the facet its choice leans by, the melody's for the solos', a third of each, unset, as a set solo plays past the genre's pool.</summary>
     private static CorpusSong[] Songs(Genre genre, Facet facet) =>
-        TestCorpus.InParallel(Enumerable.Range(0, 48), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: seed % 3 == 0 ? null : TestCorpus.FacetsOf((facet, seed % 3 == 1 ? 0 : 1)))));
+        TestCorpus.InParallel(Enumerable.Range(0, 48), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: seed % 3 == 0 ? null : TestCorpus.FacetsOf((facet, seed % 3 == 1 ? 0 : 1))))));
 
     /// <summary>A genre naming duels alone never has three soloists at once, and has two where it can.</summary>
     [Test]

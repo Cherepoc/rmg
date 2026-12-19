@@ -78,10 +78,10 @@ export const isPlays = (choice) => choice === PLAYS;
 
 /**
  *     The parts an instrument is set of in an appearance, the server's (SongSets.Instruments): those with notes of their own
- *     but the drums, not the riff's twin, nor the soloist. Kept here, as INSTRUMENTS is, as a link is read before the server
+ *     but the drums, not the riff's twin, and the solo part. Kept here, as INSTRUMENTS is, as a link is read before the server
  *     lists its options (/api/songs/options); tested against them.
  */
-export const INSTRUMENT_PARTS = ["melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm"];
+export const INSTRUMENT_PARTS = ["melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm", "solo"];
 
 /** The choice a part's instrument is set by in an appearance: "section.instrument.bass". */
 export const instrumentChoice = (part) => `section.instrument.${part}`;

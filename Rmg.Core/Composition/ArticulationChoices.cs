@@ -252,14 +252,16 @@ internal static partial class Articulations
         // imitation's or an echo's, as its source played the note it copies; but its source's build only where its own
         // instrument plays one, the source's choice without it elsewhere
         var trackOf = song.Playing.TrackOf();
-        // and a note that keeps its own instrument whatever its part plays there, a soloist's or a section form's
-        // (InstrumentsOverTime.Keeps), a build only where that instrument plays one, the part's choice without it elsewhere
-        bool BuildsOn(int track, StateMap note, double position) => InstrumentsOverTime.Keeps(note)
+        // and a note that keeps its own instrument whatever its part plays there, a soloist's where its part's instrument is not
+        // set or a section form's (InstrumentsOverTime.Keeps), a build only where that instrument plays one, the part's choice
+        // without it elsewhere
+        bool SetAt(int track, double position) => song.Form.Map.PlayingAt(position) is { Index: var at } && draft.Planned.TryGetValue(track, out var plan) && plan[at].Set;
+        bool BuildsOn(int track, StateMap note, double position) => InstrumentsOverTime.Keeps(note, SetAt(track, position))
             ? Articulations.Stutters(InstrumentsOverTime.ProgramOf(note, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
             : song.Form.Map.PlayingAt(position) is not { Index: var index } || PlaysBuild(track, index, position);
         foreach (var (track, map) in tracks.ToArray())
             if (song.Tracks.Definitions.GetValueOrDefault(track) is PitchInstrumentTrack { Role: var role }
-                && map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0 || InstrumentsOverTime.Keeps(x.Value)))
+                && map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0 || InstrumentsOverTime.Keeps(x.Value, SetAt(track, x.Position))))
                 tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
                     note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && choices.TryGetValue((TrackRole)(source - 1), out var of)
                         && (draft.LaterCopyOf(trackOf, track, position, note) is { } copy ? copy.Copies(position) : position) is var played

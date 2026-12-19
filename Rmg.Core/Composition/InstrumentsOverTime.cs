@@ -45,12 +45,15 @@ internal static class InstrumentsOverTime
 
     /// <summary>
     ///     Whether a note keeps its program whatever its part switches to: a note in a section's form, calm or heavy
-    ///     (<see cref="SectionForm" />), and a soloist's, which plays its solo on the instrument its line was planned for.
+    ///     (<see cref="SectionForm" />), and a soloist's, which plays its solo on the instrument its line was planned for, but
+    ///     where its part's instrument is set there otherwise than drawn, which its solo plays too.
     /// </summary>
-    internal static bool Keeps(StateMap note) => note.GetStateValue(CompositionStateKinds.Program) != 0 || note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
+    /// <param name="set">Whether the part's instrument is set in the appearance the note plays in.</param>
+    internal static bool Keeps(StateMap note, bool set) =>
+        note.GetStateValue(CompositionStateKinds.Program) != 0 || !set && note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
 
     /// <summary>Whether a note sounds in the program its part switches to: neither kept (<see cref="Keeps" />) nor in another part's sound, which takes that part's.</summary>
-    private static bool Takes(StateMap note) => !Keeps(note) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
+    private static bool Takes(StateMap note, bool set) => !Keeps(note, set) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
 
     /// <summary>
     ///     The chance a section switches a part to another instrument of its role, with no lean, the songs' in a louder section
@@ -300,7 +303,8 @@ internal static class InstrumentsOverTime
                 var (variants, variant) = leftOut ? (ImmutableArray<int>.Empty, program) : (drawnVariants, drawnVariant);
                 ImmutableArray<bool> bars = [..Enumerable.Range(0, span.BarCount).Select(_ => context.TestProbability(BarChance))];
                 // a set switching wherever it is not the part's own, a drawn switch as drawn, its own where nothing else is left
-                return new SectionInstrument(set is { } setTo ? setTo != own : switches, forced && set is null, program, mode, variants, variant, bars);
+                return new SectionInstrument(set is { } setTo ? setTo != own : switches, forced && set is null, program, mode, variants, variant, bars)
+                    { Set = set is { } setOn && setOn != (switches ? switched : own) };
             })];
         }
     }
@@ -352,15 +356,17 @@ internal static class InstrumentsOverTime
         {
             var pitched = (PitchInstrumentTrack)definition;
             var programs = new Dictionary<int, int>();
+            var setAt = new HashSet<int>();
             foreach (var (span, index) in map.Sections.Select((x, i) => (x, i)))
             {
                 var (switches, forced, program, mode, variants, variant, bars) = plan[track][index];
+                var set = plan[track][index].Set;
                 // the notes it plays, an intro made of it and the ending after the last among them, so that the final chord is
                 // played on the instrument the song ended in
                 var inSpan = notes[track].Select((x, i) => (Note: x, Index: i)).Where(x => map.PlayingAt(x.Note.Position)?.Index == index).ToArray();
                 var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => BeatAccent.Of(x.Note.Value.State)).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
                 // traced where a note of the section takes it, none where the part rests or every note keeps its own
-                if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State)))
+                if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State, set)))
                 {
                     StateTrace.RecordSection(TracePoints.InstrumentOverTime, track, span.SectionId, $"{program} {mode} {variant}", (index, pitched.Role, program, variants.IsEmpty ? ArticulationMode.None : mode, variant));
                     if (forced)
@@ -378,6 +384,8 @@ internal static class InstrumentsOverTime
                         _ => false
                     };
                     programs[i] = articulated ? variant : program;
+                    if (set)
+                        setAt.Add(i);
                 }
             }
 
@@ -387,8 +395,8 @@ internal static class InstrumentsOverTime
             result[track] = EventTimeline.Create(
                 notes[track].Duration,
                 // but a note in a section's form, calm or heavy (SectionForm), which keeps it, and a soloist's, which plays its
-                // solo on the instrument its line was planned for, its own
-                notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && !Keeps(x.Value.State)
+                // solo on the instrument its line was planned for, its own, but where its instrument is set
+                notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && !Keeps(x.Value.State, setAt.Contains(i))
                     ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position)
                     : x)
             );
@@ -424,7 +432,14 @@ internal static class InstrumentsOverTime
 ///     nothing else is left, or set another than its own, and whether it had to as a part it keeps apart from plays its own there, the instrument it plays, how it
 ///     plays its articulation's variant, the variants it has, the one it plays, and the bars it plays it in.
 /// </summary>
-public sealed record SectionInstrument(bool Switches, bool Forced, int Program, ArticulationMode Mode, ImmutableArray<int> Variants, int Variant, ImmutableArray<bool> Bars);
+public sealed record SectionInstrument(bool Switches, bool Forced, int Program, ArticulationMode Mode, ImmutableArray<int> Variants, int Variant, ImmutableArray<bool> Bars)
+{
+    /// <summary>
+    ///     Whether the part's instrument is set in the appearance otherwise than it would play unset, its solo there playing it
+    ///     too (<see cref="InstrumentsOverTime.Keeps" />), and a set at what it would play changing nothing.
+    /// </summary>
+    public bool Set { get; init; }
+}
 
 /// <summary>
 ///     A part's instrument in an appearance as the editor may set it (<see cref="SongSets.Instruments" />): the program it would

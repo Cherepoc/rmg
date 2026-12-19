@@ -35,7 +35,7 @@ public enum SoloBackground
 /// <param name="Rolls">Whether a solo on the melody rolls 8ths of its chords round the tune's notes, as a bluegrass picker's break does, rather than playing them as sung.</param>
 public sealed record SoloPlan(ImmutableArray<TrackRole> Soloists, SoloMode Mode, int Step, bool IsOwn, int HitEvery, bool Rolls)
 {
-    /// <summary>How a part backs its later passes where it plays two or more, none for none (<see cref="Solos.WithBackground" />).</summary>
+    /// <summary>How a part backs its later passes where it plays two or more, none for none (<see cref="Solos.Backed" />).</summary>
     public SoloBackground? Background { get; init; }
 
     /// <summary>Whether the drums solo alone, the band resting or striking its hits.</summary>
@@ -75,6 +75,13 @@ public sealed record SoloPlan(ImmutableArray<TrackRole> Soloists, SoloMode Mode,
 }
 
 /// <summary>
+///     What an appearance drew of its solo, made whatever it plays (<see cref="Solos.DrawWhole" />): its solo, none for none, and
+///     what a solo set there takes of its draws, how several share it, the step the others play at together, and whether its
+///     line is its own.
+/// </summary>
+internal sealed record SoloDraw(SoloPlan? Solo, SoloMode Mode, int Step, bool IsOwn);
+
+/// <summary>
 ///     Solos: a section's later appearance played as a solo now and then, by the form facet: none in the plainest songs,
 ///     and at the wild end as likely as not, so that a wild song may be solos throughout without having to be. A pitched
 ///     solo is a line of the solo's own (<see cref="SoloLines" />), on the melody's near the plain end and its own over
@@ -92,14 +99,14 @@ internal static class Solos
     /// </summary>
     public static ByConvention Trade { get; } = new(0, 0.05, 0.2);
 
-    /// <summary>A pitched solo trading with the drums where the song has them, from a sequence of its own, the solo as it is otherwise.</summary>
-    public static SoloPlan? WithTrade(IGenerationContext context, SoloPlan? solo, double melody, IReadOnlyCollection<TrackRole> parts, Genre genre)
-    {
-        var trades = context.TestProbability(Trade.At(melody, genre.Chance(GenreChoices.Solos, "trades")));
-        return trades && solo is { IsDrumSolo: false } && parts.Contains(TrackRole.Drum)
+    /// <summary>Whether a solo trades with the drums, drawn whatever the solo (<see cref="Trade" />).</summary>
+    public static bool DrawTrade(IGenerationContext context, double melody, Genre genre) => context.TestProbability(Trade.At(melody, genre.Chance(GenreChoices.Solos, "trades")));
+
+    /// <summary>A pitched solo trading with the drums where it trades and the drums play, the solo as it is otherwise.</summary>
+    public static SoloPlan? Traded(SoloPlan? solo, bool trades, IReadOnlyCollection<TrackRole> parts) =>
+        trades && solo is { IsDrumSolo: false } && parts.Contains(TrackRole.Drum)
             ? solo with { Soloists = [..solo.Soloists, TrackRole.Drum], Mode = SoloMode.Trading }
             : solo;
-    }
 
     /// <summary>
     ///     The chance a drum solo plays over the band's hits, the band striking its chord together on a bar's first beat,
@@ -111,12 +118,12 @@ internal static class Solos
     /// <summary>The chance a drum solo's band strikes its hits every second bar rather than every bar.</summary>
     public const double HitsEverySecond = 0.5;
 
-    /// <summary>A drum solo over the band's hits now and then, from a sequence of its own, every draw made whatever the solo; the solo as it is otherwise.</summary>
-    public static SoloPlan? WithHits(IGenerationContext context, SoloPlan? solo, double groove, Genre genre)
-    {
-        var (hits, second) = (context.TestProbability(Hits.At(groove, genre.Chance(GenreChoices.Solos, "hits"))), context.TestProbability(HitsEverySecond));
-        return hits && solo is { IsDrumSolo: true } ? solo with { HitEvery = second ? 2 : 1 } : solo;
-    }
+    /// <summary>Whether a drum solo plays over the band's hits and whether every second bar, drawn whatever the solo (<see cref="Hits" />).</summary>
+    public static (bool Hits, bool Second) DrawHits(IGenerationContext context, double groove, Genre genre) =>
+        (context.TestProbability(Hits.At(groove, genre.Chance(GenreChoices.Solos, "hits"))), context.TestProbability(HitsEverySecond));
+
+    /// <summary>A drum solo over the band's hits where it hits, every second bar or every bar, the solo as it is otherwise.</summary>
+    public static SoloPlan? Hit(SoloPlan? solo, bool hits, bool second) => hits && solo is { IsDrumSolo: true } ? solo with { HitEvery = second ? 2 : 1 } : solo;
 
     /// <summary>
     ///     The chance a pitched solo is played by two parts together a third apart, a twin-guitar break, by the melody facet:
@@ -130,25 +137,31 @@ internal static class Solos
     /// </summary>
     public static ByConvention Rolls { get; } = new(0, 0, 0);
 
-    /// <summary>A solo on the melody rolling round the tune now and then, from a sequence of its own; a solo of its own or none as it is.</summary>
-    public static SoloPlan? WithRolls(IGenerationContext context, SoloPlan? solo, double melody, Genre genre) =>
-        context.TestProbability(Rolls.At(melody, genre.Chance(GenreChoices.Solos, "rolls"))) && solo is { IsDrumSolo: false, IsOwn: false } ? solo with { Rolls = true } : solo;
+    /// <summary>Whether a solo on the melody rolls round the tune, drawn whatever the solo (<see cref="Rolls" />).</summary>
+    public static bool DrawRolls(IGenerationContext context, double melody, Genre genre) => context.TestProbability(Rolls.At(melody, genre.Chance(GenreChoices.Solos, "rolls")));
+
+    /// <summary>A solo on the melody rolling round the tune where it rolls; a solo of its own or none as it is.</summary>
+    public static SoloPlan? Rolled(SoloPlan? solo, bool rolls) => rolls && solo is { IsDrumSolo: false, IsOwn: false } ? solo with { Rolls = true } : solo;
 
     /// <summary>The parts that join a soloist as its twin, the first the song has that does not solo already.</summary>
     public static ImmutableArray<TrackRole> TwinParts { get; } = [TrackRole.Riff, TrackRole.Rhythm, TrackRole.Chords];
 
+    /// <summary>Whether a pitched solo is twinned and a third above or below, drawn whatever the solo (<see cref="Twin" />).</summary>
+    public static (bool Twins, int Step) DrawTwin(IGenerationContext context, double melody, Genre genre) =>
+        (context.TestProbability(Twin.At(melody, genre.Chance(GenreChoices.Solos, "twins"))), context.Pick([new Weighted<int>(1, 2), new Weighted<int>(1, -2)]));
+
     /// <summary>
-    ///     A pitched solo played by two parts together a third above or below now and then, a second joining a soloist
-    ///     alone, from a sequence of its own; the solo as it is otherwise, where it trades with the drums or has no part to
-    ///     join it, and where it has several soloists already, whom the solo's share (<see cref="GenreChoices.SoloShare" />)
-    ///     sets trading or together.
+    ///     A pitched solo played by two parts together a third above or below where it twins, a second joining a soloist alone,
+    ///     the first part free to join it, not one set not to solo; the solo as it is otherwise, where it trades with the drums
+    ///     or has no part to join it, and where it has several soloists already, whom the solo's share
+    ///     (<see cref="GenreChoices.SoloShare" />) sets trading or together.
     /// </summary>
-    public static SoloPlan? WithTwin(IGenerationContext context, SoloPlan? solo, double melody, IReadOnlyCollection<TrackRole> parts, Genre genre)
+    /// <param name="barred">The parts set not to solo, which never join it.</param>
+    public static SoloPlan? Twinned(SoloPlan? solo, bool twins, int step, IReadOnlyCollection<TrackRole> parts, IReadOnlyCollection<TrackRole> barred)
     {
-        var (twins, step) = (context.TestProbability(Twin.At(melody, genre.Chance(GenreChoices.Solos, "twins"))), context.Pick([new Weighted<int>(1, 2), new Weighted<int>(1, -2)]));
         if (!twins || solo is null || solo.IsDrumSolo || solo.TradesWithDrums || solo.Soloists.Length >= 2)
             return solo;
-        return TwinParts.Where(x => parts.Contains(x) && !solo.Soloists.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault() is { } second
+        return TwinParts.Where(x => parts.Contains(x) && !solo.Soloists.Contains(x) && !barred.Contains(x)).Select(x => (TrackRole?)x).FirstOrDefault() is { } second
             ? solo with { Soloists = [..solo.Soloists, second], Mode = SoloMode.Together, Step = step }
             : solo;
     }
@@ -173,13 +186,12 @@ internal static class Solos
     /// <summary>How many bars a held background's note lasts at most, struck again on a chord that lasts longer.</summary>
     public const int BackgroundHold = 2;
 
-    /// <summary>A pitched solo backed in its later passes now and then, from a sequence of its own, every draw made whatever the solo; the solo as it is otherwise.</summary>
-    public static SoloPlan? WithBackground(IGenerationContext context, SoloPlan? solo, double form, Genre genre)
-    {
-        var backs = context.TestProbability(Backgrounds.At(form, genre.Chance(GenreChoices.Solos, "backgrounds")));
-        var kind = context.Pick(ByConvention.Weigh(BackgroundKinds, form));
-        return backs && solo is { IsDrumSolo: false } ? solo with { Background = kind } : solo;
-    }
+    /// <summary>Whether a pitched solo's later passes are backed and how, drawn whatever the solo (<see cref="Backgrounds" />).</summary>
+    public static (bool Backs, SoloBackground Kind) DrawBackground(IGenerationContext context, double form, Genre genre) =>
+        (context.TestProbability(Backgrounds.At(form, genre.Chance(GenreChoices.Solos, "backgrounds"))), context.Pick(ByConvention.Weigh(BackgroundKinds, form)));
+
+    /// <summary>A pitched solo backed where it is, the solo as it is otherwise.</summary>
+    public static SoloPlan? Backed(SoloPlan? solo, bool backs, SoloBackground kind) => backs && solo is { IsDrumSolo: false } ? solo with { Background = kind } : solo;
 
     /// <summary>The chance a later appearance is a solo, by the form facet.</summary>
     public static ByConvention Chance { get; } = new(0, 0.035, 0.5);
@@ -292,12 +304,16 @@ internal static class Solos
         return [..solos.Select((x, i) => i == place ? new SoloPlan([TrackRole.Solo], SoloMode.Trading, 0, own < OwnChance.At(melody[i], genre.Chance(GenreChoices.Solos, "own")), 0, false) : x)];
     }
 
-    /// <summary>An appearance's solo, drawn whatever it turns out to be, so that the draws stay as they are; none for no solo.</summary>
+    /// <summary>
+    ///     An appearance's solo, drawn whatever it turns out to be, so that the draws stay as they are, none for no solo; and what
+    ///     a solo set there takes of its draws, made all the same: how several share it, the step the others play at together,
+    ///     and whether its line is its own.
+    /// </summary>
     /// <param name="index">The appearance's place among the song's sections; the first is never a solo.</param>
     /// <param name="role">The section's role in the song's form, which leans it to a solo.</param>
     /// <param name="parts">The parts the song has.</param>
     /// <param name="genre">The genre whose chance of a solo and whose soloists the solos take, where it names them.</param>
-    public static SoloPlan? Draw(IGenerationContext context, int index, SectionRole role, Unconventionality facets, IReadOnlyCollection<TrackRole> parts, Genre genre)
+    public static SoloDraw DrawWhole(IGenerationContext context, int index, SectionRole role, Unconventionality facets, IReadOnlyCollection<TrackRole> parts, Genre genre)
     {
         var isSolo = context.TestProbability(Tilt.Of(RoleOdds, RoleLeans[role]).Chance(Chance.At(facets[Facet.Form], genre.Chance(GenreChoices.Solos, "sections")), 1));
         var pool = genre.Pool<TrackRole>(GenreChoices.Soloists);
@@ -318,14 +334,22 @@ internal static class Solos
             candidates.RemoveAll(x => x.Part == soloist);
         }
 
-        if (!isSolo || index == 0 || soloists.Count == 0)
-            return null;
-        // the drums solo where they alone are drawn, and leave the solo to the others where others are
-        if (soloists is [TrackRole.Drum])
-            return new SoloPlan([TrackRole.Drum], SoloMode.Trading, 0, false, 0, false);
-        soloists.Remove(TrackRole.Drum);
-        return parts.Contains(TrackRole.Melody) ? new SoloPlan([..soloists], mode, step, isOwn, 0, false) : null;
+        return new SoloDraw(Plan(), mode, step, isOwn);
+
+        SoloPlan? Plan()
+        {
+            if (!isSolo || index == 0 || soloists.Count == 0)
+                return null;
+            // the drums solo where they alone are drawn, and leave the solo to the others where others are
+            if (soloists is [TrackRole.Drum])
+                return DrumSolo;
+            soloists.Remove(TrackRole.Drum);
+            return parts.Contains(TrackRole.Melody) ? new SoloPlan([..soloists], mode, step, isOwn, 0, false) : null;
+        }
     }
+
+    /// <summary>A drum solo, the drums alone, the band resting.</summary>
+    public static SoloPlan DrumSolo => new([TrackRole.Drum], SoloMode.Trading, 0, false, 0, false);
 
     /// <summary>
     ///     The song with every pitched solo's line (<see cref="SoloLines" />) played by its soloists instead of the melody:
