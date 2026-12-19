@@ -448,6 +448,71 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    // --- the devices a stage decides --------------------------------------------------------------------------------------
+
+    /// <summary>
+    ///     The first column of a chorus played twice or more, not the song's first, that drew no call and response and may be set
+    ///     it, no rule there refusing it, and whose melody plays: -1 where none is.
+    /// </summary>
+    private static int Uncalled(JsonElement view) => Repeated(view, "chorus", c => Plays(view, c, "melody") && Value(view, c, "callAndResponse.calls", "drawn") == 0
+                                                                                && Value(view, c, "callAndResponse.calls") == 0
+                                                                                && !Appearance(view, c).GetProperty("offers").GetProperty("options").EnumerateArray()
+                                                                                    .Any(x => x.GetProperty("choice").GetString() == "callAndResponse"));
+
+    [Test]
+    public async Task TheStagesDevices_AreRowsOfEffectsAndTricks_CallAndResponseSetInTheChorus()
+    {
+        (string Key, string Label)[] devices =
+        [
+            ("section.pedal", "Pedal"), ("harmonyDevices.innerLine", "Inner line"), ("harmonyDevices.suspension", "Suspension"), ("callAndResponse.calls", "Call and response"),
+            ("soloAnswers.answers", "Solo answers"), ("lineChords.riff", "Riff's chord"), ("lineChords.melody", "Melody's double stops")
+        ];
+        var served = (await Served()).Where(x => x.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.String && group.GetString() == "effects").ToArray();
+        var effects = served.SelectMany(x => x.GetProperty("kind").GetString() == "pool" ? [x.GetProperty("name").GetString()!]
+            : x.GetProperty("options").EnumerateArray().Select(o => $"{x.GetProperty("name").GetString()}.{o.GetString()}")).ToArray();
+        foreach (var (key, _) in devices) await Assert.That(effects).Contains(key);
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Uncalled(x) >= 0, "preset:rock");
+        var column = Uncalled(view);
+        var section = Section(view, column);
+        await Unfold(page, Head(page, column), ".map-effects");
+        // its summary counting the switches on and the pools at an option other than their first, the pedal's none
+        var on = served.Sum(x => x.GetProperty("kind").GetString() == "pool"
+            ? Option(view, column, x.GetProperty("name").GetString()!) is { } used && used != x.GetProperty("options")[0].GetString() ? 1 : 0
+            : x.GetProperty("options").EnumerateArray().Count(o => Value(view, column, $"{x.GetProperty("name").GetString()}.{o.GetString()}") == 1));
+        await Assert.That(await Selected(page).Locator(".map-effects > summary").TextContentAsync()).StartsWith($"Effects and tricks ({on} on");
+        foreach (var (key, label) in devices.Where(x => Appearance(view, column).GetProperty("values").TryGetProperty(x.Key, out _)))
+            await Assert.That(await Device(page, key).Locator(".map-set-label").TextContentAsync()).IsEqualTo(label).Because(key);
+        var row = Device(page, "callAndResponse.calls");
+        await Assert.That(await State(row)).IsEqualTo("No call and response · chosen by the song");
+
+        var request = await Asked(page, () => row.Locator("select").SelectOptionAsync("1"));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} callAndResponse calls 1 -"]);
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
+        await Assert.That(await State(row)).StartsWith("Call and response · song chose no call and response · set by you");
+        foreach (var c in Columns(view, section)) await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The first column, its section's first, which its head's rows read, whose pedal the view gives held, at any place: -1 where none is.</summary>
+    private static int Pedalled(JsonElement view) =>
+        Enumerable.Range(0, Count(view)).FirstOrDefault(c => Columns(view, Section(view, c))[0] == c && Option(view, c, "section.pedal") is { } place && place != "none", -1);
+
+    [Test]
+    public async Task APedalHeld_IsCountedOn_InItsSectionsEffectsAndTricks()
+    {
+        var served = (await Served()).Where(x => x.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.String && group.GetString() == "effects").ToArray();
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Pedalled(x) >= 0, "preset:medieval");
+        var column = Pedalled(view);
+        await Unfold(page, Head(page, column), ".map-effects");
+        var switches = served.Where(x => x.GetProperty("kind").GetString() == "switch")
+            .Sum(x => x.GetProperty("options").EnumerateArray().Count(o => Value(view, column, $"{x.GetProperty("name").GetString()}.{o.GetString()}") == 1));
+        await Assert.That(await Selected(page).Locator(".map-effects > summary").TextContentAsync()).StartsWith($"Effects and tricks ({switches + 1} on");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     // --- the served domains -----------------------------------------------------------------------------------------------
 
     /// <summary>

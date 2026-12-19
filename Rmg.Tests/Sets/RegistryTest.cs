@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 6", "step 7", "step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 7", "step 8", "step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,12 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 6
-        Of("harmonyDevices", "innerLine suspension pedal", Class.AwaitingEntry, "step 6"),
-        Every("sectionPedal", 3, Class.AwaitingEntry, "step 6"),
-        Every("lineChords", 2, Class.AwaitingEntry, "step 6"),
-        Every("soloAnswers", 1, Class.AwaitingEntry, "step 6"),
-        Every("callAndResponse", 1, Class.AwaitingEntry, "step 6"),
         // its entry in step 7
         Of("articulation", "legato roll stabs letRing frames deadNotes tremolo tremoloBuild", Class.AwaitingEntry, "step 7"),
         Every("articulationModes", 3, Class.AwaitingEntry, "step 7"),
@@ -217,7 +211,7 @@ public sealed class RegistryTest
         ["AlternatingBass"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Articulation"] = [("Composition/ArticulationChoices.cs", 4), ("Composition/SongDecisions.cs", 1)],
         ["ArticulationModes"] = [("Composition/InstrumentsOverTime.cs", 1)],
-        ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1)],
+        ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1), ("Composition/Sets.cs", 1)],
         ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1)],
@@ -228,14 +222,14 @@ public sealed class RegistryTest
         ["GhostNotes"] = [("Composition/Ghosts.cs", 1), ("Composition/Sets.cs", 1)],
         ["Ghosts"] = [("Composition/Ghosts.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["HarmonicRhythm"] = [("Composition/HarmonicRhythm.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
-        ["HarmonyDevices"] = [("Composition/InnerLines.cs", 2), ("Composition/Reharmonisation.cs", 1), ("Composition/SectionPedals.cs", 1)],
+        ["HarmonyDevices"] = [("Composition/InnerLines.cs", 2), ("Composition/Reharmonisation.cs", 1), ("Composition/SectionPedals.cs", 1), ("Composition/Sets.cs", 2)],
         ["HatRollRate"] = [("Composition/HatRolls.cs", 1), ("Composition/Sets.cs", 1)],
         ["HatRolls"] = [("Composition/HatRolls.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 1)],
         ["Hook"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Instruments"] = [("Composition/InstrumentsOverTime.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongTracks.cs", 1)],
         ["KeyChanges"] = [("Composition/KeyChange.cs", 3), ("Composition/Sets.cs", 1)],
         ["Levels"] = [("Composition/VelocityLayers.cs", 1)],
-        ["LineChords"] = [("Composition/LineChords.cs", 1)],
+        ["LineChords"] = [("Composition/LineChords.cs", 1), ("Composition/Sets.cs", 1)],
         ["Meter"] = [("Composition/Meter.cs", 1), ("Composition/SectionMeter.cs", 1), ("Composition/Sets.cs", 1)],
         ["OctaveBass"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["PartArpeggios"] = [("Composition/Arpeggios.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongViews.cs", 2)],
@@ -253,8 +247,8 @@ public sealed class RegistryTest
         ["SectionHome"] = [("Composition/Progressions.cs", 1), ("Composition/Sets.cs", 1)],
         ["SectionKey"] = [("Composition/KeyChange.cs", 1), ("Composition/Sets.cs", 1)],
         ["SectionLength"] = [("Composition/SectionLength.cs", 1), ("Composition/Sets.cs", 2)],
-        ["SectionPedal"] = [("Composition/SectionPedals.cs", 1)],
-        ["SoloAnswers"] = [("Composition/SoloAnswers.cs", 1)],
+        ["SectionPedal"] = [("Composition/SectionPedals.cs", 1), ("Composition/Sets.cs", 1)],
+        ["SoloAnswers"] = [("Composition/SoloAnswers.cs", 1), ("Composition/Sets.cs", 1)],
         ["SoloCount"] = [("Composition/DrumSolos.cs", 1), ("Composition/Solos.cs", 1)],
         ["SoloShare"] = [("Composition/DrumSolos.cs", 1), ("Composition/Solos.cs", 1)],
         ["Soloists"] = [("Composition/Solos.cs", 1)],

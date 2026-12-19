@@ -71,12 +71,16 @@ public sealed class StopsReportTest
         return GenrePresets.With("metal", (GenreChoices.Stops, [("songs", 1)]), (GenreChoices.StopTime, [("sections", 1), ("returns", returns)]));
     }
 
-    /// <summary>A stop-time section whose later appearances never stop again stops in its first alone.</summary>
+    /// <summary>
+    ///     A stop-time section whose later appearances never stop again stops in its first alone, as the song draws it: an
+    ///     edited song's set left out, which may put a section in stop time in every appearance (seed 23 at offset
+    ///     20806000000).
+    /// </summary>
     [Test]
     public async Task AStopTimeSection_ThatNeverStopsAgain_StopsInItsFirstAppearanceAlone()
     {
         var stopped = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Stopping(0)))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: Stopping(0))))))
         foreach (var entry in song.Trace.Where(x => x.Point == TracePoints.StopTime))
         {
             var starts = (ImmutableArray<double>)entry.Value!;

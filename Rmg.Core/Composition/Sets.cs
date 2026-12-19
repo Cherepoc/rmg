@@ -585,6 +585,83 @@ public sealed class SongSets
     /// <summary>The devices of a section's harmony the editor sets, drawn and decided with its harmony (<see cref="HarmonySets" />).</summary>
     public static ImmutableArray<Settable> HarmonyDevices { get; } = [Turnaround, Vamp, Planing, DeceptiveCadence];
 
+    /// <summary>
+    ///     Where a section's bass holds a pedal, or its pad where the song has no bass: none, its home under its first phrase, its
+    ///     dominant under its last, or its home under the whole of it, a drone, under chords that change there
+    ///     (<see cref="SectionPedals" />; a six-four's and a key change's pedals their own).
+    /// </summary>
+    public static Settable Pedal { get; } = new("section.pedal", SetKind.Pool, ["none", ..SectionPedals.Places.Select(x => NameOfPedal(x.Place))], null, null, false, SetLanding.Section, false)
+    {
+        Names = [..NamesOf(GenreChoices.HarmonyDevices, "pedal"), ..NamesOf(GenreChoices.SectionPedal)], Group = SetGroup.Effects,
+        Chances = ChancesOf("home", "harmonyDevices.pedal").Add("dominant", ["harmonyDevices.pedal"]).Add("drone", ["sectionPedal.drone"]),
+        Words = [new("Pedal", "Whether the bass, or the pad where the song has no bass, holds one note under chords that change, its home under the first phrase, its dominant under the last or its home throughout.",
+            "Its chords above it still follow the section as it draws them.", ["no pedal", "home under the first phrase", "dominant under the last phrase", "a drone throughout"])]
+    };
+
+    /// <summary>A pedal's place as the entry names it, its option (<see cref="Pedal" />).</summary>
+    internal static string NameOfPedal(PedalPlace place) => GenreChoices.Name(place.ToString());
+
+    /// <summary>The place an option of the entry names, none for "none" (<see cref="Pedal" />).</summary>
+    internal static PedalPlace? PedalOf(string name) => name == "none" ? null : SectionPedals.Places.Select(x => x.Place).Single(x => NameOfPedal(x) == name);
+
+    /// <summary>
+    ///     Whether a section's held chords move inside: a chromatic inner line, the line cliché, in a chord held two bars, and a
+    ///     suspension, its third lifted or lowered and back, in one held a bar (<see cref="InnerLines" />).
+    /// </summary>
+    public static Settable InnerHarmony { get; } = new("harmonyDevices", SetKind.Switch, ["innerLine", "suspension"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.HarmonyDevices, "innerLine", "suspension"), Group = SetGroup.Effects,
+        Chances = ChancesOf("innerLine", "harmonyDevices.innerLine").Add("suspension", ["harmonyDevices.suspension"]),
+        Words =
+        [
+            new("Inner line", "Whether a chord held two bars or more moves a chromatic line inside, its root falling a semitone each quarter, as C, Cmaj7, C7, C6.",
+                "Which held chords it moves in still follows the chords as the section draws them.", ["held chords still", "an inner line"]),
+            new("Suspension", "Whether a chord held a bar or more is suspended, its third lifted to the fourth or lowered to the second and back.",
+                "Which held chords it suspends and how still vary as the section draws them, its cadence's always and the others now and then, so a section whose cadence holds none may suspend none.", ["held chords as they are", "suspended chords"])
+        ]
+    };
+
+    /// <summary>
+    ///     Whether a section calls and its band answers, the melody singing each phrase's first half and the riff, or the
+    ///     counter-melody where no riff plays, its second, where its phrases split in two (<see cref="Composition.CallAndResponse" />).
+    /// </summary>
+    public static Settable CallAndResponse { get; } = new("callAndResponse", SetKind.Switch, ["calls"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.CallAndResponse), Group = SetGroup.Effects, Chances = ChancesOf("calls", "callAndResponse.sections"),
+        Words = [new("Call and response", "Whether the melody sings each phrase's first half and the riff, or the counter-melody, answers in its second.",
+            "Which phrases a part answers still follows who plays there.", ["no call and response", "call and response"])]
+    };
+
+    /// <summary>Whether the solo part answers the melody in an appearance's gaps outside its solos, now and then, in its soloist's vocabulary (<see cref="Composition.SoloAnswers" />).</summary>
+    public static Settable SoloAnswers { get; } = new("soloAnswers", SetKind.Switch, ["answers"], null, null, false, SetLanding.Stage, false)
+    {
+        Names = NamesOf(GenreChoices.SoloAnswers), Group = SetGroup.Effects, Chances = ChancesOf("answers", "soloAnswers.sections"),
+        Words = [new("Solo answers", "Whether the solo part answers the melody in the gaps between its phrases with short lines of its own.",
+            "Which gaps it answers and its lines still vary as the song draws them.", ["no answers", "the solo part answers"])]
+    };
+
+    /// <summary>
+    ///     Whether an appearance's riff lands on a chord where it starts, and its melody leans on double stops on every bar's
+    ///     downbeat, the band's chord under their notes, where their instrument plays chords (<see cref="Composition.LineChords" />).
+    /// </summary>
+    public static Settable LineChords { get; } = new("lineChords", SetKind.Switch, ["riff", "melody"], null, null, false, SetLanding.Stage, false)
+    {
+        Names = NamesOf(GenreChoices.LineChords), Group = SetGroup.Effects, Chances = ChancesOf("riff", "lineChords.riff").Add("melody", ["lineChords.melody"]),
+        Words =
+        [
+            new("Riff's chord", "Whether the riff lands on a chord where the section starts, as a guitar hits one with the crash.", "How many notes it stacks still varies as the song draws it.",
+                ["single notes", "a chord at the start"]),
+            new("Melody's double stops", "Whether the melody leans on a double stop on every bar's downbeat, as a pianist or a guitarist plays a tune.", "Its notes still vary as the song draws them.",
+                ["single notes", "double stops"])
+        ]
+    };
+
+    /// <summary>The devices of a section's lines and harmony the editor sets, decided in the stages that play them after the song is put together (<see cref="SongStages" />).</summary>
+    public static ImmutableArray<Settable> StageDevices { get; } = [Pedal, InnerHarmony, CallAndResponse, SoloAnswers, LineChords];
+
+    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's and those its stages decide, in that order.</summary>
+    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices];
+
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
@@ -597,15 +674,13 @@ public sealed class SongSets
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
     ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, each part's instrument, and the devices of
-    ///     its lines, its drums, its band and its harmony; each landing where it is decided.
+    ///     its lines, its drums, its band and its harmony, those its stages decide among them; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
             .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance, GenreChoices.Alone))
             .Concat(ByHand)
-            .Concat(LineDevices)
-            .Concat(DrumDevices)
-            .Concat(HarmonyDevices)
+            .Concat(Devices)
             .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 

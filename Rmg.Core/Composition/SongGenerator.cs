@@ -121,7 +121,7 @@ public static class SongGenerator
             [SongSets.Mode.Name] = Named(GenreChoices.Scale),
             [SongSets.Progression.Name] = Named(GenreChoices.Progression),
             [SongSets.HarmonicRhythm.Name] = Named(GenreChoices.HarmonicRhythm)
-        }.Concat(Devices.Select(entry => KeyValuePair.Create(entry.Name, Drawn(entry)))).ToImmutableDictionary();
+        }.Concat(SongSets.Devices.Select(entry => KeyValuePair.Create(entry.Name, Drawn(entry)))).ToImmutableDictionary();
         // a device's options its genre may draw, a chance of the genre's above 0 at an end drawing it, an option no chance draws
         // every genre's (Settable.Chances)
         ImmutableArray<string> Drawn(Settable entry) => [..entry.Options.Where(option => !entry.Chances.TryGetValue(option, out var chances)
@@ -157,26 +157,29 @@ public static class SongGenerator
         ]);
     }
 
-    // the devices the editor sets, a part's and the section's (SongSets.LineDevices, SongSets.DrumDevices, SongSets.HarmonyDevices),
-    // read as a song is made, as the entries are made after the genre's choices
-    private static IEnumerable<Settable> Devices => SongSets.LineDevices.Concat(SongSets.DrumDevices).Concat(SongSets.HarmonyDevices);
-
     /// <summary>
     ///     Each value of a device that a rule of an appearance would play otherwise were it set there, as the appearance plays
     ///     its other values (<see cref="SectionValueTrace.Refused" />): a switch's on or off, a setting's most, a pool's option,
     ///     off, by its rule in words and in short; none where the stage that decides it was left out.
     /// </summary>
     private static IEnumerable<SetOffer> DeviceOffers(SongDecisions song, SongDraft staged, int index) =>
-        from entry in Devices
+        from entry in SongSets.Devices
         from option in entry.Kind == SetKind.Pool ? [null] : entry.Options.Select(x => (string?)x)
-        let section = SongSets.DrumDevices.Contains(entry) ? null : song.SectionAt(index)
-        let value = section is not null ? section.DeviceOf(entry, option) : SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value
-        where value is not null
-        from refused in value.Refused
-        select new SetOffer(entry.Name, refused.Value.Option!, null,
-            SongSets.HarmonyDevices.Contains(entry) ? SectionValueRuleTable.HarmonyDeviceWords(song, entry, refused.Rule, index)
-            : section is not null ? SectionValueRuleTable.DeviceWords(song, entry, option, refused.Rule, index) : SectionValueRuleTable.DrumDeviceWords(song, staged, entry, refused.Rule, index),
-            ShortRule(refused.Rule)) { Value = entry.Kind == SetKind.Pool ? null : refused.Value.Value };
+        let device = DeviceAt(song, staged, entry, option, index)
+        where device.Value is not null
+        from refused in device.Value.Refused
+        select new SetOffer(entry.Name, refused.Value.Option!, null, device.Words(refused.Rule), ShortRule(refused.Rule))
+            { Value = entry.Kind == SetKind.Pool ? null : refused.Value.Value };
+
+    // what an appearance drew and played of a device, as the place that decides it recorded it, and its rules in words, by the
+    // devices it is among: a line's or the harmony's its section's, the drums' and the stages' as their stages decided them;
+    // none where the stage that decides it was left out
+    private static (SectionValueTrace? Value, Func<StageRule, string> Words) DeviceAt(SongDecisions song, SongDraft staged, Settable entry, string? option, int index) =>
+        SongSets.LineDevices.Contains(entry) ? (song.SectionAt(index).DeviceOf(entry, option), rule => SectionValueRuleTable.DeviceWords(song, entry, option, rule, index))
+        : SongSets.HarmonyDevices.Contains(entry) ? (song.SectionAt(index).DeviceOf(entry, option), rule => SectionValueRuleTable.HarmonyDeviceWords(song, entry, rule, index))
+        : SongSets.DrumDevices.Contains(entry) ? (SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value, rule => SectionValueRuleTable.DrumDeviceWords(song, staged, entry, rule, index))
+        : SongSets.StageDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.StageDeviceWords(song, staged, entry, option, rule, index))
+        : throw new InvalidOperationException($"{entry.Name} is no device.");
 
     // a device's rule in short, as an option it keeps out is marked
     private static string ShortRule(StageRule rule) => rule switch
@@ -311,7 +314,47 @@ public static class SongGenerator
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.Meter.Name
             from note in MeterNotes(song, staged, set)
-            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice });
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.CallAndResponse.Name && set.Value == 1
+            from note in CallNotes(song, staged, set)
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where set.Choice == SongSets.InnerHarmony.Name && set.Option == "innerLine" && set.Value == 1 && Reached(song, set).Any(index => LinesOut(song, staged, index))
+            select new Overridden("note", "its line keeps the suspension the section drew out of its held chords")
+                { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance });
+
+    /// <summary>
+    ///     Whether an inner line set on in an appearance keeps out the suspension it would play unset: the inner line playing
+    ///     there otherwise than drawn, and the suspension, drawn, kept out by the lines, the section's or the appearance's own.
+    /// </summary>
+    private static bool LinesOut(SongDecisions song, SongDraft staged, int index)
+    {
+        var (line, suspension) = (staged.StageDevice(song, SongSets.InnerHarmony, "innerLine", index), staged.StageDevice(song, SongSets.InnerHarmony, "suspension", index));
+        if (line.Value is not { Used.Value: 1, Drawn.Value: not 1 } || suspension.Value is null)
+            return false;
+        var variant = song.VariantAt(index);
+        string? Cause(int? at) => staged.DeviceCauses.GetValueOrDefault((variant, SongSets.InnerHarmony.Name, "suspension", at));
+        return suspension.Value is { Drawn.Value: 1, Used.Value: not 1 } && Cause(null) == InnerLines.LinedThrough
+               || suspension.Value is { Used.Value: 1 } && suspension.Held?.GetValueOrDefault(index) == StageRule.Excludes && Cause(index) == InnerLines.LinedThrough;
+    }
+
+    /// <summary>
+    ///     What call and response set on reaches beyond the melody and its answerer, where an appearance it reaches calls and would
+    ///     not unset, each told once: the answers' halves it hands on, which the solo part's answers keep out of, where they play
+    ///     there, and stop time, which plays none of its phrase there.
+    /// </summary>
+    private static IEnumerable<string> CallNotes(SongDecisions song, SongDraft staged, Set set) =>
+        Reached(song, set).Where(index => staged.StageDevice(song, SongSets.CallAndResponse, "calls", index).Value is { Used.Value: 1, Drawn.Value: not 1 }
+                                          && staged.Holds(song).Meets(Hold.Answer, song.Form.Map.Sections[index].Start, song.Form.Map.Sections[index].End))
+            .SelectMany(index => new[]
+            {
+                staged.StageDevice(song, SongSets.SoloAnswers, "answers", index).Value is { Used.Value: 1 } ? "the solo part answers only outside its answers" : null,
+                !song.Stopping.Values.IsEmpty && song.Stopping.Values[index] is { Used.Value: 1 }
+                                              && !staged.Stopped.Any(x => Math.Abs(x.Start - song.Form.Map.Sections[index].Start) < 1e-9)
+                    ? "its answers keep stop time out here" : null
+            })
+            .OfType<string>().Distinct();
 
     /// <summary>
     ///     What a meter set reaches beyond the bars it is set, each told once, where the section plays a meter other than it
@@ -852,6 +895,8 @@ public static class SongGenerator
                 DrumDeviceRule(song, staged, x, set, index)))))
             .Concat(SongSets.HarmonyDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, _, index) =>
                 song.SectionAt(index).DeviceOf(x, x.Options[0]).Rule is { } rule ? HarmonyDeviceWords(song, x, rule, index) : null))))
+            .Concat(SongSets.StageDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                StageDeviceRule(song, staged, x, set, index)))))
             .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
 
@@ -909,6 +954,58 @@ public static class SongGenerator
                 : "its chords do not cadence home, from the home chord to the fifth, with a sixth to turn to",
             _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device of the harmony records.")
         };
+
+        // the rule an appearance plays a device of its lines or its harmony set otherwise by, as the stage that decides it recorded
+        // it, its section's for every appearance of it, or the appearance's own where others play it (HeldDevice), as a drum's
+        // device's is; none where the stage that decides it was left out
+        private static string? StageDeviceRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
+        {
+            var (value, held) = staged.StageDevice(song, entry, set.Option, index);
+            if (value is null)
+                return null;
+            var rule = value.Rule ?? (value.Used != value.Drawn && held?.TryGetValue(index, out var own) == true ? own : null);
+            return rule is { } by ? StageDeviceWords(song, staged, entry, set.Option, by, index) : null;
+        }
+
+        // a rule of a device of the lines or the harmony a stage decides in words, as a set's or an option's it would play
+        // otherwise (StageDeviceRule, DeviceOffers)
+        internal static string StageDeviceWords(SongDecisions song, SongDraft staged, Settable entry, string? option, StageRule rule, int index)
+        {
+            string Name(int id) => SongDescriptions.RoleName(song.Structure.Roles[id]).ToLowerInvariant();
+            // a line's instrument there, as it plays it, which stacks no notes
+            string Instrument(TrackRole role) => GeneralMidi.Programs[staged.PartPrograms?[index].TryGetValue(role, out var program) == true && !InstrumentRoles.PlaysChords(program.Used)
+                ? program.Used
+                : ((PitchInstrumentTrack)song.Track(role).Value).InstrumentCode].ToLowerInvariant();
+            return (entry.Name, option, rule) switch
+            {
+                ("section.pedal", _, StageRule.Loop) => $"it loops the {Name(song.SectionAt(index).LinesFrom!.Value)}, whose pedal it holds: set the {Name(song.SectionAt(index).LinesFrom!.Value)}'s",
+                ("section.pedal", _, StageRule.Absent) => "the song has no bass nor pad to hold it",
+                ("section.pedal", _, StageRule.Vamp) => "the section vamps on its home: one chord, nothing to hold a pedal under",
+                ("section.pedal", _, StageRule.Requires) => "one chord under the span",
+                ("harmonyDevices", _, StageRule.Requires or StageRule.Excludes) => CauseOf(song, staged, entry, option, index),
+                ("callAndResponse", _, StageRule.Requires) => "its phrases are of an odd number of bars, with no half to answer",
+                ("callAndResponse", _, StageRule.Excludes) => "a solo plays here",
+                ("callAndResponse", _, StageRule.Absent) => "no riff nor counter-melody plays its line here to answer the melody",
+                ("soloAnswers", _, StageRule.Absent) => "the song has no solo part to answer",
+                ("soloAnswers", _, StageRule.Excludes) => song.Solos.ContainsKey(index) ? "a solo plays here" : "the counter-melody plays here, answering the melody itself",
+                ("soloAnswers", _, StageRule.Requires) => "the melody sings nothing here, or alone, with no band to answer over",
+                ("lineChords", _, StageRule.Absent) => song.Absent.Contains(option == "riff" ? TrackRole.Riff : TrackRole.Melody)
+                    ? $"the song has no {SongDescriptions.PartName(option == "riff" ? TrackRole.Riff : TrackRole.Melody)}"
+                    : $"the {SongDescriptions.PartName(option == "riff" ? TrackRole.Riff : TrackRole.Melody)} plays no note here",
+                ("lineChords", _, StageRule.Requires) => $"a {Instrument(option == "riff" ? TrackRole.Riff : TrackRole.Melody)} plays one note at a time",
+                _ => throw new InvalidOperationException($"{entry.Name} {option} is played otherwise by {rule}, which no device of the stages records.")
+            };
+        }
+
+        // why a rule keeps a device of a section's held chords out of an appearance, as the stage that decides it found it, its
+        // own where others play it, its variant's otherwise (SongDraft.DeviceCauses)
+        internal static string CauseOf(SongDecisions song, SongDraft staged, Settable entry, string? option, int index)
+        {
+            var variant = song.VariantAt(index);
+            return staged.DeviceCauses.TryGetValue((variant, entry.Name, option, index), out var own) ? own
+                : staged.DeviceCauses.TryGetValue((variant, entry.Name, option, null), out var cause) ? cause
+                : throw new InvalidOperationException($"{entry.Name} {option} is kept out of appearance {index} by a rule that names no cause.");
+        }
 
         // the rule an appearance plays a device of its drums or its band set otherwise by, as the stage that decides it recorded
         // it, its section's for every appearance of it, or the appearance's own where others play it (HeldDevice): a part the

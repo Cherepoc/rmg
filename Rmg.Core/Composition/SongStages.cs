@@ -51,6 +51,46 @@ internal sealed record SongDraft(
     /// <summary>The cycle each section would play, its source's for a loop, played or not; none where no part plays it, or before the polymeters.</summary>
     public ImmutableDictionary<SectionVariant, Polymeter.Plan> PolymeterPlans { get; init; } = ImmutableDictionary<SectionVariant, Polymeter.Plan>.Empty;
 
+    /// <summary>
+    ///     What each section drew and played of a device of its lines or its harmony that a stage decides once for it, as its
+    ///     appearances play it, by its variant, the entry's name and a switch's option, and the appearances of it that play it
+    ///     otherwise by a rule of their own (<see cref="SongSets.StageDevices" />): its pedal, its inner line and suspension, its
+    ///     call and response; none before the stage that decides it, or where it was left out.
+    /// </summary>
+    public ImmutableDictionary<(SectionVariant Variant, string Choice, string? Option), HeldDevice> VariantDevices { get; init; } =
+        ImmutableDictionary<(SectionVariant Variant, string Choice, string? Option), HeldDevice>.Empty;
+
+    /// <summary>
+    ///     What each appearance drew and played of a device of its lines that a stage decides for it alone, by its place, the
+    ///     entry's name and a switch's option (<see cref="SongSets.StageDevices" />): the solo part's answers and the lines'
+    ///     stacked notes; none before the stage that decides it, or where it was left out.
+    /// </summary>
+    public ImmutableDictionary<(int Index, string Choice, string? Option), SectionValueTrace> AppearanceDevices { get; init; } =
+        ImmutableDictionary<(int Index, string Choice, string? Option), SectionValueTrace>.Empty;
+
+    /// <summary>What an appearance drew and played of a device a stage decides (<see cref="VariantDevices" />, <see cref="AppearanceDevices" />), and its section's appearances' own rules; none where it is not decided.</summary>
+    public (SectionValueTrace? Value, ImmutableDictionary<int, StageRule>? Held) StageDevice(SongDecisions song, Settable entry, string? option, int index) =>
+        entry.Landing == SetLanding.Stage
+            ? (AppearanceDevices.GetValueOrDefault((index, entry.Name, entry.ByOption ? option : null)), null)
+            : VariantDevices.TryGetValue((song.VariantAt(index), entry.Name, entry.ByOption ? option : null), out var held) ? (held.Value, held.Held) : default;
+
+    /// <summary>
+    ///     The starts of the held chords an inner line would move inside with no value set, where a value set moves one of a
+    ///     section's on or off, which a suspension's rule reads unset (<see cref="InnerLines" />), so that a suspension's drawn
+    ///     value is what it plays with none set, an inner line set keeping it out recorded as the set's; the chords' state holds
+    ///     the lines as set, and the lines' stage draws nothing a suspension could ask again. None where the inner lines play
+    ///     as drawn, the chords lined as they are.
+    /// </summary>
+    public ImmutableHashSet<double>? LinedUnset { get; init; }
+
+    /// <summary>
+    ///     Why a rule keeps a device a stage decides out of a section's variant, or of one of its appearances by its place where
+    ///     others play it, in words, by the variant, the entry's name and a switch's option, as the rule found it where it plays
+    ///     as set (<see cref="InnerLines" />): an inner line's or a suspension's, whose rules have several causes.
+    /// </summary>
+    public ImmutableDictionary<(SectionVariant Variant, string Choice, string? Option, int? Index), string> DeviceCauses { get; init; } =
+        ImmutableDictionary<(SectionVariant Variant, string Choice, string? Option, int? Index), string>.Empty;
+
     /// <summary>Every appearance's key as drawn and as played, by its place (<see cref="SongStages.KeyChanges" />); none before.</summary>
     public ImmutableArray<KeyChange.AppearanceKey> Keys { get; init; } = [];
 
@@ -701,14 +741,51 @@ internal static class SongStages
             Timeline = LineDoubling.Octaves(draft.Timeline, draft.Doublings, song.Playing, song.Form.Map, song.Facets[Facet.Sound], song.Energies, DoublingStream(song), song.Genre)
         };
 
-    /// <summary>The riff landing on a chord where a section starts now and then, its twin as it is, and the melody leaning on double stops through a section now and then.</summary>
+    /// <summary>
+    ///     The riff landing on a chord where a section starts now and then, its twin as it is, and the melody leaning on double
+    ///     stops through a section now and then; each appearance's as the editor sets it (<see cref="SongSets.LineChords" />), what
+    ///     it drew and played recorded: none where the line plays no note in it, or its instrument there plays no chords, as it
+    ///     plays or would with no instrument set.
+    /// </summary>
     internal static SongDraft LineChordsStage(SongDecisions song, SongDraft draft)
     {
-        var (riff, melody) = (song.Track(TrackRole.Riff), song.Track(TrackRole.Melody));
-        var timeline = LineChords.Apply(draft.Timeline, riff.Key, (PitchInstrumentTrack)riff.Value, song.Form.Map, index => song.AppearanceStream(SongStream.LineChords, index), LineChords.Riff, song.Genre, song.Facets[Facet.Melody]);
-        timeline = LineChords.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, song.Form.Map, index => song.AppearanceStream(SongStream.MelodyChords, index), LineChords.Melody, song.Genre, song.Facets[Facet.Melody]);
-        return draft with { Timeline = timeline };
+        var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
+        var timeline = draft.Timeline;
+        foreach (var (role, way, stream) in new[] { (TrackRole.Riff, LineChords.Riff, SongStream.LineChords), (TrackRole.Melody, LineChords.Melody, SongStream.MelodyChords) })
+        {
+            var line = song.Track(role);
+            var part = (PitchInstrumentTrack)line.Value;
+            // where the line plays a note, a line the song leaves out still playing where an intro's window quotes it or a
+            // section is otherwise silent
+            var notes = timeline.TrackTimelineMap.GetValueOrDefault(line.Key)?.EventTimeline;
+            var stretches = song.Form.Map.Plays.Where(x => !x.IsEnding).ToLookup(x => x.Index, x => x.Span);
+            StageRule? Rule(int index, bool unset) =>
+                notes is null || !stretches[index].Any(span => notes.Any(x => x.IsWithin(span.Start, span.End))) ? StageRule.Absent
+                : !InstrumentRoles.PlaysChords(part.InstrumentCode) ? StageRule.Requires
+                : draft.PartPrograms?[index].TryGetValue(role, out var program) == true && !InstrumentRoles.PlaysChords(unset ? program.Drawn : program.Used) ? StageRule.Requires
+                : null;
+            timeline = LineChords.Apply(timeline, line.Key, part, song.Form.Map, index => song.AppearanceStream(stream, index), way, song.Genre, song.Facets[Facet.Melody],
+                AppearanceSwitch(song, SongSets.LineChords, way.Option, decided, Rule));
+        }
+        return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided) };
     }
+
+    /// <summary>
+    ///     An appearance's device as the editor sets it in place of what it drew (<see cref="SongSets.StageDevices" />), recorded
+    ///     where its own stretch plays, by its place (<see cref="SongDraft.AppearanceDevices" />), what it drew and played as its
+    ///     rule plays them: told the place, whether the stretch is its own and what it drew, whether it plays there, as its record
+    ///     has it, an intro's window as the appearance it plays, the stage's own conditions after it.
+    /// </summary>
+    /// <param name="rule">The rule that keeps it out of an appearance, by its place, as it plays or would unset, none where it plays.</param>
+    private static Func<int, bool, bool, bool> AppearanceSwitch(SongDecisions song, Settable entry, string option, Dictionary<(int, string, string?), SectionValueTrace> decided,
+        Func<int, bool, StageRule?> rule) => (index, own, drawn) =>
+    {
+        var (id, sets) = (song.Played[index], song.Sets.At(song.AppearancesAt[index]));
+        (bool, StageRule?) Plays(bool on, bool unset) => on && rule(index, unset) is { } by ? (false, by) : (on, null);
+        if (own)
+            decided[(index, entry.Name, option)] = sets.Switch(entry, option, id, song.KeyOf(id), index, drawn, Plays);
+        return Plays(sets.Of(entry, song.KeyOf(id), option) is { } set ? set.Value == 1 : drawn, false).Item1;
+    };
 
     /// <summary>Every pitched solo's line played by its soloists.</summary>
     internal static SongDraft Solos(SongDecisions song, SongDraft draft)
@@ -739,12 +816,15 @@ internal static class SongStages
     /// </summary>
     internal static SongDraft SoloAnswers(SongDecisions song, SongDraft draft)
     {
-        // a song with the solo part, whose soloist its decisions drew
+        // each appearance's as the editor sets it (SongSets.SoloAnswers), what it drew and played recorded, the stage's own
+        // conditions its rules: none in a song without the solo part, whose soloist its decisions drew, none drawn there
+        var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
+        var timeline = draft.Timeline;
         if (!song.Soloists.ContainsKey(TrackRole.Solo))
-            return draft;
-        return draft with
-        {
-            Timeline = Composition.SoloAnswers.Apply(
+            foreach (var play in song.Form.Map.Plays.Where(x => !x.IsEnding && x.IsOwn))
+                AppearanceSwitch(song, SongSets.SoloAnswers, "answers", decided, (_, _) => StageRule.Absent)(play.Index, true, false);
+        else
+            timeline = Composition.SoloAnswers.Apply(
                 draft.Timeline,
                 song.Roles,
                 song.Tracks.Definitions,
@@ -753,9 +833,10 @@ internal static class SongStages
                 index => song.Sections[index].Facets[Facet.Melody],
                 index => (song.AppearanceStream(SongStream.SoloAnswers, index), song.AppearanceStream(SongStream.SoloAnswerVoicings, index), song.AppearanceStream(SongStream.SoloAnswerMotifs, index)),
                 song.Genre,
-                draft.Holds(song)
-            )
-        };
+                draft.Holds(song),
+                (index, own, drawn, rule) => AppearanceSwitch(song, SongSets.SoloAnswers, "answers", decided, (_, unset) => rule(unset))(index, own, drawn)
+            );
+        return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided) };
     }
 
     /// <summary>The notes, decided from the state of the whole song, in its order, none sounding into a stop.</summary>

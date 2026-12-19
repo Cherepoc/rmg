@@ -2112,9 +2112,10 @@ export function createMap({
 
     /**
      *     A section's Effects and tricks at its head (interaction §4), folded, remembering whether they are unfolded: a row for
-     *     each of its own devices the server serves; how many of its switches play at the column its rows read counted in its
-     *     summary, and how many are set by you at the address, which the head's ● marks, "Effects and tricks (2 on, 1 set by
-     *     you)"; none where the view gives none of them.
+     *     each of its own devices the server serves; how many of its switches play at the column its rows read, and of its
+     *     pools how many play an option other than their first, which is a pool's off among them, as the pedal's none, counted
+     *     in its summary, and how many are set by you at the address, which the head's ● marks, "Effects and tricks (2 on, 1
+     *     set by you)"; none where the view gives none of them.
      */
     function effectsAndTricks(address) {
         const rows = deviceRows(address, "effects");
@@ -2122,7 +2123,9 @@ export function createMap({
         const column = columnRead(address.section, address.at);
         const values = song.view.appearances[column]?.values ?? {};
         const switches = servedDevices("effects").filter((device) => device.kind === "switch").flatMap((device) => device.options.map((option) => ({ device, option })));
-        const on = switches.filter(({ device, option }) => values[`${device.name}.${option}`]?.used.value === 1).length;
+        const pools = servedDevices("effects").filter((device) => device.kind === "pool");
+        const on = switches.filter(({ device, option }) => values[`${device.name}.${option}`]?.used.value === 1).length
+            + pools.filter((device) => values[device.name] !== undefined && values[device.name].used.option !== device.options[0]).length;
         const mine = servedDevices("effects").flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => setsOfRow(address, device.name, option).own))
             .filter((x) => x !== undefined).length;
         const box = html("details", "map-effects");

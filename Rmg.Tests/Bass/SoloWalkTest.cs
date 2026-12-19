@@ -128,7 +128,8 @@ public sealed class SoloWalkTest
     ///     A section running its figures across its bar lines, which keeps only a figure that follows, keeps it under a solo
     ///     too: the walk drawn there, which it cannot play, never takes away the bass's figure with the kick, and a solo
     ///     playing one of its own there plays one that follows (Jazz of the kick's figure and the walk, every section in a
-    ///     polymeter).
+    ///     polymeter); an appearance whose bass rests, as an edited song's take of who plays may rest it, plays no figure
+    ///     under its solo (seed 13 at offset 20806000000).
     /// </summary>
     [Test]
     public async Task APolymeterSectionUnderASolo_KeepsTheSectionsFigure()
@@ -138,7 +139,7 @@ public sealed class SoloWalkTest
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, Count), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
         {
             var figures = FiguresOf(song);
-            foreach (var index in UnderSolo(song).Where(x => song.PolymeterAt(x) is not null))
+            foreach (var index in UnderSolo(song).Where(x => song.PolymeterAt(x) is not null && !song.Resting(song.Map.Sections[x]).Contains(TrackRole.Bass)))
             {
                 solos++;
                 var own = song.FiguresAt(index).GetValueOrDefault(FigurePlayer.Bass);

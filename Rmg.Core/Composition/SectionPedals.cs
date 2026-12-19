@@ -21,27 +21,9 @@ internal static class SectionPedals
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
         var holder = Holders.Where(x => !song.Absent.Contains(x)).Select(song.Track).FirstOrDefault(x => draft.Timeline.TrackTimelineMap.ContainsKey(x.Key));
-        if (holder.Value is null)
-            return draft;
-        var held = draft.Timeline.TrackTimelineMap[holder.Key];
+        var held = holder.Value is null ? null : draft.Timeline.TrackTimelineMap[holder.Key];
         // a section's home, which the part's state holds over the progression's roots
-        int Home(double position) => held.StateTimelineMap.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot);
-        // a section's pedal now and then, by its progression facet, from a sequence of its own: its home under its
-        // appearances' first phrase, its dominant under their last, building into what follows, or a drone under the whole
-        var pedalling = song.Variants.ToDictionary(variant => variant, variant =>
-        {
-            var context = song.Stream(SongStream.SectionPedal, variant);
-            var progression = song.SectionOf(variant).Facets[Facet.Progression];
-            var pedals = context.TestProbability(Chance.At(progression, song.Genre.Chance(GenreChoices.HarmonyDevices, "pedal")));
-            var place = context.Pick(ByConvention.Weigh(Places, progression, song.Genre.Pool<PedalPlace>(GenreChoices.SectionPedal)));
-            return pedals ? place : (PedalPlace?)null;
-        });
-        // a section that loops another's lines held as its source section is, its own drawn all the same, and traced as it is
-        // held, as an appearance's own where it is its variant (StateTraceEntry.Appearance)
-        pedalling = pedalling.ToDictionary(x => x.Key, x => song.SectionOf(x.Key).LinesFrom is { } source ? pedalling[SectionVariant.Of(source)] : x.Value);
-        foreach (var (variant, place) in pedalling)
-            using (song.Recording(variant))
-                StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, variant.Id, place is { } at ? $"{at}" : "none", place);
+        int Home(double position) => held!.StateTimelineMap.GetEffectiveStateMapAt(position).GetStateValue(StateKinds.ChordRoot);
         // a pedal under chords that change, none under a vamp or a home held, which it would only flatten onto one note
         var common = draft.Timeline.CommonStateTimelineMap;
         // a chord's root and its move by semitones, a planed chord's
@@ -52,6 +34,65 @@ internal static class SectionPedals
         }
 
         bool Changes(double from, double to) => common.GetStateTimeline(StateKinds.ChordChange).Any(x => x.Position > from + 1e-9 && x.Position < to - 1e-9 && Root(x.Position) != Root(from));
+        // where a pedal of a place starts and ends in a stretch played as its section
+        (double Start, double End) SpanOf(PedalPlace place, SectionSpan span) =>
+            (place == PedalPlace.Dominant ? span.Phrases.Last().Start : span.Start, place == PedalPlace.Home ? span.Phrases.First().End : span.End);
+        bool Moves(PedalPlace place, SectionSpan span) => SpanOf(place, span) is var (start, end) && Changes(start, end);
+        // a section's pedal now and then, by its progression facet, from a sequence of its own: its home under its
+        // appearances' first phrase, its dominant under their last, building into what follows, or a drone under the whole;
+        // drawn where a part holds it
+        var drawn = holder.Value is null ? song.Variants.ToDictionary(x => x, _ => (PedalPlace?)null) : song.Variants.ToDictionary(variant => variant, variant =>
+        {
+            var context = song.Stream(SongStream.SectionPedal, variant);
+            var progression = song.SectionOf(variant).Facets[Facet.Progression];
+            var pedals = context.TestProbability(Chance.At(progression, song.Genre.Chance(GenreChoices.HarmonyDevices, "pedal")));
+            var place = context.Pick(ByConvention.Weigh(Places, progression, song.Genre.Pool<PedalPlace>(GenreChoices.SectionPedal)));
+            return pedals ? place : (PedalPlace?)null;
+        });
+        // each as the editor sets its variant (SongSets.Pedal), what it drew and played recorded: a section that loops another's
+        // lines held as its source section is, its own drawn all the same, a set of the source's at what it played unset
+        // changing nothing of it; none where no part holds it, and none where the chords under its span change in none of the
+        // stretches it plays as, a vamp's, a home held or one chord, each appearance's own told where others play it
+        var plays = song.Form.Map.Plays.Where(x => !x.IsEnding).ToLookup(x => song.VariantAt(x.Index));
+        var decided = new Dictionary<SectionVariant, HeldDevice>();
+        var pedalling = new Dictionary<SectionVariant, PedalPlace?>();
+        // a section's place as set, as drawn unset
+        PedalPlace? SetOrDrawn(SectionVariant variant, bool unset) =>
+            !unset && song.SetsOf(variant).Of(SongSets.Pedal, song.KeyOf(variant.Id), null) is { } set ? SongSets.PedalOf(set.Option!) : drawn[variant];
+        StageRule Unchanging(SectionVariant variant) => song.SectionOf(variant).HarmonySets.Held == StageRule.Vamp ? StageRule.Vamp : StageRule.Requires;
+        // the sources before the sections that loop them
+        foreach (var variant in song.Variants.OrderBy(x => song.SectionOf(x).LinesFrom is null ? 0 : 1))
+        {
+            var source = song.SectionOf(variant).LinesFrom is { } from ? SectionVariant.Of(from) : (SectionVariant?)null;
+            var spans = plays[variant].Select(x => x.Span).ToArray();
+            (SetValue, StageRule?) Played(PedalPlace? place, StageRule? by) =>
+                place is not { } at ? (new SetValue("none", null), by)
+                : spans.Length > 0 && spans.All(x => !Moves(at, x)) ? (new SetValue("none", null), Unchanging(variant))
+                : (new SetValue(SongSets.NameOfPedal(at), null), by);
+            using (song.Recording(variant))
+            {
+                var value = song.SetsOf(variant).Decide(SongSets.Pedal, variant.Id, song.KeyOf(variant.Id), null,
+                    new SetValue(drawn[variant] is { } place ? SongSets.NameOfPedal(place) : "none", null), (x, unset) =>
+                        holder.Value is null ? (new SetValue("none", null), x.Option == "none" ? null : StageRule.Absent)
+                        : source is { } loops ? Played(SetOrDrawn(loops, unset), StageRule.Loop)
+                        : Played(SongSets.PedalOf(x.Option!), null));
+                var playing = value.Used.Option is { } used && SongSets.PedalOf(used) is { } at ? at : (PedalPlace?)null;
+                decided[variant] = new HeldDevice(value, playing is { } p
+                    ? plays[variant].GroupBy(x => x.Index).Where(x => x.All(play => !Moves(p, play.Span)))
+                        .ToImmutableDictionary(x => x.Key, _ => Unchanging(variant))
+                    : ImmutableDictionary<int, StageRule>.Empty);
+                // as it is held before its chords are asked, a loop's its source's
+                pedalling[variant] = holder.Value is null ? null : source is { } loop ? SetOrDrawn(loop, false)
+                    : song.SetsOf(variant).Of(SongSets.Pedal, song.KeyOf(variant.Id), null) is { } set ? SongSets.PedalOf(set.Option!) : drawn[variant];
+            }
+        }
+        draft = draft with { VariantDevices = draft.VariantDevices.SetItems(decided.Select(x => KeyValuePair.Create((x.Key, SongSets.Pedal.Name, (string?)null), x.Value))) };
+        if (holder.Value is null)
+            return draft;
+        // traced as it is held, as an appearance's own where it is its variant (StateTraceEntry.Appearance)
+        foreach (var (variant, place) in pedalling)
+            using (song.Recording(variant))
+                StateTrace.RecordSection(TracePoints.SectionPedal, SectionGenerator.SectionTrace, variant.Id, place is { } at ? $"{at}" : "none", place);
         // the sections and an intro that plays as one, not the ending's final chord
         var sections = song.Form.Map.Plays.Where(x => !x.IsEnding && pedalling[song.VariantAt(x.Index)] is not null)
             .Select(x => (Place: pedalling[song.VariantAt(x.Index)]!.Value, x.Span))

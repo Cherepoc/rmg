@@ -52,7 +52,9 @@ public sealed class SectionPedalTest
                 if (notes.FirstOrDefault(x => x.Value.State.GetStateValue(CompositionStateKinds.Pedal) > 0) is not { Value: { } pedal })
                     continue;
                 phrases++;
-                drones += pedalling[span] == PedalPlace.Drone ? 1 : 0;
+                // a drone the song drew, not one an edited song's set holds
+                drones += pedalling[span] == PedalPlace.Drone
+                          && Rmg.Tests.Sets.LineDeviceValueTest.ValueAt(song, Array.IndexOf(song.Map.Sections.ToArray(), span), SongSets.Pedal, null).Drawn.Option == "drone" ? 1 : 0;
                 foreach (var note in notes.Where(x => x.Value.Pitches[0].Mod(12) != pedal.Pitches[0].Mod(12)))
                     wrong.Add($"seed {song.Seed}, section {span.SectionId} at {note.Position}: {note.Value.Pitches[0]} off the pedal's {pedal.Pitches[0]}");
             }

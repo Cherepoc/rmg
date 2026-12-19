@@ -48,6 +48,11 @@ internal static class SoloAnswers
     /// <param name="streams">A section's sequence, by its place, and its answers' voicings' and motifs', each of its own.</param>
     /// <param name="genre">The genre whose chance of answering a section draws (<see cref="GenreChoices.SoloAnswers" />).</param>
     /// <param name="holds">What the song holds, a solo and a calling verse's answer among it, which the answers keep out of.</param>
+    /// <param name="decide">
+    ///     Whether an appearance answers, by its place, as the editor sets it in place of what it drew (<see cref="SongSets.SoloAnswers" />),
+    ///     told whether the stretch is the appearance's own, which records it, what it drew and the rule that keeps its answers out
+    ///     of the stretch, none where they may play.
+    /// </param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
@@ -57,18 +62,40 @@ internal static class SoloAnswers
         Func<int, double> melodyFacet,
         Func<int, (IGenerationContext Answers, IGenerationContext Voicing, IGenerationContext Motifs)> streams,
         Genre genre,
-        Holds holds
+        Holds holds,
+        Func<int, bool, bool, Func<bool, StageRule?>, bool> decide
     )
     {
         var trackOf = roles.TrackOf();
         if (!trackOf.TryGetValue(TrackRole.Solo, out var soloTrack) || !song.TrackTimelineMap.TryGetValue(trackOf[TrackRole.Melody], out var melodyTrack))
+        {
+            // none drawn, no solo part to answer or no melody to answer
+            foreach (var play in map.Plays.Where(x => !x.IsEnding && x.IsOwn))
+                decide(play.Index, true, false, _ => trackOf.ContainsKey(TrackRole.Solo) ? StageRule.Requires : StageRule.Absent);
             return song;
+        }
 
         // the solo part, which has no notes of its own, plays over the melody's state, as it does in a solo
         var track = song.TrackTimelineMap.GetValueOrDefault(soloTrack)
                     ?? EventStateTimelineMap.Create(song.Duration, EventTimeline.Create<StateMap>(song.Duration), melodyTrack.StateTimelineMap);
         var answers = new List<TimelineItem<StateMap>>();
         var melodyHeard = new Lazy<TimelineItem<StateMap>[]>(() => [..Realizer.GetNoteStates(melodyTrack, definitions[trackOf[TrackRole.Melody]], song.CommonStateTimelineMap)]);
+        // why an answer keeps out of a stretch: a solo or the counter-melody there, or the melody singing nothing, or alone in
+        // every phrase of it
+        StageRule? RuleOf(SectionSpan span)
+        {
+            bool IsIn(TimelineItem<StateMap> note) => note.IsWithin(span.Start, span.End);
+            if (holds.Meets(Hold.Solo, span.Start, span.End) || trackOf.TryGetValue(TrackRole.CounterMelody, out var counter) && song.TrackTimelineMap.TryGetValue(counter, out var counterTrack)
+                && counterTrack.EventTimeline.Any(IsIn))
+                return StageRule.Excludes;
+            return !melodyTrack.EventTimeline.Any(IsIn) || !span.Phrases.Any(p => song.TrackTimelineMap.Any(x => roles[x.Key] is not (TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo or TrackRole.Drum)
+                                                                                                                 && x.Value.EventTimeline.Any(n => n.IsWithin(p.Start, p.End))))
+                ? StageRule.Requires
+                : null;
+        }
+        // an appearance's, where every stretch it plays as keeps its answers out, its own's
+        var rules = map.Plays.Where(x => !x.IsEnding).GroupBy(x => x.Index)
+            .ToDictionary(x => x.Key, x => x.All(play => RuleOf(play.Span) is not null) ? RuleOf(x.OrderBy(play => play.IsOwn ? 0 : 1).First().Span) : null);
         // every stretch the song plays as a section, an intro's window as its section, but the ending's final chord
         foreach (var (index, span, traced) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, x.IsOwn)))
         {
@@ -86,8 +113,8 @@ internal static class SoloAnswers
             bool Accompanied(double from, double to) => phrasesOf.Where(p => p.Start < to - 1e-9 && p.End > from + 1e-9)
                 .Any(p => song.TrackTimelineMap.Any(x => roles[x.Key] is not (TrackRole.Melody or TrackRole.CounterMelody or TrackRole.Solo or TrackRole.Drum)
                                                          && x.Value.EventTimeline.Any(n => n.IsWithin(p.Start, p.End))));
-            var accompanied = Accompanied(span.Start, span.End);
-            if (holds.Meets(Hold.Solo, span.Start, span.End) || !counterRests || melody.Length == 0 || !accompanied)
+            answering = decide(index, traced, answering, _ => rules[index]);
+            if (holds.Meets(Hold.Solo, span.Start, span.End) || !counterRests || melody.Length == 0 || !Accompanied(span.Start, span.End))
                 continue;
             if (traced)
                 StateTrace.RecordSection(TracePoints.SoloAnswers, soloTrack, span.SectionId, $"{answering}", (index, answering));

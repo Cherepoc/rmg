@@ -151,6 +151,12 @@ internal static class TracePoints
     /// <summary>Whether a section plays the song's first section's harmony, a loop (a <c>bool</c>, <see cref="SectionGenerator.Loop" />).</summary>
     public const string Loop = "Loop";
 
+    /// <summary>Whether a section moves a chromatic line inside its held chords, as it plays it (a <c>bool</c>, <see cref="Composition.InnerLines.Apply" />).</summary>
+    public const string InnerLines = "Inner lines";
+
+    /// <summary>Whether a section suspends its held chords, as it plays it (a <c>bool</c>, <see cref="Composition.InnerLines.ApplySuspensions" />).</summary>
+    public const string Suspensions = "Suspensions";
+
     /// <summary>Whether a section calls and its band answers, the melody singing every phrase's first half (a <c>bool</c>, <see cref="Composition.CallAndResponse" />).</summary>
     public const string CallAndResponse = "Call and response";
 

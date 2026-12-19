@@ -334,7 +334,7 @@ public sealed class SongEndpointsTest
                 "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
                 "section.instrument.rhythm", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
-                "section.stops", "ensembleHits", "turnaround", "vamp", "planing", "deceptiveCadence"
+                "section.stops", "ensembleHits", "turnaround", "vamp", "planing", "deceptiveCadence", "section.pedal", "harmonyDevices", "callAndResponse", "soloAnswers", "lineChords"
             ]);
             // the devices each with its group and its rows' words, a part's style and the drums' at the part's cell, the band's
             // at the section's head; a setting's and a switch's a row for each option, its ends off and on or least and most, a
@@ -350,10 +350,10 @@ public sealed class SongEndpointsTest
                 await Assert.That(device.Group is "style" or "drums" ? device.Part is not null : device.Part is null).IsTrue().Because(device.Name);
             }
             // each device's chances, as its genre's options are known by, among the genre options it names
-            foreach (var entry in SongSets.LineDevices.Concat(SongSets.DrumDevices).Concat(SongSets.HarmonyDevices))
+            foreach (var entry in SongSets.LineDevices.Concat(SongSets.DrumDevices).Concat(SongSets.HarmonyDevices).Concat(SongSets.StageDevices))
                 await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);
             await Assert.That(options.Where(x => x.Group is not null).GroupBy(x => x.Group).ToDictionary(x => x.Key!, x => x.Count()))
-                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 6, ["drums"] = 2, ["effects"] = 8 });
+                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 6, ["drums"] = 2, ["effects"] = 13 });
             await Assert.That(options.Where(x => x.Group is null).All(x => x.Part is null && x.Words is null)).IsTrue();
             // a part's instrument every General MIDI instrument, its role's own first, and no other entry a role's
             foreach (var instrument in options.Where(x => x.Name.StartsWith("section.instrument.")))

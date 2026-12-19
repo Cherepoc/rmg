@@ -29,6 +29,11 @@ internal static class LineChords
     /// <summary>The song with a line's notes stacked as it stacks them, each section drawing from a sequence of its own.</summary>
     /// <param name="streams">A section's sequence, by its place among the song's sections.</param>
     /// <param name="melody">The song's melody facet, which the chance is read at.</param>
+    /// <param name="decide">
+    ///     Whether an appearance stacks, by its place, as the editor sets it in place of what it drew (<see cref="SongSets.LineChords" />),
+    ///     told whether the stretch is the appearance's own, which records it, and what it drew; asked of each own stretch with
+    ///     nothing drawn where the line's instrument plays no chords or the song has no line.
+    /// </param>
     public static TrackEventStateTimelineMap<StateMap> Apply(
         TrackEventStateTimelineMap<StateMap> song,
         int lineTrack,
@@ -37,21 +42,26 @@ internal static class LineChords
         Func<int, IGenerationContext> streams,
         Way way,
         Genre genre,
-        double melody
+        double melody,
+        Func<int, bool, bool, bool> decide
     )
     {
         if (!InstrumentRoles.PlaysChords(line.InstrumentCode) || !song.TrackTimelineMap.ContainsKey(lineTrack))
+        {
+            foreach (var play in map.Plays.Where(x => !x.IsEnding && x.IsOwn))
+                decide(play.Index, true, false);
             return song;
+        }
 
         // the places a line stacks on, a section's start or every bar's downbeat, and how many notes it stacks there
         var landings = new Dictionary<double, int>();
         // the sections and an intro that plays as one, as its source, not the ending's final chord
-        foreach (var (index, span, _, _) in map.Plays.Where(x => !x.IsEnding))
+        foreach (var (index, span, own) in map.Plays.Where(x => !x.IsEnding).Select(x => (x.Index, x.Span, x.IsOwn)))
         {
             var context = streams(index);
-            var stacks = context.TestProbability(way.Chance.At(melody, genre.Chance(GenreChoices.LineChords, way.Option)));
+            var drawn = context.TestProbability(way.Chance.At(melody, genre.Chance(GenreChoices.LineChords, way.Option)));
             var voices = context.Pick(way.Voices);
-            if (!stacks)
+            if (!decide(index, own, drawn))
                 continue;
             foreach (var bar in span.Bars.Take(way.EveryBar ? span.BarCount : 1))
                 landings[Math.Round(bar.Start, 6)] = voices;
