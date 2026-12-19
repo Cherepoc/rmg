@@ -85,10 +85,13 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
     /// </summary>
     public bool OpensSongGate { get; init; }
 
-    /// <summary>The group of rows the editor shows it in (<see cref="SetGroup" />); none for an entry whose rows the page words itself.</summary>
+    /// <summary>The group of rows the editor shows it in (<see cref="SetGroup" />); none for an entry the editor places by what it is: a value of the section's own, who plays, a part's instrument, rhythm, feel, figure and arpeggio.</summary>
     public SetGroup? Group { get; init; }
 
-    /// <summary>The part whose cell shows its rows, the drums' for a drum device; none for one of the section's, shown at its head, or one whose options are parts.</summary>
+    /// <summary>
+    ///     The part whose cell shows its rows, the drums' for a drum device and a drum role's rhythm, feel and figure; none for
+    ///     one of the section's, shown at its head, or one whose options are parts.
+    /// </summary>
     public TrackRole? Part { get; init; }
 
     /// <summary>
@@ -99,10 +102,10 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 
     /// <summary>
     ///     Its rows' words, as the editor shows them (<see cref="SetWords" />): a setting's and a switch's one for each of its
-    ///     options, in their order, each a row; a pool's one, its row's, its ends its options' in their order. Empty for an
-    ///     entry with no group.
+    ///     options, in their order, each a row; a pool's, an amount's and degrees' one, its row's, a pool's ends its options' in
+    ///     their order.
     /// </summary>
-    public ImmutableArray<SetWords> Words { get; init; } = [];
+    public required ImmutableArray<SetWords> Words { get; init; }
 
     /// <summary>
     ///     The genre's chances that draw each of a device's options, by the option, each as one of its <see cref="Names" />
@@ -111,7 +114,10 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<string>> Chances { get; init; } = ImmutableDictionary<string, ImmutableArray<string>>.Empty;
 
-    /// <summary>The step a value set of it moves by, as the editor offers it, a setting's; none for another, or where it moves by any.</summary>
+    /// <summary>
+    ///     The step a value set of it moves by, as the editor offers it, a setting's, where its option's words give none of their
+    ///     own (<see cref="SetWords.Step" />), and an amount's; none for another.
+    /// </summary>
     public double? Step { get; init; }
 }
 
@@ -142,14 +148,28 @@ public enum SetGroup
 }
 
 /// <summary>
-///     A row's words, as the editor shows an entry's option (<see cref="Settable.Words" />): its short label, its help in one
-///     sentence, what may still vary under a set of it (<c>Varies</c>), and its ends: a switch's words for off and on, each saying what plays, a setting's at its least and its most,
-///     a pool's each option's.
+///     A row's words, as the editor shows an entry's option (<see cref="Settable.Words" />): its short label, its help, a
+///     device's in one sentence, what may still vary under a set of it (<c>Varies</c>), empty where nothing is said to, and
+///     its ends: a switch's words for off and on, each saying what plays, a setting's and an amount's at its least and its
+///     most, a pool's each option's; none where the editor words its values otherwise, by the genre's labels, by General
+///     MIDI's names or by what they are, a tempo's ratio, a meter's signature or a section's own chords' numerals.
 /// </summary>
 public sealed record SetWords(string Label, string Help, string Varies, ImmutableArray<string> Ends)
 {
     /// <summary>What a setting's share is of, as a value is said, "30% of free bars"; none for another, or a share of the whole.</summary>
     public string? Of { get; init; }
+
+    /// <summary>
+    ///     The step its row's slider moves by where its option moves by steps of its own, a part's rhythm's settings that move in
+    ///     the engine's steps (<see cref="GenreRhythm.Steps" />); none where it moves as its entry does (<see cref="Settable.Step" />).
+    /// </summary>
+    public double? Step { get; init; }
+
+    /// <summary>
+    ///     The end, 0 or 1, toward which alone a value set of it changes how it plays, a rhythm setting's that moves only one
+    ///     way from the middle, as off the beat moves only off it; none for one that moves either way, or another.
+    /// </summary>
+    public int? Only { get; init; }
 }
 
 /// <summary>
@@ -270,12 +290,16 @@ public sealed class SongSets
         _given.Keys.Any(x => x.Section == section.Value && x.At == appearance && Settable[x.Choice].Landing == SetLanding.Section);
 
     /// <summary>A section's energy against the song's, in the place of its own layers of it, the lane's steps (<see cref="SectionEnergy" />).</summary>
-    public static Settable Energy { get; } = new("section.energy", SetKind.Amount, [], -2, 2, false, SetLanding.Section, false) { Names = [] };
+    public static Settable Energy { get; } = new("section.energy", SetKind.Amount, [], -2, 2, false, SetLanding.Section, false)
+    {
+        Names = [], Step = 0.25, Words = [new("Energy", "How strongly the section plays against the song: its parts and drums follow; its chords keep the song's.", "", ["Less energy", "More energy"])]
+    };
 
     /// <summary>A section's drums in half time, as written or in double time (<see cref="Groove.DrawTimeFeel" />).</summary>
     public static Settable TimeFeel { get; } = new("section.timeFeel", SetKind.Pool, ["half", "written", "double"], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.FeelChances, "halfTime", "doubleTime")
+        Names = NamesOf(GenreChoices.FeelChances, "halfTime", "doubleTime"),
+        Words = [new("Drums in half or double time", "Whether the drums play the section in half time, as written or in double time.", "", ["Half time", "As written", "Double time"])]
     };
 
     /// <summary>A time feel as the entry names it, 1, half time, "half", 0 "written" and -1, double time, "double" (<see cref="TimeFeel" />).</summary>
@@ -292,7 +316,13 @@ public sealed class SongSets
     ///     not the riff's twin, which follows the riff, nor the soloist, whose solos are its own.
     /// </summary>
     public static Settable Plays { get; } = new("section.plays", SetKind.Switch, [..SongParts.All.Where(x => x.HasNotesOfItsOwn()).Select(x => GenreChoices.Name(x.ToString()))],
-        null, null, false, SetLanding.Appearance, false) { Names = [..NamesOf(GenreChoices.Rests), ..NamesOf(GenreChoices.Voice, "verses")] };
+        null, null, false, SetLanding.Appearance, false)
+    {
+        Names = [..NamesOf(GenreChoices.Rests), ..NamesOf(GenreChoices.Voice, "verses")],
+        Words = [..SongParts.All.Where(x => x.HasNotesOfItsOwn()).Select(_ => new SetWords("Plays here",
+            "Whether the part plays in the section or rests there. A rule of the song may still play it otherwise, such as a breakdown's or the harmony's need of a chords part.", "",
+            ["rests", "plays"]))]
+    };
 
     /// <summary>The part a who-plays set names by its option (<see cref="Plays" />).</summary>
     internal static TrackRole PartOf(string name) => SongParts.All.Single(x => GenreChoices.Name(x.ToString()) == name);
@@ -312,12 +342,16 @@ public sealed class SongSets
     /// <summary>An appearance's key, in semitones from the song's, each key once, the nearest the song's (<see cref="KeyChange" />).</summary>
     public static Settable Key { get; } = new("section.key", SetKind.Amount, [], -5, 6, true, SetLanding.Stage, false)
     {
-        Names = [..NamesOf(GenreChoices.KeyChanges, "sections"), ..NamesOf(GenreChoices.SectionKey)]
+        Names = [..NamesOf(GenreChoices.KeyChanges, "sections"), ..NamesOf(GenreChoices.SectionKey)],
+        Step = 1, Words = [new("Key", "The key the section plays in, in semitones from the song's.", "", ["Lower key", "Raise key"])]
     };
 
     /// <summary>An appearance's tempo, as a ratio to the song's, each of the engine's factors and the song's own (<see cref="SectionTempo.Factors" />).</summary>
     public static Settable Tempo { get; } = new("section.tempo", SetKind.Pool,
-        [..TempoFactors.Order().Select(RatioOf)], null, null, false, SetLanding.Stage, false) { Names = NamesOf(GenreChoices.SectionChanges, "tempo", "modulation", "eased") };
+        [..TempoFactors.Order().Select(RatioOf)], null, null, false, SetLanding.Stage, false)
+    {
+        Names = NamesOf(GenreChoices.SectionChanges, "tempo", "modulation", "eased"), Words = [new("Tempo", "The section's tempo, as a ratio to the song's.", "", [])]
+    };
 
     // the tempos an appearance is set, the engine's factors and the song's own
     private static IEnumerable<double> TempoFactors => SectionTempo.Factors.Select(x => x.Factor).Append(1);
@@ -336,7 +370,8 @@ public sealed class SongSets
     /// </summary>
     public static Settable Mode { get; } = new("section.mode", SetKind.Pool, [..GenreChoices.Scale.Options.Select(x => x.Name)], null, null, false, SetLanding.Section, false)
     {
-        Names = NamesOf(GenreChoices.Scale)
+        Names = NamesOf(GenreChoices.Scale),
+        Words = [new("Mode", "The mode the section's chords and lines are in, on its key. Its chords move with it, and a progression may no longer fit it.", "", [])]
     };
 
     /// <summary>
@@ -355,7 +390,7 @@ public sealed class SongSets
     /// </summary>
     public static Settable Chords { get; } = new("section.chords", SetKind.Degrees, [], 1, Scales.StepCount, true, SetLanding.Section, false)
     {
-        MaxCount = 64, Names = NamesOf(GenreChoices.SectionHome)
+        MaxCount = 64, Names = NamesOf(GenreChoices.SectionHome), Words = [new("Chords", "", "", [])]
     };
 
     /// <summary>The degrees an option of a degrees' entry gives, in order (<see cref="SetKind.Degrees" />); none where it is no whole numbers, single spaced, with no leading zero.</summary>
@@ -382,7 +417,11 @@ public sealed class SongSets
     ///     made: its swing and its waltz, its hook intro, its loops and its drums.
     /// </summary>
     public static Settable Meter { get; } = new("section.meter", SetKind.Pool, [..Composition.Meter.Options.Select(x => Composition.Meter.NameOf(x.Meter))], null, null, false,
-        SetLanding.Section, true) { Names = [..NamesOf(GenreChoices.Meter), ..NamesOf(GenreChoices.SectionChanges, "meter")] };
+        SetLanding.Section, true)
+    {
+        Names = [..NamesOf(GenreChoices.Meter), ..NamesOf(GenreChoices.SectionChanges, "meter")],
+        Words = [new("Meter", "The section's meter, every time it plays. Its phrases keep their bars; its drums, the song's swing and whether it loops the first section follow it.", "", [])]
+    };
 
     /// <summary>The meter an option of the entry names, its groups in their usual order (<see cref="Meter" />).</summary>
     internal static Composition.Meter MeterOf(string name) => Composition.Meter.Options.Select(x => x.Meter).Single(x => Composition.Meter.NameOf(x) == name);
@@ -402,7 +441,11 @@ public sealed class SongSets
     /// </summary>
     public static ImmutableDictionary<TrackRole, Settable> Instruments { get; } = GenreChoices.InstrumentPools
         .ToImmutableDictionary(x => x.Role, x => new Settable($"section.{GenreChoices.Instruments[x.Role].Name}", SetKind.Pool,
-            [..GenreChoices.Instruments[x.Role].Options.Select(o => o.Name)], null, null, false, SetLanding.Stage, false) { Names = NamesOf(GenreChoices.Instruments[x.Role]) });
+            [..GenreChoices.Instruments[x.Role].Options.Select(o => o.Name)], null, null, false, SetLanding.Stage, false)
+        {
+            Names = NamesOf(GenreChoices.Instruments[x.Role]), Part = x.Role,
+            Words = [new("Instrument", "The instrument the part plays in the section. Its notes move to its register; its rhythm, its voicings and its articulations stay those of its own instrument.", "", [])]
+        });
 
     /// <summary>
     ///     The options an entry lists as its role's own, a part's instrument's, which its options list first, every other General
@@ -895,12 +938,65 @@ public sealed class SongSets
     /// </summary>
     public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices, ..SoloDevices, ..DrumRoleDevices];
 
-    /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
+    /// <summary>
+    ///     The entries that are no genre choice but values of the section's own, who plays among them, each its domain and its
+    ///     words served as the page offers them, by their names.
+    /// </summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
-    /// <summary>The genre choices the editor sets a part in a section, its rhythm, its feel, its figure and its arpeggio, which land where the part is made.</summary>
-    public static ImmutableArray<GenreChoice> PartChoices { get; } =
-        [..GenreChoices.Rhythms.Values, ..GenreChoices.PartFeels.Values, ..GenreChoices.Figures.Values, ..GenreChoices.PartArpeggios.Values];
+    // the part a rhythm or a feel is of: the drums' for a drum role's, else the pitched part whose rhythm it is, the riff's
+    // over its twin's
+    private static TrackRole PartOf(RhythmPart part) =>
+        Enum.GetValues<DrumRole>().Any(x => DrumRoles.PartOf(x) == part) ? TrackRole.Drum
+        : Enum.GetValues<TrackRole>().Where(x => x != TrackRole.RiffTwin).Single(x => GenreRhythm.PartOf(x) == part);
+
+    // a rhythm setting's words where the genre's label does not word it, its ends, and whether it moves in the engine's
+    // steps or smoothly and toward one end alone (GenreRhythm.Of); speed named by its notes, as speed and faster on a part's
+    // row would be the song's tempo
+    private static readonly ImmutableDictionary<string, (string? Label, string[] Ends, bool IsStepped, int? Only)> RhythmWords =
+        new Dictionary<string, (string? Label, string[] Ends, bool IsStepped, int? Only)>
+        {
+            ["speed"] = ("Note lengths", ["longer notes", "shorter notes"], true, null),
+            ["offbeat"] = (null, ["on the beat", "off it"], true, 1),
+            ["fineness"] = (null, ["coarser", "finer"], true, 0),
+            ["syncopation"] = (null, ["strong beats", "weaker beats"], true, 1),
+            ["fullness"] = (null, ["sparser", "fuller"], false, null),
+            ["repetition"] = (null, ["varied", "repeated"], false, null),
+            ["busyness"] = (null, ["calmer", "busier"], false, null)
+        }.ToImmutableDictionary();
+
+    // the step a rhythm setting that moves in the engine's steps moves by, a quarter of the scale (GenreRhythm.Steps), and one
+    // that moves smoothly
+    private const double RhythmStep = 0.5 / GenreRhythm.Steps;
+    private const double SmoothStep = 0.05;
+
+    // a part's rhythm as an entry, at its part's cell, each setting its row, its help the rhythm's
+    private static Settable RhythmEntry(RhythmPart part, GenreChoice choice) => EntryOf(choice, SetLanding.Section, [..choice.Options.Select(x =>
+    {
+        var (label, ends, isStepped, only) = RhythmWords[x.Name];
+        return new SetWords(label ?? x.Label, choice.Description, "Each bar may still vary around it.", [..ends]) { Step = isStepped ? RhythmStep : null, Only = only };
+    })]) with { Part = PartOf(part), Step = SmoothStep };
+
+    // a part's pool as an entry, at its part's cell: its feel, its figure or its arpeggio, its options worded by the genre's labels
+    private static Settable PartPoolEntry(TrackRole part, GenreChoice choice, string label, string varies) =>
+        EntryOf(choice, SetLanding.Section, [new SetWords(label, choice.Description, varies, [])]) with { Part = part };
+
+    // a value of the section's own that is a genre choice, at its head, its options worded by the genre's labels, its help
+    // the one given or the choice's own
+    private static Settable SectionEntry(GenreChoice choice, SetLanding landing, string label, string? help, params GenreChoice[] leans) =>
+        EntryOf(choice, landing, [new SetWords(label, help ?? choice.Description, "", [])], leans);
+
+    /// <summary>
+    ///     The entries the editor sets a part of in a section, its rhythm, its feel, its figure and its arpeggio, the genre's
+    ///     choices of them, each at its part's cell, a drum role's the drums', landing where the part is made.
+    /// </summary>
+    public static ImmutableArray<Settable> PartEntries { get; } =
+    [
+        ..GenreChoices.Rhythms.Select(x => RhythmEntry(x.Key, x.Value)),
+        ..GenreChoices.PartFeels.Select(x => PartPoolEntry(PartOf(x.Key), x.Value, "Feel", "A bar or a lead may still change it here and there.")),
+        ..GenreChoices.Figures.Select(x => PartPoolEntry(Figures.RoleOf(x.Key), x.Value, "Figure", "A rule of the section may still play another figure here.")),
+        ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them."))
+    ];
 
     /// <summary>
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
@@ -910,21 +1006,32 @@ public sealed class SongSets
     ///     its lines, its drums, its band and its harmony, those its stages decide among them; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
-        PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
-            .Append(EntryOf(GenreChoices.Texture, SetLanding.Appearance, GenreChoices.Alone))
+        PartEntries
+            .Append(SectionEntry(GenreChoices.SectionLength, SetLanding.Section, "Bars", null))
+            .Append(SectionEntry(GenreChoices.Progression, SetLanding.Section, "Chords",
+                "The section's chords: the song's own, a progression the genre names, or your own numerals, each a degree of the section's mode above its key, the mode making each chord major, minor or diminished. A passing chord, a turnaround or a borrowed chord may still colour it."))
+            .Append(SectionEntry(GenreChoices.HarmonicRhythm, SetLanding.Section, "Chords' pace", "How often the section's chords change. A pace its phrase does not share alike is not offered."))
+            .Append(SectionEntry(GenreChoices.Texture, SetLanding.Appearance, "How the parts come in", null, GenreChoices.Alone))
             .Concat(ByHand)
             .Concat(Devices)
             .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 
-    // a genre choice as an entry: a choice of values a setting of each from 0 to 1, a pool one of its options; covering its
-    // every option and every option of the leans that weigh its draw
-    private static Settable EntryOf(GenreChoice choice, SetLanding landing, params GenreChoice[] leans)
+    /// <summary>
+    ///     The values of a section's own, set at its head, in the order the editor lists them: its energy, its bars, how its parts
+    ///     come in, its drums' time, its key, its tempo, its mode, its progression and its own chords, its chords' pace and its
+    ///     meter.
+    /// </summary>
+    public static ImmutableArray<Settable> SectionValues { get; } = [Energy, Length, Texture, TimeFeel, Key, Tempo, Mode, Progression, Chords, HarmonicRhythm, Meter];
+
+    // a genre choice as an entry, worded so: a choice of values a setting of each from 0 to 1, a pool one of its options;
+    // covering its every option and every option of the leans that weigh its draw
+    private static Settable EntryOf(GenreChoice choice, SetLanding landing, ImmutableArray<SetWords> words, params GenreChoice[] leans)
     {
         ImmutableArray<string> names = [..NamesOf(choice), ..leans.SelectMany(x => NamesOf(x))];
         return choice.Kind == GenreChoiceKind.Values
-            ? new Settable(choice.Name, SetKind.Setting, [..choice.Options.Select(x => x.Name)], 0, 1, false, landing, false) { Names = names }
-            : new Settable(choice.Name, SetKind.Pool, [..choice.Options.Select(x => x.Name)], null, null, false, landing, false) { Names = names };
+            ? new Settable(choice.Name, SetKind.Setting, [..choice.Options.Select(x => x.Name)], 0, 1, false, landing, false) { Names = names, Words = words }
+            : new Settable(choice.Name, SetKind.Pool, [..choice.Options.Select(x => x.Name)], null, null, false, landing, false) { Names = names, Words = words };
     }
 
     // a genre choice's options as an entry names them (Settable.Names), "choice.option": those given, or every one

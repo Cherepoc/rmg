@@ -2916,7 +2916,7 @@ async function listChoices() {
         const options = await response.json();
         tempos = options.tempos;
         lengths = options.lengths;
-        serve(options.sectionValues);
+        serve(options.sectionValues, options.instruments);
         // a piece of a group the page shows no row for left off its chips, the lists after it filled all the same
         for (const piece of options.drumPieces) {
             groupRows.get(piece.group.toLowerCase())?.chips.append(createDrumPieceChip(piece));

@@ -262,7 +262,7 @@ public sealed class RegistryTest
     private static IEnumerable<(string Name, Settable Entry)> Named => SongSets.Settable.Values.SelectMany(x => x.Names.Select(n => (n, x)));
 
     // the entries outside the parts' choices, each a value of the section's own or of the section as a whole
-    private static IEnumerable<Settable> OwnEntries => SongSets.Settable.Values.Where(x => SongSets.PartChoices.All(p => p.Name != x.Name));
+    private static IEnumerable<Settable> OwnEntries => SongSets.Settable.Values.Where(x => SongSets.PartEntries.All(p => p.Name != x.Name));
 
     /// <summary>
     ///     Every option of the genre's choices is named by one entry or classed by one row of the table, and the table classes

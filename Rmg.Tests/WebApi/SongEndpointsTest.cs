@@ -330,8 +330,18 @@ public sealed class SongEndpointsTest
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
+            // every entry a section may be set, the values of its own first, in the order its head lists them
+            await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(SongSets.Settable.Keys);
+            await Assert.That(options.Take(SongSets.SectionValues.Length).Select(x => x.Name)).IsEquivalentTo([
+                "section.energy", "sectionLength", "texture", "section.timeFeel", "section.key", "section.tempo", "section.mode", "progression", "section.chords", "harmonicRhythm",
+                "section.meter"
+            ], CollectionOrdering.Matching);
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo([
-                "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "section.instrument.bass",
+                "section.chords", "section.energy", "section.key", "section.meter", "section.mode", "section.plays", "section.tempo", "section.timeFeel", "sectionLength", "texture",
+                "progression", "harmonicRhythm",
+                ..new[] { "melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm", "ground", "backbeat", "time", "colour" }.SelectMany(x => new[] { $"rhythm.{x}", $"feel.{x}" }),
+                ..new[] { "ground", "backbeat", "riff", "claves", "chords", "bass", "time", "comp" }.Select(x => $"figure.{x}"), "arpeggio.chords", "arpeggio.rhythm",
+                "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
                 "section.instrument.rhythm", "section.instrument.solo", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
                 "section.stops", "ensembleHits", "turnaround", "vamp", "planing", "deceptiveCadence", "section.pedal", "harmonyDevices", "callAndResponse", "soloAnswers", "lineChords",
@@ -339,12 +349,33 @@ public sealed class SongEndpointsTest
                 "section.tremolo.chords", "section.tremolo.melody", "section.tremolo.pad", "section.tremolo.riff", "section.tremolo.rhythm", "levels",
                 "section.solos", "solos", ..Rmg.Core.Composition.DrumPieces.All.Select(x => $"section.drumRole.{x.Name}")
             ]);
-            // the devices each with its group and its rows' words, a part's style and the drums' at the part's cell, the band's
-            // at the section's head; a setting's and a switch's a row for each option, its ends off and on or least and most, a
-            // pool's one, its ends its options'; and no other entry with either
+            // every entry with its rows' words: a setting's and a switch's a row for each option, its ends off and on or least
+            // and most, an amount's its least and most where it words them, a pool's one, its ends its options' where it words
+            // them; a setting's step and a rhythm setting's, its one end where it moves toward one alone
+            foreach (var entry in options)
+            {
+                var words = entry.Words;
+                await Assert.That(words.Length).IsEqualTo(entry.Kind is "setting" or "switch" ? entry.Options.Length : 1).Because(entry.Name);
+                await Assert.That(words.All(x => x.Label.Length > 0 && (x.Ends.Length == (entry.Kind == "pool" ? entry.Options.Length : 2)
+                                                                        || x.Ends.IsEmpty && entry.Kind is "pool" or "amount" or "degrees"))).IsTrue().Because(entry.Name);
+                await Assert.That(words.All(x => x.Only is null or 0 or 1 && (x.Step is null || entry.Kind == "setting" && x.Step > entry.Step))).IsTrue().Because(entry.Name);
+                await Assert.That(entry.Kind is "setting" or "amount" ? entry.Step > 0 : entry.Step is null).IsTrue().Because(entry.Name);
+            }
+            // a rhythm's settings in the engine's steps or smoothly, those that move one way alone by their end
+            var bass = options.Single(x => x.Name == "rhythm.bass");
+            await Assert.That(bass.Options.Zip(bass.Words).Select(x => (x.First, x.Second.Label, (x.Second.Step ?? bass.Step)!.Value, x.Second.Only))).IsEquivalentTo([
+                ("speed", "Note lengths", 0.25, null), ("offbeat", "Off the beat", 0.25, 1), ("fineness", "Finest notes", 0.25, 0), ("syncopation", "Weight on weaker beats", 0.25, 1),
+                ("fullness", "Fullness", 0.05, null), ("repetition", "Repetition", 0.05, (int?)null)
+            ], CollectionOrdering.Matching);
+            // a part's own entries and its instrument at its cell, a drum role's at the drums'
+            await Assert.That(options.Where(x => x.Group is null && x.Part is not null).Select(x => x.Name))
+                .IsEquivalentTo([..SongSets.PartEntries.Select(x => x.Name), ..SongSets.Instruments.Values.Select(x => x.Name)]);
+            await Assert.That(options.Where(x => x.Name.StartsWith("rhythm.")).Select(x => $"{x.Name} {x.Part}")).Contains("rhythm.ground drum");
+            // the devices each with its group, a part's style and the drums' at the part's cell, the band's at the section's head;
+            // their words one sentence each, their ends in lower case
             foreach (var device in options.Where(x => x.Group is not null))
             {
-                var words = device.Words!.Value;
+                var words = device.Words;
                 await Assert.That(words.Length).IsEqualTo(device.Kind == "pool" ? 1 : device.Options.Length).Because(device.Name);
                 await Assert.That(words.All(x => x.Label.Length > 0 && x.Help.EndsWith('.') && x.Help.Count(c => c == '.') == 1 && !x.Help.Contains(": ")
                                                  && x.Varies.EndsWith('.') && x.Varies.Count(c => c == '.') == 1 && x.Ends.All(e => e.Length > 0 && char.IsLower(e[0]))
@@ -358,13 +389,16 @@ public sealed class SongEndpointsTest
                 await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);
             await Assert.That(options.Where(x => x.Group is not null).GroupBy(x => x.Group).ToDictionary(x => x.Key!, x => x.Count()))
                 .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 26, ["drums"] = 2 + SongSets.DrumRoleDevices.Length, ["effects"] = 14, ["solos"] = 1 });
-            await Assert.That(options.Where(x => x.Group is null).All(x => x.Part is null && x.Words is null)).IsTrue();
+            // the General MIDI instruments by their programs, as a part's instrument names them
+            var programs = SongEndpoints.Options().Instruments;
+            await Assert.That(programs).IsEquivalentTo(Rmg.Core.Songs.GeneralMidi.Programs.Select(GenreChoices.Name), CollectionOrdering.Matching);
             // a part's instrument every General MIDI instrument, its role's own first, and no other entry a role's
             foreach (var instrument in options.Where(x => x.Name.StartsWith("section.instrument.")))
             {
                 var role = instrument.RoleOptions!.Value;
                 await Assert.That((instrument.Kind, instrument.Options.Length, instrument.Options.Distinct().Count(), role.IsEmpty)).IsEqualTo(("pool", 128, 128, false));
                 await Assert.That(instrument.Options.Take(role.Length)).IsEquivalentTo(role, CollectionOrdering.Matching);
+                await Assert.That(instrument.Options).IsEquivalentTo(programs);
             }
             await Assert.That(options.Where(x => !x.Name.StartsWith("section.instrument.")).All(x => x.RoleOptions is null)).IsTrue();
             // the meter alone set for every appearance only, each of the meters by its name

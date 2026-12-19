@@ -561,11 +561,11 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
-    /// <summary>The first column, not the song's first section's, where the bass and the drums play and the view gives each a level no rule keeps from its loudest: -1 where none is.</summary>
+    /// <summary>The first column, not the song's first section's and of a section played more than once, where the bass and the drums play and the view gives each a level no rule keeps from its loudest: -1 where none is.</summary>
     private static int Levelled(JsonElement view) =>
         Enumerable.Range(0, Count(view)).FirstOrDefault(c => IsFirst(view, c) && Section(view, c) != Section(view, 0) && Plays(view, c, "bass") && Plays(view, c, "drum")
                                                              && Value(view, c, "levels.bass") is not null && Value(view, c, "levels.drum") is not null
-                                                             && Refused(view, c, "levels").Length == 0, -1);
+                                                             && Refused(view, c, "levels").Length == 0 && Columns(view, Section(view, c)).Length > 1, -1);
 
     [Test]
     public async Task ALevelsSlider_ShowsItsServedEnds_IsAsked_AndTheDrumsIsInAllDrums()
@@ -850,11 +850,12 @@ public sealed class DeviceValuesTest(Site site)
     }
 
     /// <summary>
-    ///     A link's sets of choices the page does not know by itself, the devices', are read as not used where the server could
-    ///     not serve its entries, and the sets the page knows go: the song asked for with those alone.
+    ///     A link's sets, a section value's and the devices', are read as not used where the server could not serve its entries,
+    ///     as the page knows none of their domains: the song asked for with none; and the map shows what it can, its Values and
+    ///     How it plays saying they need the song's options.
     /// </summary>
     [Test]
-    public async Task ALinksDeviceSets_WhereTheEntriesCouldNotBeServed_AreUnused_AndTheOthersGo()
+    public async Task ALinksSets_WhereTheEntriesCouldNotBeServed_AreUnused_AndTheMapSaysSo()
     {
         await using var page = await SongPage.Open(site);
         await page.FirstSong();
@@ -874,10 +875,20 @@ public sealed class DeviceValuesTest(Site site)
             prepare: context => context.RouteAsync("**/api/songs/options", route => route.FulfillAsync(new RouteFulfillOptions { Status = 500, Body = "" })));
         await opened.FirstSong();
         var request = opened.Requests.First(x => x.Ended == "200");
-        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.timeFeel half - -"]);
+        await Assert.That(Sets(request)).IsEmpty();
         await opened.Until(async () => (await opened.Status()).StartsWith($"An edited song: {sets.Length} changes, "), "the edited link said");
         var notApplied = int.Parse(System.Text.RegularExpressions.Regex.Match(await opened.Status(), @"(\d+) not applied").Groups[1].Value);
-        await Assert.That(notApplied).IsGreaterThanOrEqualTo(2);
+        await Assert.That(notApplied).IsGreaterThanOrEqualTo(sets.Length);
+
+        // the map shown, its section's Values and a cell's saying what they need, How it plays too
+        var map = opened.Page.Locator("#map");
+        await opened.Until(() => map.IsVisibleAsync(), "the map offered");
+        await map.ClickAsync();
+        await opened.Until(async () => await opened.Page.Locator(".map-head").CountAsync() > 0, "the map shown");
+        await opened.Page.Locator(".map-head").First.ClickAsync();
+        await Assert.That(await Selected(opened).Locator(".map-section-values .map-note").AllTextContentsAsync()).Contains("Values need the song's options, which could not be fetched.");
+        await opened.Page.Locator(".map-cell[data-part='drum']").First.ClickAsync();
+        await Assert.That(await Selected(opened).Locator(".map-how-plays .map-note").AllTextContentsAsync()).Contains("How it plays needs the song's options, which could not be fetched.");
         // but the options' own failure, as the browser reports it
         await Assert.That(opened.Errors.Where(x => !x.Contains("api/songs/options"))).IsEmpty();
     }

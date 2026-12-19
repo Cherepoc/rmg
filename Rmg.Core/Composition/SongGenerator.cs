@@ -226,14 +226,14 @@ public static class SongGenerator
             { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
 
     /// <summary>
-    ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartChoices" />), that the section
+    ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartEntries" />), that the section
     ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
     ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
     ///     play, or of who plays or the instrument of a part the song leaves out, is not applied, told already.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song, SongDraft staged) =>
         from set in song.Sets.All
-        where SongSets.PartChoices.All(x => x.Name != set.Choice)
+        where SongSets.PartEntries.All(x => x.Name != set.Choice)
         where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
         where SongSets.PartOfEntry(set.Choice, set.Option) is not { } part || !song.Absent.Contains(part)
         let entry = SongSets.Settable[set.Choice]

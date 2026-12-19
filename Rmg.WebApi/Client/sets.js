@@ -1,4 +1,4 @@
-import { DEGREES, degreesOf } from "./degrees.js";
+import { degreesOf as degreesIn, readNumerals as numeralsIn } from "./degrees.js";
 import { INSTRUMENT_FAMILIES } from "./instruments.js";
 import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppearanceRead, isSameAppearance } from "./takes.js";
 
@@ -9,112 +9,78 @@ import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppear
  *     option a pool plays, its value none. A set may be of one appearance of its section alone, as a take may (takes.js),
  *     winning there over the set of every appearance. One set at most an address: the section, the choice, for a rhythm
  *     setting the setting, and the appearance. A section is set values of its own too, at its head: its energy, its bars,
- *     how its parts come in, its drums' time, its key and its tempo (SECTION_VALUES); and at a part's cell whether the part
+ *     how its parts come in, its drums' time, its key and its tempo (sectionValueEntries); and at a part's cell whether the part
  *     plays there or rests (PLAYS), a switch keyed by the part as its option, 1 plays and 0 rests. Nothing here asks for a
  *     song: the page sends the sets (setsRequest) and the map shows them.
  */
 
-/** The drums' time feels in words, by the options the server names them. */
-export const TIME_FEELS = { half: "Half time", written: "As written", double: "Double time" };
-
-/** A section's tempos, as ratios to the song's, the slower's first, the server's nine (SongSets.Tempo). */
-export const TEMPOS = ["2:3", "3:4", "4:5", "9:10", "1:1", "10:9", "5:4", "4:3", "3:2"];
-
-export { DEGREES, degreesOf, playsAs, readNumerals } from "./degrees.js";
-
-/** The modes a section is set, the server's thirteen scales by their names (SongSets.Mode), in its order. */
-export const MODES = ["naturalMinor", "major", "dorian", "mixolydian", "harmonicMinor", "phrygian", "lydian", "melodicMinor", "harmonicMajor", "locrian", "phrygianDominant",
-    "hungarianMinor", "doubleHarmonicMajor"];
-
-/** The meters a section is set, the server's by their names (SongSets.Meter), in its order. */
-export const METERS = ["4/4", "3/4", "6/8", "5/4", "7/8", "5/8", "2+2+2+3/8", "7/4", "11/8", "13/16", "15/16", "12/8", "9/8", "13/8"];
+export { playsAs } from "./degrees.js";
 
 /**
- *     The values of a section's own set at its head (interaction §4, Values at a section), in the order its Values group
- *     lists them, each by its entry's name as a set names it, with its row's label and its domain, the server's
- *     (/api/songs/options, SongSets.ByHand): an amount's least, most and step, energy on the lane's scale in quarters
- *     and the key in whole semitones from the song's; a pool's options, none for the length's, the texture's, the
- *     progression's and the chords' pace's, which are the genre's (/api/genres/choices); degrees' range and most count, a
- *     section's own chords', shown on the progression's row (<c>shownWith</c>), as both are its chords; and whether it is
- *     set for every appearance only (<c>everyOnly</c>, the server's EveryAppearanceOnly), the meter's, which a link is read
- *     by before the server lists its options, the row reading the served one once it has; tested against it.
+ *     The entries the server serves (/api/songs/options, its SectionValueOption), every one a section may be set: the values
+ *     of a section's own in the order its head lists them, who plays, each part's instrument, each part's rhythm, feel,
+ *     figure and arpeggio and the devices, each its kind, its domain, its rows' words and the part whose cell shows them;
+ *     which the page builds its rows from and reads a link's sets by; null until it has. The page names none of their
+ *     domains or words.
  */
-export const SECTION_VALUES = [
-    { choice: "section.energy", label: "Energy", amount: { min: -2, max: 2, step: 0.25, whole: false }, options: null, ends: ["Less energy", "More energy"] },
-    { choice: "sectionLength", label: "Bars", amount: null, options: null },
-    { choice: "texture", label: "How the parts come in", amount: null, options: null },
-    { choice: "section.timeFeel", label: "Drums in half or double time", amount: null, options: Object.keys(TIME_FEELS) },
-    { choice: "section.key", label: "Key", amount: { min: -5, max: 6, step: 1, whole: true }, options: null, ends: ["Lower key", "Raise key"] },
-    { choice: "section.tempo", label: "Tempo", amount: null, options: TEMPOS },
-    { choice: "section.mode", label: "Mode", amount: null, options: MODES },
-    { choice: "progression", label: "Chords", amount: null, options: null },
-    { choice: "section.chords", label: "Chords", amount: null, options: null, degrees: DEGREES, shownWith: "progression" },
-    { choice: "harmonicRhythm", label: "Chords' pace", amount: null, options: null },
-    { choice: "section.meter", label: "Meter", amount: null, options: METERS, everyOnly: true },
-];
+let served = null;
 
-/** A section value's entry (SECTION_VALUES) by its choice; undefined for a part's choice. */
-export const sectionValueOf = (choice) => SECTION_VALUES.find((x) => x.choice === choice);
+/** The General MIDI instruments as a part's instrument names them, its options, by their programs, as the server serves them; none until it has. */
+let programs = [];
 
-/** Whether a choice is a value of a section's own, set at its head, rather than a part's (SECTION_VALUES). */
-export const isSectionValue = (choice) => sectionValueOf(choice) !== undefined;
-
-/** Whether a section value set is in its domain: an amount's value within its range, whole where it must be, with no option; degrees' by their option alone (degreesOf); a pool's one of its options, a genre's any name, with no value. */
-function isInDomain({ choice, option, value }) {
-    const { amount, options, degrees } = sectionValueOf(choice);
-    if (amount !== null) return option === null && Number.isFinite(value) && value >= amount.min && value <= amount.max && (!amount.whole || Number.isInteger(value));
-    if (degrees !== undefined) return value === null && degreesOf(option) !== null;
-    return value === null && typeof option === "string" && (options === null || options.includes(option));
+/** The entries the server serves and its instruments by their programs, kept as the page builds rows and reads sets by them (served). */
+export function serve(entries, instruments) {
+    served = entries;
+    programs = instruments;
 }
+
+/** The entries the server serves (served), every one; null until it has, or where it could not be asked. */
+export const servedEntries = () => served;
+
+/** An entry the server serves, by its choice: its kind, options, range, group, part and words; undefined for another choice or until served. */
+export const entryOf = (choice) => served?.find((x) => x.name === choice);
+
+/** An entry's row's words at its option (the server's SetWords): a setting's and a switch's the option's own, another's its one. */
+export const wordsOf = (entry, option) => entry.words[["setting", "switch"].includes(entry.kind) ? entry.options.indexOf(option) : 0];
 
 /** Whether a part plays or rests in a section, set at its cell: the part its option, its value 1 to play and 0 to rest (the server's SongSets.Plays). */
 export const PLAYS = "section.plays";
-
-/** The parts who plays is set of, those with notes of their own, by their names, the server's (SongSets.Plays's options): not the riff's twin, nor the soloist. */
-export const PLAYS_PARTS = ["chords", "melody", "bass", "pad", "counterMelody", "drum", "riff", "rhythm"];
 
 /** Whether a choice is who plays (PLAYS), a part's switch rather than a value of the section's own or a part's choice. */
 export const isPlays = (choice) => choice === PLAYS;
 
 /**
- *     The parts an instrument is set of in an appearance, the server's (SongSets.Instruments): those with notes of their own
- *     but the drums, not the riff's twin, and the solo part. Kept here, as INSTRUMENTS is, as a link is read before the server
- *     lists its options (/api/songs/options); tested against them.
+ *     The values of a section's own set at its head (interaction §4, Values at a section), the server's in the order it
+ *     serves them: its entries of no group and no part but who plays; none until served.
  */
-export const INSTRUMENT_PARTS = ["melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm", "solo"];
+export const sectionValueEntries = () => (served ?? []).filter((x) => x.group == null && x.part == null && !isPlays(x.name));
 
-/** The choice a part's instrument is set by in an appearance: "section.instrument.bass". */
-export const instrumentChoice = (part) => `section.instrument.${part}`;
+/** A section value's entry by its choice (sectionValueEntries); undefined for another choice or until served. */
+export const sectionValueOf = (choice) => sectionValueEntries().find((x) => x.name === choice);
 
-/** The part a choice sets the instrument of, null for another choice. */
-export const instrumentPartOf = (choice) => (INSTRUMENT_PARTS.find((x) => instrumentChoice(x) === choice) ?? null);
+/** Whether a choice is a value of a section's own, set at its head, rather than a part's (sectionValueOf). */
+export const isSectionValue = (choice) => sectionValueOf(choice) !== undefined;
+
+/** A section's own chords' entry, its degrees' domain, { min, max, maxCount }, as the server serves it; undefined until served. */
+export const degreesEntry = () => sectionValueEntries().find((x) => x.kind === "degrees");
+
+/** The degrees an option of a section's own chords gives, in the served domain (degrees.js degreesOf); null where it gives none so, or until served. */
+export const degreesOf = (option) => (degreesEntry() === undefined ? null : degreesIn(option, degreesEntry()));
+
+/** Numerals typed as a section's own chords, in the served domain (degrees.js readNumerals). */
+export const readNumerals = (text) => numeralsIn(text, degreesEntry());
+
+/** The choice a part's instrument is set by in an appearance, its served entry's, one with its role's own options; null for a part with none or until served. */
+export const instrumentChoice = (part) => (served ?? []).find((x) => x.roleOptions != null && x.part === part)?.name ?? null;
+
+/** The part a choice sets the instrument of, null for another choice or until served. */
+export const instrumentPartOf = (choice) => (entryOf(choice)?.roleOptions == null ? null : entryOf(choice).part);
 
 /** Whether a choice is a part's instrument in an appearance, a value of its cell's rather than of How it plays. */
 export const isInstrument = (choice) => instrumentPartOf(choice) !== null;
 
-/**
- *     Every General MIDI instrument as a part's instrument names it, its option, by its program, the server's
- *     (SongSets.Instruments: GeneralMidi.Programs by GenreChoices.Name), each with its name, its label (instruments.js).
- *     Kept here, as a link's sets are read before the server lists its options, and its names labelled where it could not;
- *     the cell's row offers the served ones; tested against them.
- */
-export const INSTRUMENTS = [
-    "acousticGrandPiano", "brightAcousticPiano", "electricGrandPiano", "honkyTonkPiano", "electricPiano1", "electricPiano2", "harpsichord", "clavinet", "celesta",
-    "glockenspiel", "musicBox", "vibraphone", "marimba", "xylophone", "tubularBells", "dulcimer", "drawbarOrgan", "percussiveOrgan", "rockOrgan", "churchOrgan",
-    "reedOrgan", "accordion", "harmonica", "tangoAccordion", "acousticGuitarNylon", "acousticGuitarSteel", "electricGuitarJazz", "electricGuitarClean",
-    "electricGuitarMuted", "overdrivenGuitar", "distortionGuitar", "guitarHarmonics", "acousticBass", "electricBassFinger", "electricBassPick", "fretlessBass",
-    "slapBass1", "slapBass2", "synthBass1", "synthBass2", "violin", "viola", "cello", "contrabass", "tremoloStrings", "pizzicatoStrings", "orchestralHarp", "timpani",
-    "stringEnsemble1", "stringEnsemble2", "synthStrings1", "synthStrings2", "choirAahs", "voiceOohs", "synthVoice", "orchestraHit", "trumpet", "trombone", "tuba",
-    "mutedTrumpet", "frenchHorn", "brassSection", "synthBrass1", "synthBrass2", "sopranoSax", "altoSax", "tenorSax", "baritoneSax", "oboe", "englishHorn", "bassoon",
-    "clarinet", "piccolo", "flute", "recorder", "panFlute", "blownBottle", "shakuhachi", "whistle", "ocarina", "lead1Square", "lead2Sawtooth", "lead3Calliope",
-    "lead4Chiff", "lead5Charang", "lead6Voice", "lead7Fifths", "lead8BassAndLead", "pad1NewAge", "pad2Warm", "pad3Polysynth", "pad4Choir", "pad5Bowed", "pad6Metallic",
-    "pad7Halo", "pad8Sweep", "rainFX1", "soundtrackFX2", "crystalFX3", "atmosphereFX4", "brightnessFX5", "goblinsFX6", "echoesFX7", "sciFiFX8", "sitar", "banjo",
-    "shamisen", "koto", "kalimba", "bagpipe", "fiddle", "shanai", "tinkleBell", "agogo", "steelDrums", "woodblock", "taikoDrum", "melodicTom", "synthDrum",
-    "reverseCymbal", "guitarFretNoise", "breathNoise", "seashore", "birdTweet", "telephoneRing", "helicopter", "applause", "gunshot",
-].map((option, program) => ({ option, label: INSTRUMENT_FAMILIES.flatMap((x) => x.instruments)[program] }));
-
-/** An instrument's name by its option, the option itself where it is none of them. */
-export const instrumentLabel = (option) => INSTRUMENTS.find((x) => x.option === option)?.label ?? option;
+/** An instrument's name by its option, as the page names its program (instruments.js); the option itself where the server serves no such instrument. */
+export const instrumentLabel = (option) => INSTRUMENT_FAMILIES.flatMap((x) => x.instruments)[programs.indexOf(option)] ?? option;
 
 /** Whether a choice is set at a part's cell as one of its Values: who plays, the part's instrument, and whether it solos (group "solos"). */
 export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice) || deviceOf(choice)?.group === "solos";
@@ -125,22 +91,11 @@ export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentP
 /** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (subjectOf). */
 export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : subjectOf(set.choice)));
 
-/**
- *     The entries the server serves (/api/songs/options, its SectionValueOption), which the page builds the rows of those
- *     with a group from (servedDevices), and reads a link's sets of them by; null until it has. The page names none of them.
- */
-let served = null;
-
-/** The entries the server serves, kept as the page builds rows and reads sets by them (served). */
-export function serve(entries) {
-    served = entries;
-}
-
-/** The entries the server serves (served), every one, the page's own values' and its devices'; null until it has, or where it could not be asked. */
-export const servedEntries = () => served;
-
 /** A device the server serves (/api/songs/options, an entry with a group), by its choice: its kind, options, range, group, part and words; undefined for another choice or until served. */
-export const deviceOf = (choice) => served?.find((x) => x.name === choice && x.group != null);
+export const deviceOf = (choice) => {
+    const entry = entryOf(choice);
+    return entry?.group == null ? undefined : entry;
+};
 
 /** Whether a choice is a device the server serves (deviceOf). */
 export const isDevice = (choice) => deviceOf(choice) !== undefined;
@@ -148,7 +103,7 @@ export const isDevice = (choice) => deviceOf(choice) !== undefined;
 /** Whether a choice is one of the section's own effects and tricks, shown at its head (group "effects"). */
 export const isEffect = (choice) => deviceOf(choice)?.group === "effects";
 
-/** Whether a choice is set at a section's head: one of its own values (SECTION_VALUES) or its effects and tricks. */
+/** Whether a choice is set at a section's head: one of its own values (sectionValueOf) or its effects and tricks. */
 export const isHeadValue = (choice) => isSectionValue(choice) || isEffect(choice);
 
 /** The devices of a group the server serves, in its order; none until served. */
@@ -172,56 +127,25 @@ export const servedRows = (group, part = null) => servedDevices(group)
 /** The key a device's row is given its value by in the view, a pool's its name, another's its option's after a dot: "push.changes". */
 export const deviceKey = (device, option) => (device.kind === "pool" ? device.name : `${device.name}.${option}`);
 
-/** A device's row's words at its option (the server's SetWords): a setting's and a switch's the option's own, a pool's its one. */
-export const deviceWords = (device, option) => device.words[device.kind === "pool" ? 0 : device.options.indexOf(option)];
-
-/** Whether a choice is none the page knows by itself, a device or a choice of a later version, read by its served entry once the server has served them. */
-const isOther = (choice) => !isSectionValue(choice) && !isPlays(choice) && !isInstrument(choice) && !/^(rhythm|feel|figure|arpeggio)\.[A-Za-z]+$/.test(choice);
+/**
+ *     Whether a choice's sets are keyed by their option too, each option its own: a setting's and a switch's, a rhythm's
+ *     settings, who plays' parts and a device's (the server's Settable.ByOption); until the entries are served, any choice, so
+ *     that a link's sets of it are each kept until they are read by their entries.
+ */
+const isByOption = (choice) => (served === null || ["switch", "setting"].includes(entryOf(choice)?.kind));
 
 /**
- *     Whether a choice's sets are keyed by their option too, each option its own: a rhythm's settings, who plays' parts and a
- *     device's switches and settings (the server's Settable.ByOption); until the entries are served, any choice the page
- *     does not know by itself, so that a link's sets of them are each kept until they are read by their entries.
+ *     The drums' roles, each a tab of the Drums cell, in the order the server serves them, a drum's role's options (the
+ *     server's OptionsAre); none until served. A role's name is its rhythm part's, as the server names its entries, "ground"
+ *     in rhythm.ground, so that a role's choices are its subject's (choicesOf).
  */
-const isByOption = (choice) => isRhythm(choice) || isPlays(choice) || ["switch", "setting"].includes(deviceOf(choice)?.kind) || (served === null && isOther(choice));
-
-/** The drums' roles, each a tab of the Drums cell, in the order the genre editor shows them. */
-export const DRUM_ROLES = ["ground", "backbeat", "time", "colour"];
-
-/** The players a figure is set for here; the claves and the snare's comping are not offered yet. */
-const FIGURED = ["chords", "bass", "riff", "ground", "backbeat", "time"];
-
-/** The parts whose section's arpeggio is set: the chords and the rhythm part. */
-const ARPEGGIATED = ["chords", "rhythm"];
-
-/** The grid's parts whose rhythm and feel are set at their cell, the drums by their roles' tabs. */
-const PITCHED = ["melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm"];
+export const drumRoles = () => (served ?? []).find((x) => x.optionsAre === "drumRoles")?.options ?? [];
 
 /**
- *     The rhythm settings in words (r6-choices §5, interaction §4): each its ends, at 0 and at 1, whether it moves in
- *     quarters of the scale (the engine's steps) or smoothly, and, for one that moves only one way from the middle, the
- *     end it moves toward. Speed is named by its notes, as speed and faster on a part's row would be the song's tempo.
+ *     The engine's step of a drum role's rhythm, a quarter of the scale, as the server words the first role's settings that
+ *     move in steps (their words' step), which All drums moves its roles by and a move is said in; undefined until served.
  */
-export const RHYTHM_WORDS = {
-    speed: { label: "Note lengths", ends: ["longer notes", "shorter notes"], isStepped: true, only: null },
-    offbeat: { label: null, ends: ["on the beat", "off it"], isStepped: true, only: 1 },
-    fineness: { label: null, ends: ["coarser", "finer"], isStepped: true, only: 0 },
-    syncopation: { label: null, ends: ["strong beats", "weaker beats"], isStepped: true, only: 1 },
-    fullness: { label: null, ends: ["sparser", "fuller"], isStepped: false, only: null },
-    repetition: { label: null, ends: ["varied", "repeated"], isStepped: false, only: null },
-    busyness: { label: null, ends: ["calmer", "busier"], isStepped: false, only: null },
-};
-
-/** A quarter of the scale, the engine's step, which All drums moves its roles by. */
-export const STEP = 0.25;
-
-/** What may still vary under a set, by its kind (interaction §1, "Deeper layers stray around a set"). */
-export const VARIES = {
-    figure: "A rule of the section may still play another figure here.",
-    arpeggio: "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them.",
-    rhythm: "Each bar may still vary around it.",
-    feel: "A bar or a lead may still change it here and there.",
-};
+export const rhythmStep = () => (drumRoles().length === 0 ? undefined : entryOf(choicesOf(drumRoles()[0]).rhythm).words.find((x) => x.step != null)?.step);
 
 /** A choice's kind by its name: "rhythm", "feel", "figure" or "arpeggio". */
 export const kindOf = (choice) => choice.slice(0, choice.indexOf("."));
@@ -229,21 +153,20 @@ export const kindOf = (choice) => choice.slice(0, choice.indexOf("."));
 /** The part or the drum role a choice is of, by its name: "bass" for feel.bass, "ground" for rhythm.ground. */
 export const subjectOf = (choice) => choice.slice(choice.indexOf(".") + 1);
 
-/** The grid's row a choice's set is shown on: its part, the drums for a drum role. */
-export const rowOf = (choice) => (DRUM_ROLES.includes(subjectOf(choice)) ? "drum" : subjectOf(choice));
+/** The grid's row a choice's set is shown on: its served entry's part, the drums for a drum role's; null for none or until served. */
+export const rowOf = (choice) => entryOf(choice)?.part ?? null;
 
 /** Whether a choice's sets are rhythm settings, one an option, rather than an option a pool plays. */
 export const isRhythm = (choice) => kindOf(choice) === "rhythm";
 
-/** The choices a part or a drum role is set by, each by its kind, none where it has none: figure, arpeggio, rhythm and feel. */
+/**
+ *     The choices a part or a drum role is set by, each by its kind, those the server serves of it, null for a kind it serves
+ *     none of: figure, arpeggio, rhythm and feel; null where it serves none, or until served.
+ */
 export function choicesOf(subject) {
-    if (!PITCHED.includes(subject) && !DRUM_ROLES.includes(subject)) return null;
-    return {
-        figure: FIGURED.includes(subject) ? `figure.${subject}` : null,
-        arpeggio: ARPEGGIATED.includes(subject) ? `arpeggio.${subject}` : null,
-        rhythm: `rhythm.${subject}`,
-        feel: `feel.${subject}`,
-    };
+    const ofKind = (kind) => (entryOf(`${kind}.${subject}`) === undefined ? null : `${kind}.${subject}`);
+    const choices = { figure: ofKind("figure"), arpeggio: ofKind("arpeggio"), rhythm: ofKind("rhythm"), feel: ofKind("feel") };
+    return Object.values(choices).every((x) => x === null) ? null : choices;
 }
 
 /** Whether a set is at an address: its section, its choice, its option where the choice is keyed by it, a rhythm's setting or who plays' part, and its appearance. */
@@ -276,42 +199,39 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
 }));
 
 /**
- *     Whether a value set of a device is in its served domain (deviceOf): one of its options, a switch's 1 or 0, a setting's
- *     a value from its least to its most, a pool's none; of every appearance where it is set so only.
+ *     Whether a value set of an entry is in its served domain (entryOf): of every appearance where it is set so only; an
+ *     amount's a value from its least to its most, whole where it must be, with no option; degrees' by their option alone, one
+ *     to its most count of whole numbers from its least to its most; a pool's, a switch's and a setting's one of its options,
+ *     a switch's 1 or 0, a setting's a value from its least to its most, a pool's none.
  */
-function isDeviceRead(device, { option, value, appearance }) {
-    if (!device.options.includes(option) || (appearance !== undefined && device.everyAppearanceOnly)) return false;
-    if (device.kind === "switch") return value === 0 || value === 1;
-    if (device.kind === "setting") return typeof value === "number" && value >= device.min && value <= device.max;
+function isEntryRead(entry, { option, value, appearance }) {
+    if (appearance !== undefined && entry.everyAppearanceOnly) return false;
+    if (entry.kind === "amount") return option === null && Number.isFinite(value) && value >= entry.min && value <= entry.max && (!entry.whole || Number.isInteger(value));
+    if (entry.kind === "degrees") return value === null && degreesIn(option, entry) !== null;
+    if (!entry.options.includes(option)) return false;
+    if (entry.kind === "switch") return value === 0 || value === 1;
+    if (entry.kind === "setting") return typeof value === "number" && value >= entry.min && value <= entry.max;
     return value === null;
 }
 
 /**
- *     Whether a set read from a link or an entry is one the page plays: a section, a choice the page sets, a role and the
- *     appearance it is of; a part's an option and a value for a rhythm's alone, from 0 to 1; a section value's in its
- *     domain (SECTION_VALUES), of every appearance where it is set so only; who plays' one of its parts (PLAYS_PARTS) and 1 or
- *     0; a part's instrument one of the General MIDI instruments (INSTRUMENTS), with no value; a device's in its served
- *     domain (isDeviceRead), any other choice with an option and a value none or a number kept until the entries are served,
- *     and read by them then (readSets), unless the page has asked and could not be served them (isFinal).
+ *     Whether a set read from a link or an entry is one the page plays: a section, a choice, a role and the appearance it is
+ *     of, in its entry's served domain (isEntryRead); before the entries are served, any choice with an option none or a name
+ *     and a value none or a number, kept until they are, and read by them then (readSets), unless the page has asked and could
+ *     not be served them (isFinal).
  */
 function isSetRead(x, isFinal) {
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
-    if (isSectionValue(x.choice)) return isInDomain(x) && (x.appearance === undefined || sectionValueOf(x.choice).everyOnly !== true);
-    if (isPlays(x.choice)) return PLAYS_PARTS.includes(x.option) && (x.value === 0 || x.value === 1);
-    if (isInstrument(x.choice)) return x.value === null && INSTRUMENTS.some((y) => y.option === x.option);
-    if (isOther(x.choice)) {
-        if (served !== null) return isDevice(x.choice) && isDeviceRead(deviceOf(x.choice), x);
-        return !isFinal && typeof x.option === "string" && (x.value === null || Number.isFinite(x.value));
-    }
-    return typeof x.option === "string" && (isRhythm(x.choice) ? typeof x.value === "number" && x.value >= 0 && x.value <= 1 : x.value === null);
+    if (served === null) return !isFinal && (x.option === null || typeof x.option === "string") && (x.value === null || Number.isFinite(x.value));
+    const entry = entryOf(x.choice);
+    return entry !== undefined && isEntryRead(entry, x);
 }
 
 /**
  *     Sets read from a link or an entry, each on its own, as takes are (takes.js readTakes): those the page plays, one at
  *     an address, and the others, kept unused as they were, which the song plays without. Read before the server serves its
- *     entries, a set of a choice the page does not know by itself is kept, and read again once it has (served); read once the
- *     page has asked for them (<paramref name="isFinal" />) where it could not be, such a set is unused, as the page knows
- *     none of its domain.
+ *     entries, a set is kept, and read again once it has (served); read once the page has asked for them
+ *     (<paramref name="isFinal" />) where it could not be, it is unused, as the page knows none of their domains.
  */
 export function readSets(sets, { isFinal = false } = {}) {
     const read = [];
@@ -320,18 +240,16 @@ export function readSets(sets, { isFinal = false } = {}) {
     return { sets: read, unused };
 }
 
-/** A rhythm setting's words, its ends at 0 and 1 "less" and "more" where the page has none for it. */
-export const wordsOf = (setting) => RHYTHM_WORDS[setting] ?? { label: null, ends: ["less", "more"], isStepped: false, only: null };
-
 /**
- *     How far a value is from another in words, toward the end it moves to: "a step toward shorter notes", "2 steps toward
- *     fuller", "a little toward fuller", "as the song plays" where they are the same; a step a quarter of the scale.
+ *     How far a value is from another in words, toward the end its row's words (wordsOf) move it to: "a step toward shorter
+ *     notes", "2 steps toward fuller", "a little toward fuller", "as the song plays" where they are the same; a step a quarter
+ *     of the scale.
  */
-export function moveWords(setting, value, from) {
+export function moveWords(words, value, from) {
     const shift = value - from;
     if (Math.abs(shift) < 1e-9) return "as the song plays";
-    const end = wordsOf(setting).ends[shift > 0 ? 1 : 0];
-    const steps = Math.round(Math.abs(shift) / STEP);
+    const end = words.ends[shift > 0 ? 1 : 0];
+    const steps = Math.round(Math.abs(shift) / rhythmStep());
     return steps === 0 ? `a little toward ${end}` : steps === 1 ? `a step toward ${end}` : `${steps} steps toward ${end}`;
 }
 
@@ -341,12 +259,12 @@ export function moveWords(setting, value, from) {
  *     or else every appearance's (setPlaying); 0 where none is set, and null where they are set otherwise ("set per drum").
  */
 export function drumStep(sets, section, setting, playing, inheritedOf, at = null) {
-    const setOfRole = (role) => setPlaying(sets, section, `rhythm.${role}`, setting, at);
-    const set = DRUM_ROLES.map(setOfRole).filter((x) => x !== undefined);
+    const setOfRole = (role) => setPlaying(sets, section, choicesOf(role).rhythm, setting, at);
+    const set = drumRoles().map(setOfRole).filter((x) => x !== undefined);
     if (set.length === 0) return 0;
     if (set.some((x) => !playing.includes(subjectOf(x.choice)))) return null;
     for (let step = -4; step <= 4; step++) {
-        const shift = step * STEP;
+        const shift = step * rhythmStep();
         if (playing.every((role) => {
             const found = setOfRole(role);
             return found !== undefined && Math.abs(found.value - clamped(inheritedOf(role) + shift)) < 1e-9;

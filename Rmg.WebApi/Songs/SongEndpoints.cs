@@ -29,9 +29,11 @@ public static class SongEndpoints
 
     /// <summary>
     ///     What a song may be given: its tempos, in beats a minute, and its lengths, in seconds, by their steps, its meters, its
-    ///     drum pieces and its scales, in the order a request names them by; and the values of a section's own it may be set,
-    ///     each its kind, its options and its range, which no genre names, each part's instrument, its role's own listed first,
-    ///     and the devices of its lines, its drums and its band, each with its group, its part and its rows' words.
+    ///     drum pieces and its scales, in the order a request names them by; every entry a section may be set, each its kind,
+    ///     its options, its range and its rows' words: the values of a section's own in the order its head lists them, who
+    ///     plays, each part's instrument, its role's own listed first, each part's rhythm, feel, figure and arpeggio, and the
+    ///     devices of its lines, its drums and its band, each with its group and its part; and the General MIDI instruments as
+    ///     a part's instrument names them, by their programs.
     /// </summary>
     internal static SongOptions Options() => new(
         [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
@@ -39,8 +41,12 @@ public static class SongEndpoints
         [..Meter.Options.Select(x => Meter.NameOf(x.Meter))],
         DrumPieces.All,
         [..Scales.All.Select(x => x.Name)],
-        // and every part's instrument, by its name, and the devices, in the registry's order
-        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.Devices).Select(SectionValueOption.Of)]
+        // and every part's instrument, by its name, the parts' own entries and the devices, in the registry's order
+        [
+            ..SongSets.SectionValues.Append(SongSets.Plays).Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.PartEntries)
+                .Concat(SongSets.Devices).Select(SectionValueOption.Of)
+        ],
+        [..GeneralMidi.Programs.Select(GenreChoices.Name)]
     );
 
     /// <summary>
@@ -214,12 +220,14 @@ public static class SongEndpoints
 /// <param name="DrumPieces">The drum pieces, by the names a request gives them in, with their groups and the notes they sound.</param>
 /// <param name="Modes">The scales a song may start in, by their names.</param>
 /// <param name="SectionValues">
-///     The values of a section's own a section may be set, which no genre names (<see cref="SongSets.ByHand" />), each part's
-///     instrument (<see cref="SongSets.Instruments" />), and its devices, its lines', its drums', its band's and who solos
-///     (<see cref="SongSets.Devices" />).
+///     Every entry a section may be set, each worded as the page shows its rows: the values of a section's own, in the order
+///     its head lists them (<see cref="SongSets.SectionValues" />), who plays (<see cref="SongSets.Plays" />), each part's
+///     instrument (<see cref="SongSets.Instruments" />), each part's rhythm, feel, figure and arpeggio (<see cref="SongSets.PartEntries" />),
+///     and its devices, its lines', its drums', its band's and who solos (<see cref="SongSets.Devices" />).
 /// </param>
+/// <param name="Instruments">Every General MIDI instrument as a part's instrument names it, its option, by its program, which the page names it by.</param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
-    ImmutableArray<SectionValueOption> SectionValues);
+    ImmutableArray<SectionValueOption> SectionValues, ImmutableArray<string> Instruments);
 
 /// <summary>
 ///     A value of a section's own it may be set (<see cref="Settable" />), as a request's set names it: its name, its kind by
@@ -236,9 +244,12 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 /// </param>
 /// <param name="Group">
 ///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c>, <c>drums</c> or <c>solos</c>, <see cref="Settable.Group" />);
-///     none for an entry whose rows the page words itself.
+///     none for an entry the page places by what it is, a value of the section's own, who plays, a part's instrument, rhythm, feel, figure and arpeggio.
 /// </param>
-/// <param name="Part">The part whose cell shows its rows, by its name, <c>drum</c> for the drums'; none for one shown at the section's head, one whose options are parts, or one with no group.</param>
+/// <param name="Part">
+///     The part whose cell shows its rows, by its name, <c>drum</c> for the drums' and a drum role's rhythm, feel and figure
+///     (<see cref="Settable.Part" />); none for one shown at the section's head, or one whose options are parts, who plays among them.
+/// </param>
 /// <param name="OptionsAre">
 ///     What its options are, by name, where the page places its rows by them (<see cref="Settable.OptionsAre" />): <c>parts</c>,
 ///     by the names parts are served by, each option's row at its part's cell, a level's and who solos'; <c>drumRoles</c>, a
@@ -246,19 +257,20 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 /// </param>
 /// <param name="Words">
 ///     Its rows' words (<see cref="Settable.Words" />): a setting's and a switch's one for each option, in their order, a
-///     pool's one, each its label, its help, what may still vary under a set, its ends and what a share is of; none with no group.
+///     pool's, an amount's and degrees' one, each its label, its help, what may still vary under a set, its ends, what a share
+///     is of, and a rhythm setting's step and the one end it moves toward (<see cref="SetWords" />).
 /// </param>
-/// <param name="Step">The step a setting's slider moves by (<see cref="Settable.Step" />); none for any other.</param>
+/// <param name="Step">The step a setting's slider moves by where its option's words give none (<see cref="Settable.Step" />); none for any other.</param>
 public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, int? MaxCount, bool EveryAppearanceOnly,
-    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions, string? Group, string? Part, string? OptionsAre, ImmutableArray<SetWords>? Words, double? Step)
+    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions, string? Group, string? Part, string? OptionsAre, ImmutableArray<SetWords> Words, double? Step)
 {
     // the mode alone among the entries names scales, whose notes the page shows a mode by, every other entry's options
     // telling what they are by their names
     public static SectionValueOption Of(Settable entry) =>
         new(entry.Name, NameOf(entry.Kind.ToString()), entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
             entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry),
-            entry.Group is { } group ? NameOf(group.ToString()) : null, entry.Group is not null && entry.Part is { } part ? GenreChoices.Name(part.ToString()) : null,
-            entry.OptionsAre is { } options ? NameOf(options.ToString()) : null, entry.Group is null ? null : entry.Words, entry.Step);
+            entry.Group is { } group ? NameOf(group.ToString()) : null, entry.Part is { } part ? GenreChoices.Name(part.ToString()) : null,
+            entry.OptionsAre is { } options ? NameOf(options.ToString()) : null, entry.Words, entry.Step);
 
     // a name as the page reads it, its first letter lower case
     private static string NameOf(string name) => char.ToLowerInvariant(name[0]) + name[1..];
