@@ -17,7 +17,10 @@ public sealed class SectionLengthReportTest
     {
         var chamber = Rmg.Tests.Genres.GenrePresets.Genre("chamber");
         var deceived = 0;
-        foreach (var song in TestCorpus.Stream(16).Concat(TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))))
+        // what the songs draw themselves, an edited corpus's set left out, as the section's trace reads a deceptive cadence for
+        // every appearance where a set plays one in one of them: set there (seed 0 at offset 0, edited, 19 December), or a
+        // turnaround set turning it on in one (Chamber's seed 5)
+        foreach (var song in TestCorpus.Stream(16).Concat(TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: chamber)))).Select(TestCorpus.Unset))
         {
             var plays = song.Trace.Where(x => x.Point == TracePoints.SectionLength).ToDictionary(x => x.Section, x => (int)x.Value!);
             var deceptive = song.Trace.Where(x => x.Point == TracePoints.DeceptiveCadence && x.Value is not null).Select(x => x.Section).ToHashSet();

@@ -179,6 +179,7 @@ public static class SongGenerator
         : SongSets.HarmonyDevices.Contains(entry) ? (song.SectionAt(index).DeviceOf(entry, option), rule => SectionValueRuleTable.HarmonyDeviceWords(song, entry, rule, index))
         : SongSets.DrumDevices.Contains(entry) ? (SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value, rule => SectionValueRuleTable.DrumDeviceWords(song, staged, entry, rule, index))
         : SongSets.StageDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.StageDeviceWords(song, staged, entry, option, rule, index))
+        : SongSets.SoundDevices.Contains(entry) ? (staged.StageDevice(song, entry, option, index).Value, rule => SectionValueRuleTable.SoundDeviceWords(song, staged, entry, option, rule, index))
         : throw new InvalidOperationException($"{entry.Name} is no device.");
 
     // a device's rule in short, as an option it keeps out is marked
@@ -193,6 +194,8 @@ public static class SongGenerator
         StageRule.Requires => "not here",
         StageRule.Vamp => "a vamp",
         StageRule.Planing => "planing",
+        StageRule.Calm => "a calm section",
+        StageRule.Held => "held here",
         _ => throw new InvalidOperationException($"{rule} keeps no device's value out.")
     };
 
@@ -229,7 +232,7 @@ public static class SongGenerator
         from set in song.Sets.All
         where SongSets.PartChoices.All(x => x.Name != set.Choice)
         where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
-        where SongSets.InstrumentPartOf(set.Choice) is not { } part || !song.Absent.Contains(part)
+        where SongSets.PartOfEntry(set.Choice, set.Option) is not { } part || !song.Absent.Contains(part)
         let entry = SongSets.Settable[set.Choice]
         let rules = Reached(song, set).Select(index => SectionValueOverridden(song, staged, set, index)).OfType<string>().Distinct().ToArray()
         where rules.Length > 0
@@ -252,7 +255,7 @@ public static class SongGenerator
     ///     Each value the editor set a section of its own that an appearance it reaches plays as set and something more, told
     ///     as a note rather than an override (<c>note</c>): a length a deceptive cadence plays once more, its last pass again;
     ///     what who plays or a texture set reaches beyond the appearances it is set (<see cref="Reach" />); a key and a tempo's
-    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />); the
+    ///     (<see cref="KeyNotes" />, <see cref="TempoNotes" />); a part's instrument's (<see cref="InstrumentNotes" />), and the parts a variant set moves, keeping apart (<see cref="KeptApart" />); the
     ///     harmony's (<see cref="HarmonyNotes" />); a meter's (<see cref="MeterNotes" />); a riff's device set otherwise than drawn
     ///     in a song with no riff: its chugs, which mute the other guitars' and a picked bass's repeats where one plays, and its
     ///     others, heard only where the riff plays as a section would otherwise be silent, where it plays in none; what a device
@@ -281,6 +284,10 @@ public static class SongGenerator
             where SongSets.InstrumentPartOf(set.Choice) is { } part && !song.Absent.Contains(part)
             from note in InstrumentNotes(song, staged, set)
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
+        .Concat(from set in song.Sets.All
+            where SongSets.ArticulationModes.Values.Any(x => x.Name == set.Choice)
+            from note in Reached(song, set).SelectMany(index => KeptApart(song, staged, set, index)).Distinct()
+            select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance })
         .Concat(HarmonyNotes(song))
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.Riff.Name && song.Absent.Contains(TrackRole.Riff)
@@ -294,6 +301,7 @@ public static class SongGenerator
             select new Overridden("note", note) { Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance })
         .Concat(DeviceReach(song))
         .Concat(DrumDeviceReach(song, staged))
+        .Concat(SoundDeviceReach(song, staged))
         .Concat(from set in song.Sets.All
             where set.Choice == SongSets.OctaveBass.Name && set.Value == 1 && staged.BassOctaves is not null
             let unplayed = Reached(song, set).Select(index => staged.BassOctaves!.GetValueOrDefault(index, BassOctaves.Played)).Where(x => x != BassOctaves.Played).Distinct().ToArray()
@@ -458,13 +466,21 @@ public static class SongGenerator
                 notes.Add("the riff's twin plays it too");
             foreach (var role in SongParts.All.Where(x => x != part && NotesOf(x).Any(n => n.Value.State.GetStateValue(CompositionStateKinds.SoundsAs) == (int)part + 1)))
                 notes.Add($"the {SongDescriptions.PartName(role)}'s notes in its sound play it too");
-            // the parts this set moves there alone, as the plan without it tells (PartProgram.MovedBy), not those another set does
-            foreach (var (role, moved) in staged.Programs[index].OrderBy(x => x.Key))
-                if (moved.MovedBy.Contains(part) && song.Sets.At(song.AppearancesAt[index]).Of(SongSets.Instruments[role], song.KeyOf(span.SectionId), null) is null)
-                    notes.Add($"the {SongDescriptions.PartName(role)} plays another instrument than it would, keeping apart");
+            notes.AddRange(KeptApart(song, staged, set, index));
         }
         return notes.Distinct();
     }
+
+    /// <summary>
+    ///     The parts an instrument's or a variant's set moves in an appearance it reaches alone, as the plan without it tells
+    ///     (<see cref="PartProgram.MovedBy" />), each set no instrument of its own there, which plays another instrument than it
+    ///     would, keeping apart; not those another set moves.
+    /// </summary>
+    private static IEnumerable<string> KeptApart(SongDecisions song, SongDraft staged, Set set, int index) =>
+        from moved in staged.Programs[index].OrderBy(x => x.Key)
+        where moved.Value.MovedBy.Contains(set.Choice)
+              && song.Sets.At(song.AppearancesAt[index]).Of(SongSets.Instruments[moved.Key], song.KeyOf(song.Played[index]), null) is null
+        select $"the {SongDescriptions.PartName(moved.Key)} plays another instrument than it would, keeping apart";
 
     /// <summary>
     ///     What the values of a section's harmony set play with them or reach beyond the appearances set (<see cref="HarmonySets" />),
@@ -655,6 +671,24 @@ public static class SongGenerator
         }
         return notes.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.Set.Section.Value, Choice = x.Set.Choice, Appearance = x.Set.Appearance });
     }
+
+    /// <summary>
+    ///     The devices of a part's sound an appearance plays otherwise than it drew, set nothing of their own there, told on the
+    ///     set that moves them: a part's picking set, finer or coarser than drawn, turning its build off or on, as its steps can
+    ///     climb or cannot from where it picks (<see cref="Articulations.Choose" />). None where the stage deciding them was left out.
+    /// </summary>
+    private static IEnumerable<Overridden> SoundDeviceReach(SongDecisions song, SongDraft staged) =>
+        (from set in song.Sets.All
+            where set.Option == "picked" && SongSets.Tremolos.Values.Any(x => x.Name == set.Choice)
+            let entry = SongSets.Settable[set.Choice]
+            from index in Reached(song, set)
+            let built = staged.StageDevice(song, entry, "built", index).Value
+            where built is not null && built.Used.Value != built.Drawn.Value
+                  && song.Sets.At(song.AppearancesAt[index]).Of(entry, song.KeyOf(song.Played[index]), "built") is null
+            select new Overridden("note", built.Used.Value == 1 ? "its coarser picking leaves the build room to climb" : "its finer picking leaves the build no room to climb")
+            {
+                Section = set.Section.Value, Choice = set.Choice, Option = set.Option, Appearance = set.Appearance
+            }).Distinct();
 
     /// <summary>
     ///     The devices a device of a section turns on or off by its rules (<see cref="SectionGenerator" />), each with the words
@@ -898,7 +932,36 @@ public static class SongGenerator
             .Concat(SongSets.StageDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 StageDeviceRule(song, staged, x, set, index)))))
             .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
-                InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
+                InstrumentRule(song, staged, x.Key, set, index)))))
+            .Concat(SongSets.SoundDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                staged.StageDevice(song, x, set.Option, index).Value is { Rule: { } rule } ? SoundDeviceWords(song, staged, x, set.Option, rule, index) : null)))).ToImmutableDictionary();
+
+        // a rule of a device of a part's sound in words, as a set's or an option's it would play otherwise (DeviceOffers): a calm
+        // or a plucked section's broken chords ringing and a calm one's guitars picking no tremolo and building none; a build's
+        // condition, as the stage that decides it found it (SongDraft.DeviceCauses); a variant the part's instrument has none of,
+        // or its appearance's form holding the part to a program of its own
+        internal static string SoundDeviceWords(SongDecisions song, SongDraft staged, Settable entry, string? option, StageRule rule, int index)
+        {
+            var part = SongSets.PartOfEntry(entry.Name, option) ?? throw new InvalidOperationException($"{entry.Name} is no part's.");
+            // the part's track, one of a pitched part's, not the drums'
+            int Track() => song.Track(part).Key;
+            string Instrument() => GeneralMidi.Programs[staged.Planned[Track()][index].Program].ToLowerInvariant();
+            return (SongSets.FamilyOf(entry), option, rule) switch
+            {
+                (_, _, StageRule.Absent) => $"the {SongDescriptions.PartName(part)} {(part == TrackRole.Drum ? "rest" : "rests")} throughout here",
+                ("section.articulation", _, StageRule.Calm) => $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} section breaks its chords slowly: they ring",
+                ("section.tremolo", "picked", StageRule.Calm) => "a calm section's guitars ring their broken chords, picking none",
+                ("section.tremolo", "built", StageRule.Calm) => "a calm section builds into nothing",
+                ("section.tremolo", "built", StageRule.Requires) => CauseOf(song, staged, entry, option, index),
+                ("section.articulationMode", _, StageRule.Held) =>
+                    $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} "
+                    + $"holds the {SongDescriptions.PartName(part)} on {GeneralMidi.Programs[song.Sections[index].Form.Programs[Track()]].ToLowerInvariant()}",
+                ("section.articulationMode", _, StageRule.Requires) => InstrumentsOverTime.Variants.ContainsKey(staged.Planned[Track()][index].Program)
+                    ? $"the genre leaves the {Instrument()}'s other articulations out, or another part plays them here"
+                    : $"{(Instrument() is var name && "aeiou".Contains(name[0]) ? "an" : "a")} {Instrument()} has no other articulation",
+                _ => throw new InvalidOperationException($"{entry.Name} {option} is played otherwise by {rule}, which no device of a part's sound records.")
+            };
+        }
 
         // the rule a part plays its instrument set otherwise by, as the plan recorded it: its appearance's form holding it to
         // one, a heavy section's strings in tremolo, where it is another than set

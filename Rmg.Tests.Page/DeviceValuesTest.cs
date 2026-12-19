@@ -531,7 +531,10 @@ public sealed class DeviceValuesTest(Site site)
         foreach (var (target, part, box) in new[] { (Head(page, column), (string?)null, ".map-effects"), (Cell(page, "bass", column), "bass", ".map-how-plays"), (Cell(page, "drum", column), "drum", ".map-how-plays") })
         {
             await Unfold(page, target, box);
-            foreach (var device in served.Where(x => x.GetProperty("part").ValueKind == JsonValueKind.Null ? part is null : x.GetProperty("part").GetString() == part))
+            // the parts' levels, a style of no one part, have no row yet
+            foreach (var device in served.Where(x => x.GetProperty("part").ValueKind == JsonValueKind.Null
+                         ? part is null && x.GetProperty("group").GetString() != "style"
+                         : x.GetProperty("part").GetString() == part))
             {
                 var name = device.GetProperty("name").GetString()!;
                 var kind = device.GetProperty("kind").GetString()!;

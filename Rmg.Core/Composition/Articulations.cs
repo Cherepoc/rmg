@@ -97,6 +97,30 @@ internal static partial class Articulations
     /// <summary>Whether an instrument's build is struck again, a plucked instrument's or a synth's; on another a build plays nothing, and is never given.</summary>
     internal static bool Stutters(int program) => InstrumentTraits.Has(program, InstrumentTrait.Strums) || InstrumentTraits.Has(program, InstrumentTrait.Filters);
 
+    /// <summary>The articulations a part plays all along its appearances, each by the genre's option of it and its flag (<see cref="GenreChoices.Articulation" />, <see cref="PartArticulation" />).</summary>
+    internal static ImmutableArray<(string Option, PartArticulation Flag)> Flags { get; } =
+    [
+        ("legato", PartArticulation.Slurs), ("roll", PartArticulation.Rolls), ("stabs", PartArticulation.Stabs), ("letRing", PartArticulation.LetsRing),
+        ("frames", PartArticulation.Frames), ("deadNotes", PartArticulation.DeadNotes)
+    ];
+
+    /// <summary>
+    ///     Whether a part's role plays an articulation, by the genre's option of it (<see cref="GenreChoices.Articulation" />):
+    ///     a roll any part's, dead notes the bass's, the riff's and the rhythm part's, stabs, ringing and frames a part's that
+    ///     plays chords, a slur a line's but the bass's, a tremolo a riff's, a rhythm part's or a lead's, and a build theirs and
+    ///     the chords' and the pad's (<see cref="Choose" />).
+    /// </summary>
+    internal static bool Allows(TrackRole role, string option) => option switch
+    {
+        "roll" => true,
+        "deadNotes" => role is TrackRole.Bass or TrackRole.Riff or TrackRole.Rhythm,
+        "stabs" or "letRing" or "frames" => role.PlaysChords(),
+        "legato" => role.PlaysLine() && role != TrackRole.Bass,
+        "tremolo" => role is TrackRole.Riff or TrackRole.Rhythm or TrackRole.Melody,
+        "tremoloBuild" => role is TrackRole.Riff or TrackRole.Rhythm or TrackRole.Melody or TrackRole.Chords or TrackRole.Pad,
+        _ => throw new ArgumentException($"{option} is no articulation a part plays.", nameof(option))
+    };
+
     /// <summary>
     ///     The step a build into a drop strikes at, the roll's of its bar (<see cref="FormLayers.RollBars" />), or where a hand
     ///     plays it and that is too quick for it, twice as slow until it is not, up to an 8th, on the roll's grid still.

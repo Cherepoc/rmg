@@ -16,7 +16,8 @@ public sealed class HarmonyRulesTest
     [Test]
     public async Task ThePlainestSongs_NeitherReharmoniseNorHoldAPedal()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
+        // what the songs draw themselves, an edited corpus's set left out, as a pedal set plays (seed 7 at offset 0, edited, 19 December)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0)))))
         {
             await Assert.That(song.Trace.Single(x => x.Point == TracePoints.Reharmonisation).Value).IsNull().Because($"seed {song.Seed}");
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.SectionPedal).All(x => x.Value is null)).IsTrue().Because($"seed {song.Seed}");

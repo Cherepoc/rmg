@@ -174,7 +174,10 @@ public enum StageRule
     Marks,
 
     /// <summary>A device's condition the section does not meet, as ensemble hits a louder section after them, or stop time a band to stop.</summary>
-    Requires
+    Requires,
+
+    /// <summary>A calm or a plucked section, whose broken chords ring and whose guitars pick no tremolo and build none.</summary>
+    Calm
 }
 
 /// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
@@ -659,8 +662,129 @@ public sealed class SongSets
     /// <summary>The devices of a section's lines and harmony the editor sets, decided in the stages that play them after the song is put together (<see cref="SongStages" />).</summary>
     public static ImmutableArray<Settable> StageDevices { get; } = [Pedal, InnerHarmony, CallAndResponse, SoloAnswers, LineChords];
 
-    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's and those its stages decide, in that order.</summary>
-    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices];
+    /// <summary>
+    ///     How a part articulates its notes in an appearance, each on or off, by the part, the options its role plays
+    ///     (<see cref="Composition.Articulations.Allows" />): a line's steps slurred, a piano's held chords rolled, the chords struck short,
+    ///     broken chords let ring, whole chords cycled at a chip's frame rate, a 16th chain's notes muted between the 8ths; in
+    ///     place of the part's own for the song (<see cref="GenreChoices.Articulation" />); not the riff's twin, which plays as
+    ///     the riff, nor the soloist, whose solos are its own.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Articulations { get; } = Instruments.Keys.ToImmutableDictionary(role => role, role =>
+    {
+        ImmutableArray<string> options = [..Composition.Articulations.Flags.Select(x => x.Option).Where(x => Composition.Articulations.Allows(role, x))];
+        return new Settable($"section.articulation.{NameOfPart(role)}", SetKind.Switch, options, null, null, false, SetLanding.Stage, false)
+        {
+            Names = NamesOf(GenreChoices.Articulation, [..options]), Group = SetGroup.Style, Part = role,
+            Chances = options.ToImmutableDictionary(x => x, x => ImmutableArray.Create($"{GenreChoices.Articulation.Name}.{x}")),
+            Words = [..options.Select(x => ArticulationWords[x])]
+        };
+    });
+
+    private const string ArticulationVaries = "Which notes it touches still follows the part's line as the section draws it; a note doubling another part's line plays as that part does.";
+
+    // each articulation's words
+    private static ImmutableDictionary<string, SetWords> ArticulationWords => new Dictionary<string, SetWords>
+    {
+        ["legato"] = new("Legato", "Whether the part slurs its steps, a note a step from the one before tied into it.", ArticulationVaries, ["struck notes", "slurred steps"]),
+        ["roll"] = new("Rolled chords", "Whether a piano's held chords of three notes or more are rolled upward.", ArticulationVaries, ["struck together", "rolled"]),
+        ["stabs"] = new("Stabs", "Whether the chords are struck short, as a skank's chop.", ArticulationVaries, ["held chords", "stabs"]),
+        ["letRing"] = new("Let ring", "Whether broken chords ring on under the notes after them; a calm or a plucked section's always ring.", ArticulationVaries, ["damped", "let ring"]),
+        ["frames"] = new("Frame cycling", "Whether whole chords cycle their notes at a sound chip's frame rate.", ArticulationVaries, ["whole chords", "cycled at the frame rate"]),
+        ["deadNotes"] = new("Dead notes", "Whether a 16th chain's notes between the 8ths are muted.", ArticulationVaries, ["every note ringing", "dead notes"])
+    }.ToImmutableDictionary();
+
+    /// <summary>
+    ///     Whether a part tremolo-picks its notes in an appearance, a riff's, a rhythm part's or a lead's, at a step the
+    ///     appearance draws by its energy, and whether it builds, picking faster and faster through its last bar into a louder
+    ///     appearance or over a build into a drop, a line's or a part's chords, by the part (<see cref="Composition.Articulations.Allows" />,
+    ///     <see cref="GenreChoices.Articulation" />, its speed and whether it is carried through its rests the song's).
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Tremolos { get; } = Instruments.Keys
+        .Where(role => Composition.Articulations.Allows(role, "tremolo") || Composition.Articulations.Allows(role, "tremoloBuild"))
+        .ToImmutableDictionary(role => role, role =>
+        {
+            // each option, the genre's option it covers, and its words, where the part plays it
+            (string Option, string Genre, SetWords Words)[] options =
+            [
+                ..new (string Option, string Genre, SetWords Words)[]
+                {
+                    ("picked", "tremolo", new("Tremolo", "Whether the part tremolo-picks its notes, the finer the more energy the section has; never in a calm section, whose guitars ring.",
+                        "Its step still varies as the section draws it, its speed as the song draws it.", ["single strokes", "tremolo-picked"])),
+                    ("built", "tremoloBuild", new("Build", "Whether the part picks faster and faster through its last bar into a louder section, or over a drop's build, where its instrument strikes again and the steps can climb.",
+                        "Its steps still follow the song's speed and the tempo.", ["no build", "a build"]))
+                }.Where(x => Composition.Articulations.Allows(role, x.Genre))
+            ];
+            return new Settable($"section.tremolo.{NameOfPart(role)}", SetKind.Switch, [..options.Select(x => x.Option)], null, null, false, SetLanding.Stage, false)
+            {
+                Names = NamesOf(GenreChoices.Articulation, [..options.Select(x => x.Genre)]), Group = SetGroup.Style, Part = role,
+                Chances = options.ToImmutableDictionary(x => x.Option, x => ImmutableArray.Create($"{GenreChoices.Articulation.Name}.{x.Genre}")),
+                Words = [..options.Select(x => x.Words)]
+            };
+        });
+
+    /// <summary>
+    ///     How a part plays its instrument's other articulation in an appearance, an articulation General MIDI has as an
+    ///     instrument of its own, a slapped bass or a muted guitar: never, in a bar now and then, or on its accents, by the part
+    ///     (<see cref="GenreChoices.ArticulationModes" />, <see cref="InstrumentsOverTime.Variants" />); the riff's twin the riff's.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> ArticulationModes { get; } = Instruments.Keys.ToImmutableDictionary(role => role, role =>
+        new Settable($"section.articulationMode.{NameOfPart(role)}", SetKind.Pool, [..InstrumentsOverTime.Modes.Select(x => NameOfMode(x.Mode))], null, null, false, SetLanding.Stage, false)
+        {
+            Names = NamesOf(GenreChoices.ArticulationModes), Group = SetGroup.Style, Part = role,
+            Chances = InstrumentsOverTime.Modes.Where(x => x.Mode != ArticulationMode.None)
+                .ToImmutableDictionary(x => NameOfMode(x.Mode), x => ImmutableArray.Create($"{GenreChoices.ArticulationModes.Name}.{NameOfMode(x.Mode)}")),
+            Words = [new("Variant", "Whether and how the part plays its instrument's other articulation, as a slapped bass or a muted guitar, in a bar now and then, which some sections draw none of, or on its accents.",
+                "Which bars and which variant still vary as the section draws them.", [..InstrumentsOverTime.Modes.Select(x => InstrumentsOverTime.LabelOf(x.Mode).ToLowerInvariant())])]
+        });
+
+    /// <summary>An articulation mode as the entry names it, its option (<see cref="ArticulationModes" />).</summary>
+    internal static string NameOfMode(ArticulationMode mode) => GenreChoices.Name(mode.ToString());
+
+    /// <summary>The articulation mode an option of the entry names (<see cref="ArticulationModes" />).</summary>
+    internal static ArticulationMode ModeOf(string name) => InstrumentsOverTime.Modes.Select(x => x.Mode).Single(x => NameOfMode(x) == name);
+
+    /// <summary>
+    ///     How loud each part plays against the others in an appearance, from the quietest any genre plays it, 0, to the
+    ///     loudest, 1, the drums as one, its velocity moved there from the genre's level of it (<see cref="GenreChoices.Levels" />,
+    ///     <see cref="VelocityLayers.GenreLevel" />); its drawn value the genre's, and none moved where the part rests throughout.
+    ///     A part left alone in a phrase and a soloist's lift follow the genre's level, not this.
+    /// </summary>
+    public static Settable Levels { get; } = new("levels", SetKind.Setting, [..GenreChoices.Levels.Options.Select(x => x.Name)], 0, 1, false, SetLanding.Stage, false)
+    {
+        Names = NamesOf(GenreChoices.Levels), Group = SetGroup.Style, Step = 0.05,
+        Words = [..GenreChoices.Levels.Options.Select(x => SongDescriptions.PartName(LevelPartOf(x.Name))).Select(part => new SetWords($"{char.ToUpperInvariant(part[0])}{part[1..]}{(part.EndsWith('s') ? "'" : "'s")} level",
+            $"The level of the {part} against the others here, from the quietest any genre plays it to the loudest; a part left alone in a phrase and a soloist's lift still follow the genre's.",
+            "Its accents and the section's loudness still vary as the song draws them.", ["quietest", "loudest"]))]
+    };
+
+    /// <summary>The part a level's option names, the drums as one (<see cref="Levels" />).</summary>
+    internal static TrackRole LevelPartOf(string option) => Enum.GetValues<TrackRole>().Single(x => GenreChoices.Name(x.ToString()) == option);
+
+    /// <summary>The devices of a part's sound the editor sets, decided in the stages that play them (<see cref="SongStages" />): its articulations, its tremolo, its instrument's variant, by the part, and the parts' levels.</summary>
+    public static ImmutableArray<Settable> SoundDevices { get; } =
+    [
+        ..Articulations.OrderBy(x => x.Key).Select(x => x.Value), ..Tremolos.OrderBy(x => x.Key).Select(x => x.Value), ..ArticulationModes.OrderBy(x => x.Key).Select(x => x.Value), Levels
+    ];
+
+    /// <summary>The devices the editor sets a part of, one entry for each part, by the part (<see cref="Articulations" />, <see cref="Tremolos" />, <see cref="ArticulationModes" />).</summary>
+    public static ImmutableArray<ImmutableDictionary<TrackRole, Settable>> PartDevices { get; } = [Articulations, Tremolos, ArticulationModes];
+
+    /// <summary>
+    ///     The part an entry of a part's own sets, by the entry's name: an instrument's, an articulation's, a tremolo's and a
+    ///     variant's, and a level's by its option; none for any other entry.
+    /// </summary>
+    internal static TrackRole? PartOfEntry(string choice, string? option) =>
+        choice == Levels.Name ? option is null ? null : LevelPartOf(option)
+        : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
+
+    /// <summary>
+    ///     The family an entry is of, the name its parts' entries share, "section.articulation" for each part's articulation, so
+    ///     that they name the genre's options they share as one; an entry's own name for any other.
+    /// </summary>
+    public static string FamilyOf(Settable entry) => PartDevices.Any(x => x.Values.Contains(entry)) ? entry.Name[..entry.Name.LastIndexOf('.')] : entry.Name;
+
+    /// <summary>Every device the editor sets, a part's and the section's, its lines', its drums' and its band's, its harmony's, those its stages decide and its parts' sound, in that order.</summary>
+    public static ImmutableArray<Settable> Devices { get; } = [..LineDevices, ..DrumDevices, ..HarmonyDevices, ..StageDevices, ..SoundDevices];
 
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];

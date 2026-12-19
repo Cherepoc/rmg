@@ -206,6 +206,11 @@ internal static class InstrumentsOverTime
     ///     the riff's (<see cref="SongSets.Instruments" />), which it plays in place of the one it would, every draw made as it
     ///     was, its articulation's variant and bars drawn for it; none where none is set.
     /// </param>
+    /// <param name="modes">
+    ///     How the editor sets a part to play its variant in an appearance, by the appearance's place and the part's role, the
+    ///     riff's twin the riff's (<see cref="SongSets.ArticulationModes" />), in place of the one it draws, every draw made as it
+    ///     was; none where none is set.
+    /// </param>
     public static ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
@@ -217,7 +222,8 @@ internal static class InstrumentsOverTime
         Genre genre,
         IReadOnlySet<int> playing,
         Func<int, IReadOnlyDictionary<int, int>> held,
-        Func<int, TrackRole, int?> given
+        Func<int, TrackRole, int?> given,
+        Func<int, TrackRole, ArticulationMode?> modes
     )
     {
         // a part planned after those it keeps apart from, its switch in a section to none of theirs there, and a part
@@ -283,6 +289,7 @@ internal static class InstrumentsOverTime
                 var set = given(index, pitched.Role.Source());
                 var program = set ?? (switches ? switched : own);
                 var mode = context.Pick(ByConvention.Weigh(Modes, sound[index], genre.Pool<ArticulationMode>(GenreChoices.ArticulationModes)));
+                mode = modes(index, pitched.Role.Source()) ?? mode;
                 // a variant the genre's pool of the part leaves out, a slapped bass in a metal band's, never plays, drawn all the
                 // same; one the role never lists, a guitar's muted strings or a violin's pizzicato, is the player's own; and one
                 // the parts it keeps apart from play there, the melody's strings in tremolo, never drawn, a pool's favourite among
@@ -422,10 +429,11 @@ public sealed record SectionInstrument(bool Switches, bool Forced, int Program, 
 /// <summary>
 ///     A part's instrument in an appearance as the editor may set it (<see cref="SongSets.Instruments" />): the program it would
 ///     play with none set, the one it plays, and why a set plays otherwise, its appearance's form holding the part to one
-///     (<see cref="StageRule.Held" />), recorded wherever the form holds it; and the parts whose set there moves it, as it keeps
-///     apart from them, or from a part that does, playing another instrument than it would without that one set.
+///     (<see cref="StageRule.Held" />), recorded wherever the form holds it; and the entries of another part's whose set there
+///     moves it, its instrument's or its variant's (<see cref="SongSets.Instruments" />, <see cref="SongSets.ArticulationModes" />),
+///     as it keeps apart from that part, or from a part that does, playing another instrument than it would without that one set.
 /// </summary>
-public sealed record PartProgram(int Drawn, int Used, StageRule? Rule, ImmutableArray<TrackRole> MovedBy);
+public sealed record PartProgram(int Drawn, int Used, StageRule? Rule, ImmutableArray<string> MovedBy);
 
 /// <summary>An instrument a part switches to, and the part's octaves on it (<see cref="CompositionStateKinds.Instrument" />).</summary>
 public readonly record struct PartInstrument(int Program, int MinOctave, int MaxOctave);

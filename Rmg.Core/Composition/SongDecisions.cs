@@ -727,9 +727,9 @@ internal sealed record SongDecisions(
                 && played.Where((id, index) => structure.KeyOf(id) == set.Section && (set.Appearance is not { } at || AppearanceAt(index) == at)).Any())
                 notApplied.Add(new NotApplied("set", $"the song has no {SongDescriptions.PartName(SongSets.PartOf(set.Option!))}")
                     { Section = set.Section.Value, Choice = set.Choice, Part = set.Option, Appearance = set.Appearance });
-        // and an instrument set a part the song leaves out alike
+        // and an instrument or a sound set a part the song leaves out alike
         foreach (var set in overrides.Sets ?? [])
-            if (SongSets.InstrumentPartOf(set.Choice) is { } part && absent.Contains(part)
+            if (SongSets.PartOfEntry(set.Choice, set.Option) is { } part && absent.Contains(part)
                 && played.Where((id, index) => structure.KeyOf(id) == set.Section && (set.Appearance is not { } at || AppearanceAt(index) == at)).Any())
                 notApplied.Add(new NotApplied("set", $"the song has no {SongDescriptions.PartName(part)}")
                     { Section = set.Section.Value, Choice = set.Choice, Part = SongSets.NameOfPart(part), Appearance = set.Appearance });

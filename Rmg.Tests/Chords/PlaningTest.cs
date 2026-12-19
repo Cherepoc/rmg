@@ -117,7 +117,8 @@ public sealed class PlaningTest
     public async Task AMiddlingChance_IsNone_AndThePlainestSong_NeverPlanes()
     {
         await Assert.That(Planing.Chance.At(0.5)).IsEqualTo(0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, Progression(0))))
+        // what the songs draw themselves, an edited corpus's set left out, as planing set plays (seed 13 at offset 0, edited, 19 December)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, Progression(0)))))
             await Assert.That(song.Trace.Where(x => x.Point == TracePoints.Planing).All(x => x.Value is null)).IsTrue().Because($"seed {song.Seed}");
     }
 }

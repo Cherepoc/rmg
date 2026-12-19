@@ -58,7 +58,8 @@ public sealed class PushTest
     public async Task ThePlainestSongs_NeverPush()
     {
         var sections = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Base: 0))))
+        // what the songs draw themselves, an edited corpus's set left out, as a push set plays (seed 1 at offset 0, edited, 19 December)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0)))))
         foreach (var entry in song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.Push))
         {
             sections++;

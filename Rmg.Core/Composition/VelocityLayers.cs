@@ -30,8 +30,10 @@ internal static class VelocityLayers
     };
 
     /// <summary>A part's level in a genre's song: its role's, and the genre's shift of it (<see cref="GenreLevel" />), but a soloist's, which plays at its own.</summary>
-    public static double Level(TrackRole role, Genre genre) =>
-        GetLevel(role) + (role == TrackRole.Solo ? 0 : GenreLevel * genre.Shift(GenreChoices.Levels, GenreChoices.Name(role.ToString())));
+    public static double Level(TrackRole role, Genre genre) => GetLevel(role) + (role == TrackRole.Solo ? 0 : GenreLevel * Shift(role, genre));
+
+    /// <summary>How far a genre moves a part's level, from -1, its quietest, to 1, its loudest, by the part's option (<see cref="GenreChoices.Levels" />).</summary>
+    public static double Shift(TrackRole role, Genre genre) => genre.Shift(GenreChoices.Levels, GenreChoices.Name(role.ToString()));
 
     /// <summary>
     ///     How much louder a part plays a phrase it is left alone in: up to a leading part's level, the melody's, from its own

@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 7", "step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 8", "step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,10 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 7
-        Of("articulation", "legato roll stabs letRing frames deadNotes tremolo tremoloBuild", Class.AwaitingEntry, "step 7"),
-        Every("articulationModes", 3, Class.AwaitingEntry, "step 7"),
-        Every("levels", 8, Class.AwaitingEntry, "step 7"),
         // its entry in step 8
         Every("solos", 7, Class.AwaitingEntry, "step 8"),
         Every("soloCount", 3, Class.AwaitingEntry, "step 8"),
@@ -209,8 +205,8 @@ public sealed class RegistryTest
     {
         ["Alone"] = [("Composition/Sets.cs", 1), ("Composition/Texture.cs", 1)],
         ["AlternatingBass"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
-        ["Articulation"] = [("Composition/ArticulationChoices.cs", 4), ("Composition/SongDecisions.cs", 1)],
-        ["ArticulationModes"] = [("Composition/InstrumentsOverTime.cs", 1)],
+        ["Articulation"] = [("Composition/ArticulationChoices.cs", 4), ("Composition/Sets.cs", 4), ("Composition/SongDecisions.cs", 1)],
+        ["ArticulationModes"] = [("Composition/InstrumentsOverTime.cs", 1), ("Composition/Sets.cs", 2)],
         ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1), ("Composition/Sets.cs", 1)],
         ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
@@ -228,7 +224,7 @@ public sealed class RegistryTest
         ["Hook"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Instruments"] = [("Composition/InstrumentsOverTime.cs", 3), ("Composition/Mood.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongTracks.cs", 1)],
         ["KeyChanges"] = [("Composition/KeyChange.cs", 3), ("Composition/Sets.cs", 1)],
-        ["Levels"] = [("Composition/VelocityLayers.cs", 1)],
+        ["Levels"] = [("Composition/Sets.cs", 3), ("Composition/VelocityLayers.cs", 1)],
         ["LineChords"] = [("Composition/LineChords.cs", 1), ("Composition/Sets.cs", 1)],
         ["Meter"] = [("Composition/Meter.cs", 1), ("Composition/SectionMeter.cs", 1), ("Composition/Sets.cs", 1)],
         ["OctaveBass"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
@@ -291,7 +287,8 @@ public sealed class RegistryTest
         var all = Options.SelectMany(x => x.Value.Select(o => $"{x.Key}.{o}")).ToHashSet();
         var named = Named.ToArray();
         await Assert.That(named.Where(x => !all.Contains(x.Name)).Select(x => $"{x.Entry.Name} names {x.Name}")).IsEmpty();
-        await Assert.That(named.GroupBy(x => x.Name).Where(x => x.Count() > 1).Select(x => $"{x.Key} by {string.Join(", ", x.Select(e => e.Entry.Name))}")).IsEmpty();
+        // each option by one entry, or by one family of a part's own entries, which name the options they share alike
+        await Assert.That(named.GroupBy(x => x.Name).Where(x => x.Select(e => SongSets.FamilyOf(e.Entry)).Distinct().Count() > 1).Select(x => $"{x.Key} by {string.Join(", ", x.Select(e => e.Entry.Name))}")).IsEmpty();
         await Assert.That(Table.Where(x => !Options.TryGetValue(x.Choice, out var options) || x.Count is { } count && count != options.Length || x.Options is { } given && given.Any(o => !options.Contains(o)))
             .Select(x => $"{x.Choice} {(x.Count is { } count ? $"of {count}" : string.Join(" ", x.Options!.Value))}")).IsEmpty().Because("a row names its choice's options, every one at the count it has");
         await Assert.That(Table.Where(x => !Reasons[x.Class].Contains(x.Reason)).Select(x => $"{x.Choice} {x.Class} {x.Reason}")).IsEmpty();
@@ -418,10 +415,12 @@ public sealed class RegistryTest
                         continue;
                     }
                     string?[] recorded = [..values.Where(x => x.Appearance == index && x.Choice == entry.Name).Select(x => x.Option).Order()];
-                    var expected = entry.ByOption ? options ??= recorded
-                        : SongSets.InstrumentPartOf(entry.Name) is { } part && !roles.Contains(part) ? []
+                    // a part's own entry none where the song leaves the part out
+                    var absent = SongSets.PartOfEntry(entry.Name, null) is { } part && !roles.Contains(part);
+                    var expected = absent ? []
+                        : entry.ByOption ? options ??= recorded
                         : [null];
-                    if (!recorded.SequenceEqual(expected) || entry.ByOption && (recorded.Length == 0 || recorded.Distinct().Count() < recorded.Length || recorded.Any(x => !entry.Options.Contains(x!))))
+                    if (!recorded.SequenceEqual(expected) || entry.ByOption && !absent && (recorded.Length == 0 || recorded.Distinct().Count() < recorded.Length || recorded.Any(x => !entry.Options.Contains(x!))))
                         problems.Add($"seed {song.Seed}: {entry.Name} recorded in appearance {index} for {string.Join(", ", recorded.Select(x => x ?? "it"))}, not {string.Join(", ", expected.Select(x => x ?? "it"))}");
                 }
             }

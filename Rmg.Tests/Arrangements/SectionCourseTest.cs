@@ -41,10 +41,12 @@ public sealed class SectionCourseTest
         var wrong = new List<string>();
         foreach (var (slice, baseValue) in new[] { ("middling", (double?)null), ("plainest", 0.0) })
         foreach (var course in new[] { SectionCourse.Rising, SectionCourse.Falling, SectionCourse.RisingFalling })
+        // what the songs draw themselves, an edited corpus's set left out: a push set on moves a phrase's first chord into the
+        // phrase before it, its gate the phrase's it leads (seed 1 at offset 0, edited, 19 December)
         foreach (var (on, off, own) in TestCorpus.Streamed(Enumerable.Range(0, baseValue is null ? 8 : 4), seed => (
-                     TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: On(course))),
-                     TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: On(SectionCourse.Flat))),
-                     baseValue is null ? null : TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: GenrePresets.Genre(Named))))))
+                     TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: On(course)))),
+                     TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: On(SectionCourse.Flat)))),
+                     baseValue is null ? null : TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: baseValue, Genre: GenrePresets.Genre(Named)))))))
         {
             offGated += GatedNotes(off).Count();
             plainTechno += own is null ? 0 : Courses(own).Count(x => x.Value != SectionCourse.Flat) + GatedNotes(own).Count();

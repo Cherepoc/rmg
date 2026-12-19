@@ -61,9 +61,10 @@ internal sealed record SongDraft(
         ImmutableDictionary<(SectionVariant Variant, string Choice, string? Option), HeldDevice>.Empty;
 
     /// <summary>
-    ///     What each appearance drew and played of a device of its lines that a stage decides for it alone, by its place, the
-    ///     entry's name and a switch's option (<see cref="SongSets.StageDevices" />): the solo part's answers and the lines'
-    ///     stacked notes; none before the stage that decides it, or where it was left out.
+    ///     What each appearance drew and played of a device of its lines or its parts' sound that a stage decides for it alone, by
+    ///     its place, the entry's name and a switch's or a setting's option (<see cref="SongSets.StageDevices" />,
+    ///     <see cref="SongSets.SoundDevices" />): the solo part's answers and the lines' stacked notes, a part's articulations,
+    ///     tremolo, build and variant, and the parts' levels; none before the stage that decides it, or where it was left out.
     /// </summary>
     public ImmutableDictionary<(int Index, string Choice, string? Option), SectionValueTrace> AppearanceDevices { get; init; } =
         ImmutableDictionary<(int Index, string Choice, string? Option), SectionValueTrace>.Empty;
@@ -328,6 +329,7 @@ internal static class SongStages
         new("Filtered drops", Composition.MixFilter.Drops, CanSkip: false),
         new("Mix filter", Composition.MixFilter.Apply, CanSkip: true),
         new("Rootless voicings", RootlessVoicings.Apply, CanSkip: true),
+        new("Levels", Levels, CanSkip: true),
         new("Notes", RealizeNotes, CanSkip: false),
         new("Drum marks", DrumMarks.Apply, CanSkip: true),
         new("Stop time", Composition.StopTime.Apply, CanSkip: true),
@@ -424,6 +426,17 @@ internal static class SongStages
     /// <summary>The value sets give an appearance of an entry, by its place, its own over its section's; none where they set none.</summary>
     private static SetValue? SetAt(SongSets sets, SongDecisions song, int index, Settable entry) =>
         sets.At(song.AppearancesAt[index]).Of(entry, song.KeyOf(song.Form.Map.Sections[index].SectionId), null);
+
+    /// <summary>
+    ///     Whether an appearance, by its place, leaves a part out throughout, as it plays or would with no value set it
+    ///     (<see cref="GeneratedSection.RestsThroughout" />), its tracks playing no note anywhere the appearance plays either, its
+    ///     own stretch, an intro's window or the ending, as a drum fill plays into the next section and the band strikes an
+    ///     ending's last chord whoever rested before it; so that a device of the part's sound set there plays nothing.
+    /// </summary>
+    internal static bool PartRests(SongDecisions song, SongDraft draft, TrackRole part, int index, bool unset) =>
+        song.Sections[index].RestsThroughout(part, unset)
+        && !song.Playing.Where(x => x.Value.Source() == part).Any(x => draft.Timeline.TrackTimelineMap.GetValueOrDefault(x.Key)?.EventTimeline is { } notes
+                                                                      && song.Form.Map.Plays.Any(play => play.Index == index && notes.Any(n => n.IsWithin(play.Span.Start, play.Span.End))));
 
     /// <summary>The tempo sets give each appearance, by its place, as a multiple of the song's; none where they set none (<see cref="SectionTempo.Play" />).</summary>
     internal static Func<int, double?> TemposSet(SongSets sets, SongDecisions song) =>
@@ -839,6 +852,50 @@ internal static class SongStages
         return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided) };
     }
 
+    /// <summary>
+    ///     Each part's level in each appearance as the editor sets it (<see cref="SongSets.Levels" />), from the quietest any
+    ///     genre plays it to the loudest, the drums as one, the riff's twin as the riff: its velocity moved over every stretch the appearance
+    ///     plays as, an intro's window and the ending among them, by the genre's level times how far the set is from the genre's
+    ///     own, the part's level as the song draws it (<see cref="VelocityLayers.GenreLevel" />); none where nothing is set, it
+    ///     is set at the genre's or the part rests throughout. What each appearance drew and played is recorded, for each part
+    ///     the song plays.
+    /// </summary>
+    internal static SongDraft Levels(SongDecisions song, SongDraft draft)
+    {
+        var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
+        var duration = draft.Timeline.Duration;
+        // each track's offsets, from where a stretch starts to where it ends
+        var offsets = new Dictionary<int, SortedDictionary<double, double>>();
+        string[] options = [..SongSets.Levels.Options.Where(x => song.Playing.Values.Contains(SongSets.LevelPartOf(x)))];
+        for (var index = 0; index < song.Form.Map.Sections.Length; index++)
+        {
+            var (id, sets) = (song.Played[index], song.Sets.At(song.AppearancesAt[index]));
+            foreach (var option in options)
+            {
+                var part = SongSets.LevelPartOf(option);
+                var shift = VelocityLayers.Shift(part, song.Genre);
+                var drawn = new SetValue(option, (shift + 1) / 2);
+                var value = decided[(index, SongSets.Levels.Name, option)] =
+                    sets.Decide(SongSets.Levels, id, song.KeyOf(id), index, drawn, (x, unset) => x != drawn && PartRests(song, draft, part, index, unset) ? (drawn, StageRule.Absent) : (x, null));
+                var offset = VelocityLayers.GenreLevel * (2 * value.Used.Value!.Value - 1 - shift);
+                if (Math.Abs(offset) < 1e-9)
+                    continue;
+                foreach (var track in song.Playing.Where(x => x.Value.Source() == part).Select(x => x.Key).Where(draft.Timeline.TrackTimelineMap.ContainsKey))
+                foreach (var play in song.Form.Map.Plays.Where(x => x.Index == index))
+                {
+                    var at = offsets.TryGetValue(track, out var held) ? held : offsets[track] = [];
+                    at.TryAdd(Math.Round(play.Span.End, 6), 0);
+                    at[Math.Round(play.Span.Start, 6)] = offset;
+                }
+            }
+        }
+        var timeline = offsets.Count == 0 ? draft.Timeline : TrackEventStateTimelineMap.Create(duration, draft.Timeline.TrackTimelineMap.Select(x => offsets.TryGetValue(x.Key, out var at)
+            ? KeyValuePair.Create(x.Key, x.Value.MergeStateTimelineMap(StateTimelineMap.Create(duration,
+                [StateTimeline.Create(duration, StateKinds.Velocity, [..at.Where(o => o.Key < duration - 1e-9).Select(o => o.Value.ToTimelineItem(o.Key))])])))
+            : x), draft.Timeline.CommonStateTimelineMap);
+        return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided) };
+    }
+
     /// <summary>The notes, decided from the state of the whole song, in its order, none sounding into a stop.</summary>
     internal static SongDraft RealizeNotes(SongDecisions song, SongDraft draft) =>
         draft with { Notes = song.Form.Edits.CutNotes(Realizer.Realize(song.Tracks.Definitions, draft.Timeline, song.Form.Map.PlaceOf), song.Roles) };
@@ -899,7 +956,7 @@ internal static class SongStages
     /// </summary>
     internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft)
     {
-        ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(Func<int, TrackRole, int?> given) => InstrumentsOverTime.Plan(
+        ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Plan(Func<int, TrackRole, int?> given, Func<int, TrackRole, ArticulationMode?> modes) => InstrumentsOverTime.Plan(
             song.Tracks.Definitions,
             song.Form.Map,
             [..song.Sections.Select(x => x.Facets[Facet.Sound])],
@@ -914,19 +971,32 @@ internal static class SongStages
             song.Playing.Keys.ToHashSet(),
             // the programs each appearance's form holds its parts to, a heavy one's tremolo strings
             index => song.Sections[index].Form.Programs,
-            given
+            given,
+            modes
         );
         // the instrument the editor sets a part in an appearance (SongSets.Instruments), its own over its section's, and the plan
         // with none set, which it would play, made again only where one is set
         int? Set(int index, TrackRole part) => SongSets.Instruments.TryGetValue(part, out var entry) && SetAt(song.Sets, song, index, entry) is { Option: { } name }
             ? SongSets.ProgramOf(part, name)
             : null;
-        var planned = Plan(Set);
-        var unset = song.Sets.All.Any(x => SongSets.Instruments.Values.Any(entry => entry.Name == x.Choice)) ? Plan((_, _) => null) : planned;
-        // and the plan without each part's set alone, where it is set somewhere, which tells the parts its set moves
+        // and the variant's mode the editor sets a part in an appearance (SongSets.ArticulationModes), its own over its section's,
+        // none where the part rests throughout, so that a part keeping apart from it plays as drawn
+        ArticulationMode? ModeSet(int index, TrackRole part) => SongSets.ArticulationModes.TryGetValue(part, out var entry) && !PartRests(song, draft, part, index, false)
+                                                               && SetAt(song.Sets, song, index, entry) is { Option: { } name }
+            ? SongSets.ModeOf(name)
+            : null;
+        var planned = Plan(Set, ModeSet);
+        var unset = song.Sets.All.Any(x => SongSets.Instruments.Values.Concat(SongSets.ArticulationModes.Values).Any(entry => entry.Name == x.Choice)) ? Plan((_, _) => null, (_, _) => null) : planned;
+        // and the plan without each part's instrument or variant set alone, where it is set somewhere, by the entry set, which
+        // tells the parts its set moves
         var trackOf = song.Playing.TrackOf();
-        var withoutSet = SongSets.Instruments.Keys.Where(part => trackOf.ContainsKey(part) && Enumerable.Range(0, song.Form.Map.Sections.Length).Any(index => Set(index, part) is not null))
-            .ToDictionary(part => part, part => Plan((index, given) => given == part ? null : Set(index, given)));
+        bool SetSomewhere(TrackRole part, Func<int, TrackRole, object?> set) =>
+            trackOf.ContainsKey(part) && Enumerable.Range(0, song.Form.Map.Sections.Length).Any(index => set(index, part) is not null);
+        var withoutSet = SongSets.Instruments.Where(x => SetSomewhere(x.Key, (index, part) => Set(index, part)))
+            .Select(x => (x.Value.Name, Plan: Plan((index, given) => given == x.Key ? null : Set(index, given), ModeSet)))
+            .Concat(SongSets.ArticulationModes.Where(x => SetSomewhere(x.Key, (index, part) => ModeSet(index, part)))
+                .Select(x => (x.Value.Name, Plan: Plan(Set, (index, given) => given == x.Key ? null : ModeSet(index, given)))))
+            .ToDictionary(x => x.Name, x => x.Plan);
         // and what each appearance would play and plays of each part the song plays, the program its form holds the part to
         // there, which its notes keep, its rule, and the parts whose set moves it there
         ImmutableArray<ImmutableDictionary<TrackRole, PartProgram>> programs =
@@ -934,20 +1004,37 @@ internal static class SongStages
             ..song.Form.Map.Sections.Select((span, index) => SongSets.Instruments.Keys.Where(trackOf.ContainsKey).ToImmutableDictionary(part => part, part =>
             {
                 var track = trackOf[part];
-                ImmutableArray<TrackRole> movedBy = [..withoutSet.Where(x => x.Key != part && x.Value[track][index].Program != planned[track][index].Program).Select(x => x.Key).Order()];
+                ImmutableArray<string> movedBy =
+                [
+                    ..withoutSet.Where(x => SongSets.PartOfEntry(x.Key, null) != part && x.Value[track][index].Program != planned[track][index].Program).Select(x => x.Key).Order(StringComparer.Ordinal)
+                ];
                 return song.Sections[index].Form.Programs.TryGetValue(track, out var held)
                     ? new PartProgram(held, held, StageRule.Held, [])
                     : new PartProgram(unset[track][index].Program, planned[track][index].Program, null, movedBy);
             }))
         ];
+        // and how each part the song plays plays its variant there as it would and as it does: none where it rests throughout,
+        // its instrument has none the genre plays, or its appearance's form holds it to a program of its own, which its notes keep
+        var modes = new Dictionary<(int, string, string?), SectionValueTrace>();
         for (var index = 0; index < programs.Length; index++)
         {
             var (id, sets) = (song.Form.Map.Sections[index].SectionId, song.Sets.At(song.AppearancesAt[index]));
             foreach (var (part, program) in programs[index])
                 sets.Decide(SongSets.Instruments[part], id, song.KeyOf(id), index, new SetValue(SongSets.NameOfProgram(part, program.Drawn), null),
                     _ => new SetValue(SongSets.NameOfProgram(part, program.Used), null));
+            foreach (var part in SongSets.ArticulationModes.Keys.Where(trackOf.ContainsKey))
+            {
+                var (track, entry, at) = (trackOf[part], SongSets.ArticulationModes[part], index);
+                var none = new SetValue(SongSets.NameOfMode(ArticulationMode.None), null);
+                modes[(index, entry.Name, null)] = sets.Decide(entry, id, song.KeyOf(id), index, new SetValue(SongSets.NameOfMode(unset[track][index].Mode), null), (value, isUnset) =>
+                    value == none ? (value, null)
+                    : PartRests(song, draft, part, at, isUnset) ? (none, StageRule.Absent)
+                    : song.Sections[at].Form.Programs.ContainsKey(track) ? (none, StageRule.Held)
+                    : (isUnset ? unset : planned)[track][at].Variants.IsEmpty ? (none, StageRule.Requires)
+                    : (value, null));
+            }
         }
-        return draft with { Instruments = planned, PartPrograms = programs };
+        return draft with { Instruments = planned, PartPrograms = programs, AppearanceDevices = draft.AppearanceDevices.SetItems(modes) };
     }
 
     /// <summary>

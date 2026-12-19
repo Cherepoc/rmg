@@ -104,8 +104,9 @@ public static class FormEdits
     ///     a template, its chords' pace, its own chords, as many degrees as divide its chords' count, an instrument of a part drawn,
     ///     its meter, which is set for every appearance alone, a device of its bass, its riff or its melody, a switch's option
     ///     on or off or the bass's cycle, one of its drums or its band, a switch on or off or the share of its bars that roll, a
-    ///     quarter's step from none to every one, one of its harmony, a switch on or off, or one its stages decide, a switch's
-    ///     option on or off or its pedal's place.
+    ///     quarter's step from none to every one, one of its harmony, a switch on or off, one its stages decide, a switch's
+    ///     option on or off or its pedal's place, a part's level at a quarter's step, or of a part drawn its articulation or its
+    ///     tremolo on or off or its variant's mode.
     /// </summary>
     /// <param name="chords">How many chords each section plays, by its id, which its own chords' count is drawn to divide.</param>
     public static Set DrawSet(IGenerationContext context, SongStructure form, IReadOnlyDictionary<int, int> chords)
@@ -120,8 +121,12 @@ public static class FormEdits
         // a setting's option at a quarter's step from its least to its most
         (string, string?, double?) Setting(Settable entry) => (entry.Name, Option(entry), entry.Min + (entry.Max - entry.Min) * context.GenerateInt(0, 5) / 4.0);
         (string, string?, double?) Device(Settable entry) => entry.Kind switch { SetKind.Switch => Switch(entry), SetKind.Setting => Setting(entry), _ => Pool(entry) };
-        var devices = SongSets.Devices;
-        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + devices.Length) switch
+        // the devices of the section's own and the parts' levels, each one, and those of a part's own, each family one, of a part
+        // drawn
+        ImmutableArray<Settable> devices = [..SongSets.LineDevices, ..SongSets.DrumDevices, ..SongSets.HarmonyDevices, ..SongSets.StageDevices, SongSets.Levels];
+        var families = SongSets.PartDevices;
+        Settable OfPart(ImmutableDictionary<TrackRole, Settable> family) => family[family.Keys.Order().ElementAt(context.GenerateInt(0, family.Count))];
+        (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + devices.Length + families.Length) switch
         {
             0 => (SongSets.Energy.Name, null, context.GenerateInt(0, 2) == 0 ? -1.0 : 1.0),
             1 => (SongSets.Length.Name, Option(SongSets.Length), null),
@@ -137,8 +142,11 @@ public static class FormEdits
             10 => (SongSets.Chords.Name, DrawDegrees(context, chords[id]), null),
             11 => Pool(SongSets.Instruments[InstrumentParts[context.GenerateInt(0, InstrumentParts.Length)]]),
             12 => Pool(SongSets.Meter),
-            // a device of the bass's, the riff's or the melody's, of the drums' or the band's, of the harmony's, or of the stages'
-            var kind => Device(devices[kind - 13])
+            // a device of the bass's, the riff's or the melody's, of the drums' or the band's, of the harmony's, of the stages', or
+            // the parts' levels
+            var kind when kind - 13 < devices.Length => Device(devices[kind - 13]),
+            // or a part's articulation, tremolo or variant
+            var kind => Device(OfPart(families[kind - 13 - devices.Length]))
         };
         return new Set(form.KeyOf(id), drawn.Choice, drawn.Option, drawn.Value) { Appearance = SongSets.Settable[drawn.Choice].EveryAppearanceOnly ? null : appearance };
     }
