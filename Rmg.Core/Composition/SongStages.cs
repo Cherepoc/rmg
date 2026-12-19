@@ -866,13 +866,13 @@ internal static class SongStages
         var duration = draft.Timeline.Duration;
         // each track's offsets, from where a stretch starts to where it ends
         var offsets = new Dictionary<int, SortedDictionary<double, double>>();
-        string[] options = [..SongSets.Levels.Options.Where(x => song.Playing.Values.Contains(SongSets.LevelPartOf(x)))];
+        string[] options = [..SongSets.Levels.Options.Where(x => song.Playing.Values.Contains(SongSets.PartOfOption(x)))];
         for (var index = 0; index < song.Form.Map.Sections.Length; index++)
         {
             var (id, sets) = (song.Played[index], song.Sets.At(song.AppearancesAt[index]));
             foreach (var option in options)
             {
-                var part = SongSets.LevelPartOf(option);
+                var part = SongSets.PartOfOption(option);
                 var shift = VelocityLayers.Shift(part, song.Genre);
                 var drawn = new SetValue(option, (shift + 1) / 2);
                 var value = decided[(index, SongSets.Levels.Name, option)] =

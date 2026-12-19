@@ -88,8 +88,14 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
     /// <summary>The group of rows the editor shows it in (<see cref="SetGroup" />); none for an entry whose rows the page words itself.</summary>
     public SetGroup? Group { get; init; }
 
-    /// <summary>The part whose cell shows its rows, the drums' for a drum device; none for one of the section's, shown at its head.</summary>
+    /// <summary>The part whose cell shows its rows, the drums' for a drum device; none for one of the section's, shown at its head, or one whose options are parts.</summary>
     public TrackRole? Part { get; init; }
+
+    /// <summary>
+    ///     What its options are where the editor places their rows by them (<see cref="SetOptions" />): parts, each option's row
+    ///     at its part's cell, or the drums' roles, a drum's row in the tab of the role it plays; none for any other.
+    /// </summary>
+    public SetOptions? OptionsAre { get; init; }
 
     /// <summary>
     ///     Its rows' words, as the editor shows them (<see cref="SetWords" />): a setting's and a switch's one for each of its
@@ -107,6 +113,16 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 
     /// <summary>The step a value set of it moves by, as the editor offers it, a setting's; none for another, or where it moves by any.</summary>
     public double? Step { get; init; }
+}
+
+/// <summary>What an entry's options are, where the editor places its rows by them (<see cref="Settable.OptionsAre" />).</summary>
+public enum SetOptions
+{
+    /// <summary>Parts, by their names (<see cref="GenreChoices.Name" />), each option's row at its part's cell: a part's level, who solos.</summary>
+    Parts,
+
+    /// <summary>The drums' roles (<see cref="DrumRole" />), a drum's row in the Drums cell's tab of the role it plays: a drum's role.</summary>
+    DrumRoles
 }
 
 /// <summary>A group of rows the editor shows entries in (<see cref="Settable.Group" />), by what they are of.</summary>
@@ -758,14 +774,14 @@ public sealed class SongSets
     /// </summary>
     public static Settable Levels { get; } = new("levels", SetKind.Setting, [..GenreChoices.Levels.Options.Select(x => x.Name)], 0, 1, false, SetLanding.Stage, false)
     {
-        Names = NamesOf(GenreChoices.Levels), Group = SetGroup.Style, Step = 0.05,
-        Words = [..GenreChoices.Levels.Options.Select(x => SongDescriptions.PartName(LevelPartOf(x.Name))).Select(part => new SetWords($"{char.ToUpperInvariant(part[0])}{part[1..]}{(part.EndsWith('s') ? "'" : "'s")} level",
+        Names = NamesOf(GenreChoices.Levels), Group = SetGroup.Style, OptionsAre = SetOptions.Parts, Step = 0.05,
+        Words = [..GenreChoices.Levels.Options.Select(x => SongDescriptions.PartName(PartOfOption(x.Name))).Select(part => new SetWords($"{char.ToUpperInvariant(part[0])}{part[1..]}{(part.EndsWith('s') ? "'" : "'s")} level",
             $"The level of the {part} against the others here, from the quietest any genre plays it to the loudest; a part left alone in a phrase and a soloist's lift still follow the genre's.",
             "Its accents and the section's loudness still vary as the song draws them.", ["quietest", "loudest"]))]
     };
 
-    /// <summary>The part a level's option names, the drums as one (<see cref="Levels" />).</summary>
-    internal static TrackRole LevelPartOf(string option) => Enum.GetValues<TrackRole>().Single(x => GenreChoices.Name(x.ToString()) == option);
+    /// <summary>The part an option of an entry whose options are parts names, the drums as one (<see cref="SetOptions.Parts" />).</summary>
+    internal static TrackRole PartOfOption(string option) => Enum.GetValues<TrackRole>().Single(x => GenreChoices.Name(x.ToString()) == option);
 
     /// <summary>
     ///     Which parts solo in an appearance, each on or off, by the part, the drums alone or trading with a pitched solo by its
@@ -778,7 +794,7 @@ public sealed class SongSets
         SetLanding.Appearance, false)
     {
         Names = [..NamesOf(GenreChoices.Solos, "sections"), ..NamesOf(GenreChoices.Soloists), ..NamesOf(GenreChoices.SoloCount), ..NamesOf(GenreChoices.SoloShare)],
-        Group = SetGroup.Solos,
+        Group = SetGroup.Solos, OptionsAre = SetOptions.Parts,
         Chances = Composition.Solos.Soloists.ToImmutableDictionary(x => NameOfPart(x.Part), x => ImmutableArray.Create($"{GenreChoices.Soloists.Name}.{NameOfPart(x.Part)}")),
         Words = [..Composition.Solos.Soloists.Select(x => SongDescriptions.PartName(x.Part)).Select(part => new SetWords("Solos here",
             $"Whether the {part} {(part.EndsWith('s') ? "solo" : "solos")} here, a pitched solo in place of the melody and the drums alone or trading turns with it.",
@@ -827,7 +843,7 @@ public sealed class SongSets
             SetLanding.Section, true)
         {
             Names = [..GenreChoices.DrumRoles.Values.OrderBy(x => x.Name, StringComparer.Ordinal).SelectMany(x => NamesOf(x)), ..NamesOf(GenreChoices.DrumRoleMoves)],
-            Group = SetGroup.Drums, Part = TrackRole.Drum,
+            Group = SetGroup.Drums, Part = TrackRole.Drum, OptionsAre = SetOptions.DrumRoles,
             Words = [new($"{drum.Name}'s role", $"The role the {drum.Name.ToLowerInvariant()} plays in the groove every time the section plays, grounding it, on the backbeat, keeping time or colouring it.",
                 "Its rhythm still varies as the section draws it, and ghost notes and hat rolls follow the roles the song gives its drums.", ["the ground", "the backbeat", "the time", "colour"])]
         })
@@ -857,10 +873,11 @@ public sealed class SongSets
 
     /// <summary>
     ///     The part an entry of a part's own sets, by the entry's name: an instrument's, an articulation's, a tremolo's and a
-    ///     variant's, a drum's role the drums', and a level's and who solos by its option; none for any other entry.
+    ///     variant's, a drum's role the drums', and one whose options are parts, a level's and who solos, by its option; none
+    ///     for any other entry.
     /// </summary>
     internal static TrackRole? PartOfEntry(string choice, string? option) =>
-        choice == Levels.Name || choice == Soloing.Name ? option is null ? null : LevelPartOf(option)
+        Settable.TryGetValue(choice, out var entry) && entry.OptionsAre == SetOptions.Parts ? option is null ? null : PartOfOption(option)
         : DrumOfEntry(choice) is not null ? TrackRole.Drum
         : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
 

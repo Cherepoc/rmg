@@ -238,14 +238,19 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 ///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c>, <c>drums</c> or <c>solos</c>, <see cref="Settable.Group" />);
 ///     none for an entry whose rows the page words itself.
 /// </param>
-/// <param name="Part">The part whose cell shows its rows, by its name, <c>drum</c> for the drums'; none for one shown at the section's head or with no group.</param>
+/// <param name="Part">The part whose cell shows its rows, by its name, <c>drum</c> for the drums'; none for one shown at the section's head, one whose options are parts, or one with no group.</param>
+/// <param name="OptionsAre">
+///     What its options are, by name, where the page places its rows by them (<see cref="Settable.OptionsAre" />): <c>parts</c>,
+///     by the names parts are served by, each option's row at its part's cell, a level's and who solos'; <c>drumRoles</c>, a
+///     drum's row in the tab of the role it plays; none for any other.
+/// </param>
 /// <param name="Words">
 ///     Its rows' words (<see cref="Settable.Words" />): a setting's and a switch's one for each option, in their order, a
 ///     pool's one, each its label, its help, what may still vary under a set, its ends and what a share is of; none with no group.
 /// </param>
 /// <param name="Step">The step a setting's slider moves by (<see cref="Settable.Step" />); none for any other.</param>
 public sealed record SectionValueOption(string Name, string Kind, ImmutableArray<string> Options, double? Min, double? Max, bool Whole, int? MaxCount, bool EveryAppearanceOnly,
-    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions, string? Group, string? Part, ImmutableArray<SetWords>? Words, double? Step)
+    ImmutableArray<ImmutableArray<int>>? Offsets, ImmutableArray<string>? RoleOptions, string? Group, string? Part, string? OptionsAre, ImmutableArray<SetWords>? Words, double? Step)
 {
     // the mode alone among the entries names scales, whose notes the page shows a mode by, every other entry's options
     // telling what they are by their names
@@ -253,7 +258,7 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
         new(entry.Name, NameOf(entry.Kind.ToString()), entry.Options, entry.Min, entry.Max, entry.Whole, entry.MaxCount,
             entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry),
             entry.Group is { } group ? NameOf(group.ToString()) : null, entry.Group is not null && entry.Part is { } part ? GenreChoices.Name(part.ToString()) : null,
-            entry.Group is null ? null : entry.Words, entry.Step);
+            entry.OptionsAre is { } options ? NameOf(options.ToString()) : null, entry.Group is null ? null : entry.Words, entry.Step);
 
     // a name as the page reads it, its first letter lower case
     private static string NameOf(string name) => char.ToLowerInvariant(name[0]) + name[1..];

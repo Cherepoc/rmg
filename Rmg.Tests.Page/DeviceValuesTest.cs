@@ -10,8 +10,10 @@ namespace Rmg.Tests.Page;
 ///     ● on every chorus's head, its count, Changes, the chorus's notes changed and no other section's, Remove, undo) and the
 ///     verse's bass given octaves at This (a variant: its bass moves there, the other verses' stays); a pool's row, the
 ///     bass's cycle; a setting's slider, the hat rolls' share; an option or a share a rule keeps out, off with its reason,
-///     before it is set; the rows worded and bounded as served; and a link's sets of them read in the served domains, late
-///     or not at all.
+///     before it is set; an articulation set at This, boxed; a part's level, its slider between its served ends, the drums'
+///     in All drums; a part set to solo in its cell's Values, and one a rule keeps out; the soloist's instrument; a drum
+///     moved to another role, for every appearance only; the rows worded and bounded as served; and a link's sets of them
+///     read in the served domains, late or not at all.
 /// </summary>
 [ClassDataSource<Site>(Shared = SharedType.PerTestSession)]
 public sealed class DeviceValuesTest(Site site)
@@ -307,7 +309,8 @@ public sealed class DeviceValuesTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.bassCycle {other} - -"]);
         foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, "bass", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
-        var said = ends[Array.IndexOf(options, other)];
+        var label = served.GetProperty("words")[0].GetProperty("label").GetString()!;
+        var said = $"{char.ToLowerInvariant(label[0])}{label[1..]}, {ends[Array.IndexOf(options, other)]}";
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         var line = page.Page.Locator("#map-changes .map-set-row");
         await Assert.That(await line.TextContentAsync()).Contains($"Bass in every {word}: {said} · set by you");
@@ -513,12 +516,298 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
-    // --- the served domains -----------------------------------------------------------------------------------------------
+    // --- the parts' sound, who solos and the drums' roles -----------------------------------------------------------------
+
+    /// <summary>Whether a rule of a column would play a device's value otherwise, as the view offers it: a switch's or a setting's at the value given, a pool's at its option.</summary>
+    private static bool IsRefused(JsonElement view, int column, string choice, string option, double? value) =>
+        Refused(view, column, choice).Any(x => x.GetProperty("option").GetString() == option
+                                               && (value is null || x.GetProperty("value").ValueKind == JsonValueKind.Number && x.GetProperty("value").GetDouble() == value));
 
     /// <summary>
-    ///     Every device the server serves that the view gives a value of has its row where its group says, a part's style and
-    ///     the drums' at the part's cell, the band's at the section's head, labelled with its served words, a switch offering
-    ///     its ends, on and off, and nothing else; the page naming none of them.
+    ///     The second column of a section played twice or more, not the song's first, where a part plays and its articulation
+    ///     plays as drawn and may be set the other way: the column, the part and the articulation; none where none is.
+    /// </summary>
+    private static (int Column, string Part, string Option)? Articulated(JsonElement view, JsonElement[] served) =>
+        (from c in Enumerable.Range(0, Count(view))
+            where Section(view, c) != Section(view, 0) && Columns(view, Section(view, c)) is [_, var second, ..] && second == c
+            from device in served.Where(x => x.GetProperty("name").GetString()!.StartsWith("section.articulation."))
+            let part = device.GetProperty("part").GetString()!
+            where Plays(view, c, part)
+            from option in device.GetProperty("options").EnumerateArray().Select(x => x.GetString()!)
+            let key = $"{device.GetProperty("name").GetString()}.{option}"
+            where Value(view, c, key) is { } used && Value(view, c, key, "drawn") == used && !IsRefused(view, c, device.GetProperty("name").GetString()!, option, 1 - used)
+            select ((int, string, string)?)(c, part, option)).FirstOrDefault();
+
+    [Test]
+    public async Task AnArticulationSetAtThis_IsAskedOfTheAppearance_AndBoxed()
+    {
+        var served = (await Served()).Where(x => x.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.String).ToArray();
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Articulated(x, served) is not null, "preset:rock");
+        var (column, part, option) = Articulated(view, served)!.Value;
+        var section = Section(view, column);
+        var choice = $"section.articulation.{part}";
+        var other = 1 - Value(view, column, $"{choice}.{option}")!.Value;
+        await Unfold(page, Cell(page, part, column), ".map-how-plays", isThis: true);
+        var row = Device(page, $"{choice}.{option}");
+
+        var request = await Asked(page, () => row.Locator("select").SelectOptionAsync(other.ToString(CultureInfo.InvariantCulture)));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {choice} {option} {other} {AtOf(view, column)}"]);
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
+        await Assert.That(await State(row)).Contains(", this ");
+        await Assert.That(await Cell(page, part, column).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(1);
+        foreach (var c in Columns(view, section).Where(x => x != column)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The first column, not the song's first section's, where the bass and the drums play and the view gives each a level no rule keeps from its loudest: -1 where none is.</summary>
+    private static int Levelled(JsonElement view) =>
+        Enumerable.Range(0, Count(view)).FirstOrDefault(c => IsFirst(view, c) && Section(view, c) != Section(view, 0) && Plays(view, c, "bass") && Plays(view, c, "drum")
+                                                             && Value(view, c, "levels.bass") is not null && Value(view, c, "levels.drum") is not null
+                                                             && Refused(view, c, "levels").Length == 0, -1);
+
+    [Test]
+    public async Task ALevelsSlider_ShowsItsServedEnds_IsAsked_AndTheDrumsIsInAllDrums()
+    {
+        var served = (await Served()).Single(x => x.GetProperty("name").GetString() == "levels");
+        await Assert.That(OptionsAre(served)).IsEqualTo("parts");
+        var options = served.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToList();
+        string[] EndsOf(string part) => [..served.GetProperty("words")[options.IndexOf(part)].GetProperty("ends").EnumerateArray().Select(x => x.GetString()!)];
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Levelled(x) >= 0, "preset:funk");
+        var column = Levelled(view);
+        var section = Section(view, column);
+        // the drums' in All drums
+        await Unfold(page, Cell(page, "drum", column), ".map-how-plays");
+        await Assert.That(await Selected(page).Locator(".map-drum-tab[data-tab='all']").GetAttributeAsync("aria-selected")).IsEqualTo("true");
+        var drums = Selected(page).Locator(".map-drum-panel .map-device[data-value='levels.drum']");
+        await Assert.That(await drums.Locator(".map-set-end").AllTextContentsAsync()).IsEquivalentTo(EndsOf("drum"), CollectionOrdering.Matching);
+        // the bass's in its Style, between its served ends
+        await Unfold(page, Cell(page, "bass", column), ".map-how-plays");
+        var row = Device(page, "levels.bass");
+        await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo(served.GetProperty("words")[options.IndexOf("bass")].GetProperty("label").GetString());
+        await Assert.That(await row.Locator(".map-set-end").AllTextContentsAsync()).IsEquivalentTo(EndsOf("bass"), CollectionOrdering.Matching);
+        var slider = row.Locator("input[type='range']");
+        await Assert.That(double.Parse((await slider.GetAttributeAsync("min"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("min").GetDouble());
+        await Assert.That(double.Parse((await slider.GetAttributeAsync("max"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("max").GetDouble());
+
+        var request = await Asked(page, () => Slide(page, "map-set-levels-bass", 1));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} levels bass 1 -"]);
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, "bass", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+        await Assert.That(await page.Status()).Contains("Bass in every ");
+
+        // the drums' level set in All drums, its row in Changes opening All drums again from another tab
+        await Unfold(page, Cell(page, "drum", column), ".map-how-plays");
+        request = await Asked(page, () => Slide(page, "map-set-levels-drum", 0));
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} levels bass 1 -", $"{section} levels drum 0 -"]);
+        await Selected(page).Locator(".map-drum-tab[data-tab='time']").ClickAsync();
+        await page.Page.Locator(".map-corner").ClickAsync();
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        await page.Page.Locator("#map-changes .map-set-row", new PageLocatorOptions { HasText = "Drums in every" }).Locator(".map-take-target").ClickAsync();
+        await page.Until(async () => (await Cell(page, "drum", column).GetAttributeAsync("class") ?? "").Contains("is-selected"), "the drums cell selected");
+        await Assert.That(await Selected(page).Locator(".map-how-plays").GetAttributeAsync("open")).IsNotNull();
+        await Assert.That(await Selected(page).Locator(".map-drum-tab[data-tab='all']").GetAttributeAsync("aria-selected")).IsEqualTo("true");
+        await Assert.That(await Selected(page).Locator(".map-drum-panel .map-device[data-value='levels.drum'] .map-set-state").TextContentAsync()).Contains(" · set by you");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     The first column, its section's first, not the song's first section's, where a part with a row plays and does not
+    ///     solo, drawn so, and may be set to: the column and the part; none where none is.
+    /// </summary>
+    private static (int Column, string Part)? Unsoloed(JsonElement view, string[] parts) =>
+        (from c in Enumerable.Range(0, Count(view))
+            where IsFirst(view, c) && Section(view, c) != Section(view, 0)
+            from part in parts
+            where Plays(view, c, part) && Value(view, c, $"section.solos.{part}", "drawn") == 0 && Value(view, c, $"section.solos.{part}") == 0
+                  && !IsRefused(view, c, "section.solos", part, 1)
+            select ((int, string)?)(c, part)).FirstOrDefault();
+
+    [Test]
+    public async Task APartSetToSolo_IsAskedMarkedListed_AndUndone()
+    {
+        var served = (await Served()).Single(x => x.GetProperty("name").GetString() == "section.solos");
+        var options = served.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToList();
+        var parts = options.Where(x => x != "drum").ToArray();
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Unsoloed(x, parts) is not null, "preset:jazz");
+        var (column, part) = Unsoloed(view, parts)!.Value;
+        var section = Section(view, column);
+        var word = SongPage.RoleWord(Appearance(view, column));
+        var words = served.GetProperty("words")[options.IndexOf(part)];
+        var ends = words.GetProperty("ends").EnumerateArray().Select(x => x.GetString()!).ToArray();
+        static string Capital(string x) => $"{char.ToUpperInvariant(x[0])}{x[1..]}";
+        await Unfold(page, Cell(page, part, column), ".map-cell-values");
+        // beside Plays here, in the cell's Values
+        var row = Device(page, $"section.solos.{part}");
+        await Assert.That(await Selected(page).Locator(".map-cell-values .map-device[data-value='section.solos." + part + "']").CountAsync()).IsEqualTo(1);
+        await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo(words.GetProperty("label").GetString());
+        await Assert.That(await State(row)).IsEqualTo($"{Capital(ends[0])} · chosen by the song");
+
+        var request = await Asked(page, () => row.Locator("select").SelectOptionAsync("1"));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.solos {part} 1 -"]);
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
+        await Assert.That(await State(row)).StartsWith($"{Capital(ends[1])} · song chose {ends[0]} · set by you");
+        await Assert.That(await Selected(page).Locator(".map-cell-values > summary").TextContentAsync()).IsEqualTo("Values (1 set by you)");
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+
+        // its row in Changes selects its cell, its Values unfolded, from the song selected with them folded
+        await Selected(page).Locator(".map-cell-values > summary").ClickAsync();
+        await page.Page.Locator(".map-corner").ClickAsync();
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var line = page.Page.Locator("#map-changes .map-set-row");
+        await Assert.That(await line.CountAsync()).IsEqualTo(1);
+        await Assert.That(await line.TextContentAsync()).Contains($" in every {word}: {ends[1]} · set by you");
+        await line.Locator(".map-take-target").ClickAsync();
+        await page.Until(async () => (await Cell(page, part, column).GetAttributeAsync("class") ?? "").Contains("is-selected"), "the cell selected");
+        await Assert.That(await Selected(page).Locator(".map-cell-values").GetAttributeAsync("open")).IsNotNull();
+        await Assert.That(await State(row)).Contains(" · set by you");
+
+        // its ✕ in Changes: the set gone, the song's again
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var removed = await Remade(page, () => line.Locator(".map-remove").ClickAsync());
+        await Assert.That(removed is null || !Sets(removed).Any(x => x.Contains("section.solos"))).IsTrue();
+        await Assert.That(await page.Page.Locator("#map-changes-tab").TextContentAsync()).IsEqualTo("Changes (0)");
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
+
+        // undone: set again
+        await page.Page.Locator("#map-selected-tab").ClickAsync();
+        await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+        await page.Until(async () => (await State(row)).StartsWith($"{Capital(ends[1])} · song chose {ends[0]} · set by you"), "the set back");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The first column, its section's first, where a part with a row would not solo were it set to, as the view offers it: the column, the part and the offer; none where none is.</summary>
+    private static (int Column, string Part, JsonElement Offer)? SoloKeptOut(JsonElement view) =>
+        (from c in Enumerable.Range(0, Count(view))
+            where IsFirst(view, c)
+            from offer in Refused(view, c, "section.solos")
+            let part = offer.GetProperty("option").GetString()!
+            where offer.GetProperty("value").GetDouble() == 1 && view.GetProperty("appearances").EnumerateArray().Any(a => a.GetProperty("plays").EnumerateArray().Any(p => p.GetString() == part))
+            select ((int, string, JsonElement)?)(c, part, offer)).FirstOrDefault();
+
+    [Test]
+    public async Task ASoloARuleKeepsOut_IsOffWithItsRule()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => SoloKeptOut(x) is not null, "preset:rock");
+        var (column, part, offer) = SoloKeptOut(view)!.Value;
+        await Unfold(page, Cell(page, part, column), ".map-cell-values");
+        var item = Device(page, $"section.solos.{part}").Locator("option[value='1']");
+        await Assert.That(await item.IsDisabledAsync()).IsTrue();
+        await Assert.That(await item.TextContentAsync()).EndsWith($" · {offer.GetProperty("short").GetString()}");
+        await Assert.That(await item.GetAttributeAsync("title")).IsEqualTo(offer.GetProperty("misfit").GetString());
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The first column, its section's first, where the soloist plays and the view gives its instrument: -1 where none is.</summary>
+    private static int Soloing(JsonElement view) =>
+        Enumerable.Range(0, Count(view)).FirstOrDefault(c => IsFirst(view, c) && Plays(view, c, "solo") && Option(view, c, "section.instrument.solo") is not null, -1);
+
+    [Test]
+    public async Task TheSoloistsInstrument_IsACellValue_AtItsCell()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Soloing(x) >= 0, "preset:jazz");
+        var column = Soloing(view);
+        await Unfold(page, Cell(page, "solo", column), ".map-cell-values");
+        var select = Selected(page).Locator(".map-instrument-value select");
+        await Assert.That(await select.InputValueAsync()).IsEqualTo(Option(view, column, "section.instrument.solo"));
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     The first section played twice or more whose drums play in its second appearance, where a drum takes a role other than
+    ///     colour and may be moved to it: its second column, the drum and its role; none where none is.
+    /// </summary>
+    private static (int Column, string Drum, string Role)? Recolourable(JsonElement view, string[] drums) =>
+        (from c in Enumerable.Range(0, Count(view))
+            where IsFirst(view, c) && Columns(view, Section(view, c)) is [_, var second, ..] && Plays(view, second, "drum")
+            from drum in drums
+            let role = Option(view, c, $"section.drumRole.{drum}")
+            where role is not null && role != "colour" && !IsRefused(view, c, $"section.drumRole.{drum}", "colour", null)
+            select ((int, string, string)?)(Columns(view, Section(view, c))[1], drum, role)).FirstOrDefault();
+
+    [Test]
+    public async Task ADrumMovedToColourAtThis_WritesEveryAppearance_WithItsMessage()
+    {
+        var served = (await Served()).Where(x => x.GetProperty("name").GetString()!.StartsWith("section.drumRole.")).ToArray();
+        await Assert.That(served.All(x => x.GetProperty("everyAppearanceOnly").GetBoolean())).IsTrue();
+        var drums = served.Select(x => x.GetProperty("name").GetString()!["section.drumRole.".Length..]).ToArray();
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Recolourable(x, drums) is not null, "preset:rock");
+        var (column, drum, role) = Recolourable(view, drums)!.Value;
+        var section = Section(view, column);
+        var word = SongPage.RoleWord(Appearance(view, column));
+        var plural = word.EndsWith('s') ? $"{word}es" : $"{word}s";
+        var choice = $"section.drumRole.{drum}";
+        var label = served.Single(x => x.GetProperty("name").GetString() == choice).GetProperty("words")[0].GetProperty("label").GetString()!;
+        await Unfold(page, Cell(page, "drum", column), ".map-how-plays", isThis: true);
+        // listed in its role's tab, every appearance only
+        await Selected(page).Locator($".map-drum-tab[data-tab='{role}']").ClickAsync();
+        var row = Device(page, choice);
+        await page.Until(async () => await row.CountAsync() == 1, "the drum listed in its role's tab");
+        await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo($"{label} · every {word} only");
+        await Assert.That(await row.GetAttributeAsync("data-every-only")).IsEqualTo("true");
+
+        // chosen from the keyboard, its select focused
+        await row.Locator("select").FocusAsync();
+        var request = await Asked(page, () => row.Locator("select").SelectOptionAsync("colour"));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {choice} colour - -"]);
+        await Assert.That(await page.Status()).Contains($"{label} set for every {word} (it cannot differ between {plural}): colour.");
+        foreach (var c in Columns(view, section))
+        {
+            await Assert.That(await Cell(page, "drum", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+            await Assert.That(await Cell(page, "drum", c).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(0);
+        }
+        // the colour tab opened, where the drum now is, set by you, its select focused
+        var colour = Selected(page).Locator(".map-drum-tab[data-tab='colour']");
+        await page.Until(async () => await colour.GetAttributeAsync("aria-selected") == "true", "the colour tab opened");
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the drum listed in the colour tab, set by you");
+        await Assert.That(await row.Locator("select").EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+
+        // its row in Changes opens the tab of the role it plays, from another tab with the song selected
+        await Selected(page).Locator(".map-drum-tab[data-tab='all']").ClickAsync();
+        await page.Page.Locator(".map-corner").ClickAsync();
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var line = page.Page.Locator("#map-changes .map-set-row");
+        await Assert.That(await line.TextContentAsync()).Contains($"Drums in every {word}: {char.ToLowerInvariant(label[0])}{label[1..]}, colour · set by you");
+        await line.Locator(".map-take-target").ClickAsync();
+        await page.Until(async () => await colour.GetAttributeAsync("aria-selected") == "true", "the colour tab opened from Changes");
+        await Assert.That(await Selected(page).Locator(".map-how-plays").GetAttributeAsync("open")).IsNotNull();
+        await Assert.That(await row.CountAsync()).IsEqualTo(1);
+
+        // its ✕ in Changes: the set gone; undone: set again
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var removed = await Remade(page, () => line.Locator(".map-remove").ClickAsync());
+        await Assert.That(removed is null || !Sets(removed).Any(x => x.Contains(choice))).IsTrue();
+        await Assert.That(await page.Page.Locator("#map-changes-tab").TextContentAsync()).IsEqualTo("Changes (0)");
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, "drum", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
+        await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
+        await Assert.That(await page.Page.Locator("#map-changes-tab").TextContentAsync()).IsEqualTo("Changes (1)");
+        foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, "drum", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    // --- the served domains -----------------------------------------------------------------------------------------------
+
+    /// <summary>What a served device's options are, as the server says (<c>optionsAre</c>): <c>parts</c>, <c>drumRoles</c>, or null for any other.</summary>
+    private static string? OptionsAre(JsonElement device) => device.GetProperty("optionsAre").GetString();
+
+    /// <summary>The part a served device's row at an option is at: the option where its options are parts, a level's and who solos', else the device's; null for the section's.</summary>
+    private static string? PartAt(JsonElement device, string? option) => OptionsAre(device) == "parts" ? option : device.GetProperty("part").GetString();
+
+    /// <summary>
+    ///     Every device the server serves that the view gives a value of has its row where its group says, a part's style, its
+    ///     level among it, and the drums' at the part's cell, the drums' level in All drums, the band's at the section's head,
+    ///     labelled with its served words, a switch offering its ends, on and off, and nothing else; the page naming none of
+    ///     them. Who solos is a cell's Values, and the drums' roles are in their tabs, each tested on its own.
     /// </summary>
     [Test]
     public async Task TheDevicesRows_AreTheServers()
@@ -531,15 +820,13 @@ public sealed class DeviceValuesTest(Site site)
         foreach (var (target, part, box) in new[] { (Head(page, column), (string?)null, ".map-effects"), (Cell(page, "bass", column), "bass", ".map-how-plays"), (Cell(page, "drum", column), "drum", ".map-how-plays") })
         {
             await Unfold(page, target, box);
-            // the parts' levels, a style of no one part, who solos and the drums' roles have no row yet
-            foreach (var device in served.Where(x => (x.GetProperty("part").ValueKind == JsonValueKind.Null
-                         ? part is null && x.GetProperty("group").GetString() == "effects"
-                         : x.GetProperty("part").GetString() == part) && !x.GetProperty("name").GetString()!.StartsWith("section.drumRole.")))
+            foreach (var device in served.Where(x => x.GetProperty("group").GetString() != "solos" && OptionsAre(x) != "drumRoles"))
             {
                 var name = device.GetProperty("name").GetString()!;
                 var kind = device.GetProperty("kind").GetString()!;
                 var options = device.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray();
-                foreach (var (option, i) in (kind == "pool" ? new string?[] { null } : options).Select((x, i) => (x, i)))
+                foreach (var (option, i) in (kind == "pool" ? new string?[] { null } : options).Select((x, i) => (x, i))
+                             .Where(x => PartAt(device, x.x) == part && (part is not null || device.GetProperty("group").GetString() == "effects")))
                 {
                     var key = option is null ? name : $"{name}.{option}";
                     var row = Device(page, key);
@@ -597,7 +884,8 @@ public sealed class DeviceValuesTest(Site site)
 
     /// <summary>
     ///     A link's sets of the devices are read in the served domains, once the server has served them: a switch's option at
-    ///     1 or 0, a setting's value in its range and a pool's option with no value asked for; a switch at another value, an
+    ///     1 or 0, a setting's value in its range and a pool's option with no value asked for, a part's level, who solos and a
+    ///     drum's role among them; a switch at another value, an
     ///     option none of the entry's, a setting out of its range, a pool's with a value and a choice the server serves none
     ///     of set aside, each alone, as not used.
     /// </summary>
@@ -613,8 +901,16 @@ public sealed class DeviceValuesTest(Site site)
         var last = appearances[appearances.GetArrayLength() - 1];
         var (section, role) = (last.GetProperty("section").GetInt64(), last.GetProperty("role").GetString());
         string Set(string choice, string option, string value) => $$"""{"section":{{section}},"choice":"{{choice}}","option":"{{option}}","value":{{value}},"role":"{{role}}"}""";
-        string[] good = [Set("push", "changes", "0"), Set("riff", "chugs", "1"), Set("riff", "drone", "0"), Set("hatRolls", "bars", "0.5"), Set("section.bassCycle", "boogie", "null")];
-        string[] bad = [Set("ghosts", "ghosts", "2"), Set("polymeter", "kazoo", "1"), Set("hatRolls", "bars", "1.5"), Set("section.bassCycle", "rootAndFifth", "1"), Set("kazoo", "loud", "1")];
+        string[] good =
+        [
+            Set("push", "changes", "0"), Set("riff", "chugs", "1"), Set("riff", "drone", "0"), Set("hatRolls", "bars", "0.5"), Set("section.bassCycle", "boogie", "null"),
+            Set("levels", "bass", "0.7"), Set("section.solos", "melody", "1"), Set("section.drumRole.hiHat", "colour", "null")
+        ];
+        string[] bad =
+        [
+            Set("ghosts", "ghosts", "2"), Set("polymeter", "kazoo", "1"), Set("hatRolls", "bars", "1.5"), Set("section.bassCycle", "rootAndFifth", "1"), Set("kazoo", "loud", "1"),
+            Set("levels", "bass", "1.5"), Set("section.solos", "kazoo", "1"), Set("section.drumRole.hiHat", "kazoo", "null")
+        ];
         var uri = new Uri(page.Page.Url);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         query["edits"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($$"""{"sets":[{{string.Join(",", good.Concat(bad))}}]}""")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -628,7 +924,8 @@ public sealed class DeviceValuesTest(Site site)
         await opened.FirstSong();
         var request = opened.Requests.First(x => x.Ended == "200");
         await Assert.That(Sets(request)).IsEquivalentTo([
-            $"{section} hatRolls bars 0.5 -", $"{section} push changes 0 -", $"{section} riff chugs 1 -", $"{section} riff drone 0 -", $"{section} section.bassCycle boogie - -"
+            $"{section} hatRolls bars 0.5 -", $"{section} push changes 0 -", $"{section} riff chugs 1 -", $"{section} riff drone 0 -", $"{section} section.bassCycle boogie - -",
+            $"{section} levels bass 0.7 -", $"{section} section.solos melody 1 -", $"{section} section.drumRole.hiHat colour - -"
         ]);
         await opened.Until(async () => (await opened.Status()).StartsWith($"An edited song: {good.Length + bad.Length} changes, "), "the edited link said");
         var notApplied = int.Parse(System.Text.RegularExpressions.Regex.Match(await opened.Status(), @"(\d+) not applied").Groups[1].Value);

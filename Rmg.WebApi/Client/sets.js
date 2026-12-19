@@ -116,14 +116,14 @@ export const INSTRUMENTS = [
 /** An instrument's name by its option, the option itself where it is none of them. */
 export const instrumentLabel = (option) => INSTRUMENTS.find((x) => x.option === option)?.label ?? option;
 
-/** Whether a choice is set at a part's cell as one of its Values: who plays, and the part's instrument. */
-export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice);
+/** Whether a choice is set at a part's cell as one of its Values: who plays, the part's instrument, and whether it solos (group "solos"). */
+export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice) || deviceOf(choice)?.group === "solos";
 
-/** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; another's its choice's (rowOf). */
-export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? deviceOf(set.choice).part : rowOf(set.choice)));
+/** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (rowOf). */
+export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : rowOf(set.choice)));
 
-/** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; another's its choice's (subjectOf). */
-export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? deviceOf(set.choice).part : subjectOf(set.choice)));
+/** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (subjectOf). */
+export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : subjectOf(set.choice)));
 
 /**
  *     The entries the server serves (/api/songs/options, its SectionValueOption), which the page builds the rows of those
@@ -151,8 +151,26 @@ export const isEffect = (choice) => deviceOf(choice)?.group === "effects";
 /** Whether a choice is set at a section's head: one of its own values (SECTION_VALUES) or its effects and tricks. */
 export const isHeadValue = (choice) => isSectionValue(choice) || isEffect(choice);
 
-/** The devices of a group the server serves, a part's of it where one is given, in its order; none until served. */
-export const servedDevices = (group, part = null) => (served ?? []).filter((x) => x.group === group && (part === null || x.part === part));
+/** The devices of a group the server serves, in its order; none until served. */
+export const servedDevices = (group) => (served ?? []).filter((x) => x.group === group);
+
+/** The part a device's row at an option is at: the option itself where its options are parts (the server's OptionsAre), a level's and who solos', else the device's; null for the section's. */
+export const devicePartOf = (device, option) => (device.optionsAre === "parts" ? option : device.part);
+
+/** Whether a device is a drum's role, its options the drums' roles (the server's OptionsAre), its row in the Drums cell's tab of the role the drum plays. */
+export const isDrumRole = (device) => device.optionsAre === "drumRoles";
+
+/**
+ *     The rows of a group's devices the server serves, each { device, option }: a switch's and a setting's one for each
+ *     option, a pool's one, its option null; a part's of them where one is given, by the part each row is at (devicePartOf);
+ *     in their order, none until served.
+ */
+export const servedRows = (group, part = null) => servedDevices(group)
+    .flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => ({ device, option })))
+    .filter(({ device, option }) => part === null || devicePartOf(device, option) === part);
+
+/** The key a device's row is given its value by in the view, a pool's its name, another's its option's after a dot: "push.changes". */
+export const deviceKey = (device, option) => (device.kind === "pool" ? device.name : `${device.name}.${option}`);
 
 /** A device's row's words at its option (the server's SetWords): a setting's and a switch's the option's own, a pool's its one. */
 export const deviceWords = (device, option) => device.words[device.kind === "pool" ? 0 : device.options.indexOf(option)];

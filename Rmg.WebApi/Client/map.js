@@ -9,9 +9,9 @@ import {
     startForm, barBefore,
 } from "./order.js";
 import {
-    choicesOf, clamped, DEGREES, degreesOf, deviceOf, deviceWords, drumStep, DRUM_ROLES, firstSentence, INSTRUMENTS, instrumentChoice, instrumentLabel, instrumentPartOf,
-    isCellValue, isDevice, isEffect, isHeadValue, isInstrument, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOf, rowOfSet,
-    SECTION_VALUES, sectionValueOf, servedDevices, setAt, setOf, setPlaying, STEP, subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet, wordsOf,
+    choicesOf, clamped, DEGREES, degreesOf, deviceKey, deviceOf, deviceWords, drumStep, DRUM_ROLES, firstSentence, INSTRUMENTS, instrumentChoice, instrumentLabel, instrumentPartOf,
+    isCellValue, isDevice, isEffect, isHeadValue, isInstrument, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOfSet,
+    SECTION_VALUES, sectionValueOf, servedDevices, servedRows, isDrumRole, setAt, setOf, setPlaying, STEP, subjectOf, subjectOfSet, TIME_FEELS, VARIES, withoutSets, withSet, wordsOf,
 } from "./sets.js";
 import {
     acrossName, appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, fillOfTake, hasDice, heardAt, isAcross, isSameAppearance, letterOfTake,
@@ -850,7 +850,7 @@ export function createMap({
     function offersSwitch(at) {
         if (song === null || at === null || !["cell", "head", "block"].includes(at.kind)) return false;
         if (at.kind === "cell" && !(hasDice(rows[at.row].part) && song.view.appearances[at.column].plays.includes(rows[at.row].part))
-            && !hasCellValues(at.column, rows[at.row].part)) return false;
+            && !hasCellValues(at.column, rows[at.row].part, appearanceOf(song.view.appearances[at.column]))) return false;
         return sectionOf(song.view.appearances[at.column].section).times > 1;
     }
 
@@ -1680,10 +1680,23 @@ export function createMap({
         // who plays and an instrument at its cell's Values, unfolded; another set at How it plays
         if (isCellValue(set.choice)) isValuesOpen = true;
         else isHowOpen = true;
-        if (!isCellValue(set.choice) && rowOf(set.choice) === "drum") drumTab = tab ?? subjectOf(set.choice);
+        if (!isCellValue(set.choice) && rowOfSet(set) === "drum") drumTab = tab ?? drumTabOf(set);
         showTab(false);
         atSwitch({ kind: "cell", row, column }, appearanceOfEdit(set) !== null);
         focusGrid({ row: row + 1, column: column + 1 });
+    }
+
+    /**
+     *     The Drums cell's tab a set of the drums is shown in: a drum role's choice's its role's; a drum's role the role the
+     *     drum plays, as the view gives it at the column its section's rows read, else the one it is set; a style device's, its
+     *     level, All drums; another device's, after the tabs, the one open.
+     */
+    function drumTabOf(set) {
+        if (!isDevice(set.choice)) return subjectOf(set.choice);
+        const device = deviceOf(set.choice);
+        if (!isDrumRole(device)) return device.group === "style" ? "all" : drumTab;
+        const column = columnRead(set.section, null);
+        return (column === undefined ? undefined : song.view.appearances[column].values?.[deviceKey(device, null)]?.used.option) ?? set.option;
     }
 
     /** Whether a cell has a set of its own: one of its part's choices, or its drum roles', in its section, of every appearance or of one. */
@@ -1999,16 +2012,28 @@ export function createMap({
         return `${Math.round(100 * value)}%${words.of == null ? "" : ` of ${words.of}`}`;
     }
 
-    /** A device's set in words, as Changes and a change's message say it: a switch's and a pool's its value's, "changes pushed"; a setting's its label's too, "hat rolls, 30% of free bars". */
+    /**
+     *     A device's set in words, as Changes and a change's message say it: a switch's its value's, "changes pushed"; a
+     *     setting's and a pool's its label's too, "hat rolls, 30% of free bars", "hi-hat's role, colour", as their values do
+     *     not name what they are of.
+     */
     function deviceSetText(device, set) {
         const said = deviceValueText(device, set);
-        return device.kind === "setting" ? `${lowered(deviceWords(device, set.option).label)}, ${said}` : said;
+        return device.kind === "switch" ? said : `${lowered(deviceWords(device, set.option).label)}, ${said}`;
     }
 
-    /** A device set, at a cell or a section's head, in the appearances it reaches: one set, in place of any at its address, as one change. */
+    /**
+     *     A device set, at a cell or a section's head, in the appearances it reaches: one set, in place of any at its address,
+     *     as one change; one set for every appearance only, at This, said so, as the meter's is: "Hi-hat's role set for every
+     *     chorus (it cannot differ between choruses): colour."
+     */
     function putDevice(address, device, option, value) {
         const set = setOf({ section: address.section, choice: device.name, option, value, role: address.role }, address.at);
-        changeSets(address, withSet(getSets(), set), `${setLine(set)}.`);
+        const word = sectionWord(sectionOf(address.section).role ?? address.role);
+        const message = address.isEveryOnly === true
+            ? `${deviceWords(device, option).label} set for every ${word} (it cannot differ between ${plural(word)}): ${deviceValueText(device, set)}.`
+            : `${setLine(set)}.`;
+        changeSets(address, withSet(getSets(), set), message);
     }
 
     /**
@@ -2019,12 +2044,16 @@ export function createMap({
      *     rule, its notes of what else it reaches, and where the appearances drew it otherwise. A value a rule of the column
      *     would play otherwise, as the view offers it, off, marked by why in short, its whole reason its title; one its genre
      *     never draws marked "not one of Rock's" (genreOptionsOf). None where the view gives it no value there, as where its
-     *     part rests throughout.
+     *     part rests throughout. A device set for every appearance only, a drum's role, writes every appearance's at This too,
+     *     labelled "every chorus only", reading the selected appearance, as the meter does (sectionValueRow). A drum moved to
+     *     another role opens that role's tab, where its row then is.
      */
-    function deviceRow(address, device, option) {
+    function deviceRow(selection, device, option) {
         const isPool = device.kind === "pool";
-        const key = isPool ? device.name : `${device.name}.${option}`;
-        const column = columnRead(address.section, address.at);
+        const key = deviceKey(device, option);
+        const isEveryOnly = device.everyAppearanceOnly && selection.at !== null;
+        const address = isEveryOnly ? { ...selection, at: null, isEveryOnly } : selection;
+        const column = columnRead(address.section, selection.at);
         const value = column === undefined ? undefined : song.view.appearances[column].values?.[key];
         if (value === undefined) return null;
         const words = deviceWords(device, option);
@@ -2068,7 +2097,11 @@ export function createMap({
                 select.append(item);
             }
             select.value = isPool ? set?.option ?? value.used.option : String(set?.value ?? value.used.value);
-            select.addEventListener("change", () => (isPool ? putDevice(address, device, select.value, null) : putDevice(address, device, option, Number(select.value))));
+            select.addEventListener("change", () => {
+                if (isDrumRole(device)) drumTab = select.value;
+                if (isPool) putDevice(address, device, select.value, null);
+                else putDevice(address, device, option, Number(select.value));
+            });
             control = select;
             shown = select;
         }
@@ -2082,37 +2115,50 @@ export function createMap({
         const remove = own === undefined ? null : () => removeSets(address, [own], setLine(own));
         const target = address.part === null ? sectionTarget(address.section, address.role) : setTarget(address.section, address.part, address.role);
         const row = setRow({
-            label: words.label, control, shown, state, notes, help: helpOf(words.help, null, words.varies), remove,
-            use: useOf(address, own === undefined ? [] : [own], target), focusKey: key,
+            label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes,
+            help: helpOf(words.help, null, words.varies), remove, use: useOf(address, own === undefined ? [] : [own], target), focusKey: key,
         });
         row.classList.add("map-device");
         row.dataset.value = key;
+        if (isEveryOnly) row.dataset.everyOnly = "true";
         return row;
     }
 
     /**
-     *     The rows of a group's devices the server serves (sets.js servedDevices), a cell's its part's: a row for each option of
-     *     a switch or a setting, one for a pool; those the view gives a value. Not a drum's role (section.drumRole), which the
-     *     drums' own rows are to set.
+     *     The rows of a group's devices the server serves (sets.js servedRows), a cell's those at its part: a row for each
+     *     option of a switch or a setting, one for a pool, each at its option's part where its options are parts, a level's
+     *     and who solos'; those that <paramref name="fits" />, and the view gives a value.
      */
-    const deviceRows = (address, group) => servedDevices(group, group === "effects" ? null : address.part)
-        .filter((device) => !device.name.startsWith("section.drumRole."))
-        .flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => deviceRow(address, device, option)))
+    const deviceRows = (address, group, fits = () => true) => servedRows(group, group === "effects" ? null : address.part)
+        .filter(fits)
+        .map(({ device, option }) => deviceRow(address, device, option))
         .filter((x) => x !== null);
 
-    /** A part's Style at its cell (interaction §4, How it plays): its devices' rows under their heading; none where it has none. */
+    /** A part's Style at its cell (interaction §4, How it plays): its devices' rows under their heading, its level's among them; none where it has none. */
     function styleRows(address) {
         const rows = deviceRows(address, "style");
         return rows.length === 0 ? [] : [html("h5", "map-set-group", "Style"), ...rows];
     }
 
-    /** The Drums cell's devices of the section's (interaction §4, the Drums cell), after its tabs: ghost notes and hat rolls, as the server serves them. */
+    /** The Drums cell's devices of the section's (interaction §4, the Drums cell), after its tabs: ghost notes and hat rolls, as the server serves them; not the drums' roles, in their tabs. */
     function drumDeviceRows(address) {
-        const rows = deviceRows(address, "drums");
+        const rows = deviceRows(address, "drums", ({ device }) => !isDrumRole(device));
         if (rows.length === 0) return [];
         const box = html("div", "map-drum-devices");
         box.append(...rows);
         return [box];
+    }
+
+    /**
+     *     A role's tab's drums (interaction §4, the Drums cell): the row of each drum that takes the role in the section, as
+     *     the view gives the drum's role at the column the rows read, or that is set to it, so that a drum just moved stays in
+     *     view, its control focused, while the song is made again, and one a rule plays otherwise shows in both; each a
+     *     select of the roles that moves it to another, its label naming its drum; none where no drum takes it.
+     */
+    function drumRoleRows(address, role) {
+        const column = columnRead(address.section, address.at);
+        return deviceRows(address, "drums", ({ device, option }) => isDrumRole(device)
+            && (song.view.appearances[column]?.values?.[deviceKey(device, option)]?.used.option === role || setsOfRow({ ...address, at: device.everyAppearanceOnly ? null : address.at }, device.name).playing?.option === role));
     }
 
     /**
@@ -2143,8 +2189,10 @@ export function createMap({
     }
 
     /**
-     *     How it plays at a cell (interaction §4): a part's rhythm and feel in its section, for every appearance of it,
-     *     folded; the Drums cell's tabs, All drums and a role each. None for a part without choices of its own here.
+     *     How it plays at a cell (interaction §4): a part's rhythm and feel in its section, for every appearance of it, then
+     *     its Style, its level among it, folded; the Drums cell's tabs, All drums, its sliders and the drums' Style, their
+     *     level, and a role each, the drums taking the role listed above its rhythm and feel, then the section's drum devices.
+     *     None for a part without choices of its own here.
      */
     function howItPlays(address) {
         const isDrums = address.part === "drum";
@@ -2156,7 +2204,7 @@ export function createMap({
         summary.dataset.focusKey = "how";
         box.append(summary);
         if (getChoices() === null) {
-            box.append(html("p", "map-note", "How it plays needs the genre choices, which could not be fetched."), ...(isDrums ? drumDeviceRows(address) : styleRows(address)));
+            box.append(html("p", "map-note", "How it plays needs the genre choices, which could not be fetched."), ...styleRows(address), ...(isDrums ? drumDeviceRows(address) : []));
             return box;
         }
         if (!isDrums) {
@@ -2191,9 +2239,9 @@ export function createMap({
         });
         const panel = html("div", "map-drum-panel");
         panel.setAttribute("role", "tabpanel");
-        panel.append(...(drumTab === "all" ? allDrumsRows(address) : rolesPlaying(address.section, address.at).includes(drumTab)
+        panel.append(...(drumTab === "all" ? [...allDrumsRows(address), ...styleRows(address)] : [...drumRoleRows(address, drumTab), ...(rolesPlaying(address.section, address.at).includes(drumTab)
             ? subjectRows(address, drumTab)
-            : [html("p", "map-note", `${subjectName(drumTab)}: not played here`)]));
+            : [html("p", "map-note", `${subjectName(drumTab)}: not played here`)])]));
         box.append(strip, panel, ...drumDeviceRows(address));
         return box;
     }
@@ -2784,8 +2832,14 @@ export function createMap({
      */
     const playsValueAt = (column, part) => song.view.appearances[column]?.values?.[`${PLAYS}.${part}`];
 
-    /** Whether the view offers a part Values at a cell: who plays, or its instrument. */
-    const hasCellValues = (column, part) => playsValueAt(column, part) !== undefined || instrumentValueAt(column, part) !== undefined;
+    /** Whether the view offers a part Values at a cell, of every appearance or of one (<paramref name="at" />): who plays, its instrument, or whether it solos. */
+    const hasCellValues = (column, part, at) => playsValueAt(column, part) !== undefined || instrumentValueAt(column, part) !== undefined || hasSolosAt(column, part, at);
+
+    /** Whether the view gives a part's rows of who solos (group "solos") a value at the column they read at a cell (columnRead, as deviceRow does). */
+    function hasSolosAt(column, part, at) {
+        const read = columnRead(song.view.appearances[column].section, at);
+        return read !== undefined && servedRows("solos", part).some(({ device, option }) => song.view.appearances[read].values?.[deviceKey(device, option)] !== undefined);
+    }
 
     /**
      *     The address a cell's Values set who plays and the instrument at: its section, its part, its column and its section's
@@ -2794,9 +2848,10 @@ export function createMap({
     function playsAddress(at) {
         if (song === null || at?.kind !== "cell") return null;
         const { part } = rows[at.row];
-        if (!hasCellValues(at.column, part)) return null;
         const appearance = song.view.appearances[at.column];
-        return { section: appearance.section, part, concern: null, column: at.column, role: appearance.role, at: isThis(at) ? appearanceOf(appearance) : null };
+        const appearanceAt = isThis(at) ? appearanceOf(appearance) : null;
+        if (!hasCellValues(at.column, part, appearanceAt)) return null;
+        return { section: appearance.section, part, concern: null, column: at.column, role: appearance.role, at: appearanceAt };
     }
 
     /** Who plays set at a cell, in the appearances it reaches: one set, in place of any at its address, as one change. */
@@ -2915,7 +2970,7 @@ export function createMap({
         return row;
     }
 
-    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays and the part's instrument, each where the view offers it. */
+    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, and the part's instrument, each where the view offers it. */
     function cellValues(address) {
         const box = html("details", "map-cell-values");
         box.open = isValuesOpen;
@@ -2925,6 +2980,7 @@ export function createMap({
         summary.dataset.focusKey = "values";
         box.append(summary);
         if (playsValueAt(address.column, address.part) !== undefined) box.append(playsRow(address));
+        box.append(...deviceRows(address, "solos"));
         if (instrumentValueAt(address.column, address.part) !== undefined) box.append(instrumentRow(address));
         return box;
     }

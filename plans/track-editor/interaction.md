@@ -248,7 +248,7 @@ engine's registry of settable choices; the page names no choice.
   Changes the same way. The rhythm part, which has no Figure, shows Arpeggio alone.
 - **The Drums cell** has tabs: **All drums**, then one per role with the registry's labels (today's genre editor's:
   "Ground (kick)", "Backbeat (snare)", "Time (hi-hat)", "Colour (toms)"), each with Rhythm and Feel, and from 3c the
-  drums taking the role and the level. The section's drum rows (ghost notes, hat rolls; 3c) follow the tabs.
+  drums taking the role; the drums' level in All drums. The section's drum rows (ghost notes, hat rolls; 3c) follow the tabs.
 - **All drums** is the page's, not the registry's: one slider per rhythm setting ("Drums: simpler ↔ busier"). Moving
   it writes, as one change, one exact set per drum role: the role's inherited value, served by the edit record, plus
   the registry's step, held at the registry's ends (that role's row says "at its end"). A role with no inherited value

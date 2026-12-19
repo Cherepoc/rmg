@@ -90,7 +90,7 @@ public sealed class SoundValueReportTest
             }
             foreach (var option in SongSets.Levels.Options.Where(x => SoundAt(song, at, SongSets.Levels, x) is not null))
             {
-                var role = SongSets.LevelPartOf(option);
+                var role = SongSets.PartOfOption(option);
                 double Mean(double end) => With(song, SoundSet(song, at, SongSets.Levels, option, new SetValue(option, end))) is var set && set.Song.Notes!
                     .Where(x => set.Song.TrackDefinitions[x.Key].Role == role).SelectMany(x => x.Value).Where(x => set.Map.PlayingAt(x.Position)?.Index == at)
                     .Select(x => Render.ToMidiVelocity(x.Value.Velocity)).DefaultIfEmpty(double.NaN).Average() is var mean ? mean : double.NaN;
