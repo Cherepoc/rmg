@@ -534,6 +534,57 @@ public sealed class SongSets
     /// <summary>The drums' and the band's devices of a section the editor sets, decided in the stages that play them (<see cref="SongStages" />).</summary>
     public static ImmutableArray<Settable> DrumDevices { get; } = [Ghosts, HatRolls, Push, Polymeter, Stops, EnsembleHits];
 
+    /// <summary>
+    ///     Whether a section's pattern turns around in its last bar, its last chord the fifth's and the one before it the
+    ///     second's where the bar holds two, leading back to its start (<see cref="GenreChoices.Turnaround" />).
+    /// </summary>
+    public static Settable Turnaround { get; } = new("turnaround", SetKind.Switch, ["turnaround"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.Turnaround), Group = SetGroup.Effects, Chances = ChancesOf("turnaround", "turnaround.sections"),
+        Words = [new("Turnaround", "Whether the pattern's last bar turns back to its start, its last chord on the fifth, the one before it on the second where the bar holds two.",
+            HarmonyVaries, ["no turnaround", "a turnaround"])]
+    };
+
+    /// <summary>
+    ///     Whether a section vamps on its home chord, every chord of its pattern the home, struck again at each change, the
+    ///     cadence's raise let go of (<see cref="GenreChoices.Vamp" />).
+    /// </summary>
+    public static Settable Vamp { get; } = new("vamp", SetKind.Switch, ["vamp"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.Vamp), Group = SetGroup.Effects, Chances = ChancesOf("vamp", "vamp.sections"),
+        Words = [new("Vamp", "Whether the section sits on its home chord throughout, struck again at every change, as a funk band vamps.",
+            "How often it is struck and every part's line still vary as the section draws them.", ["chords that move", "a vamp on one chord"])]
+    };
+
+    /// <summary>
+    ///     Whether a section planes, every chord the home chord's shape moved by its root, the song's last sliding home at its
+    ///     end (<see cref="GenreChoices.Planing" />; whether its chords take modes of their own a draw of its own, no set's).
+    /// </summary>
+    public static Settable Planing { get; } = new("planing", SetKind.Switch, ["planing"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.Planing, "sections"), Group = SetGroup.Effects, Chances = ChancesOf("planing", "planing.sections"),
+        Words = [new("Planing", "Whether every chord takes the home chord's shape, slid up or down to its root, as parallel chords slide.",
+            "Its slides and whether its chords take modes of their own still vary as the section draws them.", ["chords in the key", "planed chords"])]
+    };
+
+    /// <summary>
+    ///     Whether a section's cadence deceives, its last pass's fifth moving to the sixth rather than home and the pass played
+    ///     again to close home, the section a pass longer, where its chords cadence home and it plays its pattern twice or more
+    ///     (<see cref="GenreChoices.DeceptiveCadence" />).
+    /// </summary>
+    public static Settable DeceptiveCadence { get; } = new("deceptiveCadence", SetKind.Switch, ["deceptive"], null, null, false, SetLanding.Section, false)
+    {
+        Names = NamesOf(GenreChoices.DeceptiveCadence), Group = SetGroup.Effects, Chances = ChancesOf("deceptive", "deceptiveCadence.sections"),
+        Words = [new("Deceptive cadence", "Whether the last pass's fifth moves to the sixth rather than home, and the pass plays again to close home, the section a pass longer.",
+            HarmonyVaries, ["a cadence home", "a deceptive cadence"])]
+    };
+
+    // what may still vary under a set of a device of the harmony: its other chords
+    private const string HarmonyVaries = "Its other chords still follow the section's progression as it draws them.";
+
+    /// <summary>The devices of a section's harmony the editor sets, drawn and decided with its harmony (<see cref="HarmonySets" />).</summary>
+    public static ImmutableArray<Settable> HarmonyDevices { get; } = [Turnaround, Vamp, Planing, DeceptiveCadence];
+
     /// <summary>The entries that are no genre choice but values of the section's own, whose domains the song serves, as the page offers them, by their names.</summary>
     public static ImmutableArray<Settable> ByHand { get; } = [..new[] { Energy, TimeFeel, Plays, Key, Tempo, Mode, Chords, Meter }.OrderBy(x => x.Name, StringComparer.Ordinal)];
 
@@ -546,7 +597,7 @@ public sealed class SongSets
     ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
     ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, each part's instrument, and the devices of
-    ///     its lines, its drums and its band; each landing where it is decided.
+    ///     its lines, its drums, its band and its harmony; each landing where it is decided.
     /// </summary>
     public static ImmutableDictionary<string, Settable> Settable { get; } =
         PartChoices.Append(GenreChoices.SectionLength).Append(GenreChoices.Progression).Append(GenreChoices.HarmonicRhythm).Select(x => EntryOf(x, SetLanding.Section))
@@ -554,6 +605,7 @@ public sealed class SongSets
             .Concat(ByHand)
             .Concat(LineDevices)
             .Concat(DrumDevices)
+            .Concat(HarmonyDevices)
             .Concat(Instruments.Values)
             .ToImmutableDictionary(x => x.Name);
 
@@ -676,9 +728,18 @@ public sealed class SongSets
         {
             Rule = set is not null && used != set ? by : null, Refused = refused.IsEmpty ? ImmutableArray<RefusedValue>.Empty : refused
         };
-        StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId, $"{entry.Name}{(entry.ByOption ? $".{drawn.Option}" : "")} {used.Option ?? $"{used.Value:F2}"}", value);
+        Record(sectionId, value);
         return value;
     }
+
+    /// <summary>
+    ///     A value decided where it is drawn and recorded where it lands (<see cref="TracePoints.SectionValue" />), as a section's
+    ///     harmony decides its devices under a pause, drawn more than once, and records them once where the section is made
+    ///     (<see cref="HarmonySets" />).
+    /// </summary>
+    internal static void Record(int sectionId, SectionValueTrace value) =>
+        StateTrace.RecordSection(TracePoints.SectionValue, SectionGenerator.SectionTrace, sectionId,
+            $"{value.Choice}{(value.Option is { } option ? $".{option}" : "")} {value.Used.Option ?? $"{value.Used.Value:F2}"}", value);
 
     /// <summary>
     ///     Whether a switch's option plays in a section, as the sets have it, over what the section drew

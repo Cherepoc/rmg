@@ -350,7 +350,9 @@ public sealed class FiguresTest
     {
         var keepers = DrumGroups.Timekeepers.Drums.Select(DrumGroups.GetTrackNumber).ToHashSet();
         var (hits, on) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("blackMetal")))))
+        // as the songs draw them, an edited song's sets left out, as hat rolls set roll the cymbal off the 8ths (seed 45, its
+        // hatRolls 0.25 in one appearance)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("blackMetal"))))))
         foreach (var (_, bar, position) in Hits(song, keepers, Playing(song, FigurePlayer.Time, "blast")))
         {
             hits++;
@@ -376,8 +378,9 @@ public sealed class FiguresTest
         var timbale = DrumGroups.GetTrackNumber(DrumDefinitions.Timbale);
         int[] sticks = [DrumGroups.GetTrackNumber(DrumDefinitions.HiHat), DrumGroups.GetTrackNumber(DrumDefinitions.Ride)];
         var (hits, onTimbale, sides, others) = (0, 0, 0, 0);
-        // 256 songs, as few sections keep time on the timbale (none of 64 songs at offset 20786000000)
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+        // 256 songs, as few sections keep time on the timbale (none of 64 songs at offset 20786000000), as they draw them, an
+        // edited song's sets left out, as hat rolls set roll the sticks off the cascara (seed 13, its hatRolls 1)
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
         {
             // each appearance's figures and kit as it plays them, its own variant's or its section's
             var keeping = new HashSet<int>();

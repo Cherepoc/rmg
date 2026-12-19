@@ -157,9 +157,9 @@ public static class SongGenerator
         ]);
     }
 
-    // the devices the editor sets, a part's and the section's (SongSets.LineDevices, SongSets.DrumDevices), read as a song is
-    // made, as the entries are made after the genre's choices
-    private static IEnumerable<Settable> Devices => SongSets.LineDevices.Concat(SongSets.DrumDevices);
+    // the devices the editor sets, a part's and the section's (SongSets.LineDevices, SongSets.DrumDevices, SongSets.HarmonyDevices),
+    // read as a song is made, as the entries are made after the genre's choices
+    private static IEnumerable<Settable> Devices => SongSets.LineDevices.Concat(SongSets.DrumDevices).Concat(SongSets.HarmonyDevices);
 
     /// <summary>
     ///     Each value of a device that a rule of an appearance would play otherwise were it set there, as the appearance plays
@@ -169,11 +169,13 @@ public static class SongGenerator
     private static IEnumerable<SetOffer> DeviceOffers(SongDecisions song, SongDraft staged, int index) =>
         from entry in Devices
         from option in entry.Kind == SetKind.Pool ? [null] : entry.Options.Select(x => (string?)x)
-        let value = entry.Group == SetGroup.Style ? song.SectionAt(index).DeviceOf(entry, option) : SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value
+        let section = SongSets.DrumDevices.Contains(entry) ? null : song.SectionAt(index)
+        let value = section is not null ? section.DeviceOf(entry, option) : SectionValueRuleTable.DrumDeviceValue(song, staged, entry, index).Value
         where value is not null
         from refused in value.Refused
         select new SetOffer(entry.Name, refused.Value.Option!, null,
-            entry.Group == SetGroup.Style ? SectionValueRuleTable.DeviceWords(song, entry, option, refused.Rule, index) : SectionValueRuleTable.DrumDeviceWords(song, staged, entry, refused.Rule, index),
+            SongSets.HarmonyDevices.Contains(entry) ? SectionValueRuleTable.HarmonyDeviceWords(song, entry, refused.Rule, index)
+            : section is not null ? SectionValueRuleTable.DeviceWords(song, entry, option, refused.Rule, index) : SectionValueRuleTable.DrumDeviceWords(song, staged, entry, refused.Rule, index),
             ShortRule(refused.Rule)) { Value = entry.Kind == SetKind.Pool ? null : refused.Value.Value };
 
     // a device's rule in short, as an option it keeps out is marked
@@ -186,6 +188,8 @@ public static class SongGenerator
         StageRule.Absent => "not played here",
         StageRule.Marks => "the drums mark the form",
         StageRule.Requires => "not here",
+        StageRule.Vamp => "a vamp",
+        StageRule.Planing => "planing",
         _ => throw new InvalidOperationException($"{rule} keeps no device's value out.")
     };
 
@@ -431,7 +435,7 @@ public static class SongGenerator
     /// </summary>
     private static IEnumerable<Overridden> HarmonyNotes(SongDecisions song)
     {
-        Set[] sets = [..song.Sets.All.Where(x => HarmonySets.Entries.Any(entry => entry.Name == x.Choice))];
+        Set[] sets = [..song.Sets.All.Where(x => HarmonySets.All.Any(entry => entry.Name == x.Choice))];
         if (sets.Length == 0 || song.Played.Count == 0)
             return [];
         var first = song.KeyOf(song.Played[0]);
@@ -455,10 +459,19 @@ public static class SongGenerator
             var whom = reaching.Length > 0 && reaching[0].Section == song.KeyOf(song.Played[index]) ? "it" : $"the {Name(index)} that {(flips ? "ends the song" : "loops it")}";
             var deceives = section.Deceptive is not null;
             // its passes, the deceptive cadence's last again aside, which a cadence drawn with none set would deceive at two or more
+            // told on a deceptive cadence set, where one reaches it and plays otherwise than drawn, as what it plays rather than
+            // what it reaches; on the other sets as before where another changes it, the cadence set left out of them
+            var device = made.DeviceOf(SongSets.DeceptiveCadence, SongSets.DeceptiveCadence.Options[0]);
+            var cadence = device.Used != device.Drawn ? reaching.FirstOrDefault(x => x.Choice == SongSets.DeceptiveCadence.Name) : null;
+            Set[] others = [..reaching.Where(x => x.Choice != SongSets.DeceptiveCadence.Name)];
+            if (others.Length == 0)
+                others = reaching;
             if (reaching.Length > 0 && deceives != (harmony.DrawnDeceives && (deceives ? section.Plays - 1 : section.Plays) >= 2))
-                notes.Add((reaching[0], (reaching.Length > 1 ? "with the harmony set here, " : "")
-                                        + (deceives ? $"a deceptive cadence plays {whom} once more, as its chords cadence home"
-                                            : $"the deceptive cadence no longer plays {whom} once more, as its chords do not cadence home")));
+                notes.Add(cadence is not null
+                    ? (cadence, deceives ? $"the deceptive cadence plays {whom} once more, a pass longer than drawn" : $"with no deceptive cadence {whom} plays a pass less than drawn")
+                    : (others[0], (others.Length > 1 ? "with the harmony set here, " : "")
+                                  + (deceives ? $"a deceptive cadence plays {whom} once more, as its chords cadence home"
+                                      : $"the deceptive cadence no longer plays {whom} once more, as its chords do not cadence home")));
             if (!looped && harmony.Of(SongSets.Chords).Misfit is { Kind: HarmonyMisfitKind.Home } homeless)
                 notes.AddRange(sets.Where(set => set.Choice == SongSets.Chords.Name && Reached(song, set).Contains(index)).Select(set => (set, Words(homeless, 0))));
             if (flips && sets.FirstOrDefault(x => x.Section == first && x.Appearance is null && x.Choice == SongSets.Chords.Name) is { } chords)
@@ -783,7 +796,7 @@ public static class SongGenerator
     ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; a part's
     ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); a meter by the
     ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); a device of the bass, the riff or the
-    ///     melody by the rule its section recorded (<see cref="GeneratedSection.Devices" />); and none for an energy.
+    ///     melody, and of the harmony, by the rule its section recorded (<see cref="GeneratedSection.Devices" />); and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -837,6 +850,8 @@ public static class SongGenerator
             }.Concat(SongSets.LineDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) => DeviceRule(song, x, set, index)))))
             .Concat(SongSets.DrumDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 DrumDeviceRule(song, staged, x, set, index)))))
+            .Concat(SongSets.HarmonyDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, _, index) =>
+                song.SectionAt(index).DeviceOf(x, x.Options[0]).Rule is { } rule ? HarmonyDeviceWords(song, x, rule, index) : null))))
             .Concat(SongSets.Instruments.Select(x => KeyValuePair.Create(x.Value.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
                 InstrumentRule(song, staged, x.Key, set, index))))).ToImmutableDictionary();
 
@@ -875,6 +890,25 @@ public static class SongGenerator
                 _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device records.")
             };
         }
+
+        // a rule of a device of the harmony in words, as a set's or an option's it would play otherwise (HarmonySets.Devices): a
+        // loop's, playing its source's harmony; a vamp's one chord, which holds a turnaround or a deceptive cadence and leaves
+        // planing nothing to slide, and planing's shapes, which hold a turnaround or a deceptive cadence; and each device's condition: a turnaround's last bar not on the
+        // fifth already, planing's chords enough to slide home by in the song's last section, and a deceptive cadence's chords
+        // cadencing home over two passes or more
+        internal static string HarmonyDeviceWords(SongDecisions song, Settable entry, StageRule rule, int index) => (entry.Name, rule) switch
+        {
+            (_, StageRule.Loop) => LoopRule(song, index),
+            ("planing", StageRule.Vamp) => "the section vamps on its home: one chord, nothing to slide",
+            (_, StageRule.Vamp) => "the section vamps on its home, holding one chord",
+            (_, StageRule.Planing) => "the section planes: every chord takes the home chord's shape",
+            ("turnaround", StageRule.Requires) => "its last bar turns on the fifth already",
+            ("planing", StageRule.Requires) => "the song ends here on two chords, with no slide home between them",
+            ("deceptiveCadence", StageRule.Requires) => song.SectionAt(index).Plays < 2
+                ? "it plays its pattern once: a deceptive cadence needs a pass to play again"
+                : "its chords do not cadence home, from the home chord to the fifth, with a sixth to turn to",
+            _ => throw new InvalidOperationException($"{entry.Name} is played otherwise by {rule}, which no device of the harmony records.")
+        };
 
         // the rule an appearance plays a device of its drums or its band set otherwise by, as the stage that decides it recorded
         // it, its section's for every appearance of it, or the appearance's own where others play it (HeldDevice): a part the

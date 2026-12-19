@@ -33,13 +33,14 @@ public sealed class HarmonyRulesTest
         var vamping = 0;
         foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: With(GenreChoices.Vamp, "sections")))))
         {
-            var vamps = song.Trace.Where(x => x.Point == TracePoints.Vamp && (bool)x.Value!).Select(x => x.Section).ToHashSet();
             var common = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap;
             var keyChanges = ((ImmutableArray<KeyChange>)song.Trace.Single(x => x.Point == TracePoints.KeyChange).Value!).Select(x => x.Position).ToArray();
             bool LeadsIntoAKeyChange(double position, Rmg.Core.Songs.SectionSpan span) =>
                 keyChanges.Any(k => k > position + 1e-9 && k <= span.End + 1e-9 && k - position <= span.Meter.PatternDuration + 1e-9);
-            // every stretch played as a vamping section, a hook intro quoting one, an intro's window and the ending among them
-            foreach (var span in song.Map.Plays.Where(x => vamps.Contains(x.Span.SectionId)).Select(x => x.Span))
+            // every stretch played as a vamping appearance, its variant's or its section's, as an edited song's vamp set off in one
+            // appearance (seed 29, the edit's vamp 0 at its first appearance) plays it there: a hook intro quoting one, an intro's
+            // window and the ending among them
+            foreach (var span in song.Map.Plays.Where(x => (bool)song.EntryAt(TracePoints.Vamp, x.Index)!.Value!).Select(x => x.Span))
             {
                 vamping++;
                 var roots = common.GetStateTimeline(StateKinds.ChordChange).Where(x => span.IsWithin(x.Position) && !LeadsIntoAKeyChange(x.Position, span))

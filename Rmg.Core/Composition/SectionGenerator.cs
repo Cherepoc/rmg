@@ -521,9 +521,16 @@ internal sealed class SectionGenerator
         var deceptive = harmony.Deceptive is { } run && plays >= 2
             ? new DeceptiveCadence(plays - 1, harmonicRhythm.Changes[run])
             : null;
+        // the deceptive cadence the editor sets as its harmony played it, and its passes as they play and as drawn, recorded
+        // here, the section's other harmony's devices beside it
+        var deceives = DeceptivePlays(harmonySets.Device(SongSets.DeceptiveCadence), _sets.Of(SongSets.DeceptiveCadence, key, SongSets.DeceptiveCadence.Options[0]),
+            plays >= 2, PlannedPlays(sectionId, plan.Role, playsLean, meter.Phrases) >= 2);
+        SongSets.Record(sectionId, deceives);
+        harmonySets = harmonySets with { Devices = [..harmonySets.Devices.Select(x => x.Choice == deceives.Choice ? deceives : x)] };
+        devices.AddRange(harmonySets.Devices);
         if (deceptive is not null)
             plays++;
-        StateTrace.RecordSection(TracePoints.DeceptiveCadence, SectionTrace, sectionId, deceptive is { } deceives ? $"pass {deceives.Pass} to {deceives.End}" : "none", deceptive);
+        StateTrace.RecordSection(TracePoints.DeceptiveCadence, SectionTrace, sectionId, deceptive is { } deceiving ? $"pass {deceiving.Pass} to {deceiving.End}" : "none", deceptive);
         var timeline = KeepRenderState([..drums.Select(x => x.Timeline), ..pitched.Select(x => x.Bars.Timeline)], barStateTimelineMap, meter).Repeat(plays);
         if (deceptive is not null)
             timeline = timeline.MergeStateTimelineMap(deceptive.Roots(meter, timeline.Duration));
@@ -656,13 +663,19 @@ internal sealed class SectionGenerator
         if (extended)
             progression = PhraseLengths.Extend(progression, harmonicRhythm.Changes, meter);
         // a turnaround now and then, the pattern's last bar leading back to its start, by the progression facet and a genre's,
-        // from a sequence of its own
-        var turnaround = Stream(sectionId, SectionStream.Turnaround).TestProbability(Progressions.Turnaround.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Turnaround, "sections")));
+        // from a sequence of its own; or as the editor sets it (SongSets.Turnaround), its draw made all the same, and each device
+        // of the harmony alike, read as set where the harmony is drawn so and as drawn in the pass with none set
+        bool Device(Settable entry, bool drawn) => (unset ? null : _sets.Of(entry, _keyOf(sectionId), entry.Options[0])) is { } device ? device.Value == 1 : drawn;
+        var drawnTurnaround = Stream(sectionId, SectionStream.Turnaround).TestProbability(Progressions.Turnaround.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Turnaround, "sections")));
+        var turnaround = Device(SongSets.Turnaround, drawnTurnaround);
         var untouched = progression;
+        var turned = Progressions.TurnAround(progression, harmonicRhythm.Changes.Count(x => x >= meter.PatternDuration - meter.BarDuration - 1e-9));
+        // whether it would change a chord, as a last bar on V already plays no turnaround
+        var turnable = !turned.SequenceEqual(untouched);
         if (turnaround)
-            progression = Progressions.TurnAround(progression, harmonicRhythm.Changes.Count(x => x >= meter.PatternDuration - meter.BarDuration - 1e-9));
-        // whether it turns, and whether that changes a chord, as a last bar on V already plays no turnaround
-        var turns = (Turns: turnaround, Changes: !progression.SequenceEqual(untouched));
+            progression = turned;
+        // whether it turns, and whether that changes a chord
+        var turns = (Turns: turnaround, Changes: turnaround && turnable);
         // the cadence raising the seventh for a major chord on the fifth, where the scale allows it, by the progression
         // facet, from a sequence of its own
         // a named progression's major fifth raised wherever it plays, every time, though a turnaround moves its last chord
@@ -697,7 +710,8 @@ internal sealed class SectionGenerator
         // from a sequence of its own, the song's last too, which ends in the language the song spoke, sliding home at its end
         // a section vamping on its home, a genre's, from a sequence of its own, as planing does without its moves, the
         // cadence's raise with it, the progression's other draws made all the same
-        var vamps = Stream(sectionId, SectionStream.Vamp).TestProbability(Vamp.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Vamp, "sections")));
+        var drawnVamp = Stream(sectionId, SectionStream.Vamp).TestProbability(Vamp.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Vamp, "sections")));
+        var vamps = Device(SongSets.Vamp, drawnVamp);
         if (vamps)
             // the changes as drawn, without the passing chords', which a vamp on one chord has none of
             (harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep) = (drawnRhythm, [..Enumerable.Repeat(0, drawnRhythm.Count)],
@@ -706,8 +720,9 @@ internal sealed class SectionGenerator
         // the song's last section planing back home, its last move a slide onto the tonic's shape on the tonic, but one of
         // two chords, which has no move to slide by
         // but a vamp, which holds its one chord, drawn all the same
-        var planes = planingContext.TestProbability(Planing.Chance.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Planing, "sections")))
-                     && (!plan.HasTonicHome || progression.Length >= 3) && !vamps;
+        var drawnPlaning = planingContext.TestProbability(Planing.Chance.At(facets[Facet.Progression], _genre.Chance(GenreChoices.Planing, "sections")));
+        var planeable = !plan.HasTonicHome || progression.Length >= 3;
+        var planes = Device(SongSets.Planing, drawnPlaning) && planeable && !vamps;
         var planed = Planing.Draw(planingContext, progression.Length, plan.HasTonicHome);
         // its chords each in a mode of their own now and then, rather than the home's structure, by the progression facet and
         // a genre's, from a sequence of its own
@@ -724,10 +739,10 @@ internal sealed class SectionGenerator
         // the cadence deceiving, a pass's V moving to vi rather than home, by the progression facet and a genre's, from a
         // sequence of its own, drawn whatever the section's chords, so that a song in none draws as it did; where they
         // cadence home and the scale makes the sixth's chord, but a vamp and planing, whose chords do not cadence
-        var deceptive = Stream(sectionId, SectionStream.DeceptiveCadence).TestProbability(Progressions.Deceptive.At(facets[Facet.Progression], _genre.Chance(GenreChoices.DeceptiveCadence, "sections")))
-                       && !vamps && !planes
-            ? Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts)
-            : null;
+        var drawnDeceptive = Stream(sectionId, SectionStream.DeceptiveCadence)
+            .TestProbability(Progressions.Deceptive.At(facets[Facet.Progression], _genre.Chance(GenreChoices.DeceptiveCadence, "sections")));
+        var deceptiveRun = Progressions.DeceptiveRun(scale, home, progression, chordScales, shifts);
+        var deceptive = Device(SongSets.DeceptiveCadence, drawnDeceptive) && !vamps && !planes ? deceptiveRun : null;
         // the cadence opening on the six-four, the home chord over the fifth held in the bass, by the progression facet and a genre's,
         // from a sequence of its own, drawn whatever the section's chords; where its pattern ends on a major V a bar long or
         // longer, but a vamp and planing, whose chords do not cadence, and in a song with no bass, whose ii–V would only
@@ -759,6 +774,17 @@ internal sealed class SectionGenerator
         var progressionMisfit = progressionSet is null || looped || vamps || planes || named is not null || name == Progressions.Drawn ? null
             : ownChords ? new HarmonyMisfit(HarmonyMisfitKind.OwnChords)
             : ProgressionMisfit(plan, name, scale, home, drawnCount, meter, modeSet, ownScale, paceSet, ownRhythm, facets);
+        // each device of the harmony: what it plays, set or drawn, after the section's rules, a loop's its first's, its rule
+        // where it plays a set otherwise, and what it drew, as it plays with nothing set; decided here, drawn under a pause, and
+        // recorded where the section is made (RecordHarmony)
+        SectionValueTrace Switch(Settable entry, bool drawn, Func<bool, (bool Plays, StageRule? Rule)> rule)
+        {
+            var option = entry.Options[0];
+            (bool, StageRule?) Ruled(bool on, bool _) => looped ? (head.Sets.Device(entry).Used.Value == 1, StageRule.Loop) : rule(on);
+            var unsetPlays = new SetValue(option, Ruled(drawn, true).Item1 ? 1 : 0);
+            var value = unset ? new SectionValueTrace(entry.Name, option, unsetPlays, unsetPlays, null) : _sets.Switch(entry, option, sectionId, _keyOf(sectionId), null, drawn, Ruled);
+            return reaches ? value with { Drawn = UnsetDrawOf(plan).Sets.Device(entry).Used } : value;
+        }
         var sets = new HarmonySets([
             Value(SongSets.Mode, new SetValue(SongSets.NameOfScale(scale), null), modeSet is null ? null : plan.IsFirst ? StageRule.First : looped ? StageRule.Loop : null, null),
             // a template where one plays, which a vamp or planing then holds, its own drawn else
@@ -773,6 +799,17 @@ internal sealed class SectionGenerator
             Value(SongSets.Chords, new SetValue(SongSets.NameOfDegrees(numerals), null),
                 chordsSet is null ? null : looped ? StageRule.Loop : chordsMisfit is not null ? StageRule.Fit : vamps ? StageRule.Vamp : planes ? StageRule.Planing : null,
                 looped ? null : chordsMisfit ?? homeless)
+        ], [
+            // a turnaround a vamp or planing holds on its home, or with no chord to turn, its last bar on the fifth already
+            Switch(SongSets.Turnaround, drawnTurnaround, on => !on ? (false, null) : vamps ? (false, StageRule.Vamp) : planes ? (false, StageRule.Planing)
+                : !turnable ? (false, StageRule.Requires) : (true, null)),
+            Switch(SongSets.Vamp, drawnVamp, on => (on, null)),
+            // planing, which a vamp's one chord holds, and which the song's last section ends on, sliding home, but on two chords
+            Switch(SongSets.Planing, drawnPlaning, on => !on ? (false, null) : vamps ? (false, StageRule.Vamp) : !planeable ? (false, StageRule.Requires) : (true, null)),
+            // a deceptive cadence, which a vamp or planing holds, and which its chords must cadence home for, from home to the
+            // fifth; where it plays its pattern once, too, which the section decides as it is made (DeceptivePlays)
+            Switch(SongSets.DeceptiveCadence, drawnDeceptive, on => !on ? (false, null) : vamps ? (false, StageRule.Vamp) : planes ? (false, StageRule.Planing)
+                : deceptiveRun is null ? (false, StageRule.Requires) : (true, null))
         ])
         {
             // whether it loops and its cadence deceives as with none of its harmony set
@@ -909,7 +946,7 @@ internal sealed class SectionGenerator
     }
 
     // whether the editor sets a section any value of its harmony
-    private bool HasHarmonySet(SectionPlan plan) => HarmonySets.Entries.Any(x => _sets.Of(x, _keyOf(plan.Id), null) is not null);
+    private bool HasHarmonySet(SectionPlan plan) => HarmonySets.All.Any(x => (x.ByOption ? x.Options : [null]).Any(option => _sets.Of(x, _keyOf(plan.Id), option) is not null));
 
     /// <summary>
     ///     Whether a section's cadence deceives where it plays its pattern twice or more, which plays its last pass again, before
@@ -957,6 +994,9 @@ internal sealed class SectionGenerator
     {
         foreach (var (entry, drawn, used, _, _) in sets.Values)
             _sets.Decide(entry, sectionId, _keyOf(sectionId), null, drawn, _ => used);
+        // its devices, but the deceptive cadence, which its passes decide too (DeceptivePlays)
+        foreach (var device in sets.Devices.Where(x => x.Choice != SongSets.DeceptiveCadence.Name))
+            SongSets.Record(sectionId, device);
         var (scale, home, harmonicRhythm, progression, chordScales, shifts, raisable, raisedStep, planes, _, turns, vamps, _, sixFour) = harmony;
         StateTrace.RecordSection(TracePoints.Loop, SectionTrace, sectionId, $"{looped}", looped);
         StateTrace.RecordSection(TracePoints.SectionHome, SectionTrace, sectionId, $"{home}", home);
@@ -970,6 +1010,27 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.CadenceRaise, SectionTrace, sectionId, $"{raisable} {raisedStep is not null}", (raisable, raisedStep is not null));
         StateTrace.RecordSection(TracePoints.CadentialSixFour, SectionTrace, sectionId, sixFour is { } six ? $"{six.Start} to {six.Resolution}" : "none", sixFour);
         StateTrace.RecordSection(TracePoints.ChordScales, SectionTrace, sectionId, string.Join(" ", chordScales.Select(x => x.Kind)), chordScales);
+    }
+
+    /// <summary>
+    ///     A deceptive cadence as a section plays it (<see cref="HarmonySets.Devices" />): where its harmony plays one and it plays
+    ///     its pattern twice or more, as it plays and as drawn; the rule where it plays otherwise than set, its harmony's, or its
+    ///     single pass keeping a set on out by its condition (<see cref="StageRule.Requires" />), none where it plays as set; and
+    ///     a set on refused so where the harmony would play it.
+    /// </summary>
+    /// <param name="set">What the editor sets it the section, none where it sets nothing.</param>
+    /// <param name="twice">Whether the section plays its pattern twice or more, before the cadence's pass again.</param>
+    /// <param name="drawnTwice">Whether it would with nothing set, its length as drawn (<see cref="PlannedPlays" />).</param>
+    internal static SectionValueTrace DeceptivePlays(SectionValueTrace value, SetValue? set, bool twice, bool drawnTwice)
+    {
+        var on = value.Used with { Value = 1 };
+        var used = twice ? value.Used : value.Used with { Value = 0 };
+        return value with
+        {
+            Drawn = drawnTwice ? value.Drawn : value.Drawn with { Value = 0 }, Used = used,
+            Rule = set is { } given && used != given ? value.Rule ?? StageRule.Requires : null,
+            Refused = twice ? value.Refused : [new RefusedValue(on, value.Refused.FirstOrDefault(x => x.Value == on)?.Rule ?? StageRule.Requires)]
+        };
     }
 
     /// <summary>
@@ -1553,10 +1614,21 @@ internal sealed record SectionHarmony(
 ///     mode, its progression, its chords' pace and its own chords, beside its harmony (<see cref="SectionHarmony" />), and
 ///     whether it would loop the first's and its cadence deceive with none set.
 /// </summary>
-internal sealed record HarmonySets(ImmutableArray<HarmonyValue> Values)
+/// <param name="Devices">
+///     What it drew and played of each device of its harmony (<see cref="SongSets.HarmonyDevices" />), each a switch of one option,
+///     and the rule that played a set otherwise, a deceptive cadence's as its harmony has it, before the section's passes are known
+///     (<see cref="SectionGenerator.DeceptivePlays" />).
+/// </param>
+internal sealed record HarmonySets(ImmutableArray<HarmonyValue> Values, ImmutableArray<SectionValueTrace> Devices)
 {
     /// <summary>The values of a section's harmony the editor may set.</summary>
     public static ImmutableArray<Settable> Entries { get; } = [SongSets.Mode, SongSets.Progression, SongSets.HarmonicRhythm, SongSets.Chords];
+
+    /// <summary>The values and the devices of a section's harmony the editor may set, as a set of any reaches its harmony.</summary>
+    public static ImmutableArray<Settable> All { get; } = [..Entries, ..SongSets.HarmonyDevices];
+
+    /// <summary>What the section drew and played of a device of its harmony and the rule that played a set of it otherwise.</summary>
+    public SectionValueTrace Device(Settable entry) => Devices.Single(x => x.Choice == entry.Name);
 
     /// <summary>
     ///     Whether it would loop the first's with none of its harmony set, nor the first's: a section that ends the song on its
@@ -1897,7 +1969,7 @@ internal sealed record GeneratedSection(
     /// <summary>How its energy moves over its phrases (<see cref="SectionCourses" />), which its appearances keep.</summary>
     public SectionCourse Course { get; init; }
 
-    /// <summary>What it drew and played of its bass's, its riff's and its melody's devices the editor sets, and the rules that played a set otherwise (<see cref="SongSets.LineDevices" />).</summary>
+    /// <summary>What it drew and played of its bass's, its riff's, its melody's and its harmony's devices the editor sets, and the rules that played a set otherwise (<see cref="SongSets.LineDevices" />, <see cref="SongSets.HarmonyDevices" />).</summary>
     public required ImmutableArray<SectionValueTrace> Devices { get; init; }
 
     /// <summary>What it drew and played of a device the editor sets, a switch's at its option (<see cref="Devices" />).</summary>

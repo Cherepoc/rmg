@@ -40,7 +40,7 @@ public static class SongEndpoints
         DrumPieces.All,
         [..Scales.All.Select(x => x.Name)],
         // and every part's instrument, by its name, and the devices, in the registry's order
-        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.LineDevices).Concat(SongSets.DrumDevices).Select(SectionValueOption.Of)]
+        [..SongSets.ByHand.Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.LineDevices).Concat(SongSets.DrumDevices).Concat(SongSets.HarmonyDevices).Select(SectionValueOption.Of)]
     );
 
     /// <summary>

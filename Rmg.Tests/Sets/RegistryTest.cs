@@ -34,7 +34,7 @@ public sealed class RegistryTest
     // the reasons each class gives
     private static readonly ImmutableDictionary<Class, ImmutableArray<string>> Reasons = new Dictionary<Class, ImmutableArray<string>>
     {
-        [Class.AwaitingEntry] = ["step 5", "step 6", "step 7", "step 8", "step 9"],
+        [Class.AwaitingEntry] = ["step 6", "step 7", "step 8", "step 9"],
         [Class.Later] = ["structure", "scope", "audit"],
         [Class.SongWide] = ["song", "lean", "finer", "mix", "form"]
     }.ToImmutableDictionary();
@@ -56,11 +56,6 @@ public sealed class RegistryTest
     /// </summary>
     private static readonly ImmutableArray<Row> Table =
     [
-        // its entry in step 5
-        Every("deceptiveCadence", 1, Class.AwaitingEntry, "step 5"),
-        Every("turnaround", 1, Class.AwaitingEntry, "step 5"),
-        Every("planing", 2, Class.AwaitingEntry, "step 5"),
-        Every("vamp", 1, Class.AwaitingEntry, "step 5"),
         // its entry in step 6
         Of("harmonyDevices", "innerLine suspension pedal", Class.AwaitingEntry, "step 6"),
         Every("sectionPedal", 3, Class.AwaitingEntry, "step 6"),
@@ -112,6 +107,8 @@ public sealed class RegistryTest
         Of("mixFilter", "dips", Class.Later, "audit"),
         Every("drumSoloFeet", 4, Class.Later, "audit"),
         Every("riffScale", 9, Class.Later, "audit"),
+        // which mode planing slides in, a draw of its own per section that no set reaches
+        Of("planing", "modes", Class.Later, "audit"),
         // song
         Every("tempo", 3, Class.SongWide, "song"),
         Every("tempoBand", 3, Class.SongWide, "song"),
@@ -221,7 +218,7 @@ public sealed class RegistryTest
         ["Articulation"] = [("Composition/ArticulationChoices.cs", 4), ("Composition/SongDecisions.cs", 1)],
         ["ArticulationModes"] = [("Composition/InstrumentsOverTime.cs", 1)],
         ["CallAndResponse"] = [("Composition/CallAndResponse.cs", 1)],
-        ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1)],
+        ["DeceptiveCadence"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["Doubling"] = [("Composition/LineDoubling.cs", 3), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["DrumRoleMoves"] = [("Composition/DrumRoles.cs", 1)],
         ["DrumRoles"] = [("Composition/DrumRoles.cs", 6)],
@@ -243,7 +240,7 @@ public sealed class RegistryTest
         ["OctaveBass"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["PartArpeggios"] = [("Composition/Arpeggios.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongViews.cs", 2)],
         ["PartFeels"] = [("Composition/PatternGenerator.cs", 2), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongTracks.cs", 3)],
-        ["Planing"] = [("Composition/SectionGenerator.cs", 2)],
+        ["Planing"] = [("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Polymeter"] = [("Composition/Polymeter.cs", 2), ("Composition/Sets.cs", 1)],
         ["PolymeterCell"] = [("Composition/Polymeter.cs", 1), ("Composition/Sets.cs", 1)],
         ["Progression"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
@@ -265,8 +262,8 @@ public sealed class RegistryTest
         ["StopTime"] = [("Composition/Sets.cs", 1), ("Composition/StopTime.cs", 2)],
         ["Sung"] = [("Composition/BarStateGenerator.cs", 1), ("Composition/SectionGenerator.cs", 2), ("Composition/Sets.cs", 1)],
         ["Texture"] = [("Composition/Sets.cs", 2), ("Composition/Texture.cs", 1)],
-        ["Turnaround"] = [("Composition/SectionGenerator.cs", 1)],
-        ["Vamp"] = [("Composition/SectionGenerator.cs", 1)],
+        ["Turnaround"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
+        ["Vamp"] = [("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 1)],
         ["Voice"] = [("Composition/Arrangement.cs", 1), ("Composition/Sets.cs", 1)],
     }.ToImmutableDictionary();
 

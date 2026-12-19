@@ -226,10 +226,13 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
-    /// <summary>The second column of a verse played twice or more whose bass plays there in single notes, drawn so: -1 where none is.</summary>
+    /// <summary>The second column of a verse played twice or more whose bass plays there in single notes, drawn so, and may be set octaves: -1 where none is.</summary>
     private static int SecondVerse(JsonElement view) =>
         Repeated(view, "verse", c => Columns(view, Section(view, c))[1] is var second && Plays(view, second, "bass")
-                                     && Value(view, second, "octaveBass.octaves", "drawn") == 0 && Value(view, second, "octaveBass.octaves") == 0) is var first and >= 0
+                                     && Value(view, second, "octaveBass.octaves", "drawn") == 0 && Value(view, second, "octaveBass.octaves") == 0
+                                     // and no rule there keeps them out, a loop's playing its source's
+                                     && !Appearance(view, second).GetProperty("offers").GetProperty("options").EnumerateArray()
+                                         .Any(x => x.GetProperty("choice").GetString() == "octaveBass" && x.GetProperty("value").ValueKind == JsonValueKind.Number && x.GetProperty("value").GetDouble() == 1)) is var first and >= 0
             ? Columns(view, Section(view, first))[1]
             : -1;
 
@@ -401,6 +404,47 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(await item.IsDisabledAsync()).IsTrue().Because($"{choice} {option}");
         await Assert.That(await item.TextContentAsync()).EndsWith($" · {offer.GetProperty("short").GetString()}");
         await Assert.That(await item.GetAttributeAsync("title")).IsEqualTo(offer.GetProperty("misfit").GetString());
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    // --- the harmony's devices ---------------------------------------------------------------------------------------------
+
+    /// <summary>
+    ///     The first column of a chorus played twice or more, not the song's first, whose harmony drew no vamp and may be set one,
+    ///     no rule there refusing it, as a loop's harmony its source's does: -1 where none is.
+    /// </summary>
+    private static int Unvamped(JsonElement view) => Repeated(view, "chorus", c => Value(view, c, "vamp.vamp", "drawn") == 0 && Value(view, c, "vamp.vamp") == 0
+                                                                                && !Appearance(view, c).GetProperty("offers").GetProperty("options").EnumerateArray()
+                                                                                    .Any(x => x.GetProperty("choice").GetString() == "vamp"));
+
+    [Test]
+    public async Task TheHarmonysDevices_AreRowsOfEffectsAndTricks_AVampSetThere_HoldingTheTurnaroundOff()
+    {
+        (string Key, string Label)[] devices = [("turnaround.turnaround", "Turnaround"), ("vamp.vamp", "Vamp"), ("planing.planing", "Planing"), ("deceptiveCadence.deceptive", "Deceptive cadence")];
+        var effects = (await Served()).Where(x => x.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.String && group.GetString() == "effects")
+            .SelectMany(x => x.GetProperty("options").EnumerateArray().Select(o => $"{x.GetProperty("name").GetString()}.{o.GetString()}")).ToArray();
+        foreach (var (key, _) in devices) await Assert.That(effects).Contains(key);
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => Unvamped(x) >= 0, "preset:rock");
+        var column = Unvamped(view);
+        var section = Section(view, column);
+        await Unfold(page, Head(page, column), ".map-effects");
+        foreach (var (key, label) in devices)
+            await Assert.That(await Device(page, key).Locator(".map-set-label").TextContentAsync()).IsEqualTo(label).Because(key);
+        var row = Device(page, "vamp.vamp");
+        await Assert.That(await State(row)).IsEqualTo("Chords that move · chosen by the song");
+
+        var request = await Asked(page, () => row.Locator("select").SelectOptionAsync("1"));
+
+        await Assert.That(Sets(request)).IsEquivalentTo([$"{section} vamp vamp 1 -"]);
+        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
+        await Assert.That(await State(row)).StartsWith("A vamp on one chord · song chose chords that move · set by you");
+        foreach (var c in Columns(view, section)) await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
+        // a turnaround, which the vamp now holds, offered off with its reason
+        var item = Device(page, "turnaround.turnaround").Locator("option[value='1']");
+        await page.Until(() => item.IsDisabledAsync(), "the turnaround offered off");
+        await Assert.That(await item.TextContentAsync()).EndsWith(" · a vamp");
+        await Assert.That(await item.GetAttributeAsync("title")).IsEqualTo("the section vamps on its home, holding one chord");
         await Assert.That(page.Errors).IsEmpty();
     }
 

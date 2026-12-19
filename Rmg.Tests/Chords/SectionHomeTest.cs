@@ -16,7 +16,9 @@ public sealed class SectionHomeTest
     public async Task ThePlainestSongs_NeverHomeOnTheFifth()
     {
         foreach (var seed in Enumerable.Range(0, 16))
-            await Assert.That(Homes(TestCorpus.Get(seed, new SongOverrides(Base: 0))).Values.Contains(-3)).IsFalse().Because($"seed {seed}");
+            // as the song draws them, an edited song's sets left out, as its own chords set start a section where they say (seed 6,
+            // its section.chords "5 3")
+            await Assert.That(Homes(TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 0)))).Values.Contains(-3)).IsFalse().Because($"seed {seed}");
     }
 
     [Test]
