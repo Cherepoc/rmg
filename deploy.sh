@@ -57,7 +57,7 @@ DEFAULT_SOUNDFONT="${RMG_DEFAULTSOUNDFONT:-}"
 ANALYTICS_ENABLED="${RMG_ANALYTICSENABLED:-}"
 # true on a test instance only: songs asked for with stages left out, as the page's listening mode compares them
 LISTENING="${RMG_LISTENING:-}"
-# true on a test instance only, until it is made public: the page's map of a song, the track editor
+# true where the page offers the map of a song, the track editor: the test instance and, since phase P, the public one
 EDITOR="${RMG_EDITOR:-}"
 
 # What the VPS fetches for itself, one per line, as "url" or "url|what to call it". A .tar.gz is
