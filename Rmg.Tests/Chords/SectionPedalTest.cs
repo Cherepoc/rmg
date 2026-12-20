@@ -107,8 +107,10 @@ public sealed class SectionPedalTest
                     var (start, end) = Span(span, pedalling[span]);
                     if (!ChordsChange(common, start, end))
                         continue;
-                    // the notes struck for the phrase, not one the next section pushes an eighth early into its end
+                    // the notes struck for the phrase, not one the next section pushes an eighth early into its end, nor the
+                    // pad's solo, which plays its own line over the pedal
                     var struck = pad.Where(x => x.Position >= start - 1e-9 && x.Position < end - Pushes.Early - 1e-9
+                                                && x.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
                                                 && !keyChanges.Any(k => x.Position >= k - span.Meter.BarDuration - 1e-9 && x.Position < k - 1e-9)).ToArray();
                     if (struck.Length == 0)
                         continue;
