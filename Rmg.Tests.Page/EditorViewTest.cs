@@ -85,19 +85,20 @@ public sealed class EditorViewTest(Site site)
         await second.FocusAsync();
         await page.Page.Keyboard.PressAsync("Delete");
         await page.Until(async () => await page.Seed() == $"{seed} ✎", "the song edited");
-        await Assert.That(page.Page.Url).Contains("edits=");
+        // the edits in the address's fragment, the view's edit last
+        await page.Until(async () => await Hash(page) is var hash && hash.StartsWith("#edits=") && hash.EndsWith("&edit"), "the address holding the edits and the view");
 
         await page.Page.GoBackAsync();
         await page.Until(() => page.Page.Locator("#map").IsVisibleAsync(), "the song page back");
         await Assert.That(await page.Page.Locator(".map").IsVisibleAsync()).IsFalse();
-        await Assert.That(await Hash(page)).IsEqualTo("");
+        await page.Until(async () => await Hash(page) is var hash && hash.StartsWith("#edits=") && !hash.EndsWith("&edit"), "the address holding the edits alone");
         await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");
-        await Assert.That(page.Page.Url).Contains("edits=");
 
         await page.Page.GoForwardAsync();
         await page.Until(() => page.Page.Locator(".map").IsVisibleAsync(), "the view open again");
         await Assert.That(await IsPageHidden(page)).IsTrue();
-        await Assert.That(await Hash(page)).IsEqualTo("#edit");
+        await page.Until(async () => (await Hash(page)).EndsWith("&edit"), "the address the view's again");
+        await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");
         await Assert.That(page.Errors).IsEmpty();
     }
 

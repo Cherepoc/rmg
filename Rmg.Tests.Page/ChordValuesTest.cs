@@ -249,8 +249,8 @@ public sealed class ChordValuesTest(Site site)
         await Assert.That(Chords(answer.GetProperty("view"), column, "used").Split(' ').Select(int.Parse).Take(degrees.Length)).IsEquivalentTo(degrees, CollectionOrdering.Matching);
 
         await page.Until(async () => (await page.Page.EvaluateAsync<string>("() => location.href")).Contains("edits="), "the address holding the set");
-        var link = (await page.Page.EvaluateAsync<string>("() => location.href")).Split('#')[0];
-        await using var opened = await SongPage.Open(site, new Uri(link).PathAndQuery);
+        var link = await page.Page.EvaluateAsync<string>("() => location.href");
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(link));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         await Assert.That(Sets(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(Sets(request));

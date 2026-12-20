@@ -237,6 +237,23 @@ let entryIds = 0;
 // what the page says of an edited song: left for another, and its link shared
 const LEFT_EDITED = "Left your edited song; it is in So far ✎.";
 const EDITED_LINK = "After RMG updates, this link may play a different-sounding song; your changes are kept, and your takes change most. The .mid keeps it as you hear it.";
+
+/**
+ *     The longest a link is that chat apps and mail keep whole, 2,000 characters, the bound links are commonly kept within,
+ *     which an edited song's of some 20 changes passes (LinkLengthTest: about 1,300 at 10 changes, 3,600 at 30).
+ */
+const LINK_KEPT = 2000;
+
+/**
+ *     What an edited song's link handed over says of itself, and its buttons: that it may be cut where it is longer than links
+ *     are kept (LINK_KEPT), with Save a copy, which keeps the song in this browser whatever becomes of the link; and how it
+ *     may change.
+ */
+function sayLinkHanded(seed, link, done) {
+    const isLong = link.length > LINK_KEPT;
+    const long = isLong ? `It is long, ${link.length.toLocaleString("en")} characters, and a chat app or mail may cut it: Save a copy in So far keeps it in this browser. ` : "";
+    sayWith(`Link to song ${seed} ✎ ${done}. ${long}${EDITED_LINK}`, isLong ? [{ label: "Save a copy", action: () => saveCopy() }] : []);
+}
 let shownView = null;
 // the buttons the status line's message has where the map says it again, for the line they came with
 let statusActions = { text: null, actions: [] };
@@ -1139,13 +1156,40 @@ function linkedSong() {
     const link = readSongLink(parameters);
     if (link.asked === null) return { seed: null, wasAsked: false, wasRolled, settings: null, isSettingsBad: false, genreKey: null, edits: null, isEditsBad: false, version: null };
 
-    // an edited song's edits (encodeEdits), and the songs' version it was made in
-    const editsText = parameters.get("edits")?.trim() || null;
+    // an edited song's edits (encodeEdits), and the songs' version it was made in, in the fragment (songLink), or in the
+    // query, as links before it held them
+    const fragment = fragmentOf(location);
+    const edited = fragment.has("edits") ? fragment : parameters;
+    const editsText = edited.get("edits")?.trim() || null;
     const edits = editsText === null || link.seed === null ? null : decodeEdits(editsText);
     return {
         seed: link.seed, wasAsked: true, wasRolled, settings: link.settings, isSettingsBad: link.isSettingsBad, genreKey: link.genreKey,
-        edits, isEditsBad: editsText !== null && edits === null, version: parameters.get("v")?.trim() || null,
+        edits, isEditsBad: editsText !== null && edits === null, version: edited.get("v")?.trim() || null,
     };
+}
+
+/**
+ *     An address's fragment read as its keys and values: an edited song's edits and the version it was made in (songLink),
+ *     and edit, the editing view's mark, a key alone.
+ */
+const fragmentOf = (address) => new URLSearchParams(address.hash.slice(1));
+
+/** An address with a fragment of these keys and values, each written as it is, a key with no value alone, "#edits=…&v=…&edit"; none for none. */
+function withFragment(address, fragment) {
+    const written = new URL(address);
+    written.hash = [...fragment].map(([key, value]) => (value === "" ? key : `${key}=${encodeURIComponent(value)}`)).join("&");
+    return written;
+}
+
+/** Whether an address is the editing view's: its fragment holds edit. */
+const isEditHash = (address) => fragmentOf(address).has("edit");
+
+/** An address as the editing view's, edit last in its fragment, or not, its edits kept either way. */
+function withEditHash(address, isEditing) {
+    const fragment = fragmentOf(new URL(address));
+    fragment.delete("edit");
+    if (isEditing) fragment.append("edit", "");
+    return withFragment(address, fragment);
 }
 
 /**
@@ -1162,7 +1206,7 @@ function rememberSong(wasRolled = history.state?.rolled === true) {
 
     try {
         // kept on the editing view's entry, while it is open, as the view's own address
-        history.replaceState({ ...history.state, rolled: wasRolled }, "", map.isOpen ? `${songLink()}#edit` : songLink());
+        history.replaceState({ ...history.state, rolled: wasRolled }, "", withEditHash(songLink(), map.isOpen));
     } catch {
         // an address that cannot be rewritten costs nothing here; the share button reads the song itself
     }
@@ -1183,7 +1227,10 @@ function sendsAGenre(genre) {
 
 /**
  *     The link to the song on the page, which is this address with its seed and its settings, its mix as it is now; never
- *     the listening question the page may be asking, which would open its strip rather than the song.
+ *     the listening question the page may be asking, which would open its strip rather than the song. An edited song's
+ *     edits and version in its fragment, which no server is sent, so that however many changes it holds the page asking
+ *     for it is never refused for its length, nor its edits sent on as where a page came from; a link that held them in
+ *     its query moved over.
  */
 function songLink() {
     const address = new URL(location.href);
@@ -1198,16 +1245,15 @@ function songLink() {
     // later one says may sound otherwise
     const edits = songEditsText();
     const version = madeIn();
-    if (edits === null) {
-        address.searchParams.delete("edits");
-        address.searchParams.delete("v");
-    } else {
-        address.searchParams.set("edits", edits);
-        if (version === null) address.searchParams.delete("v");
-        else address.searchParams.set("v", version);
+    address.searchParams.delete("edits");
+    address.searchParams.delete("v");
+    const fragment = new URLSearchParams();
+    if (edits !== null) {
+        fragment.set("edits", edits);
+        if (version !== null) fragment.set("v", version);
     }
 
-    return address.toString();
+    return withFragment(address, fragment).toString();
 }
 
 /**
@@ -2253,7 +2299,7 @@ async function share() {
     if (await copy(link)) {
         say("Copied");
         // an edited song's link plays its changes on another version's song, which the .mid keeps as heard
-        if (isEdited()) sayWith(`Link to song ${seed} ✎ copied. ${EDITED_LINK}`, []);
+        if (isEdited()) sayLinkHanded(seed, link, "copied");
         else announce(`Link to song ${seed} copied.`);
         track("shared", aboutSong({ detail: "clipboard" }));
         return;
@@ -2271,7 +2317,7 @@ async function shareBySheet(seed, link) {
     try {
         await navigator.share({ title: `RMG song ${seed}`, url: link });
         track("shared", aboutSong({ detail: "sheet" }));
-        if (isEdited()) sayWith(`Link to song ${seed} ✎ shared. ${EDITED_LINK}`, []);
+        if (isEdited()) sayLinkHanded(seed, link, "shared");
         return "shared";
     } catch (error) {
         return error.name === "AbortError" ? "closed" : "failed";
@@ -3640,19 +3686,17 @@ function keptView(request) {
     return { ...answer, song: answer.song.slice(0) };
 }
 
-// Map & edit opens the editing view, a place in the browser's history of its own, the song's address with #edit, which
-// Back leaves
+// Map & edit opens the editing view, a place in the browser's history of its own, the song's address with edit in its
+// fragment (withEditHash), which Back leaves
 elements.map.addEventListener("click", () => {
     if (map.isOpen) return;
-    const address = new URL(location.href);
-    address.hash = "edit";
-    history.pushState({ ...history.state, editing: true }, "", address);
+    history.pushState({ ...history.state, editing: true }, "", withEditHash(location.href, true));
     openView();
 });
 
 /**
  *     The editing view: the map, the page's whole window, everything else hidden; the song asked for again with its view,
- *     and the address the song's with #edit, as Forward may come back to a place whose song was another.
+ *     and the address the song's with edit in its fragment, as Forward may come back to a place whose song was another.
  */
 function openView() {
     document.body.classList.add("editing");
@@ -3678,21 +3722,33 @@ function closeView() {
     elements.map.focus();
 }
 
-/** ← Song: back past the editing view's place in the history, where the page made it, else that address without #edit. */
+/** ← Song: back past the editing view's place in the history, where the page made it, else that address without edit in its fragment. */
 function leaveView() {
     if (history.state?.editing === true) {
         history.back();
         return;
     }
-    const address = new URL(location.href);
-    address.hash = "";
-    history.replaceState({ ...history.state, editing: false }, "", address);
+    history.replaceState({ ...history.state, editing: false }, "", withEditHash(location.href, false));
     closeView();
 }
 
-// Back and Forward in and out of the editing view, by its #edit
+// Back and Forward in and out of the editing view, by its edit (isEditHash)
+/**
+ *     Another edited link given in this tab, which changes the address's fragment alone and so loads nothing by itself,
+ *     opened as a link is; whether it was. Its place in the history is one the page did not make, with no state; Back and
+ *     Forward to one the page made, whose edits may be older, leave the song as it is, the address written again with it.
+ */
+function openGivenLink() {
+    if (history.state !== null || songSeed === null || (fragmentOf(location).get("edits") ?? null) === songEditsText()) return false;
+    location.reload();
+    return true;
+}
+
+window.addEventListener("hashchange", openGivenLink);
+
 window.addEventListener("popstate", () => {
-    const isEditing = location.hash === "#edit";
+    if (openGivenLink()) return;
+    const isEditing = isEditHash(location);
     if (isEditing && !map.isOpen && canEdit()) openView();
     else if (!isEditing && map.isOpen) closeView();
 });
@@ -4445,8 +4501,8 @@ async function start() {
     const isListening = startListening();
 
     const linked = linkedSong();
-    // the editing view's address, #edit, before the song's own takes its place
-    const isEditLink = location.hash === "#edit";
+    // the editing view's address, edit in its fragment, before the song's own takes its place
+    const isEditLink = isEditHash(location);
     track("page_open", { detail: linked.edits !== null ? "edited link" : linked.wasAsked ? "link" : "fresh" });
     const versionShown = showVersion();
 

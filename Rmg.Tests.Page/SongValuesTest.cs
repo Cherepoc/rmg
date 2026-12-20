@@ -66,9 +66,10 @@ public sealed class SongValuesTest(Site site)
     private static string? GenreName(SongRequest request) =>
         request.Body.TryGetProperty("genreName", out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
-    /// <summary>The address's parameters, the song's link while the map is open.</summary>
+    /// <summary>The address's parameters, its query's and its fragment's, which holds the edits, the song's link while the map is open.</summary>
     private static Dictionary<string, string> Query(SongPage page) =>
-        new Uri(page.Page.Url).Query.TrimStart('?').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
+        $"{new Uri(page.Page.Url).Query.TrimStart('?')}&{new Uri(page.Page.Url).Fragment.TrimStart('#')}".Split('&').Where(x => x.Contains('='))
+            .Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
 
     /// <summary>The edits the address's link carries, as the page wrote them.</summary>
     private static JsonElement Edits(SongPage page)
@@ -186,7 +187,7 @@ public sealed class SongValuesTest(Site site)
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync()).IsEqualTo(before);
 
         // the link in a page of its own: the song made with the value
-        var path = new Uri(page.Page.Url).PathAndQuery;
+        var path = SongPage.PathOf(page.Page.Url);
         await using var opened = await SongPage.Open(site, path);
         await opened.FirstSong();
         await Assert.That(Given(opened.Requests.First(x => x.Ended == "200"), "tempo")).IsEqualTo(step);
@@ -270,7 +271,7 @@ public sealed class SongValuesTest(Site site)
         // the song named, so shared, the share button out of sight behind the editing view
         await Assert.That(await page.Page.Locator("#share").EvaluateAsync<bool>("x => !x.disabled")).IsTrue();
 
-        await using var opened = await SongPage.Open(site, new Uri(page.Page.Url).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(page.Page.Url));
         await opened.FirstSong();
         var first = opened.Requests.First(x => x.Ended == "200");
         await Assert.That(GenreName(first)).IsEqualTo("Rock");

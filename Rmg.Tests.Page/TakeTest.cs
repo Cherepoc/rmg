@@ -390,7 +390,7 @@ public sealed class TakeTest(Site site)
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");
         await Assert.That(copied).Contains("edits=");
 
-        await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         await Assert.That(Takes(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(taken);
@@ -600,7 +600,7 @@ public sealed class TakeTest(Site site)
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");
 
-        await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         await Assert.That(Concerns(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(taken);
@@ -1061,7 +1061,7 @@ public sealed class TakeTest(Site site)
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = new Uri(await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
 
-        await using var opened = await SongPage.Open(site, copied.PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied.ToString()));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 2 changes"), "the edited link said");
         await Assert.That(Takes(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(taken);

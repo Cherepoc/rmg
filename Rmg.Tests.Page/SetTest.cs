@@ -221,7 +221,7 @@ public sealed class SetTest(Site site)
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");
         await Assert.That(copied).Contains("edits=");
 
-        await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         await Assert.That(Sets(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(set);

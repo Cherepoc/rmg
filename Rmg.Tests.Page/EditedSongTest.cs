@@ -251,17 +251,19 @@ public sealed class EditedSongTest(Site site)
         await page.Page.Locator("#share").ClickAsync();
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()");
-        // the song's link, not the editing view's
-        await Assert.That(new Uri(copied).Fragment).IsEqualTo("");
+        // the song's link, not the editing view's, its edits and version in its fragment
         var asked = new Uri(copied).Query.TrimStart('?').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
         await Assert.That(asked["song"]).IsEqualTo(seed);
+        await Assert.That(asked.ContainsKey("edits")).IsFalse();
+        await Assert.That(new Uri(copied).Fragment).DoesNotContain("edit&").And.DoesNotEndWith("&edit");
+        asked = new Uri(copied).Fragment.TrimStart('#').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
         await Assert.That(asked.ContainsKey("edits")).IsTrue();
         // the version it was made in: the songs' number and the edited songs' fingerprint
         await Assert.That(asked["v"]).Matches(@"^\d+\.\d+\.\d{3,}-[0-9A-F]{8}$");
         await Assert.That(await page.Status()).Contains("After RMG updates, this link may play a different-sounding song; your changes are kept, and your takes change most. The .mid keeps it as you hear it.");
 
         // the link in a page of its own: the song made with its order, its ✎ entry, and the line saying so
-        await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         var first = opened.Requests.First(x => x.Ended == "200");
@@ -419,11 +421,51 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
-    /// <summary>An edited link of song 7Fq2, its key its own value, which every version reads.</summary>
-    private static string KeyedLink()
+    /// <summary>An edited link of song 7Fq2, its key its own value, which every version reads, its edits in its query, as links before the fragment held them.</summary>
+    private static string KeyedLink() => $"?song=7Fq2&edits={KeyEdits(3)}";
+
+    /// <summary>The edits of song 7Fq2 with a key of its own, as encodeEdits writes them.</summary>
+    private static string KeyEdits(int key) =>
+        Convert.ToBase64String(Encoding.UTF8.GetBytes("{\"values\":{\"key\":" + key + "}}")).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    private static Task<string> Hash(SongPage page) => page.Page.EvaluateAsync<string>("() => location.hash");
+
+    /// <summary>The key the last song made was asked for with.</summary>
+    private static int? KeyAsked(SongPage page) =>
+        page.Requests.LastOrDefault(x => x.Ended == "200")?.Body is { } body && body.TryGetProperty("key", out var key) && key.ValueKind == JsonValueKind.Number ? key.GetInt32() : null;
+
+    [Test]
+    public async Task AnEditedLinkOfTheQuery_Opens_AndTheAddressMovesItsEditsToTheFragment()
     {
-        var text = Convert.ToBase64String(Encoding.UTF8.GetBytes("""{"values":{"key":3}}""")).Replace('+', '-').Replace('/', '_').TrimEnd('=');
-        return $"?song=7Fq2&edits={text}";
+        await using var page = await SongPage.Open(site, KeyedLink());
+        await page.FirstSong();
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
+        await Assert.That(KeyAsked(page)).IsEqualTo(3);
+        await page.Until(async () => (await Hash(page)).StartsWith($"#edits={KeyEdits(3)}&v="), "the edits moved to the fragment");
+        await Assert.That(new Uri(page.Page.Url).Query).DoesNotContain("edits=");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task AnEditedLinkOfTheFragment_Opens_TheMapKeepsItsEdits_AndAnotherGivenInTheTab_IsOpened()
+    {
+        await using var page = await SongPage.Open(site, $"?song=7Fq2#edits={KeyEdits(3)}");
+        await page.FirstSong();
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
+        await Assert.That(KeyAsked(page)).IsEqualTo(3);
+
+        // the editing view's address its edits and its edit
+        await page.Page.Locator("#map").ClickAsync();
+        await page.Until(() => page.Page.Locator(".map").IsVisibleAsync(), "the view open");
+        await page.Until(async () => await Hash(page) is var hash && hash.StartsWith($"#edits={KeyEdits(3)}&") && hash.EndsWith("&edit"), "the view's address with the edits");
+
+        // another edited link of the same song pasted into the tab, its fragment alone another: opened
+        var asked = page.Requests.Count;
+        await page.Page.EvaluateAsync("hash => { location.hash = hash; }", $"#edits={KeyEdits(5)}");
+        await page.Until(() => page.Requests.Skip(asked).Any(x => x.Ended == "200"), "the other link's song", 15);
+        await page.Until(async () => (await page.Status()).StartsWith("An edited song: 1 change."), "the other link said");
+        await Assert.That(KeyAsked(page)).IsEqualTo(5);
+        await Assert.That(page.Errors).IsEmpty();
     }
 
     [Test]

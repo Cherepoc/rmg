@@ -225,6 +225,17 @@ public sealed class SongPage : IAsyncDisposable
     }
 
     /// <summary>
+    ///     A link as a page opens it, its path, its query and its fragment, which holds an edited song's edits, the editing
+    ///     view's mark left out.
+    /// </summary>
+    public static string PathOf(string link)
+    {
+        var uri = new Uri(link);
+        var fragment = string.Join("&", uri.Fragment.TrimStart('#').Split('&').Where(x => x is not ("" or "edit")));
+        return fragment == "" ? uri.PathAndQuery : $"{uri.PathAndQuery}#{fragment}";
+    }
+
+    /// <summary>
     ///     The song's volume moved a step down, which the song is asked for with, so that the next song asked for is none the
     ///     map has kept (app.js keptView) and goes to the server; the file offered for download made again first, and come.
     /// </summary>

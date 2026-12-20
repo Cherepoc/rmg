@@ -136,9 +136,10 @@ public sealed class WhoPlaysTest(Site site)
 
     private static Task<int> BoxedBadges(SongPage page, string part, int column) => Cell(page, part, column).Locator(".map-set-badge[data-boxed='true']").CountAsync();
 
-    /// <summary>The address's parameters, the song's link while the map is open.</summary>
+    /// <summary>The address's parameters, its query's and its fragment's, which holds the edits, the song's link while the map is open.</summary>
     private static Dictionary<string, string> Query(SongPage page) =>
-        new Uri(page.Page.Url).Query.TrimStart('?').Split('&').Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
+        $"{new Uri(page.Page.Url).Query.TrimStart('?')}&{new Uri(page.Page.Url).Fragment.TrimStart('#')}".Split('&').Where(x => x.Contains('='))
+            .Select(x => x.Split('=')).ToDictionary(x => x[0], x => Uri.UnescapeDataString(x[1]));
 
     /// <summary>The edits the address's link carries, as the page wrote them.</summary>
     private static JsonElement Edits(SongPage page)
@@ -384,7 +385,7 @@ public sealed class WhoPlaysTest(Site site)
         // the link carries it, and opens with it
         await page.Until(() => Query(page).ContainsKey("edits"), "the link with its edits");
         await Assert.That(Edits(page).GetProperty("values").GetProperty("parts").GetProperty(part).GetString()).IsEqualTo("off");
-        await using (var opened = await SongPage.Open(site, new Uri(page.Page.Url).PathAndQuery))
+        await using (var opened = await SongPage.Open(site, SongPage.PathOf(page.Page.Url)))
         {
             await opened.FirstSong();
             await Assert.That(GivenOut(opened.Requests.First(x => x.Ended == "200"), part)).IsTrue();

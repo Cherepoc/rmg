@@ -133,12 +133,13 @@ public sealed class SectionValuesTest(Site site)
     ///     The song's link as the page's address has it, which Share copies, the editing view's mark left out: read from the
     ///     address rather than the clipboard, which the browser shares among the tests running at once.
     /// </summary>
-    private static async Task<string> AddressLink(SongPage page) => (await page.Page.EvaluateAsync<string>("() => location.href")).Split('#')[0];
+    private static async Task<string> AddressLink(SongPage page) =>
+        await page.Page.EvaluateAsync<string>("() => location.href") is var href ? new Uri(href).GetLeftPart(UriPartial.Authority) + SongPage.PathOf(href) : "";
 
     /// <summary>The sets a link's edits hold, its <c>edits</c> parameter read as the page writes it, JSON in base64url; none for a link without edits.</summary>
     private static string[] LinkSets(string link)
     {
-        var text = System.Web.HttpUtility.ParseQueryString(new Uri(link).Query)["edits"]?.Replace('-', '+').Replace('_', '/');
+        var text = System.Web.HttpUtility.ParseQueryString(new Uri(link).Fragment.TrimStart('#'))["edits"]?.Replace('-', '+').Replace('_', '/');
         if (text is null) return [];
         var edits = JsonDocument.Parse(Convert.FromBase64String(text.PadRight(text.Length + (4 - text.Length % 4) % 4, '='))).RootElement;
         return edits.TryGetProperty("sets", out var sets) ? Sets(sets.EnumerateArray()) : [];
@@ -278,7 +279,7 @@ public sealed class SectionValuesTest(Site site)
         await page.Until(async () => (await AddressLink(page)).Contains("edits="), "the address holding the sets");
         var copied = await AddressLink(page);
 
-        await using var opened = await SongPage.Open(site, new Uri(copied).PathAndQuery);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied));
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 2 changes."), "the edited link said");
         await Assert.That(Sets(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo(set);

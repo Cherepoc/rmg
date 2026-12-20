@@ -203,7 +203,7 @@ public sealed class PhoneTest(Site site)
         await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
         var copied = new Uri(await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
 
-        await using var opened = await SongPage.Open(site, copied.PathAndQuery, phone: true);
+        await using var opened = await SongPage.Open(site, SongPage.PathOf(copied.ToString()), phone: true);
         await opened.FirstSong();
         await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
         await Assert.That(await opened.Status()).DoesNotContain("wider screen");
