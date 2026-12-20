@@ -1228,15 +1228,18 @@ function heardSettings() {
 
 /**
  *     What every event about the song on the page carries: which song it is, and what it was heard with; none of it for a
- *     song no name names (isNamed), whose events would count towards the song of the same seed and settings.
+ *     song no name names (isNamed), whose events would count towards the song of the same seed and settings, nor for an
+ *     edited song as heard, which is told as edited, as editor use, and never as the seed's.
  */
 function aboutSong(measurements = {}) {
-    const named = songSeed !== null && isNamed();
+    const isHeardEdited = isEdited() && !isUnedited;
+    const named = songSeed !== null && isNamed() && !isHeardEdited;
     return {
         seed: named ? songSeed : null,
         version: songVersion,
         settings: named ? formatSettings(songSettings) : null,
         genre: named ? songGenreKey : null,
+        ...(isHeardEdited ? { edited: true } : {}),
         ...measurements,
     };
 }
@@ -1328,6 +1331,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         ask = { controller: new AbortController(), wanted: wantedOf(seed, asked, edited), restore: arrival?.restore ?? settings };
         arrival?.controller.abort();
         arrival = ask;
+        // the changes of the song left, whose song never came, with it
+        unmade = null;
         signal = ask.controller.signal;
         if (asked !== settings) {
             settings = asked;
@@ -1428,7 +1433,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             startedListening = performance.now();
         }
 
-        // a song made again into another, its settings or its genre named otherwise, listened to as the one it was up to here
+        // a song made again into another, its settings or its genre named otherwise, or edited where it was not or the other
+        // way round, listened to as the one it was up to here
         const heard = isRemade && startedListening !== null ? { about: aboutSong(), name: currentSong() } : null;
         // settings changed on the page while it came that make another song than it, by its name, or that the server makes
         // into it, the drum groups' volumes, put back once it is named and made again; a mix moved, which names no other
@@ -1500,7 +1506,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // with is the one it had, or its link's or its entry's
         const keptKey = isRemade ? (isSameGenre(settingsBefore.genre, settings.genre) ? songGenreKey : null) : edited?.genreKey ?? null;
         songGenreKey = presetOf(settings.genre)?.id ?? (values.genre === undefined || isPlain ? answer.genreKey : keptKey);
-        if (heard !== null && heard.name !== currentSong()) {
+        if (heard !== null && (heard.name !== currentSong() || heard.about.edited !== aboutSong().edited)) {
             reportListening(heard.about);
             startedListening = performance.now();
         }
@@ -1621,7 +1627,9 @@ function scheduleRegeneration() {
         cancelDownloadRefresh();
         regeneration = new AbortController();
         const signal = regeneration.signal;
-        generate(songSeed, { isRemade: true, signal }).finally(() => {
+        generate(songSeed, { isRemade: true, signal }).then((made) => {
+            if (!signal.aborted) settleUnmade(made);
+        }).finally(() => {
             if (regeneration?.signal === signal) regeneration = null;
         });
     }, REMAKE_WAIT);
@@ -1926,6 +1934,7 @@ function saveCopy() {
     showInList(copy);
     keepHistory(historyEntries());
     announce("Saved a copy in So far.");
+    track("edited_saved");
 }
 
 /**
@@ -3646,6 +3655,7 @@ elements.map.addEventListener("click", () => {
 function openView() {
     document.body.classList.add("editing");
     map.open();
+    track("map_opened");
     rememberSong();
     map.say(elements.status.textContent, elements.status.classList.contains("error"), statusActions.text === elements.status.textContent ? statusActions.actions : []);
     if (songSeed !== null) askForView();
@@ -3888,6 +3898,7 @@ const editState = () => ({
  *     takes the page's, and the song made again by them, the message saying what it did once it comes.
  */
 function changeEdits({ form, takes, sets, values, every }, edit) {
+    const kind = editKind({ form, takes, sets, values });
     returnToEdited();
     editHistory.undo.push({ state: editState(), label: edit.message.replace(/\.$/, "") });
     editHistory.redo = [];
@@ -3911,7 +3922,19 @@ function changeEdits({ form, takes, sets, values, every }, edit) {
     pageTakes = takes;
     pageSets = sets;
     pageValues = values;
-    remakeEdited(edit);
+    remakeEdited(edit, kind);
+}
+
+/**
+ *     What kind of change of the song a change in the map is, which the analytics count it by, and nothing of what it
+ *     changed: a take, a keep (a take 0, the song's own, kept under another), a set (a set value, or a song's own value),
+ *     or else its order.
+ */
+function editKind({ takes, sets, values }) {
+    const kept = (x) => x.filter((take) => take.take === 0).length;
+    if (JSON.stringify(takes) !== JSON.stringify(pageTakes)) return kept(takes) > kept(pageTakes) ? "keep" : "take";
+    if (JSON.stringify(sets) !== JSON.stringify(pageSets) || JSON.stringify(values) !== JSON.stringify(pageValues)) return "set";
+    return "form";
 }
 
 /** Undoes the last change of the song, or redoes the last undone, its state the page's again and the song made by it. */
@@ -3945,7 +3968,7 @@ function stepHistory(isUndo) {
         showUnusedChange(message);
         return;
     }
-    remakeEdited({ message, target: null, join: null, isStep: true });
+    remakeEdited({ message, target: null, join: null, isStep: true }, null);
 }
 
 /**
@@ -4002,8 +4025,11 @@ function showUnusedChange(message) {
     sayWith(message, editHistory.undo.length > 0 ? [{ label: "Undo", action: () => stepHistory(true) }] : []);
 }
 
-/** The song made again with your order as the page has it, as a remake of the settings is, the one before it let go of. */
-function remakeEdited(edit) {
+/**
+ *     The song made again with your order as the page has it, as a remake of the settings is, the one before it let go of;
+ *     a change of a kind (editKind) told once its song comes, an undo or a redo not.
+ */
+function remakeEdited(edit, kind) {
     showHistory();
     map.refresh();
     if (songSeed === null) return;
@@ -4012,8 +4038,11 @@ function remakeEdited(edit) {
     regeneration = new AbortController();
     const signal = regeneration.signal;
     const pushed = editHistory.undo.at(-1);
+    unmade = { kinds: [...(unmade?.kinds ?? []), ...(kind === null ? [] : [kind])] };
     generate(songSeed, { isRemade: true, signal, edit }).then((made) => {
-        if (made || signal.aborted) return;
+        if (signal.aborted) return;
+        settleUnmade(made);
+        if (made) return;
         // a change the song could not be made with is taken back, the song's order the page's again
         if (!edit.isStep && editHistory.undo.at(-1) === pushed) editHistory.undo.pop();
         pageForm = songForm;
@@ -4028,6 +4057,35 @@ function remakeEdited(edit) {
 }
 
 /**
+ *     The changes of the song on the page whose song has not come, carried by the remake to come where one is let go of for
+ *     another, whose song has them too: their kinds (editKind), each told once it comes; null for none.
+ */
+let unmade = null;
+
+/** A remake of the song on the page ended, not let go of: the changes it carried told where its song came, and forgotten; they are given back. */
+function settleUnmade(made) {
+    const changes = unmade;
+    unmade = null;
+    if (made && changes !== null) for (const kind of changes.kinds) track("edit", { detail: kind });
+    return changes;
+}
+
+/**
+ *     Hear unedited pressed in or out (interaction §2), the map's button with it; a listen going on told up to here as the
+ *     song it was heard as, edited or not (aboutSong), and the next from here.
+ */
+function setUnedited(value) {
+    if (value === isUnedited) return;
+    const heard = aboutSong();
+    isUnedited = value;
+    map.setUnedited(value);
+    if (startedListening !== null && heard.edited !== aboutSong().edited) {
+        reportListening(heard);
+        startedListening = performance.now();
+    }
+}
+
+/**
  *     Hear unedited (interaction §2): the song on the page made again as RMG made it, with its settings alone, going on from
  *     the same place, your changes kept; pressed again, made with them again. A song with no changes says so.
  */
@@ -4037,16 +4095,14 @@ function toggleUnedited() {
         setStatus("No changes: this is the song as RMG made it");
         return;
     }
-    isUnedited = !isUnedited;
-    map.setUnedited(isUnedited);
+    setUnedited(!isUnedited);
     remakeHeard(isUnedited ? "Unedited — your changes are kept. U or Hear unedited to go back." : "Edited");
 }
 
 /** Back to the edited song from Hear unedited, as a change or ← Song does first, the remake to come asking with the edits; whether it was unedited. */
 function returnToEdited() {
     if (!isUnedited) return false;
-    isUnedited = false;
-    map.setUnedited(false);
+    setUnedited(false);
     return true;
 }
 
@@ -4058,9 +4114,10 @@ function remakeHeard(said) {
     const signal = regeneration.signal;
     const wanted = isUnedited;
     generate(songSeed, { isRemade: true, signal, goesOn: true, said }).then((made) => {
-        if (made || signal.aborted || isUnedited !== wanted) return;
-        isUnedited = !wanted;
-        map.setUnedited(isUnedited);
+        if (signal.aborted) return;
+        settleUnmade(made);
+        if (made || isUnedited !== wanted) return;
+        setUnedited(!wanted);
     }).finally(() => {
         if (regeneration?.signal === signal) regeneration = null;
     });
@@ -4334,7 +4391,7 @@ async function start() {
     const linked = linkedSong();
     // the editing view's address, #edit, before the song's own takes its place
     const isEditLink = location.hash === "#edit";
-    track("page_open", { detail: linked.wasAsked ? "link" : "fresh" });
+    track("page_open", { detail: linked.edits !== null ? "edited link" : linked.wasAsked ? "link" : "fresh" });
     const versionShown = showVersion();
 
     // a linked song is asked for with the settings it was heard with, which become the page's; a song rolled here

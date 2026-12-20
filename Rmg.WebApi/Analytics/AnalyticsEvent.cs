@@ -36,12 +36,33 @@ public static class EventNames
     /// </summary>
     public const string Verdict = "verdict";
 
+    /// <summary>The map and editing view opened on a song (interaction §2).</summary>
+    public const string MapOpened = "map_opened";
+
+    /// <summary>
+    ///     A change of the song made in the map and its song come, its detail its kind alone, "form", "take", "keep" or
+    ///     "set" (a set value or a song's own value), never what it changed to.
+    /// </summary>
+    public const string Edit = "edit";
+
+    /// <summary>The kinds an edit's detail may be (<see cref="Edit" />), and nothing else, which is what it changed.</summary>
+    public static IReadOnlySet<string> EditKinds { get; } = new HashSet<string> { "form", "take", "keep", "set" };
+
+    /// <summary>An edited song saved in So far as a copy (Save a copy).</summary>
+    public const string EditedSaved = "edited_saved";
+
     /// <summary>Every name an event may have.</summary>
     public static IReadOnlySet<string> All { get; } = new HashSet<string>
     {
         PageOpen, SongGenerated, SongFailed, SoundFontReady, SoundFontFailed, AudioReady,
-        Played, Listened, MixChanged, DownloadedMidi, ExportedMp3, Shared, Rated, GenreChosen, Verdict
+        Played, Listened, MixChanged, DownloadedMidi, ExportedMp3, Shared, Rated, GenreChosen, Verdict, MapOpened, Edit, EditedSaved
     };
+
+    /// <summary>The events of the editor itself, which the summary counts as editor use (<see cref="EditorUse" />).</summary>
+    public static IReadOnlyList<string> Editor { get; } = [MapOpened, Edit, EditedSaved];
+
+    /// <summary>The page's detail of a page opened from an edited link (<c>edits=</c>), which is editor use too.</summary>
+    public const string EditedLink = "edited link";
 
     public static bool IsKnown(string? name)
     {
@@ -79,6 +100,10 @@ public static class EventNames
 ///     The genre the song was made in: a preset's id, such as "rock", or the key the server keeps another genre by
 ///     (<see cref="Genres.GenreStore" />), letters and digits both; none for a song in no genre. Anything else is dropped.
 /// </param>
+/// <param name="Edited">
+///     Whether the song was heard with changes made in the editor, which makes it no seed's song: its seed, settings and
+///     genre are not kept, and it is counted as editor use, never as the seed's.
+/// </param>
 public sealed record EventRequest(
     string? Name,
     long? Ms = null,
@@ -88,10 +113,14 @@ public sealed record EventRequest(
     string? Detail = null,
     string? Version = null,
     string? Settings = null,
-    string? Genre = null
+    string? Genre = null,
+    bool? Edited = null
 );
 
-/// <summary>An event as it is kept: the request, with the day and the visitor it came from, the seed as its 64 bits.</summary>
+/// <summary>
+///     An event as it is kept: the request, with the day and the visitor it came from, the seed as its 64 bits; an edited
+///     song's (<paramref name="Edited" />) with no seed, settings or genre.
+/// </summary>
 public sealed record StoredEvent(
     DateTimeOffset At,
     string Day,
@@ -104,5 +133,6 @@ public sealed record StoredEvent(
     string? Detail,
     string? Version,
     SongSettings? Settings,
-    string? Genre
+    string? Genre,
+    bool Edited
 );

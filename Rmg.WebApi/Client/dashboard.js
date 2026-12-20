@@ -35,6 +35,8 @@ const elements = {
     genres: document.getElementById("genres"),
     verdictsPanel: document.getElementById("verdicts-panel"),
     verdicts: document.getElementById("verdicts"),
+    editorPanel: document.getElementById("editor-panel"),
+    editor: document.getElementById("editor"),
     failuresPanel: document.getElementById("failures-panel"),
     failures: document.getElementById("failures"),
     serverPanel: document.getElementById("server-panel"),
@@ -67,7 +69,7 @@ function setStatus(message, isError = false) {
 
 function showPanels(isShown) {
     for (const panel of [elements.headline, elements.timings, elements.funnelPanel,
-        elements.dailyPanel, elements.seedsPanel, elements.versionsPanel, elements.ratedPanel, elements.fifthsPanel, elements.genresPanel, elements.verdictsPanel, elements.failuresPanel, elements.serverPanel])
+        elements.dailyPanel, elements.seedsPanel, elements.versionsPanel, elements.ratedPanel, elements.fifthsPanel, elements.genresPanel, elements.verdictsPanel, elements.editorPanel, elements.failuresPanel, elements.serverPanel])
         panel.hidden = !isShown;
 
     elements.controls.hidden = !isShown;
@@ -176,6 +178,7 @@ function draw() {
     drawFifths();
     drawGenres();
     drawVerdicts();
+    drawEditor();
     drawFailures();
     drawServer();
 }
@@ -595,6 +598,34 @@ function drawVerdicts() {
     elements.verdicts.replaceChildren(table(
         [`Question (${summary.verdictVersion})`, "With better", "Without better", "The same", "Can't tell"],
         summary.verdicts.map((x) => [x.question, String(x.with), String(x.without), String(x.same), String(x.unsure)])
+    ));
+}
+
+/** What the editor's events and an edited song's are called here, by their names; anything else by its own. */
+const EDITOR_EVENTS = {
+    map_opened: "Opened the map",
+    edit: "Made a change",
+    edited_saved: "Saved a copy in So far",
+    page_open: "Opened an edited link",
+    song_generated: "Edited song made",
+    play: "Edited song played",
+    listened: "Edited song listened to",
+    download_mid: "Edited song downloaded",
+    export_mp3: "Edited song exported",
+    shared: "Edited song's link shared",
+};
+
+/** The editor's use, apart from the seeds' songs: its events by their name, a change's by its kind too. */
+function drawEditor() {
+    const editor = summary.editor;
+    if (editor.counts.length === 0) {
+        elements.editor.replaceChildren(empty("Nobody has used the editor yet."));
+        return;
+    }
+
+    elements.editor.replaceChildren(table(
+        [`What (${count(editor.visitors)} visitors)`, "Kind", "Times", "Visitors"],
+        editor.counts.map((x) => [EDITOR_EVENTS[x.name] ?? x.name, x.name === "edit" ? x.detail ?? "" : "", count(x.events), count(x.visitors)])
     ));
 }
 

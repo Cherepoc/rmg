@@ -21,8 +21,8 @@ public sealed record SeedListening(string Seed, string Identity, string? Version
 
 /// <param name="Version">The songs' version, which a seed needs to name a song.</param>
 /// <param name="FirstDay">The first day an event of it arrived within the days summed, as yyyy-MM-dd.</param>
-/// <param name="Songs">Songs generated.</param>
-/// <param name="Plays">Presses of play.</param>
+/// <param name="Songs">Songs generated, an edited song's left out.</param>
+/// <param name="Plays">Presses of play, an edited song's left out.</param>
 /// <param name="Listens">Songs listened to, a visitor's song once however often it was paused.</param>
 /// <param name="ListensPast30s">Of those, the ones listened to for 30 seconds or more in all.</param>
 /// <param name="MedianSeconds">How long a song was listened to in all, in the middle of them.</param>
@@ -74,6 +74,20 @@ public sealed record SongVerdicts(string Seed, int With, int Without, int Same, 
 /// <param name="Version">The latest songs' version a verdict was given in, which the verdicts are of; none for none.</param>
 /// <param name="Verdicts">The verdicts, by question.</param>
 public sealed record ListeningVerdicts(string? Version, IReadOnlyList<QuestionVerdicts> Verdicts);
+
+/// <param name="Name">
+///     The event: one of the editor's (<see cref="EventNames.Editor" />), a page opened from an edited link, or one of an edited
+///     song, such as a play of it.
+/// </param>
+/// <param name="Detail">An edit's kind, or the page opened's detail; none for an edited song's events, which are counted by their name alone.</param>
+/// <param name="Events">How many there were.</param>
+/// <param name="Visitors">How many visitors sent them.</param>
+public sealed record EditorCount(string Name, string? Detail, int Events, int Visitors);
+
+/// <summary>The editor's use, counted apart from the seeds' songs, as an edited song is no seed's.</summary>
+/// <param name="Visitors">Visitors who used the editor or heard an edited song.</param>
+/// <param name="Counts">Its events, the commonest first.</param>
+public sealed record EditorUse(int Visitors, IReadOnlyList<EditorCount> Counts);
 
 /// <param name="Name">What failed.</param>
 /// <param name="Detail">Why, as far as the page could say.</param>
@@ -136,6 +150,7 @@ public sealed record ServerSummary(
 /// <param name="RatedGenres">Its songs' ratings by their genre.</param>
 /// <param name="VerdictVersion">The latest songs' version a verdict was given in, which <paramref name="Verdicts" /> are of.</param>
 /// <param name="Verdicts">The listening mode's verdicts, by question.</param>
+/// <param name="Editor">The editor's use, and the edited songs' events, none of which count as a seed's song's.</param>
 /// <param name="Failures">What went wrong, and how often.</param>
 /// <param name="Server">What the server measured of the songs asked of it.</param>
 public sealed record AnalyticsSummary(
@@ -156,6 +171,7 @@ public sealed record AnalyticsSummary(
     IReadOnlyList<RatedGenre> RatedGenres,
     string? VerdictVersion,
     IReadOnlyList<QuestionVerdicts> Verdicts,
+    EditorUse Editor,
     IReadOnlyList<Failure> Failures,
     int Events,
     ServerSummary Server

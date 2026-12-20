@@ -38,6 +38,7 @@ public static class EventStoreSummary
             RatedGenres(ratings, ratedVersion),
             verdictVersion,
             verdicts,
+            Editor(connection, since),
             Failures(connection, since),
             Count(connection, "SELECT COUNT(*) FROM events WHERE day >= $since", since),
             Server(connection, since)
@@ -104,10 +105,11 @@ public static class EventStoreSummary
             ("soundfont", "Got a soundfont", Visitors($"name = '{EventNames.SoundFontReady}'")),
             ("touched", "Touched the page", Visitors($"name = '{EventNames.AudioReady}'")),
             ("played", "Pressed play", Visitors($"name = '{EventNames.Played}'")),
-            // a song's stretches summed, as the versions count them, so that a listen paused and taken up again counts whole
+            // a song's stretches summed, as the versions count them, so that a listen paused and taken up again counts whole; an
+            // edited song's, which has no seed to tell one from another, left out
             ("listened", "Listened past 30s", $"""
                 SELECT COUNT(DISTINCT visitor) FROM (
-                    SELECT visitor FROM events WHERE name = '{EventNames.Listened}' AND day >= $since
+                    SELECT visitor FROM events WHERE name = '{EventNames.Listened}' AND edited IS NULL AND day >= $since
                     GROUP BY visitor, seed, COALESCE(identity, ''), COALESCE(genre, '')
                     HAVING SUM(seconds) >= 30)
                 """),
@@ -203,7 +205,10 @@ public static class EventStoreSummary
         return listens;
     }
 
-    /// <summary>How each songs' version was listened to, so that a change to the songs shows in how they are heard.</summary>
+    /// <summary>
+    ///     How each songs' version was listened to, so that a change to the songs shows in how they are heard; an edited song,
+    ///     which is no seed's, left out (<see cref="Editor" />).
+    /// </summary>
     private static List<VersionListening> Versions(SqliteConnection connection, string since, List<SongRating> ratings, List<(string? Version, double Seconds)> listened)
     {
         using var counting = connection.CreateCommand();
@@ -213,7 +218,7 @@ public static class EventStoreSummary
                    COUNT(CASE WHEN name = '{EventNames.SongGenerated}' THEN 1 END),
                    COUNT(CASE WHEN name = '{EventNames.Played}' THEN 1 END)
             FROM events
-            WHERE version IS NOT NULL AND day >= $since
+            WHERE version IS NOT NULL AND edited IS NULL AND day >= $since
             GROUP BY version
             """;
         counting.Parameters.AddWithValue("$since", since);
@@ -506,6 +511,32 @@ public static class EventStoreSummary
         }
 
         return verdicts;
+    }
+
+    /// <summary>
+    ///     The editor's use: its own events, a page opened from an edited link, and an edited song's events, each by its name,
+    ///     an edit's by its kind too, none of which the seeds' numbers count.
+    /// </summary>
+    private static EditorUse Editor(SqliteConnection connection, string since)
+    {
+        var editor = string.Join(", ", EventNames.Editor.Select(x => $"'{x}'"));
+        var where = $"(edited = 1 OR name IN ({editor}) OR name = '{EventNames.PageOpen}' AND detail = '{EventNames.EditedLink}') AND day >= $since";
+        using var command = connection.CreateCommand();
+        command.CommandText = $"""
+            SELECT name, CASE WHEN edited IS NULL THEN detail END, COUNT(*), COUNT(DISTINCT visitor)
+            FROM events
+            WHERE {where}
+            GROUP BY 1, 2
+            ORDER BY COUNT(*) DESC, 1, 2
+            """;
+        command.Parameters.AddWithValue("$since", since);
+
+        var counts = new List<EditorCount>();
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                counts.Add(new EditorCount(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt32(2), reader.GetInt32(3)));
+
+        return new EditorUse(Count(connection, $"SELECT COUNT(DISTINCT visitor) FROM events WHERE {where}", since), counts);
     }
 
     private static List<Failure> Failures(SqliteConnection connection, string since)

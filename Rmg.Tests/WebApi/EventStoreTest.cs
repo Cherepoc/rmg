@@ -31,10 +31,11 @@ public sealed class EventStoreTest : IDisposable
     }
 
     private bool Write(string name, string visitor = "someone", DateTimeOffset? at = null,
-        long? ms = null, double? seconds = null, long? seed = null, string? detail = null, string? version = null, SongSettings? settings = null, string? genre = null)
+        long? ms = null, double? seconds = null, long? seed = null, string? detail = null, string? version = null, SongSettings? settings = null, string? genre = null,
+        bool edited = false)
     {
         var when = at ?? Now;
-        return _store.Write(new StoredEvent(when, EventStore.Day(when), visitor, name, ms, null, seconds, seed, detail, version, settings, genre));
+        return _store.Write(new StoredEvent(when, EventStore.Day(when), visitor, name, ms, null, seconds, seed, detail, version, settings, genre, edited));
     }
 
     [Test]
@@ -76,7 +77,7 @@ public sealed class EventStoreTest : IDisposable
         }
 
         var store = Store(directory);
-        await Assert.That(store.Write(new StoredEvent(Now, EventStore.Day(Now), "someone", EventNames.Rated, null, null, null, 5, "none>up", "0.7.004", null, "rock"))).IsTrue();
+        await Assert.That(store.Write(new StoredEvent(Now, EventStore.Day(Now), "someone", EventNames.Rated, null, null, null, 5, "none>up", "0.7.004", null, "rock", false))).IsTrue();
         Write(EventNames.Rated, seed: 6, detail: "none>up", genre: "AbC123xyz09");
 
         foreach (var (kept, genre) in new[] { (store, "rock"), (_store, "AbC123xyz09") })
@@ -86,6 +87,46 @@ public sealed class EventStoreTest : IDisposable
             reading.CommandText = "SELECT genre FROM events";
             await Assert.That(reading.ExecuteScalar()).IsEqualTo(genre);
         }
+    }
+
+    [Test]
+    public async Task AnEditedSongsEvents_AreKeptWithoutItsSeed_AndCountedAsEditorUse_NotAsTheSeeds()
+    {
+        var settings = SongSettingsTest.Mixed;
+        // the seed's own song, heard and rated
+        Write(EventNames.SongGenerated, seed: 5, version: "0.5.000", settings: settings, genre: "rock");
+        Write(EventNames.Played, seed: 5, version: "0.5.000", settings: settings, genre: "rock");
+        Write(EventNames.Listened, seconds: 40, seed: 5, version: "0.5.000", settings: settings, genre: "rock");
+        // and the same seed edited, heard by somebody else, who opened the map and made a change
+        Write(EventNames.MapOpened, "editor");
+        Write(EventNames.Edit, "editor", detail: "take");
+        Write(EventNames.Edit, "editor", detail: "take");
+        Write(EventNames.Edit, "editor", detail: "form");
+        Write(EventNames.SongGenerated, "editor", seed: 5, version: "0.5.000", settings: settings, genre: "rock", edited: true);
+        Write(EventNames.Played, "editor", seed: 5, version: "0.5.000", settings: settings, genre: "rock", detail: "button", edited: true);
+        Write(EventNames.Listened, "editor", seconds: 100, seed: 5, version: "0.5.000", settings: settings, genre: "rock", edited: true);
+        Write(EventNames.PageOpen, "linked", detail: EventNames.EditedLink);
+
+        using (var connection = _store.OpenForReading())
+        {
+            using var reading = connection.CreateCommand();
+            reading.CommandText = "SELECT COUNT(*) FROM events WHERE edited = 1 AND seed IS NULL AND settings IS NULL AND genre IS NULL AND version IS NOT NULL";
+            await Assert.That(Convert.ToInt32(reading.ExecuteScalar())).IsEqualTo(3);
+        }
+
+        var summary = _store.Summarise(Now, 30);
+        var seed = summary.Seeds.Single();
+        await Assert.That(seed.Seconds).IsEqualTo(40);
+        await Assert.That(seed.Plays).IsEqualTo(1);
+        var version = summary.Versions.Single();
+        await Assert.That((version.Songs, version.Plays, version.Listens)).IsEqualTo((1, 1, 1));
+
+        var editor = summary.Editor;
+        await Assert.That(editor.Visitors).IsEqualTo(2);
+        await Assert.That(editor.Counts.Select(x => $"{x.Name} {x.Detail} {x.Events} {x.Visitors}")).IsEquivalentTo(new[]
+        {
+            "edit take 2 1", "edit form 1 1", "listened  1 1", "map_opened  1 1", $"page_open {EventNames.EditedLink} 1 1", "play  1 1", "song_generated  1 1"
+        }, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -303,8 +344,8 @@ public sealed class EventStoreTest : IDisposable
         try
         {
             var store = Store(directory, 7);
-            store.Write(new StoredEvent(Now.AddDays(-8), EventStore.Day(Now.AddDays(-8)), "old", EventNames.PageOpen, null, null, null, null, null, null, null, null));
-            store.Write(new StoredEvent(Now.AddDays(-6), EventStore.Day(Now.AddDays(-6)), "recent", EventNames.PageOpen, null, null, null, null, null, null, null, null));
+            store.Write(new StoredEvent(Now.AddDays(-8), EventStore.Day(Now.AddDays(-8)), "old", EventNames.PageOpen, null, null, null, null, null, null, null, null, false));
+            store.Write(new StoredEvent(Now.AddDays(-6), EventStore.Day(Now.AddDays(-6)), "recent", EventNames.PageOpen, null, null, null, null, null, null, null, null, false));
 
             await Assert.That(store.RetentionDays).IsEqualTo(7);
             await Assert.That(store.Prune(Now)).IsEqualTo(1);
@@ -321,7 +362,7 @@ public sealed class EventStoreTest : IDisposable
     {
         var old = Now.AddDays(-_store.RetentionDays - 1);
         for (var i = 0; i < 4000; i++)
-            _store.Write(new StoredEvent(old, EventStore.Day(old), $"visitor {i}", EventNames.PageOpen, null, null, null, null, new string('x', 40), null, null, null));
+            _store.Write(new StoredEvent(old, EventStore.Day(old), $"visitor {i}", EventNames.PageOpen, null, null, null, null, new string('x', 40), null, null, null, false));
         var file = Path.Combine(_directory, EventStore.FileName);
         long Pages(string pragma)
         {
@@ -501,7 +542,7 @@ public sealed class EventStoreTest : IDisposable
         var store = Store(directory, dailyEvents: 5);
         try
         {
-            StoredEvent Event(int i, string name) => new(Now, EventStore.Day(Now), $"visitor {i}", name, null, null, null, null, null, null, null, null);
+            StoredEvent Event(int i, string name) => new(Now, EventStore.Day(Now), $"visitor {i}", name, null, null, null, null, null, null, null, null, false);
             var kept = Enumerable.Range(0, 7).Count(i => store.Write(Event(i, EventNames.Played)));
             await Assert.That(kept).IsEqualTo(5);
             // what is told on purpose kept beside the page's telemetry, which never crowds it out
@@ -529,7 +570,7 @@ public sealed class EventStoreTest : IDisposable
         var store = Store(directory, maxBytes: most);
         try
         {
-            StoredEvent Event(int i) => new(Now, EventStore.Day(Now), $"visitor {i}", EventNames.Played, 1000, null, null, null, new string('x', 200), "0.5.000", null, null);
+            StoredEvent Event(int i) => new(Now, EventStore.Day(Now), $"visitor {i}", EventNames.Played, 1000, null, null, null, new string('x', 200), "0.5.000", null, null, false);
             var kept = Enumerable.Range(0, 5000).TakeWhile(i => store.Write(Event(i))).Count();
             // as many as a quarter of a megabyte holds, a few hundred, and then none
             await Assert.That(kept).IsGreaterThan(100);
@@ -773,5 +814,31 @@ public sealed class EventStoreTest : IDisposable
     {
         await Assert.That(AnalyticsEndpoints.IsVerdict("gate:with")).IsTrue();
         await Assert.That(AnalyticsEndpoints.IsVerdict($"{new string('a', AnalyticsEndpoints.DetailLength)}:without")).IsFalse();
+    }
+
+    /// <summary>An edit is kept by its kind alone: anything else in its detail, which could say what it changed, refuses it.</summary>
+    [Test]
+    [Arguments("form", true)]
+    [Arguments("take", true)]
+    [Arguments("keep", true)]
+    [Arguments("set", true)]
+    [Arguments("take 3 of the bass", false)]
+    [Arguments("Take", false)]
+    [Arguments("", false)]
+    [Arguments(null, false)]
+    public async Task AnEdit_IsKeptByItsKindAlone(string? detail, bool isKept)
+    {
+        await Assert.That(AnalyticsEndpoints.IsEditKind(detail)).IsEqualTo(isKept);
+    }
+
+    /// <summary>An edited song listened to past 30 seconds is no seed's listen: the funnel's step counts the seeds' alone.</summary>
+    [Test]
+    public async Task AnEditedListen_IsNotTheFunnelsListenPast30s()
+    {
+        Write(EventNames.Listened, "editor", seconds: 40, version: "0.5.000", edited: true);
+        Write(EventNames.Listened, "listener", seconds: 40, seed: 1, version: "0.5.000");
+
+        var listened = _store.Summarise(Now, 30).Funnel.Single(x => x.Key == "listened");
+        await Assert.That(listened.Visitors).IsEqualTo(1);
     }
 }

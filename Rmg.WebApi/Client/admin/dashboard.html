@@ -72,7 +72,10 @@
 
     <section class="panel" id="funnel-panel" hidden>
         <h2>How far people got</h2>
-        <p class="hint">Visitors, counted once each however many times they did it.</p>
+        <p class="hint">
+            Visitors, counted once each however many times they did it, editor use among them, but for listening past 30s,
+            which counts a seed's songs alone.
+        </p>
         <div id="funnel" class="funnel"></div>
     </section>
 
@@ -81,6 +84,7 @@
             <h2>Day by day</h2>
             <button type="button" id="daily-table-toggle" class="secondary small" aria-expanded="false">Table</button>
         </div>
+        <p class="hint">Edited songs and the editor's use counted among them.</p>
         <div class="legend" id="daily-legend"></div>
         <figure class="chart" id="daily-figure">
             <svg id="daily" role="img" aria-label="Visitors, songs and plays per day"></svg>
@@ -135,6 +139,16 @@
             given any: how often the song with the device was the better, the one without, the two the same, or no telling.
         </p>
         <div id="verdicts"></div>
+    </section>
+
+    <section class="panel" id="editor-panel" hidden>
+        <h2>The editor</h2>
+        <p class="hint">
+            The map opened, the changes made in it by their kind, edited links opened and edited songs saved, and what
+            was done with the edited songs. An edited song is no seed's song, so none of this counts above as a seed's or a
+            version's; the visitors, how far they got and the days count it all the same.
+        </p>
+        <div id="editor"></div>
     </section>
 
     <section class="panel" id="failures-panel" hidden>

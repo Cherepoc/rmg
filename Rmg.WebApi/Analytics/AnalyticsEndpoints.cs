@@ -37,6 +37,8 @@ public static class AnalyticsEndpoints
             // a verdict only where the server listens, as elsewhere its song without the device cannot be made, and only as the
             // page gives it, its question and its choice
             if (!EventNames.IsKnown(request?.Name) || request!.Name == EventNames.Verdict && (!isListening || !IsVerdict(request.Detail))) return Results.NoContent();
+            // an edit only by its kind, so that nothing it changed is ever kept
+            if (request.Name == EventNames.Edit && !IsEditKind(request.Detail)) return Results.NoContent();
 
             var now = DateTimeOffset.UtcNow;
             var day = EventStore.Day(now);
@@ -62,7 +64,8 @@ public static class AnalyticsEndpoints
                 Shorten(request.Detail),
                 SongsVersion.IsHeard(request.Version) ? request.Version : null,
                 SongSettings.Parse(request.Settings),
-                request.Genre is { Length: > 0 and <= Genres.GenreStore.KeyLength } genre && genre.All(Base62.Digits.Contains) ? genre : null
+                request.Genre is { Length: > 0 and <= Genres.GenreStore.KeyLength } genre && genre.All(Base62.Digits.Contains) ? genre : null,
+                request.Edited == true
             ));
 
             // always the same answer, whether it was kept or not: a caller has no business knowing
@@ -124,6 +127,9 @@ public static class AnalyticsEndpoints
     public static bool IsVerdict(string? detail) =>
         detail?.Length <= DetailLength && detail.Split(':') is [{ Length: > 0 } question, "with" or "without" or "same" or "unsure"]
                                        && question.All(x => char.IsAsciiLetterLower(x) || char.IsAsciiDigit(x) || x == '-');
+
+    /// <summary>An edit's detail as the page writes it, its kind alone (<see cref="EventNames.EditKinds" />).</summary>
+    public static bool IsEditKind(string? detail) => detail is not null && EventNames.EditKinds.Contains(detail);
 
     private static long? Sane(long? value, long lowest, long highest)
     {

@@ -121,6 +121,28 @@ public sealed class AdminTest(Site site)
     }
 
     [Test]
+    public async Task TheDashboard_TellsTheEditorsUse_ApartFromTheSeeds()
+    {
+        await using var page = await SongPage.Open(site, "admin/", admin: true);
+        // the server's summary with the editor used
+        await page.Page.RouteAsync("**/api/summary**", async route =>
+        {
+            var summary = System.Text.Json.Nodes.JsonNode.Parse(await (await route.FetchAsync()).TextAsync())!;
+            summary["editor"] = System.Text.Json.Nodes.JsonNode.Parse(
+                """{"visitors":2,"counts":[{"name":"edit","detail":"take","events":3,"visitors":1},{"name":"map_opened","detail":null,"events":2,"visitors":2},{"name":"play","detail":null,"events":1,"visitors":1}]}""");
+            await route.FulfillAsync(new RouteFulfillOptions { ContentType = "application/json", Body = summary.ToJsonString() });
+        });
+        await page.Page.GotoAsync(new Uri(site.Address, "admin/dashboard.html").ToString());
+
+        var editor = page.Page.Locator("#editor-panel");
+        await Assertions.Expect(editor).ToBeVisibleAsync();
+        await Assert.That(await editor.Locator("thead th").First.TextContentAsync()).IsEqualTo("What (2 visitors)");
+        await Assert.That(await editor.Locator("tbody tr").EvaluateAllAsync<string[]>("rows => rows.map(r => [...r.cells].map(c => c.textContent).join('|'))"))
+            .IsEquivalentTo(["Made a change|take|3|1", "Opened the map||2|2", "Edited song played||1|1"], CollectionOrdering.Matching);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
     public async Task TheDashboard_TellsTheRatingsByGenre_AndARatedSongsGenre()
     {
         await using var page = await SongPage.Open(site, "admin/", admin: true);

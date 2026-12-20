@@ -159,7 +159,8 @@ public sealed class EventStore
                 unconventionality INTEGER NULL,
                 given             INTEGER NULL,
                 identity          TEXT    NULL,
-                genre             TEXT    NULL
+                genre             TEXT    NULL,
+                edited            INTEGER NULL
             );
 
             CREATE INDEX IF NOT EXISTS events_day ON events (day);
@@ -170,8 +171,9 @@ public sealed class EventStore
 
         command.ExecuteNonQuery();
 
-        // the columns that came later than the table, which a file from before them is given: the song's genre
-        foreach (var (column, type) in new[] { ("genre", "TEXT") })
+        // the columns that came later than the table, which a file from before them is given: the song's genre, and whether
+        // it was edited, 1, or not, none
+        foreach (var (column, type) in new[] { ("genre", "TEXT"), ("edited", "INTEGER") })
         {
             using var columns = connection.CreateCommand();
             columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = $column";
@@ -250,27 +252,31 @@ public sealed class EventStore
             if (_today[deliberate] >= DailyEventsOfAll) return false;
             _today[deliberate]++;
 
+            // an edited song is no seed's song, so nothing of the song it was made from is kept with it, and nothing that
+            // counts a seed's song counts it
+            var kept = stored.Edited ? stored with { Seed = null, Settings = null, Genre = null } : stored;
             using var writing = connection.CreateCommand();
             writing.CommandText = """
-                INSERT INTO events (at, day, visitor, name, ms, bytes, seconds, seed, detail, version, settings, unconventionality, given, identity, genre)
-                VALUES ($at, $day, $visitor, $name, $ms, $bytes, $seconds, $seed, $detail, $version, $settings, $unconventionality, $given, $identity, $genre)
+                INSERT INTO events (at, day, visitor, name, ms, bytes, seconds, seed, detail, version, settings, unconventionality, given, identity, genre, edited)
+                VALUES ($at, $day, $visitor, $name, $ms, $bytes, $seconds, $seed, $detail, $version, $settings, $unconventionality, $given, $identity, $genre, $edited)
                 """;
 
-            writing.Parameters.AddWithValue("$at", stored.At.UtcDateTime.ToString("O"));
-            writing.Parameters.AddWithValue("$day", stored.Day);
-            writing.Parameters.AddWithValue("$visitor", stored.Visitor);
-            writing.Parameters.AddWithValue("$name", stored.Name);
-            writing.Parameters.AddWithValue("$ms", (object?)stored.Ms ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$bytes", (object?)stored.Bytes ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$seconds", (object?)stored.Seconds ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$seed", (object?)stored.Seed ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$detail", (object?)stored.Detail ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$version", (object?)stored.Version ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$settings", (object?)stored.Settings?.Format() ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$unconventionality", (object?)stored.Settings?.Unconventionality.Value ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$given", (object?)stored.Settings?.Unconventionality.IsGiven ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$identity", (object?)stored.Settings?.Identity ?? DBNull.Value);
-            writing.Parameters.AddWithValue("$genre", (object?)stored.Genre ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$at", kept.At.UtcDateTime.ToString("O"));
+            writing.Parameters.AddWithValue("$day", kept.Day);
+            writing.Parameters.AddWithValue("$visitor", kept.Visitor);
+            writing.Parameters.AddWithValue("$name", kept.Name);
+            writing.Parameters.AddWithValue("$ms", (object?)kept.Ms ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$bytes", (object?)kept.Bytes ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$seconds", (object?)kept.Seconds ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$seed", (object?)kept.Seed ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$detail", (object?)kept.Detail ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$version", (object?)kept.Version ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$settings", (object?)kept.Settings?.Format() ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$unconventionality", (object?)kept.Settings?.Unconventionality.Value ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$given", (object?)kept.Settings?.Unconventionality.IsGiven ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$identity", (object?)kept.Settings?.Identity ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$genre", (object?)kept.Genre ?? DBNull.Value);
+            writing.Parameters.AddWithValue("$edited", kept.Edited ? 1 : (object)DBNull.Value);
 
             // a file grown as large as it may take is a day's cap reached, until a prune frees room
             try
