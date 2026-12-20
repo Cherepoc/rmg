@@ -7,7 +7,8 @@ namespace Rmg.Core.Composition;
 ///     A song never silent at its start: where its first note comes a bar or more in, its parts resting through their first
 ///     phrase's start, the earliest of its pitched parts that the intro brings in first comes in on its first beat, its first note held from there into
 ///     where it was, a held chord rather than a line where one is near as early, as an ambient piece's pad opens it, a chord
-///     leaving its root to the bass no held chord. A
+///     leaving its root to the bass no held chord; and with it every part that comes in as early playing its line, its
+///     source's where it doubles one, the same first note held. A
 ///     stage of the song after it is put together (<see cref="SongStages" />).
 /// </summary>
 internal static class SilentStart
@@ -36,20 +37,41 @@ internal static class SilentStart
         // a chord that leaves its root to the bass (RootlessVoicings) no whole chord to hold over the silence before the bass,
         // held as a line is
         var (track, timeline) = pitched.Where(x => x.Value[0].Position < earliest + bar - 1e-9)
-            .OrderBy(x => Array.IndexOf(Holders, song.Tracks.Definitions[x.Key].Role) is var i and >= 0 && !Realizer.LeavesRoot(song.Tracks.Definitions[x.Key].Role, x.Value[0].Value.State) ? i : Holders.Length).ThenBy(x => x.Value[0].Position).First();
-        var opening = timeline[0];
-        StateTrace.RecordSong(TracePoints.SilentStart, $"{song.Tracks.Definitions[track].Role}", song.Tracks.Definitions[track].Role);
-        // held from the start to a place; a part the gate chops struck again, softer, on every bar line of a section it holds
-        // across, where it dies away, as the gate holds its chords (GatedChords), so that the gate has a sound to chop
+            .OrderBy(x => Array.IndexOf(Holders, song.Tracks.Definitions[x.Key].Role) is var i and >= 0 && !Realizer.LeavesRoot(song.Tracks.Definitions[x.Key].Role, x.Value[0].Value.State) ? i : Holders.Length)
+            .ThenBy(x => x.Value[0].Position).First();
+        // and the line it plays wherever another part the intro brings in as early plays its first note with it, its source's
+        // where it doubles one and every doubling of that, so that a doubling stays on its source's line; a doubling held
+        // where its source does not come in with it unmarked as a copy
+        int Doubles(EventTimeline<RealizedNote> part) => part[0].Value.State.GetStateValue(CompositionStateKinds.Doubled);
+        var line = Doubles(timeline) is var doubled and > 0 ? (TrackRole)(doubled - 1) : song.Tracks.Definitions[track].Role;
+        var together = pitched.Where(x => Math.Abs(x.Value[0].Position - timeline[0].Position) < 1e-9
+                                          && (song.Tracks.Definitions[x.Key].Role == line || Doubles(x.Value) == (int)line + 1)).Select(x => x.Key).ToArray();
+        var sourced = together.Any(x => song.Tracks.Definitions[x].Role == line);
+        foreach (var part in together)
+        {
+            StateTrace.RecordSong(TracePoints.SilentStart, $"{song.Tracks.Definitions[part].Role}", song.Tracks.Definitions[part].Role);
+            notes = notes.SetItem(part, Held(song, part, notes[part], earliest, sourced));
+        }
+        return draft with { Notes = notes };
+    }
+
+    /// <summary>
+    ///     A part's notes with its first note held from the song's start into where it was; a holder coming in after the
+    ///     earliest part held only until that part comes in, so that it sounds over no other chord; a part the gate chops
+    ///     struck again, softer, on every bar line of a section it holds across, where it dies away, as the gate holds its
+    ///     chords (<see cref="GatedChords" />), so that the gate has a sound to chop; a doubling's opening unmarked as a copy
+    ///     where its source is not held with it.
+    /// </summary>
+    private static EventTimeline<RealizedNote> Held(SongDecisions song, int track, EventTimeline<RealizedNote> timeline, double earliest, bool sourced)
+    {
+        var opening = sourced ? timeline[0] : (timeline[0].Value with { State = timeline[0].Value.State.With(CompositionStateKinds.Doubled, 0) }).ToTimelineItem(timeline[0].Position);
         var gated = song.Sound.Carriers.TryGetValue(StrongEffect.Gate, out var carrier) && song.DrawsAs(track) == carrier;
         var decays = InstrumentTraits.Has(InstrumentsOverTime.ProgramOf(opening.Value.State, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode), InstrumentTrait.Decays);
-        IEnumerable<TimelineItem<RealizedNote>> Held(double end) => gated
+        IEnumerable<TimelineItem<RealizedNote>> To(double end) => gated
             ? GatedChords.Strokes(opening.Value, 0, end, decays, song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => x.Span.Bars.Select(b => b.Start)), song.Form.Map)
             : [(opening.Value with { Duration = end }).ToTimelineItem(0)];
-        // held into where it was; a holder coming in after the earliest part held only until that part comes in, so that
-        // it sounds over no other chord
-        if (opening.Position > earliest + 1e-9)
-            return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, Held(earliest).Concat(timeline))) };
-        return draft with { Notes = notes.SetItem(track, EventTimeline.Create(timeline.Duration, Held(opening.Position + opening.Value.Duration).Concat(timeline.Skip(1)))) };
+        return opening.Position > earliest + 1e-9
+            ? EventTimeline.Create(timeline.Duration, To(earliest).Concat(timeline))
+            : EventTimeline.Create(timeline.Duration, To(opening.Position + opening.Value.Duration).Concat(timeline.Skip(1)));
     }
 }
