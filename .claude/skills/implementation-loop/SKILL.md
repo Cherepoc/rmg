@@ -40,16 +40,15 @@ step's plan, with the reason, and report the steps as done.
 7. **Commit.** On master. Do not push or deploy. In `ROADMAP.md`, remove what the step implemented,
    add what it deferred, and keep its sections intact (`grep -c "^## " ROADMAP.md` before and after).
    `./commit-measured.sh "message" files...` (`--staged "message"` for a hunk of a file two steps share), `ROADMAP.md`
-   among the files: it writes the songs the step changed into the message and the listening questions again, so one
-   suite may cover several steps, each committed apart. Say when a deployed round's questions changed.
+   among them where changed: it writes the songs the step changed into the message and the listening questions again,
+   so one suite may cover several steps, each committed apart. Say when a deployed round's questions changed.
 
 ## Subagents
 
 You decide, verify and commit; the legwork may go to a subagent (`general-purpose`), briefed with the step's plan, the
 files to read (`CLAUDE.md` first), the files it may change, "do not commit", and what to report back.
-- `model: "sonnet"` for the mundane: a mechanical edit over many files, a test or report written to a given plan, a
-  preset's data, running reports and returning their numbers, the roadmap's edits. The default model for the plan's
-  critique, musicality and the implementation review.
+- `model: "sonnet"` for the mundane (mechanical edits, a test or report to a given plan, running reports); the default
+  model for critique and review.
 - A package of many small, independent fixes: one subagent (default model) implements and tests it, reporting per finding,
   uncommitted; you read the diff, run the suite and commit it in groups. Steps of one kind share one brief in a file;
   a subagent doing several steps saves each step's diff apart, for `git apply --cached`.
@@ -69,10 +68,12 @@ every step with its commit, its measurements, and whatever was postponed or left
 
 - `dotnet` is `~/.dotnet/dotnet`: `export PATH=$HOME/.dotnet:$PATH`.
 - Build: `dotnet build Rmg.slnx -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers`,
-  and `dotnet build-server shutdown` before a suite, whose idle nodes once ran the machine out of memory.
+  and `dotnet build-server shutdown` before a suite (idle nodes once ran the machine out of memory). Test only after
+  it succeeds (`build && ./test.sh`): a failed build leaves the old DLLs.
+- To diagnose a song: `SongDumpTest` prints its notes over a window, stages left out beside them (variables in its doc).
 - The day's songs: `./test.sh` alone runs the suite at the day's offset, which it prints; a filtered run uses 0. Rerun
   a failure with `RMG_CORPUS_OFFSET` set to it.
-- Tests: through `./test.sh`, after a build, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
+- Tests: through `./test.sh`, in its 8 GB cap, never `dotnet run --project Rmg.Tests` bare; one class,
   explicit report tests included: `./test.sh --treenode-filter "/*/*/ClassName/*" --output detailed`.
 - The corpus: `TestCorpus.Stream(n)` for songs read once, `TestCorpus.Range(n)` only for songs kept,
   `TestCorpus.Measure(n, song => ...)` and `TestCorpus.InParallel`, with song counts in powers of two.
