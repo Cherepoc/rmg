@@ -12,6 +12,16 @@ namespace Rmg.WebApi.Songs;
 /// </summary>
 public sealed class SongQueue(int running, int waiting, int waitingPerClient)
 {
+    /// <summary>
+    ///     The queue the server makes its songs through. A song is a burst of work for one core, so as many are made at once as
+    ///     there are cores, a few more wait their turn, a few a client, taking their turns client by client, and the rest are
+    ///     turned away at once rather than slowing every song down.
+    /// </summary>
+    public static SongQueue OfServer() => new(Environment.ProcessorCount, 4 * Environment.ProcessorCount, 4);
+
+    /// <summary>How many songs are made at once, how many wait in all, and how many of one client's.</summary>
+    public (int Running, int Waiting, int WaitingPerClient) Limits => (running, waiting, waitingPerClient);
+
     private readonly Lock _lock = new();
 
     // every client with a song waiting, by its line, and the lines in the order they take their turns

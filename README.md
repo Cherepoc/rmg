@@ -162,7 +162,10 @@ internet connection.
   meter, mood and facets at the map's corner. A part downloads alone as a MIDI file, over the whole song or one
   appearance of a section. A value a rule of the song plays otherwise, such as a pinned part's rhythm,
   a loop's bass or a calm section's figure, says so and why. Every change is listed under Changes, with Undo and Redo; the link
-  carries them. Below 760 px it is a list of the selected section's parts.
+  carries them in its fragment (`#edits=…&v=…`, `edit` beside them in the editing view), which no server is sent, a link
+  holding them in its query read too; one past 2,000 characters, some 20 changes, says so when it is copied, with Save a
+  copy. A change whose song the server is too busy for, after the page's tries, is taken back and said not made (an
+  undo or a redo not undone or redone). Below 760 px it is a list of the selected section's parts.
 - **Rating.** Like or dislike a song; the ratings go with the analytics, by the songs' version.
 - **So far** lists the last fifty songs, newest first, kept in the browser; a song walked to keeps its place.
 - **Sharing.** The address always follows the song, its settings and its genre,
@@ -323,8 +326,12 @@ directory. Nothing goes to third parties.
   purpose: a rating, or a listening question's verdict.
 - **Events:** `page_open`, `song_generated`, `song_failed`, `soundfont_ready`, `soundfont_failed`,
   `audio_ready`, `play`, `listened`, `mix_changed`, `download_mid`, `export_mp3`, `shared`, `genre_chosen`, `rated`
-  and `verdict`, each with the song's seed, version and settings. Others are dropped. Soundfonts are recorded by size and source,
-  not name.
+  and `verdict`, each with the song's seed, version and settings, and the editor's: `map_opened`, `edit` (its kind
+  alone, form, take, keep or set, any other refused) and `edited_saved`, and `page_open` of an edited link. Others are dropped. Soundfonts
+  are recorded by size and source, not name.
+- **Edited songs.** An edited song's events are marked `edited` and kept without its seed, settings or genre, as it is
+  no seed's song: the dashboard counts them as editor use, never in a seed's or a version's numbers nor the funnel's
+  listening past 30 seconds, and edited songs are not rated.
 
 The script is `tally.js` and the path `/api/tally` because blocklists block `analytics.js` and
 `/api/events` by name. Opting out still works as above.

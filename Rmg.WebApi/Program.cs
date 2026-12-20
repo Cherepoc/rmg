@@ -69,10 +69,8 @@ builder.Services.AddResponseCompression(options =>
     options.MimeTypes = ["application/json"];
 });
 
-// a song is a burst of work for one core, so as many are made at once as there are cores, a few more wait their turn,
-// a few a client, taking their turns client by client, and the rest are turned away at once rather than slowing every
-// song down
-builder.Services.AddSingleton(new SongQueue(Environment.ProcessorCount, 4 * Environment.ProcessorCount, 4));
+// as many songs made at once as there are cores, a few more waiting their turns, a few a client (SongQueue.OfServer)
+builder.Services.AddSingleton(SongQueue.OfServer());
 
 // the genres songs were asked for in, which a link names by a key, kept beside the analytics whether anything is
 // counted or not, as links play by them
