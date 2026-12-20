@@ -2305,8 +2305,8 @@ internal sealed record GeneratedSection(
             var texture = Composition.Texture.Draw(new GenerationContext(Seeds.Derive(Seeds.Derive(ArrangementSeed, identity), TextureStream)), Facets[Facet.Form], phrases, playing,
                 [..playing, ..Lines.Select(x => Roles[x.Track])], Genre, tilt, DrumJob == DrumJob.Marks, Role, given, breakdownChorus);
             ImmutableArray<ImmutableHashSet<TrackRole>> steady = [..Enumerable.Repeat(ImmutableHashSet<TrackRole>.Empty, phrases)];
-            // a breakdown played steady, its riff through
-            if ((keepsTexture || Breakdown) && texture.Kind != TextureKind.Steady)
+            // a breakdown played steady, its riff through, told so where it was drawn or set otherwise, too short for it or not
+            if ((keepsTexture || Breakdown) && (texture.Kind != TextureKind.Steady || texture.Rule != TextureRule.None))
                 texture = (TextureKind.Steady, ImmutableHashSet<TrackRole>.Empty, steady, ImmutableHashSet<TrackRole>.Empty, keepsTexture ? TextureRule.KeepsTexture : TextureRule.Breakdown);
             var textureRule = texture.Rule;
             // the parts that may back a solo kept from it: held back yet, left out by the section's form or a breakdown, or the
