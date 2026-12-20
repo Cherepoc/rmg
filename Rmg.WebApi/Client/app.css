@@ -3215,7 +3215,8 @@ body.editing .map {
     font-weight: 600;
 }
 
-.map-export {
+.map-export,
+.map-export-range {
     align-self: start;
 }
 

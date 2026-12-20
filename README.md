@@ -159,7 +159,8 @@ internet connection.
   and 8ths, the twin lead, its articulation, tremolo and level), the drums' ghost notes, how often their hi-hat rolls, their level and each drum's role; a section's own values at its head (its energy, bars, how its parts come in, its drums' half or double time,
   key, tempo, mode, chords, as the genre's progressions or your own numerals, their pace, and its meter, for every
   appearance) and its effects and tricks (a push, a polymeter, stop time, ensemble hits, a pedal, a turnaround, a vamp, the solos' ways), each on or off; a part left out of the song at its row's head; and the song's own genre, key, tempo,
-  meter, mood and facets at the map's corner. A value a rule of the song plays otherwise, such as a pinned part's rhythm,
+  meter, mood and facets at the map's corner. A part downloads alone as a MIDI file, over the whole song or one
+  appearance of a section. A value a rule of the song plays otherwise, such as a pinned part's rhythm,
   a loop's bass or a calm section's figure, says so and why. Every change is listed under Changes, with Undo and Redo; the link
   carries them. Below 760 px it is a list of the selected section's parts.
 - **Rating.** Like or dislike a song; the ratings go with the analytics, by the songs' version.

@@ -105,6 +105,7 @@ and **your order**.
 | **Play from here** | plays from the start of the selected appearance (§3) | double-click; Shift+Space; ▶ in the map header; ▶ on the Selected tab (1b) | 1a |
 | **Loop** | loops the selected section | L | 1b |
 | **Bass, whole song (.mid)** | the part export (§4) | | 1b |
+| **Bass in this chorus (.mid)** | the part export over the cell's appearance alone (§4); none where the part rests | | 4 |
 | **Move earlier** / **Move later** | moves the block one place among the blocks that play, ghosts skipped. Each press is one change; Changes keeps one line per moved appearance, naming where it is now | Shift+← / Shift+→ (lane) | 2a |
 | **Add another ‹role›** ("Add another chorus") | a new appearance of the section, put right after the block, with its own small variations. It is named "another 1st chorus" (a second, "another 1st chorus (2)") | N (lane) | 2a |
 | **Drop** | takes the appearance out of the song. Disabled on the only block left playing: "A song needs one section" | Delete or Backspace (lane only) | 2a |
@@ -196,7 +197,7 @@ At a **cell** (a part in a section):
 5. **Values** (3a-3b), folded, remembering its state. The rows of §1: Plays here, Solos here beside it (3c), and the
    part's instrument, each where the view offers it.
 6. **How it plays** (RF, then 3c), folded, below.
-7. **Export** (1b): "Bass, whole song (.mid)".
+7. **Export** (1b): "Bass, whole song (.mid)", and "Bass in this chorus (.mid)" where the part plays (4).
 
 At a **section** (a lane block or a column head):
 1. **Breadcrumbs and name** (1b), with ▶ Play from here.
@@ -304,7 +305,12 @@ engine's registry of settable choices; the page names no choice.
 When the last row goes, the song is unedited again (D5), and the tab says "No changes: this is the song as RMG made it".
 
 **Part export.** "Bass, whole song (.mid)" writes the conductor track (tempo, meter, markers), the part's own channels
-(its double, riser and twin included), and the mix as the download has it. "Bass in this chorus (.mid)" comes in 4.
+(its double, riser and twin included), and the mix as the download has it. "Bass in this chorus (.mid)" (built in 4),
+at a cell the part plays in, writes the same over the cell's appearance alone: its notes as the cell counts them (one
+struck just ahead of the start moved whole to 0; one struck just ahead of the next appearance, left out), moved to start
+at 0, a note sounding at the end cut there, the tempo, meter, key and each channel's program, controllers, parameters
+(the bend's range) and bend in force at the start carried in at 0. It is named `<song>-<part>-<label>.mid`, the label
+as the appearance's block shows it, lowercased and hyphenated: "…-bass-chorus-2.mid".
 
 ## 5. Leaving the song (2a)
 

@@ -1,6 +1,6 @@
 import { DRUM_KITS, INSTRUMENT_FAMILIES } from "./instruments.js";
 import { listenButton } from "./listen.js";
-import { keepChannels } from "./midi-filter.js";
+import { keepChannels, keepRange } from "./midi-filter.js";
 import { PARTS } from "./settings.js";
 import { partPlays, PARTS_VALUE, withPart } from "./song-values.js";
 import { minutesAndSeconds } from "./text.js";
@@ -385,6 +385,8 @@ export function createMap({
     let wanted = null;
     // each column's name, "the 2nd chorus", as its head says it
     let columnNames = [];
+    // and its label, "Chorus 2", as its block on the lane shows it
+    let columnLabels = [];
     // the selections whose switch is at This, the selected appearance alone, by their keys (switchKey); every other at Every
     const atThis = new Set();
     // the cells' notes of the song before, by their part and identity, which the cells of the next are compared with, and
@@ -4572,6 +4574,16 @@ export function createMap({
             exporting.title = `Download ${PART_NAMES[row.part].toLowerCase()} alone over the whole song, as a MIDI file`;
             exporting.addEventListener("click", () => exportPart(row));
             lines.push(exporting);
+            // and, at a cell it plays in, the part in that appearance alone, the cell's own at Every too
+            if (selected.kind === "cell" && appearance.plays.includes(row.part)) {
+                const word = sectionWord(appearance.role);
+                const range = html("button", "map-export-range", `${PART_NAMES[row.part]} in this ${word} (.mid)`);
+                range.type = "button";
+                range.title = `Download ${PART_NAMES[row.part].toLowerCase()} alone in this ${word}, as a MIDI file`;
+                const column = selected.column;
+                range.addEventListener("click", () => exportPart(row, column));
+                lines.push(range);
+            }
         }
         selectedPanel.replaceChildren(...lines);
         // a Remove gone with what it removed leaves its row's control focused
@@ -5016,14 +5028,21 @@ export function createMap({
         changesPanel.replaceChildren(...parts);
     }
 
-    /** Downloads a part alone over the whole song: the song's file with its channels and the conductor's track only. */
-    function exportPart({ part, channels }) {
-        const file = keepChannels(song.file, new Set(channels));
+    /**
+     *     Downloads a part alone: the song's file with its channels and the conductor's track only, over the whole song, or,
+     *     given a column, over its appearance, its notes the appearance's as a cell counts them (SOUNDS_AHEAD). The file is
+     *     named by the song, the part and, for an appearance, its label as its block shows it, "…-bass-chorus-2.mid".
+     */
+    function exportPart({ part, channels }, column = null) {
+        const appearance = column === null ? null : song.view.appearances[column];
+        const file = appearance === null ? keepChannels(song.file, new Set(channels))
+            : keepRange(song.file, new Set(channels), appearance.start, appearance.end, SOUNDS_AHEAD);
         if (file === null) return;
+        const range = appearance === null ? "" : `-${columnLabels[column].toLowerCase().replace(/ /g, "-")}`;
         const url = URL.createObjectURL(new Blob([file], { type: "audio/midi" }));
         const link = document.createElement("a");
         link.href = url;
-        link.download = `${song.fileName}-${part.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}.mid`;
+        link.download = `${song.fileName}-${part.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}${range}.mid`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
     }
@@ -5112,6 +5131,7 @@ export function createMap({
             let tails = 0;
             columnKeys = names.map((x) => (x.id === null ? `tail.${tails++}` : x.key));
             columnNames = names.map((x) => x.name);
+            columnLabels = names.map((x) => x.label);
             rows = rowsOf(view, report, notes, instruments);
             showSongBar(values.chips);
             showOverview(view);

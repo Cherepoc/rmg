@@ -1,12 +1,22 @@
+import { tempoMap } from "./notes.js";
+
 /**
- *     A song's file written again: with some of its channels alone, which a part's export is (map.js), or with a part's
- *     programs changed, as a mix's instrument plays (app.js). Every track's events read, the events kept, or changed, written
- *     again as a format-1 file at the same ticks a beat, each event's delta counted again from the events kept and no
- *     running status.
+ *     A song's file written again: with some of its channels alone, over the whole song or one appearance, which a part's
+ *     exports are (map.js), or with a part's programs changed, as a mix's instrument plays (app.js). Every track's events
+ *     read, the events kept, or changed, written again as a format-1 file at the same ticks a beat, each event's delta
+ *     counted again from the events kept and no running status.
  */
 
 /** How many bytes follow a channel message's status, by its kind (the status's high four bits). */
 const DATA_LENGTHS = { 0x8: 2, 0x9: 2, 0xa: 2, 0xb: 2, 0xc: 1, 0xd: 1, 0xe: 2 };
+
+const [TEMPO, END_OF_TRACK] = [0x51, 0x2f];
+
+/** The controllers of a registered or other parameter: its data entry, coarse and fine, its steps, and its number's. */
+const PARAMETER_CONTROLLERS = new Set([6, 38, 96, 97, 98, 99, 100, 101]);
+
+/** The meta events that set what holds until the next of their kind: a track's and an instrument's name, the tempo, a time and a key signature. */
+const STATE_METAS = new Set([0x03, 0x04, TEMPO, 0x58, 0x59]);
 
 /**
  *     The file of <paramref name="buffer" /> with only the channels of <paramref name="channels" /> (a set of channels from
@@ -16,11 +26,116 @@ const DATA_LENGTHS = { 0x8: 2, 0x9: 2, 0xa: 2, 0xb: 2, 0xc: 1, 0xd: 1, 0xe: 2 };
 export function keepChannels(buffer, channels) {
     const tracks = readTracks(buffer);
     if (tracks === null) return null;
+    return writeFile(tracksOf(tracks, channels), tracks.division);
+}
 
-    const kept = tracks.events
+/**
+ *     The file of <paramref name="buffer" /> with only the channels of <paramref name="channels" /> playing, as keepChannels
+ *     keeps them, from <paramref name="from" /> to <paramref name="to" /> seconds, which a part in one appearance's export
+ *     is (map.js): moved to start at tick 0, the notes struck from <paramref name="ahead" /> seconds before the start up to
+ *     as long before the end, as the map counts a note its timing plays ahead as its appearance's, one struck before the
+ *     start moved whole to 0 (cut short where its key is struck again sooner) and one sounding at the end let go of there,
+ *     every track ending there. The state in force at
+ *     the start comes at tick 0: the last tempo, time and key signature, track and instrument name before it, the system
+ *     messages and each channel's parameters (its registered and other parameters' controllers, in order), and each
+ *     channel's last program, other controllers and pitch bend; every other event outside the range left out. Null where
+ *     the buffer is not a MIDI file.
+ */
+export function keepRange(buffer, channels, from, to, ahead) {
+    const tracks = readTracks(buffer);
+    if (tracks === null) return null;
+    const ticksPerBeat = (tracks.division[0] << 8) | tracks.division[1];
+    if (ticksPerBeat === 0 || (ticksPerBeat & 0x8000) !== 0) return null;
+
+    const tempos = tracks.events.flat().filter((x) => x.channel === null && x.data[0] === 0xff && x.data[1] === TEMPO && x.data[2] >= 3)
+        .map((x) => ({ ticks: x.ticks, microseconds: (x.data[3] << 16) | (x.data[4] << 8) | x.data[5] }));
+    const { secondsOf, ticksOf } = tempoMap(tempos, ticksPerBeat);
+    const [start, end] = [Math.round(ticksOf(from)), Math.round(ticksOf(to))];
+    // every event's tick in the range's, what comes before it at its start and the notes cut at its end
+    const at = (ticks) => Math.min(Math.max(ticks, start), end) - start;
+
+    const kept = tracksOf(tracks, channels).map((events) => {
+        // the state at the start: the last of each kind of event that sets one, by its channel and controller
+        const lastOf = new Map();
+        events.forEach((x, i) => {
+            const key = stateKey(x, i);
+            if (x.ticks < start && key !== null) lastOf.set(key, i);
+        });
+        const out = [];
+        // the notes kept sounding, by their channel and pitch, each with how far it is moved later to start at the start
+        const sounding = new Map();
+        // and each key's last let go of, which a note struck ahead and moved may have let go of after the key's next note starts
+        const lastOff = new Map();
+        const off = (key, event) => {
+            out.push(event);
+            lastOff.set(key, event);
+        };
+        const letGo = (key, ticks) => off(key, { ticks: at(ticks + sounding.get(key)), channel: Math.floor(key / 128), data: Uint8Array.of(0x80 | Math.floor(key / 128), key % 128, 0) });
+        events.forEach((x, i) => {
+            const kind = x.channel === null ? null : x.data[0] >> 4;
+            if (kind === 0x9 || kind === 0x8) {
+                const key = x.channel * 128 + x.data[1];
+                const lead = sounding.get(key);
+                if (kind === 0x9 && x.data[2] > 0) {
+                    const seconds = secondsOf(x.ticks);
+                    const isKept = seconds >= from - ahead && seconds < to - ahead;
+                    // a kept note struck again by one left out let go of there, as a note struck again ends the one before
+                    if (lead !== undefined && !isKept) letGo(key, x.ticks);
+                    sounding.delete(key);
+                    if (!isKept) return;
+                    sounding.set(key, Math.max(start - x.ticks, 0));
+                    const ticks = at(x.ticks);
+                    // the key let go of before it is struck again, a note moved cut short there
+                    const before = lastOff.get(key);
+                    if (before !== undefined && before.ticks > ticks) before.ticks = ticks;
+                    out.push({ ...x, ticks });
+                } else if (lead !== undefined) {
+                    off(key, { ...x, ticks: at(x.ticks + lead) });
+                    sounding.delete(key);
+                }
+                return;
+            }
+            // the track ends at the range's end, below
+            if (x.channel === null && x.data[0] === 0xff && x.data[1] === END_OF_TRACK) return;
+            const key = stateKey(x, i);
+            if (x.ticks < start ? key !== null && lastOf.get(key) === i : x.ticks < end) out.push({ ...x, ticks: at(x.ticks) });
+        });
+        // a note never let go of ends where its track does, or the range
+        const last = events.length === 0 ? 0 : events[events.length - 1].ticks;
+        for (const key of [...sounding.keys()]) letGo(key, last);
+        // a note struck ahead moved later, among what follows it
+        out.sort((x, y) => x.ticks - y.ticks);
+        out.push({ ticks: end - start, channel: null, data: Uint8Array.of(0xff, END_OF_TRACK, 0) });
+        return out;
+    });
+    return writeFile(kept, tracks.division);
+}
+
+/**
+ *     The tracks keepChannels keeps of a file's: its first track, the conductor's, whole but for the channel events of the
+ *     others, and every other track that plays on one of <paramref name="channels" /> or holds no channel event at all.
+ */
+function tracksOf(tracks, channels) {
+    return tracks.events
         .filter((events, i) => i === 0 || events.every((x) => x.channel === null) || events.some((x) => x.channel !== null && channels.has(x.channel)))
         .map((events) => events.filter((x) => x.channel === null || channels.has(x.channel)));
-    return writeFile(kept, tracks.division);
+}
+
+/**
+ *     What an event sets the state of, which the last of before a range carries into it: a channel's program, controller or
+ *     pitch bend, the tempo, a time or key signature, a track's or instrument's name; a system message and a parameter's
+ *     controller each its own, so that every one is carried; null for any other.
+ */
+function stateKey(event, index) {
+    const [status, first] = event.data;
+    if (event.channel !== null) {
+        const kind = status >> 4;
+        // a parameter's controllers carried each, in order, as they select a parameter, set it and select none again
+        if (kind === 0xb && PARAMETER_CONTROLLERS.has(first)) return `${event.channel}:${kind}:${first}:${index}`;
+        return kind === 0xb ? `${event.channel}:${kind}:${first}` : kind === 0xc || kind === 0xe ? `${event.channel}:${kind}` : null;
+    }
+    if (status === 0xf0 || status === 0xf7) return `system:${index}`;
+    return STATE_METAS.has(first) ? `meta:${first}` : null;
 }
 
 /**

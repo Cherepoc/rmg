@@ -32,14 +32,22 @@ export function readNotes(buffer) {
         at += 8 + length;
     }
 
-    // ticks as seconds, by the tempo at each, a beat half a second until one is set
-    tempos.sort((x, y) => x.ticks - y.ticks);
+    const { secondsOf } = tempoMap(tempos, ticksPerBeat);
+    struck.sort((x, y) => x.start - y.start);
+    return struck.map((x) => ({ channel: x.channel, pitch: x.pitch, velocity: x.velocity, start: secondsOf(x.start), end: secondsOf(x.end) }));
+}
+
+/**
+ *     Ticks as seconds and seconds as ticks, by the tempos a file sets (each its tick and its microseconds a beat, in any
+ *     order), a beat half a second until one is set and a tempo set again at the same tick taking the place of the one
+ *     before; which the notes are read by, and a range of a file cut (midi-filter.js).
+ */
+export function tempoMap(tempos, ticksPerBeat) {
     const marks = [{ ticks: 0, seconds: 0, secondsPerTick: 0.5 / ticksPerBeat }];
-    for (const tempo of tempos) {
+    for (const tempo of [...tempos].sort((x, y) => x.ticks - y.ticks)) {
         const last = marks[marks.length - 1];
         const seconds = last.seconds + (tempo.ticks - last.ticks) * last.secondsPerTick;
         const mark = { ticks: tempo.ticks, seconds, secondsPerTick: tempo.microseconds / 1e6 / ticksPerBeat };
-        // a tempo set again at the same tick takes the place of the one before
         if (last.ticks === tempo.ticks) marks[marks.length - 1] = mark;
         else marks.push(mark);
     }
@@ -50,9 +58,12 @@ export function readNotes(buffer) {
         while (mark + 1 < marks.length && marks[mark + 1].ticks <= ticks) mark++;
         return marks[mark].seconds + (ticks - marks[mark].ticks) * marks[mark].secondsPerTick;
     };
-
-    struck.sort((x, y) => x.start - y.start);
-    return struck.map((x) => ({ channel: x.channel, pitch: x.pitch, velocity: x.velocity, start: secondsOf(x.start), end: secondsOf(x.end) }));
+    const ticksOf = (seconds) => {
+        let at = marks.length - 1;
+        while (at > 0 && marks[at].seconds > seconds) at--;
+        return marks[at].ticks + (seconds - marks[at].seconds) / marks[at].secondsPerTick;
+    };
+    return { secondsOf, ticksOf };
 }
 
 /** A track's notes and tempos, in ticks, from its events between two places in the file. */
