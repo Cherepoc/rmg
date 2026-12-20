@@ -434,34 +434,44 @@ public sealed class FiguresTest
     }
 
     /// <summary>
-    ///     A calibration: the cáscara on a timbale on its bell, louder than its drum, more in the louder sections than in the
-    ///     quieter, where its shell, quieter, keeps it (<see cref="Figure.Sounds" />); Latin's songs given the cáscara, the
-    ///     sections the timbale keeps time on it by their energy against the median.
+    ///     A rule: the cáscara on a timbale on its bell, louder than its drum, the likelier the louder the section, where its
+    ///     shell, quieter, keeps it (<see cref="Figure.Sounds" />); Latin's songs given the cáscara, each section the timbale
+    ///     keeps time on played again set half a step quieter than the song and half a step louder (at the ends the
+    ///     timbale mostly leaves the cáscara to another drum), so that the same draw meets both, and the louder never moves
+    ///     a section from the bell to the shell.
     /// </summary>
     [Test]
     public async Task ACascaraOnATimbale_IsOnItsBell_MoreInTheLouderSections()
     {
         var genre = GenrePresets.With("latin", GenreChoices.Figures[FigurePlayer.Time], ("cascara32", 1), ("cascara23", 1));
         var timbale = DrumGroups.GetTrackNumber(DrumDefinitions.Timbale);
-        var sections = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
+        // the share of the timbale's cáscara strokes on its bell in each appearance of the section, none where it plays none
+        static double?[] Bell(CorpusSong song, int track, int id) => [..song.Map.Plays.Where(x => !x.IsEnding && song.Map.Sections[x.Index].SectionId == id).Select(play =>
+        {
+            var codes = (song.Song.Notes!.GetValueOrDefault(track)?.ToArray() ?? []).Where(x => x.IsWithin(play.Span.Start, play.Span.End) && x.Value.Pitches[0] is DrumSounds.TimbaleShell or DrumSounds.TimbaleBell)
+                .Select(x => x.Value.Pitches[0]).ToArray();
+            return codes.Length == 0 ? (double?)null : codes.Count(x => x == DrumSounds.TimbaleBell) / (double)codes.Length;
+        })];
+        var rows = TestCorpus.InParallel(Enumerable.Range(0, 256), seed =>
         {
             var song = TestCorpus.Get(seed, new SongOverrides(Genre: genre));
-            if (!song.Song.Notes!.TryGetValue(timbale, out var notes))
-                return [];
-            var energies = song.Trace.Where(x => x.Point == TracePoints.SectionEnergy).ToDictionary(x => x.Section, x => ((SectionEnergyTrace)x.Value!).Energy);
-            return song.Map.Sections.Select(span => (Energy: energies[span.SectionId], Codes: notes
-                    .Where(x => x.Position >= span.Start && x.Position < span.End && x.Value.Pitches[0] is DrumSounds.TimbaleShell or DrumSounds.TimbaleBell)
-                    .Select(x => x.Value.Pitches[0]).ToArray()))
-                .Where(x => x.Codes.Length > 0).ToArray();
+            var form = (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+            return song.Map.Sections.Select(x => x.SectionId).Distinct().Where(id => Bell(song, timbale, id).Any(x => x is not null)).Select(id =>
+            {
+                CorpusSong At(double energy) => TestCorpus.Get(seed, song.Overrides with { Sets = [new Set(form.KeyOf(id), SongSets.Energy.Name, null, energy)] });
+                return (Seed: seed, Id: id, Quiet: Bell(At(-0.5), timbale, id), Loud: Bell(At(0.5), timbale, id));
+            }).ToArray();
         }).SelectMany(x => x).ToArray();
-        var median = sections.Select(x => x.Energy).Order().ElementAt(sections.Length / 2);
-        double Bell(bool louder) => sections.Where(x => x.Energy >= median == louder).Average(x => x.Codes.Count(c => c == DrumSounds.TimbaleBell) / (double)x.Codes.Length);
-        var (quieter, louder) = (Bell(false), Bell(true));
-        Console.WriteLine($"the cáscara on a timbale in {sections.Length} sections: on the bell {quieter:P0} in the quieter half, {louder:P0} in the louder, on the shell the rest");
-        // against the mechanism breaking (seen over 55, 41, 54 and 15 sections at offsets 0, a million, 153000000 and
-        // 621000000: the bell 50%, 50%, 52% and 29% in the quieter half, 90%, 100%, 90% and 100% in the louder)
-        await Assert.That(sections.Length).IsGreaterThan(8);
-        await Assert.That(louder).IsGreaterThan(quieter);
+        // the appearances the timbale keeps time on at both ends
+        var both = rows.SelectMany(row => row.Quiet.Zip(row.Loud, (quiet, loud) => (row.Seed, row.Id, Quiet: quiet, Loud: loud)))
+            .Where(x => x is { Quiet: not null, Loud: not null }).ToArray();
+        Console.WriteLine($"the cáscara on a timbale in {rows.Length} sections, {both.Length} appearances at both ends: on the bell {both.Average(x => x.Quiet!.Value):P0} set quieter, "
+                          + $"{both.Average(x => x.Loud!.Value):P0} louder, on the shell the rest");
+        await Assert.That(both.Where(x => x.Loud < x.Quiet - 1e-9).Select(x => $"seed {x.Seed}, section {x.Id}: the bell {x.Quiet:P0} quieter, {x.Loud:P0} louder")).IsEmpty();
+        // seen over 256 songs 17 and 25 appearances, on the bell 0% and 32% set quieter, 53% and 96% louder, at offsets
+        // 20807000000 and 0
+        await Assert.That(both.Length).IsGreaterThan(8);
+        await Assert.That(both.Average(x => x.Loud!.Value)).IsGreaterThan(both.Average(x => x.Quiet!.Value));
     }
 
     /// <summary>
