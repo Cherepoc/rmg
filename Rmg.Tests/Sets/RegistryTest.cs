@@ -224,7 +224,7 @@ public sealed class RegistryTest
         ["Progression"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
         ["Push"] = [("Composition/Pushes.cs", 1), ("Composition/Sets.cs", 1)],
         ["Rests"] = [("Composition/Arrangement.cs", 1), ("Composition/Sets.cs", 1)],
-        ["Rhythms"] = [("Composition/DrumRoles.cs", 3), ("Composition/GenreRhythm.cs", 1), ("Composition/Sets.cs", 3), ("Composition/SongDecisions.cs", 1), ("Composition/SongTracks.cs", 2)],
+        ["Rhythms"] = [("Composition/DrumRoles.cs", 3), ("Composition/GenreRhythm.cs", 1), ("Composition/Sets.cs", 2), ("Composition/SongDecisions.cs", 1), ("Composition/SongTracks.cs", 2)],
         ["Riff"] = [("Composition/Mood.cs", 1), ("Composition/SectionGenerator.cs", 4), ("Composition/Sets.cs", 1), ("Composition/SongStages.cs", 1)],
         ["Scale"] = [("Composition/ChordScales.cs", 1), ("Composition/Mood.cs", 1), ("Composition/Scales.cs", 2), ("Composition/Sets.cs", 2), ("Composition/SongGenerator.cs", 1)],
         ["SectionChanges"] = [("Composition/SectionMeter.cs", 1), ("Composition/SectionTempo.cs", 2), ("Composition/Sets.cs", 2), ("Composition/ShortBars.cs", 1), ("Composition/SongStages.cs", 1)],
@@ -422,14 +422,14 @@ public sealed class RegistryTest
     }
 
     /// <summary>
-    ///     Every entry outside the parts' choices has its rule an appearance plays it otherwise by worded
-    ///     (<see cref="SongGenerator.SectionValueRules" />); that each lands where it is drawn is held by where it records
-    ///     (<see cref="EveryEntryRecorded" />).
+    ///     Every entry has its rule an appearance plays it otherwise by worded (<see cref="SongGenerator.SectionValueRules" />), a
+    ///     part's as it recorded it where a rule played it otherwise (<see cref="PartValue" />); that each entry outside the parts'
+    ///     choices lands where it is drawn is held by where it records (<see cref="EveryEntryRecorded" />).
     /// </summary>
     [Test]
     public async Task Landings()
     {
-        await Assert.That(SongGenerator.SectionValueRules.Keys.Order()).IsEquivalentTo(OwnEntries.Select(x => x.Name).Order());
+        await Assert.That(SongGenerator.SectionValueRules.Keys.Order()).IsEquivalentTo(SongSets.Settable.Keys.Order());
     }
 
     /// <summary>The table's options counted by their class and its reason, beside the entries' (<see cref="Classes" />).</summary>

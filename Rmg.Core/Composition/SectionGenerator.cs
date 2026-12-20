@@ -256,8 +256,10 @@ internal sealed class SectionGenerator
     /// <param name="FeelChange">Its change of the song's feel, none for the song's, which its lines were made in.</param>
     /// <param name="Chords">Its chords' shapes, its pool and the pick the section's state makes of it (<see cref="ChordKinds" />).</param>
     /// <param name="ChordBars">Its bars' picks of the pool and their roles' chords, and the bass's ways into and onto them (<see cref="ChordBarKinds" />).</param>
+    /// <param name="Feels">Its riff's and bass's feels as drawn, with nothing set, and as played, by track, which a loop playing their lines plays.</param>
     private sealed record LoopSource(int Id, LineDevices Devices,
-        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars, SectionCourse Course);
+        ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars, SectionCourse Course,
+        ImmutableDictionary<int, (int Drawn, int Used)> Feels);
 
     /// <summary>The kinds of a section's state that pick its chords' shapes, which a loop takes from its source.</summary>
     private static readonly IStateKind[] ChordKinds = [CompositionStateKinds.ChordPool.Collection, CompositionStateKinds.ChordPool.Index];
@@ -442,7 +444,8 @@ internal sealed class SectionGenerator
             (used, _) => breakdown ? (new SetValue(SongSets.NameOfTimeFeel(1), null), StageRule.Breakdown) : (used, null)).Used.Option!);
         StateTrace.RecordSection(TracePoints.TimeFeel, SectionTrace, sectionId, $"{timeFeel}", timeFeel);
         // the drums from a sequence of their own, so that the pitched tracks are the same whichever drums the song plays
-        var drums = _drums.GenerateDrums(Stream(sectionId, SectionStream.Drums), sectionId, sectionStateMap, activeDrumTrackNumbers, doubles, feelLeads, sectionRoles, sectionStrokes, barDrums, barStateTimelineMap, sectionRhythm, timeFeel, meter).ToArray();
+        var feels = new Dictionary<int, (int Drawn, int Used)>();
+        var drums = _drums.GenerateDrums(Stream(sectionId, SectionStream.Drums), sectionId, sectionStateMap, activeDrumTrackNumbers, doubles, feelLeads, sectionRoles, sectionStrokes, barDrums, barStateTimelineMap, sectionRhythm, timeFeel, meter, feels).ToArray();
         // a loop's riff and bass playing the first section's, its devices the first's, its own drawn all the same; each device
         // the editor sets in place of the drawn, the section's rules playing over either (SongSets.LineDevices), what it drew
         // played as the rules play it over the other devices as drawn, and what it played over them as played, recorded
@@ -512,7 +515,11 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.SungEighths, SectionTrace, sectionId, $"{sung}", sung);
         if (looped)
             StateTrace.RecordSection(TracePoints.LinesFrom, SectionTrace, sectionId, $"{Source.Id}", Source.Id);
-        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, sung, powerChords.Used, chugs.Used, drone.Used, riffHook.Used, twinLead.Used, form, looped).ToArray();
+        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, sung, powerChords.Used, chugs.Used, drone.Used, riffHook.Used, twinLead.Used, form, looped, feels).ToArray();
+        // what it plays otherwise of a part's rhythm or feel set it, and why, recorded where a rule does
+        var partValues = PartValues(sectionId, looped, sectionRoles, doubles, feelLeads, feels);
+        foreach (var value in partValues)
+            SongSets.Record(sectionId, value.Value);
         // the section's pattern played once, twice or four times, its melody as a question and its answer, from a sequence
         // of its own, the less conventional the section the likelier it plays other than twice
         var plays = DrawPlays(sectionId, plan.Role, playsLean, meter.Phrases);
@@ -570,7 +577,7 @@ internal sealed class SectionGenerator
             looped ? Source.Id : null,
             _genre,
             deceptive
-        ) { Voiced = voiced, SixFour = sixFour, Course = course, Devices = devices.ToImmutable(), Gated = course != SectionCourse.Flat && _courseReaders.Gate, HarmonySets = harmonySets,
+        ) { Voiced = voiced, SixFour = sixFour, Course = course, Devices = devices.ToImmutable(), PartValues = partValues, Gated = course != SectionCourse.Flat && _courseReaders.Gate, HarmonySets = harmonySets,
             // turned by its course but where the editor sets it a time feel other than the song's, which it then keeps
             Turns = course != SectionCourse.Flat && _courseReaders.Feel && timeFeel != 0 && timeFeel == drawnFeel,
             // each part's bar patterns, the drums' the section's scheme's, the riff's its own's
@@ -580,9 +587,104 @@ internal sealed class SectionGenerator
         if (plan.IsFirst && _root is null)
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
-                feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap, course);
+                feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap, course,
+                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => feels[x.Track]));
         // every part, which each appearance leaves out of it what it rests
         return section;
+    }
+
+    /// <summary>
+    ///     What a section plays otherwise of a part's rhythm or feel set it, the rule it plays it by and its cause, where a rule
+    ///     does (<see cref="PartValue" />), read from what the section made, which draws nothing: a loop's riff and bass playing
+    ///     its source's lines, made in their rhythm and feel (Loop), what plays the source's as set or drawn; a part the song
+    ///     pins playing its genre's rhythm in every bar, its feel as set (Held); and a drum role's set that none of its drums
+    ///     plays, each doubling a drum of another role, in its rhythm and feel, or on another's feel (Excludes), what it plays
+    ///     the other's, or no drum of it in the section's groove (Absent), nothing played but a fill, which plays by its drum's
+    ///     own rhythm. A rhythm's setting as it is set, from 0 to 1, none played where it plays another's or nothing; a feel by
+    ///     its name; each drawn as it would play unset after the rule. None of a part the song leaves out, whose set is not
+    ///     applied (<see cref="SongSets.PartOfEntry" />).
+    /// </summary>
+    /// <param name="feels">Each track's feel in the section's groove, as drawn and as played, by its track: the drums in the groove alone among the drums.</param>
+    private ImmutableArray<PartValue> PartValues(int sectionId, bool looped, ImmutableDictionary<int, StateMap> sectionRoles,
+        ImmutableDictionary<int, Doubling> doubles, ImmutableDictionary<int, int> feelLeads, Dictionary<int, (int Drawn, int Used)> feels)
+    {
+        var key = _keyOf(sectionId);
+        var values = ImmutableArray.CreateBuilder<PartValue>();
+        foreach (var part in Enum.GetValues<RhythmPart>())
+        {
+            var (rhythm, feel) = (SongSets.RhythmOf(part), SongSets.FeelOf(part));
+            double Inherited(string setting) => GenreRhythm.ValueOf(_genre, part, setting);
+            var settings = rhythm.Options.Select(x => (Setting: x, Set: _sets.Of(rhythm, key, x))).Where(x => x.Set is not null).ToArray();
+            var feelSet = _sets.Of(feel, key, null);
+            // each set played otherwise than set recorded, a setting's with what plays it, none where another's or nothing plays,
+            // and what would play it unset
+            void Rhythm(Func<string, double?> drawn, Func<string, double?> used, StageRule rule, string? cause, bool held = false)
+            {
+                foreach (var (setting, set) in settings.Where(x => !held || GenreRhythm.Settings.Any(s => s.Name == x.Setting)))
+                    if (used(setting) is not { } value || Math.Abs(value - set!.Value!.Value) > 1e-9)
+                        values.Add(new PartValue(new SectionValueTrace(rhythm.Name, setting, new SetValue(setting, drawn(setting)), new SetValue(setting, used(setting)), null) { Rule = rule }, cause));
+            }
+            void Feel(int? drawn, int? used, StageRule rule, string? cause)
+            {
+                if (feelSet is not null && (used is not { } value || Feels.NameOf(value) != feelSet.Option))
+                    values.Add(new PartValue(new SectionValueTrace(feel.Name, null, new SetValue(drawn is { } d ? Feels.NameOf(d) : null, null),
+                        new SetValue(used is { } u ? Feels.NameOf(u) : null, null), null) { Rule = rule }, cause));
+            }
+
+            if (settings.Length == 0 && feelSet is null || rhythm.Part is { } of && _absent.Contains(of))
+                continue;
+            if (rhythm.Part == TrackRole.Drum)
+            {
+                // the role as the page names it
+                var label = GenreRhythm.LabelOf(part).ToLowerInvariant();
+                // the drums of its role in the section's groove, and a drum of another's role it plays on
+                int[] tracks = [.._tracks.SongDrums.Select(DrumGroups.GetTrackNumber).Order().Where(x => feels.ContainsKey(x) && DrumRoles.PartOf(_drums.SectionRole(sectionRoles, x)) == part)];
+                string Drum(int track) => DrumGroups.GetDrum(track).Name.ToLowerInvariant();
+                int? Another(int? lead) => lead is { } other && DrumRoles.PartOf(_drums.SectionRole(sectionRoles, other)) != part ? other : null;
+                if (tracks.Length == 0)
+                {
+                    var cause = $"no drum of the {label} plays in the groove here";
+                    Rhythm(_ => null, _ => null, StageRule.Absent, cause);
+                    Feel(null, null, StageRule.Absent, cause);
+                    continue;
+                }
+                // its rhythm another's where every drum of it is pinned or doubles another's, the first's rule told
+                var rhythmRules = tracks.Select(x => Pinned(x) ? (Rule: StageRule.Held, Cause: $"the song pins the {label} to its genre's rhythm in every section")
+                    : Another(doubles.GetValueOrDefault(x)?.Lead) is { } lead ? (StageRule.Excludes, $"the {Drum(x)} doubles the {Drum(lead)}, playing its rhythm") : ((StageRule Rule, string Cause)?)null).ToArray();
+                if (rhythmRules.All(x => x is not null) && rhythmRules[0] is { } byRhythm)
+                {
+                    double? Held(string setting) => byRhythm.Rule == StageRule.Held ? Inherited(setting) : null;
+                    Rhythm(x => Inherited(x), Held, byRhythm.Rule, byRhythm.Cause, byRhythm.Rule == StageRule.Held);
+                }
+                // and its feel another's where every drum of it doubles another's or plays on its feel, drawn as the other plays it
+                var feelRules = tracks.Select(x => Another(doubles.GetValueOrDefault(x)?.Lead) is { } lead ? (Track: x, Lead: lead, Cause: $"the {Drum(x)} doubles the {Drum(lead)}, playing its feel")
+                    : Another(feelLeads.TryGetValue(x, out var on) ? on : null) is { } led ? (x, led, $"the {Drum(x)} plays on the {Drum(led)}'s feel") : ((int Track, int Lead, string Cause)?)null).ToArray();
+                if (feelRules.All(x => x is not null) && feelRules[0] is { } byFeel)
+                    Feel(feels[byFeel.Lead].Used, feels[byFeel.Track].Used, StageRule.Excludes, byFeel.Cause);
+                continue;
+            }
+
+            // a pitched part's own track
+            if (_tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && x.Value.Role.HasNotesOfItsOwn() && GenreRhythm.PartOf(x.Value.Role) == part)
+                    .Select(x => (int?)x.Key)
+                    .FirstOrDefault() is not { } pitched)
+                continue;
+            if (looped && Source.Feels.TryGetValue(pitched, out var source))
+            {
+                // the source's as it plays, set or drawn, unset alike
+                var (sources, sourceKey) = ((_root ?? this)._sets, _keyOf(Source.Id));
+                double? Played(string setting) => sources.Of(rhythm, sourceKey, setting)?.Value ?? Inherited(setting);
+                Rhythm(Played, Played, StageRule.Loop, null);
+                Feel(source.Used, source.Used, StageRule.Loop, null);
+            }
+            else if (Pinned(pitched))
+                Rhythm(x => Inherited(x), x => Inherited(x), StageRule.Held, $"the song pins the {SongDescriptions.PartName(_tracks.Definitions[pitched].Role)} to its genre's rhythm in every section", true);
+        }
+
+        return values.ToImmutable();
+
+        // whether the song pins a track's part to its figure, its rhythm played as given (PatternGenerator)
+        bool Pinned(int track) => _tracks.Definitions[track].StateMap.GetStateValue(CompositionStateKinds.Pinned) > 0;
     }
 
     /// <summary>
@@ -1218,6 +1320,7 @@ internal sealed class SectionGenerator
     }
 
     /// <summary>The pitched tracks, each making its patterns on its own, over the section's state, and how many bar patterns each has, none for a track with none of its own.</summary>
+    /// <param name="feels">Each track's feel as drawn and as played, by its number, to which each track with notes of its own adds its own.</param>
     private IEnumerable<(int Track, GeneratedBars Bars, SectionLine? Line, int Patterns)> GeneratePitchedTracks(
         int sectionId,
         StateMap sectionStateMap,
@@ -1234,7 +1337,8 @@ internal sealed class SectionGenerator
         bool riffHook,
         bool twinLead,
         SectionForm form,
-        bool looped
+        bool looped,
+        Dictionary<int, (int Drawn, int Used)> feels
     )
     {
         foreach (var trackNumber in _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack).Select(x => x.Key))
@@ -1254,7 +1358,7 @@ internal sealed class SectionGenerator
 
             // each track from a sequence of its own
             var context = Stream(sectionId, SectionStream.PitchedTracks, trackNumber);
-            var trackStateMap = TrackStateMap(context, trackNumber, sectionId, sectionStateMap, sectionRhythm, sung, powerChords, pedal, drone, twinLead, form);
+            var trackStateMap = TrackStateMap(context, trackNumber, sectionId, sectionStateMap, sectionRhythm, sung, powerChords, pedal, drone, twinLead, form, feels);
             // a hooked melody's repeats moved along the scale over another chord (LinePattern.Hook)
             if (hooks && hookMoves && _tracks.Definitions[trackNumber].Role == TrackRole.Melody)
                 trackStateMap = trackStateMap.With(CompositionStateKinds.LineHookMoves, 1);
@@ -1421,7 +1525,9 @@ internal sealed class SectionGenerator
     ///     busyness, the melody's and the riff's line scales, the riff in power chords, the chords broken now and then, and
     ///     its fullness by the section's energy, over the section's state.
     /// </summary>
-    private StateMap TrackStateMap(IGenerationContext context, int trackNumber, int sectionId, StateMap sectionStateMap, SectionRhythm sectionRhythm, bool sung, bool powerChords, bool pedal, bool drone, bool twinLead, SectionForm form)
+    /// <param name="feels">Each track's feel as drawn, with no set, and as played, by its number, to which the track's is added.</param>
+    private StateMap TrackStateMap(IGenerationContext context, int trackNumber, int sectionId, StateMap sectionStateMap, SectionRhythm sectionRhythm, bool sung, bool powerChords, bool pedal, bool drone, bool twinLead,
+        SectionForm form, Dictionary<int, (int Drawn, int Used)> feels)
     {
         // a section's chords move more smoothly or more in blocks than the song's, and its melody more or less by step,
         // and is as busy as the section has it
@@ -1513,10 +1619,12 @@ internal sealed class SectionGenerator
         // fuller and busier the more energy the section has, as its drums are
         // and the part in the section as the editor sets it
         var part = GenreRhythm.PartOf(_tracks.Definitions[trackNumber].Role);
-        var trackStateMap = CreateSectionTrackLayer(context, trackNumber, sectionRhythm, sectionRhythm.Energy, null)
+        var unset = CreateSectionTrackLayer(context, trackNumber, sectionRhythm, sectionRhythm.Energy, null)
             .MergeWith(sectionStateMap)
-            .MergeWith(sectionTrackLayer.ToStateMap(context))
-            .MergeWith(part is { } setPart ? _sets.Of(_keyOf(sectionId), setPart, _genre) : StateMap.Default);
+            .MergeWith(sectionTrackLayer.ToStateMap(context));
+        var trackStateMap = unset.MergeWith(part is { } setPart ? _sets.Of(_keyOf(sectionId), setPart, _genre) : StateMap.Default);
+        // its feel as drawn and as played, which a loop playing its line plays
+        feels[trackNumber] = (Feels.Of(unset), Feels.Of(trackStateMap));
         if (part is { } played)
             RecordPartFeel(sectionId, trackNumber, played, trackStateMap);
         return trackStateMap;
@@ -2033,6 +2141,13 @@ internal sealed record GeneratedSection(
     /// <summary>What it drew and played of a device the editor sets, a switch's at its option (<see cref="Devices" />).</summary>
     public SectionValueTrace DeviceOf(Settable entry, string? option) => Devices.Single(x => x.Choice == entry.Name && x.Option == (entry.ByOption ? option : null));
 
+    /// <summary>
+    ///     What it played otherwise of a part's rhythm, feel or arpeggio set it and the rule it played it by, only where a rule
+    ///     did (<see cref="PartValue" />): the section's, a loop's bass and riff, a pinned part's rhythm, a drum's on another's
+    ///     and a drum role no drum plays, and an appearance's own, a heavy one's whole chords (<see cref="Appear" />).
+    /// </summary>
+    public required ImmutableArray<PartValue> PartValues { get; init; }
+
     /// <summary>Whether its course plays the loop's gate, a course that is not flat in a song whose courses play it (<see cref="SectionCourses.Gate" />).</summary>
     public bool Gated { get; init; }
 
@@ -2124,11 +2239,23 @@ internal sealed record GeneratedSection(
             sets.Record(SongSets.Plays, new SetValue(option, unset.Section.Resting.Contains(part.Part) ? 0 : 1), new SetValue(option, arranged.Section.Resting.Contains(part.Part) ? 0 : 1));
         }
         sets.Record(SongSets.Texture, new SetValue(SongSets.NameOfTexture(unset.Section.TextureKind), null), new SetValue(SongSets.NameOfTexture(arranged.Section.TextureKind), null));
+        // a part's arpeggio set unheard where a heavy appearance strikes its chords whole, recorded as the appearance's own (Held)
+        var none = GenreChoices.Name(nameof(ArpeggioPattern.None));
+        ImmutableArray<PartValue> heavy = Form.Kind != SectionFormKind.Heavy ? [] :
+        [
+            ..Form.Programs.Keys.Order().Select(x => (Track: x, Entry: SongSets.ArpeggioOf(Roles[x])))
+                .Where(x => x.Entry is not null && sets.Of(x.Entry, null) is { } set && set.Option != none)
+                .Select(x => new PartValue(new SectionValueTrace(x.Entry!.Name, null, new SetValue(none, null), new SetValue(none, null), sets.Index) { Rule = StageRule.Held },
+                    $"the heavy {SongDescriptions.RoleName(Role).ToLowerInvariant()} strikes every chord whole, the {SongDescriptions.PartName(Roles[x.Track])} on {GeneralMidi.Programs[Form.Programs[x.Track]].ToLowerInvariant()}"))
+        ];
+        foreach (var value in heavy)
+            sets.Record(value.Value);
         return (arranged.Section with
         {
             DrawnResting = drawnResting,
             Entering = entering,
-            Unset = new UnsetArrangement(unset.Section.Resting, unset.Section.TextureKind, unset.Section.PhraseSilent, unset.Section.AloneParts, unset.Section.PlaysRules)
+            Unset = new UnsetArrangement(unset.Section.Resting, unset.Section.TextureKind, unset.Section.PhraseSilent, unset.Section.AloneParts, unset.Section.PlaysRules),
+            PartValues = [..PartValues, ..heavy]
         }).Appear(identity, isFirst, arranged.Improvisation);
 
         // the parts it rests and how it brings them in, with the parts set to play and to rest and the texture set, each rule

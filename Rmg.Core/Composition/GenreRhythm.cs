@@ -73,6 +73,13 @@ internal static class GenreRhythm
         return StateMap.FromStates([..states.Where(x => !x.IsDefault)]);
     }
 
+    /// <summary>A part's rhythm setting as its genre shifts it, from -1 through 0, as it is, to 1; none where the genre names none.</summary>
+    public static double ShiftOf(Genre genre, RhythmPart part, string setting) =>
+        GenreChoices.Rhythms[part] is var choice && genre.Names(choice) ? genre.Shift(choice, setting) : 0;
+
+    /// <summary>A part's rhythm setting as its genre gives it, on the scale a set takes it, from 0 to 1, its middle where the genre names none.</summary>
+    public static double ValueOf(Genre genre, RhythmPart part, string setting) => (ShiftOf(genre, part, setting) + 1) / 2;
+
     /// <summary>The part of a pitched role whose rhythm a genre may move; none for one that has none of its own.</summary>
     public static RhythmPart? PartOf(TrackRole role) => role switch
     {
@@ -88,7 +95,7 @@ internal static class GenreRhythm
 
     /// <summary>The melody's busyness moved by the genre's.</summary>
     public static MelodyBusyness Of(Genre genre, MelodyBusyness busyness) =>
-        new(Math.Clamp(busyness.Value + BusynessRange * genre.Shift(GenreChoices.Rhythms[RhythmPart.Melody], "busyness"), 0, 1));
+        new(Math.Clamp(busyness.Value + BusynessRange * ShiftOf(genre, RhythmPart.Melody, "busyness"), 0, 1));
 }
 
 /// <summary>A part whose rhythm a genre may move: a pitched part, or the drums of a role.</summary>

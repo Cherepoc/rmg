@@ -97,7 +97,7 @@ public static class SongGenerator
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
-            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..FiguresOverridden(song, staged.Figures), ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged)] },
+            song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { Overridden = [..song.Edits.Overridden, ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged)] },
             Offers = OffersOf(song, staged) };
     }
 
@@ -203,37 +203,13 @@ public static class SongGenerator
     };
 
     /// <summary>
-    ///     Each figure the editor set a player in a section that a rule of the section played otherwise where it plays: one
-    ///     that does not fit its meter, a calm section's none, a breakdown's kick with its riff or a figure another player shares;
-    ///     an appearance's set as its variant laid it, and a set for every appearance as each variant of the section laid it that
-    ///     sets no figure of the player's own.
-    /// </summary>
-    private static IEnumerable<Overridden> FiguresOverridden(SongDecisions song, ImmutableDictionary<SectionVariant, ImmutableDictionary<FigurePlayer, string>> laid) =>
-        from set in song.Sets.All
-        from figure in GenreChoices.Figures.Where(x => x.Value.Name == set.Choice)
-        let player = figure.Key
-        // the variants the set reaches, and those of them that laid another figure, its own rhythm set as none laid
-        let reached = song.Variants.Where(variant => song.KeyOf(variant.Id) == set.Section && (set.Appearance is { } own
-            ? variant.Own == own
-            : variant.Own is not { } at || !song.Sets.All.Any(x => x.Section == set.Section && x.Choice == set.Choice && x.Appearance == at)))
-        let missed = reached.Where(variant => laid.GetValueOrDefault(variant)?.GetValueOrDefault(player) != (set.Option == Figures.Own ? null : set.Option)).ToArray()
-        where missed.Length > 0
-        select new Overridden("set", missed.All(variant => song.SectionOf(variant).Form.Kind == SectionFormKind.Calm)
-            ? "a calm section plays its parts' own rhythms"
-            : "a rule of the section plays another figure here, or the part does not play it: its meter, "
-              + (missed.Any(variant => song.SectionOf(variant).TimeFeel != 0) ? "its drums in half or double time, " : "")
-              + "its breakdown, a figure another part shares or a part the song leaves out")
-            { Section = set.Section.Value, Choice = set.Choice, Appearance = set.Appearance };
-
-    /// <summary>
-    ///     Each value the editor set a section of its own, not a part's (<see cref="SongSets.PartEntries" />), that the section
-    ///     plays otherwise, or not to be heard, where an appearance it reaches plays, one set for every appearance in any that
-    ///     sets none of its own at its address; each rule that does so named once. A set whose appearance the song does not
-    ///     play, or of who plays or the instrument of a part the song leaves out, is not applied, told already.
+    ///     Each value the editor set a section, of its own or a part's, that the section plays otherwise, or not to be heard,
+    ///     where an appearance it reaches plays, one set for every appearance in any that sets none of its own at its address;
+    ///     each rule that does so named once. A set whose appearance the song does not play, or of who plays or the instrument of
+    ///     a part the song leaves out, is not applied, told already.
     /// </summary>
     private static IEnumerable<Overridden> SectionValuesOverridden(SongDecisions song, SongDraft staged) =>
         from set in song.Sets.All
-        where SongSets.PartEntries.All(x => x.Name != set.Choice)
         where set.Choice != SongSets.Plays.Name || !song.Absent.Contains(SongSets.PartOf(set.Option!))
         where SongSets.PartOfEntry(set.Choice, set.Option) is not { } part || !song.Absent.Contains(part)
         let entry = SongSets.Settable[set.Choice]
@@ -945,7 +921,8 @@ public static class SongGenerator
     ///     applied, a template's own chords played in its place among them; a section's own chords by theirs alike; a part's
     ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); a meter by the
     ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); a device of the bass, the riff or the
-    ///     melody, and of the harmony, by the rule its section recorded (<see cref="GeneratedSection.Devices" />); and none for an energy.
+    ///     melody, and of the harmony, by the rule its section recorded (<see cref="GeneratedSection.Devices" />); a part's rhythm, feel,
+    ///     figure and arpeggio by the rule recorded where it was played otherwise (<see cref="PartValue" />); and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -1010,7 +987,21 @@ public static class SongGenerator
             .Concat(SongSets.SoloDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
                 song.Soloing.Values.GetValueOrDefault((index, x.Name, set.Option!)) is { Rule: not null } ? SoloCause(song, x, set.Option!, index) : null))))
             .Concat(SongSets.DrumRoleDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
-                song.DrumRoleAt(song.Played[index], x) is { Rule: { } rule } value && value.Used.Option != set.Option ? DrumRoleWords(song, x, rule, index) : null)))).ToImmutableDictionary();
+                song.DrumRoleAt(song.Played[index], x) is { Rule: { } rule } value && value.Used.Option != set.Option ? DrumRoleWords(song, x, rule, index) : null))))
+            .Concat(SongSets.PartEntries.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                PartRule(song, staged, x, set, index))))).ToImmutableDictionary();
+
+        // the rule an appearance plays a part's rhythm, feel, figure or arpeggio set otherwise by, as the place that played it so
+        // recorded it, only where one did (PartValue): a figure's where the figures were laid, by the appearance's section as it
+        // plays it (SongDraft.FigureValues); the others' where its section was made, or where the appearance itself was, a heavy
+        // one's whole chords (GeneratedSection.PartValues); a loop's worded by the loop, every other's by the cause it recorded
+        private static string? PartRule(SongDecisions song, SongDraft staged, Settable entry, Set set, int index)
+        {
+            var value = GenreChoices.Figures.Where(x => x.Value.Name == entry.Name).Select(x => (FigurePlayer?)x.Key).FirstOrDefault() is { } player
+                ? staged.FigureValues.GetValueOrDefault((song.VariantAt(index), player))
+                : song.Sections[index].PartValues.FirstOrDefault(x => x.Value.Choice == entry.Name && x.Value.Option == (entry.ByOption ? set.Option : null) && (x.Value.Appearance ?? index) == index);
+            return value is null ? null : value.Value.Rule == StageRule.Loop ? LoopRule(song, index) : value.Cause;
+        }
 
         // a rule of a drum's role in words, as a set's or an option's it would play otherwise (DeviceOffers): a section of
         // percussion only, which plays none of the kit's; a breakdown's ground, led by its kick locked to the riff

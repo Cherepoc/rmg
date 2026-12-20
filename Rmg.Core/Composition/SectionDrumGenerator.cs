@@ -248,6 +248,7 @@ internal sealed class SectionDrumGenerator
     }
 
     /// <summary>The drums the section plays, which make their patterns together, over the drums' shared state.</summary>
+    /// <param name="feels">Each drum's feel as drawn, with nothing set, and as it plays, by its track, to which each drum in the groove adds its own as the drums are made.</param>
     public IEnumerable<GeneratedBars> GenerateDrums(
         IGenerationContext context,
         int sectionId,
@@ -261,7 +262,8 @@ internal sealed class SectionDrumGenerator
         StateTimelineMap barStateTimelineMap,
         SectionRhythm sectionRhythm,
         int timeFeel,
-        Meter meter
+        Meter meter,
+        Dictionary<int, (int Drawn, int Used)> feels
     )
     {
         // the section's time, as a step of every drum's period: half time twice as long, double time half
@@ -276,14 +278,19 @@ internal sealed class SectionDrumGenerator
             .MergeWith(sectionStateMap);
         var songDrums = _tracks.SongDrums.Select(DrumGroups.GetTrackNumber).Order().ToArray();
         var trackStateMaps = new Dictionary<int, StateMap>();
+        // and each one's feel with nothing set, as drawn
+        var drawnFeels = new Dictionary<int, int>();
         foreach (var trackNumber in songDrums.Where(activeDrumTrackNumbers.Contains))
+        {
             // each drum's layer from a sequence of its own, so that it is the same whichever other drums play
-            trackStateMaps[trackNumber] = _trackLayer(_trackStream(sectionId, SectionStream.DrumTracks, trackNumber), trackNumber, sectionRhythm, sectionRhythm.Energy, SectionRole(sectionRoles, trackNumber))
+            var unset = _trackLayer(_trackStream(sectionId, SectionStream.DrumTracks, trackNumber), trackNumber, sectionRhythm, sectionRhythm.Energy, SectionRole(sectionRoles, trackNumber))
                 .MergeWith(groupStateMap)
                 .MergeWith(sectionRoles[trackNumber])
-                .MergeWith(sectionStrokes.TryGetValue(trackNumber, out var stroke) ? DrumStrokes.At(StateDepths.Section, stroke) : StateMap.Default)
-                // and the drums of its role in the section as the editor sets them
-                .MergeWith(_set(sectionId, SectionRole(sectionRoles, trackNumber)));
+                .MergeWith(sectionStrokes.TryGetValue(trackNumber, out var stroke) ? DrumStrokes.At(StateDepths.Section, stroke) : StateMap.Default);
+            drawnFeels[trackNumber] = Feels.Of(unset);
+            // and the drums of its role in the section as the editor sets them
+            trackStateMaps[trackNumber] = unset.MergeWith(_set(sectionId, SectionRole(sectionRoles, trackNumber)));
+        }
         // in double time the kick and the snare double, the drum keeping time no finer than 8ths, as a skank beat's hats
         foreach (var trackNumber in trackStateMaps.Keys.Where(x => timeFeel < 0 && DrumRoles.Of(trackStateMaps[x]) == DrumRole.Time).ToArray())
             trackStateMaps[trackNumber] = trackStateMaps[trackNumber].With(CompositionStateKinds.ShortestNote, DoubleTimeShortest);
@@ -317,6 +324,9 @@ internal sealed class SectionDrumGenerator
         var played = DoubleLeads(trackStateMaps, doubles);
         foreach (var (trackNumber, stateMap) in played)
             SectionGenerator.RecordPartFeel(sectionId, trackNumber, DrumRoles.PartOf(SectionRole(sectionRoles, trackNumber)), stateMap);
+        // the feel each plays as drawn and as it plays, a drum on another's feel the other's
+        foreach (var (trackNumber, stateMap) in played)
+            feels[trackNumber] = (drawnFeels[trackNumber], Feels.Of(feelLeads.TryGetValue(trackNumber, out var lead) && played.TryGetValue(lead, out var led) ? led : stateMap));
         yield return _patterns(meter).GenerateBars(context, sectionId, played, barDrums, doubles, feelLeads, barStateTimelineMap, sectionRhythm, _letterTakes(sectionId));
     }
 }

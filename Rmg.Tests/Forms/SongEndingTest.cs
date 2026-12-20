@@ -297,7 +297,7 @@ public sealed class SongEndingTest
             null,
             Genre.None,
             null
-        ) { Patterns = ImmutableDictionary<TrackRole, int>.Empty, HarmonySets = new HarmonySets([], []) { DrawnLooped = false, DrawnDeceives = false }, Devices = [] };
+        ) { Patterns = ImmutableDictionary<TrackRole, int>.Empty, HarmonySets = new HarmonySets([], []) { DrawnLooped = false, DrawnDeceives = false }, Devices = [], PartValues = [] };
 
         var ending = SongFormGenerator.CreateEnding(section, [earlier], 8, 8, roles);
         var melody = ending.TrackTimelineMap[MelodyTrack].EventTimeline.Single();

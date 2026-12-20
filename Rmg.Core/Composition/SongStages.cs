@@ -30,6 +30,14 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>> AppearanceFigures { get; init; } = ImmutableDictionary<int, ImmutableDictionary<FigurePlayer, string>>.Empty;
 
+    /// <summary>
+    ///     What each section played otherwise of a figure set a player and the rule it played it by, by the section as its
+    ///     appearances play it and the player, only where a rule did (<see cref="Composition.Figures" />): drawn the figure the
+    ///     section drew, played the one laid, or its own rhythm; none before the figures.
+    /// </summary>
+    public ImmutableDictionary<(SectionVariant Variant, FigurePlayer Player), PartValue> FigureValues { get; init; } =
+        ImmutableDictionary<(SectionVariant Variant, FigurePlayer Player), PartValue>.Empty;
+
     /// <summary>The figures a stretch the song plays as a section plays, by its appearance's place: an appearance's own under a solo, its section's as the appearance plays it elsewhere.</summary>
     public ImmutableDictionary<FigurePlayer, string> FiguresAt(SongDecisions song, int index) =>
         AppearanceFigures.GetValueOrDefault(index) ?? Figures.GetValueOrDefault(song.VariantAt(index), ImmutableDictionary<FigurePlayer, string>.Empty);

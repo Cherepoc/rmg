@@ -154,12 +154,13 @@ internet connection.
   grid of its parts by section. A section's order can be changed (drop, move, play again, put back). A section, a part
   in it, a part's bar pattern, its chord changes or who plays in it, a part across the song, or the drums' fill into a
   section can be drawn again (another take, ⚄ or R), or kept as the song made it under a broader take (K, Shift+K for
-  the chords too), in every appearance or in one (A). A part's rhythm and feel can be set per section, whether it plays or rests there and the instrument it
-  plays, and its style (the bass's octaves and cycle, the riff's power chords, chugs, drone and hook, the melody's hook
-  and 8ths, the twin lead), the drums' ghost notes and how often their hi-hat rolls; a section's own values at its head (its energy, bars, how its parts come in, its drums' half or double time,
+  the chords too), in every appearance or in one (A). A part's rhythm, feel, figure and arpeggio can be set per section, whether it plays or rests there, whether it
+  solos, and the instrument it plays, and its style (the bass's octaves and cycle, the riff's power chords, chugs, drone and hook, the melody's hook
+  and 8ths, the twin lead, its articulation, tremolo and level), the drums' ghost notes, how often their hi-hat rolls, their level and each drum's role; a section's own values at its head (its energy, bars, how its parts come in, its drums' half or double time,
   key, tempo, mode, chords, as the genre's progressions or your own numerals, their pace, and its meter, for every
-  appearance) and its effects and tricks (a push, a polymeter, stop time, ensemble hits), each on or off; a part left out of the song at its row's head; and the song's own genre, key, tempo,
-  meter, mood and facets at the map's corner. Every change is listed under Changes, with Undo and Redo; the link
+  appearance) and its effects and tricks (a push, a polymeter, stop time, ensemble hits, a pedal, a turnaround, a vamp, the solos' ways), each on or off; a part left out of the song at its row's head; and the song's own genre, key, tempo,
+  meter, mood and facets at the map's corner. A value a rule of the song plays otherwise, such as a pinned part's rhythm,
+  a loop's bass or a calm section's figure, says so and why. Every change is listed under Changes, with Undo and Redo; the link
   carries them. Below 760 px it is a list of the selected section's parts.
 - **Rating.** Like or dislike a song; the ratings go with the analytics, by the songs' version.
 - **So far** lists the last fifty songs, newest first, kept in the browser; a song walked to keeps its place.

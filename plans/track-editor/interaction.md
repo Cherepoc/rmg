@@ -193,7 +193,8 @@ At a **cell** (a part in a section):
    scope, it adds "the 3rd chorus keeps its own take 4", and Hear it goes to the next appearance that follows the
    every-chorus take.
 4. **The bar pattern** (1b read-only, takes 2c): its letters, "A A B A". Select a bar in the detail view to roll it.
-5. **Values** (3a-3b), folded, remembering its state. The rows of §1.
+5. **Values** (3a-3b), folded, remembering its state. The rows of §1: Plays here, Solos here beside it (3c), and the
+   part's instrument, each where the view offers it.
 6. **How it plays** (RF, then 3c), folded, below.
 7. **Export** (1b): "Bass, whole song (.mid)".
 
@@ -240,15 +241,17 @@ A part's own character in a section, as one list of rows. The rows, their words 
 engine's registry of settable choices; the page names no choice.
 
 - **Groups at a cell:** Rhythm (Figure, Arpeggio, then the rhythm sliders and busyness) and Feel (the part's feel); from 3c,
-  Style and Sound, articulation and tremolo.
+  Style: the part's line devices (the bass's octaves, the riff's chugs), its articulation and tremolo, and its level.
 - **One row per musical idea.** Where one entry refines another, the registry says so, and the refining row shows only
   under the value it refines, named for it. **Arpeggio** is a row of its own: the section's arpeggio for the chords and
   the rhythm part (`C/SectionGenerator.cs:1020-1035`), heard under "Its own rhythm" and under a figure that breaks its
   chords. Under a figure that strikes whole chords it reads "not heard with this figure", and a set one stays in
   Changes the same way. The rhythm part, which has no Figure, shows Arpeggio alone.
 - **The Drums cell** has tabs: **All drums**, then one per role with the registry's labels (today's genre editor's:
-  "Ground (kick)", "Backbeat (snare)", "Time (hi-hat)", "Colour (toms)"), each with Rhythm and Feel, and from 3c the
-  drums taking the role; the drums' level in All drums. The section's drum rows (ghost notes, hat rolls; 3c) follow the tabs.
+  "Ground (kick)", "Backbeat (snare)", "Time (hi-hat)", "Colour (toms)"), each with, from 3c, the drums taking the role
+  first, each a select of the roles that moves it, set for every appearance only as the meter is, then Rhythm and Feel
+  ("Colour (toms): not played here" where no drum plays it). All drums holds the sliders, then the drums' Style, their level.
+  The section's drum rows (ghost notes, hat rolls; 3c) follow the tabs.
 - **All drums** is the page's, not the registry's: one slider per rhythm setting ("Drums: simpler ↔ busier"). Moving
   it writes, as one change, one exact set per drum role: the role's inherited value, served by the edit record, plus
   the registry's step, held at the registry's ends (that role's row says "at its end"). A role with no inherited value

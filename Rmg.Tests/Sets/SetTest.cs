@@ -86,9 +86,12 @@ public sealed class SetTest
             var form = FormOf(song);
             var id = form.SectionIds[0];
             var set = TestCorpus.Get(song.Seed, song.Overrides with { Sets = [new Set(form.KeyOf(id), choice, "eighths", null)] });
-            var figures = (ImmutableDictionary<FigurePlayer, string>?)set.Trace.SingleOrDefault(x => x.Point == TracePoints.Figures && x.Section == id)?.Value;
+            // the figures each appearance of the section plays, its own where it plays a variant of its own (an edited song's)
+            var traced = set.Trace.Concat(set.VariantTrace).Where(x => x.Point == TracePoints.Figures && x.Section == id).ToArray();
+            var plays = Enumerable.Range(0, set.Map.Sections.Length).Where(x => set.Map.Sections[x].SectionId == id)
+                .Select(x => (ImmutableDictionary<FigurePlayer, string>?)(traced.FirstOrDefault(e => e.Appearance == x) ?? traced.FirstOrDefault(e => e.Appearance is null))?.Value).ToArray();
             var reported = set.Song.Edits!.Overridden.Any(x => x.Choice == choice && x.Section == form.KeyOf(id).Value);
-            await Assert.That(figures?.GetValueOrDefault(FigurePlayer.Bass) == "eighths" || reported).IsTrue().Because($"seed {song.Seed}");
+            await Assert.That(plays.All(x => x?.GetValueOrDefault(FigurePlayer.Bass) == "eighths") || reported).IsTrue().Because($"seed {song.Seed}");
             played += reported ? 0 : 1;
             overridden += reported ? 1 : 0;
             // and its own rhythm set, no figure laid

@@ -250,6 +250,14 @@ public sealed record SectionValueTrace(string Choice, string? Option, SetValue D
 public sealed record RefusedValue(SetValue Value, StageRule Rule);
 
 /// <summary>
+///     What a section played otherwise of a part's rhythm, feel, figure or arpeggio set it, recorded only where a rule plays
+///     the set otherwise (<see cref="SongSets.PartEntries" />): the record, its rule typed, and its cause in words, as the rule
+///     found it where it applied, worded there at the record's site, not by the comparer that tells it; none for a loop's,
+///     which the loop words.
+/// </summary>
+internal sealed record PartValue(SectionValueTrace Value, string? Cause);
+
+/// <summary>
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
 ///     and every draw is made as it was: a part's rhythm as a difference from what it inherits, its genre's, added at the
 ///     part's layer in the section, so that every layer below still varies around it as around the genre's, a value set
@@ -915,12 +923,14 @@ public sealed class SongSets
     public static ImmutableArray<ImmutableDictionary<TrackRole, Settable>> PartDevices { get; } = [Articulations, Tremolos, ArticulationModes];
 
     /// <summary>
-    ///     The part an entry of a part's own sets, by the entry's name: an instrument's, an articulation's, a tremolo's and a
-    ///     variant's, a drum's role the drums', and one whose options are parts, a level's and who solos, by its option; none
-    ///     for any other entry.
+    ///     The part an entry of a part's own sets, by the entry's name: a part's rhythm, feel, figure and arpeggio its part's
+    ///     (<see cref="PartEntries" />), a drum role's the drums', an instrument's, an articulation's, a tremolo's and a variant's,
+    ///     a drum's role the drums', and one whose options are parts, a level's and who solos, by its option; none for any other
+    ///     entry.
     /// </summary>
     internal static TrackRole? PartOfEntry(string choice, string? option) =>
         Settable.TryGetValue(choice, out var entry) && entry.OptionsAre == SetOptions.Parts ? option is null ? null : PartOfOption(option)
+        : entry is not null && PartEntries.Contains(entry) ? entry.Part
         : DrumOfEntry(choice) is not null ? TrackRole.Drum
         : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
 
@@ -997,6 +1007,18 @@ public sealed class SongSets
         ..GenreChoices.Figures.Select(x => PartPoolEntry(Figures.RoleOf(x.Key), x.Value, "Figure", "A rule of the section may still play another figure here.")),
         ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them."))
     ];
+
+    /// <summary>The entry of a part's rhythm.</summary>
+    public static Settable RhythmOf(RhythmPart part) => Settable[GenreChoices.Rhythms[part].Name];
+
+    /// <summary>The entry of a part's feel.</summary>
+    public static Settable FeelOf(RhythmPart part) => Settable[GenreChoices.PartFeels[part].Name];
+
+    /// <summary>The entry of a player's figure.</summary>
+    public static Settable FigureOf(FigurePlayer player) => Settable[GenreChoices.Figures[player].Name];
+
+    /// <summary>The entry of a part's arpeggio, none for a part that breaks no chords.</summary>
+    public static Settable? ArpeggioOf(TrackRole role) => GenreChoices.PartArpeggios.TryGetValue(role, out var choice) ? Settable[choice.Name] : null;
 
     /// <summary>
     ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
@@ -1187,11 +1209,11 @@ public sealed class SongSets
     /// </summary>
     internal StateMap Of(SectionKey section, RhythmPart part, Genre genre)
     {
-        var rhythm = GenreChoices.Rhythms[part];
+        var rhythm = RhythmOf(part);
         var layer = StateMap.Default;
         if (GenreRhythm.Settings.Any(x => _sets.ContainsKey((section.Value, rhythm.Name, x.Name))))
         {
-            double Inherited(string setting) => genre.Names(rhythm) ? genre.Shift(rhythm, setting) : 0;
+            double Inherited(string setting) => GenreRhythm.ShiftOf(genre, part, setting);
             // a value set back at what it inherits, as the view gives it on the 0 to 1 scale, the inherited shift exactly
             double Given(string setting) => _sets.TryGetValue((section.Value, rhythm.Name, setting), out var value) && Math.Abs(2 * value!.Value - 1 - Inherited(setting)) > 1e-9
                 ? 2 * value.Value - 1
@@ -1204,10 +1226,9 @@ public sealed class SongSets
     /// <summary>The melody's busyness in a section as it is set, moved as far from the drawn as its value from the genre's.</summary>
     internal MelodyBusyness Busyness(SectionKey section, Genre genre, MelodyBusyness drawn)
     {
-        var rhythm = GenreChoices.Rhythms[RhythmPart.Melody];
-        if (!_sets.TryGetValue((section.Value, rhythm.Name, "busyness"), out var value))
+        if (!_sets.TryGetValue((section.Value, RhythmOf(RhythmPart.Melody).Name, "busyness"), out var value))
             return drawn;
-        var inherited = genre.Names(rhythm) ? genre.Shift(rhythm, "busyness") : 0;
+        var inherited = GenreRhythm.ShiftOf(genre, RhythmPart.Melody, "busyness");
         if (Math.Abs(2 * value!.Value - 1 - inherited) <= 1e-9)
             return drawn;
         return new MelodyBusyness(Math.Clamp(drawn.Value + GenreRhythm.BusynessRange * (2 * value!.Value - 1 - inherited), 0, 1));
@@ -1215,7 +1236,7 @@ public sealed class SongSets
 
     /// <summary>The feel a part is set in a section, none where it plays its own.</summary>
     public int? Feel(SectionKey section, RhythmPart part) =>
-        OptionOf(section, GenreChoices.PartFeels[part].Name) is { } name ? Feels.Weights.Single(x => Feels.NameOf(x.Feel) == name).Feel : null;
+        OptionOf(section, FeelOf(part).Name) is { } name ? Feels.Weights.Single(x => Feels.NameOf(x.Feel) == name).Feel : null;
 
     /// <summary>
     ///     How a part that plays the chords is set to break them in a section, the figure of its song's vocabulary of the
@@ -1223,14 +1244,14 @@ public sealed class SongSets
     /// </summary>
     internal ArpeggioFigure? Arpeggio(SectionKey section, TrackRole role, ImmutableArray<ArpeggioFigure> vocabulary)
     {
-        if (!GenreChoices.PartArpeggios.TryGetValue(role, out var choice) || OptionOf(section, choice.Name) is not { } name)
+        if (ArpeggioOf(role) is not { } entry || OptionOf(section, entry.Name) is not { } name)
             return null;
         var pattern = Enum.GetValues<ArpeggioPattern>().Single(x => GenreChoices.Name(x.ToString()) == name);
         return pattern == ArpeggioPattern.None ? ArpeggioFigure.Whole : vocabulary.FirstOrDefault(x => x.Pattern == pattern) is { Pattern: not ArpeggioPattern.None } own ? own : new ArpeggioFigure(pattern, ArpeggioRhythm.Steady, ChordColour.None);
     }
 
     /// <summary>The figure a player is set in a section, by its name, none where it plays what the section draws.</summary>
-    public string? Figure(SectionKey section, FigurePlayer player) => OptionOf(section, GenreChoices.Figures[player].Name);
+    public string? Figure(SectionKey section, FigurePlayer player) => OptionOf(section, FigureOf(player).Name);
 
     private string? OptionOf(SectionKey section, string choice) =>
         _sets.Keys.Where(x => x.Section == section.Value && x.Choice == choice).Select(x => x.Option).FirstOrDefault();
@@ -1249,4 +1270,7 @@ internal sealed record AppearanceSets(SongSets Sets, int SectionId, SectionKey S
 
     /// <summary>What the appearance plays of an entry and what it would play with none set, recorded (<see cref="SongSets.Decide(Settable, int, SectionKey, int?, SetValue, Func{SetValue, SetValue})" />).</summary>
     public void Record(Settable entry, SetValue drawn, SetValue played) => Sets.Decide(entry, SectionId, Section, Index, drawn, _ => played);
+
+    /// <summary>A value the appearance decided otherwise of a set that lands where its section is made, recorded as its own (<see cref="SongSets.Record" />).</summary>
+    public void Record(SectionValueTrace value) => SongSets.Record(SectionId, value);
 }
