@@ -928,8 +928,11 @@ internal static class Expression
         double BarStart(double position) => Math.Round(position - map.PlaceOf(position).Beat, 6);
         var kicked = DrumGroups.Kick.Tracks.Where(notes.ContainsKey).SelectMany(x => notes[x]).Select(x => BarStart(x.Position)).ToHashSet();
 
+        // the riff's dives, by where it struck them, each held as long, to its section's end, which its twin, played after it,
+        // plays as it does
+        var riffDives = new Dictionary<double, (double Held, double End)>();
         var result = notes.ToBuilder();
-        foreach (var (track, timeline) in notes)
+        foreach (var (track, timeline) in notes.OrderBy(x => definitions[x.Key].Role == TrackRole.RiffTwin))
         {
             var definition = definitions[track];
             var role = definition.Role;
@@ -940,6 +943,10 @@ internal static class Expression
             // a dived note's length, held to the section it dives into, and the notes it lets go of after it
             var held = new double?[timeline.Count];
             var dropped = new bool[timeline.Count];
+            // a twin letting go of the notes the riff let go of after a dive, whether or not it strikes the dived note
+            if (role == TrackRole.RiffTwin)
+                for (var i = 0; i < timeline.Count; i++)
+                    dropped[i] = riffDives.Any(x => timeline[i].Position > x.Key + 1e-6 && timeline[i].Position < x.Value.End - 1e-9);
             // whether an earlier note of the part still sounds where a note starts, as a broken chord's let ring, which a
             // swell, the channel's loudness from the note's start, would duck with it
             var overlapped = new bool[timeline.Count];
@@ -1133,7 +1140,8 @@ internal static class Expression
                     // section has its phrases apart from its source's
                     var phrase = (span.Start, span.PhraseOf(note.Position));
                     // but where it echoes, which plays its notes straight
-                    if (songPinches && !echoes && Pinches(noteProgram) && note.Value.Pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.Octave) == 0
+                    // nor where the riff dives, which its twin dives with
+                    if (songPinches && !echoes && Pinches(noteProgram) && !(role == TrackRole.RiffTwin && riffDives.ContainsKey(Math.Round(note.Position, 6))) && note.Value.Pitches.Length == 1 && state.GetStateValue(CompositionStateKinds.Octave) == 0
                         && role.PlaysLine() && role != TrackRole.Bass
                         && state.GetStateValue(CompositionStateKinds.PalmMute) == 0 && !pinchedPhrases.Contains(phrase) && !isRelease
                         && note.Value.Duration * beatSeconds(note.Position) >= PinchShortest
@@ -1174,17 +1182,24 @@ internal static class Expression
 
                     // the riff's longest note of its last bar before a louder section diving into it, where the song dives, the
                     // riff letting go of its notes after it, as a guitarist leaves the riff for the bar
-                    // only in the section's own stretch, whose next appearance it dives into
-                    if (own && songDives && !echoes && role.Source() is TrackRole.Riff && !isSolo && Pinches(noteProgram) && note.Value.Pitches.Length <= 2
-                        && note.Position >= span.LastBar - 1e-9 && LongestOfBar(timeline, i, span) && !holds.Meets(Hold.Stop, span.LastBar, span.End)
-                        && liftsInto(index)
-                        && note.Value.Duration >= 1 && note.Value.Duration * beatSeconds(note.Position) >= PinchShortest
-                        && state.GetStateValue(CompositionStateKinds.Pinch) == 0 && Pinching(note.Position, 1).TestProbability(DiveChance))
+                    // only in the section's own stretch, whose next appearance it dives into; its twin diving where it does,
+                    // on the note it doubles, so that the two leave the riff together
+                    if (role == TrackRole.RiffTwin
+                            ? riffDives.ContainsKey(Math.Round(note.Position, 6))
+                            : own && songDives && !echoes && role == TrackRole.Riff && !isSolo && Pinches(noteProgram) && note.Value.Pitches.Length <= 2
+                              && note.Position >= span.LastBar - 1e-9 && LongestOfBar(timeline, i, span) && !holds.Meets(Hold.Stop, span.LastBar, span.End)
+                              && liftsInto(index)
+                              && note.Value.Duration >= 1 && note.Value.Duration * beatSeconds(note.Position) >= PinchShortest
+                              && state.GetStateValue(CompositionStateKinds.Pinch) == 0 && Pinching(note.Position, 1).TestProbability(DiveChance))
                     {
                         state = state.With(CompositionStateKinds.Bend, (int)BendKind.Dive).With(CompositionStateKinds.BendDepth, -DiveDepth).With(CompositionStateKinds.BendRise, 0)
                             .With(CompositionStateKinds.Vibrato, 0).With(CompositionStateKinds.WideVibrato, 0).With(CompositionStateKinds.VibratoRate, 0).With(CompositionStateKinds.VibratoDelay, 0);
                         // held through to the louder section's downbeat, where the band plays on to it, so that the dive is heard
-                        held[i] = Math.Max(note.Value.Duration, trackCuts.Where(x => x > note.Position + 1e-9).Append(span.End).Min() - note.Position);
+                        held[i] = role == TrackRole.RiffTwin
+                            ? riffDives[Math.Round(note.Position, 6)].Held
+                            : Math.Max(note.Value.Duration, trackCuts.Where(x => x > note.Position + 1e-9).Append(span.End).Min() - note.Position);
+                        if (role == TrackRole.Riff)
+                            riffDives[Math.Round(note.Position, 6)] = (held[i]!.Value, span.End);
                         for (var next = i + 1; next < timeline.Count && timeline[next].Position < span.End - 1e-9; next++)
                             dropped[next] = true;
                     }

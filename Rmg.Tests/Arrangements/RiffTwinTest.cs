@@ -45,6 +45,41 @@ public sealed class RiffTwinTest
     }
 
     /// <summary>
+    ///     A rule over songs given a riff and its twin: the twin dives where the riff dives, on the note it doubles, held as
+    ///     long (<see cref="BendKind.Dive" />), wherever it plays the section, and lets go of the rest of the section with it;
+    ///     and dives nowhere else.
+    /// </summary>
+    [Test]
+    public async Task ATwin_DivesWithTheRiff_AndLetsGoOfTheSectionWithIt()
+    {
+        var dives = 0;
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 256), seed => TestCorpus.Get(seed, new SongOverrides(
+                     Parts: ImmutableDictionary<TrackRole, bool>.Empty.Add(TrackRole.Riff, true).Add(TrackRole.RiffTwin, true)))))
+        {
+            static bool Dives(TimelineItem<RealizedNote> x) => x.Value.State.GetStateValue(CompositionStateKinds.Bend) == (int)BendKind.Dive;
+            var riff = song.Song.Notes![song.Song.Track(TrackRole.Riff)].Where(Dives).ToArray();
+            var twin = song.Song.Notes!.GetValueOrDefault(song.Song.Track(TrackRole.RiffTwin))?.ToArray() ?? [];
+            var riffDives = riff.Select(x => Math.Round(x.Position, 6)).ToHashSet();
+            await Assert.That(twin.Where(Dives).Where(x => !riffDives.Contains(Math.Round(x.Position, 6))).Select(x => x.Position)).IsEmpty().Because($"seed {song.Seed}: the twin diving where the riff does not");
+            // where the twin plays the section the riff dives in
+            foreach (var dive in riff)
+            {
+                var where = $"seed {song.Seed}, the riff's dive at {dive.Position}";
+                var span = song.Map.PlayingAt(dive.Position)!.Value.Span;
+                if (!twin.Any(x => x.IsWithin(span.Start, span.End)))
+                    continue;
+                var with = twin.Where(x => Math.Abs(x.Position - dive.Position) < 1e-6).ToArray();
+                await Assert.That(with.Length == 1 && Dives(with[0]) && Math.Abs(with[0].Value.Duration - dive.Value.Duration) < 1e-6).IsTrue().Because(where);
+                await Assert.That(twin.Where(x => x.Position > dive.Position + 1e-6 && x.Position < span.End - 1e-6)).IsEmpty().Because(where);
+                dives++;
+            }
+        }
+
+        // a dive with a twin is rare: seen 1 and 2 over 256 songs at offsets 20807000000 and 0
+        Console.WriteLine($"{dives} dives of a riff with its twin");
+    }
+
+    /// <summary>
     ///     A rule over the drawn songs: a song draws a twin only with a riff, panned apart from it, and a song without one
     ///     plays no twin's note. A twin is rare in them, so that their count is only a floor against the draw breaking.
     /// </summary>
