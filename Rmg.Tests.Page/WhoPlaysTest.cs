@@ -306,6 +306,27 @@ public sealed class WhoPlaysTest(Site site)
     }
 
     [Test]
+    public async Task UseForNewSongsToo_WhoseSongTheServerIsTooBusyFor_LeavesThePartsPanelAsItWas()
+    {
+        await using var page = await SongPage.Open(site);
+        var (_, row) = await LeavePadOut(page);
+        // so that the song asked for is not the one the map kept, the first ask and the page's three more turned away
+        await page.MoveSongVolume();
+        page.Busy = 4;
+
+        await row.Locator(".map-use-new").ClickAsync();
+        await page.Until(async () => (await page.Page.Locator(".map-message-text").TextContentAsync() ?? "").StartsWith("Your change was not made: "), "the change said not made", 20);
+        await Assert.That(page.Busy).IsEqualTo(0);
+
+        // the part not given for every song, still this song's own, Generate as it was
+        await Assert.That(await PanelGiven(page, "pad").IsCheckedAsync()).IsFalse();
+        await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (1)");
+        await Assert.That(await page.Page.Locator("#all-off").IsHiddenAsync()).IsTrue();
+        await Assert.That(await page.IsGenerateEnabled()).IsTrue();
+        await Assert.That(page.Errors.Where(x => !x.Contains("503"))).IsEmpty();
+    }
+
+    [Test]
     public async Task DeleteOnACellRestingByItsSet_TakesTheSetOut()
     {
         await using var page = await SongPage.Open(site);

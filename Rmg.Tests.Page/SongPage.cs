@@ -224,6 +224,24 @@ public sealed class SongPage : IAsyncDisposable
                 asked.End(ended, at, answered);
     }
 
+    /// <summary>
+    ///     The song's volume moved a step down, which the song is asked for with, so that the next song asked for is none the
+    ///     map has kept (app.js keptView) and goes to the server; the file offered for download made again first, and come.
+    /// </summary>
+    public async Task MoveSongVolume()
+    {
+        var asked = Requests.Count;
+        await Page.EvaluateAsync("""
+            () => {
+                const volume = document.getElementById("song-volume");
+                volume.value = String(Number(volume.value) - Number(volume.step));
+                volume.dispatchEvent(new Event("input"));
+            }
+            """);
+        await Until(() => Requests.Count > asked, "the download made again");
+        await Settled();
+    }
+
     /// <summary>Waits until the condition holds, and fails saying what was asked for if it does not in time.</summary>
     public async Task Until(Func<Task<bool>> condition, string what, int seconds = 10)
     {

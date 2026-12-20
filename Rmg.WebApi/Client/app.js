@@ -1265,6 +1265,8 @@ function fileName() {
 }
 
 const BUSY = "The server is busy. Trying again…";
+// what a change of the song in the map says where its song could not be made, before why, which says to try again
+const NOT_MADE = "Your change was not made";
 const BUSY_RETRIES = 3;
 
 /**
@@ -1409,7 +1411,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             }
             if (!response.ok) {
                 if (signal?.aborted) return false;
-                setStatus(`Could not generate a song: ${await describeFailure(response, true)}`, true);
+                setStatus(`${edit !== null ? edit.notMade ?? NOT_MADE : "Could not generate a song"}: ${await describeFailure(response, true)}`, true);
                 track("song_failed", { detail: `http ${response.status}` });
                 return false;
             }
@@ -1578,7 +1580,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // one let go of for a later change is not a failure: that change is asking for its own song
         if (signal?.aborted) return false;
 
-        setStatus(`Could not generate a song: ${error.message}`, true);
+        setStatus(`${edit !== null ? edit.notMade ?? NOT_MADE : "Could not generate a song"}: ${error.message}`, true);
         track("song_failed", { detail: error.name || "failed" });
         return false;
     } finally {
@@ -3899,8 +3901,10 @@ const editState = () => ({
  */
 function changeEdits({ form, takes, sets, values, every }, edit) {
     const kind = editKind({ form, takes, sets, values });
+    const before = beforeChange();
     returnToEdited();
-    editHistory.undo.push({ state: editState(), label: edit.message.replace(/\.$/, "") });
+    const pushed = { state: editState(), label: edit.message.replace(/\.$/, "") };
+    editHistory.undo.push(pushed);
     editHistory.redo = [];
     // Use for new songs too: a value of the song's own given for every song, in the panel and kept for the next visit
     if (every !== null) {
@@ -3922,8 +3926,16 @@ function changeEdits({ form, takes, sets, values, every }, edit) {
     pageTakes = takes;
     pageSets = sets;
     pageValues = values;
-    remakeEdited(edit, kind);
+    remakeEdited(edit, kind, before, () => {
+        editHistory.undo = editHistory.undo.filter((x) => x !== pushed);
+    });
 }
+
+/**
+ *     What a change of the song puts back where its song cannot be made (putBack): its undo and redo, the settings for every
+ *     song, what a link held unused, and Hear unedited.
+ */
+const beforeChange = () => ({ history: { undo: [...editHistory.undo], redo: [...editHistory.redo] }, state: editState(), isAnyGenre, isUnedited });
 
 /**
  *     What kind of change of the song a change in the map is, which the analytics count it by, and nothing of what it
@@ -3941,10 +3953,12 @@ function editKind({ takes, sets, values }) {
 function stepHistory(isUndo) {
     const from = isUndo ? editHistory.undo : editHistory.redo;
     const to = isUndo ? editHistory.redo : editHistory.undo;
+    if (from.length === 0) return;
+    const before = beforeChange();
     const step = from.pop();
-    if (step === undefined) return;
     const wasUnedited = returnToEdited();
-    to.push({ state: editState(), label: step.label });
+    const moved = { state: editState(), label: step.label };
+    to.push(moved);
     const isSettings = JSON.stringify(step.state.settings) !== JSON.stringify(settings);
     settings = structuredClone(step.state.settings);
     if (isSettings) {
@@ -3968,7 +3982,11 @@ function stepHistory(isUndo) {
         showUnusedChange(message);
         return;
     }
-    remakeEdited({ message, target: null, join: null, isStep: true }, null);
+    // one whose song cannot be made is not undone or redone, the step back where it was
+    remakeEdited({ message, target: null, join: null, notMade: isUndo ? "Not undone" : "Not redone" }, null, before, () => {
+        const [undo, redo] = [editHistory.undo.filter((x) => x !== moved), editHistory.redo.filter((x) => x !== moved)];
+        editHistory = isUndo ? { undo: [...undo, step], redo } : { undo, redo: [...redo, step] };
+    });
 }
 
 /**
@@ -4027,9 +4045,12 @@ function showUnusedChange(message) {
 
 /**
  *     The song made again with your order as the page has it, as a remake of the settings is, the one before it let go of;
- *     a change of a kind (editKind) told once its song comes, an undo or a redo not.
+ *     a change of a kind (editKind) told once its song comes, an undo or a redo not. A change whose song cannot be made, the
+ *     server too busy after its tries (requestSong) or refusing it, is taken back (putBack): never shown as made, nor in
+ *     Changes or the undo, the song as it was, and the line saying it was not made and why. Its own entries of the history
+ *     are taken out by <paramref name="takeOut" /> where another has changed the history since.
  */
-function remakeEdited(edit, kind) {
+function remakeEdited(edit, kind, before, takeOut) {
     showHistory();
     map.refresh();
     if (songSeed === null) return;
@@ -4037,37 +4058,73 @@ function remakeEdited(edit, kind) {
     cancelDownloadRefresh();
     regeneration = new AbortController();
     const signal = regeneration.signal;
-    const pushed = editHistory.undo.at(-1);
-    unmade = { kinds: [...(unmade?.kinds ?? []), ...(kind === null ? [] : [kind])] };
+    // carried with those before it whose songs never came, to before the first of them
+    unmade = {
+        kinds: [...(unmade?.kinds ?? []), ...(kind === null ? [] : [kind])],
+        before: unmade?.before ?? before,
+        takeOuts: [...(unmade?.takeOuts ?? []), takeOut],
+        tops: [editHistory.undo.at(-1), editHistory.redo.at(-1)],
+    };
     generate(songSeed, { isRemade: true, signal, edit }).then((made) => {
-        if (signal.aborted) return;
-        settleUnmade(made);
-        if (made) return;
-        // a change the song could not be made with is taken back, the song's order the page's again
-        if (!edit.isStep && editHistory.undo.at(-1) === pushed) editHistory.undo.pop();
-        pageForm = songForm;
-        pageTakes = songTakes;
-        pageSets = songSets;
-        pageValues = songValues;
-        showHistory();
-        map.refresh();
+        if (!signal.aborted) settleUnmade(made);
     }).finally(() => {
         if (regeneration?.signal === signal) regeneration = null;
     });
 }
 
 /**
+ *     The changes whose song could not be made taken back: the page's changes as they were before the first of them
+ *     (beforeChange), their undo and redo, the settings for every song, what a link held unused, and Hear unedited; where
+ *     something has changed the history since without letting go of their song, such as a line of what a link held taken
+ *     out, their own entries alone taken out of it, by what each is, and the rest of it kept. The song's own order, takes,
+ *     sets and values the page's again.
+ */
+function putBack({ before: { history, state, isAnyGenre: wasAnyGenre, isUnedited: wasUnedited }, takeOuts, tops }) {
+    const isHistorySame = editHistory.undo.at(-1) === tops[0] && editHistory.redo.at(-1) === tops[1];
+    if (isHistorySame) {
+        editHistory = history;
+        songUnused = state.unused;
+        songUnusedValues = state.unusedValues;
+        songUnusedTakes = state.unusedTakes;
+        songUnusedSets = state.unusedSets;
+    } else for (const takeOut of [...takeOuts].reverse()) takeOut();
+    setUnedited(wasUnedited);
+    if (JSON.stringify(state.settings) !== JSON.stringify(settings) || wasAnyGenre !== isAnyGenre) {
+        settings = structuredClone(state.settings);
+        isAnyGenre = wasAnyGenre;
+        keepAnyGenre(isAnyGenre);
+        keepCurrentSettings();
+        showGenre();
+        showSettings();
+        showGiven();
+        showEveryPartOff();
+    }
+    map.notRemaking();
+    pageForm = songForm;
+    pageTakes = songTakes;
+    pageSets = songSets;
+    pageValues = songValues;
+    showName();
+    showMapButton();
+    showHistory();
+    map.refresh();
+}
+
+/**
  *     The changes of the song on the page whose song has not come, carried by the remake to come where one is let go of for
- *     another, whose song has them too: their kinds (editKind), each told once it comes; null for none.
+ *     another, whose song has them too: their kinds (editKind), each told once it comes, and, to take them back where it
+ *     cannot be made (putBack), the page before the first of them (beforeChange), each one's way to take its own entries
+ *     out of the history, and the history's ends as the last left them; null for none.
  */
 let unmade = null;
 
-/** A remake of the song on the page ended, not let go of: the changes it carried told where its song came, and forgotten; they are given back. */
+/** A remake of the song on the page ended, not let go of: the changes it carried told where its song came, taken back where it did not, and forgotten. */
 function settleUnmade(made) {
     const changes = unmade;
     unmade = null;
-    if (made && changes !== null) for (const kind of changes.kinds) track("edit", { detail: kind });
-    return changes;
+    if (changes === null) return;
+    if (made) for (const kind of changes.kinds) track("edit", { detail: kind });
+    else putBack(changes);
 }
 
 /**
@@ -4115,9 +4172,8 @@ function remakeHeard(said) {
     const wanted = isUnedited;
     generate(songSeed, { isRemade: true, signal, goesOn: true, said }).then((made) => {
         if (signal.aborted) return;
+        if (!made && isUnedited === wanted) setUnedited(!wanted);
         settleUnmade(made);
-        if (made || isUnedited !== wanted) return;
-        setUnedited(!wanted);
     }).finally(() => {
         if (regeneration?.signal === signal) regeneration = null;
     });

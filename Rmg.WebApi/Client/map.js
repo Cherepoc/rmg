@@ -5239,6 +5239,11 @@ export function createMap({
             showSelected();
             showBadges();
         },
+        /** The song no longer being made again, its marks taken off, as a change it could not be made with leaves it as it was. */
+        notRemaking() {
+            sectionLane.classList.remove("is-remaking");
+            for (const row of cells) for (const cell of row) cell.classList.remove("is-remaking");
+        },
         /** Whether a change can be taken back, and one taken back taken again. */
         setHistory({ canUndo, canRedo }) {
             undoing.disabled = !canUndo;
