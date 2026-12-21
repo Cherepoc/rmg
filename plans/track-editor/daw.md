@@ -325,7 +325,24 @@ Both are in the one lanes region and in Lanes ▾, the value lanes under **Value
   `api/songs/options`, as `LinkLengthTest` does) and prints the keys that change per song, the sparse keys apart, and
   for N = 4, 6, 8 the share of songs whose default shows a changing instrument, beside the baseline "every changing
   instrument and every override"; a calibration test over the same 64 keeps a wide bound on that share, the range seen
-  written beside it and here; a rule test on a few seeds asserts at least one lane where any key changes. The user's choices are kept in this browser as `rmg.map.lanes`, `{"shown": [...], "hidden":
+  written beside it and here; a rule test on a few seeds asserts at least one lane where any key changes. The listing
+  is `lanes.js`'s too (`laneKeys`, `songLanes`: the excluded entries, an entry's keys, a key's part, taking the entries,
+  the grid's parts and who plays' entry), so that the report and the calibration measure the page's own list. A part's
+  lane has no value where the part rests: as it plays, where it has no notes; as drawn, where who plays was drawn
+  resting (its `section.plays.<part>` drawn value, which the view gives every appearance; where it gives none, what
+  plays), so that an override making a part rest does not make its lanes vanish. Who plays' own lanes, whose value is
+  the playing itself, never rest. **N = 10** (`lanes.js` `DEFAULT_LANES`, measured 21 December 2026, `LanesTest`): of
+  the 64 songs 32 change an instrument, which the default shows in 8 of them at N = 4 (25%), 17 at 6 (53%), 21 at 8
+  (66%) and 25 at 10 (78%), the baseline showing all 32; songs change 6 to 51 keys, a median of 18, who plays' lanes
+  (the pad's changing in 50 songs, the drums' in 33) and the tempo and the levels among them since they are lanes. The 7
+  missed are songs where ten keys or more change as rarely as their instrument, most often 3 to 6 times, a section's
+  feel changing in every part at once often among them. 10 is the largest measured, its step gaining as much as the one
+  before, and 10 lanes are 200 px under the grid. Ties broken by where lanes change (those whose change positions, the
+  appearances they change at, fewer other lanes share first, then Lanes ▾'s order) were measured beside it and gained
+  nothing: 8, 18, 21 and 23 at N = 4, 6, 8 and 10, so ties stay in Lanes ▾'s order. The calibration's bound: at least
+  half (78% seen) of at least 16 songs (32 seen). The appearances counted are the song's order: its tail, the ending, is
+  blank as the intro is, though
+  the view gives it values. The user's choices are kept in this browser as `rmg.map.lanes`, `{"shown": [...], "hidden":
   [...], "heights": {key: px}}`: a key shows if it is in `shown`, or the default shows it and it is not in `hidden`; Show all that
   change and Hide all write the two sets. Read against the served entries, an unknown key dropped, a height outside 40–200 px dropped; a malformed value
   replaced by `{shown: [], hidden: [], heights: {}}` and said once in the console.
@@ -935,7 +952,7 @@ D1. Lanes drawn and chosen, read-only: the region, `valueText`, Lanes ▾, the d
    not shown by default; the `lanes.js` calibration and rule tests; hidden on a phone.
 D2. Selecting and editing from a lane: focus selects, `revealRow` (focus kept on the segment), the transient This,
    Enter and Escape, Delete, Same as before (key and button) and its refusals, the take keys' message, focus after a
-   remake. Tests: each case; the block at Every after arrowing along a lane; Same as before removing the segment's
+   remake. The value lanes' R, K, [ ] and A say "Takes are on the grid: press ↑" in the message line: D2's, not D1's. Tests: each case; the block at Every after arrowing along a lane; Same as before removing the segment's
    own override; the meter's at Every; below 1280 px Enter scrolls to the row.
 
 E1. (Runs second, after 0.) `LaneKinds`: every kind classed with its landing and served value (timeline or notes),

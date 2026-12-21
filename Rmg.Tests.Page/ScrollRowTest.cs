@@ -52,8 +52,10 @@ public sealed class ScrollRowTest(Site site)
         await Assert.That(await page.Page.EvaluateAsync<double>("() => { const s = document.querySelector('.map-scroller'); return s.offsetHeight - s.clientHeight; }")).IsEqualTo(0);
         await Assert.That(await page.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.map-scroller')).scrollbarWidth")).IsEqualTo("none");
 
-        // Tab from the grid to − Fit +, then on past the bar
+        // Tab from the grid through the lanes grid to − Fit +, then on past the bar
         await page.Page.Locator(".map-grid [tabindex='0']").FocusAsync();
+        await page.Page.Keyboard.PressAsync("Tab");
+        await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.querySelector('.map-value-lanes').contains(document.activeElement)")).IsTrue();
         await page.Page.Keyboard.PressAsync("Tab");
         await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.className")).IsEqualTo("map-zoom-out");
         await page.Page.Keyboard.PressAsync("Tab");

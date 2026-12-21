@@ -124,6 +124,8 @@ and **your order**.
 | **Loop** | loops the selected section | L | 1b |
 | **Position** (the ruler) | the cursor, where Play starts and Stop returns: a click or a drag on the ruler puts it there, seeking (and playing on while playing), as the seek bar does; Stop returns to it, and a Stop already there goes to the start, the cursor with it. Its value said as "1:05, bar 33", changed when you move it, not as the song plays | ← → by bar, Home / End (the ruler) | DAW |
 | **Zoom out** (−) / **Fit** / **Zoom in** (+) | the lanes' scale halved, fitted to the window, doubled, kept in this browser; − and + keep the cursor where it is in view, the view's middle otherwise. In the scroll row's head, under the lanes (DAW; in the header before) | − ; 0 ; = or + | DAW |
+| **Lanes ▾** ("Lanes ▾ 14 change", named "Lanes, 14 change", described "Choose lanes") | in the ruler's head: how many of the song's value lanes change, and a list of them, **Choose lanes**: a filter, focused as it opens ("Filter lanes"), matching "Song › Values › Key"; **Show all that change** and **Hide all**, of the lanes the filter shows; the song's lanes, then each part's under its name and Values, each ticked where it is shown, "changes 2 times" beside one that changes (as the song drew it, between each appearance that has a value and the one before that has one). A tick shows a lane, an untick hides it, kept in this browser (`rmg.map.lanes`: a key the server does not serve dropped, a choice not of its shape replaced by none and said once in the console). Unticked, a song shows the 10 lanes that change least often, at least once (`lanes.js`, `DEFAULT_LANES`), and every one you overrode | Enter or Space opens it; Escape closes it, focus back on Lanes ▾; Shift+Tab from its filter back to Lanes ▾, the list open, and Tab from Lanes ▾ into it; focus leaving the list for anywhere but Lanes ▾ closes it | DAW |
+| **Lanes grid** (the value lanes) | under the grid, a lane for each decision the editor can change along the song (an instrument, a key, a mode, a device, who plays, the tempo and the levels until their playing lanes take them (E2b); not the chords' own, nor a rhythm setting), a segment an appearance, what plays there: the song's lanes first, then each part's under its name; its head the entry's words ("Instrument") or, where they do not name its own subject, its name ("Ground (kick)'s feel"). A segment named "Chords' instrument in the 2nd chorus: Clean, overridden" (or "played otherwise", "no value", "rests"), its words whole in its title; a click puts the cursor at its appearance's start (§1), focus on it. Read-only until selecting and editing from a lane come (D2) | ↑ ↓ ← → Home End; ↑ from its first lane into the grid's last row; Escape, I (§8) | DAW |
 | **Inspector width** (the handle) | where the inspector is docked (≥ 1280), a 6 px separator on its left edge sets its width: a drag, the width following the pointer, or a key; between 320 px and the window less 480 px, 360 px where none is set, kept in this browser (a stored width not a number replaced by 360 and said once in the console), clamped again as the window changes. Its value said as "360 pixels"; the lanes follow, and at Fit still fit | ← widens, → narrows, by 16 px (the inspector is on the right) | DAW |
 | **Bass, whole song (.mid)** | the part export (§4) | | 1b |
 | **Bass in this chorus (.mid)** | the part export over the cell's appearance alone (§4); none where the part rests | | 4 |
@@ -203,6 +205,8 @@ and **your order**.
 | **Badge** `⚄n` filled / `⚄n` unfilled / `=` / `●`; **boxed** | your take / from a broader take / kept original / overridden (its name); for this appearance only |
 | **Thin unfilled block** | a dropped appearance (ghost) |
 | **Hue** of a section block | its role |
+| **Value lane** (20 px) | a pool's or a switch's value a bar, its words where it changes from the appearance before that has one, a faint tick at each other appearance's start; an amount's a step line; `●` where you overrode it, boxed for this appearance alone; `!` where a rule plays it otherwise than set or drawn |
+| **Dotted line** in a value lane | no value there: the song decided none, or the part rests (no notes); the intro and the ending blank. Hatching still means "being remade" |
 | **Ruler marks** | a bar's number at its start, thinned to what fits; a faint divider at a section's start, its name where it fits; the playhead, a line; the cursor, a small accent triangle from the ruler's top, shown only while the playhead is elsewhere |
 
 No meaning rests on colour alone: the badges differ in shape, and each cell's and block's accessible name carries its
@@ -460,7 +464,7 @@ The map is the same at every width above 760 px; only the inspector's place chan
 
 | Width | Layout |
 |---|---|
-| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · the ruler 24, sticky under the header while the lanes are in sight · lane · grid · detail 260, the inspector docked right at 360 px, sticky under the header, its width set by the handle on its left edge (Inspector width, §2) between 320 px and the window less 480 px and kept in this browser. The lanes at a scale of their own (16 px a second), scrolled across with their heads kept, the overview's window showing what they show, the playhead followed while playing until the user scrolls · the scroll row under the lanes, on the window's bottom while they are in sight, 8 px of room and a line above it: − Fit + in its head (− and + keep the cursor where it is in view, the view's middle otherwise), and in its track, 16 px, the lanes' bar, theirs hidden, spanning only their tracks and kept in step with them both ways (a drag of it is a scroll by hand). `#status` reaches the user through the message line (D2). |
+| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · the ruler 24, sticky under the header while the lanes are in sight, Lanes ▾ in its head · lane · grid · the value lanes, 20 px each, the song's first, then each part's under its name (Lanes grid, §2; none on a phone) · detail 260, the inspector docked right at 360 px, sticky under the header, its width set by the handle on its left edge (Inspector width, §2) between 320 px and the window less 480 px and kept in this browser. The lanes at a scale of their own (16 px a second), scrolled across with their heads kept, the overview's window showing what they show, the playhead followed while playing until the user scrolls · the scroll row under the lanes, on the window's bottom while they are in sight, 8 px of room and a line above it: − Fit + in its head (− and + keep the cursor where it is in view, the view's middle otherwise), and in its track, 16 px, the lanes' bar, theirs hidden, spanning only their tracks and kept in step with them both ways (a drag of it is a scroll by hand). `#status` reaches the user through the message line (D2). |
 | **1040-1279** | The same, the inspector under the detail, at the lanes' width. No drawer covers the selection. |
 | **760-1039** | The same as 1040-1279: the inspector under the detail, the page scrolling (the bottom sheet cut, the owner, 14 December 2026: the editor scrolls, nothing has to fit). |
 | **< 760** | From 2e, the parts list. Header: Play, Undo, Redo, Hear unedited, Changes (n), Close. Then the section lane, with its ⋯ (the order actions and the concerns' takes, as on touch), the selected section's chords, and its parts as rows: name, state, ‹ ⚄ ›, mute, solo. Changes (n) opens a sheet with the full Changes tab, whose rows offer only ✕ and Hear it. Values and How it plays are not offered here, so the switch, in the parts list's header, governs takes only. Before 2e, Map is hidden below 760 (§5). |
@@ -473,9 +477,9 @@ hover and focus.
 ## 8. Keyboard and focus
 
 **Tab order:** the song panel → the map's header (Play, ▶ Play from here, Stop, Undo, Redo, Hear unedited, Loop,
-Close map, the message line's buttons) → the song bar's chips → **the ruler** (one stop, Position; its head cell,
-Lanes ▾'s place, empty for now) → **the section lane** (one stop) → the grid (one stop) → **the scroll row's** − Fit +
-(its bar no stop: the lanes scroll by keys) → the detail view's bar strip (one stop) → **the inspector's handle** (Inspector width, one stop, docked only) → the inspector's tabs → its rows →
+Close map, the message line's buttons) → the song bar's chips → **Lanes ▾** (the ruler's head) → **the ruler** (one
+stop, Position) → **the section lane** (one stop) → the grid (one stop) → **the lanes grid** (one stop, where a lane is
+shown) → **the scroll row's** − Fit + (its bar no stop: the lanes scroll by keys) → the detail view's bar strip (one stop) → **the inspector's handle** (Inspector width, one stop, docked only) → the inspector's tabs → its rows →
 the page below.
 
 **On the ruler** (DAW). Its keys count from the playhead while the song plays, and from the cursor otherwise.
@@ -486,6 +490,16 @@ the page below.
 | ← | the cursor to the current bar's start, or the bar before's within 0.25 s of it, seeking |
 | Home / End | the cursor to the song's start / end, seeking |
 | Space, Shift+Space, L, U | Play/Pause, Play from here (the selection), Loop, Hear unedited, as in the grid |
+
+**In the lanes grid** (DAW, D1: read-only; selecting from a lane, Enter to its row, Delete and Same as before come in D2).
+
+| Key | Does |
+|---|---|
+| ↑ ↓ | the lane above or below, at the same appearance; ↑ from the first lane into the grid's last row at the same appearance, where ↓ from the grid's last row comes back |
+| ← → , Home/End | the appearance before or after, the first or the last |
+| Esc | the grid's corner |
+| I | the inspector's first control |
+| U, L, Space, Shift+Space | as in the grid |
 
 **On the inspector's handle** (DAW, docked only).
 
@@ -514,7 +528,7 @@ The map binds no Alt+arrow: Alt+← and Alt+→ stay the browser's Back and Forw
 
 | Key | Does |
 |---|---|
-| Arrows, Home/End, Ctrl+Home | move focus; the focused cell or head is selected. ↑ from a column head goes to the lane |
+| Arrows, Home/End, Ctrl+Home | move focus; the focused cell or head is selected. ↑ from a column head goes to the lane; ↓ from the last row to the lanes grid's first lane, where a lane is shown |
 | Enter | into the bar strip |
 | Esc | bar strip → its cell; a cell or a head → the corner; the corner → Close map, without closing |
 | R, [ ], K, Shift+K | Another take, Previous/Next take, Keep the original, Keep the chords too |

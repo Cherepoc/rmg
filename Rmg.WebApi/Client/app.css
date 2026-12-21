@@ -2699,7 +2699,7 @@ body.editing .map {
     gap: 4px;
 }
 
-/* the ruler, under the header as the page scrolls, over the lanes' heads, under the menus; its head empty for now */
+/* the ruler, under the header as the page scrolls, over the lanes' heads, under the menus; Lanes ▾ in its head */
 .map-ruler {
     position: sticky;
     top: var(--header-height, 44px);
@@ -2708,6 +2708,87 @@ body.editing .map {
     grid-template-columns: var(--head) minmax(0, 1fr);
     height: 24px;
     background: var(--panel);
+}
+
+.map-ruler-head {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+/* Lanes ▾, small, how many of the song's lanes change after it */
+.map-lanes-button {
+    padding: 0 6px;
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: calc(var(--head) - 8px);
+}
+
+.map-lanes-count {
+    color: var(--muted);
+}
+
+/* Lanes ▾'s list: its filter and its buttons, then the lanes by their owner, scrolled where it is longer than the window has room */
+.map-lanes-menu {
+    width: 300px;
+    max-height: min(480px, 70vh);
+    overflow-y: auto;
+    gap: 6px;
+}
+
+.map-lanes-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.map-lanes-actions > button {
+    flex: 1 1 auto;
+    padding: 2px 6px;
+    font-size: 12px;
+    border: 1px solid var(--border);
+}
+
+.map-lanes-group[hidden],
+.map-lanes-item[hidden] {
+    display: none;
+}
+
+.map-lanes-group-name,
+.map-lanes-kind {
+    margin: 6px 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.map-lanes-kind {
+    margin-top: 0;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.map-lanes-item {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 0;
+    font-size: 13px;
+}
+
+.map-lanes-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.map-lanes-changes {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--muted);
 }
 
 /* its marks, as wide as the lanes' tracks, moved across with them (map.js); a press or a drag on it puts the cursor */
@@ -3061,6 +3142,149 @@ body.editing .map {
 
 .map-row.map-heads .map-track {
     height: 22px;
+}
+
+/* the value lanes under the grid (daw §4), 20 px each, a part's under its name, its colour on their heads' edge */
+.map-value-lanes {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 6px;
+}
+
+.map-value-lanes[hidden] {
+    display: none;
+}
+
+.map-value-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.map-value-group-name {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+    width: var(--head);
+    box-sizing: border-box;
+    padding: 4px 0 0 8px;
+    border-left: 4px solid hsl(var(--hue) 65% 50%);
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--panel);
+}
+
+.map-lanes .map-value-head {
+    display: block;
+    padding-left: 12px;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 20px;
+    text-transform: none;
+    letter-spacing: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.map-value-lane .map-track {
+    height: 20px;
+}
+
+/* a segment, an appearance's value: a bar, its words where it changes, a faint tick where a run goes on */
+.map-value {
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    cursor: pointer;
+    user-select: none;
+}
+
+.map-value.is-change,
+.map-value.is-run {
+    top: 2px;
+    bottom: 2px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.map-value.is-change {
+    border-left: 1px solid var(--muted);
+}
+
+.map-value.is-run {
+    border-left: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+
+.map-value-word {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    font-size: 11px;
+    line-height: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* none decided, or the part resting: empty, a dotted line along it; over the song's tail, nothing */
+.map-value.is-empty::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px dotted var(--muted);
+}
+
+/* an amount's step line, under its segments */
+.map-value-line {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.map-value-line path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-value > .map-set-badge {
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--panel);
+}
+
+/* played otherwise than set or drawn: a mark before the ●, where there is one */
+.map-value-otherwise {
+    position: absolute;
+    top: 50%;
+    right: 3px;
+    transform: translateY(-50%);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 13px;
+    color: var(--accent);
+    pointer-events: none;
+}
+
+.map-set-badge ~ .map-value-otherwise {
+    right: 14px;
+}
+
+.map-value:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: 1px;
+    z-index: 1;
+}
+
+.map-value:focus:not(:focus-visible) {
+    outline: none;
 }
 
 .map-corner,
@@ -4164,6 +4388,7 @@ button.map-set-control {
     .map-energy,
     .map-chords,
     .map-grid,
+    .map-value-lanes,
     .map-lanes > .map-playhead,
     .map-brackets,
     .map-detail,

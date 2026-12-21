@@ -1,5 +1,6 @@
 import { degreesOf as degreesIn, readNumerals as numeralsIn } from "./degrees.js";
 import { INSTRUMENT_FAMILIES } from "./instruments.js";
+import { isKeyedByOption, optionKey } from "./lanes.js";
 import { appearanceField, appearanceOf, appearanceOfEdit, byAppearance, isAppearanceRead, isSameAppearance } from "./takes.js";
 
 /**
@@ -124,15 +125,15 @@ export const servedRows = (group, part = null) => servedDevices(group)
     .flatMap((device) => (device.kind === "pool" ? [null] : device.options).map((option) => ({ device, option })))
     .filter(({ device, option }) => part === null || devicePartOf(device, option) === part);
 
-/** The key a device's row is given its value by in the view, a pool's its name, another's its option's after a dot: "push.changes". */
-export const deviceKey = (device, option) => (device.kind === "pool" ? device.name : `${device.name}.${option}`);
+/** The key a device's row is given its value by in the view, a pool's its name, another's its option's after a dot: "push.changes" (lanes.js optionKey). */
+export const deviceKey = optionKey;
 
 /**
  *     Whether a choice's sets are keyed by their option too, each option its own: a setting's and a switch's, a rhythm's
  *     settings, who plays' parts and a device's (the server's Settable.ByOption); until the entries are served, any choice, so
  *     that a link's sets of it are each kept until they are read by their entries.
  */
-const isByOption = (choice) => (served === null || ["switch", "setting"].includes(entryOf(choice)?.kind));
+const isByOption = (choice) => served === null || (entryOf(choice) !== undefined && isKeyedByOption(entryOf(choice)));
 
 /**
  *     The drums' roles, each a tab of the Drums cell, in the order the server serves them, a drum's role's options (the
