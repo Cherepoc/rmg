@@ -2752,6 +2752,7 @@ body.editing .map {
 }
 
 .map-lanes-group[hidden],
+.map-lanes-section[hidden],
 .map-lanes-item[hidden] {
     display: none;
 }
@@ -2785,7 +2786,8 @@ body.editing .map {
     text-overflow: ellipsis;
 }
 
-.map-lanes-changes {
+.map-lanes-changes,
+.map-lanes-range {
     flex-shrink: 0;
     font-size: 11px;
     color: var(--muted);
@@ -3289,6 +3291,115 @@ body.editing .map {
 
 /* the segment selected, its appearance's cell or head selected by it */
 .map-value.is-selected {
+    box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* a playing lane (daw §5), 40 px or as tall as its edge made it: its head its label and, under it, its value at the
+   playhead or the cursor, the edge along its foot; its drawing under its cells, a cell for the intro, each appearance and
+   the ending */
+.map-lanes .map-playing-head {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    line-height: 16px;
+}
+
+.map-playing-label,
+.map-playing-value {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.map-playing-value {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.map-lane-resize {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 5px;
+    cursor: ns-resize;
+    touch-action: none;
+    z-index: 1;
+}
+
+.map-lane-resize:hover,
+.map-lane-resize:focus-visible {
+    background: color-mix(in srgb, var(--accent) 40%, transparent);
+    outline: none;
+}
+
+.map-playing-lane .map-track {
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.map-playing-drawing {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.map-playing-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* a velocity's notes, each what it plays, faint under the part's level */
+.map-playing-stems {
+    fill: none;
+    stroke: color-mix(in srgb, var(--muted) 45%, transparent);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* the adjustment's axis, none or ×1 along the middle */
+.map-playing-axis {
+    fill: none;
+    stroke: color-mix(in srgb, var(--muted) 30%, transparent);
+    stroke-width: 1px;
+    stroke-dasharray: 2 3;
+    vector-effect: non-scaling-stroke;
+}
+
+.map-playing-cell {
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border-left: 1px solid color-mix(in srgb, var(--muted) 20%, transparent);
+    cursor: pointer;
+    user-select: none;
+}
+
+.map-playing-cell.is-empty::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px dotted var(--muted);
+}
+
+.map-playing-cell:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+    z-index: 1;
+}
+
+.map-playing-cell:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.map-playing-cell.is-selected {
     box-shadow: inset 0 -3px 0 var(--accent);
 }
 

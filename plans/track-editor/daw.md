@@ -333,8 +333,9 @@ Both are in the one lanes region and in Lanes ▾, the value lanes under **Value
   plays), so that an override making a part rest does not make its lanes vanish. Who plays' own lanes, whose value is
   the playing itself, never rest. **N = 10** (`lanes.js` `DEFAULT_LANES`, measured 21 December 2026, `LanesTest`): of
   the 64 songs 32 change an instrument, which the default shows in 8 of them at N = 4 (25%), 17 at 6 (53%), 21 at 8
-  (66%) and 25 at 10 (78%), the baseline showing all 32; songs change 6 to 51 keys, a median of 18, who plays' lanes
-  (the pad's changing in 50 songs, the drums' in 33) and the tempo and the levels among them since they are lanes. The 7
+  (66%) and 25 at 10 (78%), the baseline showing all 32; songs change 6 to 50 keys, a median of 17, who plays' lanes
+  (the pad's changing in 50 songs, the drums' in 33) among them, the tempo and the levels not since their playing lanes
+  (§5) took them (measured again for E2b, the shares as before). The 7
   missed are songs where ten keys or more change as rarely as their instrument, most often 3 to 6 times, a section's
   feel changing in every part at once often among them. 10 is the largest measured, its step gaining as much as the one
   before, and 10 lanes are 200 px under the grid. Ties broken by where lanes change (those whose change positions, the
@@ -541,8 +542,11 @@ the share of songs and parts where the song itself plays it.
     `rmg.map.lanes`).
   - **The played value** is a step line on its own scale: the unadjusted range, widened by the points the song has
     and padded, rescaled once on a commit and never during a drag, so the ritardando's steps and a part's louder
-    choruses read; a step of the smallest the lane serves is at least 2 px (E2b's test). The unadjusted line is drawn
-    faint under it where points change it. A run of steps no farther apart than a 16th (a glide, rubato) is drawn as a
+    choruses read; a step of the smallest the lane serves is at least 2 px where the lane's height has room for it, the
+    padding a tenth of the range either way, less where that would crowd it, none where the range alone does (E2b,
+    `playing.js` `scaleOf`: a bass's Velocity, a range of 46 MIDI (55 to 101, its notes') beside a smallest step of 0.5, needs
+    190 px). The unadjusted line is drawn faint under it where points change it (E3a1 serves the unadjusted steps,
+    E3b1 draws them; before points there is none to draw, the played line being the unadjusted one). A run of steps no farther apart than a 16th (a glide, rubato) is drawn as a
     line through them. Velocity's line, its stems and its unadjusted line share one scale, in MIDI through the served
     mapping.
   - **The points** are drawn on the adjustment's own axis, over the played line: 0 or ×1 at the lane's middle, the
@@ -551,6 +555,9 @@ the share of songs and parts where the song itself plays it.
     hollow. A point's handle sits at its adjustment, so a drag maps pixels to the adjustment
     alone, whatever the played value does under it. A hold is a flat segment and a glide a slope. A handle's title
     gives both: "×0.90 (100 BPM here)".
+  - **The stems** are the part's notes as the page reads them from the song's MIDI, its own channel's, so doubled notes
+    and a riser's are among them, while the line, a lane that follows the line, leaves them out (E2b). The per-note
+    sums E3's points scale a stem by (`v · mapping(s + adjustment) / mapping(s)`) are E3b1's to serve beside the steps.
   - **The head** shows the label and the played value at the playhead while playing, at the cursor otherwise.
   - **The (?)** says what the line is and what the points are; on Velocity, that the line is the part's level and the
     stems what each note plays.
@@ -705,7 +712,13 @@ the share of songs and parts where the song itself plays it.
   - **What a playing lane shows in Lanes ▾**: its range ("84–120 BPM"), not a count of changes. Show all that change
     acts on the Values only; Hide all on everything the filter shows.
   - **The default**: a playing lane shows when it has the user's points, its value entry is overridden, or, for the
-    song's lanes, its played value moves inside an appearance (a tempo ramp, a fade). That is data, not a named lane.
+    song's lanes of a kind that takes points (not the read-only Swing pair, Lilt, Waltz or Stroke, nor a straight song's
+    Swing), its played value moves inside an appearance of the song's order, its tail left out as the value lanes'
+    default leaves it (a tempo ramp, a fade). That is data, not a named lane. It is apart from the value lanes' 10
+    (§4), and adds to them. Measured over the report's 64 songs (21 December 2026, `LanesTest`'s explicit report): Tempo
+    shows in 9 (its ritardandos and ramps), no other lane in any (a fade moves only in a song's tail, the ending), so a
+    song shows 0 or 1 playing lanes by default, and the lanes' region, 20 px a value lane and 40 a playing lane, their
+    gaps and the parts' names aside, is 120 to 240 px, a median of 200.
   - **Kept**: the choices are kept in `rmg.map.lanes`, a playing lane's key `lane:<name>` or `lane:<name>:<part>`.
 - **Choice points: the instrument at any beat (E6)** (the owner, 21 December: "isn't an instrument a state? If so I
   should be able to add a point at any time"). It is: the part's `Instrument` state places its lines
@@ -810,7 +823,7 @@ Tab order (the overview, which §8 lists, is not focusable today and stays so): 
 | The ruler | ← → by bar, Home / End (each sets the cursor, seeking while playing), Space, Shift+Space, L, U |
 | A block (Sections lane) | Enter, ContextMenu, Shift+F10 open its ⋯ menu (Enter focused the order actions before) |
 | The value lanes | Escape to the corner, I to the inspector; ↑ ↓ between lanes, ← → Home / End between appearances, Enter to the row, Escape back from it, Delete / Backspace, Shift+Delete / Shift+Backspace as in §4, Space, Shift+Space, L, U as in the grid; R, K, Shift+K, [ ], A say "Takes are on the grid: press ↑" |
-| A playing lane (in the lanes grid) | ↑ ↓ ← → Home / End, Space, Shift+Space, L, U, Escape to the corner and I to the inspector, R, K, Shift+K, [ ], A, as the value lanes; PageUp / PageDown select the cell's points (Alt+arrows stay the browser's); Enter to the selected point's line, or to the row with none, Escape back; Delete on a point's line removes it; Delete / Backspace remove the selected point, or say "No point selected"; G a selected point's glide; Shift+Delete says "No change here" |
+| A playing lane (in the lanes grid) | ↑ ↓ ← → Home / End, Space, Shift+Space, L, U, Escape to the corner and I to the inspector, R, K, Shift+K, [ ], A, as the value lanes; Shift+↑ / Shift+↓ make the lane 8 px shorter / taller (40 to 200 px), kept as a drag of its edge is, the edge itself no tab stop (E2b); PageUp / PageDown select the cell's points (Alt+arrows stay the browser's); Enter to the selected point's line, or to the row with none, Escape back; Delete on a point's line removes it; Delete / Backspace remove the selected point, or say "No point selected"; G a selected point's glide; Shift+Delete says "No change here" |
 | The Instrument lane (a value lane with choice points) | as the value lanes on its segments; a press on a tick selects it; with a tick selected, Delete / Backspace remove it, G says "A choice point holds", Enter goes to its line in the Playing block; PageUp / PageDown select the cell's ticks |
 | A row | Delete / Backspace untick |
 | The resize handle | ← → by 16 px |
@@ -985,7 +998,7 @@ E2a. Lanes served: `SongView.Lanes` and its response (a lane where its kind play
      out of its carrier's lanes; `SongEndpointsTest`'s section values still `Settable`'s.
 E2b. Lanes drawn, read-only: the Playing groups in Lanes ▾ with the filter, every lane drawn (those that take no
    points without handles, their reason as the description), the played line on its held scale and the adjustment
-   axis (logarithmic for a multiplicative lane), the faint unadjusted line, the velocity stems, the head's value at the
+   axis (logarithmic for a multiplicative lane), the velocity stems, the head's value at the
    playhead or cursor, lane heights in `rmg.map.lanes`, the default (points, an overridden value entry, a song lane
    moving inside an appearance), `lane:` keys, the cells for the intro and the ending, the button's name. Tests:
    - the outro's ritardando as four steps in its last bar, and Tempo shown by default there;
@@ -1003,7 +1016,8 @@ E3a1. Points in the engine, the song's: `SetKind.Points` and its grammar, the `S
    (FormEdits.cs:42, 92), `HasOwn` (Sets.cs:297-298), not-applied on the set with its reasons and counts, the "Song
    points" and "Mix points" stages with their clamping (Mix filter taking points from here), the unadjusted base and
    not-applied reports on `SongDraft`, `PointsAt`, the hook intro's report, the rule "nothing writes after a
-   landing"; ROADMAP's track editor section. Tests (explicit sets; no draws yet):
+   landing", the unadjusted steps served where points change a lane (moved from E2b, which had none to draw);
+   ROADMAP's track editor section. Tests (explicit sets; no draws yet):
    - no points leaves the corpus unchanged (the fingerprint), and a song with one list of each lane is made and
      reported without throwing;
    - tempo ×1.1 over the bridge makes it 1/1.1 as long in seconds, the same in beats, and the fills' timing reads it;
@@ -1035,7 +1049,8 @@ E3a2. Points in the engine, the notes': the "Points" stage, Velocity, Timing, Re
      the Tempo test of the 2nd chorus's point moving the 1st chorus's pulse;
    - nothing writes after a landing.
 E3b1. Points on the page, by mouse: sets.js's point lists (`laneOf`, the "points" case of `isEntryRead`, `readSets`,
-   `setsRequest`), filled and hollow handles on the adjustment axis (a press focuses the cell and selects, never
+   `setsRequest`), the faint unadjusted line where points change a lane (moved from E2b) and Velocity's per-note sums
+   served for its stems, filled and hollow handles on the adjustment axis (a press focuses the cell and selects, never
    places), which list an edit writes, double click to add and on a handle to remove, drag with Shift and Ctrl, a
    point added after another gliding, Delete, G, the lane and point kept with the selection across a remake, the link
    (LinkLengthTest re-measured), the page's `points` beside `sets`, Changes' row per list and the messages, bars named within the appearance. Tests: each

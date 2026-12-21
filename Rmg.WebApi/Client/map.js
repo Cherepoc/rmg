@@ -2,6 +2,10 @@ import { DRUM_KITS, INSTRUMENT_FAMILIES } from "./instruments.js";
 import { changesOf, DEFAULT_LANES, defaultLanes, isKeyedByOption, isLaneEntry, isSameLaneValue, laneValue, optionKey, songLanes } from "./lanes.js";
 import { listenButton } from "./listen.js";
 import { keepChannels, keepRange } from "./midi-filter.js";
+import {
+    adjustmentY, defaultPlaying, DRAWN_WIDTH, isLaneKind, laneDescription, laneValueText, linePath, PLAYING_HEIGHT, PLAYING_HIGHEST, PLAYING_LOWEST, playingKeyOf, playingLanes,
+    quartersBetween, rangeText, scaleOf, stemsPath, stepAt, stepsWithin, takesPoints, timeAfterQuarters,
+} from "./playing.js";
 import { PARTS } from "./settings.js";
 import { partPlays, PARTS_VALUE, withPart } from "./song-values.js";
 import { minutesAndSeconds } from "./text.js";
@@ -12,7 +16,7 @@ import {
 import {
     choicesOf, clamped, degreesEntry, degreesOf, deviceKey, deviceOf, drumRoles, drumStep, entryOf, firstSentence, instrumentChoice, instrumentLabel, isCellValue, isDevice, isEffect,
     isHeadValue, isInstrument, isPlays, isRhythm, isSectionValue, moveWords, PLAYS, playsAs, readNumerals, rowOfSet, sectionValueEntries, sectionValueOf, servedDevices, servedRows,
-    isDrumRole, servedEntries, setAt, setOf, setPlaying, rhythmStep, subjectOf, subjectOfSet, withoutSets, withSet, wordsOf,
+    isDrumRole, servedEntries, servedLanes, setAt, setOf, setPlaying, rhythmStep, subjectOf, subjectOfSet, withoutSets, withSet, wordsOf,
 } from "./sets.js";
 import {
     acrossName, appearanceOf, appearanceOfEdit, CONCERN_NAMES, CONCERNS, concernOfTake, coverOf, fillOfTake, hasDice, heardAt, isAcross, isSameAppearance, letterOfTake,
@@ -38,10 +42,25 @@ const CONCERN_TAKES = { chords: "Another take of the chord changes", plays: "Ano
 /** Why the only block left playing cannot be dropped, as its ⋯'s Drop and Delete on it say. */
 const ONE_SECTION = "Drop: a song needs one section";
 
-/** Where your choice of value lanes is kept in this browser: { shown, hidden, heights }, keys each, a lane's height by its key. */
+/**
+ *     Where your choice of lanes is kept in this browser: { shown, hidden, heights }, keys each, a value lane's its view key,
+ *     a playing lane's "lane:<name>" or "lane:<name>:<part>", and a playing lane's height by its key.
+ */
 const LANES_KEY = "rmg.map.lanes";
-const LANE_LOWEST = 40;
-const LANE_HIGHEST = 200;
+
+/** How much a key on a playing lane's resize edge makes it taller or shorter, in pixels. */
+const LANE_HEIGHT_STEP = 8;
+
+/** The intro and the ending as a lane's cell names them, by the intro's kind; "the intro" for any other. */
+const INTRO_WORDS = { countIn: "the count-in", hook: "the hook intro" };
+
+/**
+ *     Where a song's ending plays, { start, end }: its own span, or, where the song's order ends in a tail (the last section
+ *     played again, <paramref name="tail" />, its appearances after the order), from the tail's start to the later of the
+ *     two ends, as its bracket on the Sections lane and its cell in the lanes grid hold it.
+ */
+const endingSpan = (view, tail) => (tail.length === 0 ? { start: view.ending.start, end: view.ending.end }
+    : { start: tail[0].start, end: Math.max(view.ending.end, tail.at(-1).end) });
 
 /** How long, in milliseconds, typed numerals rest before what they make is said in the message line. */
 const NUMERALS_SAID_AFTER = 300;
@@ -155,9 +174,10 @@ function keptInspectorWidth() {
 }
 
 /**
- *     Your choice of value lanes kept in this browser (LANES_KEY), read against the entries the server serves: a key it does
- *     not know (<paramref name="isKnown" />) dropped, and a height outside its bounds; one not of its shape replaced by none,
- *     and said in the console. Kept again where anything was dropped or replaced.
+ *     Your choice of lanes kept in this browser (LANES_KEY), read against the entries and the lanes the server serves: a key
+ *     it does not know (<paramref name="isKnown" />) dropped, and a height that is not a number of pixels within a playing
+ *     lane's bounds; one not of its shape replaced by none, and said in the console. Kept again where anything was dropped
+ *     or replaced.
  */
 function keptLanes(isKnown) {
     const none = { shown: [], hidden: [], heights: {} };
@@ -176,7 +196,9 @@ function keptLanes(isKnown) {
         localStorage.setItem(LANES_KEY, JSON.stringify(none));
         return none;
     }
-    const heights = Object.fromEntries(Object.entries(read.heights).filter(([key, x]) => isKnown(key) && Number.isFinite(x) && x >= LANE_LOWEST && x <= LANE_HIGHEST));
+    // heights a playing lane's alone, a value lane's height fixed
+    const heights = Object.fromEntries(Object.entries(read.heights)
+        .filter(([key, x]) => playingKeyOf(key) !== null && isKnown(key) && Number.isFinite(x) && x >= PLAYING_LOWEST && x <= PLAYING_HIGHEST));
     const known = { shown: read.shown.filter(isKnown), hidden: read.hidden.filter(isKnown), heights };
     if (JSON.stringify(known) !== JSON.stringify({ shown: read.shown, hidden: read.hidden, heights: read.heights })) localStorage.setItem(LANES_KEY, JSON.stringify(known));
     return known;
@@ -614,8 +636,11 @@ export function createMap({
     let scrollFrame = null;
     // whether the song shown is the one RMG made, heard while Hear unedited is pressed in, which a change is not compared with
     let isUnedited = false;
-    // the song's changes of chord, each its chord, its key and where it starts, which the chords lane and a phone's list show
+    // the song's changes of chord, each its chord, its key and where it starts, which the chords lane and a phone's list show;
+    // and every change the file marks, of the chord, the tempo or the meter, each its tempo and meter, which a playing lane's
+    // 16ths and beats are read by
     let chordChanges = [];
+    let tempoChanges = [];
     // a phone's width, where the editing view is the parts list (interaction §7)
     const phone = window.matchMedia("(max-width: 759px)");
     // below 1280 px the inspector sits under the detail, where the window scrolls to its rows; at and above it is docked
@@ -854,9 +879,9 @@ export function createMap({
             : next.kind === "cell" ? [cells[next.row][next.column], heads[next.column]]
             : next.kind === "row" ? [rowHeads[next.row]]
             : [corner];
-        // and a value lane's segment it was selected by
+        // and a lane's cell it was selected by
         const lane = next.lane === undefined ? -1 : shownLanes.findIndex((x) => x.key === next.lane);
-        if (lane >= 0) marked.push(segments[lane][next.column]);
+        if (lane >= 0 && cellOf(lane, next.laneColumn ?? next.column) !== undefined) marked.push(cellOf(lane, next.laneColumn ?? next.column));
         for (const element of marked) {
             element.classList.add("is-selected");
             element.setAttribute("aria-selected", "true");
@@ -4315,9 +4340,9 @@ export function createMap({
         } else if (event.key === "ArrowLeft") next = { row, column: Math.max(column - 1, 0) };
         else if (event.key === "ArrowRight") next = { row, column: Math.min(column + 1, lastColumn) };
         else if (event.key === "ArrowDown" && row === lastRow && shownLanes.length > 0) {
-            // down from the last row is the lanes grid, its first lane, at the same appearance
+            // down from the last row is the lanes grid, its first lane, at the same appearance, the song's tail at the ending
             event.preventDefault();
-            focusValue({ key: shownLanes[0].key, column: Math.max(column - 1, 0) });
+            focusValue({ key: shownLanes[0].key, column: Math.min(Math.max(column - 1, 0), endingColumn()) });
             return;
         } else if (event.key === "ArrowDown") next = { row: Math.min(row + 1, lastRow), column };
         else if (event.key === "Home") next = { row, column: 0 };
@@ -4593,7 +4618,7 @@ export function createMap({
         // lane's ends, by its kind; a click selects the block nearest it and a double-click plays from its start
         const tail = view.appearances.filter((_, i) => names[i].id === null);
         const lastRole = ROLE_NAMES[view.appearances[order.at(-1)]?.role] ?? "section";
-        const ending = tail.length === 0 ? view.ending : { kind: view.ending.kind, start: tail[0].start, end: Math.max(view.ending.end, tail.at(-1).end) };
+        const ending = { kind: view.ending.kind, ...endingSpan(view, tail) };
         const endingName = ENDING_NAMES[view.ending.kind] ?? (tail.length > 0 ? `The last ${lastRole} plays twice` : undefined);
         const firstBlock = laneItems.findIndex((x) => !x.isGhost);
         const lastBlock = laneItems.findLastIndex((x) => !x.isGhost);
@@ -4814,8 +4839,8 @@ export function createMap({
     }
 
     /**
-     *     The rows of the grid: a part that plays in the song each, its notes, and the channels its export takes, from 0, its
-     *     own and its partner's (PARTNERS).
+     *     The rows of the grid: a part that plays in the song each, its notes, the channels its export takes, from 0, its
+     *     own and its partner's (PARTNERS), and its own channel's notes, its first take's, which its Velocity lane's stems are.
      */
     function rowsOf(view, report, notes, instruments) {
         // and a part this song leaves out of its own, its cells empty, so that it can be brought back at its row head
@@ -4835,6 +4860,7 @@ export function createMap({
             instrument: instrumentName(part, instruments[part] ?? report.parts[part]?.instrument ?? 0),
             notes: notes.filter((x) => partOf.get(x.channel) === part),
             channels: [...(channelsOf.get(part) ?? []), ...(channelsOf.get(PARTNERS[part]) ?? [])],
+            own: report.parts[part]?.channel == null ? [] : notes.filter((x) => x.channel === report.parts[part].channel - 1),
         }));
     }
 
@@ -4957,25 +4983,83 @@ export function createMap({
         }
     }
 
-    // --- the value lanes (daw §4) -------------------------------------------------------------------------------------------
+    // --- the lanes grid: the value lanes (daw §4) and the playing lanes (daw §5) -------------------------------------------
 
     // the song's value lanes in Lanes ▾'s order, the song's, then each part's in the grid's order, each { key, part, entry,
-    // option, name, label, group, changes, isOverridden }; those shown, in the same order, and each one's segments, a column
-    // each; and the lanes grid's one tab stop, by its lane's key and its column
+    // option, name, label, group, changes, isOverridden }; its playing lanes, each { key, name, part, entry, steps, reason,
+    // label, group, isPlaying }; those shown, both kinds, in Lanes ▾'s order (allLanes), and each one's cells, the intro's,
+    // an appearance's each and the ending's (cellOf); each playing lane's head's value; and the lanes grid's one tab stop, by
+    // its lane's key and its column, which follows the cursor's appearance until the grid is first focused
     let valueLaneList = [];
+    let playingLaneList = [];
     let shownLanes = [];
     let segments = [];
+    let playingHeads = [];
     let valueAt = { key: null, column: 0 };
+    let isLanesEntered = false;
     // while the lanes drawn again take back the focus they had, which selects nothing
     let isRefocusing = false;
+    // a playing lane's resize edge dragged: its lane's key, its height when pressed, the pointer's y then, and its height now
+    let resizing = null;
+    // a number for each playing lane drawn, which its description's and its clip's ids are made unique by
+    let laneIds = 0;
 
     /** The appearances the value lanes have values in: the song's order, not its tail, which is its ending, blank as the intro is. */
     const laneAppearances = () => song.view.appearances.filter((_, c) => !columnKeys[c].startsWith("tail"));
 
-    /** Whether a key is a value lane's, by the entries the server serves (keyEntry, lanes.js isLaneEntry), whether this song has it or not. */
+    /**
+     *     The lanes grid's columns: the intro's -1, each appearance of the song's order its own, and the ending's after them,
+     *     the song's tail inside it, as its bracket holds it; this the ending's.
+     */
+    const endingColumn = () => laneAppearances().length;
+
+    /** A shown lane's cell at a column of the lanes grid, by the lane's place among those shown (segments, the intro's first). */
+    const cellOf = (l, column) => segments[l]?.[column + 1];
+
+    /** Where a column of the lanes grid plays, { start, end }: an appearance's span, the intro's, or the ending's with the song's tail in it, as its bracket. */
+    function laneSpan(column) {
+        const { appearances, intro } = song.view;
+        const last = endingColumn();
+        if (column < 0) return { start: intro.start, end: intro.end };
+        if (column < last) return appearances[column];
+        return endingSpan(song.view, appearances.slice(last));
+    }
+
+    /** A column of the lanes grid in words: its appearance's, "the 2nd chorus"; the intro's by its kind, "the count-in"; "the ending". */
+    const laneColumnName = (column) => (column < 0 ? INTRO_WORDS[song.view.intro.kind] ?? "the intro" : column >= endingColumn() ? "the ending" : columnNames[column]);
+
+    /** The appearance a column of the lanes grid selects: its own, or the block nearest the intro or the ending, the song's first or last. */
+    const nearestColumn = (column) => Math.min(Math.max(column, 0), endingColumn() - 1);
+
+    /** The lanes grid's column a time in the song is in: the intro's before the song's first appearance, the ending's from its last's end. */
+    function laneColumnAt(seconds) {
+        const order = laneAppearances();
+        if (order.length > 0 && seconds < order[0].start - 1e-6) return -1;
+        const column = order.findIndex((x) => seconds < x.end - 1e-6);
+        return column < 0 ? order.length : column;
+    }
+
+    /** The lanes grid's column of the cursor, where it first takes focus: its appearance's, the first's where none is put. */
+    const cursorColumn = () => (cursorAt === null ? 0 : laneColumnAt(cursorAt));
+
+    /** A lane's place by its owner, Lanes ▾'s and the lanes grid's order: the song's -1, before every part's, a part's its row in the grid. */
+    const laneOrder = (lane) => (lane.part === null ? -1 : rows.findIndex((x) => x.part === lane.part));
+
+    /** Every lane of the song, value and playing, in Lanes ▾'s order: the song's, then each part's in the grid's order, its values before its playing lanes. */
+    const allLanes = () => [...valueLaneList, ...playingLaneList].sort((a, b) => laneOrder(a) - laneOrder(b) || Number(a.isPlaying === true) - Number(b.isPlaying === true));
+
+    /**
+     *     Whether a key is a lane's, whether this song has it or not: a value lane's by the entries the server serves (keyEntry,
+     *     lanes.js isLaneEntry), a playing lane's by its lanes, the song's of no part and a part's of one of the grid's.
+     */
     const isLaneKey = (key) => {
+        const playing = playingKeyOf(key);
+        if (playing !== null) {
+            const entry = servedLanes().find((x) => x.name === playing.name);
+            return entry !== undefined && (entry.owner === "song" ? playing.part === null : ROW_PARTS.includes(playing.part));
+        }
         const found = keyEntry(key);
-        return found !== null && isLaneEntry(found.entry);
+        return found !== null && isLaneEntry(found.entry, servedLanes());
     };
 
     /**
@@ -5003,7 +5087,7 @@ export function createMap({
         if (song === null || entries === null) return [];
         const appearances = laneAppearances();
         const overridden = new Set(getSets().map((x) => valueKey(x.choice, x.option)));
-        return songLanes(appearances, entries, rows.map((x) => x.part), PLAYS).map((lane) => {
+        return songLanes(appearances, entries, servedLanes(), rows.map((x) => x.part), PLAYS).map((lane) => {
             const name = laneNameOf(lane.entry, lane.option, lane.part);
             const isOwn = lane.part !== null && subjectOfSet({ choice: lane.entry.name, option: lane.option }) === lane.part;
             return {
@@ -5014,21 +5098,40 @@ export function createMap({
     }
 
     /**
-     *     The value lanes shown: those you ticked, and those the song shows unless you say otherwise (defaultLanes) that you
-     *     did not untick; how many of its lanes change said on Lanes ▾. The lanes grid's tab stop kept on its lane and its
-     *     column, and its focus where it had it.
+     *     The song's playing lanes (daw §5), as playing.js lists them from its view's lanes and the server's (playingLanes), the
+     *     grid's parts': its head's label the entry's own, "Velocity", under its part's name, its name the part's and the
+     *     entry's, "Bass velocity", a song's its label alone.
      */
-    function showValueLanes() {
+    function listPlayingLanes() {
+        if (song === null) return [];
+        return playingLanes(song.view.lanes, servedLanes(), rows.map((x) => x.part)).map((lane) => ({
+            ...lane, isPlaying: true, label: lane.entry.label, group: lane.part === null ? "Song" : PART_NAMES[lane.part],
+            name: lane.part === null ? lane.entry.label : `${PART_NAMES[lane.part]} ${lowered(lane.entry.label)}`,
+        }));
+    }
+
+    /**
+     *     The lanes shown, value and playing: those you ticked, and those the song shows unless you say otherwise that you did
+     *     not untick, the value lanes' (lanes.js defaultLanes) and the playing lanes' (playing.js defaultPlaying); how many of
+     *     its value lanes change said on Lanes ▾. The lanes grid's tab stop kept on its lane and its column, at the cursor's
+     *     appearance until the grid is first focused, and its focus where it had it.
+     */
+    function showLanesGrid() {
         if (song === null) return;
-        const hadFocus = valueLanes.contains(document.activeElement);
+        const hadFocus = valueLanes.contains(document.activeElement) && document.activeElement.closest("[role=gridcell]") !== null;
+        // a lane's resize edge focused, focused again where its lane is still shown, else the tab stop's cell
+        const edgeKey = valueLanes.contains(document.activeElement) && document.activeElement.closest(".map-lane-resize") !== null
+            ? document.activeElement.closest("[role=row]").dataset.key : null;
         valueLaneList = listLanes();
-        const kept = servedEntries() === null ? { shown: [], hidden: [] } : keptLanes(isLaneKey);
-        const defaults = defaultLanes(laneAppearances(), valueLaneList, DEFAULT_LANES);
-        shownLanes = valueLaneList.filter((x) => kept.shown.includes(x.key) || (defaults.has(x.key) && !kept.hidden.includes(x.key)));
+        playingLaneList = servedEntries() === null ? [] : listPlayingLanes();
+        const kept = servedEntries() === null ? { shown: [], hidden: [], heights: {} } : keptLanes(isLaneKey);
+        const defaults = new Set([...defaultLanes(laneAppearances(), valueLaneList, DEFAULT_LANES), ...defaultPlaying(playingLaneList, laneAppearances(), getSets(), [])]);
+        shownLanes = allLanes().filter((x) => kept.shown.includes(x.key) || (defaults.has(x.key) && !kept.hidden.includes(x.key)));
         const changing = valueLaneList.filter((x) => x.changes > 0).length;
         lanesCount.textContent = ` ${changing} change`;
         lanesButton.setAttribute("aria-label", `Lanes, ${changing} change`);
         segments = [];
+        playingHeads = [];
         const groups = new Map();
         for (const lane of shownLanes) {
             if (!groups.has(lane.group)) {
@@ -5044,39 +5147,86 @@ export function createMap({
                 }
                 groups.set(lane.group, box);
             }
-            groups.get(lane.group).append(laneRow(lane));
+            groups.get(lane.group).append(lane.isPlaying ? playingRow(lane, kept.heights[lane.key] ?? PLAYING_HEIGHT) : laneRow(lane));
         }
         valueLanes.replaceChildren(...groups.values());
         valueLanes.hidden = shownLanes.length === 0;
-        // the segment selected marked again, where its lane is shown
-        const marked = selected?.lane === undefined ? undefined : segments[shownLanes.findIndex((x) => x.key === selected.lane)]?.[selected.column];
+        // the cell selected marked again, where its lane is shown
+        const marked = selected?.lane === undefined ? undefined : cellOf(shownLanes.findIndex((x) => x.key === selected.lane), selected.laneColumn ?? selected.column);
         if (marked !== undefined) {
             marked.classList.add("is-selected");
             marked.setAttribute("aria-selected", "true");
         }
         // the list's ticks, while it is open, as the lanes are shown
         if (menu?.owner === lanesButton) for (const box of menu.querySelectorAll("input[type=checkbox]")) box.checked = shownLanes.some((x) => x.key === box.value);
+        showLaneValues();
         if (shownLanes.length === 0) return;
         const l = Math.max(shownLanes.findIndex((x) => x.key === valueAt.key), 0);
-        valueAt = { key: shownLanes[l].key, column: Math.min(valueAt.column, segments[l].length - 1) };
-        segments[l][valueAt.column].tabIndex = 0;
-        if (!hadFocus) return;
+        valueAt = { key: shownLanes[l].key, column: Math.min(Math.max(isLanesEntered ? valueAt.column : cursorColumn(), -1), endingColumn()) };
+        cellOf(l, valueAt.column).tabIndex = 0;
+        const edge = edgeKey === null ? null : valueLanes.querySelector(`[role=row][data-key="${CSS.escape(edgeKey)}"] .map-lane-resize`);
+        if (edge !== null) {
+            edge.focus({ preventScroll: true });
+            return;
+        }
+        if (!hadFocus && edgeKey === null) return;
         isRefocusing = true;
-        segments[l][valueAt.column].focus({ preventScroll: true });
+        cellOf(l, valueAt.column).focus({ preventScroll: true });
         isRefocusing = false;
+    }
+
+    /** The lanes grid's tab stop moved to the cursor's appearance, as the cursor moves, until the grid is first focused. */
+    function followCursor() {
+        if (song === null || isLanesEntered || shownLanes.length === 0) return;
+        roveValue({ key: shownLanes[0].key, column: cursorColumn() });
+    }
+
+    /**
+     *     A cell at the intro's or the ending's column of a lane (daw §5, Cells), empty: blank, a value lane's, as nothing is
+     *     decided there; focusable, so that ↑ and ↓ always have a cell to go to. A click on it puts the cursor at its start, focus
+     *     on it. One of no length is drawn narrow at the song's start or end.
+     */
+    function edgeCell(lane, column, className) {
+        const cell = html("div", className);
+        cell.setAttribute("role", "gridcell");
+        cell.setAttribute("aria-selected", "false");
+        cell.tabIndex = -1;
+        cell.dataset.column = String(column);
+        cell.dataset.place = column < 0 ? "intro" : "ending";
+        const span = laneSpan(column);
+        placeCell(cell, span, column);
+        const name = `${lane.name} in ${laneColumnName(column)}: no value`;
+        cell.setAttribute("aria-label", name);
+        cell.title = name;
+        cell.addEventListener("click", (event) => {
+            focusValue({ key: lane.key, column });
+            placeAt(span.start, event);
+        });
+        return cell;
+    }
+
+    /** A cell placed along its lane at its span, as the blocks are; one of no length narrow at its place, the ending's ending at the song's end. */
+    function placeCell(cell, { start, end }, column) {
+        place(cell, start, end, song.view.seconds);
+        if (end - start > 1e-6) return;
+        cell.classList.add("is-none");
+        cell.style.width = "4px";
+        if (column >= 0) cell.style.left = `calc(${(100 * start) / song.view.seconds}% - 4px)`;
     }
 
     /**
      *     A value lane: its head, and a segment for each appearance, placed as the blocks are, what plays there: an amount's
      *     as a step line, a pool's or a switch's as a bar, its value's words where it changes from the appearance before that
      *     has one, a faint tick at the start of each other; empty, a dotted line along it, where the song decided none or the
-     *     part has no notes, and blank over the song's tail. ● where you overrode it, boxed for this appearance alone; ! where
+     *     part has no notes; and a blank cell for the intro and one for the ending, the song's tail in it. ● where you overrode
+     *     it, boxed for this appearance alone; ! where
      *     a rule plays it otherwise than what was set or drawn. A segment's words cut where they do not fit, whole in its
      *     title and its name, "Chords' instrument in the 2nd chorus: Clean, overridden"; a click on it puts the cursor at its
      *     start (daw §1), focus on it, which selects it.
      */
     function laneRow(lane) {
-        const { appearances, seconds } = song.view;
+        const { seconds } = song.view;
+        const appearances = laneAppearances();
         const head = html("div", "map-lane-head map-value-head", lane.label);
         head.setAttribute("role", "rowheader");
         head.setAttribute("aria-label", lane.name);
@@ -5085,20 +5235,19 @@ export function createMap({
         const isAmount = ["amount", "setting"].includes(lane.entry.kind);
         const steps = [];
         let before;
-        segments.push(appearances.map((appearance, c) => {
+        const cells = appearances.map((appearance, c) => {
             const segment = html("div", "map-value");
             segment.setAttribute("role", "gridcell");
             segment.setAttribute("aria-selected", "false");
             segment.tabIndex = -1;
             segment.dataset.column = String(c);
             place(segment, appearance.start, appearance.end, seconds);
-            const isTail = columnKeys[c].startsWith("tail");
-            const used = isTail ? undefined : laneValue(appearance, lane, "used");
+            const used = laneValue(appearance, lane, "used");
             const where = `${lane.name} in ${columnNames[c]}`;
             let name;
             if (used === undefined) {
-                segment.classList.add(isTail ? "is-blank" : "is-empty");
-                name = `${where}: ${!isTail && lane.restsBy !== null && !appearance.plays.includes(lane.part) ? "rests" : "no value"}`;
+                segment.classList.add("is-empty");
+                name = `${where}: ${lane.restsBy !== null && !appearance.plays.includes(lane.part) ? "rests" : "no value"}`;
             } else {
                 const text = valueText(lane.key, used, c);
                 const set = setPlaying(getSets(), appearance.section, lane.entry.name, lane.option, appearanceOf(appearance));
@@ -5126,9 +5275,12 @@ export function createMap({
                 focusValue({ key: lane.key, column: c });
                 placeAt(appearance.start, event);
             });
-            track.append(segment);
             return segment;
-        }));
+        });
+        const edges = [edgeCell(lane, -1, "map-value is-blank"), edgeCell(lane, appearances.length, "map-value is-blank")];
+        segments.push([edges[0], ...cells, edges[1]]);
+        // the intro's and the ending's under the appearances', which a click at their meeting reaches
+        track.append(...edges, ...cells);
         if (isAmount) track.prepend(stepLine(lane.entry, steps));
         const row = html("div", "map-lane map-value-lane");
         row.setAttribute("role", "row");
@@ -5155,19 +5307,236 @@ export function createMap({
         return svg;
     }
 
-    /** The lanes grid's one tab stop moved to a lane's segment, by the lane's key and its column. */
-    function roveValue(at) {
-        const before = shownLanes.findIndex((x) => x.key === valueAt.key);
-        if (before >= 0 && segments[before][valueAt.column] !== undefined) segments[before][valueAt.column].tabIndex = -1;
-        valueAt = at;
-        segments[shownLanes.findIndex((x) => x.key === at.key)][at.column].tabIndex = 0;
+    /**
+     *     A playing lane (daw §5, Drawn), <paramref name="height" /> pixels tall: its head, its label and its value at the
+     *     playhead or the cursor (showLaneValues), its name the part's and the entry's, "Bass velocity", what it is or why it
+     *     takes no points its description, its bottom edge a handle that makes it taller (resizeEdge); its track the lane's
+     *     drawing (playingDrawing) and a cell for the intro, each appearance and the ending, each named by the range it plays
+     *     there, "Bass velocity in the bridge: 64–80 MIDI", "rests" where the part rests, with a dotted line along it. A click
+     *     on a cell puts the cursor at the nearest beat (daw §1), focus on the cell, which selects it.
+     */
+    function playingRow(lane, height) {
+        const description = laneDescription(lane);
+        const head = html("div", "map-lane-head map-value-head map-playing-head");
+        head.setAttribute("role", "rowheader");
+        head.setAttribute("aria-label", lane.name);
+        head.title = `${lane.name}: ${description}`;
+        const about = html("span", null, description);
+        about.id = `map-lane-about-${++laneIds}`;
+        about.hidden = true;
+        head.setAttribute("aria-describedby", about.id);
+        const value = html("span", "map-playing-value");
+        head.append(html("span", "map-playing-label", lane.label), value, about, resizeEdge(lane, height));
+        playingHeads.push({ lane, value });
+        const track = html("div", "map-track");
+        track.style.height = `${height}px`;
+        const appearances = laneAppearances();
+        const cells = [-1, ...appearances.keys(), appearances.length].map((column) => {
+            const cell = html("div", "map-playing-cell");
+            cell.setAttribute("role", "gridcell");
+            cell.setAttribute("aria-selected", "false");
+            cell.tabIndex = -1;
+            cell.dataset.column = String(column);
+            const span = laneSpan(column);
+            placeCell(cell, span, column);
+            const isEdge = column < 0 || column === appearances.length;
+            if (isEdge) cell.dataset.place = column < 0 ? "intro" : "ending";
+            const rests = !isEdge && lane.part !== null && !appearances[column].plays.includes(lane.part);
+            if (rests) cell.classList.add("is-empty");
+            const name = `${lane.name} in ${laneColumnName(column)}: ${rests ? "rests" : rangeText(lane.entry, stepsWithin(lane.steps, span.start, span.end))}`;
+            cell.setAttribute("aria-label", name);
+            cell.title = name;
+            cell.addEventListener("click", (event) => {
+                focusValue({ key: lane.key, column });
+                placeAt(nearestBeat(timeAlong(track, event)), event);
+            });
+            return cell;
+        });
+        segments.push(cells);
+        track.append(playingDrawing(lane, height), ...cells);
+        const row = html("div", "map-lane map-playing-lane");
+        row.setAttribute("role", "row");
+        row.dataset.key = lane.key;
+        if (!takesPoints(lane)) row.classList.add("is-read-only");
+        row.append(head, track);
+        return row;
     }
 
-    /** Moves the lanes grid's focus, its one tab stop, to a lane's segment, by the lane's key and its column, its appearance brought into view along the lanes; focus selects it. */
+    /** The time in the song under the pointer along a lane's track. */
+    function timeAlong(track, event) {
+        const box = track.getBoundingClientRect();
+        return Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1) * song.view.seconds;
+    }
+
+    /**
+     *     The beat nearest a time in the song: its bar's meter as the file sets it, its count of beats, eighths in a /8 meter,
+     *     placed evenly through the quarters the bar plays, as the Tempo lane's steps place them, a ritardando's beats longer
+     *     as it slows.
+     */
+    function nearestBeat(seconds) {
+        const { bars } = song.view;
+        const bar = Math.max(bars.findLastIndex((x) => x <= seconds + 1e-6), 0);
+        const [start, end] = [bars[bar], bars[bar + 1] ?? song.view.seconds];
+        const meter = tempoChanges.findLast((x) => x.seconds <= start + 1e-6)?.meter;
+        if (meter === undefined) throw new Error(`The song's file sets no meter by ${start} s.`);
+        const tempo = tempoSteps();
+        const beat = quartersBetween(tempo, start, end) / Number(meter.split("/")[0]);
+        return Math.min(timeAfterQuarters(tempo, start, Math.round(quartersBetween(tempo, start, seconds) / beat) * beat), song.view.seconds);
+    }
+
+    /** The song's Tempo lane's steps, [seconds, BPM], which the view serves every song. */
+    function tempoSteps() {
+        const tempo = song.view.lanes.find((x) => x.name === "tempo" && x.part === null);
+        if (tempo === undefined) throw new Error("The song serves no Tempo lane.");
+        return tempo.steps;
+    }
+
+    /** A 16th's length in seconds at a time in the song, by its Tempo lane there. */
+    function sixteenth(seconds) {
+        const step = stepAt(tempoSteps(), seconds);
+        if (step === undefined) throw new Error(`The song's Tempo lane has no value at ${seconds} s.`);
+        return 15 / step[1];
+    }
+
+    /**
+     *     A playing lane's drawing, once for the song at any scale, stretched along its track (daw §5, Drawn): its played value
+     *     as a step line on its own scale, held for the song, a run of steps no farther apart than a 16th a line through them
+     *     (playing.js linePath); a velocity's notes, its part's own take's, as stems on the same scale, in MIDI (its entry's
+     *     mapping, the velocity's alone, says its value is MIDI); and a lane of a kind that takes points (isLaneKind) the
+     *     adjustment's axis, its none or ×1 along the middle, logarithmic for one that multiplies. Where the part rests nothing
+     *     is drawn. Its scale
+     *     on it, as data-low and data-high, which its points and a test read it by.
+     */
+    function playingDrawing(lane, height) {
+        const { seconds } = song.view;
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", `0 0 ${DRAWN_WIDTH} ${height}`);
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("aria-hidden", "true");
+        svg.classList.add("map-playing-drawing");
+        const notes = lane.entry.mapping == null || lane.part === null ? [] : rows.find((x) => x.part === lane.part)?.own ?? [];
+        const scale = scaleOf(lane.steps, notes.map((x) => x.velocity), height);
+        svg.dataset.low = String(scale.low);
+        svg.dataset.high = String(scale.high);
+        const x = (time) => ((DRAWN_WIDTH * time) / seconds).toFixed(1);
+        // where it is drawn: the whole song but the appearances its part rests in
+        const rests = lane.part === null ? [] : laneAppearances().filter((a) => !a.plays.includes(lane.part));
+        let from = 0;
+        const spans = [];
+        for (const rest of rests) {
+            if (rest.start > from) spans.push(`<rect x="${x(from)}" y="0" width="${x(rest.start - from)}" height="${height}" />`);
+            from = Math.max(from, rest.end);
+        }
+        if (from < seconds) spans.push(`<rect x="${x(from)}" y="0" width="${x(seconds - from)}" height="${height}" />`);
+        const clip = `map-lane-clip-${++laneIds}`;
+        const axis = isLaneKind(lane) ? adjustmentY(lane.entry, height, lane.entry.join === "multiply" ? 1 : 0) : null;
+        if (axis !== null) svg.dataset.axis = lane.entry.join === "multiply" ? "log" : "linear";
+        svg.innerHTML = `<defs><clipPath id="${clip}">${spans.join("")}</clipPath></defs>`
+            + `<g clip-path="url(#${clip})">`
+            + (axis === null ? "" : `<path class="map-playing-axis" d="M0 ${axis.toFixed(1)}H${DRAWN_WIDTH}" />`)
+            + (notes.length === 0 ? "" : `<path class="map-playing-stems" d="${stemsPath(notes, scale, height, seconds)}" />`)
+            + `<path class="map-playing-line" d="${linePath(lane.steps, scale, height, seconds, sixteenth)}" /></g>`;
+        return svg;
+    }
+
+    /**
+     *     A playing lane's bottom edge, a handle that makes it taller or shorter (daw §5, Drawn), between 40 and 200 pixels: a
+     *     drag, the lane following the pointer and drawn again when let go of, or ↑ ↓ by 8 pixels, Home and End to its least
+     *     and most, once it has focus; the height kept in this browser (rmg.map.lanes's heights), said as "40 pixels".
+     */
+    function resizeEdge(lane, height) {
+        const edge = html("div", "map-lane-resize");
+        edge.setAttribute("role", "separator");
+        edge.setAttribute("aria-orientation", "horizontal");
+        edge.setAttribute("aria-label", `${lane.name}'s height`);
+        edge.setAttribute("aria-valuemin", String(PLAYING_LOWEST));
+        edge.setAttribute("aria-valuemax", String(PLAYING_HIGHEST));
+        edge.tabIndex = -1;
+        edge.title = "Drag to make the lane taller or shorter; Shift+↑ Shift+↓ on its cells";
+        showHeight(edge, height);
+        edge.addEventListener("pointerdown", (event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            edge.focus({ preventScroll: true });
+            edge.setPointerCapture(event.pointerId);
+            const now = Number(edge.getAttribute("aria-valuenow"));
+            resizing = { key: lane.key, from: now, y: event.clientY, height: now };
+        });
+        edge.addEventListener("pointermove", (event) => {
+            if (resizing?.key !== lane.key) return;
+            resizing.height = Math.round(Math.min(Math.max(resizing.from + event.clientY - resizing.y, PLAYING_LOWEST), PLAYING_HIGHEST));
+            resizeLane(lane, resizing.height, false);
+        });
+        const release = () => {
+            if (resizing?.key !== lane.key) return;
+            const { height: to } = resizing;
+            resizing = null;
+            resizeLane(lane, to, true);
+        };
+        edge.addEventListener("pointerup", release);
+        edge.addEventListener("pointercancel", release);
+        edge.addEventListener("keydown", (event) => {
+            const now = Number(edge.getAttribute("aria-valuenow"));
+            const to = { ArrowUp: now - LANE_HEIGHT_STEP, ArrowDown: now + LANE_HEIGHT_STEP, Home: PLAYING_LOWEST, End: PLAYING_HIGHEST }[event.key];
+            if (to === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            resizeLane(lane, Math.min(Math.max(to, PLAYING_LOWEST), PLAYING_HIGHEST), true);
+        });
+        return edge;
+    }
+
+    /** A resize edge's value, its lane's height, said as "40 pixels". */
+    function showHeight(edge, height) {
+        edge.setAttribute("aria-valuenow", String(height));
+        edge.setAttribute("aria-valuetext", `${height} pixels`);
+    }
+
+    /**
+     *     A playing lane made <paramref name="height" /> pixels tall in place, its drawing stretched; where it is
+     *     <paramref name="isKept" />, drawn again at it and the height kept in this browser.
+     */
+    function resizeLane(lane, height, isKept) {
+        const row = [...valueLanes.querySelectorAll(".map-playing-lane")].find((x) => x.dataset.key === lane.key);
+        if (row === undefined) return;
+        const track = row.querySelector(".map-track");
+        track.style.height = `${height}px`;
+        showHeight(row.querySelector(".map-lane-resize"), height);
+        if (!isKept) return;
+        track.querySelector(".map-playing-drawing").replaceWith(playingDrawing(lane, height));
+        const kept = keptLanes(isLaneKey);
+        localStorage.setItem(LANES_KEY, JSON.stringify({ ...kept, heights: { ...kept.heights, [lane.key]: height } }));
+    }
+
+    /**
+     *     Each playing lane's head's value (daw §5, The head): its played value at the playhead while the song plays, at the
+     *     cursor otherwise, "rests" where its part rests, "–" before its first step; nothing else redrawn as the playhead moves.
+     */
+    function showLaneValues() {
+        if (song === null || playingHeads.length === 0) return;
+        const at = isPlaying ? playheadAt : cursorAt ?? playheadAt;
+        const column = laneColumnAt(at);
+        const appearance = column >= 0 && column < endingColumn() ? song.view.appearances[column] : null;
+        for (const { lane, value } of playingHeads) {
+            const step = stepAt(lane.steps, at);
+            const text = appearance !== null && lane.part !== null && !appearance.plays.includes(lane.part) ? "rests" : step === undefined ? "–" : laneValueText(lane.entry, step[1]);
+            if (value.textContent !== text) value.textContent = text;
+        }
+    }
+
+    /** The lanes grid's one tab stop moved to a lane's cell, by the lane's key and its column. */
+    function roveValue(at) {
+        const before = cellOf(shownLanes.findIndex((x) => x.key === valueAt.key), valueAt.column);
+        if (before !== undefined) before.tabIndex = -1;
+        valueAt = at;
+        cellOf(shownLanes.findIndex((x) => x.key === at.key), at.column).tabIndex = 0;
+    }
+
+    /** Moves the lanes grid's focus, its one tab stop, to a lane's cell, by the lane's key and its column, its span brought into view along the lanes; focus selects it. */
     function focusValue(at) {
         roveValue(at);
-        segments[shownLanes.findIndex((x) => x.key === at.key)][at.column].focus();
-        const { start, end } = song.view.appearances[at.column];
+        cellOf(shownLanes.findIndex((x) => x.key === at.key), at.column).focus();
+        const { start, end } = laneSpan(at.column);
         revealSpan(start, end);
     }
 
@@ -5184,15 +5553,32 @@ export function createMap({
      *     by its own scroll, the window left where it is, as below 1280 px, where Enter scrolls the window to it (enterRow);
      *     focus left where it is.
      */
-    function revealRow(key, column) {
+    function revealRow(key, laneColumn) {
         const lane = valueLaneList.find((x) => x.key === key);
         if (song === null || lane === undefined) return;
+        const column = nearestColumn(laneColumn);
         const appearance = song.view.appearances[column];
         const set = { choice: lane.entry.name, option: lane.option, section: appearance.section, at: appearanceOf(appearance) };
         const row = rows.findIndex((x) => x.part === rowOfSet(set));
         openRowOf(set);
-        select(isHeadValue(set.choice) || row < 0 ? { kind: "head", column, lane: key, reach: "this" } : { kind: "cell", row, column, lane: key, reach: "this" });
+        select(isHeadValue(set.choice) || row < 0 ? { kind: "head", column, lane: key, laneColumn, reach: "this" } : { kind: "cell", row, column, lane: key, laneColumn, reach: "this" });
         if (!inspectorUnder.matches) scrollToRow(laneRowOf(key));
+    }
+
+    /**
+     *     A lane's cell selected (daw §5, Selecting): a value lane's as revealRow selects it; a playing lane's its
+     *     appearance's cell for a part's lane, its column head for the song's, at This, the intro's and the ending's the block
+     *     nearest them; focus left where it is.
+     */
+    function selectLaneCell(key, laneColumn) {
+        const lane = playingLaneList.find((x) => x.key === key);
+        if (lane === undefined) {
+            revealRow(key, laneColumn);
+            return;
+        }
+        const column = nearestColumn(laneColumn);
+        const row = lane.part === null ? -1 : rows.findIndex((x) => x.part === lane.part);
+        select(row < 0 ? { kind: "head", column, lane: key, laneColumn, reach: "this" } : { kind: "cell", row, column, lane: key, laneColumn, reach: "this" });
     }
 
     /** The inspector's row of a value lane's key, as the selection shows it; null where it shows none. */
@@ -5235,8 +5621,8 @@ export function createMap({
     /** A value lane's segment in words, as its name says it: "Chords' instrument in the 2nd chorus". */
     const segmentName = (lane, column) => `${lane.name} in ${columnNames[column]}`;
 
-    /** What a value lane shows at a column, as it plays: undefined where it has no value, as over the song's tail. */
-    const laneShown = (lane, column) => (columnKeys[column].startsWith("tail") ? undefined : laneValue(song.view.appearances[column], lane, "used"));
+    /** What a value lane shows at a column, as it plays: undefined where it has no value, as at the intro and the ending. */
+    const laneShown = (lane, column) => (column < 0 || column >= endingColumn() ? undefined : laneValue(song.view.appearances[column], lane, "used"));
 
     /** What a value lane plays at a column as set or drawn: the set that plays there, else what the song drew, whether it drew its part resting there or not. */
     const laneMeant = (lane, column) => {
@@ -5411,41 +5797,52 @@ export function createMap({
         target?.focus({ preventScroll: !inspectorUnder.matches });
     }
 
-    // a segment focused, by a key, a click or Tab, selected, the lanes grid's tab stop on it; not as the lanes drawn again
-    // take back their focus, nor again where it is selected
+    // a cell focused, by a key, a click or Tab, selected, the lanes grid's tab stop on it, which no longer follows the
+    // cursor; not as the lanes drawn again take back their focus, nor again where it is selected
     valueLanes.addEventListener("focusin", (event) => {
         const segment = event.target.closest("[role=gridcell]");
         if (isRefocusing || song === null || segment === null) return;
-        const at = { key: segment.closest(".map-value-lane").dataset.key, column: Number(segment.dataset.column) };
+        isLanesEntered = true;
+        const at = { key: segment.closest("[role=row]").dataset.key, column: Number(segment.dataset.column) };
         if (at.key !== valueAt.key || at.column !== valueAt.column) roveValue(at);
-        // the segment already selected keeps its selection, as the switch you set at it
-        if (selected?.lane !== at.key || selected.column !== at.column) revealRow(at.key, at.column);
+        // the cell already selected keeps its selection, as the switch you set at it
+        if (selected?.lane !== at.key || (selected.laneColumn ?? selected.column) !== at.column) selectLaneCell(at.key, at.column);
     });
 
-    // the lanes grid's keys: ↑ ↓ between lanes, up from the first into the grid's last row at the same appearance; ← → Home
-    // End between appearances; Escape to the corner, I to the inspector, Enter to the segment's row; Delete and Backspace
-    // remove its override, with Shift Same as before; the take keys say where takes are; and the keys of playing
+    // the lanes grid's keys, value and playing lanes alike: ↑ ↓ between lanes, up from the first into the grid's last row at
+    // the same appearance, the intro's at the first and the ending's at the last; ← → Home End along the intro, the
+    // appearances and the ending; Escape to the corner, I to the inspector; on a value lane Enter to the segment's row and
+    // Delete and Backspace removing its override, with Shift Same as before; on a playing lane Enter saying why it takes no
+    // points, Delete that no point is selected, with Shift that there is no change, Shift+↑ Shift+↓ making it 8 pixels
+    // shorter or taller, kept as a drag of its edge is; the take keys say where takes are; and the keys of playing
     valueLanes.addEventListener("keydown", (event) => {
-        if (song === null || shownLanes.length === 0) return;
+        if (song === null || shownLanes.length === 0 || event.target.closest(".map-lane-resize") !== null) return;
         if (playingKey(event)) {
             event.preventDefault();
             return;
         }
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const l = shownLanes.findIndex((x) => x.key === valueAt.key);
+        const lane = shownLanes[l];
         const { column } = valueAt;
-        const last = song.view.appearances.length - 1;
-        const across = { ArrowLeft: column - 1, ArrowRight: column + 1, Home: 0, End: last };
-        if (event.key === "Delete" || event.key === "Backspace") {
+        const last = endingColumn();
+        const across = { ArrowLeft: column - 1, ArrowRight: column + 1, Home: -1, End: last };
+        if ((event.key === "Delete" || event.key === "Backspace") && lane.isPlaying) tell(event.shiftKey ? "No change here" : "No point selected");
+        else if (event.key === "Delete" || event.key === "Backspace") {
             if (event.shiftKey) sameAtLane(valueAt);
             else removeAtLane(valueAt);
         } else if (["KeyR", "KeyK", "KeyA"].includes(event.code) || event.key === "[" || event.key === "]") tell("Takes are on the grid: press ↑");
-        else if (event.shiftKey) return;
-        else if (event.key in across) focusValue({ key: valueAt.key, column: Math.min(Math.max(across[event.key], 0), last) });
+        else if (event.shiftKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && lane.isPlaying) {
+            const now = Number(valueLanes.querySelector(`[role=row][data-key="${CSS.escape(lane.key)}"] .map-lane-resize`).getAttribute("aria-valuenow"));
+            const to = now + (event.key === "ArrowUp" ? -LANE_HEIGHT_STEP : LANE_HEIGHT_STEP);
+            resizeLane(lane, Math.min(Math.max(to, PLAYING_LOWEST), PLAYING_HIGHEST), true);
+        } else if (event.shiftKey) return;
+        else if (event.key in across) focusValue({ key: valueAt.key, column: Math.min(Math.max(across[event.key], -1), last) });
         else if (event.key === "ArrowDown") focusValue({ key: shownLanes[Math.min(l + 1, shownLanes.length - 1)].key, column });
         else if (event.key === "ArrowUp" && l > 0) focusValue({ key: shownLanes[l - 1].key, column });
-        else if (event.key === "ArrowUp") focusGrid({ row: rowHeads.length, column: column + 1 });
+        else if (event.key === "ArrowUp") focusGrid({ row: rowHeads.length, column: Math.min(Math.max(column, 0), song.view.appearances.length - 1) + 1 });
         else if (event.key === "Escape") focusGrid({ row: 0, column: 0 });
+        else if (event.key === "Enter" && lane.isPlaying) tell(`${lane.name}: ${laneDescription(lane)}`);
         else if (event.key === "Enter") enterRow(valueAt);
         else if (event.code === "KeyI") focusInspector();
         else return;
@@ -5455,26 +5852,29 @@ export function createMap({
     // Escape in the row a value lane's segment selected, back to the segment
     selectedPanel.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || event.defaultPrevented || selected?.lane === undefined) return;
-        const at = { key: selected.lane, column: selected.column };
+        const at = { key: selected.lane, column: selected.laneColumn ?? selected.column };
         if (!event.target.closest(`[data-focus-key="${CSS.escape(`row:${at.key}`)}"]`) || !shownLanes.some((x) => x.key === at.key)) return;
         event.preventDefault();
         focusValue(at);
     });
 
-    /** Your choice of value lanes changed: <paramref name="keys" /> shown, or hidden, kept in this browser, and the lanes shown as it is. */
+    /** Your choice of lanes changed: <paramref name="keys" /> shown, or hidden, kept in this browser, and the lanes shown as it is. */
     function keepLanes(keys, isShown) {
         const kept = keptLanes(isLaneKey);
         const added = (list) => [...list, ...keys.filter((x) => !list.includes(x))];
         const dropped = (list) => list.filter((x) => !keys.includes(x));
         const next = { shown: isShown ? added(kept.shown) : dropped(kept.shown), hidden: isShown ? dropped(kept.hidden) : added(kept.hidden), heights: kept.heights };
         localStorage.setItem(LANES_KEY, JSON.stringify(next));
-        showValueLanes();
+        showLanesGrid();
     }
 
     /**
-     *     Lanes ▾'s list (daw §4, Which): a filter, focused, Show all that change and Hide all, of what the filter shows; then
-     *     the song's lanes, then each part's, under its name and Values, each ticked where it is shown, with how many times it
-     *     changes; a tick shows it, an untick hides it, kept in this browser. Escape closes it, focus back on Lanes ▾.
+     *     Lanes ▾'s list (daw §4, Which; §5, Which are shown): a filter, focused, matching a lane's whole path by its words,
+     *     "bass velocity" Bass › Playing › Velocity; Show all that change, of the value lanes the filter shows, and Hide all,
+     *     of every lane it shows; then the song's lanes, then each part's, under its name, its Values, each with how many times
+     *     it changes, then its Playing, each with the range it plays; each ticked where it is shown, a tick showing it and an
+     *     untick hiding it, kept in this browser. Escape in a filter with words clears it, and elsewhere closes the list,
+     *     focus back on Lanes ▾.
      */
     function openLanes() {
         closeMenu();
@@ -5495,14 +5895,24 @@ export function createMap({
         const list = html("div", "map-lanes-list");
         const items = [];
         let group = null;
-        for (const lane of valueLaneList) {
+        let section = null;
+        for (const lane of allLanes()) {
+            const kind = lane.isPlaying ? "Playing" : "Values";
             if (group?.dataset.group !== lane.group) {
                 group = html("div", "map-lanes-group");
                 group.setAttribute("role", "group");
                 group.setAttribute("aria-label", lane.group);
                 group.dataset.group = lane.group;
-                group.append(html("p", "map-lanes-group-name", lane.group), html("p", "map-lanes-kind", "Values"));
+                group.append(html("p", "map-lanes-group-name", lane.group));
                 list.append(group);
+                section = null;
+            }
+            // its values, then its playing lanes, each under its kind's name
+            if (section?.dataset.kind !== kind) {
+                section = html("div", "map-lanes-section");
+                section.dataset.kind = kind;
+                section.append(html("p", "map-lanes-kind", kind));
+                group.append(section);
             }
             const box = document.createElement("input");
             box.type = "checkbox";
@@ -5511,24 +5921,26 @@ export function createMap({
             box.addEventListener("change", () => keepLanes([lane.key], box.checked));
             const item = html("label", "map-lanes-item");
             item.append(box, html("span", "map-lanes-name", lane.label));
-            if (lane.changes > 0) item.append(html("span", "map-lanes-changes", `changes ${lane.changes} ${lane.changes === 1 ? "time" : "times"}`));
-            const path = `${lane.group} › Values › ${lane.label}`;
+            if (lane.isPlaying) item.append(html("span", "map-lanes-range", rangeText(lane.entry, lane.steps)));
+            else if (lane.changes > 0) item.append(html("span", "map-lanes-changes", `changes ${lane.changes} ${lane.changes === 1 ? "time" : "times"}`));
+            const path = `${lane.group} › ${kind} › ${lane.label}`;
             item.title = path;
-            group.append(item);
+            section.append(item);
             items.push({ lane, item, path: path.toLowerCase() });
         }
-        // what the filter shows: the lanes whose path has its words, the groups that have any
-        filter.addEventListener("input", () => {
-            const text = filter.value.trim().toLowerCase();
-            for (const x of items) x.item.hidden = text !== "" && !x.path.includes(text);
-            for (const x of list.children) x.hidden = [...x.querySelectorAll(".map-lanes-item")].every((y) => y.hidden);
-        });
+        // what the filter shows: the lanes whose path has every one of its words, the kinds and the groups that have any
+        const applyFilter = () => {
+            const words = filter.value.trim().toLowerCase().split(/\s+/).filter((x) => x !== "");
+            for (const x of items) x.item.hidden = !words.every((word) => x.path.includes(word));
+            for (const x of list.querySelectorAll(".map-lanes-section, .map-lanes-group")) x.hidden = [...x.querySelectorAll(".map-lanes-item")].every((y) => y.hidden);
+        };
+        filter.addEventListener("input", applyFilter);
         const filtered = () => items.filter((x) => !x.item.hidden).map((x) => x.lane);
-        showing.addEventListener("click", () => keepLanes(filtered().filter((x) => x.changes > 0).map((x) => x.key), true));
+        showing.addEventListener("click", () => keepLanes(filtered().filter((x) => !x.isPlaying && x.changes > 0).map((x) => x.key), true));
         hiding.addEventListener("click", () => keepLanes(filtered().map((x) => x.key), false));
         menu.append(filter, actions, list);
         const dialog = menu;
-        // Escape closes it, focus back on Lanes ▾; Shift+Tab from its filter back to Lanes ▾, as if the list followed it
+        // Escape clears the filter's words, or closes it, focus back on Lanes ▾; Shift+Tab from its filter back to Lanes ▾, as if the list followed it
         dialog.addEventListener("keydown", (event) => {
             if (event.key === "Tab" && event.shiftKey && event.target === filter) {
                 event.preventDefault();
@@ -5538,6 +5950,11 @@ export function createMap({
             if (event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
+            if (event.target === filter && filter.value !== "") {
+                filter.value = "";
+                applyFilter();
+                return;
+            }
             closeMenu();
             lanesButton.focus();
         });
@@ -5824,7 +6241,7 @@ export function createMap({
         }
         selectedPanel.replaceChildren(...lines);
         overrideHeads(selectedPanel);
-        if (selected.lane !== undefined) highlightRow(selected.lane, selected.column);
+        if (selected.lane !== undefined) highlightRow(selected.lane, selected.laneColumn ?? selected.column);
         // a Remove gone with what it removed leaves its row's control focused
         const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
         // and a row's Use in every chorus or its other buttons, as Use for new songs too, or Same as before, gone with the
@@ -6412,16 +6829,23 @@ export function createMap({
             // how many songs it has shown, which a test waits on
             region.dataset.shown = String(Number(region.dataset.shown ?? 0) + 1);
             const keysBefore = columnKeys;
+            const seedBefore = song?.seed;
             if (song?.seed !== seed) atThis.clear();
             song = { view, file, fileName, values, form, seed, report };
+            tempoChanges = harmony;
             const names = namesOf(view);
             let tails = 0;
             columnKeys = names.map((x) => (x.id === null ? `tail.${tails++}` : x.key));
             columnNames = names.map((x) => x.name);
             columnLabels = names.map((x) => x.label);
-            // the lanes grid's tab stop at the same appearance, by its identity, else at its lane's first
+            // the lanes grid's tab stop at the same appearance, by its identity, else at its lane's first; at the intro, or the
+            // ending, still there; and following the cursor again for a song of another seed
             const valueKeyBefore = keysBefore[valueAt.column];
-            if (valueKeyBefore !== undefined) valueAt = { key: valueAt.key, column: Math.max(columnKeys.indexOf(valueKeyBefore), 0) };
+            const endingBefore = keysBefore.filter((x) => !x.startsWith("tail")).length;
+            const isEndingBefore = valueAt.column === endingBefore;
+            if (seedBefore !== seed) isLanesEntered = false;
+            if (isEndingBefore) valueAt = { key: valueAt.key, column: columnKeys.filter((x) => !x.startsWith("tail")).length };
+            else if (valueKeyBefore !== undefined) valueAt = { key: valueAt.key, column: Math.max(columnKeys.indexOf(valueKeyBefore), 0) };
             rows = rowsOf(view, report, notes, instruments);
             showSongBar(values.chips);
             showOverview(view);
@@ -6429,7 +6853,7 @@ export function createMap({
             showEnergy(view);
             showChords(view, harmony);
             showGrid(view, names);
-            showValueLanes();
+            showLanesGrid();
             layOut();
             // the playhead and the cursor where they were last put, along the song's new length, until the player has the song
             if (!region.hidden && !isScrubbing) showPlayhead(playheadAt, false);
@@ -6497,6 +6921,8 @@ export function createMap({
                 if (was.kind === "block" && blocks[next.column] == null) next = { kind: "corner" };
                 if (next.kind === "block") laneAt = laneIndexOf(next.column);
             }
+            // a lane's cell selected at the intro still the intro's, at the ending the new ending's, at an appearance its own
+            if (next.laneColumn !== undefined) next = { ...next, laneColumn: next.laneColumn < 0 ? -1 : next.laneColumn >= endingBefore ? endingColumn() : next.column };
             const isLaneFocused = hadFocus === "lane" || (wanted?.hadFocus ?? false);
             wanted = null;
             laneAt = Math.min(laneAt, Math.max(laneItems.length - 1, 0));
@@ -6516,8 +6942,8 @@ export function createMap({
                 selectBar(barKept);
             }
             if (loopAt !== null && loopAt >= view.appearances.length) loopAt = null;
-            // a value lane's segment focused again, where its lane or its appearance is gone another, selected
-            if (valueLanes.contains(document.activeElement) && (selected.lane !== valueAt.key || selected.column !== valueAt.column)) revealRow(valueAt.key, valueAt.column);
+            // a lane's cell focused again, where its lane or its appearance is gone another, selected
+            if (valueLanes.contains(document.activeElement) && (selected.lane !== valueAt.key || (selected.laneColumn ?? selected.column) !== valueAt.column)) selectLaneCell(valueAt.key, valueAt.column);
             if (isLaneFocused && laneItems.length > 0) laneItems[laneAt].element.focus();
             if (hadFocus === "bars" && isBarKept) barBoxes()[barAt].focus();
             else if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
@@ -6531,7 +6957,7 @@ export function createMap({
         refresh() {
             if (song === null) return;
             showSongBar(song.values.chips);
-            showValueLanes();
+            showLanesGrid();
             showChanges();
             showSelected();
             showBadges();
@@ -6567,12 +6993,15 @@ export function createMap({
             showCursor();
             // left where the ruler is dragged to, until it is let go of
             if (!isScrubbing) showPlayhead(seconds, true);
+            showLaneValues();
         },
         /** Puts the cursor, where Play starts and Stop returns, at a time in the song, null for none; the ruler shows it. */
         setCursor(seconds) {
             cursorAt = seconds;
             showPosition();
             showCursor();
+            showLaneValues();
+            followCursor();
         },
         /** The span the loop plays, in seconds, while it is on and a section has been selected; none otherwise. */
         get loop() {
@@ -6607,6 +7036,7 @@ export function createMap({
         setPlaying(playing) {
             if (playing && !isPlaying) isFollowing = true;
             isPlaying = playing;
+            showLaneValues();
             play.querySelector("path").setAttribute("d", playing ? PAUSE_ICON : PLAY_ICON);
             play.setAttribute("aria-label", playing ? "Pause" : "Play");
         },

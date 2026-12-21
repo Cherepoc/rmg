@@ -29,11 +29,22 @@ let served = null;
 /** The General MIDI instruments as a part's instrument names them, its options, by their programs, as the server serves them; none until it has. */
 let programs = [];
 
-/** The entries the server serves and its instruments by their programs, kept as the page builds rows and reads sets by them (served). */
-export function serve(entries, instruments) {
+/** The lanes the server draws (/api/songs/options, its LaneOption), each its name, words, unit and adjustment, which the map draws a song's playing lanes by; none until served. */
+let lanes = [];
+
+/**
+ *     The entries the server serves, its instruments by their programs and its lanes, kept as the page builds rows and reads
+ *     sets by them (served) and draws a song's playing lanes; lanes not served fail.
+ */
+export function serve(entries, instruments, servedLanes) {
+    if (!Array.isArray(servedLanes)) throw new Error("The server's options serve no lanes.");
     served = entries;
     programs = instruments;
+    lanes = servedLanes;
 }
+
+/** The lanes the server draws (lanes), every one; none until served. */
+export const servedLanes = () => lanes;
 
 /** The entries the server serves (served), every one; null until it has, or where it could not be asked. */
 export const servedEntries = () => served;

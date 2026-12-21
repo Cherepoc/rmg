@@ -11,13 +11,14 @@
  *     How many value lanes a song shows unless you say otherwise: those that change least often, at least once (defaultLanes).
  *     A calibration (LanesTest's report, 21 December 2026): of 64 served songs, 32 change an instrument, which 10 lanes show
  *     in 25 of them (78%), 8 in 21, 6 in 17 and 4 in 8; in the others ten keys or more change as rarely, a section's feel
- *     changing in every part at once often among them. Ties broken by where lanes change gained nothing (23 at 10).
+ *     changing in every part at once often among them. Ties broken by where lanes change gained nothing (23 at 10). The
+ *     same with the tempo and the levels left to their playing lanes (isLaneEntry), measured again 21 December 2026.
  */
 export const DEFAULT_LANES = 10;
 
 /**
- *     The entries the value lanes leave out: the chords' own, which the Chords lane shows. A rhythm setting is none either,
- *     relative to what it inherits (isLaneEntry).
+ *     The entries the value lanes leave out by name: the chords' own, which the Chords lane shows. Those a playing lane names
+ *     as its value entry are none either, and a rhythm setting, relative to what it inherits (isLaneEntry).
  */
 export const NOT_LANES = ["progression", "section.chords", "harmonicRhythm"];
 
@@ -30,8 +31,13 @@ export const optionKey = (entry, option) => (isKeyedByOption(entry) ? `${entry.n
 /** The view keys of an entry, each { key, option }: a switch's and a setting's one for each option, another's its name alone, its option null (optionKey). */
 export const keysOfEntry = (entry) => (isKeyedByOption(entry) ? entry.options.map((option) => ({ key: optionKey(entry, option), option })) : [{ key: entry.name, option: null }]);
 
-/** Whether an entry has value lanes: not one they leave out (NOT_LANES), nor a rhythm setting (rhythm.<role>). */
-export const isLaneEntry = (entry) => !NOT_LANES.includes(entry.name) && !entry.name.startsWith("rhythm.");
+/**
+ *     Whether an entry has value lanes: not one they leave out (NOT_LANES), nor one a playing lane of <paramref
+ *     name="servedLanes" /> (the options' lanes) names as its value entry, the section's tempo the Tempo lane's, a part's level
+ *     its Velocity lane's (daw §5, One lane per thing), nor a rhythm setting (rhythm.<role>).
+ */
+export const isLaneEntry = (entry, servedLanes) =>
+    !NOT_LANES.includes(entry.name) && !servedLanes.some((x) => x.valueEntry === entry.name) && !entry.name.startsWith("rhythm.");
 
 /**
  *     The part a key of an entry is of, null for the song's: who plays' (<paramref name="plays" />, the entry's name) and an
@@ -43,13 +49,15 @@ export const partOfKey = (entry, option, plays) => (entry.name === plays || entr
  *     Every value lane the entries give, each { key, entry, option, part, restsBy }, of the song's and of the grid's
  *     <paramref name="parts" />, in Lanes ▾'s order: the song's, then each part's in the grid's, each in the entries' order.
  *     A part's lane has no value where the part rests, by its who-plays key (restsBy); who plays' own lanes, whose value is
- *     the playing itself, by none. <paramref name="plays" /> names who plays' entry, which the entries must serve.
+ *     the playing itself, by none. <paramref name="plays" /> names who plays' entry, which the entries must serve, and
+ *     <paramref name="servedLanes" /> the playing lanes, whose value entries have none (isLaneEntry).
  */
-export function laneKeys(entries, parts, plays) {
+export function laneKeys(entries, servedLanes, parts, plays) {
+    if (!Array.isArray(servedLanes)) throw new Error("The value lanes need the playing lanes served, whose value entries they leave out.");
     const playing = entries.find((x) => x.name === plays);
     if (playing === undefined) throw new Error(`The entries serve no ${plays}, whose keys say where a part rests.`);
     const order = (lane) => (lane.part === null ? -1 : parts.indexOf(lane.part));
-    return entries.filter(isLaneEntry)
+    return entries.filter((x) => isLaneEntry(x, servedLanes))
         .flatMap((entry) => keysOfEntry(entry).map(({ key, option }) => {
             const part = partOfKey(entry, option, plays);
             return { key, entry, option, part, restsBy: part === null || entry.name === plays ? null : optionKey(playing, part) };
@@ -59,7 +67,7 @@ export function laneKeys(entries, parts, plays) {
 }
 
 /** The value lanes a song has (laneKeys): those with a value, as it plays, in one of its <paramref name="appearances" /> at least. */
-export const songLanes = (appearances, entries, parts, plays) => laneKeys(entries, parts, plays).filter((lane) => appearances.some((x) => laneValue(x, lane, "used") !== undefined));
+export const songLanes = (appearances, entries, servedLanes, parts, plays) => laneKeys(entries, servedLanes, parts, plays).filter((lane) => appearances.some((x) => laneValue(x, lane, "used") !== undefined));
 
 /**
  *     Whether a lane's part plays in an appearance, by <paramref name="which" /> ("drawn" or "used"): as the song drew who

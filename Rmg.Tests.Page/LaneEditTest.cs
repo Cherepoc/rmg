@@ -43,7 +43,7 @@ public sealed class LaneEditTest(Site site)
 
     private static ILocator Lane(SongPage page, string key) => page.Page.Locator($".map-value-lane[data-key='{key}']");
 
-    private static ILocator Segment(SongPage page, string key, int column) => Lane(page, key).Locator("[role=gridcell]").Nth(column);
+    private static ILocator Segment(SongPage page, string key, int column) => Lane(page, key).Locator($"[role=gridcell][data-column='{column}']");
 
     private static ILocator Selected(SongPage page) => page.Page.Locator(".map-selected");
 
@@ -473,6 +473,38 @@ public sealed class LaneEditTest(Site site)
     }
 
     [Test]
+    public async Task TheEndingsCellSelected_StaysTheEndingsAfterARemake_ThatMovesIt_AndOffersNoSameAsBefore()
+    {
+        await using var page = await OpenSong(site, Song, Shown(Instrument));
+        await page.Until(() => Lane(page, Instrument).IsVisibleAsync(), "the instrument's lane shown");
+        var blocks = page.Page.Locator(".map-blocks .map-block");
+
+        // the last chorus's own row offers Same as before, its strings after the bridge's; the ending's cell, beside it, nothing
+        await Segment(page, Instrument, 5).FocusAsync();
+        await page.Until(() => Row(page, Instrument).Locator(".map-same-before").IsVisibleAsync(), "Same as before offered in the last chorus");
+        await Segment(page, Instrument, 5).PressAsync("End");
+        await Assert.That(await IsFocused(Segment(page, Instrument, 6))).IsTrue();
+        await Assert.That(await Segment(page, Instrument, 6).GetAttributeAsync("data-place")).IsEqualTo("ending");
+        await Assert.That(await Row(page, Instrument).Locator(".map-same-before").CountAsync()).IsEqualTo(0);
+        await Segment(page, Instrument, 6).PressAsync("Shift+Delete");
+        await Assert.That(await page.Status()).IsEqualTo("No change here");
+
+        // another chorus after the 1st, then the ending's cell selected, and Undo from the header, focus outside the lanes
+        // grid: the order a section shorter, the mark on the ending's cell, a column earlier now
+        await blocks.Nth(1).ClickAsync();
+        await Remade(page, () => blocks.Nth(1).PressAsync("n"));
+        await Segment(page, Instrument, 7).FocusAsync();
+        await Assert.That(await Segment(page, Instrument, 7).GetAttributeAsync("aria-selected")).IsEqualTo("true");
+        await Remade(page, () => page.Page.Locator(".map-undo").ClickAsync());
+        await page.Until(async () => await Segment(page, Instrument, 7).CountAsync() == 0, "the order a section shorter");
+        await Assert.That(await Segment(page, Instrument, 6).GetAttributeAsync("data-place")).IsEqualTo("ending");
+        await Assert.That(await Segment(page, Instrument, 6).GetAttributeAsync("aria-selected")).IsEqualTo("true");
+        await Assert.That((await Segment(page, Instrument, 6).GetAttributeAsync("class"))!.Split(' ')).Contains("is-selected");
+        await Assert.That(await Lane(page, Instrument).Locator("[aria-selected=true]").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
     public async Task FocusAfterARemake_TheSameLaneAndAppearanceByItsIdentity_ItsLanesFirstWhereItIsGone_TheFirstLaneWhereTheLaneIs()
     {
         var view = await View(site);
@@ -500,7 +532,7 @@ public sealed class LaneEditTest(Site site)
         // at the same appearance
         await Remade(page, () => Segment(page, Feel, 4).PressAsync("Delete"));
         await page.Until(async () => await Lane(page, Feel).CountAsync() == 0, "the feel's lane gone");
-        var first = page.Page.Locator(".map-value-lane").First.Locator("[role=gridcell]").Nth(4);
+        var first = page.Page.Locator(".map-value-lanes [role=row]").First.Locator("[role=gridcell][data-column='4']");
         await page.Until(() => IsFocused(first), "focus on the first lane");
         await Assert.That(await first.GetAttributeAsync("aria-selected")).IsEqualTo("true");
         await Assert.That(page.Errors).IsEmpty();

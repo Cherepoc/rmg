@@ -340,6 +340,10 @@ public sealed class SongEndpointsTest
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(SongSets.Settable.Keys);
             await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name)).IsEquivalentTo(LaneEntries.All.Select(x => x.Name), CollectionOrdering.Matching);
             await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name).Intersect(options.Select(x => x.Name))).IsEmpty();
+            // a lane's value entry, the section value setting the same thing, a section value the options serve
+            var valueEntries = SongEndpoints.Options().Lanes.Where(x => x.ValueEntry is not null).ToDictionary(x => x.Name, x => x.ValueEntry!);
+            await Assert.That(valueEntries).IsEquivalentTo(new Dictionary<string, string> { ["tempo"] = "section.tempo", ["velocity"] = "levels" });
+            await Assert.That(valueEntries.Values.Except(options.Select(x => x.Name))).IsEmpty();
             await Assert.That(options.Take(SongSets.SectionValues.Length).Select(x => x.Name)).IsEquivalentTo([
                 "section.energy", "sectionLength", "texture", "section.timeFeel", "section.key", "section.tempo", "section.mode", "progression", "section.chords", "harmonicRhythm",
                 "section.meter"

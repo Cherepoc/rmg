@@ -25,8 +25,8 @@ public sealed class LanesTest(Site site)
     /// </summary>
     private const string RareInstrument = "lanes55";
 
-    /// <summary>The entries the value lanes leave out (map.js NOT_LANES).</summary>
-    private static readonly string[] NotLanes = ["progression", "section.chords", "harmonicRhythm"];
+    /// <summary>The entries the value lanes leave out (lanes.js NOT_LANES, isLaneEntry): the chords' own, and those a playing lane names as its value entry, the tempo's and the levels'.</summary>
+    private static readonly string[] NotLanes = ["progression", "section.chords", "harmonicRhythm", "section.tempo", "levels"];
 
     /// <summary>The grid's parts in its order (map.js ROW_PARTS), of which a song's are those that play in it.</summary>
     private static readonly string[] RowParts = ["melody", "chords", "bass", "pad", "counterMelody", "drum", "riff", "riffTwin", "rhythm", "solo"];
@@ -38,9 +38,10 @@ public sealed class LanesTest(Site site)
 
     private static ILocator Lanes(SongPage page) => page.Page.Locator(".map-value-lanes");
 
-    private static ILocator Lane(SongPage page, string key) => page.Page.Locator($".map-value-lane[data-key='{key}']");
+    /// <summary>A lane of the lanes grid by its key, a value lane's or a playing lane's.</summary>
+    private static ILocator Lane(SongPage page, string key) => page.Page.Locator($".map-value-lanes [role=row][data-key='{key}']");
 
-    private static ILocator Segment(SongPage page, string key, int column) => Lane(page, key).Locator("[role=gridcell]").Nth(column);
+    private static ILocator Segment(SongPage page, string key, int column) => Lane(page, key).Locator($"[role=gridcell][data-column='{column}']");
 
     private static ILocator Button(SongPage page) => page.Page.Locator(".map-lanes-button");
 
@@ -61,6 +62,10 @@ public sealed class LanesTest(Site site)
     /// <summary>The entries the server serves (/api/songs/options).</summary>
     private static async Task<JsonElement> Entries(SongPage page) =>
         (await (await page.Page.APIRequest.GetAsync("api/songs/options")).JsonAsync())!.Value.GetProperty("sectionValues").Clone();
+
+    /// <summary>The playing lanes' entries as the server serves them (the options' lanes), whose value entries have no value lane.</summary>
+    private static async Task<JsonElement> ServedLanes(SongPage page) =>
+        (await (await page.Page.APIRequest.GetAsync("api/songs/options")).JsonAsync())!.Value.GetProperty("lanes").Clone();
 
     /// <summary>A view key's entry: the entry of its name, or of its name before its last dot, with the option after it.</summary>
     private static (JsonElement Entry, string? Option) EntryOf(JsonElement entries, string key)
@@ -267,12 +272,14 @@ public sealed class LanesTest(Site site)
     public async Task AnUnknownKeyKept_IsDropped_AndAHeightOutOfBounds()
     {
         await using var page = await OpenSong(site, LongSong,
-            KeepFirst("""{"shown":["section.meter","no.such.lane"],"hidden":["section.tempo","section.nothing"],"heights":{"section.meter":500,"texture":60,"nothing":60}}"""));
+            KeepFirst("""{"shown":["section.meter","no.such.lane"],"hidden":["section.mode","section.tempo","section.nothing"],"heights":{"section.meter":500,"texture":60,"nothing":60,"lane:tempo":60,"lane:fade":500,"lane:nothing":60}}"""));
         await page.Until(() => Lane(page, "section.meter").IsVisibleAsync(), "the meter's lane shown");
         var kept = await Kept(page);
         await Assert.That(Keys(kept, "shown")).IsEquivalentTo(new[] { "section.meter" });
-        await Assert.That(Keys(kept, "hidden")).IsEquivalentTo(new[] { "section.tempo" });
-        await Assert.That(kept.GetProperty("heights").EnumerateObject().Select(x => (x.Name, x.Value.GetInt32())).ToArray()).IsEquivalentTo(new[] { ("texture", 60) });
+        // the section's tempo no value lane, its lane the playing Tempo
+        await Assert.That(Keys(kept, "hidden")).IsEquivalentTo(new[] { "section.mode" });
+        // a height a playing lane's alone, a value lane's fixed, and within 40 and 200 pixels
+        await Assert.That(kept.GetProperty("heights").EnumerateObject().Select(x => (x.Name, x.Value.GetInt32())).ToArray()).IsEquivalentTo(new[] { ("lane:tempo", 60) });
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -401,18 +408,19 @@ public sealed class LanesTest(Site site)
         {
             await page.Until(() => Lane(page, key).IsVisibleAsync(), $"{key}'s lane shown");
             string? before = null;
-            for (var c = 0; c < appearances.Length; c++)
+            // the intro's cell and the ending's, the song's tail in it, blank
+            foreach (var edge in new[] { -1, order })
+            {
+                await Assert.That((await Segment(page, key, edge).GetAttributeAsync("class"))!.Split(' ')).Contains("is-blank").Because($"{key} at {edge}");
+                await Assert.That(await Segment(page, key, edge).GetAttributeAsync("aria-label")).EndsWith(": no value");
+            }
+
+            await Assert.That(await Lane(page, key).Locator("[role=gridcell]").CountAsync()).IsEqualTo(order + 2);
+            for (var c = 0; c < order; c++)
             {
                 var segment = Segment(page, key, c);
                 var classes = (await segment.GetAttributeAsync("class"))!.Split(' ');
                 var label = (await segment.GetAttributeAsync("aria-label"))!;
-                // the song's tail, its ending, blank
-                if (c >= order)
-                {
-                    await Assert.That(classes).Contains("is-blank").Because($"{key} at {c}");
-                    await Assert.That(label).EndsWith(": no value");
-                    continue;
-                }
 
                 var value = ValueAt(appearances[c], key, part, "used");
                 var plays = appearances[c].GetProperty("plays").EnumerateArray().Any(x => x.GetString() == part);
@@ -484,7 +492,8 @@ public sealed class LanesTest(Site site)
     {
         var (page, view) = await Open(site);
         await using var _page = page;
-        var shown = await Shown(page);
+        // every lane of the grid, value and playing, in its order
+        var shown = await page.Page.Locator(".map-value-lanes [role=row]").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.key)");
         await Assert.That(shown.Length).IsGreaterThanOrEqualTo(2);
         await Assert.That(await Lanes(page).GetAttributeAsync("role")).IsEqualTo("grid");
         await Assert.That(await Lanes(page).GetAttributeAsync("aria-label")).IsEqualTo("Lanes grid");
@@ -502,15 +511,19 @@ public sealed class LanesTest(Site site)
         await page.Page.Locator(".map-zoom-out").PressAsync("Shift+Tab");
         await Assert.That(await first.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
 
-        // ← → Home End along a lane, ↑ ↓ between lanes
+        // ← → Home End along a lane, End to the ending's cell after the song's order and Home to the intro's, ↑ ↓ between lanes
         await first.PressAsync("ArrowRight");
         await Assert.That(await Segment(page, shown[0], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
         await Segment(page, shown[0], 1).PressAsync("ArrowDown");
         await Assert.That(await Segment(page, shown[1], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
         await Segment(page, shown[1], 1).PressAsync("End");
-        var last = view.GetProperty("appearances").GetArrayLength() - 1;
-        await Assert.That(await Segment(page, shown[1], last).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Segment(page, shown[1], last).PressAsync("Home");
+        var ending = Order(view).Length;
+        await Assert.That(await Segment(page, shown[1], ending).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+        await Assert.That(await Segment(page, shown[1], ending).GetAttributeAsync("data-place")).IsEqualTo("ending");
+        await Segment(page, shown[1], ending).PressAsync("Home");
+        await Assert.That(await Segment(page, shown[1], -1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+        await Assert.That(await Segment(page, shown[1], -1).GetAttributeAsync("data-place")).IsEqualTo("intro");
+        await Segment(page, shown[1], -1).PressAsync("ArrowRight");
         await Assert.That(await Segment(page, shown[1], 0).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
         await Segment(page, shown[1], 0).PressAsync("ArrowRight");
         await Segment(page, shown[1], 1).PressAsync("ArrowUp");
@@ -668,7 +681,7 @@ public sealed class LanesTest(Site site)
                     { name: "section.plays", kind: "switch", options: ["bass"], part: null, optionsAre: null },
                     { name: "feel.bass", kind: "pool", options: ["a", "b"], part: "bass", optionsAre: null },
                 ];
-                const [plays, feel] = lanes.songLanes(appearances, entries, ["bass"], "section.plays");
+                const [plays, feel] = lanes.songLanes(appearances, entries, [], ["bass"], "section.plays");
                 return [plays.restsBy === null ? 1 : 0, feel.restsBy === "section.plays.bass" ? 1 : 0,
                     lanes.laneValue(appearances[1], plays, "used").value, lanes.changesOf(appearances, plays, "used"), lanes.changesOf(appearances, plays, "drawn"),
                     lanes.laneValue(appearances[1], feel, "used") === undefined ? 1 : 0, lanes.changesOf(appearances, feel, "drawn"), lanes.changePositions(appearances, feel, "drawn")[0]];
@@ -732,8 +745,9 @@ public sealed class LanesTest(Site site)
     ///     a value in some appearances alone (sparse).
     /// </summary>
     private static async Task<JsonElement> Measured(SongPage page, (string Seed, JsonElement View)[] songs, JsonElement entries, int[] ns) => JsonDocument.Parse(await WithLanes<string>(page, """
-        (lanes, argument) => {
-            const { views, entries, ns, rowParts } = JSON.parse(argument);
+        async (lanes, argument) => {
+            const { views, entries, servedLanes, ns, rowParts, playingSource } = JSON.parse(argument);
+            const playing = await import(URL.createObjectURL(new Blob([playingSource], { type: "text/javascript" })));
             // the ranking measured beside the default's: ties broken by where lanes change, those whose changes fewer others
             // share, the same appearances, first, then in Lanes ▾'s order
             const byPlace = (appearances, listed, n) => {
@@ -747,16 +761,22 @@ public sealed class LanesTest(Site site)
                 // the song's order, not its tail, its ending; the grid's parts, those that play in the song
                 const appearances = view.appearances.slice(0, view.form.sectionIds.length);
                 const parts = rowParts.filter((x) => view.appearances.some((a) => a.plays.includes(x)));
-                const listed = lanes.songLanes(appearances, entries, parts, "section.plays").map((x) => ({ ...x, isOverridden: false }));
+                const listed = lanes.songLanes(appearances, entries, servedLanes, parts, "section.plays").map((x) => ({ ...x, isOverridden: false }));
                 const changes = Object.fromEntries(listed.map((x) => [x.key, lanes.changesOf(appearances, x, "drawn")]));
                 const sparse = listed.filter((x) => appearances.filter((a) => lanes.laneValue(a, x, "drawn") !== undefined).length < appearances.length).map((x) => x.key);
                 const counts = [...ns, lanes.DEFAULT_LANES];
                 const shown = Object.fromEntries(counts.map((n) => [n, [...lanes.defaultLanes(appearances, listed, n)]]));
                 const placed = Object.fromEntries(counts.map((n) => [n, byPlace(appearances, listed, n)]));
-                return { changes, sparse, shown, placed };
+                // and the playing lanes it shows by default, none overridden and no points yet (playing.js defaultPlaying)
+                const playingDefault = [...playing.defaultPlaying(playing.playingLanes(view.lanes, servedLanes, parts), appearances, [], [])];
+                return { changes, sparse, shown, placed, playing: playingDefault };
             }) });
         }
-        """, JsonSerializer.Serialize(new { views = songs.Select(x => x.View).ToArray(), entries, ns, rowParts = RowParts }))).RootElement.Clone();
+        """, JsonSerializer.Serialize(new
+    {
+        views = songs.Select(x => x.View).ToArray(), entries, servedLanes = await ServedLanes(page), ns, rowParts = RowParts,
+        playingSource = await File.ReadAllTextAsync(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "playing.js"))
+    }))).RootElement.Clone();
 
     private static bool IsInstrument(string key) => key.StartsWith("section.instrument.");
 
@@ -796,6 +816,22 @@ public sealed class LanesTest(Site site)
         foreach (var n in ns)
             Console.WriteLine($"N = {n}: the default shows a changing instrument in {showing[n]} of {withInstrument} ({(double)showing[n] / withInstrument:P0}); "
                 + $"ties broken by where lanes change, {showingPlaced[n]} ({(double)showingPlaced[n] / withInstrument:P0})");
+
+        // the playing lanes shown by default beside the value lanes, and the lanes' region as tall as the default makes it:
+        // 20 px a value lane, 40 a playing lane, their gaps and the parts' names aside
+        var n10 = measured.GetProperty("default").GetInt32().ToString();
+        var playingShown = results.Select(x => x.GetProperty("playing").EnumerateArray().Select(y => y.GetString()!).ToArray()).ToArray();
+        var heights = results.Select((x, i) => 20 * x.GetProperty("shown").GetProperty(n10).GetArrayLength() + 40 * playingShown[i].Length).ToArray();
+        for (var i = 0; i < songs.Length; i++) Console.WriteLine($"{songs[i].Seed}: the default's playing lanes {string.Join(", ", playingShown[i])}; {heights[i]} px");
+        Console.WriteLine($"playing lanes by default: {string.Join(", ", playingShown.SelectMany(x => x).GroupBy(x => x).OrderByDescending(x => x.Count()).Select(x => $"{x.Key} {x.Count()}"))}; "
+            + $"a song's {playingShown.Min(x => x.Length)} to {playingShown.Max(x => x.Length)}, a median of {Median(playingShown.Select(x => (double)x.Length))}");
+        Console.WriteLine($"the default's region {heights.Min()} to {heights.Max()} px, a median of {Median(heights.Select(x => (double)x))}");
+    }
+
+    private static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToArray();
+        return sorted.Length % 2 == 1 ? sorted[sorted.Length / 2] : (sorted[sorted.Length / 2 - 1] + sorted[sorted.Length / 2]) / 2;
     }
 
     /// <summary>

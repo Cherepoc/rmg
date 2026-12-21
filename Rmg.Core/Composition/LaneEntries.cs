@@ -119,6 +119,13 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
 
     /// <summary>A lane's: why it takes no points yet; none for one that does.</summary>
     public string? NoPoints { get; init; }
+
+    /// <summary>
+    ///     The value entry that sets the same thing a section at a time, by its name (<c>SongSets</c>'): the tempo's
+    ///     <c>section.tempo</c>, the velocity's <c>levels</c>; none for any other. It is no value lane of its own, its edits
+    ///     shown on this lane's curve (<c>plans/track-editor/daw.md</c> §5).
+    /// </summary>
+    public string? ValueEntry { get; init; }
 }
 
 /// <summary>
@@ -166,7 +173,7 @@ public static class LaneEntries
     public static ImmutableArray<LaneEntry> All { get; } =
     [
         // the song's
-        Lane("tempo", StateKinds.Tempo, "Tempo", "BPM", 1, LanePlays.Always, x => x * Meter.BaseTempo, (0.5, 2, 0.01), (0.25, 4), LaneLanding.Song, null),
+        Lane("tempo", StateKinds.Tempo, "Tempo", "BPM", 1, LanePlays.Always, x => x * Meter.BaseTempo, (0.5, 2, 0.01), (0.25, 4), LaneLanding.Song, null) with { ValueEntry = "section.tempo" },
         // swung no later than a quarter of an 8ths' pair, which E5 confirms against the song's period
         Lane("swing", StateKinds.SwingDelay, "Swing", "beats", 3, LanePlays.SwingsPairs, Same, (-0.25, 0.25, 0.01), (0, 0.25), LaneLanding.Song, null) with
         {
@@ -177,7 +184,7 @@ public static class LaneEntries
         Lane("mixFilter", CompositionStateKinds.MixClosed, "Mix filter", "% closed", 1, LanePlays.Always, Percent, (-1, 1, 0.05), (0, 1), LaneLanding.Mix, null),
 
         // each part's: as each note is struck and placed, the line's, which a doubled note takes from its source
-        Lane("velocity", StateKinds.Velocity, "Velocity", "MIDI", 1, LanePlays.EveryNote, Same, (-1, 1, 0.05), (-3, 3), LaneLanding.Notes, LaneFollows.Line) with { PerBar = true },
+        Lane("velocity", StateKinds.Velocity, "Velocity", "MIDI", 1, LanePlays.EveryNote, Same, (-1, 1, 0.05), (-3, 3), LaneLanding.Notes, LaneFollows.Line) with { PerBar = true, ValueEntry = "levels" },
         // each bar's, as a part's pocket plays its roles' offsets apart, a drum's from another's
         Lane("timing", CompositionStateKinds.TimingOffset, "Timing", "ms", 1, LanePlays.EveryNote, Same, (-50, 50, 1), (-100, 100), LaneLanding.Notes, LaneFollows.Line) with
             { Conversion = LaneConversion.MillisecondsToBeats, PerBar = true },
