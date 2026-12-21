@@ -161,13 +161,13 @@ public sealed class WhoPlaysTest(Site site)
         var section = Section(view, column);
         var columns = Columns(view, section);
         await Unfold(page, part, column);
-        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Plays · chosen by the song");
+        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Plays");
 
         var (request, answered) = await Asked(page, () => PlaysRow(page).Locator("select").SelectOptionAsync("0"));
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.plays {part} 0 -"]);
-        await page.Until(async () => (await State(PlaysRow(page))).Contains(" · set by you"), "the row set by you");
-        await Assert.That(await State(PlaysRow(page))).StartsWith("Rests · song chose plays · set by you");
+        await page.Until(async () => (await State(PlaysRow(page))).Contains(", overridden"), "the row overridden");
+        await Assert.That(await State(PlaysRow(page))).StartsWith("Rests, overridden (the song chose plays)");
         foreach (var c in columns)
         {
             // its cells empty where it rests, and where a rule of the song plays it, said why
@@ -176,11 +176,11 @@ public sealed class WhoPlaysTest(Site site)
             await Assert.That(await Badges(page, part, c)).IsEqualTo(1);
             await Assert.That(await BoxedBadges(page, part, c)).IsEqualTo(0);
         }
-        await page.Until(async () => (await page.Status()).Contains(": rests."), "the change said");
+        await page.Until(async () => (await page.Status()).Contains(": rests, overridden."), "the change said");
         await ChangesTab(page).ClickAsync();
         var row = page.Page.Locator("#map-changes .map-set-row");
         await Assert.That(await row.CountAsync()).IsEqualTo(1);
-        await Assert.That(await row.TextContentAsync()).Contains(": rests · set by you");
+        await Assert.That(await row.TextContentAsync()).Contains(": rests, overridden");
 
         // undone: the song as it was, its answer kept, the part playing in the section again and unmarked
         await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
@@ -207,14 +207,14 @@ public sealed class WhoPlaysTest(Site site)
         var (column, part) = Resting(view)!.Value;
         var section = Section(view, column);
         await Unfold(page, part, column);
-        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Rests · chosen by the song");
+        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Rests");
 
         var (request, answered) = await Asked(page, () => PlaysRow(page).Locator("select").SelectOptionAsync("1"));
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.plays {part} 1 -"]);
-        await page.Until(async () => (await State(PlaysRow(page))).Contains(" · set by you"), "the row set by you");
+        await page.Until(async () => (await State(PlaysRow(page))).Contains(", overridden"), "the row overridden");
         var state = await State(PlaysRow(page));
-        await Assert.That(state).StartsWith("Plays · song chose rests · set by you");
+        await Assert.That(state).StartsWith("Plays, overridden (the song chose rests)");
         var plays = await Cell(page, part, column).GetAttributeAsync("data-plays") == "true";
         // the part playing there, or why not
         if (!plays) await Assert.That(state.Contains(" · played as rests: ") || state.Contains(" rests it: ") || state.Contains(" · not applied: ") || state.Contains(" · played otherwise: ")).IsTrue();
@@ -259,7 +259,7 @@ public sealed class WhoPlaysTest(Site site)
 
     private static ILocator PanelPlays(SongPage page, string part) => page.Page.Locator($"#mixer [aria-label='The {part} plays']");
 
-    private static ILocator PanelGiven(SongPage page, string part) => page.Page.Locator($"#mixer [aria-label='Give the {part}']");
+    private static ILocator PanelGiven(SongPage page, string part) => page.Page.Locator($"#mixer [aria-label='Override {part}']");
 
     [Test]
     public async Task APartLeftOut_IsUndone_ItsCellsPlayingAgain()
@@ -363,7 +363,7 @@ public sealed class WhoPlaysTest(Site site)
         var head = page.Page.Locator($".map-row-head[data-part='{part}']");
         await head.ClickAsync();
         var row = Selected(page).Locator($".map-part-value[data-part='{part}']");
-        await Assert.That(await State(row)).IsEqualTo("Plays · chosen by the song");
+        await Assert.That(await State(row)).IsEqualTo("Plays");
 
         var request = await Remade(page, () => row.Locator(".map-leave-out").ClickAsync());
 
@@ -373,14 +373,14 @@ public sealed class WhoPlaysTest(Site site)
         await Assert.That(await head.CountAsync()).IsEqualTo(1);
         await Assert.That(await page.Page.Locator($".map-cell[data-part='{part}']").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.plays)")).DoesNotContain("true");
         await Assert.That(await head.Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
-        await page.Until(async () => (await State(row)).StartsWith("Left out of this song · set by you"), "the row left out");
-        await Assert.That(await State(row)).IsEqualTo("Left out of this song · set by you (the song chose plays)");
+        await page.Until(async () => (await State(row)).StartsWith("Left out of this song, overridden"), "the row left out");
+        await Assert.That(await State(row)).IsEqualTo("Left out of this song, overridden (the song chose plays)");
         // its export gone with it, as it plays nowhere
         await Assert.That(await Selected(page).Locator(".map-export").CountAsync()).IsEqualTo(0);
         await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (1)");
         await ChangesTab(page).ClickAsync();
-        await Assert.That(await page.Page.Locator("#map-changes .map-part-row > .map-take-target").TextContentAsync()).EndsWith(": left out of this song · set by you");
+        await Assert.That(await page.Page.Locator("#map-changes .map-part-row > .map-take-target").TextContentAsync()).EndsWith(": left out of this song, overridden");
 
         // the link carries it, and opens with it
         await page.Until(() => Query(page).ContainsKey("edits"), "the link with its edits");
@@ -398,7 +398,7 @@ public sealed class WhoPlaysTest(Site site)
         await head.ClickAsync();
         await Remade(page, () => row.Locator(".map-set-remove").ClickAsync());
         await Assert.That(await page.Page.Locator($".map-cell[data-part='{part}']").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.plays)")).Contains("true");
-        await Assert.That(await State(row)).IsEqualTo("Plays · chosen by the song");
+        await Assert.That(await State(row)).IsEqualTo("Plays");
         await Assert.That(await head.Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (0)");
         await Assert.That(await page.Seed()).IsEqualTo(seed);

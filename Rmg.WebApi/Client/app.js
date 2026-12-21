@@ -3082,12 +3082,12 @@ function toMidiPan(step) {
     return Math.round(amount <= 0.5 ? amount * 128 : 64 + (amount - 0.5) * 126);
 }
 
-/** Whether a value is given, rather than shown as the song drew it. */
+/** Whether a value is overridden, rather than shown as the song drew it: "Override tempo". */
 function createGiven(name) {
     const given = document.createElement("input");
     given.type = "checkbox";
-    given.setAttribute("aria-label", `Give the ${name.toLowerCase()}`);
-    given.title = "Check to override, uncheck to randomize";
+    given.setAttribute("aria-label", `Override ${name.toLowerCase()}`);
+    given.title = "Tick to set it yourself; untick to let the song choose it";
     return given;
 }
 

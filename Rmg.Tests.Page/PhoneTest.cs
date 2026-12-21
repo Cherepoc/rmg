@@ -307,7 +307,7 @@ public sealed class PhoneTest(Site site)
         await page.Page.Keyboard.PressAsync("Escape");
         await Assert.That(await sheet.IsVisibleAsync()).IsFalse();
         await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.querySelector('.map-main').inert")).IsFalse();
-        await Assert.That(await State(page, part)).IsEqualTo("Chosen by the song");
+        await Assert.That(await State(page, part)).IsEqualTo("");
         await Assert.That(page.Errors).IsEmpty();
     }
 

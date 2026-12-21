@@ -101,16 +101,17 @@ public sealed class SetTest(Site site)
 
         await Assert.That(Sets(request!)).IsEquivalentTo([$"{Section(view, column)} rhythm.bass fullness 0.75"]);
         await page.Until(async () => await SetBadges(Cell(page, "bass", column)) == 1, "the ● badge");
-        await Assert.That(await Cell(page, "bass", column).GetAttributeAsync("aria-label")).EndsWith(", set by you");
+        await Assert.That(await Cell(page, "bass", column).GetAttributeAsync("aria-label")).EndsWith(", overridden");
         // every appearance of its section, and nothing else
         var section = Section(view, column);
         var columns = view.GetProperty("appearances").EnumerateArray().Select((x, i) => (x, i)).Where(a => a.x.GetProperty("section").GetInt64() == section).Select(a => a.i).ToArray();
         foreach (var c in columns) await Assert.That(await SetBadges(Cell(page, "bass", c))).IsEqualTo(1);
         await Assert.That(await page.Page.Locator(".map-set-badge").CountAsync()).IsEqualTo(columns.Length);
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-rhythm-bass-fullness") });
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains("toward fuller · set by you");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains("toward fuller, overridden");
         await Assert.That(await page.Page.Locator("#map-set-rhythm-bass-fullness").InputValueAsync()).IsEqualTo("0.75");
-        await Assert.That(await page.Status()).StartsWith("Bass in ");
+        await Assert.That(await page.Status()).StartsWith("Bass' ");
+        await Assert.That(await page.Status()).Contains(", overridden.");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -128,9 +129,10 @@ public sealed class SetTest(Site site)
         await Assert.That(Sets(request!)).IsEquivalentTo([$"{Section(view, column)} figure.bass eighths -"]);
         await page.Until(async () => await page.Page.Locator("#map-set-figure-bass").InputValueAsync() == "eighths", "the figure shown as set");
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-figure-bass") });
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).StartsWith("Set by you");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).StartsWith("Overridden");
         await page.Page.Locator("#map-changes-tab").ClickAsync();
-        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(": figure, a pulse in even 8ths · set by you");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains("Bass' figure in ");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(": a pulse in even 8ths, overridden");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -144,9 +146,10 @@ public sealed class SetTest(Site site)
         var request = await Remade(page, () => page.Page.Locator(".map-selected .map-set-remove").ClickAsync());
         if (request is not null) await Assert.That(Sets(request)).IsEmpty();
         await page.Until(async () => await SetBadges(Cell(page, "bass", column)) == 0, "the badge gone");
-        await Assert.That(await page.Status()).StartsWith("Removed: Bass in ");
+        await Assert.That(await page.Status()).StartsWith("Bass' ");
+        await Assert.That(await page.Status()).Contains(": override removed.");
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-rhythm-bass-fullness") });
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("As the song plays, chosen by the song");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("As the song plays");
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-no-changes").CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
@@ -170,7 +173,7 @@ public sealed class SetTest(Site site)
         await Assert.That(Sets(request!)).IsEquivalentTo(expected);
         await page.Until(async () => await SetBadges(Cell(page, "drum", column)) == 1, "the drums' ● badge");
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-drums-fullness") });
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("A step toward fuller · set by you");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("A step toward fuller, overridden");
         // a role that does not play here says so
         if (playing.Length < 4) await Assert.That(await page.Page.Locator(".map-selected .map-drum-panel").InnerTextAsync()).Contains("not played here");
 
@@ -178,7 +181,7 @@ public sealed class SetTest(Site site)
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         var rows = page.Page.Locator("#map-changes .map-set-row");
         await Assert.That(await rows.CountAsync()).IsEqualTo(playing.Length > 1 ? 1 : playing.Length);
-        if (playing.Length > 1) await Assert.That(await rows.First.TextContentAsync()).StartsWith("Drums in ");
+        if (playing.Length > 1) await Assert.That(await rows.First.TextContentAsync()).StartsWith("Drums' ");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -229,7 +232,7 @@ public sealed class SetTest(Site site)
 
         await opened.Page.Locator("#status-actions").GetByRole(AriaRole.Button, new() { Name = "Map & edit", Exact = true }).ClickAsync();
         await opened.Until(async () => await opened.Page.Locator("#map-changes .map-set-row").CountAsync() == 1, "the set listed");
-        await Assert.That(await opened.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains("toward fuller · set by you");
+        await Assert.That(await opened.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains("toward fuller, overridden");
         await opened.Until(async () => await SetBadges(Cell(opened, "bass", column)) == 1, "the badge on the opened song");
         await Assert.That(page.Errors).IsEmpty();
         await Assert.That(opened.Errors).IsEmpty();
@@ -268,7 +271,7 @@ public sealed class SetTest(Site site)
 
         await Remade(page, () => page.Page.Locator("#map-set-figure-bass").SelectOptionAsync("eighths"));
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-figure-bass") });
-        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Set by you · played as its own rhythm: "), "the rule said");
+        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Overridden · played as its own rhythm: "), "the rule said");
         await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains(rule);
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(rule);

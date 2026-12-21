@@ -99,6 +99,9 @@ public sealed class SectionValuesTest(Site site)
 
     private static string Text(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
+    /// <summary>An energy as the map says it: "+0.4", "−1.0".</summary>
+    private static string EnergyText(double energy) => $"{(energy >= 0 ? "+" : "−")}{Math.Abs(energy).ToString("0.0", CultureInfo.InvariantCulture)}";
+
     private static ILocator Head(SongPage page, int column) => page.Page.Locator(".map-head").Nth(column);
 
     private static ILocator Selected(SongPage page) => page.Page.Locator(".map-selected");
@@ -154,6 +157,44 @@ public sealed class SectionValuesTest(Site site)
         return $"{uri.AbsolutePath}?{query}";
     }
 
+    /// <summary>
+    ///     An override said in one word, Override, as How this works says it: its row nothing where none is, its badge named overridden, as its head's
+    ///     name says it, its Values' summary counting it, its message and its row in Changes the target first, and Remove's
+    ///     message "override removed".
+    /// </summary>
+    [Test]
+    public async Task AnOverride_IsSaidOverridden_InItsRow_Badge_Summary_Changes_AndMessages()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page, x => ColumnOf(x, "bridge") >= 0 && Columns(x, Section(x, ColumnOf(x, "bridge"))).Length == 1);
+        var column = ColumnOf(view, "bridge");
+        var drawn = Value(view, column, "section.energy", "drawn").GetProperty("value").GetDouble();
+        await Unfold(page, column);
+        await Assert.That(await Selected(page).Locator(".map-how").TextContentAsync()).Contains("Each value plays as the song made it unless you override it.");
+        var state = Row(page, "section.energy").Locator(".map-set-state");
+        await Assert.That(await state.TextContentAsync()).IsEqualTo(EnergyText(drawn));
+        await Assert.That(await Selected(page).Locator(".map-section-values > summary").TextContentAsync()).IsEqualTo("Values");
+
+        await Asked(page, () => Row(page, "section.energy").Locator(".map-stepper-step[data-step='more']").ClickAsync());
+
+        await page.Until(async () => (await state.TextContentAsync() ?? "").Contains(", overridden (the song chose "), "the row overridden");
+        await Assert.That(await page.Status()).StartsWith("Energy in the bridge: ");
+        await Assert.That(await page.Status()).Contains(", overridden.");
+        await Assert.That(await Head(page, column).Locator(".map-set-badge").GetAttributeAsync("title")).IsEqualTo("overridden");
+        await Assert.That(await Head(page, column).GetAttributeAsync("aria-label")).EndsWith(", overridden");
+        await Assert.That(await Selected(page).Locator(".map-section-values > summary").TextContentAsync()).IsEqualTo("Values (1 overridden)");
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        var line = page.Page.Locator("#map-changes .map-set-row .map-take-target");
+        await Assert.That(await line.TextContentAsync()).Matches(@"^Energy in the bridge: \S+, overridden$");
+        await Assert.That(await line.GetAttributeAsync("title")).IsEqualTo("Select energy in the bridge");
+
+        // its ✕: the override removed, said so
+        await Remade(page, () => page.Page.Locator("#map-changes .map-set-row .map-remove").ClickAsync());
+        await Assert.That(await page.Status()).StartsWith("Energy in the bridge: override removed.");
+        await Assert.That(await Head(page, column).Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task TheBridgesEnergyRaised_SendsItsSet_MovesItsLaneStep_AndRemoveAndUndoTakeItOutAndBack()
     {
@@ -165,7 +206,7 @@ public sealed class SectionValuesTest(Site site)
         var energy = Raised(drawn);
         await Unfold(page, column);
         var row = Row(page, "section.energy");
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).EndsWith(" · chosen by the song");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo(EnergyText(drawn));
         await Assert.That(await row.Locator(".map-stepper-step[data-step='more']").GetAttributeAsync("aria-label")).IsEqualTo("More energy");
 
         var (request, answered) = await Asked(page, () => row.Locator(".map-stepper-step[data-step='more']").ClickAsync());
@@ -176,14 +217,15 @@ public sealed class SectionValuesTest(Site site)
         var played = Appearance(answered, column).GetProperty("energy").GetDouble();
         await Assert.That(played - Appearance(view, column).GetProperty("energy").GetDouble()).IsEqualTo(energy - drawn).Within(1e-6);
         await page.Until(async () => (await LaneSteps(page)).ElementAtOrDefault(column) is var y && Math.Abs(y - LaneHeight(played)) < 0.06, "the lane's step moved");
-        await page.Until(async () => (await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync() ?? "").Contains(" · song chose "), "the row saying what the song chose");
-        await Assert.That(await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync()).Contains(" · set by you");
-        await Assert.That(await page.Status()).StartsWith("The bridge: energy, ");
+        await page.Until(async () => (await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync() ?? "").Contains(" (the song chose "), "the row saying what the song chose");
+        await Assert.That(await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync()).Contains(", overridden");
+        await Assert.That(await page.Status()).StartsWith("Energy in the bridge: ");
+        await Assert.That(await page.Status()).Contains(", overridden.");
         await Assert.That(await Badges(page, column)).IsEqualTo(1);
         await Assert.That(await page.Page.Locator(".map-head .map-set-badge").CountAsync()).IsEqualTo(1);
         await page.Page.Locator("#map-changes-tab").ClickAsync();
-        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(": energy, ");
-        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(" · set by you");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).StartsWith("Energy in the bridge: ");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(", overridden");
 
         // and its drums in double time, so that Remove asks for a song never asked for, the double time alone
         await page.Page.Locator(".map-corner").ClickAsync();
@@ -197,8 +239,8 @@ public sealed class SectionValuesTest(Site site)
 
         request = (await Asked(page, () => Row(page, "section.energy").Locator(".map-set-remove").ClickAsync())).Request;
         await Assert.That(Sets(request)).IsEquivalentTo([feel]);
-        await Assert.That(await page.Status()).StartsWith("Removed: The bridge: energy, ");
-        await Assert.That(await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync()).EndsWith(" · chosen by the song");
+        await Assert.That(await page.Status()).StartsWith("Energy in the bridge: override removed.");
+        await Assert.That(await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync()).IsEqualTo(EnergyText(drawn));
 
         // Undo puts it back: the song asked for with both before, its answer kept and asked for again by no request, the
         // page's edits, which its link writes, both sets
@@ -207,7 +249,7 @@ public sealed class SectionValuesTest(Site site)
         await Assert.That(page.Since(before)).IsEmpty();
         await page.Until(async () => LinkSets(await AddressLink(page)).Length == 2, "the address holding both sets");
         await Assert.That(LinkSets(await AddressLink(page))).IsEquivalentTo([set, feel]);
-        await page.Until(async () => (await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync() ?? "").Contains(" · set by you"), "the row set again");
+        await page.Until(async () => (await Row(page, "section.energy").Locator(".map-set-state").TextContentAsync() ?? "").Contains(", overridden"), "the row set again");
         await Assert.That(await Badges(page, column)).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -288,8 +330,8 @@ public sealed class SectionValuesTest(Site site)
         await opened.Page.Locator("#status-actions").GetByRole(AriaRole.Button, new() { Name = "Map & edit", Exact = true }).ClickAsync();
         await opened.Until(async () => await opened.Page.Locator("#map-changes .map-set-row").CountAsync() == 2, "the sets listed");
         var rows = await opened.Page.Locator("#map-changes .map-set-row").AllTextContentsAsync();
-        await Assert.That(rows.Any(x => x.Contains(": energy, ") && x.Contains(" · set by you"))).IsTrue();
-        await Assert.That(rows.Any(x => x.Contains("drums in half or double time, double time · set by you"))).IsTrue();
+        await Assert.That(rows.Any(x => x.StartsWith("Energy in ") && x.Contains(", overridden"))).IsTrue();
+        await Assert.That(rows.Any(x => x.StartsWith("Drums in half or double time in ") && x.Contains(": double time, overridden"))).IsTrue();
         await opened.Until(async () => await Badges(opened, column) == 1, "the badge on the opened song");
         await Assert.That(page.Errors).IsEmpty();
         await Assert.That(opened.Errors).IsEmpty();
@@ -341,7 +383,7 @@ public sealed class SectionValuesTest(Site site)
         await page.Page.Locator("#map-selected-tab").ClickAsync();
         await Unfold(page, columns[1], isThis: true);
         await Assert.That(await Row(page, "section.tempo").Locator(".map-set-state").TextContentAsync()).DoesNotContain(rule);
-        await Assert.That(await Row(page, "section.tempo").Locator(".map-set-state").TextContentAsync()).Contains("set by you in every ");
+        await Assert.That(await Row(page, "section.tempo").Locator(".map-set-state").TextContentAsync()).Contains("overridden in every ");
         await Assert.That(page.Errors).IsEmpty();
     }
 

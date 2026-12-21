@@ -256,7 +256,7 @@ public sealed class DetailTest(Site site)
         await Assert.That(chips).IsEquivalentTo(["genre", "key", "tempo", "meter", "darkness", "length"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(chips.All(rows.Contains)).IsTrue();
         var tempo = await page.Page.Locator(".map-chip-button[data-value=tempo] .map-chip-value").TextContentAsync();
-        await Assert.That(await selected.Locator(".map-value[data-value=tempo] .map-set-state").TextContentAsync()).IsEqualTo($"{tempo} · chosen by the song");
+        await Assert.That(await selected.Locator(".map-value[data-value=tempo] .map-set-state").TextContentAsync()).IsEqualTo($"{tempo}");
         await Assert.That(await selected.Locator(".map-export").CountAsync()).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
     }

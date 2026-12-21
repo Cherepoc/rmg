@@ -187,8 +187,9 @@ public sealed class EditorScrollTest(Site site)
             + " const hidden = points.map(([px, py]) => document.elementFromPoint(px, py)).filter(e => !x.closest('.map-menu').contains(e));"
             + " return inside && hidden.length === 0 ? '' : `${x.textContent} at ${r.top}-${r.bottom} under ${bar} in ${innerHeight}, covered by ${hidden.map(e => e?.className ?? 'nothing')}`; }";
         var items = menu.GetByRole(AriaRole.Menuitem);
-        await Assert.That(await items.CountAsync()).IsEqualTo(5);
-        for (var i = 0; i < 5; i++)
+        // Play from here, the order's four actions and the two concerns' takes
+        await Assert.That(await items.CountAsync()).IsEqualTo(7);
+        for (var i = 0; i < 7; i++)
             await Assert.That(await items.Nth(i).EvaluateAsync<string>(seen)).IsEqualTo("");
         await Assert.That(page.Errors).IsEmpty();
     }

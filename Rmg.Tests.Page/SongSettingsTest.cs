@@ -1,3 +1,5 @@
+using Microsoft.Playwright;
+
 namespace Rmg.Tests.Page;
 
 /// <summary>The song's settings as they show: every slider's ends beside it, none over it.</summary>
@@ -93,6 +95,36 @@ public sealed class SongSettingsTest(Site site)
         await page.Page.Locator(".setting:has(select[aria-label='Mode']) input[type=checkbox]").CheckAsync();
         await page.Until(() => page.Requests.Count > count && page.Requests[^1].Body.TryGetProperty("mode", out _), "the song asked for with the mode given");
         await Assert.That(page.Requests[^1].Body.GetProperty("mode").GetInt32()).IsEqualTo(drawn);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     Every box of the Composition and Parts panels is named Override and titled how it works, and ticking one by its name
+    ///     asks for the song with its value, as the panel shows it.
+    /// </summary>
+    [Test]
+    public async Task EveryPanelsBox_IsNamedOverride_AndTicking_OverridesTheValue()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.FirstSong();
+        await page.Settled();
+
+        // the Composition panel's and the Parts panel's, the tempo's and the bass's among them, a part's plays aside
+        var boxes = await page.Page.EvaluateAsync<string[][]>(
+            "() => [...document.querySelectorAll('#song-settings input[type=checkbox], #mixer input[type=checkbox]')].filter(x => !/^The .* plays$/.test(x.getAttribute('aria-label'))).map(x => [x.getAttribute('aria-label'), x.title])");
+        await Assert.That(boxes.Select(x => x[0])).Contains("Override tempo");
+        await Assert.That(boxes.Select(x => x[0])).Contains("Override bass");
+        foreach (var box in boxes)
+        {
+            await Assert.That(box[0]).StartsWith("Override ");
+            await Assert.That(box[1]).IsEqualTo("Tick to set it yourself; untick to let the song choose it");
+        }
+
+        await page.Page.EvaluateAsync("() => document.getElementById('composition-panel').open = true");
+        var count = page.Requests.Count;
+        await page.Page.Locator("#song-settings").GetByRole(AriaRole.Checkbox, new() { Name = "Override tempo", Exact = true }).CheckAsync();
+        await page.Until(() => page.Requests.Count > count && page.Requests[^1].Body.TryGetProperty("tempo", out var tempo) && tempo.ValueKind == System.Text.Json.JsonValueKind.Number,
+            "the song asked for with the tempo overridden");
         await Assert.That(page.Errors).IsEmpty();
     }
 }

@@ -209,7 +209,7 @@ public sealed class ChordValuesTest(Site site)
 
         // 4. the chords' row removed in Changes
         await page.Page.Locator("#map-changes-tab").ClickAsync();
-        var line = page.Page.Locator("#map-changes .map-set-row").Filter(new() { HasText = ": chords, " });
+        var line = page.Page.Locator("#map-changes .map-set-row").Filter(new() { HasText = "Chords in " });
         await Assert.That(await line.CountAsync()).IsEqualTo(1);
         (request, answer) = await Asked(page, () => line.Locator(".map-remove").ClickAsync());
         await Assert.That(Sets(request)).IsEquivalentTo([energy]);
@@ -220,7 +220,7 @@ public sealed class ChordValuesTest(Site site)
 
     /// <summary>
     ///     Your own chords typed as Roman numerals: the set sends their degrees, the row shows them as numerals in the section's
-    ///     mode, set by you, and the link carries them, a fresh page opening with them.
+    ///     mode, overridden, and the link carries them, a fresh page opening with them.
     /// </summary>
     [Test]
     public async Task YourOwnNumerals_AreSent_Shown_AndCarriedInTheLink()
@@ -231,13 +231,13 @@ public sealed class ChordValuesTest(Site site)
         var section = Section(view, column);
         await Unfold(page, column);
         var row = Row(page, "progression");
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains(" · chosen by the song");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo(await DrawnText(view, column));
 
         var degrees = Other(Chords(view, column, "used"));
         var (request, answer) = await SetOwn(page, string.Join(' ', degrees.Select(x => Roman[x - 1].ToLowerInvariant())));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.chords {string.Join(' ', degrees)} - -"]);
         var state = Row(page, "progression").Locator(".map-set-state");
-        await page.Until(async () => (await state.TextContentAsync() ?? "").Contains(" · set by you"), "the row set");
+        await page.Until(async () => (await state.TextContentAsync() ?? "").Contains(", overridden"), "the row set");
         // numerals and the chords they name, each degree's numeral whatever its mode makes of it
         var shown = (await state.TextContentAsync())!;
         var numerals = shown[..shown.IndexOf(' ')].Split('–');
@@ -303,6 +303,19 @@ public sealed class ChordValuesTest(Site site)
             .Select(x => (x.GetProperty("option").GetString()!, x.GetProperty("chords").GetString()!))];
     }
 
+    /// <summary>
+    ///     What a column's chords row says where nothing is set, as the view gives what the song drew: its chords' numerals in
+    ///     the mode it drew and the chords they name, "I–vi–IV–V (C–Am–F–G)", and its template's name where it drew one.
+    /// </summary>
+    private async Task<string> DrawnText(JsonElement view, int column)
+    {
+        var degrees = Chords(view, column, "drawn").Split(' ').Select(int.Parse).ToArray();
+        var names = Offers(view, column).GetProperty("drawnDegrees").EnumerateArray().ToArray();
+        var text = $"{string.Join('–', degrees.Select(x => names[x - 1].GetProperty("numeral").GetString()))} ({string.Join('–', degrees.Select(x => names[x - 1].GetProperty("chord").GetString()))})";
+        var template = Appearance(view, column).GetProperty("values").GetProperty("progression").GetProperty("drawn").GetProperty("option").GetString()!;
+        return template == "drawn" ? text : $"{text}, {(await TemplateLabels())[template].Split(", ")[^1]}";
+    }
+
     /// <summary>The genre choices' progressions' labels, by name: "I–♭VII–IV–I, rock's loop".</summary>
     private async Task<Dictionary<string, string>> TemplateLabels()
     {
@@ -334,10 +347,11 @@ public sealed class ChordValuesTest(Site site)
         var label = (await TemplateLabels())[template];
         var (request, _) = await Asked(page, () => Row(page, "progression").Locator("select").SelectOptionAsync(template));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} progression {template} - -"]);
-        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).StartsWith($"{label} · song chose ");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).StartsWith($"{label}, overridden (the song chose ");
         await Assert.That(await Row(page, "progression").Locator($"select option[value='{template}']").TextContentAsync()).StartsWith($"{chords}, ");
         await page.Page.Locator("#map-changes-tab").ClickAsync();
-        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains($": chords, {label} · set by you");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains($": {label}, overridden");
+        await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).StartsWith("Chords in ");
         await page.Page.Locator("#map-selected-tab").ClickAsync();
 
         string[] tried = ["lydian", "major", "locrian", "phrygian", "harmonicMajor", "hungarianMinor", "phrygianDominant"];
@@ -435,7 +449,7 @@ public sealed class ChordValuesTest(Site site)
         (request, _) = await Asked(page, () => Row(page, "progression").Locator("select").SelectOptionAsync(template));
         await Assert.That(Sets(request)).IsEquivalentTo([chords, $"{section} progression {template} - {appearance}"]);
         var state = await Row(page, "progression").Locator(".map-set-state").TextContentAsync();
-        await Assert.That(state).Contains($"set by you in every {role}");
+        await Assert.That(state).Contains($"overridden in every {role}");
         await Assert.That(state).Contains($"your own chords in every {role} beat this template");
         await Assert.That(await Row(page, "progression").Locator("select").InputValueAsync()).IsEqualTo("own");
 

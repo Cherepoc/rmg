@@ -9,7 +9,7 @@ namespace Rmg.Tests.Page;
 ///     those heard from the answers kept, K keeping a part's original under its section's take, Remove, Undo and Redo; the
 ///     badges; sections kept added at a song's first take where it has a length target, and Let the sections change; the
 ///     takes carried by the link; and the message naming the other places a take changed; a section's take of one concern,
-///     Chord changes or Who plays, from the die's ▾, and Keep the chords too (Shift+K); a part's take across the song at its
+///     Chord changes or Who plays, from its block's ⋯, and Keep the chords too (Shift+K); a part's take across the song at its
 ///     row head, and a take of the drums' fill from the bar it starts in. Each change asks for the song with its takes (the
 ///     request's <c>takes</c>).
 /// </summary>
@@ -91,13 +91,19 @@ public sealed class TakeTest(Site site)
     private static Task<string> ChordsTimed(SongPage page) =>
         page.Page.EvaluateAsync<string>("() => [...document.querySelectorAll('.map-chords .map-chord')].map(x => `${x.textContent}@${x.style.left}`).join(' ')");
 
-    /// <summary>A section's every draw of one concern rolled from the die's ▾ of the head or the cell selected, the song made again by it.</summary>
-    private static Task<SongRequest?> FromDieMenu(SongPage page, ILocator element, string entry) => Remade(page, async () =>
+    /// <summary>A section's every draw of one concern rolled from the ⋯ of its block in a column of the song's order, the song made again by it.</summary>
+    private static Task<SongRequest?> FromBlockMenu(SongPage page, int column, string entry) => Remade(page, async () =>
     {
-        await element.ClickAsync();
-        await page.Page.Locator(".map-selected .map-take-menu").ClickAsync();
-        await page.Page.GetByRole(AriaRole.Menuitem, new() { Name = entry, Exact = true }).ClickAsync();
+        await Block(page, column).Locator(".map-more").ClickAsync();
+        await page.Page.Locator(".map-menu").GetByRole(AriaRole.Menuitem, new() { Name = entry, Exact = true }).ClickAsync();
     });
+
+    /// <summary>The block of a column of the song's order, its tail left out, the lane holding no dropped one.</summary>
+    private static ILocator Block(SongPage page, int column) => page.Page.Locator(".map-blocks .map-block").Nth(column);
+
+    private const string ChordChanges = "Another take of the chord changes";
+
+    private const string WhoPlays = "Another take of who plays";
 
     /// <summary>A section's concern's badge on its head: its state and its text; null for none.</summary>
     private static async Task<string?> ConcernBadge(ILocator head, string concern)
@@ -458,12 +464,12 @@ public sealed class TakeTest(Site site)
         var chords = await ChordsTimed(page);
 
         // a chord changes take, rolled again where the chords happen to come out the same
-        var request = await FromDieMenu(page, Head(page, column), "Chord changes");
+        var request = await FromBlockMenu(page, column, ChordChanges);
         await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} chords 1"]);
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} chords 1"]);
         for (var take = 2; take <= 6 && await ChordsTimed(page) == chords; take++)
         {
-            request = await FromDieMenu(page, Head(page, column), "Chord changes");
+            request = await FromBlockMenu(page, column, ChordChanges);
             await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} chords {take}"]);
         }
         await Assert.That(await ChordsTimed(page)).IsNotEqualTo(chords);
@@ -509,14 +515,14 @@ public sealed class TakeTest(Site site)
         var columns = ColumnsOf(view, section);
         var plays = await PlaysIn(page, columns);
 
-        // from a cell's die: the cell's section's who plays, rolled again where the same parts happen to play
-        var request = await FromDieMenu(page, Cell(page, part, column), "Who plays");
+        // from the block's ⋯: its section's who plays, rolled again where the same parts happen to play
+        var request = await FromBlockMenu(page, column, WhoPlays);
         await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} plays 1"]);
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} plays 1"]);
         var take = 1;
         for (; take < 6 && await PlaysIn(page, columns) == plays; take++)
         {
-            request = await FromDieMenu(page, Head(page, column), "Who plays");
+            request = await FromBlockMenu(page, column, WhoPlays);
             await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} plays {take + 1}"]);
         }
         Console.WriteLine($"Who plays: {plays} -> {await PlaysIn(page, columns)} at take {take}");
@@ -539,7 +545,7 @@ public sealed class TakeTest(Site site)
         var (_, column) = await PlayingCell(page);
         var section = Section(view, column);
         await Press(page, Head(page, column), "r");
-        var request = await FromDieMenu(page, Head(page, column), "Who plays");
+        var request = await FromBlockMenu(page, column, WhoPlays);
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} * 1", $"{section} plays 1"]);
 
         request = await Press(page, Head(page, column), "Delete");
@@ -567,11 +573,7 @@ public sealed class TakeTest(Site site)
         await Head(page, column).FocusAsync();
         await page.Page.Keyboard.PressAsync("a");
         await page.Until(async () => await page.Page.Locator(".map-selected .map-reach-option[data-reach='this']").GetAttributeAsync("aria-pressed") == "true", "the switch at This");
-        var request = await Remade(page, async () =>
-        {
-            await page.Page.Locator(".map-selected .map-take-menu").ClickAsync();
-            await page.Page.GetByRole(AriaRole.Menuitem, new() { Name = "Chord changes", Exact = true }).ClickAsync();
-        });
+        var request = await FromBlockMenu(page, column, ChordChanges);
         await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} chords 1 {ordinal}"]);
         await page.Until(async () => await ConcernBadge(Head(page, column), "chords") == "own C⚄1", "the boxed badge");
         await Assert.That(await Head(page, column).Locator(".map-concern-badge").GetAttributeAsync("data-boxed")).IsEqualTo("true");
@@ -592,7 +594,7 @@ public sealed class TakeTest(Site site)
         await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
         await OpenMap(page);
         var (_, column) = await PlayingCell(page);
-        var taken = Concerns((await FromDieMenu(page, Head(page, column), "Chord changes"))!);
+        var taken = Concerns((await FromBlockMenu(page, column, ChordChanges))!);
         await Assert.That(taken).Count().IsEqualTo(1);
 
         await page.CloseMap();
@@ -608,6 +610,113 @@ public sealed class TakeTest(Site site)
         await opened.Until(async () => await opened.Page.Locator("#map-changes .map-take-row").CountAsync() == 1, "the take listed");
         await Assert.That(await opened.Page.Locator("#map-changes .map-take-row").TextContentAsync()).StartsWith("Chord changes in ");
         await opened.Until(async () => await ConcernBadge(Head(opened, column), "chords") == "own C⚄1", "the badge on the opened song");
+        await Assert.That(page.Errors).IsEmpty();
+        await Assert.That(opened.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ABlocksMenu_OpensByMouseEnterContextMenuAndShiftF10_AndRollsItsSectionsConcerns_TheirLinesShownThen()
+    {
+        await using var page = await SongPage.Open(site);
+        var view = await OpenMap(page);
+        var (_, column) = await PlayingCell(page);
+        var section = Section(view, column);
+        var menu = page.Page.Locator(".map-menu");
+        // the inspector offers no order action and no concern's line before it has a take
+        await Block(page, column).ClickAsync();
+        await Assert.That(await page.Page.Locator(".map-selected").GetByRole(AriaRole.Button, new() { Name = "Drop" }).CountAsync()).IsEqualTo(0);
+        await Assert.That(await page.Page.Locator(".map-selected .map-concern-take").CountAsync()).IsEqualTo(0);
+
+        // a right click, Enter, the ContextMenu key and Shift+F10 each open the block's ⋯, Escape back on the block
+        var items = new[] { "Play from here", "Move earlier", "Move later", "Drop", ChordChanges, WhoPlays };
+        await Block(page, column).ClickAsync(new() { Button = MouseButton.Right });
+        foreach (var key in new[] { "", "Enter", "ContextMenu", "Shift+F10" })
+        {
+            if (key != "")
+            {
+                await Block(page, column).FocusAsync();
+                await page.Page.Keyboard.PressAsync(key);
+            }
+            await page.Until(() => menu.IsVisibleAsync(), $"the menu opened by {(key == "" ? "a right click" : key)}");
+            var named = await menu.GetByRole(AriaRole.Menuitem).AllTextContentsAsync();
+            foreach (var item in items) await Assert.That(named).Contains(item);
+            await page.Page.Keyboard.PressAsync("Escape");
+            await Assert.That(await menu.CountAsync()).IsEqualTo(0);
+            await Assert.That(await Block(page, column).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+        }
+
+        // its who plays rolled from the menu Shift+F10 opens, the block selected, its line shown now
+        var request = await Remade(page, async () =>
+        {
+            await Block(page, column).FocusAsync();
+            await page.Page.Keyboard.PressAsync("Shift+F10");
+            await menu.GetByRole(AriaRole.Menuitem, new() { Name = WhoPlays, Exact = true }).ClickAsync();
+        });
+        await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} plays 1"]);
+        await page.Until(async () => await page.Page.Locator(".map-selected .map-concern-take[data-concern='plays']").CountAsync() == 1, "the who plays line shown");
+        await Assert.That(await page.Page.Locator(".map-selected .map-concern-take[data-concern='plays'] .map-take-state").TextContentAsync()).StartsWith("Who plays in ");
+        // and its chord changes by Enter's
+        request = await Remade(page, async () =>
+        {
+            await Block(page, column).FocusAsync();
+            await page.Page.Keyboard.PressAsync("Enter");
+            await menu.GetByRole(AriaRole.Menuitem, new() { Name = ChordChanges, Exact = true }).ClickAsync();
+        });
+        await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} plays 1", $"{section} chords 1"]);
+        await page.Until(async () => await page.Page.Locator(".map-selected .map-concern-take[data-concern='chords']").CountAsync() == 1, "the chord changes line shown");
+
+        // a right click on a block of another section, not selected, selects it, and its menu's take is that section's
+        var other = Enumerable.Range(0, view.GetProperty("appearances").GetArrayLength()).First(c => Section(view, c) != section);
+        var otherSection = Section(view, other);
+        await Assert.That(await Block(page, other).GetAttributeAsync("class")).DoesNotContain("is-selected");
+        request = await Remade(page, async () =>
+        {
+            await Block(page, other).ClickAsync(new() { Button = MouseButton.Right });
+            await page.Until(async () => (await Block(page, other).GetAttributeAsync("class") ?? "").Contains("is-selected"), "the block right-clicked selected");
+            await menu.GetByRole(AriaRole.Menuitem, new() { Name = WhoPlays, Exact = true }).ClickAsync();
+        });
+        await Assert.That(Concerns(request!)).IsEquivalentTo([$"{section} plays 1", $"{section} chords 1", $"{otherSection} plays 1"]);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task APartsTakeOfASection_ALinkHolds_IsShownAtItsCellAndInChanges_WithRemove()
+    {
+        await using var page = await SongPage.Open(site);
+        await page.Page.Context.GrantPermissionsAsync(["clipboard-read", "clipboard-write"]);
+        var view = await OpenMap(page);
+        var (part, column) = await PlayingCell(page);
+        var section = Section(view, column);
+        var role = view.GetProperty("appearances")[column].GetProperty("role").GetString();
+        await page.CloseMap();
+        await page.Page.Locator("#share").ClickAsync();
+        await page.Until(async () => await page.Page.Locator("#share-label").TextContentAsync() == "Copied", "the link copied");
+        var copied = new Uri(await page.Page.EvaluateAsync<string>("() => navigator.clipboard.readText()"));
+        var edits = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($$"""{"takes":[{"section":{{section}},"part":"{{part}}","take":1,"role":"{{role}}"}]}"""))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var query = System.Web.HttpUtility.ParseQueryString(copied.Query);
+        query["edits"] = edits;
+
+        await using var opened = await SongPage.Open(site, $"{copied.AbsolutePath}?{query}");
+        await opened.FirstSong();
+        await opened.Until(async () => (await opened.Status()).StartsWith("An edited song: 1 change."), "the edited link said");
+        await Assert.That(Takes(opened.Requests.First(x => x.Ended == "200"))).IsEquivalentTo([$"{section} {part} 1"]);
+        await opened.Page.Locator("#status-actions").GetByRole(AriaRole.Button, new() { Name = "Map & edit", Exact = true }).ClickAsync();
+        // in Changes with its ✕
+        var line = opened.Page.Locator("#map-changes .map-take-row");
+        await opened.Until(async () => await line.CountAsync() == 1, "the take listed");
+        await Assert.That(await line.TextContentAsync()).StartsWith($"{PartName(part)[..1].ToUpperInvariant()}{PartName(part)[1..]} in ");
+        await Assert.That(await line.TextContentAsync()).Contains(": take 1");
+        await Assert.That(await line.Locator(".map-remove").CountAsync()).IsEqualTo(1);
+        // at its cell, its badge and its take line with Remove, which takes it out
+        await opened.Until(async () => await Badge(Cell(opened, part, column)) == "own ⚄1", "the cell's badge");
+        await line.Locator(".map-take-target").ClickAsync();
+        await opened.Until(async () => (await Cell(opened, part, column).GetAttributeAsync("class") ?? "").Contains("is-selected"), "the cell selected from Changes");
+        await Assert.That(await opened.Page.Locator(".map-selected .map-take > .map-take-state").First.TextContentAsync()).IsEqualTo("Take 1");
+        var request = await Remade(opened, () => opened.Page.Locator(".map-selected .map-take > .map-take-controls .map-take-remove").First.ClickAsync());
+        if (request is not null) await Assert.That(Takes(request)).IsEmpty();
+        await opened.Until(async () => await Badge(Cell(opened, part, column)) is null, "the badge gone");
+        await Assert.That(await opened.Page.Locator("#map-changes-tab").TextContentAsync()).IsEqualTo("Changes (0)");
         await Assert.That(page.Errors).IsEmpty();
         await Assert.That(opened.Errors).IsEmpty();
     }
@@ -757,8 +866,7 @@ public sealed class TakeTest(Site site)
         await Assert.That(await Badge(Cell(page, "drum", column))).IsEqualTo("covered ⚄1");
         await Assert.That(await page.Status()).StartsWith("Drums across the song: take 1");
         await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).IsEqualTo("Take 1");
-        // a part across the song has no die's ▾ nor switch
-        await Assert.That(await page.Page.Locator(".map-selected .map-take-menu").CountAsync()).IsEqualTo(0);
+        // a part across the song has no switch
         await Assert.That(await page.Page.Locator(".map-selected .map-reach").CountAsync()).IsEqualTo(0);
         await Cell(page, "drum", column).ClickAsync();
         await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).StartsWith("From the song's drums take 1");

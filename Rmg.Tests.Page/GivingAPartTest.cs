@@ -48,7 +48,7 @@ public sealed class GivingAPartTest(Site site)
         var titles = await page.Page.EvaluateAsync<string[]>("() => [...document.querySelectorAll('.setting > input[type=checkbox], #mixer .given input')].map(x => x.title)");
         // every song setting's and every part's
         await Assert.That(titles.Length).IsGreaterThan(20);
-        await Assert.That(titles.Distinct()).IsEquivalentTo(["Check to override, uncheck to randomize"], CollectionOrdering.Matching);
+        await Assert.That(titles.Distinct()).IsEquivalentTo(["Tick to set it yourself; untick to let the song choose it"], CollectionOrdering.Matching);
         await Assert.That(page.Errors).IsEmpty();
     }
 

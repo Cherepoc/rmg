@@ -305,13 +305,24 @@ public sealed class OrderTest(Site site)
             await Remade(page, await Change(page, () => PressOn(page, 0, "Delete")));
         await Assert.That(await Blocks(page).CountAsync()).IsEqualTo(1);
 
-        await Blocks(page).First.ClickAsync();
-        var dropping = page.Page.Locator(".map-selected .map-order").GetByRole(AriaRole.Button, new() { Name = "Drop" });
-        await Assert.That(await dropping.IsDisabledAsync()).IsTrue();
-        await Assert.That(await page.Page.Locator(".map-selected .map-order").TextContentAsync()).Contains("A song needs one section");
+        // its ⋯'s Drop off, reached by the arrows, saying why in its title and its description, and doing nothing
+        await Blocks(page).First.Locator(".map-more").ClickAsync();
+        var dropping = page.Page.Locator(".map-menu").GetByRole(AriaRole.Menuitem, new() { Name = "Drop", Exact = true });
+        for (var i = 0; i < 8 && !await dropping.EvaluateAsync<bool>("x => x === document.activeElement"); i++) await page.Page.Keyboard.PressAsync("ArrowDown");
+        await Assert.That(await dropping.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+        await Assert.That(await dropping.GetAttributeAsync("aria-disabled")).IsEqualTo("true");
+        await Assertions.Expect(dropping).ToBeDisabledAsync();
+        await Assert.That(await dropping.GetAttributeAsync("title")).IsEqualTo("Drop: a song needs one section");
+        await Assertions.Expect(dropping).ToHaveAccessibleDescriptionAsync("Drop: a song needs one section");
         var before = page.Requests.Count;
+        await page.Page.Keyboard.PressAsync("Enter");
+        await Assert.That(await page.Page.Locator(".map-menu").CountAsync()).IsEqualTo(1);
+        await page.Page.Keyboard.PressAsync("Escape");
+        // and Delete on it saying so in the message line, dropping nothing
         await Blocks(page).First.FocusAsync();
         await page.Page.Keyboard.PressAsync("Delete");
+        await page.Until(async () => await page.Status() == "Drop: a song needs one section", "why said");
+        await Assert.That(await page.Page.Locator(".map-message").TextContentAsync()).StartsWith("Drop: a song needs one section");
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Since(before).Count).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();

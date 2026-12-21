@@ -103,7 +103,7 @@ public sealed class SettingsLinkTest(Site site)
         var mode = page.Page.Locator("select[aria-label='Mode']");
         await page.Until(async () => await mode.Locator("option").CountAsync() == 13, "the scales listed");
         // as a hand would, wherever the settings' panel is folded away: given, then chosen
-        await page.Page.EvaluateAsync("() => { const given = document.querySelector(\"input[aria-label='Give the mode']\"); given.checked = true; given.dispatchEvent(new Event('change')); }");
+        await page.Page.EvaluateAsync("() => { const given = document.querySelector(\"input[aria-label='Override mode']\"); given.checked = true; given.dispatchEvent(new Event('change')); }");
         await page.Settled();
         var count = page.Requests.Count;
         await mode.EvaluateAsync("select => { select.value = '2'; select.dispatchEvent(new Event('change')); }");

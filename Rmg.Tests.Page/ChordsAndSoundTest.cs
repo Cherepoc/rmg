@@ -130,7 +130,7 @@ public sealed class ChordsAndSoundTest(Site site)
         var own = await head.TextContentAsync();
         await Unfold(page, Cell(page, "chords", column), ".map-cell-values");
         var row = Selected(page).Locator(".map-instrument-value");
-        await Assert.That(await State(row)).EndsWith(" · chosen by the song");
+        await Assert.That(await State(row)).IsEqualTo((await row.Locator($"option[value='{drawn}']").TextContentAsync())!);
         // the role's own listed first, every other instrument after them
         await Assert.That(await row.Locator("optgroup").EvaluateAllAsync<string[]>("xs => xs.map(x => x.label)")).IsEquivalentTo(["Chords instruments", "Other instruments"], CollectionOrdering.Matching);
         // another of the role's own
@@ -140,8 +140,8 @@ public sealed class ChordsAndSoundTest(Site site)
         var request = await Asked(page, () => row.Locator("select").SelectOptionAsync(other));
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.instrument.chords {other} -"]);
-        await page.Until(async () => (await State(row)).Contains(" · set by you"), "the row set by you");
-        await Assert.That(await State(row)).StartsWith($"{name} · song chose ");
+        await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
+        await Assert.That(await State(row)).StartsWith($"{name}, overridden (the song chose ");
         foreach (var c in columns)
         {
             await Assert.That(await Cell(page, "chords", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
@@ -149,11 +149,11 @@ public sealed class ChordsAndSoundTest(Site site)
         }
         // the row head keeping the part's own
         await Assert.That(await head.TextContentAsync()).IsEqualTo(own);
-        await page.Until(async () => (await page.Status()).Contains($": instrument, {name}."), "the change said");
+        await page.Until(async () => (await page.Status()).Contains($"Chords' instrument in every chorus: {name}, overridden."), "the change said");
         await ChangesTab(page).ClickAsync();
         var line = page.Page.Locator("#map-changes .map-set-row");
         await Assert.That(await line.CountAsync()).IsEqualTo(1);
-        await Assert.That(await line.TextContentAsync()).Contains($"Chords in every chorus: instrument, {name} · set by you");
+        await Assert.That(await line.TextContentAsync()).Contains($"Chords' instrument in every chorus: {name}, overridden");
 
         // undone: unmarked and unlisted
         await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
@@ -199,15 +199,15 @@ public sealed class ChordsAndSoundTest(Site site)
 
         // for every appearance, at This too
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.meter {other} -"]);
-        await page.Until(async () => (await page.Status()).StartsWith($"Meter set for every {word} (it cannot differ between {word}"), "the change said");
-        await Assert.That(await page.Status()).Contains($"): {other}.");
+        await page.Until(async () => (await page.Status()).StartsWith($"Meter in every {word}: {other}, overridden"), "the change said");
+        await Assert.That(await page.Status()).Contains($" (it cannot differ between {word}");
         foreach (var c in columns)
         {
             await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
             await Assert.That(await Head(page, c).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(0);
         }
         // its row at This reading every appearance's set, which its Remove takes out
-        await page.Until(async () => (await State(row)).StartsWith($"{other} · song chose {drawn} · set by you"), "the row read at This as every appearance's");
+        await page.Until(async () => (await State(row)).StartsWith($"{other}, overridden (the song chose {drawn})"), "the row read at This as every appearance's");
         await Assert.That(await row.Locator(".map-set-remove").CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }

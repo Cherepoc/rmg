@@ -228,7 +228,7 @@ public sealed class SectionValueDomainsTest(Site site)
         var own = entry.GetProperty("roleOptions").EnumerateArray().Select(x => x.GetString()!).ToArray();
         await Assert.That(await select.Locator("option").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)")).IsEquivalentTo(options, CollectionOrdering.Matching);
         await Assert.That(await select.Locator("optgroup").First.Locator("option").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)")).IsEquivalentTo(own, CollectionOrdering.Matching);
-        var shown = await select.Locator("option").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value + '|' + x.textContent.replace(' · chosen by the song', ''))");
+        var shown = await select.Locator("option").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value + '|' + x.textContent)");
         foreach (var x in shown)
         {
             var (option, label) = (x[..x.IndexOf('|')], x[(x.IndexOf('|') + 1)..]);
