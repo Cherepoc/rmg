@@ -3287,6 +3287,11 @@ body.editing .map {
     outline: none;
 }
 
+/* the segment selected, its appearance's cell or head selected by it */
+.map-value.is-selected {
+    box-shadow: inset 0 -3px 0 var(--accent);
+}
+
 .map-corner,
 .map-head,
 .map-row-head,
@@ -4120,6 +4125,12 @@ body.editing .map {
     flex-direction: column;
     gap: 2px;
     margin: 4px 0;
+}
+
+/* the row of the value lane's segment selected (daw §4, Selecting) */
+.map-set.is-highlighted {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .map-set-head {

@@ -349,12 +349,13 @@ Both are in the one lanes region and in Lanes ▾, the value lanes under **Value
 - **Selecting**: focusing or clicking a segment selects it, as the Sections lane's focus does: its appearance's cell
   for a part's key, its appearance's column head for a section's, with the switch at **This**; the inspector goes to
   that key's row through `revealRow(key, column)`: it opens the row's fold and drum tab (`drumTabOf` given the key as a
-  set-shaped `{choice, option, section, at}`), selects, scrolls the row into view (the docked inspector's own `scrollTop`, never the window's; below 1280 px the
-  window) and highlights it, the rows in their
+  set-shaped `{choice, option, section, at}`), selects, scrolls the row into view where the inspector is docked (by its own `scrollTop`, never the
+  window's; below 1280 px selecting scrolls nothing, Enter scrolling the window to the row) and highlights it, the rows in their
   own order, **without moving focus** from the segment (`selectSet` ends in `focusGrid` and needs a set). The lane's
   This is transient: it is not written to the switch's memory (`atThis`), so the block and the head keep their own. The highlighted key is kept with the selection, so a rebuild keeps it. Enter moves focus
   to the row's control; Escape there returns to the segment. Below 1280 px, where the inspector is under the detail,
-  Enter scrolls to the row and Escape returns.
+  selecting a segment (focus, a click, the arrows) only highlights its row, the window left where it is; Enter scrolls the
+  window to the row and focuses its control, and Escape returns to the segment, scrolling it into view.
 - **Editing**:
   - "Change it": the row's control, as any row.
   - **Delete** (and Backspace) on an overridden segment removes its override at its reach ("Chords' instrument in

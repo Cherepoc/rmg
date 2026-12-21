@@ -618,6 +618,9 @@ export function createMap({
     let chordChanges = [];
     // a phone's width, where the editing view is the parts list (interaction §7)
     const phone = window.matchMedia("(max-width: 759px)");
+    // below 1280 px the inspector sits under the detail, where the window scrolls to its rows; at and above it is docked
+    // beside the map and scrolls them itself
+    const inspectorUnder = window.matchMedia("(max-width: 1279px)");
 
     /** How wide the lanes' heads are. */
     const headWidth = () => parseFloat(getComputedStyle(region).getPropertyValue("--head"));
@@ -851,6 +854,9 @@ export function createMap({
             : next.kind === "cell" ? [cells[next.row][next.column], heads[next.column]]
             : next.kind === "row" ? [rowHeads[next.row]]
             : [corner];
+        // and a value lane's segment it was selected by
+        const lane = next.lane === undefined ? -1 : shownLanes.findIndex((x) => x.key === next.lane);
+        if (lane >= 0) marked.push(segments[lane][next.column]);
         for (const element of marked) {
             element.classList.add("is-selected");
             element.setAttribute("aria-selected", "true");
@@ -874,7 +880,7 @@ export function createMap({
 
     /** Brings the first line of what is selected into view where it is below the window, at the widths it sits under the detail, for a selection made by the keys. */
     function reveal() {
-        if (!window.matchMedia("(max-width: 1279px)").matches) return;
+        if (!inspectorUnder.matches) return;
         const first = selectedPanel.firstElementChild;
         if (first === null) return;
         const box = first.getBoundingClientRect();
@@ -1177,16 +1183,20 @@ export function createMap({
         return sectionOf(song.view.appearances[at.column].section).times > 1;
     }
 
-    /** Whether a selection's switch is at This, which its edits then reach alone. */
-    const isThis = (at) => offersSwitch(at) && atThis.has(switchKey(at));
+    /**
+     *     Whether a selection's switch is at This, which its edits then reach alone: a value lane's selection by its own
+     *     (reach), which the switch's memory does not keep, so that the block and the head keep theirs (daw §4, Selecting).
+     */
+    const isThis = (at) => offersSwitch(at) && (at.reach === undefined ? atThis.has(switchKey(at)) : at.reach === "this");
 
-    /** The switch set at the selection, Every or This, the panel and the outline showing it; said where the selection has none. */
+    /** The switch set at the selection, Every or This, the panel and the outline showing it; said where the selection has none. A value lane's selection's kept with it alone. */
     function setSwitch(isOn) {
         if (!offersSwitch(selected)) {
             tell("Every or this one is for a section that plays more than once, or a part in it");
             return;
         }
-        if (isOn) atThis.add(switchKey(selected));
+        if (selected.reach !== undefined) selected = { ...selected, reach: isOn ? "this" : "every" };
+        else if (isOn) atThis.add(switchKey(selected));
         else atThis.delete(switchKey(selected));
         showSelected();
         showReach();
@@ -2051,25 +2061,35 @@ export function createMap({
     /** A set's target selected, from its row in Changes: its part's cell in its appearance's column, or its section's first, How it plays unfolded at its tab. */
     function selectSet(set, tab = null) {
         const column = firstColumnOf(set);
-        // a section value's at its section's head, its Values unfolded, or its effects and tricks
         if (isHeadValue(set.choice)) {
             if (column === undefined) return;
-            if (isEffect(set.choice)) isEffectsOpen = true;
-            else isValuesOpen = true;
-            showTab(false);
+            openRowOf(set, tab);
             atSwitch({ kind: "head", column }, appearanceOfEdit(set) !== null);
             focusGrid({ row: 0, column: column + 1 });
             return;
         }
         const row = rows.findIndex((x) => x.part === rowOfSet(set));
         if (column === undefined || row < 0) return;
-        // who plays and an instrument at its cell's Values, unfolded; another set at How it plays
-        if (isCellValue(set.choice)) isValuesOpen = true;
-        else isHowOpen = true;
-        if (!isCellValue(set.choice) && rowOfSet(set) === "drum") drumTab = tab ?? drumTabOf(set);
-        showTab(false);
+        openRowOf(set, tab);
         atSwitch({ kind: "cell", row, column }, appearanceOfEdit(set) !== null);
         focusGrid({ row: row + 1, column: column + 1 });
+    }
+
+    /**
+     *     A set's row's fold opened, the Selected tab shown: a section value's at its head's Values, or its effects and
+     *     tricks; who plays and an instrument at its cell's Values; another set at How it plays, the Drums cell's at its tab
+     *     (<paramref name="tab" />, else drumTabOf's).
+     */
+    function openRowOf(set, tab = null) {
+        if (isHeadValue(set.choice)) {
+            if (isEffect(set.choice)) isEffectsOpen = true;
+            else isValuesOpen = true;
+        } else if (isCellValue(set.choice)) isValuesOpen = true;
+        else {
+            isHowOpen = true;
+            if (rowOfSet(set) === "drum") drumTab = tab ?? drumTabOf(set);
+        }
+        showTab(false);
     }
 
     /**
@@ -2952,6 +2972,10 @@ export function createMap({
     /** Whether two section values are the same: their options, and their values where both have one, an amount's or a switch's, 1 or 0. */
     const isSameValue = (a, b) => (a.option ?? null) === (b.option ?? null) && (a.value == null || b.value == null || Math.abs(a.value - b.value) < 1e-9);
 
+    /** A section value's option, a tempo by its factor where the song drew none of the options' names; null where none names it. */
+    const optionOf = (choice, options, { option, value }) => option
+        ?? (choice === "section.tempo" && value !== null ? options.find((x) => Math.abs(factorOf(x) - value) < 1e-9) ?? null : null);
+
     /**
      *     A select of a section value's options, the drawn's shown where nothing is set; one the song drew
      *     none of the options' of, by its value, first; each marked as <paramref name="markOf" /> marks it, its words after its
@@ -2960,8 +2984,7 @@ export function createMap({
     function optionSelect(address, choice, options, drawn, set, markOf = () => ({ text: "", isOff: false })) {
         const select = document.createElement("select");
         select.className = "map-set-select";
-        // the drawn's option, a tempo by its factor where the song drew none of the options' names
-        const drawnOption = drawn.option ?? (choice === "section.tempo" && drawn.value !== null ? options.find((x) => Math.abs(factorOf(x) - drawn.value) < 1e-9) ?? null : null);
+        const drawnOption = optionOf(choice, options, drawn);
         if (drawnOption === null && set === undefined) {
             const own = new Option(capitalised(valueText(choice, drawn, null)), "");
             own.disabled = true;
@@ -3081,6 +3104,22 @@ export function createMap({
     }
 
     /**
+     *     Where a section value plays the song's own at an address, { isFirstSections, isSongs, isOff, what }: the song's
+     *     first appearance in the song's key and at its tempo, whatever is set it, and its first section in its mode and its
+     *     meter, every time (isSongs), what of the song's it plays (what); and whether a set there reaches no other
+     *     appearance, so that its row is off, a mode or a meter set there none at all (isOff).
+     */
+    function songsOwn(address, choice) {
+        const { columns, times } = sectionOf(address.section);
+        const isFirstSections = choice === "section.mode" || choice === "section.meter";
+        const isSongs = ((choice === "section.key" || choice === "section.tempo") && columns[0] === 0 && (address.at === null || address.column === 0))
+            || (isFirstSections && columns[0] === 0);
+        const isOff = isSongs && (times === 1 || address.at !== null || isFirstSections);
+        const what = { "section.key": "key", "section.tempo": "tempo", "section.mode": "mode", "section.meter": "meter" }[choice];
+        return { isFirstSections, isSongs, isOff, what };
+    }
+
+    /**
      *     A section value's row (interaction §4, Values at a section): its control, a slider of an amount or a select of its
      *     options, showing what the song drew there, its box ticking which overrides with the value shown, an amount at its
      *     nearest step, a tempo none of the options names leaving it off; its state, "+1.0, overridden", what the song chose in its popover,
@@ -3096,7 +3135,7 @@ export function createMap({
         // a value set for every appearance only set so at This too, which its row and its change say (the server's EveryAppearanceOnly)
         const isEveryOnly = entry.everyAppearanceOnly && selection.at !== null;
         const address = isEveryOnly ? { ...selection, at: null, isEveryOnly } : selection;
-        const { columns, times } = sectionOf(address.section);
+        const { times } = sectionOf(address.section);
         const column = columnRead(address.section, selection.at);
         const appearance = song.view.appearances[column];
         const value = appearance.values?.[choice];
@@ -3113,13 +3152,7 @@ export function createMap({
             valueText: said(set ?? value.drawn), changed: (x) => putSectionValue(address, choice, null, x), said: (x) => ({ text: said({ option: null, value: x }), short: sectionAmountShort(choice, x) }),
         });
         const { control, shown } = isAmount ? { control: slider.input, shown: slider.shown } : optionSelect(address, choice, marked.options, value.drawn, set, marked.markOf);
-        // the song's first appearance plays in the song's key and at its tempo, whatever is set it, and its first section in its mode
-        // and its meter, every time
-        const isFirstSections = choice === "section.mode" || choice === "section.meter";
-        const isSongs = ((choice === "section.key" || choice === "section.tempo") && columns[0] === 0 && (address.at === null || address.column === 0))
-            || (isFirstSections && columns[0] === 0);
-        // and a set there reaches no other appearance, so that its control is off; a mode or a meter set there none at all
-        const isOff = isSongs && (times === 1 || address.at !== null || isFirstSections);
+        const { isFirstSections, isSongs, isOff, what } = songsOwn(address, choice);
         control.disabled = isOff;
         const { state, otherwise } = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own) });
         const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note");
@@ -3141,7 +3174,6 @@ export function createMap({
         // the song's first appearance's key and tempo, and its first section's mode and meter, the song's: set it at the song
         const actions = [];
         if (isSongs) {
-            const what = { "section.key": "key", "section.tempo": "tempo", "section.mode": "mode", "section.meter": "meter" }[choice];
             const note = html("p", "map-note map-song-value", `${address.at === null && times > 1 && !isFirstSections ? `${capitalised(columnNames[0])} plays` : "Plays"} in the song's ${what}: `);
             const link = html("button", "map-song-value-link", "set it at the song");
             link.type = "button";
@@ -3329,23 +3361,23 @@ export function createMap({
         const drawn = values.progression.drawn.option;
         const select = document.createElement("select");
         select.className = "map-set-select";
-        const optionOf = (value, text, isOff = false, title = "") => {
+        const progressionOption = (value, text, isOff = false, title = "") => {
             const element = new Option(text, value);
             element.disabled = isOff;
             if (title !== "") element.title = title;
             return element;
         };
-        select.append(optionOf("drawn", "The song's own"));
+        select.append(progressionOption("drawn", "The song's own"));
         // the genre's templates, and one set or drawn outside them, each off with why in short where it does not fit here
         const named = genreOptionsOf("progression") ?? [];
         const templates = sectionValueOf("progression").options.filter((x) => x !== "drawn" && (named.includes(x) || x === drawn || x === playing.progression?.option));
         for (const option of templates) {
             const offer = offerAt(column, "progression", option);
             const outside = named.includes(option) ? "" : ` · not one of ${genreOwn()}`;
-            select.append(optionOf(option, `${templateText(option, column)}${outside}${offer?.short == null ? "" : ` · ${offer.short}`}`,
+            select.append(progressionOption(option, `${templateText(option, column)}${outside}${offer?.short == null ? "" : ` · ${offer.short}`}`,
                 offer?.misfit != null && option !== set?.option, offer?.misfit ?? ""));
         }
-        select.append(optionOf("own", "Your own…"));
+        select.append(progressionOption("own", "Your own…"));
         select.value = set === undefined ? drawn : set.choice === "section.chords" ? "own" : set.option;
         const field = ownChordsField(address, column, playing.chords?.option ?? values.chords.used.option, owns.find((x) => x.choice === "progression"));
         field.hidden = select.value !== "own";
@@ -4934,6 +4966,8 @@ export function createMap({
     let shownLanes = [];
     let segments = [];
     let valueAt = { key: null, column: 0 };
+    // while the lanes drawn again take back the focus they had, which selects nothing
+    let isRefocusing = false;
 
     /** The appearances the value lanes have values in: the song's order, not its tail, which is its ending, blank as the intro is. */
     const laneAppearances = () => song.view.appearances.filter((_, c) => !columnKeys[c].startsWith("tail"));
@@ -5014,13 +5048,22 @@ export function createMap({
         }
         valueLanes.replaceChildren(...groups.values());
         valueLanes.hidden = shownLanes.length === 0;
+        // the segment selected marked again, where its lane is shown
+        const marked = selected?.lane === undefined ? undefined : segments[shownLanes.findIndex((x) => x.key === selected.lane)]?.[selected.column];
+        if (marked !== undefined) {
+            marked.classList.add("is-selected");
+            marked.setAttribute("aria-selected", "true");
+        }
         // the list's ticks, while it is open, as the lanes are shown
         if (menu?.owner === lanesButton) for (const box of menu.querySelectorAll("input[type=checkbox]")) box.checked = shownLanes.some((x) => x.key === box.value);
         if (shownLanes.length === 0) return;
         const l = Math.max(shownLanes.findIndex((x) => x.key === valueAt.key), 0);
         valueAt = { key: shownLanes[l].key, column: Math.min(valueAt.column, segments[l].length - 1) };
         segments[l][valueAt.column].tabIndex = 0;
-        if (hadFocus) segments[l][valueAt.column].focus({ preventScroll: true });
+        if (!hadFocus) return;
+        isRefocusing = true;
+        segments[l][valueAt.column].focus({ preventScroll: true });
+        isRefocusing = false;
     }
 
     /**
@@ -5030,7 +5073,7 @@ export function createMap({
      *     part has no notes, and blank over the song's tail. ● where you overrode it, boxed for this appearance alone; ! where
      *     a rule plays it otherwise than what was set or drawn. A segment's words cut where they do not fit, whole in its
      *     title and its name, "Chords' instrument in the 2nd chorus: Clean, overridden"; a click on it puts the cursor at its
-     *     start (daw §1), focus on it.
+     *     start (daw §1), focus on it, which selects it.
      */
     function laneRow(lane) {
         const { appearances, seconds } = song.view;
@@ -5045,7 +5088,9 @@ export function createMap({
         segments.push(appearances.map((appearance, c) => {
             const segment = html("div", "map-value");
             segment.setAttribute("role", "gridcell");
+            segment.setAttribute("aria-selected", "false");
             segment.tabIndex = -1;
+            segment.dataset.column = String(c);
             place(segment, appearance.start, appearance.end, seconds);
             const isTail = columnKeys[c].startsWith("tail");
             const used = isTail ? undefined : laneValue(appearance, lane, "used");
@@ -5110,14 +5155,18 @@ export function createMap({
         return svg;
     }
 
-    /** Moves the lanes grid's focus, its one tab stop, to a lane's segment, by the lane's key and its column, its appearance brought into view along the lanes. */
-    function focusValue(at) {
+    /** The lanes grid's one tab stop moved to a lane's segment, by the lane's key and its column. */
+    function roveValue(at) {
         const before = shownLanes.findIndex((x) => x.key === valueAt.key);
-        if (before >= 0) segments[before][valueAt.column].tabIndex = -1;
+        if (before >= 0 && segments[before][valueAt.column] !== undefined) segments[before][valueAt.column].tabIndex = -1;
         valueAt = at;
-        const element = segments[shownLanes.findIndex((x) => x.key === at.key)][at.column];
-        element.tabIndex = 0;
-        element.focus();
+        segments[shownLanes.findIndex((x) => x.key === at.key)][at.column].tabIndex = 0;
+    }
+
+    /** Moves the lanes grid's focus, its one tab stop, to a lane's segment, by the lane's key and its column, its appearance brought into view along the lanes; focus selects it. */
+    function focusValue(at) {
+        roveValue(at);
+        segments[shownLanes.findIndex((x) => x.key === at.key)][at.column].focus();
         const { start, end } = song.view.appearances[at.column];
         revealSpan(start, end);
     }
@@ -5128,27 +5177,288 @@ export function createMap({
         (panel.querySelector("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']") ?? (selectedPanel.hidden ? changesTab : selectedTab)).focus();
     }
 
+    /**
+     *     A value lane's segment selected (daw §4, Selecting): its appearance's cell for a part's key, its column head for a
+     *     section's, with the switch at This, which the switch's memory does not keep; the inspector at the key's row, its
+     *     fold and its drum tab open, highlighted (highlightRow) and, where the inspector is docked, scrolled into its view
+     *     by its own scroll, the window left where it is, as below 1280 px, where Enter scrolls the window to it (enterRow);
+     *     focus left where it is.
+     */
+    function revealRow(key, column) {
+        const lane = valueLaneList.find((x) => x.key === key);
+        if (song === null || lane === undefined) return;
+        const appearance = song.view.appearances[column];
+        const set = { choice: lane.entry.name, option: lane.option, section: appearance.section, at: appearanceOf(appearance) };
+        const row = rows.findIndex((x) => x.part === rowOfSet(set));
+        openRowOf(set);
+        select(isHeadValue(set.choice) || row < 0 ? { kind: "head", column, lane: key, reach: "this" } : { kind: "cell", row, column, lane: key, reach: "this" });
+        if (!inspectorUnder.matches) scrollToRow(laneRowOf(key));
+    }
+
+    /** The inspector's row of a value lane's key, as the selection shows it; null where it shows none. */
+    const laneRowOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(`row:${key}`)}"]`);
+
+    /** A row of the inspector brought into view: by the docked inspector's own scroll, never the window's; below 1280 px by the window's. */
+    function scrollToRow(row) {
+        if (row === null) return;
+        if (inspectorUnder.matches) {
+            row.scrollIntoView({ block: "nearest" });
+            return;
+        }
+        const box = row.getBoundingClientRect();
+        const frame = inspector.getBoundingClientRect();
+        if (box.top < frame.top) inspector.scrollTop -= frame.top - box.top;
+        else if (box.bottom > frame.bottom) inspector.scrollTop += Math.min(box.bottom - frame.bottom, box.top - frame.top);
+    }
+
+    /**
+     *     The row of the value lane's segment selected highlighted, and, where Same as before would change it (sameAsBefore),
+     *     its button on its second line, "Same as before (Clean)", its title what it writes.
+     */
+    function highlightRow(key, column) {
+        const row = laneRowOf(key);
+        if (row === null) return;
+        row.classList.add("is-highlighted");
+        const same = sameAsBefore(key, column);
+        if (same?.run === undefined) return;
+        const said = valueText(key, same.before, column);
+        const button = html("button", "map-same-before", `Same as before (${capitalised(said)})`);
+        button.type = "button";
+        button.dataset.focusKey = `same:${key}`;
+        button.title = `Make it ${columnNames[same.column]}'s own: ${said} (Shift+Delete on its lane)`;
+        button.addEventListener("click", () => same.run());
+        const second = row.querySelector(".map-set-second");
+        second.append(button);
+        second.hidden = false;
+    }
+
+    /** A value lane's segment in words, as its name says it: "Chords' instrument in the 2nd chorus". */
+    const segmentName = (lane, column) => `${lane.name} in ${columnNames[column]}`;
+
+    /** What a value lane shows at a column, as it plays: undefined where it has no value, as over the song's tail. */
+    const laneShown = (lane, column) => (columnKeys[column].startsWith("tail") ? undefined : laneValue(song.view.appearances[column], lane, "used"));
+
+    /** What a value lane plays at a column as set or drawn: the set that plays there, else what the song drew, whether it drew its part resting there or not. */
+    const laneMeant = (lane, column) => {
+        const appearance = song.view.appearances[column];
+        return setPlaying(getSets(), appearance.section, lane.entry.name, lane.option, appearanceOf(appearance)) ?? laneValue(appearance, { ...lane, restsBy: null }, "drawn");
+    };
+
+    /**
+     *     Where a value lane's edits at a column reach: its appearance alone where its section plays more than once, every
+     *     appearance of an entry set for every appearance only, as the meter, which its change says (isEveryOnly); its part's
+     *     cell's, or its section's head's for a section's value.
+     */
+    function laneAddress(lane, column) {
+        const appearance = song.view.appearances[column];
+        const choice = lane.entry.name;
+        const isOnce = sectionOf(appearance.section).times < 2;
+        const isEveryOnly = lane.entry.everyAppearanceOnly === true && !isOnce;
+        return {
+            section: appearance.section, part: isHeadValue(choice) ? null : rowOfSet({ choice, option: lane.option }), concern: null, column, role: appearance.role,
+            at: isOnce || isEveryOnly ? null : appearanceOf(appearance), ...(isEveryOnly ? { isEveryOnly } : {}),
+        };
+    }
+
+    /**
+     *     Delete on a value lane's segment (daw §4, Editing): the override that plays there removed at its reach, "Chords'
+     *     instrument in the bridge: override removed", as its row's box unticked does; where none does, said so.
+     */
+    function removeAtLane({ key, column }) {
+        const lane = valueLaneList.find((x) => x.key === key);
+        if (laneShown(lane, column) === undefined) {
+            tell("No value here");
+            return;
+        }
+        const set = setPlaying(getSets(), song.view.appearances[column].section, lane.entry.name, lane.option, appearanceOf(song.view.appearances[column]));
+        if (set === undefined) {
+            tell("Not overridden; Shift+Delete makes it the same as before");
+            return;
+        }
+        removeSets({ ...laneAddress(lane, column), at: appearanceOfEdit(set) }, [set], overrideTarget(set));
+    }
+
+    /**
+     *     Same as before at a value lane's segment (daw §4, Editing), where the value the lane shows there differs from the
+     *     nearest earlier appearance's that has one: { before, column, run }, the earlier's own value, its set or what it
+     *     drew, never what it plays, its column, and what makes it so (makeSame); or, where it would change nothing it can,
+     *     { message } saying why: the earlier one played otherwise by a rule, so that its own is not what it plays, or this
+     *     one's own already as before, a rule playing it otherwise here. Null where nothing differs, or there is no earlier
+     *     value. Values are compared as the row's box writes them (laneSetOf), a tempo by its option, an amount at its step.
+     */
+    function sameAsBefore(key, column) {
+        const lane = valueLaneList.find((x) => x.key === key);
+        const shown = lane === undefined ? undefined : laneShown(lane, column);
+        if (shown === undefined) return null;
+        let earlier = column - 1;
+        while (earlier >= 0 && laneShown(lane, earlier) === undefined) earlier--;
+        if (earlier < 0) return null;
+        const played = laneShown(lane, earlier);
+        const before = laneMeant(lane, earlier);
+        const meant = laneMeant(lane, column);
+        if (isSameLaneValue(played, shown) || before === undefined || meant === undefined) return null;
+        const where = segmentName(lane, column);
+        const said = (value) => valueText(key, value, column);
+        if (!isSameSet(lane, played, before)) return { message: `${where}: ${columnNames[earlier]} plays ${said(played)} by a rule; its own is ${said(before)}.` };
+        if (isSameSet(lane, meant, before)) return isSameSet(lane, shown, meant) ? null : { message: `${where}: already as before; a rule plays it otherwise here.` };
+        return { before, column: earlier, run: () => makeSame(lane, column, before) };
+    }
+
+    /** Whether two values of a lane are one as its row's box writes them (laneSetOf), as they are where it writes neither. */
+    const isSameSet = (lane, a, b) => isSameLaneValue(laneSetOf(lane, a) ?? a, laneSetOf(lane, b) ?? b);
+
+    /** Same as before at a segment, by Shift+Delete or its row's button (makeSame); why not where it changes nothing it can, "No change here" where nothing differs. */
+    function sameAtLane({ key, column }) {
+        const same = sameAsBefore(key, column);
+        if (same === null) tell("No change here");
+        else if (same.run === undefined) tell(same.message);
+        else same.run();
+    }
+
+    /**
+     *     A value lane's segment made what the earlier appearance plays (sameAsBefore): where its own override is the change,
+     *     that override removed; else it overridden to <paramref name="before" /> as its row's box would write it, an amount
+     *     at its nearest step, a tempo by its option, by the row's own way of setting it (putLaneValue). A value its row would
+     *     not offer there is not written, said why: one that does not fit, one none of the options names, or the song's own
+     *     where its row is off.
+     */
+    function makeSame(lane, column, before) {
+        const address = laneAddress(lane, column);
+        const choice = lane.entry.name;
+        const where = segmentName(lane, column);
+        const own = setAt(getSets(), address.section, choice, lane.option, address.at);
+        const appearance = song.view.appearances[column];
+        // what plays without its own override: every appearance's, else what the song drew
+        const without = (address.at === null ? undefined : setAt(getSets(), address.section, choice, lane.option)) ?? laneValue(appearance, { ...lane, restsBy: null }, "drawn");
+        if (own !== undefined && without !== undefined && isSameSet(lane, without, before)) {
+            removeSets(address, [own], overrideTarget(own));
+            return;
+        }
+        const said = valueText(lane.key, before, column);
+        const value = laneSetOf(lane, before);
+        if (value === null) {
+            tell(`${where}: ${said} is none of the options, so it is not set.`);
+            return;
+        }
+        const refused = refusalOf(lane, address, value);
+        if (refused !== null) {
+            tell(`${where}: ${said} is not set, ${refused}.`);
+            return;
+        }
+        putLaneValue(address, lane, value);
+    }
+
+    /**
+     *     A value as a lane's row's box writes it, { option, value }: an amount's at its nearest step, a switch's and a
+     *     setting's at the lane's option, a pool's by its option, a tempo's by the option of its factor; null where none
+     *     names it.
+     */
+    function laneSetOf(lane, before) {
+        const { entry } = lane;
+        if (entry.kind === "amount" || entry.kind === "setting") return { option: lane.option, value: nearestStep(before.value, entry.step, entry.min, entry.max) };
+        if (entry.kind === "switch") return { option: lane.option, value: before.value };
+        const option = optionOf(entry.name, entry.options, before);
+        return option === null ? null : { option, value: null };
+    }
+
+    /**
+     *     Why a lane's row would not offer a value at an address, null where it would: a section value its row has off, the
+     *     song's own there; an option that does not fit there, as the view offers it, a section value's or a device's switch
+     *     or pool.
+     */
+    function refusalOf(lane, address, { option, value }) {
+        const choice = lane.entry.name;
+        const offers = song.view.appearances[address.column].offers?.options ?? [];
+        if (isSectionValue(choice)) {
+            const { isOff, what } = songsOwn(address, choice);
+            if (isOff) return `as it plays in the song's ${what}: set it at the song`;
+            const misfit = offers.find((x) => x.choice === choice && x.option === option)?.misfit;
+            return misfit == null ? null : `as it cannot play here: ${misfit}`;
+        }
+        if (!isDevice(choice) || lane.entry.kind === "setting") return null;
+        const refused = offers.find((x) => x.choice === choice && x.option === option && (x.value ?? null) === value);
+        return refused === undefined ? null : `as it cannot play here: ${refused.misfit}`;
+    }
+
+    /** A value set at a lane's address, by its row's own way of setting it: a section value's, who plays', an instrument's, a device's or a pool's of a part. */
+    function putLaneValue(address, lane, { option, value }) {
+        const choice = lane.entry.name;
+        if (isSectionValue(choice)) putSectionValue(address, choice, option, value);
+        else if (isPlays(choice)) putPlays(address, value);
+        else if (isInstrument(choice)) putInstrument(address, option);
+        else if (isDevice(choice)) putDevice(address, lane.entry, option, value);
+        else putSet(address, choice, option, null);
+    }
+
+    /**
+     *     Enter on a value lane's segment: focus on its row's control, the row scrolled into view, by the docked inspector's
+     *     own scroll, below 1280 px by the window's; its box where the control is off. An empty segment offers nothing, and
+     *     a row not shown is said so.
+     */
+    function enterRow({ key, column }) {
+        const row = laneRowOf(key);
+        if (laneShown(valueLaneList.find((x) => x.key === key), column) === undefined) {
+            tell("No value here");
+            return;
+        }
+        if (row === null) {
+            tell("Its row is not shown here");
+            return;
+        }
+        scrollToRow(row);
+        const control = row.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
+        const target = control !== null && !control.disabled ? control : row.querySelector(".map-set-box:not(:disabled)") ?? control;
+        target?.focus({ preventScroll: !inspectorUnder.matches });
+    }
+
+    // a segment focused, by a key, a click or Tab, selected, the lanes grid's tab stop on it; not as the lanes drawn again
+    // take back their focus, nor again where it is selected
+    valueLanes.addEventListener("focusin", (event) => {
+        const segment = event.target.closest("[role=gridcell]");
+        if (isRefocusing || song === null || segment === null) return;
+        const at = { key: segment.closest(".map-value-lane").dataset.key, column: Number(segment.dataset.column) };
+        if (at.key !== valueAt.key || at.column !== valueAt.column) roveValue(at);
+        // the segment already selected keeps its selection, as the switch you set at it
+        if (selected?.lane !== at.key || selected.column !== at.column) revealRow(at.key, at.column);
+    });
+
     // the lanes grid's keys: ↑ ↓ between lanes, up from the first into the grid's last row at the same appearance; ← → Home
-    // End between appearances; Escape to the corner, I to the inspector; and the keys of playing
+    // End between appearances; Escape to the corner, I to the inspector, Enter to the segment's row; Delete and Backspace
+    // remove its override, with Shift Same as before; the take keys say where takes are; and the keys of playing
     valueLanes.addEventListener("keydown", (event) => {
         if (song === null || shownLanes.length === 0) return;
         if (playingKey(event)) {
             event.preventDefault();
             return;
         }
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         const l = shownLanes.findIndex((x) => x.key === valueAt.key);
         const { column } = valueAt;
         const last = song.view.appearances.length - 1;
         const across = { ArrowLeft: column - 1, ArrowRight: column + 1, Home: 0, End: last };
-        if (event.key in across) focusValue({ key: valueAt.key, column: Math.min(Math.max(across[event.key], 0), last) });
+        if (event.key === "Delete" || event.key === "Backspace") {
+            if (event.shiftKey) sameAtLane(valueAt);
+            else removeAtLane(valueAt);
+        } else if (["KeyR", "KeyK", "KeyA"].includes(event.code) || event.key === "[" || event.key === "]") tell("Takes are on the grid: press ↑");
+        else if (event.shiftKey) return;
+        else if (event.key in across) focusValue({ key: valueAt.key, column: Math.min(Math.max(across[event.key], 0), last) });
         else if (event.key === "ArrowDown") focusValue({ key: shownLanes[Math.min(l + 1, shownLanes.length - 1)].key, column });
         else if (event.key === "ArrowUp" && l > 0) focusValue({ key: shownLanes[l - 1].key, column });
         else if (event.key === "ArrowUp") focusGrid({ row: rowHeads.length, column: column + 1 });
         else if (event.key === "Escape") focusGrid({ row: 0, column: 0 });
+        else if (event.key === "Enter") enterRow(valueAt);
         else if (event.code === "KeyI") focusInspector();
         else return;
         event.preventDefault();
+    });
+
+    // Escape in the row a value lane's segment selected, back to the segment
+    selectedPanel.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || selected?.lane === undefined) return;
+        const at = { key: selected.lane, column: selected.column };
+        if (!event.target.closest(`[data-focus-key="${CSS.escape(`row:${at.key}`)}"]`) || !shownLanes.some((x) => x.key === at.key)) return;
+        event.preventDefault();
+        focusValue(at);
     });
 
     /** Your choice of value lanes changed: <paramref name="keys" /> shown, or hidden, kept in this browser, and the lanes shown as it is. */
@@ -5514,11 +5824,14 @@ export function createMap({
         }
         selectedPanel.replaceChildren(...lines);
         overrideHeads(selectedPanel);
+        if (selected.lane !== undefined) highlightRow(selected.lane, selected.column);
         // a Remove gone with what it removed leaves its row's control focused
         const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
-        // and a row's Use in every chorus or its other buttons, as Use for new songs too, gone with the override they moved, its box
+        // and a row's Use in every chorus or its other buttons, as Use for new songs too, or Same as before, gone with the
+        // override they moved, its box
         const found = focusKey === undefined ? null : focusOf(focusKey) ?? (focusKey.startsWith("remove:") ? focusOf(focusKey.slice("remove:".length))
             : focusKey.startsWith("use:") ? focusOf(`box:${focusKey.slice("use:".length)}`)
+            : focusKey.startsWith("same:") ? focusOf(`box:${focusKey.slice("same:".length)}`)
             : focusKey.startsWith("action:") ? focusOf(`box:${focusKey.slice("action:".length, focusKey.lastIndexOf(":"))}`) : null);
         found?.focus();
         showPhone();
@@ -6106,6 +6419,9 @@ export function createMap({
             columnKeys = names.map((x) => (x.id === null ? `tail.${tails++}` : x.key));
             columnNames = names.map((x) => x.name);
             columnLabels = names.map((x) => x.label);
+            // the lanes grid's tab stop at the same appearance, by its identity, else at its lane's first
+            const valueKeyBefore = keysBefore[valueAt.column];
+            if (valueKeyBefore !== undefined) valueAt = { key: valueAt.key, column: Math.max(columnKeys.indexOf(valueKeyBefore), 0) };
             rows = rowsOf(view, report, notes, instruments);
             showSongBar(values.chips);
             showOverview(view);
@@ -6200,6 +6516,8 @@ export function createMap({
                 selectBar(barKept);
             }
             if (loopAt !== null && loopAt >= view.appearances.length) loopAt = null;
+            // a value lane's segment focused again, where its lane or its appearance is gone another, selected
+            if (valueLanes.contains(document.activeElement) && (selected.lane !== valueAt.key || selected.column !== valueAt.column)) revealRow(valueAt.key, valueAt.column);
             if (isLaneFocused && laneItems.length > 0) laneItems[laneAt].element.focus();
             if (hadFocus === "bars" && isBarKept) barBoxes()[barAt].focus();
             else if (hadFocus === "grid" || hadFocus === "bars") gridElement(gridAt).focus();
