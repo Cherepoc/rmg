@@ -120,6 +120,12 @@ function keptScale() {
 const FOLLOW_EDGE = 0.95;
 const FOLLOW_AT = 0.25;
 
+/** How much room a bar's number on the ruler takes, in pixels, which numbers no closer than that. */
+const RULER_NUMBER_ROOM = 28;
+
+/** How near a bar's start ← on the ruler goes to the bar before, in seconds. */
+const BAR_BACK = 0.25;
+
 /**
  *     How wide a canvas is drawn, in its own pixels, at most, its scale lowered along a lane longer than that: a long song
  *     at the widest scale, whose lane is wider than a browser draws a canvas.
@@ -133,7 +139,9 @@ const HOW_PHASE = "3a";
 /**
  *     The map, its element placed by the page under the song panel, hidden until it is opened, and the page then shows it
  *     alone: <paramref name="back" /> goes back to the song page, <paramref name="playOrPause" />
- *     and <paramref name="stop" /> the song panel's own, and <paramref name="playFrom" /> plays the song from a time in it.
+ *     and <paramref name="stop" /> the song panel's own, <paramref name="playFrom" /> plays the song from a time in it, and
+ *     <paramref name="seekTo" /> puts it there, the cursor with it, playing on where it plays, as the seek bar does,
+ *     <paramref name="atCursor" /> how near the cursor, in seconds, the playhead is still at it.
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
  *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
  *     <paramref name="getValues" /> this song's own values (song-values.js), <paramref name="getUnusedValues" /> those a link held that this
@@ -148,7 +156,7 @@ const HOW_PHASE = "3a";
  *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
  */
 export function createMap({
-    back, playOrPause, stop, playFrom, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
+    back, playOrPause, stop, playFrom, seekTo, atCursor, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
     getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell,
 }) {
     const region = html("section", "map");
@@ -274,6 +282,31 @@ export function createMap({
     const scroller = html("div", "map-scroller");
     scroller.append(lanes);
 
+    // the ruler over the lanes (daw §1): the bars by their numbers, the sections' starts by their names, the playhead, and
+    // the cursor, where Play starts and Stop returns, while the playhead is elsewhere; a click, a drag or a key on it puts
+    // the cursor there. Under the header as the page scrolls, while the lanes are in sight, its marks moved with them
+    const rulerMarks = html("div", "map-ruler-marks");
+    const rulerCursor = html("div", "map-ruler-cursor");
+    rulerCursor.hidden = true;
+    const rulerPlayhead = html("div", "map-ruler-playhead");
+    const rulerContent = html("div", "map-ruler-content");
+    rulerContent.append(rulerMarks, rulerCursor, rulerPlayhead);
+    const rulerTrack = html("div", "map-ruler-track");
+    rulerTrack.tabIndex = 0;
+    rulerTrack.setAttribute("role", "slider");
+    rulerTrack.setAttribute("aria-label", "Position");
+    rulerTrack.setAttribute("aria-valuemin", "0");
+    rulerTrack.setAttribute("aria-valuemax", "0");
+    rulerTrack.setAttribute("aria-valuenow", "0");
+    rulerTrack.title = "Click or drag to put the cursor there; ← → by bar, Home and End";
+    rulerTrack.append(rulerContent);
+    // its head left empty, for the lanes' choice
+    const ruler = html("div", "map-ruler");
+    ruler.append(html("div", "map-ruler-head"), rulerTrack);
+    // the ruler and the lanes together, so that the ruler stays under the header only as long as the lanes are in sight
+    const lanesBox = html("div", "map-lanes-box");
+    lanesBox.append(ruler, scroller);
+
     // --- the detail of what is selected, and what it is in words ---------------------------------------------------------
 
     const detailHead = html("div", "map-lane-head map-detail-head");
@@ -353,7 +386,7 @@ export function createMap({
 
     // the song's bar, its whole length, the lanes and the detail, the inspector under them or, where the window is wide, beside them
     const main = html("div", "map-main");
-    main.append(songBar, overview, scroller, phoneList, detail);
+    main.append(songBar, overview, lanesBox, phoneList, detail);
     const body = html("div", "map-body");
     body.append(main, inspector);
     region.append(header, body);
@@ -409,6 +442,15 @@ export function createMap({
     let isPlaying = false;
     let isFollowing = true;
     let scrolledTo = 0;
+    // the cursor, the page's, null until one is put; where the playhead is; whether it is dragged along the ruler, which the
+    // ticks leave alone until it is let go of; and the song's length and where it is, as the header says them
+    let cursorAt = null;
+    let playheadAt = 0;
+    let isScrubbing = false;
+    let total = "0:00";
+    let elapsedShown = "0:00";
+    // the frame the ruler's marks are moved with the lanes in, once a scroll of them has come
+    let rulerFrame = null;
     // whether the song shown is the one RMG made, heard while Hear unedited is pressed in, which a change is not compared with
     let isUnedited = false;
     // the song's changes of chord, each its chord, its key and where it starts, which the chords lane and a phone's list show
@@ -430,6 +472,101 @@ export function createMap({
         scroller.scrollLeft = Math.min(Math.max(x, 0), scroller.scrollWidth - scroller.clientWidth);
         scrolledTo = scroller.scrollLeft;
         showWindow();
+        showRulerScroll();
+    }
+
+    /** The ruler's marks moved across with the lanes, as far as they are scrolled. */
+    function showRulerScroll() {
+        rulerContent.style.transform = `translateX(${-scroller.scrollLeft}px)`;
+    }
+
+    /**
+     *     The ruler's marks for the song at the lanes' width: a bar's number at its start, as many as there is room for, by
+     *     every one, every 2nd, 4th and so on, and a divider at each section's start, named where its name fits before the next.
+     */
+    function showRuler() {
+        const { bars, seconds, appearances } = song.view;
+        const width = laid.width;
+        rulerContent.style.width = `${width}px`;
+        const x = (time) => (time / seconds) * width;
+        let step = 1;
+        while (step < bars.length && (width / bars.length) * step < RULER_NUMBER_ROOM) step *= 2;
+        let last = -Infinity;
+        const numbers = [];
+        bars.forEach((start, i) => {
+            if (i % step !== 0 || x(start) - last < RULER_NUMBER_ROOM) return;
+            last = x(start);
+            const number = html("span", "map-ruler-bar", String(i + 1));
+            number.style.left = `${last}px`;
+            numbers.push(number);
+        });
+        const dividers = appearances.map((a) => {
+            const divider = html("span", "map-ruler-section");
+            divider.style.left = `${x(a.start)}px`;
+            const name = html("span", "map-ruler-name", capitalised(ROLE_NAMES[a.role] ?? a.role));
+            name.style.width = `${Math.max(x(a.end) - x(a.start) - 4, 0)}px`;
+            divider.append(name);
+            return divider;
+        });
+        rulerMarks.replaceChildren(...dividers, ...numbers);
+        // a name that does not fit its section is left out, rather than cut
+        for (const name of rulerMarks.querySelectorAll(".map-ruler-name")) name.hidden = name.scrollWidth > name.clientWidth;
+        showRulerScroll();
+        showPosition();
+        showCursor();
+    }
+
+    /** A time in the song as the ruler's value says it: "1:05, bar 33". */
+    function positionText(seconds) {
+        const index = Math.max(song.view.bars.findLastIndex((x) => x <= seconds + 1e-6), 0);
+        return `${minutesAndSeconds(seconds)}, bar ${index + 1}`;
+    }
+
+    /** The ruler's value, the cursor's, its start where none is put: set as the cursor is moved, never by the ticks. */
+    function showPosition() {
+        if (song === null) return;
+        const at = cursorAt ?? 0;
+        rulerTrack.setAttribute("aria-valuemax", String(Math.round(song.view.seconds * 100) / 100));
+        rulerTrack.setAttribute("aria-valuenow", String(Math.round(at * 100) / 100));
+        rulerTrack.setAttribute("aria-valuetext", positionText(at));
+    }
+
+    /** The cursor's mark on the ruler, while the playhead is elsewhere. */
+    function showCursor() {
+        if (song === null) return;
+        const share = cursorAt === null ? 0 : Math.min(Math.max(cursorAt / song.view.seconds, 0), 1);
+        rulerContent.style.setProperty("--cursor", String(share));
+        rulerCursor.hidden = cursorAt === null || Math.abs(playheadAt - cursorAt) < atCursor;
+    }
+
+    /** The playhead at a time, over the lanes, the overview, the ruler and the detail, the lanes following it while the song plays where <paramref name="follows" />. */
+    function showPlayhead(seconds, follows) {
+        const share = Math.min(Math.max(seconds / song.view.seconds, 0), 1);
+        lanes.style.setProperty("--at", String(share));
+        overview.style.setProperty("--at", String(share));
+        rulerContent.style.setProperty("--at", String(share));
+        // the lanes following it while it plays, where it has left what they show or nears its right edge
+        const x = share * laid.width;
+        const visible = visibleWidth();
+        if (follows && isPlaying && isFollowing && (x < scroller.scrollLeft || x > scroller.scrollLeft + FOLLOW_EDGE * visible)) scrollLanes(x - FOLLOW_AT * visible);
+        // and over the detail, where its span has the time
+        if (detailSpan !== null) {
+            const inside = seconds >= detailSpan.start && seconds <= detailSpan.end;
+            detailHeadPlay.hidden = !inside;
+            detailTrack.style.setProperty("--at", String(inside ? (seconds - detailSpan.start) / (detailSpan.end - detailSpan.start) : 0));
+        }
+    }
+
+    /** The time in the song under the pointer on the ruler. */
+    function rulerTime(event) {
+        const box = rulerTrack.getBoundingClientRect();
+        return Math.min(Math.max((event.clientX - box.left + scroller.scrollLeft) / laid.width, 0), 1) * song.view.seconds;
+    }
+
+    /** The playhead and the header's time where the ruler is dragged to, the song playing on where it was until it is let go of. */
+    function scrub(seconds) {
+        showPlayhead(seconds, false);
+        time.textContent = `${minutesAndSeconds(seconds)} / ${total}`;
     }
 
     /**
@@ -447,6 +584,7 @@ export function createMap({
         laid = { width, seconds };
         lanes.style.width = `${headWidth() + width}px`;
         scrollLanes((left / seconds) * width);
+        showRuler();
         showZoom();
         return isChanged;
     }
@@ -5053,6 +5191,59 @@ export function createMap({
         if (Math.abs(scroller.scrollLeft - scrolledTo) > 1) isFollowing = false;
         scrolledTo = scroller.scrollLeft;
         showWindow();
+        // and the ruler's marks with them, once a frame
+        if (rulerFrame === null) {
+            rulerFrame = requestAnimationFrame(() => {
+                rulerFrame = null;
+                showRulerScroll();
+            });
+        }
+    });
+
+    // a press on the ruler shows the playhead under the pointer, and a drag moves it, the song put there once, when it is
+    // let go of
+    rulerTrack.addEventListener("pointerdown", (event) => {
+        if (song === null || !isReady || laid.width === 0 || event.button !== 0) return;
+        rulerTrack.setPointerCapture(event.pointerId);
+        isScrubbing = true;
+        scrub(rulerTime(event));
+    });
+    rulerTrack.addEventListener("pointermove", (event) => {
+        if (isScrubbing) scrub(rulerTime(event));
+    });
+    rulerTrack.addEventListener("pointerup", (event) => {
+        if (!isScrubbing) return;
+        isScrubbing = false;
+        seekTo(rulerTime(event));
+    });
+    // a drag cancelled, by a touch turning into a scroll, leaves the song where it is
+    rulerTrack.addEventListener("pointercancel", () => {
+        if (!isScrubbing) return;
+        isScrubbing = false;
+        showPlayhead(playheadAt, false);
+        time.textContent = `${elapsedShown} / ${total}`;
+    });
+
+    // the ruler's keys, from the playhead while the song plays and from the cursor otherwise: → the next bar's start, ← the
+    // bar's own, or the one before within a moment of its start, Home and End the song's; and the keys of playing
+    rulerTrack.addEventListener("keydown", (event) => {
+        if (song === null) return;
+        if (playingKey(event)) {
+            event.preventDefault();
+            return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const { bars, seconds } = song.view;
+        const from = isPlaying ? playheadAt : cursorAt ?? playheadAt;
+        const at = Math.max(bars.findLastIndex((x) => x <= from + 1e-6), 0);
+        const to = event.key === "ArrowRight" ? bars[at + 1] ?? seconds
+            : event.key === "ArrowLeft" ? (from - bars[at] < BAR_BACK ? bars[Math.max(at - 1, 0)] : bars[at])
+            : event.key === "Home" ? 0
+            : event.key === "End" ? seconds
+            : null;
+        if (to === null) return;
+        event.preventDefault();
+        if (isReady) seekTo(to);
     });
 
     // a click on the overview scrolls the lanes to its time, a quarter in from the left of what they show, as yours
@@ -5079,6 +5270,9 @@ export function createMap({
     let lastWidth = 0;
     const resized = new ResizeObserver(() => {
         region.style.setProperty("--header-height", `${header.offsetHeight}px`);
+        // the page's own scrolling to a cell or a block, a focus's or a click's, stops short of the header and the ruler
+        // stuck under it, rather than leaving what it scrolled to behind them
+        document.documentElement.style.setProperty("--map-covered", `${header.offsetHeight + ruler.offsetHeight}px`);
         const width = scroller.clientWidth;
         if (width !== lastWidth) {
             lastWidth = width;
@@ -5265,20 +5459,17 @@ export function createMap({
         },
         /** Moves the playhead, over the lanes and the strip, to a time in the song. */
         tick(seconds) {
+            playheadAt = seconds;
             if (song === null || region.hidden) return;
-            const share = Math.min(Math.max(seconds / song.view.seconds, 0), 1);
-            lanes.style.setProperty("--at", String(share));
-            overview.style.setProperty("--at", String(share));
-            // the lanes following it while it plays, where it has left what they show or nears its right edge
-            const x = share * laid.width;
-            const visible = visibleWidth();
-            if (isPlaying && isFollowing && (x < scroller.scrollLeft || x > scroller.scrollLeft + FOLLOW_EDGE * visible)) scrollLanes(x - FOLLOW_AT * visible);
-            // and over the detail, where its span has the time
-            if (detailSpan !== null) {
-                const inside = seconds >= detailSpan.start && seconds <= detailSpan.end;
-                detailHeadPlay.hidden = !inside;
-                detailTrack.style.setProperty("--at", String(inside ? (seconds - detailSpan.start) / (detailSpan.end - detailSpan.start) : 0));
-            }
+            showCursor();
+            // left where the ruler is dragged to, until it is let go of
+            if (!isScrubbing) showPlayhead(seconds, true);
+        },
+        /** Puts the cursor, where Play starts and Stop returns, at a time in the song, null for none; the ruler shows it. */
+        setCursor(seconds) {
+            cursorAt = seconds;
+            showPosition();
+            showCursor();
         },
         /** The span the loop plays, in seconds, while it is on and a section has been selected; none otherwise. */
         get loop() {
@@ -5292,8 +5483,11 @@ export function createMap({
             name.title = title;
         },
         /** Where the song is and its length, as the song panel shows them under its bar. */
-        setTime(elapsed, total) {
-            time.textContent = `${elapsed} / ${total}`;
+        setTime(elapsed, length) {
+            total = length;
+            elapsedShown = elapsed;
+            // the ruler's time shown while it is dragged
+            if (!isScrubbing) time.textContent = `${elapsed} / ${length}`;
         },
         /** What the page's status line says, said again in the header. */
         say(text, isError, actions = []) {

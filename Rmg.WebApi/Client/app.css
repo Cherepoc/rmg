@@ -924,6 +924,12 @@ html {
     scrollbar-gutter: stable;
 }
 
+/* the editing view's page scrolled to a thing short of its sticky header and ruler (map.js), so that nothing scrolled to
+   is left under them */
+html:has(body.editing) {
+    scroll-padding-top: var(--map-covered, 0px);
+}
+
 html:has(dialog:modal) {
     overflow: hidden;
 }
@@ -2685,6 +2691,110 @@ body.editing .map {
     pointer-events: none;
 }
 
+/* the ruler and the lanes, the ruler's stickiness ending with them */
+.map-lanes-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* the ruler, under the header as the page scrolls, over the lanes' heads, under the menus; its head empty for now */
+.map-ruler {
+    position: sticky;
+    top: var(--header-height, 44px);
+    z-index: 6;
+    display: grid;
+    grid-template-columns: var(--head) minmax(0, 1fr);
+    height: 24px;
+    background: var(--panel);
+}
+
+/* its marks, as wide as the lanes' tracks, moved across with them (map.js); a press or a drag on it puts the cursor */
+.map-ruler-track {
+    position: relative;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+}
+
+.map-ruler-track:focus-visible {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+}
+
+.map-ruler-content,
+.map-ruler-marks {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+}
+
+.map-ruler-marks {
+    right: 0;
+}
+
+/* a bar's number at its start, under the sections' names */
+.map-ruler-bar {
+    position: absolute;
+    bottom: 0;
+    height: 11px;
+    padding-left: 2px;
+    border-left: 1px solid var(--border);
+    font-size: 10px;
+    line-height: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* a section's start, faint, its name where it fits */
+.map-ruler-section {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--muted);
+    opacity: 0.8;
+}
+
+.map-ruler-name {
+    position: absolute;
+    top: 0;
+    left: 3px;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--muted);
+}
+
+.map-ruler-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% * var(--at, 0));
+    width: 2px;
+    margin-left: -1px;
+    background: var(--text);
+    pointer-events: none;
+}
+
+/* the cursor, where Play starts and Stop returns, while the playhead is elsewhere: a small mark from the ruler's top */
+.map-ruler-cursor {
+    position: absolute;
+    top: 0;
+    left: calc(100% * var(--cursor, 0));
+    width: 0;
+    height: 0;
+    margin-left: -5px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 8px solid var(--accent);
+    pointer-events: none;
+}
+
 /* the lanes, as wide as the song is long at its scale (map.js), scrolled across; what scrolls them into view keeps clear
    of their heads */
 .map-scroller {
@@ -3310,7 +3420,7 @@ body.editing .map {
 /* a block's ⋯ menu and the die's ▾, held to the window by what opened them (map.js), so that no scroller clips them */
 .map-menu {
     position: fixed;
-    z-index: 5;
+    z-index: 8;
     display: flex;
     flex-direction: column;
     background: var(--panel);
@@ -3795,6 +3905,7 @@ body.editing .map {
     .map-zoom-in,
     .map-song-bar,
     .map-overview,
+    .map-ruler,
     .map-energy,
     .map-chords,
     .map-grid,

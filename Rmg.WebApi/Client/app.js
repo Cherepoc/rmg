@@ -117,12 +117,18 @@ const elements = {
     dislike: document.getElementById("dislike"),
 };
 
+// how near the cursor the song is still at it, in seconds, which a second Stop takes to the song's start and the map's
+// ruler hides the cursor's mark within
+const AT_CURSOR = 0.05;
+
 /** The map of the song (map.js), the page's editing view, playing it through the song panel's player. */
 const map = createMap({
     back: () => leaveView(),
     playOrPause: () => playOrPause(),
     stop: () => elements.stop.click(),
     playFrom,
+    seekTo,
+    atCursor: AT_CURSOR,
     getForm: () => pageForm,
     getTakes: () => pageTakes,
     getSets: () => pageSets,
@@ -304,6 +310,10 @@ let pendingPlace = null;
 // reads the old one for a moment after a seek
 let settlesAt = 0;
 const SETTLE_MS = 250;
+// the cursor, where the song was last put, by the seek bar or the map's ruler, which Stop returns it to, in seconds: null
+// until one is (daw §1); and where the song was last shown to be, by the ticks or put there
+let cursor = null;
+let shownAt = 0;
 
 /** A share of the bar as a time in the song: of its length as the player has it, or as the server said until then. */
 const timeAt = (share) => share * (playedSeconds > 0 ? playedSeconds : songSeconds);
@@ -1547,6 +1557,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         songHarmony = readHarmony(song);
         playedSeconds = 0;
         pendingPlace = null;
+        // a new song has no cursor yet, and a Stop takes it to its start
+        if (!isRemade) setCursor(null);
         showHarmony(0);
         songSkipped = skip;
         // a preset by its id, which a link reads as it is, another genre by the key the server keeps it by; the server's
@@ -2485,13 +2497,8 @@ const mediaControls = createMediaControls({
     stop: () => elements.stop.click(),
     next: () => playNext("lockscreen"),
     previous: () => playPrevious("lockscreen"),
-    seek: (time, offset) => withPlayer((player) => {
-        const duration = player.duration;
-        const target = Math.min(Math.max(time ?? player.currentTime + offset, 0), duration);
-        player.currentTime = target;
-        render(player, target);
-        showMedia(player, target);
-    }, "Seeking failed"),
+    // a seek is a place, the cursor put there as the seek bar puts it
+    seek: (time, offset) => withPlayer((player) => seekTo(Math.min(Math.max(time ?? player.currentTime + offset, 0), player.duration)), "Seeking failed"),
 });
 
 /** Tells the lock screen where the song is, and whether it is playing. */
@@ -2520,15 +2527,54 @@ elements.stop.addEventListener("click", async () => {
     arrival?.controller.abort();
     cancelPendingPlay();
     reportListening();
+    // back to the cursor, or, already there, to the song's start, the cursor with it, as a second Stop of a DAW's; to the
+    // start where no cursor was put
+    const isAtCursor = cursor === null || Math.abs(shownAt - cursor) < AT_CURSOR;
+    if (isAtCursor && cursor !== null) setCursor(0);
+    const to = isAtCursor ? 0 : cursor;
 
     await withPlayer((player) => {
         stopTicking();
-        player.stop();
+        // to the start, nothing left to start at once the player has the song; to the cursor, paused and moved there once
+        if (to === 0) {
+            player.stop();
+            pendingPlace = null;
+        } else {
+            player.pause();
+            if (player.duration > 0) player.currentTime = to;
+            else pendingPlace = to;
+        }
         setPlayIcon(false);
-        render(player, 0);
-        mediaControls.paused(elements.seed.value, 0, player.duration);
+        render(player, to);
+        mediaControls.paused(elements.seed.value, to, player.duration);
     }, "Playback failed");
 });
+
+/** Puts the cursor at a time in the song, null for none, which the map's ruler shows. */
+function setCursor(seconds) {
+    cursor = seconds;
+    map.setCursor(seconds);
+}
+
+/**
+ *     Puts the song at a time in it, as the seek bar let go of and the map's ruler do: the cursor there, the player moved
+ *     there, playing on where it plays, and the map's lanes following it again.
+ */
+async function seekTo(seconds) {
+    setCursor(seconds);
+    // shown at once, the ticks leaving it until the player is there
+    map.follow();
+    settlesAt = performance.now() + SETTLE_MS;
+    showElapsed(minutesAndSeconds(seconds));
+    showHarmony(seconds);
+    await withPlayer((player) => {
+        // where it was put, or where the song starts once the player has it, whenever that is
+        if (player.duration > 0) player.currentTime = seconds;
+        else pendingPlace = seconds;
+        render(player, seconds);
+        showMedia(player, seconds);
+    }, "Seeking failed");
+}
 
 /** The time the song is at, under the bar, and the bar's own, which a screen reader says rather than its share. */
 function showElapsed(text) {
@@ -2571,21 +2617,8 @@ elements.seek.addEventListener("input", async () => {
     showHarmony(timeAt(Number(elements.seek.value)));
 });
 
-elements.seek.addEventListener("change", async () => {
-    // shown at once, the ticks leaving it until the player is there, the map's lanes following it again
-    map.follow();
-    settlesAt = performance.now() + SETTLE_MS;
-    showElapsed(minutesAndSeconds(timeAt(Number(elements.seek.value))));
-    showHarmony(timeAt(Number(elements.seek.value)));
-    await withPlayer((player) => {
-        // where the bar was let go of, or where the song starts once the player has it, whenever that is
-        const time = timeAt(Number(elements.seek.value));
-        if (player.duration > 0) player.currentTime = time;
-        else pendingPlace = time;
-        render(player, time);
-        showMedia(player, time);
-    }, "Seeking failed");
-});
+// the bar let go of puts the cursor where it was
+elements.seek.addEventListener("change", () => seekTo(timeAt(Number(elements.seek.value))));
 
 elements.volume.addEventListener("input", async () => {
     elements.volumeValue.textContent = formatPercent(Number(elements.volume.value));
@@ -4315,6 +4348,7 @@ function render(player, given = null) {
     // but a position given, which is the player's now
     if (!isSeeking && (given !== null || performance.now() >= settlesAt)) {
         if (duration > 0) elements.seek.value = String(time / duration);
+        shownAt = time;
         showElapsed(minutesAndSeconds(time));
         showHarmony(time);
         map.tick(time);

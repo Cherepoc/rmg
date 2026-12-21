@@ -160,11 +160,14 @@ public sealed class MapTest(Site site)
         await Assert.That(await page.Page.Locator(".map-blocks [tabindex='0']").CountAsync()).IsEqualTo(1);
         await Assert.That(await page.Page.Locator(".map-grid [tabindex='0']").CountAsync()).IsEqualTo(1);
 
-        // into the song bar's chips by Tab from the header's last button, into the lane from the last chip, then along it
+        // into the song bar's chips by Tab from the header's last button, into the ruler from the last chip, into the lane
+        // from the ruler, then along it
         await page.Page.Locator(".map-header button").Last.FocusAsync();
         await page.Page.Keyboard.PressAsync("Tab");
         await Assert.That(await Focused(page)).StartsWith("map-chip-button");
         await page.Page.Locator(".map-song-bar button").Last.FocusAsync();
+        await page.Page.Keyboard.PressAsync("Tab");
+        await Assert.That(await Focused(page)).IsEqualTo("map-ruler-track|Position");
         await page.Page.Keyboard.PressAsync("Tab");
         await Assert.That(await Focused(page)).StartsWith("map-block");
         await page.Page.Keyboard.PressAsync("ArrowRight");
