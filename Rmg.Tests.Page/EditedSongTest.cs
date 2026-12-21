@@ -217,6 +217,32 @@ public sealed class EditedSongTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    /// <summary>The space between two boxes one above the other, in pixels.</summary>
+    private static async Task<double> Gap(ILocator above, ILocator below)
+    {
+        var (top, bottom) = (await above.BoundingBoxAsync(), await below.BoundingBoxAsync());
+        return bottom!.Y - (top!.Y + top.Height);
+    }
+
+    [Test]
+    public async Task TheSongPanelsRows_KeepTheirGap_WithTheRatingsLineBetweenThemOrNot()
+    {
+        await using var page = await SongPage.Open(site);
+        var (song, note, transport) = (page.Page.Locator(".song-row"), page.Page.Locator("#ratings-note"), page.Page.Locator(".row.transport"));
+        await page.FirstSong();
+        await Assert.That(await note.IsHiddenAsync()).IsTrue();
+        await Assert.That(await Gap(song, transport)).IsEqualTo(16).Within(0.5);
+
+        // an edited song's line under its ratings, between the two rows, the transport still apart from it
+        await OpenMap(page);
+        await DropSecond(page);
+        await page.CloseMap();
+        await page.Until(() => note.IsVisibleAsync(), "the ratings' line shown");
+        await Assert.That(await Gap(note, transport)).IsEqualTo(16).Within(0.5);
+        await Assert.That(await Gap(song, note)).IsGreaterThan(0);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task SaveACopy_AddsASecondEntry_ShowingWhenItWasSaved()
     {

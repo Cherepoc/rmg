@@ -455,7 +455,8 @@ summary .work {
     row-gap: 10px;
 }
 
-.song-panel .row + .row {
+.song-panel .row + .row,
+.song-panel .ratings-note + .row {
     margin-top: 16px;
 }
 

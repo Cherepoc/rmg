@@ -567,6 +567,7 @@ section, for every appearance only), 2d, 2f, 2c, 2e, 3a, 3b, 3c, 4 and P.
 | **3c** | The rest of How it plays: Style, Sound, articulation, tremolo, the drums taking each role and their level, ghost notes, hat rolls; Effects and tricks on a section; the Soloist | Turn an effect off in the chorus; give the verse's bass octaves. |
 | **4** | "Bass in this chorus (.mid)" | Export the chorus's bass. |
 | **P** | nothing new. It needs RF; if it comes before 2e, phones get the song panel and §5's notice only | — |
+| **DAW** | The ruler and the cursor, the scroll row, the one-line inspector, value lanes and playing lanes with points (`daw.md`) | Place the cursor in the bridge and play from it. Show the bass's velocity and make the bridge louder, fading back over two bars. Switch the chords to an organ at the bridge's bar 5. |
 
 **Page tests** named by this annex, beside one per behaviour: Play from here by double-click, Shift+Space and the
 header's ▶; the lane is a tab stop, its keys work and its take keys do nothing; Alt+← on a block moves nothing; Delete
