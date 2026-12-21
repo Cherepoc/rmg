@@ -91,6 +91,7 @@ public static class StateKinds
             T.Zero,
             (v1, v2) => v1 == v2,
             values => values.Aggregate(T.Zero, (a, b) => a + b),
+            Aggregation.Additive,
             scope: scope,
             isShared: isShared
         );
@@ -108,6 +109,7 @@ public static class StateKinds
             T.One,
             (v1, v2) => v1 == v2,
             values => values.Aggregate(T.One, (a, b) => a * b),
+            Aggregation.Multiplicative,
             scope: scope,
             isShared: isShared
         );
@@ -149,6 +151,7 @@ public static class StateKinds
                     throw new InvalidOperationException($"{name} is set to different values by two layers of depth {deepest.Depth}.");
                 return deepest;
             },
+            Aggregation.LowestLayerWins,
             scope: scope,
             isShared: isShared
         );
@@ -174,6 +177,7 @@ public static class StateKinds
                     preprocessedValues = preprocessedValues.Order();
                 return [..preprocessedValues];
             },
+            Aggregation.Collection,
             values =>
             {
                 var hashCode = new HashCode();

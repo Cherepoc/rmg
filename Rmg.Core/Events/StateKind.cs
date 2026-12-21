@@ -14,6 +14,25 @@ public enum StateScope
     Render
 }
 
+/// <summary>
+///     How a kind joins the values its layers set, as a song's, a section's, a part's and a note's are joined into the
+///     one a note plays: what an adjustment of it, such as an editor's point, would be joined by.
+/// </summary>
+public enum Aggregation
+{
+    /// <summary>The layers' values summed, 0 where none sets it, such as the velocity.</summary>
+    Additive,
+
+    /// <summary>The layers' values multiplied, 1 where none sets it, such as the tempo.</summary>
+    Multiplicative,
+
+    /// <summary>The deepest layer's value, the others left out, such as a drum's stroke (<see cref="StateKinds.CreateLowestLayerWins{T}" />).</summary>
+    LowestLayerWins,
+
+    /// <summary>Every layer's values together, in order, such as a chord's shape (<see cref="StateKinds.CreateCollection{T}" />).</summary>
+    Collection
+}
+
 [DebuggerDisplay("State Kind {Name} ({typeof(T)})")]
 public sealed class StateKind<T> : IStateKind
     where T : notnull
@@ -29,6 +48,7 @@ public sealed class StateKind<T> : IStateKind
         T defaultValue,
         Func<T, T, bool> equalityFunc,
         Func<IEnumerable<T>, T> aggregateFunc,
+        Aggregation aggregation,
         Func<T, int>? hashFunc = null,
         Func<T, bool>? isAggregatedFunc = null,
         StateScope scope = StateScope.Composition,
@@ -37,6 +57,7 @@ public sealed class StateKind<T> : IStateKind
     {
         Key = StateKindNames.Register(name);
         Name = name;
+        Aggregation = aggregation;
         Scope = scope;
         IsShared = isShared;
         DefaultValue = defaultValue;
@@ -57,6 +78,8 @@ public sealed class StateKind<T> : IStateKind
     public string Name { get; }
 
     public long Key { get; }
+
+    public Aggregation Aggregation { get; }
 
     public StateScope Scope { get; }
 
@@ -207,6 +230,9 @@ public interface IStateKind
 
     /// <summary>A number of the kind's own, from its name, by which a state map orders and finds its states (<see cref="StateKindNames.Register" />).</summary>
     long Key { get; }
+
+    /// <summary>How the kind joins its layers' values, which an adjustment of it is joined by too.</summary>
+    Aggregation Aggregation { get; }
 
     StateScope Scope { get; }
 
