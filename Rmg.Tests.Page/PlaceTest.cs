@@ -238,6 +238,11 @@ public sealed class PlaceTest(Site site)
         await page.Page.Keyboard.PressAsync("l");
         await Assert.That(await page.Page.Locator(".map-loop").GetAttributeAsync("aria-pressed")).IsEqualTo("true");
         await Ruler(page).FocusAsync();
+        // the time before it in the lanes' view, however wide their room, which the section's selection may have scrolled past
+        await page.Page.EvaluateAsync(
+            "t => document.querySelector('.map-scroller').scrollLeft = t / Number(document.querySelector('.map-ruler-track').getAttribute('aria-valuemax')) * document.querySelector('.map-ruler-content').getBoundingClientRect().width",
+            start - 4);
+        await page.Until(async () => !double.IsNaN(await RulerX(page, start - 2)), "the time before the section in view");
         await ClickRuler(page, start - 2);
         var cursor = await Cursor(page);
         await page.Page.Keyboard.PressAsync("Space");

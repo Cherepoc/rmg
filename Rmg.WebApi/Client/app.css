@@ -3274,12 +3274,40 @@ body.editing .map {
     padding-top: 8px;
 }
 
+/* the inspector's width, its handle on its left edge, shown only where it is docked beside the map */
+.map-inspector-handle {
+    display: none;
+}
+
 @media (min-width: 1280px) {
     .map-body {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-columns: minmax(0, 1fr) 6px var(--inspector, 360px);
         align-items: start;
-        gap: 16px;
+        gap: 0;
+    }
+
+    /* the room between the map and the inspector, the handle's on the inspector's side of it */
+    .map-body > .map-main {
+        margin-right: 10px;
+    }
+
+    /* as tall as the map, so that it is on the inspector's edge wherever the page is scrolled to */
+    .map-inspector-handle {
+        display: block;
+        align-self: stretch;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .map-inspector-handle:hover,
+    .map-inspector-handle:active {
+        background: var(--border);
+    }
+
+    .map-inspector-handle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
     }
 
     /* between the header and the map's padding at its foot, so that one as tall as the room stays under the header at the

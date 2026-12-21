@@ -415,7 +415,8 @@ public sealed class OverrideBoxTest(Site site)
     [Test]
     public async Task EveryRow_IsOneLineInTheNarrowestInspector_ALongLabelCutWithItsWholeInItsTitle()
     {
-        await using var page = await SongPage.Open(site);
+        // the inspector at its narrowest, which its handle goes no narrower than
+        await using var page = await SongPage.Open(site, script: "localStorage.setItem('rmg.map.inspector', '320')");
         var view = await OpenMap(page, x => Repeated(x) >= 0);
         var column = Repeated(view);
         await Unfold(page, column, "every");

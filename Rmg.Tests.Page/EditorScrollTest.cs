@@ -63,8 +63,10 @@ public sealed class EditorScrollTest(Site site)
 
         // a click on the overview scrolls the lanes, its time a quarter in from the left of what they show
         var overview = (await page.Page.Locator(".map-overview").BoundingBoxAsync())!;
-        await page.Page.Mouse.ClickAsync(overview.X + overview.Width * 0.6f, overview.Y + overview.Height / 2);
-        var wanted = Math.Min(0.6 * track - 0.25 * (width - head), total - width);
+        // at a whole pixel, as the browser gives the click, a pixel of the overview many of the lanes'
+        var x = MathF.Round(overview.X + overview.Width * 0.6f);
+        await page.Page.Mouse.ClickAsync(x, overview.Y + overview.Height / 2);
+        var wanted = Math.Min((x - overview.X) / overview.Width * track - 0.25 * (width - head), total - width);
         await page.Until(async () => Math.Abs((await Scroller(page))[0] - wanted) < 2, $"the lanes scrolled to {wanted}");
         await Assert.That(page.Errors).IsEmpty();
     }

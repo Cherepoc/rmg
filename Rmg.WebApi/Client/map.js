@@ -128,6 +128,26 @@ function keptScale() {
     return SCALES.includes(Number(kept)) ? Number(kept) : 16;
 }
 
+/**
+ *     Where the inspector's width is kept, docked beside the map, in pixels: no narrower than its rows read at, no wider
+ *     than the window less the room the map keeps, 360 where none is, and a press of ← or → widening or narrowing it by a step.
+ */
+const INSPECTOR_KEY = "rmg.map.inspector";
+const INSPECTOR_NARROWEST = 320;
+const INSPECTOR_ROOM = 480;
+const INSPECTOR_WIDTH = 360;
+const INSPECTOR_STEP = 16;
+
+/** The inspector's width kept in this browser, the default where none is; one that is not a number replaced by it, and said in the console. */
+function keptInspectorWidth() {
+    const kept = localStorage.getItem(INSPECTOR_KEY);
+    if (kept === null) return INSPECTOR_WIDTH;
+    if (kept.trim() !== "" && Number.isFinite(Number(kept))) return Number(kept);
+    console.warn(`The inspector's width kept in this browser, "${kept}", is not a number: ${INSPECTOR_WIDTH} pixels in its place.`);
+    localStorage.setItem(INSPECTOR_KEY, String(INSPECTOR_WIDTH));
+    return INSPECTOR_WIDTH;
+}
+
 /** How near the visible part's right edge the playhead comes, as a share of it, before the lanes follow it, and how far in from the left they put it. */
 const FOLLOW_EDGE = 0.95;
 const FOLLOW_AT = 0.25;
@@ -415,9 +435,67 @@ export function createMap({
     // the song's bar, its whole length, the lanes and the detail, the inspector under them or, where the window is wide, beside them
     const main = html("div", "map-main");
     main.append(songBar, overview, lanesBox, phoneList, detail);
+    // the inspector's width, where it is docked beside the map: a handle on its left edge, dragged or moved by ← and →
+    const inspectorHandle = html("div", "map-inspector-handle");
+    inspectorHandle.tabIndex = 0;
+    inspectorHandle.setAttribute("role", "separator");
+    inspectorHandle.setAttribute("aria-orientation", "vertical");
+    inspectorHandle.setAttribute("aria-label", "Inspector width");
+    inspectorHandle.setAttribute("aria-controls", "map-inspector");
+    inspectorHandle.setAttribute("aria-valuemin", String(INSPECTOR_NARROWEST));
     const body = html("div", "map-body");
-    body.append(main, inspector);
+    body.append(main, inspectorHandle, inspector);
     region.append(header, body);
+
+    // the inspector's width as it was set, which the window's own clamps where it is narrower
+    let inspectorWidth = keptInspectorWidth();
+
+    /** The inspector's width set as far as the window has room for it, its handle saying it; the width it is. */
+    function showInspectorWidth() {
+        const widest = Math.max(window.innerWidth - INSPECTOR_ROOM, INSPECTOR_NARROWEST);
+        const width = Math.round(Math.min(Math.max(inspectorWidth, INSPECTOR_NARROWEST), widest));
+        region.style.setProperty("--inspector", `${width}px`);
+        inspectorHandle.setAttribute("aria-valuemax", String(widest));
+        inspectorHandle.setAttribute("aria-valuenow", String(width));
+        inspectorHandle.setAttribute("aria-valuetext", `${width} pixels`);
+        return width;
+    }
+
+    /** Sets the inspector's width, within the window's room, and keeps it in this browser where <paramref name="isKept" />. */
+    function setInspectorWidth(width, isKept) {
+        inspectorWidth = width;
+        inspectorWidth = showInspectorWidth();
+        if (isKept) localStorage.setItem(INSPECTOR_KEY, String(inspectorWidth));
+    }
+    showInspectorWidth();
+    window.addEventListener("resize", showInspectorWidth);
+
+    // a drag of the handle sets the width under the pointer, kept once it is let go of; ← widens the inspector, on the
+    // window's right, and → narrows it
+    let inspectorDrag = null;
+    inspectorHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        inspectorHandle.setPointerCapture(event.pointerId);
+        inspectorDrag = { x: event.clientX, width: showInspectorWidth() };
+    });
+    inspectorHandle.addEventListener("pointermove", (event) => {
+        if (inspectorDrag !== null) setInspectorWidth(inspectorDrag.width + inspectorDrag.x - event.clientX, false);
+    });
+    for (const type of ["pointerup", "pointercancel"]) {
+        inspectorHandle.addEventListener(type, () => {
+            if (inspectorDrag === null) return;
+            inspectorDrag = null;
+            setInspectorWidth(inspectorWidth, true);
+        });
+    }
+    inspectorHandle.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const step = event.key === "ArrowLeft" ? INSPECTOR_STEP : event.key === "ArrowRight" ? -INSPECTOR_STEP : null;
+        if (step === null) return;
+        event.preventDefault();
+        setInspectorWidth(showInspectorWidth() + step, true);
+    });
 
     // --- what is shown, and selected ------------------------------------------------------------------------------------
 
