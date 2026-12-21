@@ -147,6 +147,7 @@ and **your order**.
 | **Every chorus \| This chorus (the 2nd)** (the switch) | which appearances the next edit reaches (§4) | A (grid) | 2f |
 | **Use in every chorus** | moves an edit made for one appearance to the section, replacing the section's own | | 2f |
 | **Leave out of this song** | a part plays in no section | | 3a |
+| **‹label›** (an amount's slider: "Energy", "Key", "Bass' level", "Hat rolls") | the inspector's control of an amount, a section's energy and key and a device's setting (DAW; − and + a step either way before, "Less energy" and "More energy"): a slider stepped as its entry, its ends its title ("Less energy ↔ More energy"), beside it an output of one width saying the true value in short, its number and unit, never cut ("+0.4", "G (+2)", "E", "35%"), its words whole in its title and its `aria-valuetext` ("E, the song's key", "35% of free bars"), a drawn value off the steps included, the slider at its nearest step. It overrides on its change, a release or a key, one change each; the output follows it as it moves | ← → ↑ ↓ by a step, PageUp / PageDown, Home / End (the slider) | DAW |
 | **Override ‹name›** ("Override tempo", "Override bass") | the Composition and Parts panels' box, titled "Tick to set it yourself; untick to let the song choose it": ticked, the value shown is used for every song; unticked, the song chooses it (DAW; "Give the ‹name›" before). Every row of the inspector has one too, "Override ‹label›" ("Override energy"), titled the same: ticking overrides with the value shown, unticking removes the override, a change to its control ticks it; off while unticked only where no option names the value shown | Delete or Backspace on a ticked row (inspector) | DAW |
 
 - **Keys.** Ctrl is ⌘ on a Mac. Backspace does whatever Delete does, everywhere. Letters (with or without Ctrl) are
@@ -326,6 +327,8 @@ engine's registry of settable choices; the page names no choice.
 - **One control per kind:**
   - **Select:** one of the options, the drawn one marked, any outside the genre's pool marked "not one of Rock's".
   - **On / off / as drawn.**
+  - **Slider of an amount** (DAW): a device's setting, a part's level, the hat rolls' share, as a section's energy and
+    key: its true value beside it in short ("35%"), whole in its title and its value said ("35% of free bars"), its worded ends its title (§2).
   - **Slider with worded ends:** centred on "as the song plays", its ends in words ("longer notes ↔ shorter notes",
     "on the beat ↔ off it"), stepped or continuous as the registry says. A set reads in the same words: "Rhythm: a
     step toward shorter notes, overridden".
@@ -493,7 +496,9 @@ The map binds no Alt+arrow: Alt+← and Alt+→ stay the browser's Back and Forw
 | I | the inspector's first row (and the sheet at 760-1039). Esc there returns to the cell |
 
 In the inspector, Delete and Backspace on a row or its control untick its box, removing its override; on a row not
-overridden the message says "Not overridden" (DAW). Undo and Redo work anywhere on the page
+overridden the message says "Not overridden" (DAW). On an amount's slider (DAW) the arrows step it, PageUp / PageDown
+and Home / End as the browser moves a slider; each key is one change, which overrides, focus staying on the slider
+across its remake; a drag is one change, on its release, its output following it until then. Undo and Redo work anywhere on the page
 while the song has an undo stack, sliders and selects included, except in a text field or while a modal (the genre
 editor) is open. Each key is offered only from the phase of its control (§2).
 
@@ -560,7 +565,7 @@ Every remake follows the same steps:
 
 **F4. Set a section's energy** (3a).
 1. Bridge head → Values → Energy: its box unticked, "+0" shown, muted.
-2. Press + (or tick the box, overriding with +0 as shown): "Energy: +1, overridden (the song chose +0)", the box
+2. Drag its slider to +1 and release, or press → on it until +1, each press a change (or tick the box, overriding with +0 as shown): "Energy: +1, overridden (the song chose +0)", the box
    ticked; the energy lane shows the step. A take of the bridge, or a change of order, leaves it at the song's +1.
 3. "Energy in the bridge: +1, overridden. 3 other places changed… [Undo] [Hear it]". Unticking takes the override out:
    "Energy in the bridge: override removed."

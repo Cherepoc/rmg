@@ -7,7 +7,7 @@ namespace Rmg.Tests.Page;
 /// <summary>
 ///     The page's rows and a link's sets are the server's entries (<c>/api/songs/options</c>, sets.js entryOf), the page
 ///     naming none of their domains or words: each value the Values at a section offer shown as its kind, an amount by a
-///     stepper between the server's least and most, a pool by a select of the server's options, labelled as the server
+///     slider between the server's least and most, by its step, a pool by a select of the server's options, labelled as the server
 ///     words it; every part's rhythm, feel, figure and arpeggio, who plays and its instrument built from their entries; a
 ///     part's instrument at a cell, every General MIDI instrument, the role's own first; the values still rows where the genre
 ///     choices that word their options could not be fetched; and a link's sets kept until the entries are served, read in
@@ -81,22 +81,29 @@ public sealed class SectionValueDomainsTest(Site site)
             // the progression's on the chords' row, its options the song's own and the genre's templates
             if (name == "progression")
                 continue;
-            var stepper = row.Locator(".map-stepper");
+            var slider = row.Locator("input[type='range']");
             var select = row.Locator("select");
             if (entry.GetProperty("kind").GetString() == "amount")
             {
-                await Assert.That(await stepper.CountAsync()).IsEqualTo(1);
+                await Assert.That(await slider.CountAsync()).IsEqualTo(1);
                 await Assert.That(await select.CountAsync()).IsEqualTo(0);
-                await Assert.That(double.Parse((await stepper.GetAttributeAsync("data-min"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("min").GetDouble());
-                await Assert.That(double.Parse((await stepper.GetAttributeAsync("data-max"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("max").GetDouble());
+                await Assert.That(double.Parse((await slider.GetAttributeAsync("min"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("min").GetDouble());
+                await Assert.That(double.Parse((await slider.GetAttributeAsync("max"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("max").GetDouble());
+                await Assert.That(double.Parse((await slider.GetAttributeAsync("step"))!, CultureInfo.InvariantCulture)).IsEqualTo(entry.GetProperty("step").GetDouble());
+                // its output the value in short, its leading part, never cut, whole in its title as the slider says it
+                var output = row.Locator(".map-set-amount");
+                var whole = (await slider.GetAttributeAsync("aria-valuetext"))!;
+                await Assert.That(await output.GetAttributeAsync("title")).IsEqualTo(whole).Because(name);
+                await Assert.That(whole).StartsWith((await output.TextContentAsync())!).Because(name);
+                await Assert.That(await output.EvaluateAsync<bool>("x => x.scrollWidth <= x.clientWidth")).IsTrue().Because(name);
                 // a whole amount steps by one
                 if (entry.GetProperty("whole").GetBoolean())
-                    await Assert.That(await row.Locator(".map-stepper-value").TextContentAsync()).DoesNotContain(".");
+                    await Assert.That(await row.Locator(".map-set-amount").TextContentAsync()).DoesNotContain(".");
             }
             else
             {
                 await Assert.That(entry.GetProperty("kind").GetString()).IsEqualTo("pool");
-                await Assert.That(await stepper.CountAsync()).IsEqualTo(0);
+                await Assert.That(await slider.CountAsync()).IsEqualTo(0);
                 // the options in order, a drawn value none of them names, listed first and disabled, left out
                 var listed = entry.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToArray();
                 // a mode's options and a pace's, its genre's first

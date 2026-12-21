@@ -2184,17 +2184,22 @@ export function createMap({
     }
 
     /**
-     *     A slider between its ends in words, stepped, its value said (aria-valuetext), a tick where the song plays it with
-     *     none set; a rhythm setting's (sliderRow) and a device's (deviceRow).
+     *     A slider, stepped, its value said (aria-valuetext), a tick where the song plays it with none set, between its ends in
+     *     words; a rhythm setting's (sliderRow), a device's (deviceRow) and a section's amount's (sectionValueRow). It commits
+     *     on its change, a release or a key, once. An amount's (daw §3, Amounts are sliders) has beside it an output, one width
+     *     whatever it says, the true value as <paramref name="said" /> words it ({ text, short }), a drawn one off the steps
+     *     too, the slider at its nearest step: in short, its number and unit, so that it is never cut, its words whole in its
+     *     title and the value said; both following the slider as it moves, before it commits; its ends the slider's title.
+     *     None (null) for a slider whose value its row says in words of its own, a rhythm setting's.
      */
-    function rangeOf({ id, min, max, step, value, tick, ends, valueText, changed }) {
+    function rangeOf({ id, min, max, step, value, tick, ends, valueText, changed, said }) {
         const input = document.createElement("input");
         input.type = "range";
         input.className = "map-set-slider";
         input.min = String(min);
         input.max = String(max);
         input.step = String(step);
-        input.value = String(value);
+        input.value = String(step > 0 ? nearestStep(value, step, min, max) : value);
         input.setAttribute("aria-valuetext", valueText);
         input.addEventListener("change", () => changed(Number(input.value)));
         const shown = html("span", "map-set-range");
@@ -2202,7 +2207,21 @@ export function createMap({
         ticks.id = `map-set-ticks-${id}`.replace(/[^\w-]/g, "-");
         ticks.append(new Option("", String(tick)));
         input.setAttribute("list", ticks.id);
-        shown.append(html("span", "map-set-end", ends[0]), input, html("span", "map-set-end", ends[1]), ticks);
+        if (said === null) shown.append(html("span", "map-set-end", ends[0]), input, html("span", "map-set-end", ends[1]), ticks);
+        else {
+            // an amount's ends its slider's title, its output taking their room
+            input.title = `${ends[0]} ↔ ${ends[1]}`;
+            shown.append(input, ticks);
+            const output = html("output", "map-set-amount");
+            const show = ({ text, short }) => {
+                output.textContent = short;
+                output.title = text;
+                input.setAttribute("aria-valuetext", text);
+            };
+            show(said(value));
+            input.addEventListener("input", () => show(said(Number(input.value))));
+            shown.append(output);
+        }
         return { input, shown };
     }
 
@@ -2213,7 +2232,7 @@ export function createMap({
         const { own, playing: set } = setsOfRow(address, choice, setting);
         const { input, shown: control } = rangeOf({
             id: `${choice}-${setting}`, min: 0, max: 1, step: words.step ?? entryOf(choice).step, value: set?.value ?? inherited, tick: inherited, ends: words.ends,
-            valueText: set === undefined ? "as the song plays" : moveWords(words, set.value, inherited), changed: (x) => putSet(address, choice, setting, x),
+            valueText: set === undefined ? "as the song plays" : moveWords(words, set.value, inherited), changed: (x) => putSet(address, choice, setting, x), said: null,
         });
         const label = words.label;
         const reason = set === undefined ? null : setNotApplied(set);
@@ -2320,8 +2339,11 @@ export function createMap({
         const words = wordsOf(device, option);
         if (device.kind === "switch") return words.ends[value === 1 ? 1 : 0];
         if (device.kind === "pool") return words.ends[device.options.indexOf(option)] ?? option;
-        return `${Math.round(100 * value)}%${words.of == null ? "" : ` of ${words.of}`}`;
+        return `${shareShort(value)}${words.of == null ? "" : ` of ${words.of}`}`;
     }
+
+    /** A device setting's share in short, as its output beside its slider says it: "35%"; its words whole as deviceValueText says them. */
+    const shareShort = (value) => `${Math.round(100 * value)}%`;
 
     /**
      *     A device set, at a cell or a section's head, in the appearances it reaches: one set, in place of any at its address,
@@ -2373,7 +2395,7 @@ export function createMap({
             const most = refusedOf({ option, value: device.max });
             ({ input: control, shown } = rangeOf({
                 id: key, min: device.min, max: device.max, step: device.step, value: set?.value ?? value.drawn.value, tick: value.drawn.value, ends: words.ends,
-                valueText: said(set ?? value.drawn), changed: (x) => putDevice(address, device, option, x),
+                valueText: said(set ?? value.drawn), changed: (x) => putDevice(address, device, option, x), said: (x) => ({ text: said({ option, value: x }), short: shareShort(x) }),
             }));
             // a share a rule keeps at none marked why, its control enabled as every row's is, what it plays said where it plays otherwise
             if (most !== undefined) {
@@ -2413,10 +2435,12 @@ export function createMap({
         else notes.push(...variesOf({ ...address, column }, (x) => (x.values?.[key] === undefined ? undefined : said(x.values[key].drawn)), (x) => x));
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         const target = address.part === null ? sectionTarget(address.section, address.role) : setTarget(address.section, address.part, address.role);
-        // the value shown overridden, a setting's at its nearest step
+        // the value shown overridden, a setting's at its nearest step, said where the song drew it off them
         const shownValue = set ?? value.drawn;
-        const tick = () => (isPool ? putDevice(address, device, shownValue.option, null)
-            : putDevice(address, device, option, device.kind === "setting" ? nearestStep(shownValue.value, device.step, device.min, device.max) : shownValue.value));
+        const stepped = device.kind === "setting" ? nearestStep(shownValue.value, device.step, device.min, device.max) : shownValue.value;
+        if (set === undefined && device.kind === "setting" && said(shownValue) !== said({ option, value: stepped }))
+            notes.push(`The song's ${said(shownValue)}; overridden at ${said({ option, value: stepped })}`);
+        const tick = () => (isPool ? putDevice(address, device, shownValue.option, null) : putDevice(address, device, option, stepped));
         const row = setRow({
             label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes,
             help: helpOf(words), tick, remove, chose: `the song chose ${said(value.drawn)}`, use: useOf(address, own === undefined ? [] : [own], target), focusKey: key,
@@ -2620,12 +2644,18 @@ export function createMap({
         return faster / slower;
     };
 
-    /** A key in semitones from the song's, by its name and its offset: "G (+2)", "E, the song's key". */
-    function keyText(offset) {
+    /** A key in semitones from the song's in short, by its name and its offset: "G (+2)", "E" for the song's. */
+    function keyShort(offset) {
         const row = valueRowOf("key");
         const name = row.text((((row.reported + offset) % 12) + 12) % 12);
-        return offset === 0 ? `${name}, the song's key` : `${name} (${offset > 0 ? "+" : "−"}${Math.abs(offset)})`;
+        return offset === 0 ? name : `${name} (${offset > 0 ? "+" : "−"}${Math.abs(offset)})`;
     }
+
+    /** A key in semitones from the song's, by its name and its offset: "G (+2)", "E, the song's key". */
+    const keyText = (offset) => (offset === 0 ? `${keyShort(0)}, the song's key` : keyShort(offset));
+
+    /** An amount of a section's in short, as its output beside its slider says it: "+0.25", "G (+2)", "E"; its words whole as sectionValueText says them. */
+    const sectionAmountShort = (choice, value) => (choice === "section.key" ? keyShort(value) : sectionValueText(choice, { option: null, value }));
 
     /** A tempo against the song's, in beats a minute and its ratio: "150 bpm, ×5/4", "120 bpm, the song's tempo"; a ratio none of the options' by its factor. */
     function tempoText({ option, value }) {
@@ -2676,36 +2706,6 @@ export function createMap({
 
     /** Whether two section values are the same: their options, and their values where both have one, an amount's or a switch's, 1 or 0. */
     const isSameValue = (a, b) => (a.option ?? null) === (b.option ?? null) && (a.value == null || b.value == null || Math.abs(a.value - b.value) < 1e-9);
-
-    /**
-     *     A stepper of an amount, − and + a step either way to the next value on its steps, held at its ends, showing the
-     *     value in words; the value shown the control its label names. A step that reaches an end gives its focus to the
-     *     other step, as it can take it no more.
-     */
-    function stepper(address, choice, current) {
-        const amount = sectionValueOf(choice);
-        const { ends } = sectionValueWords(choice);
-        const box = html("span", "map-stepper");
-        box.dataset.min = String(amount.min);
-        box.dataset.max = String(amount.max);
-        const shown = html("output", "map-stepper-value", sectionValueText(choice, { option: null, value: current }));
-        const button = (text, name, label, next, disabled) => {
-            const element = html("button", "map-stepper-step", text);
-            element.type = "button";
-            element.setAttribute("aria-label", label);
-            element.dataset.focusKey = `${choice}:${name}`;
-            element.dataset.focusFallback = `${choice}:${name === "more" ? "less" : "more"}`;
-            element.dataset.step = name;
-            element.disabled = disabled;
-            element.addEventListener("click", () => putSectionValue(address, choice, null, next));
-            return element;
-        };
-        // the next value on the steps above or below, which a value off them, as the song's drawn one, moves onto
-        const up = Math.min(amount.max, (Math.floor(current / amount.step + 1e-9) + 1) * amount.step);
-        const down = Math.max(amount.min, (Math.ceil(current / amount.step - 1e-9) - 1) * amount.step);
-        box.append(button("−", "less", ends[0], down, current <= amount.min + 1e-9), shown, button("+", "more", ends[1], up, current >= amount.max - 1e-9));
-        return { control: shown, shown: box };
-    }
 
     /**
      *     A select of a section value's options, the drawn's shown where nothing is set; one the song drew
@@ -2831,7 +2831,7 @@ export function createMap({
     }
 
     /**
-     *     A section value's row (interaction §4, Values at a section): its control, a stepper of an amount or a select of its
+     *     A section value's row (interaction §4, Values at a section): its control, a slider of an amount or a select of its
      *     options, showing what the song drew there, its box ticking which overrides with the value shown, an amount at its
      *     nearest step, a tempo none of the options names leaving it off; its state, "+1.0, overridden (the song chose +0.4)"
      *     where it is set, its box ticked, which unticking removes, else nothing; where it plays otherwise, its notes, its place's step for energy, the song's first
@@ -2856,7 +2856,13 @@ export function createMap({
         const { own, playing: set } = setsOfRow(address, choice);
         // a mode's and a pace's options their genre's first, those that cannot play here marked why
         const marked = choice === "section.mode" || choice === "harmonicRhythm" ? genreMarked(choice, options, column) : { options, markOf: undefined };
-        const { control, shown } = isAmount ? stepper(address, choice, set?.value ?? value.drawn.value) : optionSelect(address, choice, marked.options, value.drawn, set, marked.markOf);
+        const said = (x) => sectionValueText(choice, x);
+        // an amount a slider, its true value beside it, as the song drew it off its steps too
+        const slider = !isAmount ? null : rangeOf({
+            id: choice, min: entry.min, max: entry.max, step: entry.step, value: (set ?? value.drawn).value, tick: value.drawn.value, ends: words.ends,
+            valueText: said(set ?? value.drawn), changed: (x) => putSectionValue(address, choice, null, x), said: (x) => ({ text: said({ option: null, value: x }), short: sectionAmountShort(choice, x) }),
+        });
+        const { control, shown } = isAmount ? { control: slider.input, shown: slider.shown } : optionSelect(address, choice, marked.options, value.drawn, set, marked.markOf);
         // the song's first appearance plays in the song's key and at its tempo, whatever is set it, and its first section in its mode
         // and its meter, every time
         const isFirstSections = choice === "section.mode" || choice === "section.meter";
@@ -2864,8 +2870,7 @@ export function createMap({
             || (isFirstSections && columns[0] === 0);
         // and a set there reaches no other appearance, so that its control is off; a mode or a meter set there none at all
         const isOff = isSongs && (times === 1 || address.at !== null || isFirstSections);
-        if (isOff) for (const element of control === shown ? [control] : shown.querySelectorAll("button")) element.disabled = true;
-        const said = (x) => sectionValueText(choice, x);
+        control.disabled = isOff;
         const state = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own) });
         const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note");
         // an appearance's energy is its section's and a step by its place
@@ -4906,12 +4911,11 @@ export function createMap({
         overrideHeads(selectedPanel);
         // a Remove gone with what it removed leaves its row's control focused
         const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
-        // and a control disabled now, a stepper's step at its end, gives its focus to its fallback
         // and a row's Use in every chorus or its other buttons, as Use for new songs too, gone with the override they moved, its box
         const found = focusKey === undefined ? null : focusOf(focusKey) ?? (focusKey.startsWith("remove:") ? focusOf(focusKey.slice("remove:".length))
             : focusKey.startsWith("use:") ? focusOf(`box:${focusKey.slice("use:".length)}`)
             : focusKey.startsWith("action:") ? focusOf(`box:${focusKey.slice("action:".length, focusKey.lastIndexOf(":"))}`) : null);
-        (found?.disabled && found.dataset.focusFallback !== undefined ? focusOf(found.dataset.focusFallback) : found)?.focus();
+        found?.focus();
         showPhone();
     }
 

@@ -187,7 +187,7 @@ public sealed class ChordValuesTest(Site site)
 
         // 2. the verse's energy raised
         await Unfold(page, verse);
-        (request, _) = await Asked(page, () => Row(page, "section.energy").Locator(".map-stepper-step[data-step='more']").ClickAsync());
+        (request, _) = await Asked(page, () => Row(page, "section.energy").Locator("input[type='range']").PressAsync("ArrowRight"));
         var sets = Sets(request);
         await Assert.That(sets.Length).IsEqualTo(2);
         var energy = sets.Single(x => x != chords);

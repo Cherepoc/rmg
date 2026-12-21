@@ -5,7 +5,7 @@ using Microsoft.Playwright;
 namespace Rmg.Tests.Page;
 
 /// <summary>
-///     A section's values, set in its Values at its head (map.js, sets.js): its energy's stepper sending a set, its row, the
+///     A section's values, set in its Values at its head (map.js, sets.js): its energy's slider sending a set, its row, the
 ///     head's ● badge, Changes, Remove and Undo; a value of one appearance alone, its badge boxed, and Use in every chorus;
 ///     the song's first appearance's key row pointing to the song's; the link carrying a section value; and a value a rule
 ///     of the song played otherwise saying why. Each change asks for the song with its sets (the request's <c>sets</c>).
@@ -94,8 +94,14 @@ public sealed class SectionValuesTest(Site site)
     private static JsonElement Value(JsonElement view, int column, string choice, string which) =>
         Appearance(view, column).GetProperty("values").GetProperty(choice).GetProperty(which);
 
-    /// <summary>The energy the stepper's + sets from a value: the next quarter above it, held at 2.</summary>
-    private static double Raised(double energy) => Math.Min(2, (Math.Floor(energy / 0.25 + 1e-9) + 1) * 0.25);
+    /// <summary>The energy → on its slider sets from a value: a quarter above the quarter nearest it, where the slider stands, held at 2.</summary>
+    private static double Raised(double energy) => Math.Min(2, Math.Floor(energy / 0.25 + 0.5) * 0.25 + 0.25);
+
+    /// <summary>An energy's slider.</summary>
+    private static ILocator Slider(SongPage page) => Row(page, "section.energy").Locator("input[type='range']");
+
+    /// <summary>The energy raised a step by → on its slider, which overrides it.</summary>
+    private static Task Raise(SongPage page) => Slider(page).PressAsync("ArrowRight");
 
     private static string Text(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -113,12 +119,12 @@ public sealed class SectionValuesTest(Site site)
 
     private static ILocator Row(SongPage page, string choice) => Selected(page).Locator($".map-section-value[data-value='{choice}']");
 
-    /// <summary>An energy's row not overridden: its box unticked, its line saying nothing, its stepper showing what the song chose, which its box reads out.</summary>
+    /// <summary>An energy's row not overridden: its box unticked, its line saying nothing, its slider's output showing what the song chose, which its box reads out.</summary>
     private static async Task NotOverridden(ILocator row, double drawn)
     {
         await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("");
         await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
-        await Assert.That(await row.Locator(".map-stepper-value").TextContentAsync()).IsEqualTo(EnergyText(drawn));
+        await Assert.That(await row.Locator(".map-set-amount").TextContentAsync()).IsEqualTo(EnergyText(drawn));
         await Assert.That(await row.Locator(".map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {EnergyText(drawn)}");
     }
 
@@ -189,7 +195,7 @@ public sealed class SectionValuesTest(Site site)
         await NotOverridden(Row(page, "section.energy"), drawn);
         await Assert.That(await Selected(page).Locator(".map-section-values > summary").TextContentAsync()).IsEqualTo("Values");
 
-        await Asked(page, () => Row(page, "section.energy").Locator(".map-stepper-step[data-step='more']").ClickAsync());
+        await Asked(page, () => Raise(page));
 
         await page.Until(async () => (await state.TextContentAsync() ?? "").Contains(", overridden (the song chose "), "the row overridden");
         await Assert.That(await page.Status()).StartsWith("Energy in the bridge: ");
@@ -221,9 +227,9 @@ public sealed class SectionValuesTest(Site site)
         await Unfold(page, column);
         var row = Row(page, "section.energy");
         await NotOverridden(row, drawn);
-        await Assert.That(await row.Locator(".map-stepper-step[data-step='more']").GetAttributeAsync("aria-label")).IsEqualTo("More energy");
+        await Assert.That(await Slider(page).GetAttributeAsync("title")).IsEqualTo("Less energy ↔ More energy");
 
-        var (request, answered) = await Asked(page, () => row.Locator(".map-stepper-step[data-step='more']").ClickAsync());
+        var (request, answered) = await Asked(page, () => Raise(page));
         var set = $"{section} section.energy - {Text(energy)} -";
         await Assert.That(Sets(request)).IsEquivalentTo([set]);
         await Assert.That(Value(answered, column, "section.energy", "used").GetProperty("value").GetDouble()).IsEqualTo(energy).Within(1e-9);
@@ -280,7 +286,7 @@ public sealed class SectionValuesTest(Site site)
         var at = Appearance(view, column);
         await Unfold(page, column, isThis: true);
 
-        var request = await Remade(page, () => Row(page, "section.energy").Locator(".map-stepper-step[data-step='more']").ClickAsync());
+        var request = await Remade(page, () => Raise(page));
         await Assert.That(Sets(request!)).IsEquivalentTo([$"{section} section.energy - {Text(energy)} {at.GetProperty("ordinal").GetInt32()}/{at.GetProperty("copy").GetInt32()}"]);
         await page.Until(async () => await BoxedBadges(page, column) == 1, "the boxed badge");
         foreach (var c in columns.Where(x => x != column)) await Assert.That(await Badges(page, c)).IsEqualTo(0);
@@ -309,7 +315,7 @@ public sealed class SectionValuesTest(Site site)
         var note = Row(page, "section.key").Locator(".map-song-value");
         await Assert.That(await note.TextContentAsync()).IsEqualTo("Plays in the song's key: set it at the song");
         await Assert.That(await Row(page, "section.tempo").Locator(".map-song-value").TextContentAsync()).IsEqualTo("Plays in the song's tempo: set it at the song");
-        foreach (var step in await Row(page, "section.key").Locator(".map-stepper-step").AllAsync()) await Assert.That(await step.IsDisabledAsync()).IsTrue();
+        await Assert.That(await Row(page, "section.key").Locator("input[type='range']").IsDisabledAsync()).IsTrue();
         await Assert.That(await Row(page, "section.tempo").Locator("select").IsDisabledAsync()).IsTrue();
 
         await note.Locator(".map-song-value-link").ClickAsync();
@@ -328,7 +334,7 @@ public sealed class SectionValuesTest(Site site)
         var energy = Raised(Value(view, column, "section.energy", "drawn").GetProperty("value").GetDouble());
         await Unfold(page, column);
         await Remade(page, () => Row(page, "section.timeFeel").Locator("select").SelectOptionAsync("double"));
-        var request = await Remade(page, () => Row(page, "section.energy").Locator(".map-stepper-step[data-step='more']").ClickAsync());
+        var request = await Remade(page, () => Raise(page));
         var set = Sets(request!);
         await Assert.That(set).IsEquivalentTo([$"{section} section.energy - {Text(energy)} -", $"{section} section.timeFeel double - -"]);
         var seed = await page.Seed();

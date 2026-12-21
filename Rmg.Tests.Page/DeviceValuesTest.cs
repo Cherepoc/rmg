@@ -356,13 +356,13 @@ public sealed class DeviceValuesTest(Site site)
         var drawn = (int)Math.Round(100 * Value(view, column, "hatRolls.bars", "drawn")!.Value, MidpointRounding.AwayFromZero);
         await Unfold(page, Cell(page, "drum", column), ".map-how-plays");
         var row = Device(page, "hatRolls.bars");
-        // after the Drums cell's tabs, between the served ends
+        // after the Drums cell's tabs, between the served ends, its title
         await Assert.That(await Selected(page).Locator(".map-drum-devices .map-device[data-value='hatRolls.bars']").CountAsync()).IsEqualTo(1);
         var slider = row.Locator("input[type='range']");
         await Assert.That(double.Parse((await slider.GetAttributeAsync("min"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("min").GetDouble());
         await Assert.That(double.Parse((await slider.GetAttributeAsync("max"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("max").GetDouble());
-        await Assert.That(await row.Locator(".map-set-end").AllTextContentsAsync())
-            .IsEquivalentTo(served.GetProperty("words")[0].GetProperty("ends").EnumerateArray().Select(x => x.GetString()!), CollectionOrdering.Matching);
+        await Assert.That(await slider.GetAttributeAsync("title"))
+            .IsEqualTo(string.Join(" ↔ ", served.GetProperty("words")[0].GetProperty("ends").EnumerateArray().Select(x => x.GetString()!)));
 
         var request = await Asked(page, () => Slide(page, "map-set-hatRolls-bars", 1));
 
@@ -371,6 +371,9 @@ public sealed class DeviceValuesTest(Site site)
         var of = served.GetProperty("words")[0].GetProperty("of").GetString();
         await Assert.That(await State(row)).StartsWith($"100% of {of}, overridden (the song chose {drawn}% of {of})");
         await Assert.That(await slider.GetAttributeAsync("aria-valuetext")).IsEqualTo($"100% of {of}");
+        // its output in short, whole in its title
+        await Assert.That(await row.Locator(".map-set-amount").TextContentAsync()).IsEqualTo("100%");
+        await Assert.That(await row.Locator(".map-set-amount").GetAttributeAsync("title")).IsEqualTo($"100% of {of}");
         await Assert.That(double.Parse((await slider.GetAttributeAsync("step"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("step").GetDouble());
         await Assert.That(await Cell(page, "drum", column).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
         var label = served.GetProperty("words")[0].GetProperty("label").GetString()!;
@@ -660,7 +663,8 @@ public sealed class DeviceValuesTest(Site site)
         var served = (await Served()).Single(x => x.GetProperty("name").GetString() == "levels");
         await Assert.That(OptionsAre(served)).IsEqualTo("parts");
         var options = served.GetProperty("options").EnumerateArray().Select(x => x.GetString()!).ToList();
-        string[] EndsOf(string part) => [..served.GetProperty("words")[options.IndexOf(part)].GetProperty("ends").EnumerateArray().Select(x => x.GetString()!)];
+        // its served ends, its slider's title
+        string EndsOf(string part) => string.Join(" ↔ ", served.GetProperty("words")[options.IndexOf(part)].GetProperty("ends").EnumerateArray().Select(x => x.GetString()!));
         await using var page = await SongPage.Open(site);
         var view = await OpenMap(page, x => Levelled(x) >= 0, "preset:funk");
         var column = Levelled(view);
@@ -669,13 +673,13 @@ public sealed class DeviceValuesTest(Site site)
         await Unfold(page, Cell(page, "drum", column), ".map-how-plays");
         await Assert.That(await Selected(page).Locator(".map-drum-tab[data-tab='all']").GetAttributeAsync("aria-selected")).IsEqualTo("true");
         var drums = Selected(page).Locator(".map-drum-panel .map-device[data-value='levels.drum']");
-        await Assert.That(await drums.Locator(".map-set-end").AllTextContentsAsync()).IsEquivalentTo(EndsOf("drum"), CollectionOrdering.Matching);
+        await Assert.That(await drums.Locator("input[type='range']").GetAttributeAsync("title")).IsEqualTo(EndsOf("drum"));
         // the bass's in its Style, between its served ends
         await Unfold(page, Cell(page, "bass", column), ".map-how-plays");
         var row = Device(page, "levels.bass");
         await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo(served.GetProperty("words")[options.IndexOf("bass")].GetProperty("label").GetString());
-        await Assert.That(await row.Locator(".map-set-end").AllTextContentsAsync()).IsEquivalentTo(EndsOf("bass"), CollectionOrdering.Matching);
         var slider = row.Locator("input[type='range']");
+        await Assert.That(await slider.GetAttributeAsync("title")).IsEqualTo(EndsOf("bass"));
         await Assert.That(double.Parse((await slider.GetAttributeAsync("min"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("min").GetDouble());
         await Assert.That(double.Parse((await slider.GetAttributeAsync("max"))!, CultureInfo.InvariantCulture)).IsEqualTo(served.GetProperty("max").GetDouble());
 

@@ -3818,18 +3818,6 @@ body.editing .map {
     font-weight: 600;
 }
 
-/* an amount's stepper: − its value + */
-.map-stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.map-stepper-value {
-    min-width: 7em;
-    text-align: center;
-}
-
 /* your own chords: their numerals typed, Set beside them, and what they play below */
 .map-chords-own {
     display: flex;
@@ -3929,17 +3917,13 @@ button.map-set-control {
     font-size: 14px;
 }
 
-.map-set-control > select,
-.map-set-control .map-stepper-value {
+.map-set-control > select {
     flex: 1;
     min-width: 0;
+    height: 28px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.map-set-control > select {
-    height: 28px;
 }
 
 /* a slider inside the corner's control, its column's width */
@@ -3999,6 +3983,17 @@ button.map-set-control {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+}
+
+/* an amount's value beside its slider in short, one width whatever it says, so that the slider stays put as it moves */
+.map-set-amount {
+    flex: none;
+    width: 6em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 .map-set-end {
