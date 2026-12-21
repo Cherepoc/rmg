@@ -223,8 +223,9 @@ export function formRequest(form) {
 }
 
 /**
- *     Where a time of one song is in another made from it: the same appearance, by its identity, at the same time into it;
- *     where that was dropped, the bar before the join; else the same share of its length.
+ *     Where a time of one song is in another made from it: the same appearance, by its identity, at the same bar of it and
+ *     the same place in that bar, so that a change of its tempo keeps the time on its beat; where that was dropped, the bar
+ *     before the join; else the same share of its length.
  */
 export function placeAcross(before, after, seconds) {
     const tagged = (view) => view.appearances.map((x) => ({ x, key: identityOf(view.form, x) === null ? `tail.${x.ordinal}.${x.copy}` : keyOf(identityOf(view.form, x)) }));
@@ -233,11 +234,30 @@ export function placeAcross(before, after, seconds) {
     const index = old.findIndex(({ x }) => seconds >= x.start && seconds < x.end);
     if (index >= 0) {
         const same = now.find((y) => y.key === old[index].key);
-        if (same !== undefined) return Math.min(same.x.start + (seconds - old[index].x.start), same.x.end - 0.01);
+        if (same !== undefined) {
+            const from = barOf(before, old[index].x, seconds);
+            const bar = Math.max(Math.min(from.bar, same.x.barCount - 1), 0);
+            const { start, end } = barSpan(after, same.x, bar);
+            return Math.min(start + from.share * (end - start), same.x.end - 0.01);
+        }
         const next = old.slice(index + 1).map((y) => now.find((z) => z.key === y.key)).find((y) => y !== undefined);
         if (next !== undefined) return barBefore(after, next.x.start);
     }
     return before.seconds > 0 ? (seconds / before.seconds) * after.seconds : 0;
+}
+
+/** Where a bar of an appearance starts and ends, in seconds, by its place in the appearance, the last ending where it does. */
+export function barSpan(view, appearance, bar) {
+    const start = view.bars[appearance.firstBar + bar];
+    return { start, end: bar + 1 < appearance.barCount ? view.bars[appearance.firstBar + bar + 1] : appearance.end };
+}
+
+/** Which bar of an appearance a time is in, by its place in the appearance, and how far into that bar, as a share of it. */
+function barOf(view, appearance, seconds) {
+    let bar = 0;
+    while (bar + 1 < appearance.barCount && view.bars[appearance.firstBar + bar + 1] <= seconds + 1e-6) bar++;
+    const { start, end } = barSpan(view, appearance, bar);
+    return { bar, share: end > start ? Math.min(Math.max((seconds - start) / (end - start), 0), 1) : 0 };
 }
 
 /** The start of the bar before a time of a song, the song's start where none is. */

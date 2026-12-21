@@ -6,7 +6,7 @@ import { partPlays, PARTS_VALUE, withPart } from "./song-values.js";
 import { minutesAndSeconds } from "./text.js";
 import {
     addAnother, capitalised, drop, identityOf, keyOf, laneOf, lineOf, move, nameOf, normalised, ordinal, orderText, putBack, rebuild, removeChange, ROLE_NAMES, roleOf,
-    startForm, barBefore,
+    startForm, barBefore, barSpan,
 } from "./order.js";
 import {
     choicesOf, clamped, degreesEntry, degreesOf, deviceKey, deviceOf, drumRoles, drumStep, entryOf, firstSentence, instrumentChoice, instrumentLabel, isCellValue, isDevice, isEffect,
@@ -141,7 +141,8 @@ const HOW_PHASE = "3a";
  *     alone: <paramref name="back" /> goes back to the song page, <paramref name="playOrPause" />
  *     and <paramref name="stop" /> the song panel's own, <paramref name="playFrom" /> plays the song from a time in it, and
  *     <paramref name="seekTo" /> puts it there, the cursor with it, playing on where it plays, as the seek bar does,
- *     <paramref name="atCursor" /> how near the cursor, in seconds, the playhead is still at it.
+ *     <paramref name="putCursor" /> puts the cursor alone, the song playing on, and <paramref name="atCursor" /> says how
+ *     near the cursor, in seconds, the playhead is still at it.
  *     The order and the takes are the page's: <paramref name="getForm" /> gives your order as the page has it now, null for
  *     the song's own, <paramref name="getTakes" /> your takes (takes.js), <paramref name="getSets" /> your set values (sets.js),
  *     <paramref name="getValues" /> this song's own values (song-values.js), <paramref name="getUnusedValues" /> those a link held that this
@@ -156,7 +157,7 @@ const HOW_PHASE = "3a";
  *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
  */
 export function createMap({
-    back, playOrPause, stop, playFrom, seekTo, atCursor, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
+    back, playOrPause, stop, playFrom, seekTo, putCursor, atCursor, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
     getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell,
 }) {
     const region = html("section", "map");
@@ -635,19 +636,12 @@ export function createMap({
     /** The appearance selected, by its place in the song; none for the song, a part across it or a ghost. */
     const selectedAppearance = () => (selected === null || selected.kind === "corner" || selected.kind === "row" || selected.kind === "ghost" ? null : selected.column);
 
-    /** Where a bar of an appearance starts and ends, in seconds, the last ending where the appearance does. */
-    function barSpan(appearance, index) {
-        const bars = song.view.bars;
-        const start = bars[appearance.firstBar + index];
-        return { start, end: index + 1 < appearance.barCount ? bars[appearance.firstBar + index + 1] : appearance.end };
-    }
-
     /** Plays from the start of the section selected, or of its bar selected in the detail. */
     function playFromHere() {
         const at = selectedAppearance();
         if (song === null || at === null || !isReady) return;
         const appearance = song.view.appearances[at];
-        playFrom(bar === null ? appearance.start : barSpan(appearance, bar).start);
+        playFrom(bar === null ? appearance.start : barSpan(song.view, appearance, bar).start);
     }
 
     function toggleLoop() {
@@ -657,6 +651,18 @@ export function createMap({
 
     function showFromHere() {
         fromHere.disabled = !isReady || selectedAppearance() === null;
+    }
+
+    /**
+     *     The cursor put where a thing of the map clicked starts (daw §1): the playhead with it while the song is stopped or
+     *     paused, so that Play starts from what was clicked; the cursor alone while it plays, playing on, Stop returning
+     *     there. None from a click on a badge or a control inside the thing.
+     */
+    function placeAt(seconds, event) {
+        if (song === null || !isReady) return;
+        if (event.target.closest(".map-badge, .map-set-badge, .map-head-badges, button, input, select, textarea, label, a") !== null) return;
+        if (isPlaying) putCursor(seconds);
+        else seekTo(seconds);
     }
 
     /** Selects a thing of the map, marking it, and the column head of a cell selected. */
@@ -1416,7 +1422,7 @@ export function createMap({
         for (const column of appearanceOfEdit(take) === null ? sectionOf(take.section).columns : first === undefined ? [] : [first]) {
             const appearance = song.view.appearances[column];
             const at = appearance.letters?.[take.part]?.indexOf(take.letter) ?? -1;
-            if (at >= 0) return barSpan(appearance, at).start;
+            if (at >= 0) return barSpan(song.view, appearance, at).start;
         }
         return null;
     }
@@ -3319,7 +3325,7 @@ export function createMap({
             for (const { take: x, isHere: own } of patterns) {
                 const mark = badge({ kind: "own", take: x.take }, own);
                 mark.classList.add("map-bar-badge");
-                const { start } = barSpan(appearance, appearance.letters[part].indexOf(x.letter));
+                const { start } = barSpan(song.view, appearance, appearance.letters[part].indexOf(x.letter));
                 mark.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
                 cell.append(mark);
             }
@@ -3333,7 +3339,7 @@ export function createMap({
                 mark.classList.add("map-bar-badge", "map-fill-badge");
                 if (patternBars.includes(index)) mark.classList.add("is-beside");
                 mark.textContent = `F${mark.textContent}`;
-                const { start } = barSpan(appearance, index);
+                const { start } = barSpan(song.view, appearance, index);
                 mark.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
                 cell.append(mark);
                 cell.setAttribute("aria-label", `${cell.getAttribute("aria-label")}, your take ${x.take} of the fill into ${columnNames[into]}${own ? " only" : ""}`);
@@ -3938,7 +3944,7 @@ export function createMap({
         });
         // its place along the lanes in view
         if (index !== null) {
-            const { start, end } = barSpan(song.view.appearances[selectedAppearance()], index);
+            const { start, end } = barSpan(song.view, song.view.appearances[selectedAppearance()], index);
             revealSpan(start, end);
         }
         showSelected();
@@ -4076,7 +4082,9 @@ export function createMap({
                 openMenu(block, laneItems.find((y) => y.element === block));
             });
             block.append(more);
-            block.addEventListener("click", () => selectLaneItem(block));
+            block.addEventListener("click", (event) => {
+                if (selectLaneItem(block)) placeAt(x.start, event);
+            });
             block.addEventListener("dblclick", (event) => {
                 if (!more.contains(event.target)) playFrom(x.start);
             });
@@ -4144,22 +4152,27 @@ export function createMap({
         brackets.replaceChildren(...spans.map(({ span, name, kind, nearest }) => {
             const bracket = html("div", `map-bracket ${kind}`, name);
             bracket.dataset.kind = span.kind;
+            bracket.dataset.start = String(span.start);
             bracket.title = `${name}, ${minutesAndSeconds(span.start)} to ${minutesAndSeconds(span.end)}`;
             place(bracket, span.start, span.end, view.seconds);
-            bracket.addEventListener("click", () => laneItems[nearest].element.click());
+            // a click selects the block nearest it and puts the cursor at the bracket's own start
+            bracket.addEventListener("click", (event) => {
+                if (selectLaneItem(laneItems[nearest].element)) placeAt(span.start, event);
+            });
             bracket.addEventListener("dblclick", () => playFrom(span.start));
             return bracket;
         }));
     }
 
-    /** Selects a lane's item clicked, its block or its ghost, which becomes the lane's tab stop. */
+    /** Selects a lane's item clicked, its block or its ghost, which becomes the lane's tab stop; whether it did, which the click that ends a drag does not. */
     function selectLaneItem(element) {
-        if (justDragged) return;
+        if (justDragged) return false;
         const index = laneItems.findIndex((x) => x.element === element);
-        if (index < 0) return;
+        if (index < 0) return false;
         laneAt = index;
         rove(laneItems.map((x) => x.element), index);
         select(laneSelection(laneItems[index]));
+        return true;
     }
 
     // --- the ⋯ of a block or a ghost, and dragging a block ------------------------------------------------------------------
@@ -4427,11 +4440,13 @@ export function createMap({
         all.forEach((line, row) => line.forEach((element, column) => {
             element.tabIndex = -1;
             element.setAttribute("aria-selected", "false");
-            element.addEventListener("click", () => {
+            element.addEventListener("click", (event) => {
                 gridElement(gridAt).tabIndex = -1;
                 gridAt = { row, column };
                 element.tabIndex = 0;
                 select(gridSelection(gridAt));
+                // a column head or a cell puts the cursor at its appearance's start; the corner and a row head do not
+                if (column > 0) placeAt(columns[column - 1].start, event);
             });
             if (column > 0) element.addEventListener("dblclick", () => playFrom(columns[column - 1].start));
         }));
@@ -4520,14 +4535,15 @@ export function createMap({
                 box.style.setProperty("--letter-hue", String((200 + letter * 67) % 360));
                 box.classList.add("lettered");
             }
-            const { start, end } = barSpan(appearance, i);
+            const { start, end } = barSpan(song.view, appearance, i);
             box.style.left = `${(100 * (start - appearance.start)) / (appearance.end - appearance.start)}%`;
             box.style.width = `${(100 * (end - start)) / (appearance.end - appearance.start)}%`;
-            box.addEventListener("click", () => {
+            box.addEventListener("click", (event) => {
                 barBoxes()[barAt].tabIndex = -1;
                 barAt = i;
                 box.tabIndex = 0;
                 selectBar(i);
+                placeAt(start, event);
             });
             box.addEventListener("dblclick", () => playFrom(start));
             return box;
@@ -5334,6 +5350,9 @@ export function createMap({
             showChords(view, harmony);
             showGrid(view, names);
             layOut();
+            // the playhead and the cursor where they were last put, along the song's new length, until the player has the song
+            if (!region.hidden && !isScrubbing) showPlayhead(playheadAt, false);
+            showCursor();
 
             // the places that play otherwise than before the change, by their part and appearance, their top edges marked,
             // those but the ones the change was made to named, a part changed in every appearance of a section named once

@@ -128,6 +128,7 @@ const map = createMap({
     stop: () => elements.stop.click(),
     playFrom,
     seekTo,
+    putCursor: setCursor,
     atCursor: AT_CURSOR,
     getForm: () => pageForm,
     getTakes: () => pageTakes,
@@ -314,6 +315,9 @@ const SETTLE_MS = 250;
 // until one is (daw §1); and where the song was last shown to be, by the ticks or put there
 let cursor = null;
 let shownAt = 0;
+// the cursor of the song on the page and where it was carried to in the one on its way, which the playhead, stopped at the
+// first, is put at in the second; null for none
+let pendingCursor = null;
 
 /** A share of the bar as a time in the song: of its length as the player has it, or as the server said until then. */
 const timeAt = (share) => share * (playedSeconds > 0 ? playedSeconds : songSeconds);
@@ -465,7 +469,7 @@ function listen(player) {
         // the map's loop of the last section, which the song's end comes before the section's does
         const loop = map.loop;
         if (loop !== null && loopedFrom !== null && loopedFrom >= loop.start && loopedFrom <= loop.end) {
-            playFrom(loop.start);
+            playAt(loop.start);
             return;
         }
         setPlayIcon(false);
@@ -473,8 +477,15 @@ function listen(player) {
         render(player);
 
         // one on its way keeps the controls playing across the gap, or a locked phone may let go of them; none while the
-        // map is open, the song being worked on
-        if (map.isOpen || !advance()) mediaControls.paused(elements.seed.value, player.duration, player.duration);
+        // map is open, the song being worked on, which, as a song not going on to another, goes back to the cursor, as a
+        // Stop takes it
+        if (!map.isOpen && advance()) return;
+        const to = Math.min(cursor ?? 0, player.duration);
+        stopTicking();
+        player.currentTime = to;
+        settlesAt = performance.now() + SETTLE_MS;
+        render(player, to);
+        mediaControls.paused(elements.seed.value, to, player.duration);
     });
     // a drum struck lifts its group's pulse, as loud as it is struck, its group's volume in the file's velocity already,
     // which one channel's level cannot tell apart
@@ -817,12 +828,17 @@ async function deliverPending() {
     const player = await withPlayer((player) => player, "The player could not start");
     if (player === null) return;
 
-    // taken only now, since loading detaches the buffers and a second delivery must not resend them
+    // taken only now, since loading detaches the buffers and a second delivery must not resend them; the song with how it
+    // goes on and where its cursor goes, which a song coming while the soundfont loads has its own of
     const soundFont = pendingSoundFont;
     const loaded = source;
     const song = pendingSong;
+    const swapping = pendingSwap;
+    const carrying = pendingCursor;
     pendingSoundFont = null;
     pendingSong = null;
+    pendingSwap = false;
+    pendingCursor = null;
 
     if (soundFont !== null) {
         try {
@@ -834,7 +850,11 @@ async function deliverPending() {
             // is still good, and stays
             if (loaded.isStored) await forget().catch(() => {});
             // the song never reached the player, so it waits for the next soundfont
-            if (song !== null) pendingSong ??= song;
+            if (song !== null && pendingSong === null) {
+                pendingSong = song;
+                pendingSwap = swapping;
+                pendingCursor = carrying;
+            }
             if (source !== loaded) return;
             // the one the player played before back in its place, its blob still in hand, or none
             if (played === null || played === loaded) {
@@ -858,8 +878,13 @@ async function deliverPending() {
     try {
         if (song !== null) {
             // a song made again with changed settings goes on from the same share of its length, playing if it was
-            const swap = pendingSwap ? { at: player.currentTime, share: player.duration > 0 ? player.currentTime / player.duration : 0, wasPlaying: !player.paused, to: typeof pendingSwap === "function" ? pendingSwap : null } : null;
-            pendingSwap = false;
+            const swap = swapping ? { at: player.currentTime, share: player.duration > 0 ? player.currentTime / player.duration : 0, wasPlaying: !player.paused, to: typeof swapping === "function" ? swapping : null } : null;
+            // the cursor where it was carried, the old song's no longer; but one put since the song was asked for, which
+            // stays; stopped at the cursor, as the page shows it, the playhead goes where the cursor went, the two never parting
+            const isCarried = carrying !== null && cursor === carrying.from;
+            const atCursor = isCarried && swap !== null && !swap.wasPlaying && carrying.to !== null && carrying.from !== null && Math.abs(shownAt - carrying.from) < AT_CURSOR
+                ? carrying.to : null;
+            if (isCarried) setCursor(carrying.to);
             // a listening song started where its question says to listen
             const from = startAt?.from ?? null;
             startAt = null;
@@ -871,11 +896,13 @@ async function deliverPending() {
             loaded.then(() => applyMix(player));
             if (swap !== null) {
                 await loaded;
-                player.currentTime = swap.to === null ? swap.share * player.duration : Math.min(Math.max(swap.to(swap.at), 0), player.duration);
+                const target = Math.min(Math.max(atCursor ?? (swap.to === null ? swap.share * player.duration : swap.to(swap.at)), 0), player.duration);
+                player.currentTime = target;
+                settlesAt = performance.now() + SETTLE_MS;
                 if (swap.wasPlaying && player.paused) await player.play();
                 else if (!swap.wasPlaying && !player.paused) player.pause();
-                render(player);
-                showMedia(player);
+                render(player, target);
+                showMedia(player, target);
             }
             if (from !== null) {
                 await loaded;
@@ -1557,8 +1584,6 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         songHarmony = readHarmony(song);
         playedSeconds = 0;
         pendingPlace = null;
-        // a new song has no cursor yet, and a Stop takes it to its start
-        if (!isRemade) setCursor(null);
         showHarmony(0);
         songSkipped = skip;
         // a preset by its id, which a link reads as it is, another genre by the key the server keeps it by; the server's
@@ -1573,6 +1598,8 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         songVersion = answer.version;
         songServerNotApplied = serverNotApplied;
         showName();
+        // the song's length before, which a remade song's cursor keeps its share of
+        const secondsBefore = songSeconds;
         showSections(report);
         // kept too as the map asks for the song on the page, which a random song's request does not name
         if (answer.view !== null) keepView(songRequest(songSeed, songSettings, { skip: songSkipped, ...heardEdits() }), answer);
@@ -1585,6 +1612,15 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             if (answer.view !== null) shown = showMap(answer, edit);
             else askForView();
         }
+        // the cursor carried as the playhead is: by its place in the same appearance where the song goes on from it, by the
+        // same share of the song for other settings, to the start of a new song; from where the song before this one,
+        // still on its way, carried it. Put once the player has the song, the old one's kept until then, with where it
+        // was, which the playhead, stopped there, goes from with it
+        const carrying = pendingCursor?.to ?? cursor;
+        const carried = !isRemade ? 0 : carrying === null ? null
+            : swapTo !== null ? swapTo(carrying)
+            : secondsBefore > 0 ? Math.min((carrying / secondsBefore) * report.seconds, report.seconds) : carrying;
+        pendingCursor = { from: pendingCursor?.from ?? cursor, to: carried };
 
         // a new song is heard whole, a song made again as it was being heard, and a listening question's as the last was
         if (!isRemade && !asksQuestion) {
@@ -4305,9 +4341,15 @@ document.addEventListener("keydown", (event) => {
     stepHistory(isUndo);
 });
 
-/** Plays the song from a time in it, as the map's Play from here asks: the player moved there, and playing. */
+/** Plays the song from a time in it, as the map's Play from here and Hear it ask: the cursor put there, the player moved there, and playing. */
 async function playFrom(seconds) {
     if (!hasSoundFont || !hasSong) return;
+    setCursor(seconds);
+    await playAt(seconds);
+}
+
+/** Plays the song from a time in it, the cursor left where it is, as the loop's own restart does. */
+async function playAt(seconds) {
     map.follow();
     cancelPendingPlay();
     await deliver();

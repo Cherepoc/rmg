@@ -92,7 +92,19 @@ and the edits record the engine returns.
   one**. A section whose role is Intro is an ordinary block, dropped and moved like any other. The generated intro
   is made from the first section or the quoted chorus and follows it by itself; the tail (the last chorus played
   twice, fades) sits inside the ending's bracket. A click on a bracket selects the nearest block, whose Selected tab
-  has **The intro plays** or **The last chorus plays twice** (§2); a double-click plays from the bracket's start.
+  has **The intro plays** or **The last chorus plays twice** (§2), and puts the cursor at the bracket's start; a
+  double-click plays from it.
+- **A click places** (DAW), as in a DAW's arrangement: a click on a block, a cell or a column head puts the cursor at
+  its appearance's start, a bar's in the bar strip at the bar's own, as well as selecting it. Stopped or paused, the
+  playhead goes with it, so Play starts from what was clicked; while the song plays, the cursor alone moves (its mark
+  shows it), playback goes on, and Stop returns there. A row head, the corner, a ghost, the ⋯ button, a control inside
+  a thing and the click that ends a block's drag do not place; nor does a key that selects (keys select, clicks place).
+  Every start from a place sets the cursor too: Play from here, a double click, the ⋯ menu's Play from here, Changes'
+  Hear it and the message line's Hear it; the loop's own restart does not.
+- **Across a remake** the cursor goes where the playhead goes: a change's or an undo's song keeps it in the same
+  appearance, at the same bar and the same place in that bar (a tempo changed there keeps it on its beat), at the bar
+  before the join where its appearance was dropped; a song made again with other settings keeps its share of the song;
+  another song starts it at 0. Stopped at the cursor, the playhead goes with it.
 
 ## 2. Words: one name per control
 
@@ -155,7 +167,7 @@ and **your order**.
 | Channel | Meaning, and only that |
 |---|---|
 | **Outline** (2 px, accent) | the reach: every appearance the next edit reaches. While focus or the pointer is on the lane, the next edit is an order action, so the outline is the selected block alone. The section's appearances are outlined while a take or set control (grid, inspector, die menu) is focused or hovered: every appearance at Every, or on a section-wide row; a die menu item's own reach |
-| **Selected mark** (filled, a bar under it) | the selected appearance: the block, or the cell and its column head. Play from here, This and the order actions act on it |
+| **Selected mark** (filled, a bar under it) | the selected appearance: the block, or the cell and its column head. Play from here, This and the order actions act on it. A click that selects it also puts the cursor at its start (§1), which the ruler's marks show, not this mark |
 | **Focus ring** (`:focus-visible`, offset dashes) | keyboard focus, on one cell or block |
 | **Glyph** in the cell | its notes; empty means it rests |
 | **Dimmed glyph** | muted, for listening only. Tooltip: "for listening only; not in the link or downloads" |
@@ -331,7 +343,8 @@ as the appearance's block shows it, lowercased and hyphenated: "…-bass-chorus-
 - **The undo stack:** in memory, keyed by the entry, for the tab's life. When D5 takes the ✎ entry out, the stack moves
   to the original entry, and an Undo that brings edits back puts the ✎ entry back in its place. A reload, or the
   browser's Back leaving the site, loses the stack; the entry then opens with its edits and an empty Undo.
-- **While the map is open,** the song does not advance at its end.
+- **While the map is open,** the song does not advance at its end. A song that ends and does not go on to another
+  (autoplay off, a song by seed, or the map open) goes back to the cursor, as Stop takes it (a loop as before).
 - **Close map** keeps the edits, and the button reads "Map & edit ✎".
 - **The name** shows `seed ✎`, with the full name in its title.
 - **Like and Dislike** are disabled, with a visible line under them, also their `aria-describedby`: "Ratings are for

@@ -15,10 +15,10 @@ namespace Rmg.Tests.Page;
 public sealed class CursorTest(Site site)
 {
     /// <summary>A song of a few minutes, longer than the window's room at 16 pixels a second.</summary>
-    private const string LongSong = "?song=7Fq2";
+    internal const string LongSong = "?song=7Fq2";
 
     /// <summary>The long song's editing view opened by Map &amp; edit, its sections shown and its player ready, and its view as the server answered it.</summary>
-    private static async Task<(SongPage Page, JsonElement View)> Open(Site site, string path = LongSong, int width = 1280, int height = 720, string? script = null)
+    internal static async Task<(SongPage Page, JsonElement View)> Open(Site site, string path = LongSong, int width = 1280, int height = 720, string? script = null)
     {
         var page = await SongPage.Open(site, path, script: script);
         await page.Page.SetViewportSizeAsync(width, height);
@@ -33,24 +33,24 @@ public sealed class CursorTest(Site site)
         return (page, view);
     }
 
-    private static ILocator Ruler(SongPage page) => page.Page.Locator(".map-ruler-track");
+    internal static ILocator Ruler(SongPage page) => page.Page.Locator(".map-ruler-track");
 
-    private static double[] Bars(JsonElement view) => view.GetProperty("bars").EnumerateArray().Select(x => x.GetDouble()).ToArray();
+    internal static double[] Bars(JsonElement view) => view.GetProperty("bars").EnumerateArray().Select(x => x.GetDouble()).ToArray();
 
     /// <summary>The cursor, as the ruler's value says it.</summary>
-    private static async Task<double> Cursor(SongPage page) => double.Parse((await Ruler(page).GetAttributeAsync("aria-valuenow"))!, CultureInfo.InvariantCulture);
+    internal static async Task<double> Cursor(SongPage page) => double.Parse((await Ruler(page).GetAttributeAsync("aria-valuenow"))!, CultureInfo.InvariantCulture);
 
     /// <summary>Where the map's playhead is, in seconds.</summary>
-    private static Task<double> Playhead(SongPage page) => page.Page.EvaluateAsync<double>(
+    internal static Task<double> Playhead(SongPage page) => page.Page.EvaluateAsync<double>(
         "() => Number(document.querySelector('.map-lanes').style.getPropertyValue('--at') || 0) * Number(document.querySelector('.map-ruler-track').getAttribute('aria-valuemax'))");
 
     /// <summary>Where the song panel's time says the song is, in seconds.</summary>
-    private static async Task<int> Elapsed(SongPage page) => (await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var x ? x[0] * 60 + x[1] : 0;
+    internal static async Task<int> Elapsed(SongPage page) => (await page.Page.Locator("#elapsed").TextContentAsync())!.Split(":").Select(int.Parse).ToArray() is var x ? x[0] * 60 + x[1] : 0;
 
-    private static async Task<bool> IsPlaying(SongPage page) => await page.Page.Locator("#play").GetAttributeAsync("aria-label") == "Pause";
+    internal static async Task<bool> IsPlaying(SongPage page) => await page.Page.Locator("#play").GetAttributeAsync("aria-label") == "Pause";
 
     /// <summary>The window's x of a time in the song on the ruler, as the lanes are scrolled now; NaN where it is out of sight.</summary>
-    private static Task<double> RulerX(SongPage page, double seconds) => page.Page.EvaluateAsync<double>("""
+    internal static Task<double> RulerX(SongPage page, double seconds) => page.Page.EvaluateAsync<double>("""
         seconds => {
             const track = document.querySelector('.map-ruler-track'), box = track.getBoundingClientRect();
             const width = document.querySelector('.map-ruler-content').getBoundingClientRect().width;
@@ -59,14 +59,14 @@ public sealed class CursorTest(Site site)
         }
         """, seconds);
 
-    private static async Task ClickRuler(SongPage page, double seconds)
+    internal static async Task ClickRuler(SongPage page, double seconds)
     {
         var x = await RulerX(page, seconds);
         var box = (await Ruler(page).BoundingBoxAsync())!;
         await page.Page.Mouse.ClickAsync((float)x, box.Y + box.Height / 2);
     }
 
-    private static Task MapStop(SongPage page) => page.Page.Locator(".map-header").GetByRole(AriaRole.Button, new() { Name = "Stop", Exact = true }).ClickAsync();
+    internal static Task MapStop(SongPage page) => page.Page.Locator(".map-header").GetByRole(AriaRole.Button, new() { Name = "Stop", Exact = true }).ClickAsync();
 
     [Test]
     public async Task ARulerClick_PlacesWhilePaused_SeeksWhilePlaying_AndSpacePlaysFromThere()

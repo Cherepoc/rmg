@@ -900,6 +900,7 @@ A2. Places: object clicks placing the cursor, `playFrom` setting it, carrying it
    - a tempo override keeps the cursor at its bar; a new seed resets it; an edit dropping the cursor's appearance
      carries cursor and playhead to the same bar before the join;
    - the song's end returns to the cursor.
+   A lane segment's click placing the cursor is built with the lanes, in D1: the segments do not exist before it.
 B. Scroll row with − Fit +, the lanes' bar hidden. Tests (driving `scrollLeft`, measuring boxes): the row spans only
    the tracks, stays at the window's bottom over a tall grid with its gap above, kept in step both ways (a wheel on the
    lanes moves it), a drag of it stops following; Fit and a resize keep both widths equal; − and + keep the cursor's x in view;
