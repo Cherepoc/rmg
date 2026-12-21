@@ -117,6 +117,7 @@ and **your order**.
 | **Play from here** | plays from the start of the selected appearance (§3) | double-click; Shift+Space; ▶ in the map header; ▶ on the Selected tab (1b) | 1a |
 | **Loop** | loops the selected section | L | 1b |
 | **Position** (the ruler) | the cursor, where Play starts and Stop returns: a click or a drag on the ruler puts it there, seeking (and playing on while playing), as the seek bar does; Stop returns to it, and a Stop already there goes to the start, the cursor with it. Its value said as "1:05, bar 33", changed when you move it, not as the song plays | ← → by bar, Home / End (the ruler) | DAW |
+| **Zoom out** (−) / **Fit** / **Zoom in** (+) | the lanes' scale halved, fitted to the window, doubled, kept in this browser; − and + keep the cursor where it is in view, the view's middle otherwise. In the scroll row's head, under the lanes (DAW; in the header before) | − ; 0 ; = or + | DAW |
 | **Bass, whole song (.mid)** | the part export (§4) | | 1b |
 | **Bass in this chorus (.mid)** | the part export over the cell's appearance alone (§4); none where the part rests | | 4 |
 | **Move earlier** / **Move later** | moves the block one place among the blocks that play, ghosts skipped. Each press is one change; Changes keeps one line per moved appearance, naming where it is now | Shift+← / Shift+→ (lane) | 2a |
@@ -392,7 +393,7 @@ The map is the same at every width above 760 px; only the inspector's place chan
 
 | Width | Layout |
 |---|---|
-| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · the ruler 24, sticky under the header while the lanes are in sight · lane · grid · detail 260, the inspector docked right at 320 px, sticky under the header. The lanes at a scale of their own (16 px a second, − Fit +), scrolled across with their heads kept, the overview's window showing what they show, the playhead followed while playing until the user scrolls. `#status` reaches the user through the message line (D2). |
+| **≥ 1280** | The editing view (D2). Header 44 · song bar 32 · overview 16 · the ruler 24, sticky under the header while the lanes are in sight · lane · grid · detail 260, the inspector docked right at 320 px, sticky under the header. The lanes at a scale of their own (16 px a second), scrolled across with their heads kept, the overview's window showing what they show, the playhead followed while playing until the user scrolls · the scroll row under the lanes, on the window's bottom while they are in sight, 8 px of room and a line above it: − Fit + in its head (− and + keep the cursor where it is in view, the view's middle otherwise), and in its track, 16 px, the lanes' bar, theirs hidden, spanning only their tracks and kept in step with them both ways (a drag of it is a scroll by hand). `#status` reaches the user through the message line (D2). |
 | **1040-1279** | The same, the inspector under the detail, at the lanes' width. No drawer covers the selection. |
 | **760-1039** | The same as 1040-1279: the inspector under the detail, the page scrolling (the bottom sheet cut, the owner, 14 December 2026: the editor scrolls, nothing has to fit). |
 | **< 760** | From 2e, the parts list. Header: Play, Undo, Redo, Hear unedited, Changes (n), Close. Then the section lane, with its ⋯ (the order actions, as on touch), the selected section's chords, and its parts as rows: name, state, ‹ ⚄ ›, mute, solo. Changes (n) opens a sheet with the full Changes tab, whose rows offer only ✕ and Hear it. Values and How it plays are not offered here, so the switch, in the parts list's header, governs takes only. Before 2e, Map is hidden below 760 (§5). |
@@ -403,10 +404,11 @@ hover and focus.
 
 ## 8. Keyboard and focus
 
-**Tab order:** the song panel → the map's header (Play, ▶ Play from here, Stop, Undo, Redo, Hear unedited, Loop, − Fit
-+, Close map, the message line's buttons) → the song bar's chips → **the ruler** (one stop, Position; its head cell,
-Lanes ▾'s place, empty for now) → **the section lane** (one stop) → the grid (one stop) → the detail view's bar strip (one stop) → the inspector's tabs →
-its rows → the page below.
+**Tab order:** the song panel → the map's header (Play, ▶ Play from here, Stop, Undo, Redo, Hear unedited, Loop,
+Close map, the message line's buttons) → the song bar's chips → **the ruler** (one stop, Position; its head cell,
+Lanes ▾'s place, empty for now) → **the section lane** (one stop) → the grid (one stop) → **the scroll row's** − Fit +
+(its bar no stop: the lanes scroll by keys) → the detail view's bar strip (one stop) → the inspector's tabs → its rows →
+the page below.
 
 **On the ruler** (DAW). Its keys count from the playhead while the song plays, and from the cursor otherwise.
 

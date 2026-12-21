@@ -188,22 +188,6 @@ export function createMap({
     looping.title = "Loop the section selected (L)";
     looping.setAttribute("aria-pressed", "false");
     looping.addEventListener("click", () => toggleLoop());
-    // the lanes' scale: half as wide, the song's whole length in the room, and twice as wide
-    const narrower = html("button", "map-zoom-out", "−");
-    narrower.type = "button";
-    narrower.title = "Zoom out (−)";
-    narrower.setAttribute("aria-label", "Zoom out");
-    narrower.addEventListener("click", () => zoom(-1));
-    const fitting = html("button", "map-fit", "Fit");
-    fitting.type = "button";
-    fitting.title = "Fit the whole song in the window (0)";
-    fitting.setAttribute("aria-pressed", "false");
-    fitting.addEventListener("click", () => setScale("fit"));
-    const wider = html("button", "map-zoom-in", "+");
-    wider.type = "button";
-    wider.title = "Zoom in (+)";
-    wider.setAttribute("aria-label", "Zoom in");
-    wider.addEventListener("click", () => zoom(1));
     // the last change taken back, and taken again
     const undoing = html("button", "map-undo", "Undo");
     undoing.type = "button";
@@ -234,7 +218,7 @@ export function createMap({
     changesOpening.addEventListener("click", () => openSheet(!region.classList.contains("is-sheet")));
     const phoneReach = html("div", "map-phone-reach");
     const header = html("div", "map-header");
-    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, unediting, changesOpening, looping, narrower, fitting, wider, message, phoneReach);
+    header.append(leaving, name, play, fromHere, stopping, time, undoing, redoing, unediting, changesOpening, looping, message, phoneReach);
 
     // --- the song's values, its whole length, its lanes and its parts ---------------------------------------------------
 
@@ -304,9 +288,39 @@ export function createMap({
     // its head left empty, for the lanes' choice
     const ruler = html("div", "map-ruler");
     ruler.append(html("div", "map-ruler-head"), rulerTrack);
-    // the ruler and the lanes together, so that the ruler stays under the header only as long as the lanes are in sight
+    // the lanes' scale: half as wide, the song's whole length in the room, and twice as wide
+    const narrower = html("button", "map-zoom-out", "−");
+    narrower.type = "button";
+    narrower.title = "Zoom out (−)";
+    narrower.setAttribute("aria-label", "Zoom out");
+    narrower.addEventListener("click", () => zoom(-1));
+    const fitting = html("button", "map-fit", "Fit");
+    fitting.type = "button";
+    fitting.title = "Fit the whole song in the window (0)";
+    fitting.setAttribute("aria-pressed", "false");
+    fitting.addEventListener("click", () => setScale("fit"));
+    const wider = html("button", "map-zoom-in", "+");
+    wider.type = "button";
+    wider.title = "Zoom in (+)";
+    wider.setAttribute("aria-label", "Zoom in");
+    wider.addEventListener("click", () => zoom(1));
+    // the scroll row under the lanes (daw §2): the scale's buttons in its head, and in its track the lanes' bar, theirs hidden
+    // (app.css), as wide as their tracks and kept in step with them, so that it scrolls only what it shows; the lanes are
+    // scrolled by keys, so it is no stop of Tab's and nothing a screen reader is told of. On the window's bottom as the page
+    // scrolls, while the lanes are in sight
+    const scrollHead = html("div", "map-scroll-head");
+    scrollHead.append(narrower, fitting, wider);
+    const scrollContent = html("div", "map-scroll-content");
+    const scrollBar = html("div", "map-scroll-bar");
+    scrollBar.tabIndex = -1;
+    scrollBar.setAttribute("aria-hidden", "true");
+    scrollBar.append(scrollContent);
+    const scrollRow = html("div", "map-scroll-row");
+    scrollRow.append(scrollHead, scrollBar);
+    // the ruler, the lanes and the scroll row together, so that the ruler stays under the header and the scroll row on the
+    // window's bottom only as long as the lanes are in sight
     const lanesBox = html("div", "map-lanes-box");
-    lanesBox.append(ruler, scroller);
+    lanesBox.append(ruler, scroller, scrollRow);
 
     // --- the detail of what is selected, and what it is in words ---------------------------------------------------------
 
@@ -443,6 +457,8 @@ export function createMap({
     let isPlaying = false;
     let isFollowing = true;
     let scrolledTo = 0;
+    // where the lanes last put the scroll row's bar, which a scroll of it elsewhere is yours
+    let barScrolledTo = 0;
     // the cursor, the page's, null until one is put; where the playhead is; whether it is dragged along the ruler, which the
     // ticks leave alone until it is let go of; and the song's length and where it is, as the header says them
     let cursorAt = null;
@@ -450,8 +466,8 @@ export function createMap({
     let isScrubbing = false;
     let total = "0:00";
     let elapsedShown = "0:00";
-    // the frame the ruler's marks are moved with the lanes in, once a scroll of them has come
-    let rulerFrame = null;
+    // the frame the ruler's marks and the scroll row's bar are moved with the lanes in, once a scroll of them has come
+    let scrollFrame = null;
     // whether the song shown is the one RMG made, heard while Hear unedited is pressed in, which a change is not compared with
     let isUnedited = false;
     // the song's changes of chord, each its chord, its key and where it starts, which the chords lane and a phone's list show
@@ -473,12 +489,14 @@ export function createMap({
         scroller.scrollLeft = Math.min(Math.max(x, 0), scroller.scrollWidth - scroller.clientWidth);
         scrolledTo = scroller.scrollLeft;
         showWindow();
-        showRulerScroll();
+        showScrolled();
     }
 
-    /** The ruler's marks moved across with the lanes, as far as they are scrolled. */
-    function showRulerScroll() {
+    /** The ruler's marks moved across with the lanes, as far as they are scrolled, and the scroll row's bar put where they are. */
+    function showScrolled() {
         rulerContent.style.transform = `translateX(${-scroller.scrollLeft}px)`;
+        if (Math.abs(scrollBar.scrollLeft - scroller.scrollLeft) > 1) scrollBar.scrollLeft = scroller.scrollLeft;
+        barScrolledTo = scrollBar.scrollLeft;
     }
 
     /**
@@ -512,7 +530,7 @@ export function createMap({
         rulerMarks.replaceChildren(...dividers, ...numbers);
         // a name that does not fit its section is left out, rather than cut
         for (const name of rulerMarks.querySelectorAll(".map-ruler-name")) name.hidden = name.scrollWidth > name.clientWidth;
-        showRulerScroll();
+        showScrolled();
         showPosition();
         showCursor();
     }
@@ -572,19 +590,22 @@ export function createMap({
 
     /**
      *     Lays the lanes out at the scale: their tracks as wide as the song is long, never narrower than the room the window
-     *     leaves, the time at their visible part's left edge kept there. Whether the width changed, which the notes are
-     *     drawn again at.
+     *     leaves, a time kept where it is in their visible part, <paramref name="kept" />'s ({ at, x }, the seconds and the
+     *     pixels from its left edge), else the time at its left edge. Whether the width changed, which the notes are drawn
+     *     again at.
      */
-    function layOut() {
+    function layOut(kept = null) {
         if (song === null || region.hidden) return false;
         const seconds = song.view.seconds;
         const room = visibleWidth();
-        const left = laid.width > 0 ? (scroller.scrollLeft / laid.width) * laid.seconds : 0;
+        const { at, x } = kept ?? { at: laid.width > 0 ? (scroller.scrollLeft / laid.width) * laid.seconds : 0, x: 0 };
         const width = Math.floor(scale === "fit" ? room : Math.max(room, seconds * scale));
         const isChanged = width !== laid.width;
         laid = { width, seconds };
         lanes.style.width = `${headWidth() + width}px`;
-        scrollLanes((left / seconds) * width);
+        // the scroll row's bar as wide as the tracks, its track as wide as their visible part, so that both scroll as far
+        scrollContent.style.width = `${width}px`;
+        scrollLanes((at / seconds) * width - x);
         showRuler();
         showZoom();
         return isChanged;
@@ -607,20 +628,28 @@ export function createMap({
         wider.disabled = !SCALES.some((x) => x > now);
     }
 
-    /** Sets the lanes' scale, kept in this browser, and lays them out at it. */
-    function setScale(next) {
+    /** Sets the lanes' scale, kept in this browser, and lays them out at it, <paramref name="kept" /> where it is as layOut keeps it. */
+    function setScale(next, kept = null) {
         scale = next;
         localStorage.setItem(SCALE_KEY, String(next));
-        if (layOut()) drawNotes();
+        if (layOut(kept)) drawNotes();
         showZoom();
     }
 
-    /** The next scale narrower (−1) or wider (1) than the one now, Fit's by the pixels a second it comes to. */
+    /**
+     *     The next scale narrower (−1) or wider (1) than the one now, Fit's by the pixels a second it comes to, the cursor
+     *     kept where it is in the lanes' visible part, or where it is out of it, the time at its middle.
+     */
     function zoom(direction) {
         if (song === null) return;
         const now = pixelsPerSecond();
         const next = direction < 0 ? SCALES.findLast((x) => x < now) : SCALES.find((x) => x > now);
-        if (next !== undefined) setScale(next);
+        if (next === undefined) return;
+        const visible = visibleWidth();
+        const left = scroller.scrollLeft;
+        const cursor = cursorAt === null || laid.width === 0 ? null : (cursorAt / laid.seconds) * laid.width - left;
+        const x = cursor !== null && cursor >= 0 && cursor <= visible ? cursor : visible / 2;
+        setScale(next, { at: laid.width > 0 ? ((left + x) / laid.width) * laid.seconds : 0, x });
     }
 
     /** Scrolls the lanes, where a span of the song is out of their visible part, the least that brings it in, its start first. */
@@ -5207,13 +5236,22 @@ export function createMap({
         if (Math.abs(scroller.scrollLeft - scrolledTo) > 1) isFollowing = false;
         scrolledTo = scroller.scrollLeft;
         showWindow();
-        // and the ruler's marks with them, once a frame
-        if (rulerFrame === null) {
-            rulerFrame = requestAnimationFrame(() => {
-                rulerFrame = null;
-                showRulerScroll();
+        // and the ruler's marks and the scroll row's bar with them, once a frame
+        if (scrollFrame === null) {
+            scrollFrame = requestAnimationFrame(() => {
+                scrollFrame = null;
+                showScrolled();
             });
         }
+    });
+
+    // the scroll row's bar dragged, or scrolled by a wheel over it, scrolls the lanes as yours, as the overview's click does,
+    // before a tick can follow the playhead from where they were; where it is where the lanes last put it, nothing, though
+    // they have been scrolled on since
+    scrollBar.addEventListener("scroll", () => {
+        if (Math.abs(scrollBar.scrollLeft - barScrolledTo) <= 1) return;
+        isFollowing = false;
+        scrollLanes(scrollBar.scrollLeft);
     });
 
     // a press on the ruler shows the playhead under the pointer, and a drag moves it, the song put there once, when it is
@@ -5287,8 +5325,9 @@ export function createMap({
     const resized = new ResizeObserver(() => {
         region.style.setProperty("--header-height", `${header.offsetHeight}px`);
         // the page's own scrolling to a cell or a block, a focus's or a click's, stops short of the header and the ruler
-        // stuck under it, rather than leaving what it scrolled to behind them
+        // stuck under it, and of the scroll row on the window's bottom, rather than leaving what it scrolled to behind them
         document.documentElement.style.setProperty("--map-covered", `${header.offsetHeight + ruler.offsetHeight}px`);
+        document.documentElement.style.setProperty("--map-covered-bottom", `${scrollRow.offsetHeight}px`);
         const width = scroller.clientWidth;
         if (width !== lastWidth) {
             lastWidth = width;

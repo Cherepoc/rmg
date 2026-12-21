@@ -41,7 +41,9 @@ document would need all of that moved into a shared module and the song handed a
   quarter in from the left; a scroll by the user stops following until the next Play or Play from here.
 - Selecting a section, bar or cell scrolls it into view horizontally (`reveal()` grows a horizontal case).
 - **Zoom** (− Fit +, which the spec has and was never built): − and + halve and double `PX_PER_SECOND` between 4 and
-  64; **Fit** sets it to the window's width, today's view. Kept in this browser. (Ctrl+wheel cut in review.)
+  64; **Fit** sets it to the window's width, today's view. Kept in this browser. (Ctrl+wheel cut in review.) From
+  `daw.md` §2 (step B) − Fit + are in the scroll row's head under the lanes, not the header, and the lanes' own bar is
+  hidden for the scroll row's, which spans only their tracks.
 
 ### 3. Vertical (app.css, map.js)
 
