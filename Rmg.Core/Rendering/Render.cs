@@ -129,7 +129,7 @@ public static class Render
 
             var renderedNotes = trackNotes.SelectMany(note =>
                 {
-                    var velocity = GetMidiVelocity(note.Value) * (group?.Volume ?? 1);
+                    var velocity = Loudness(note.Value, group?.Volume ?? 1);
                     // swung, its end as its start, so that it still reaches the note it reached; a run's even notes, a hat
                     // roll's or a ratchet's, evenly between its ends as swung, its ornament with it
                     var (evenFrom, evenTo) = (note.Value.State.GetStateValue(CompositionStateKinds.EvenFrom), note.Value.State.GetStateValue(CompositionStateKinds.EvenTo));
@@ -138,16 +138,9 @@ public static class Render
                         : swing.Apply(at);
                     var position = Swung(note.Position);
                     var duration = Swung(note.Position + note.Value.Duration) - position;
-                    // a palm-muted note as General MIDI can play it, which has no mute for a driven guitar: short and a touch
-                    // softer; the one place a plugin's output would play it as its keyswitch or controller instead
+                    // a palm-muted note short, as General MIDI can play it (Loudness)
                     if (note.Value.State.GetStateValue(CompositionStateKinds.PalmMute) > 0)
-                        (duration, velocity) = (Math.Max(MutedFloor, duration * MutedShare), velocity * MutedVelocity);
-                    // a slurred note as General MIDI can play it, which has no legato: struck softer, the note before reaching it,
-                    // but a soloist's, whose margin over the band was set before its notes were slurred, and an answer's, whose
-                    // under the melody was
-                    if (note.Value.State.GetStateValue(CompositionStateKinds.Legato) > 0 && note.Value.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
-                        && note.Value.State.GetStateValue(CompositionStateKinds.LineAnswer) == 0)
-                        velocity *= SlurredVelocity;
+                        duration = Math.Max(MutedFloor, duration * MutedShare);
                     // a strummed chord's strings struck one after another, down from the lowest or up from the highest, the up
                     // stroke a touch softer and thinner, a full chord's lowest string missed as the hand comes up
                     var shift = note.Value.State.GetStateValue(CompositionStateKinds.TimingOffset);
@@ -181,7 +174,7 @@ public static class Render
                     {
                         var rank = strum > 0 ? Array.IndexOf(order, pitch) : order.Length - 1 - Array.IndexOf(order, pitch);
                         var spread = order.Length > 1 ? sweep * rank / (order.Length - 1) : 0;
-                        return new RenderedNote(pitch, strum < 0 ? velocity * UpStrokeVelocity : velocity, duration, shift + spread).ToTimelineItem(position);
+                        return new RenderedNote(pitch, Struck(velocity, strum), duration, shift + spread).ToTimelineItem(position);
                     });
                 }
             );
@@ -381,6 +374,35 @@ public static class Render
     }
 
     private const double ChordVelocityPower = -0.25;
+
+    /// <summary>
+    ///     How loud a note plays before its strokes, its velocity on the fixed scale (<see cref="GetMidiVelocity" />) under the
+    ///     volume given; a palm-muted note a touch softer, as General MIDI can play it, which has no mute for a driven guitar,
+    ///     the one place a plugin's output would play it as its keyswitch or controller instead; and a slurred note, which
+    ///     General MIDI has no legato for, struck softer, the note before reaching it, but a soloist's, whose margin over the
+    ///     band was set before its notes were slurred, and an answer's, whose under the melody was.
+    /// </summary>
+    private static double Loudness(RealizedNote note, double volume)
+    {
+        var velocity = GetMidiVelocity(note) * volume;
+        if (note.State.GetStateValue(CompositionStateKinds.PalmMute) > 0)
+            velocity *= MutedVelocity;
+        if (note.State.GetStateValue(CompositionStateKinds.Legato) > 0 && note.State.GetStateValue(CompositionStateKinds.LineSolo) == 0
+                                                                       && note.State.GetStateValue(CompositionStateKinds.LineAnswer) == 0)
+            velocity *= SlurredVelocity;
+        return velocity;
+    }
+
+    /// <summary>How loud a strummed chord's strings are struck, an up stroke's a touch softer.</summary>
+    private static double Struck(double velocity, double strum) => strum < 0 ? velocity * UpStrokeVelocity : velocity;
+
+    /// <summary>
+    ///     How loud a note's own pitches play, from 0 to 1, as its part's first take writes them unmixed: its loudness and its
+    ///     stroke, an ornamented note's after its quick notes, which its stroke does not soften; a doubled part's first take
+    ///     written louder where it plays alone by as much as its channel is quieter, which is heard as this.
+    /// </summary>
+    internal static double PlayedVelocity(RealizedNote note) =>
+        note.State.GetStateValue(CompositionStateKinds.Ornament).IsDefaultOrEmpty ? Struck(Loudness(note, 1), note.State.GetStateValue(CompositionStateKinds.Strum)) : Loudness(note, 1);
 
     /// <summary>A velocity sum on the fixed scale, from 0.2 to 1.</summary>
     internal static double ToMidiVelocity(double sum)

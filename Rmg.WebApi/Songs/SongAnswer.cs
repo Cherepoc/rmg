@@ -14,7 +14,7 @@ namespace Rmg.WebApi.Songs;
 /// <param name="Midi">The MIDI file, in base64.</param>
 public sealed record SongAnswer(string Seed, string Version, string? GenreKey, SongReport Report, string Midi, SongViewResponse View);
 
-/// <summary>A song's view (<see cref="SongView" />) as the page reads it: its roles and kinds by name, as the report names its parts and sections.</summary>
+/// <summary>A song's view (<see cref="SongView" />) as the page reads it: its roles and kinds by name, as the report names its parts and sections, and its lanes.</summary>
 public sealed record SongViewResponse(
     FormResponse Form,
     SpanResponse Intro,
@@ -26,7 +26,8 @@ public sealed record SongViewResponse(
     bool HasTarget,
     SongEdits Edits,
     ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms,
-    ImmutableDictionary<string, ImmutableArray<string>> GenreOptions
+    ImmutableDictionary<string, ImmutableArray<string>> GenreOptions,
+    ImmutableArray<LaneResponse> Lanes
 )
 {
     public static SongViewResponse Of(SongView view) => new(
@@ -43,7 +44,8 @@ public sealed record SongViewResponse(
         view.HasTarget,
         view.Edits,
         view.Rhythms,
-        view.GenreOptions
+        view.GenreOptions,
+        [..view.Lanes.Select(x => new LaneResponse(x.Name, x.Part is { } part ? Name(part) : null, x.Steps, x.ReadOnly))]
     );
 
     private static string Name<T>(T value) where T : notnull
@@ -79,3 +81,9 @@ public sealed record AppearanceResponse(
     FillView? Fill,
     AppearanceOffers Offers
 );
+
+/// <summary>A lane as the song plays it (<see cref="Rmg.Core.Composition.LaneView" />), its part by name as the appearances' parts are, none for the song's.</summary>
+/// <param name="Name">The lane's, as the options' lanes name it (<see cref="LaneOption" />).</param>
+/// <param name="Steps">Each step, <c>[seconds, value]</c>, the velocity's <c>[seconds, MIDI, sum]</c>.</param>
+/// <param name="ReadOnly">Why it takes no points in this song beyond its entry's reason; none else.</param>
+public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly);

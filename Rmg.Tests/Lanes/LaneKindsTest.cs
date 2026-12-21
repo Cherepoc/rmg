@@ -1,6 +1,7 @@
 using System.Reflection;
 using Rmg.Core.Composition;
 using Rmg.Core.Events;
+using Rmg.Core.Songs;
 
 namespace Rmg.Tests.Lanes;
 
@@ -91,5 +92,77 @@ public sealed class LaneKindsTest
 
         await Assert.That(lanes.Length).IsEqualTo(LaneKinds.All.Count(x => x.Class == LaneClass.Lane));
         await Assert.That(wrong).IsEmpty().Because(string.Join(", ", wrong));
+    }
+
+    /// <summary>
+    ///     Every kind classed a lane has one lane entry, and every read-only kind the render reads one or a reason it is drawn as no
+    ///     lane of its own (<see cref="LaneEntries.NotDrawn" />); every entry's kind a number, a lane's or a read-only kind's, its
+    ///     name its own, and the lanes it draws beside it read-only entries.
+    /// </summary>
+    [Test]
+    public async Task EveryLaneAndReadOnlyKind_HasAnEntry_OrIsDrawnAsNone()
+    {
+        var made = Made().Where(x => x.Scope == StateScope.Render).ToArray();
+        var entries = LaneEntries.All;
+        var lanes = made.Where(x => LaneKinds.Of(x)?.Class == LaneClass.Lane).ToArray();
+        var readOnly = made.Where(x => LaneKinds.Of(x)?.Class == LaneClass.ReadOnly).ToArray();
+
+        await Assert.That(lanes.Select(x => entries.Count(e => e.Kind == x))).All().Satisfy(x => x.IsEqualTo(1));
+        var missing = readOnly.Where(x => entries.Count(e => e.Kind == x) != 1 && !LaneEntries.NotDrawn.ContainsKey(x.Name)).Select(x => x.Name).ToArray();
+        await Assert.That(missing).IsEmpty().Because($"read-only kinds with no entry and no reason: {string.Join(", ", missing)}");
+        await Assert.That(LaneEntries.NotDrawn.Keys.Where(x => readOnly.All(k => k.Name != x) || entries.Any(e => e.Kind.Name == x))).IsEmpty();
+        await Assert.That(entries.Where(x => LaneKinds.Of(x.Kind)?.Class is not (LaneClass.Lane or LaneClass.ReadOnly) || x.Kind.Scope != StateScope.Render).Select(x => x.Name)).IsEmpty();
+        await Assert.That(entries.Where(x => LaneEntries.NumberOf(x.Kind.DefaultState.Value) is null).Select(x => x.Name)).IsEmpty();
+        await Assert.That(entries.Select(x => x.Name).Distinct().Count()).IsEqualTo(entries.Length);
+        await Assert.That(entries.SelectMany(x => x.Beside).Where(x => !LaneEntries.Has(x) || LaneEntries.Of(x).IsLane)).IsEmpty();
+    }
+
+    /// <summary>
+    ///     Each lane's entry as daw.md §5 has it: where it plays, whose points a doubled note takes, where its points land, the
+    ///     parts it is not for, and an adjustment and a domain about the kind's own nothing, a multiplicative lane's reach
+    ///     reciprocal; a read-only entry with none of them, playing where it is off its default.
+    /// </summary>
+    [Test]
+    public async Task EachLanesEntry_PlaysLandsAndFollows_AsThePlanHasIt()
+    {
+        var expected = new Dictionary<string, (LanePlays Plays, LaneLanding Landing, LaneFollows? Follows)>
+        {
+            ["tempo"] = (LanePlays.Always, LaneLanding.Song, null),
+            ["swing"] = (LanePlays.SwingsPairs, LaneLanding.Song, null),
+            ["fade"] = (LanePlays.Always, LaneLanding.Song, null),
+            ["mixFilter"] = (LanePlays.Always, LaneLanding.Mix, null),
+            ["velocity"] = (LanePlays.EveryNote, LaneLanding.Notes, LaneFollows.Line),
+            ["timing"] = (LanePlays.EveryNote, LaneLanding.Notes, LaneFollows.Line),
+            ["tone"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["pump"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["vibrato"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["tremolo"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["filterDepth"] = (LanePlays.OffDefault, LaneLanding.Notes, LaneFollows.Sound),
+            ["autoPan"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["reverb"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound),
+            ["chorus"] = (LanePlays.Always, LaneLanding.Notes, LaneFollows.Sound)
+        };
+        var lanes = LaneEntries.All.Where(x => x.IsLane).ToArray();
+        await Assert.That(lanes.Select(x => x.Name)).IsEquivalentTo(expected.Keys);
+        foreach (var lane in lanes)
+        {
+            await Assert.That((lane.Plays, lane.Landing!.Value, lane.Follows)).IsEqualTo(expected[lane.Name]).Because(lane.Name);
+            await Assert.That(lane.NotFor).IsEquivalentTo(lane.Follows == LaneFollows.Sound ? [TrackRole.Drum] : Array.Empty<TrackRole>()).Because(lane.Name);
+            await Assert.That(lane.NotForDoubled).IsEqualTo(lane.Name == "autoPan");
+            var (least, most, step) = lane.Adjustment!.Value;
+            var nothing = lane.Kind.Aggregation == Aggregation.Multiplicative ? 1.0 : 0.0;
+            await Assert.That(least < nothing && nothing < most && step > 0).IsTrue().Because(lane.Name);
+            if (lane.Kind.Aggregation == Aggregation.Multiplicative)
+                await Assert.That(least * most).IsEqualTo(1).Within(1e-9).Because(lane.Name);
+            await Assert.That(lane.Domain!.Value.Lowest < lane.Domain.Value.Highest).IsTrue();
+            await Assert.That(lane.Owner).IsEqualTo(lane.Landing is LaneLanding.Notes ? LaneOwner.Part : LaneOwner.Song).Because(lane.Name);
+        }
+
+        // a guitar's stroke the song's, set on its timeline alone, and a line's and a chord's pitches no drum's
+        await Assert.That(LaneEntries.Of("stroke").Owner).IsEqualTo(LaneOwner.Song);
+        await Assert.That(new[] { "voiceLeading", "register", "lift", "tension", "appoggiatura", "goal" }.All(x => LaneEntries.Of(x).NotFor.SequenceEqual([TrackRole.Drum]))).IsTrue();
+        await Assert.That(new[] { "velocity", "timing", "length", "lengthPower" }.All(x => LaneEntries.Of(x).PerBar)).IsTrue();
+        foreach (var entry in LaneEntries.All.Where(x => !x.IsLane))
+            await Assert.That(entry is { Plays: LanePlays.OffDefault, Adjustment: null, Domain: null, Landing: null, Follows: null, NoPoints: null }).IsTrue().Because(entry.Name);
     }
 }

@@ -1,0 +1,228 @@
+using System.Collections.Immutable;
+using Rmg.Core.Events;
+using Rmg.Core.Rendering;
+using Rmg.Core.Songs;
+
+namespace Rmg.Core.Composition;
+
+/// <summary>
+///     A lane as a song plays it (<see cref="LaneEntry" />): its played value as steps, each where it changes, in seconds as
+///     the song sounds, swung, merged where equal; a lane read each bar (<see cref="LaneEntry.PerBar" />) its notes' median
+///     there, the velocity's the median MIDI velocity of the part's notes and the median of their sums, which a point adjusts
+///     (<see cref="LaneEntries.VelocityMapping" />).
+/// </summary>
+/// <param name="Name">The lane's (<see cref="LaneEntry.Name" />).</param>
+/// <param name="Part">The part it is of; none for the song's.</param>
+/// <param name="Steps">Each step, <c>[seconds, value]</c>, the velocity's <c>[seconds, MIDI, sum]</c>, its value in the lane's unit, rounded to its decimals.</param>
+/// <param name="ReadOnly">Why this lane takes no points in this song, beyond its entry: the riff's twin's line, which follows the riff's, and a song that does not swing; none else.</param>
+public sealed record LaneView(string Name, TrackRole? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly);
+
+/// <summary>
+///     A song's lanes as the editor draws them (<c>plans/track-editor/daw.md</c> §5), from the song as it plays: the song's
+///     read off its common timeline, a part's off its notes, each onset's or each bar's, a riser's left out of its carrier's
+///     and a doubled note out of a lane that follows the line, whose source's it is; it decides nothing, so that a song
+///     viewed is the song made.
+/// </summary>
+public static class LaneViews
+{
+    /// <summary>How finely a step's place is served, in seconds: a millisecond.</summary>
+    private const int SecondsDecimals = 3;
+
+    /// <summary>How finely a velocity's sum is served.</summary>
+    private const int SumDecimals = 3;
+
+    /// <summary>
+    ///     Every lane the song plays: each lane of the song's, the swing's in a song that does not swing too, read-only; each
+    ///     part's lane on every part it is for where it plays always or on every note, and any other where its kind is off its
+    ///     default; and each read-only kind where it is off its default, the song's or a part's.
+    /// </summary>
+    /// <param name="bars">Where every bar of the song starts, in beats, which a lane read each bar takes its medians over.</param>
+    public static ImmutableArray<LaneView> Of(Song song, RenderedSong rendered, IReadOnlyList<double> bars)
+    {
+        var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+        var tempo = common.GetStateTimeline(StateKinds.Tempo);
+        var seconds = Clock(song, rendered);
+        var lanes = ImmutableArray.CreateBuilder<LaneView>();
+
+        foreach (var entry in LaneEntries.All.Where(x => x.Owner == LaneOwner.Song))
+        {
+            var steps = SongSteps(common, entry, song.Duration).ToArray();
+            if (entry.Plays == LanePlays.OffDefault && steps.All(x => x.Value == Shown(entry, entry.Kind.DefaultState.Value)))
+                continue;
+            var swings = entry.Plays != LanePlays.SwingsPairs || SwingsPairs(common, song.Duration);
+            lanes.Add(new LaneView(entry.Name, null, Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals), swings ? null : "This song does not swing."));
+        }
+
+        foreach (var (role, all) in Parts(song))
+        {
+            var doubled = Doubled(song, role, all);
+            // each note's seconds once, which every lane of the part reads
+            var at = all.Select(x => seconds(x.Position)).ToImmutableArray();
+            foreach (var entry in LaneEntries.All.Where(x => x.Owner == LaneOwner.Part && !x.NotFor.Contains(role) && !(x.NotForDoubled && doubled)))
+            {
+                var notes = Read(entry, all, at);
+                if (notes.Length == 0 || entry.Plays is LanePlays.OffDefault && notes.All(x => x.Note.Value.State.GetState(entry.Kind).IsDefault))
+                    continue;
+                // the twin's line is the riff's, struck and placed as the riff's is
+                var readOnly = role == TrackRole.RiffTwin && entry.Follows == LaneFollows.Line ? "This lane follows the riff's." : null;
+                var steps = !entry.PerBar
+                    ? Merged(notes.GroupBy(x => x.Seconds).Select(x => (x.Key, Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals)
+                    : entry.Kind == StateKinds.Velocity
+                        ? VelocitySteps(notes, bars, seconds)
+                        : Merged(notes.GroupBy(x => BarOf(bars, x.Note.Position)).Select(x => (seconds(bars[x.Key]), Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals);
+                lanes.Add(new LaneView(entry.Name, role, steps, readOnly));
+            }
+        }
+
+        return lanes.ToImmutable();
+    }
+
+    /// <summary>
+    ///     The notes a part's lane reads, each with its seconds: all of them, or, a lane that follows the line, those of the
+    ///     part's own line, a note doubling another part's taking its source's (<see cref="LaneFollows.Line" />).
+    /// </summary>
+    internal static ImmutableArray<(TimelineItem<RealizedNote> Note, double Seconds)> Read(LaneEntry entry, ImmutableArray<TimelineItem<RealizedNote>> notes,
+        ImmutableArray<double> seconds) =>
+    [
+        ..notes.Select((x, i) => (x, seconds[i]))
+            .Where(x => entry.Follows != LaneFollows.Line || x.x.Value.State.GetStateValue(CompositionStateKinds.Doubled) == 0)
+    ];
+
+    /// <summary>
+    ///     Where a position sounds, in seconds as served, to the millisecond: swung, as the render places its notes, and at the
+    ///     tempo there, the song's tempo map summed once, so that every lane's every step reads it alike.
+    /// </summary>
+    public static Func<double, double> Clock(Song song, RenderedSong rendered)
+    {
+        var swing = Render.GetSwing(song);
+        var tempo = rendered.TempoTimeline;
+        // each change of tempo after the start, the seconds before it and the seconds a beat from it, as the rendering sums them
+        // (RenderedSong.SecondsAt)
+        var changes = tempo.Select(x => x.Position).Where(x => x > 0).Distinct().Order().Prepend(0).ToArray();
+        var beat = changes.Select(x => Meter.SecondsPerBeat(tempo.GetEffectiveValueAt(x))).ToArray();
+        var before = new double[changes.Length];
+        for (var i = 1; i < changes.Length; i++)
+            before[i] = before[i - 1] + (changes[i] - changes[i - 1]) * beat[i - 1];
+        return position =>
+        {
+            var swung = swing.Apply(position);
+            if (swung <= 0)
+                return Math.Round(swung * beat[0], SecondsDecimals);
+            var (low, high) = (0, changes.Length - 1);
+            while (low < high)
+            {
+                var middle = (low + high + 1) / 2;
+                if (changes[middle] < swung)
+                    low = middle;
+                else
+                    high = middle - 1;
+            }
+
+            return Math.Round(before[low] + (swung - changes[low]) * beat[low], SecondsDecimals);
+        };
+    }
+
+    /// <summary>
+    ///     Every part's notes the song plays, its tracks' together, the drums' every drum's, in the order they start, a riser's
+    ///     left out, which follows its carrier's note; in the parts' order. A note of a track with no definition fails, as the
+    ///     render fails on it.
+    /// </summary>
+    public static ImmutableArray<(TrackRole Role, ImmutableArray<TimelineItem<RealizedNote>> Notes)> Parts(Song song) =>
+    [
+        ..song.Notes!.GroupBy(x => song.TrackDefinitions[x.Key].Role)
+            .OrderBy(x => x.Key)
+            .Select(x => (x.Key, x.OrderBy(t => t.Key).SelectMany(t => t.Value).Where(n => !Risers.IsRiser(n.Value.State)).OrderBy(n => n.Position).ToImmutableArray()))
+            .Where(x => x.Item2.Length > 0)
+    ];
+
+    /// <summary>A kind's value as its lane reads, in its unit; the timing's in beats, which its lane converts at the note's tempo.</summary>
+    private static double Shown(LaneEntry entry, object value) =>
+        entry.Shown(LaneEntries.NumberOf(value) ?? throw new InvalidOperationException($"{entry.Kind.Name}'s value is no number, which its lane would draw."));
+
+    /// <summary>A note's value as a part's lane reads it, in the lane's unit, the timing's in milliseconds at the tempo where the note plays.</summary>
+    internal static double Value(LaneEntry entry, TimelineItem<RealizedNote> note, StateTimeline<double> tempo)
+    {
+        var value = Shown(entry, note.Value.State.GetState(entry.Kind).Value);
+        return entry.Conversion == LaneConversion.MillisecondsToBeats ? value * Meter.SecondsPerBeat(tempo.GetEffectiveValueAt(note.Position)) * 1000 : value;
+    }
+
+    /// <summary>A song's lane's value wherever its timeline changes, from the song's start to its end.</summary>
+    private static IEnumerable<(double Position, double Value)> SongSteps(StateTimelineMap common, LaneEntry entry, double duration)
+    {
+        var timeline = common.StateTimelines.FirstOrDefault(x => x.StateKind == entry.Kind);
+        if (timeline is null)
+            return [(0, Shown(entry, entry.Kind.DefaultState.Value))];
+        return timeline.Positions.Where(x => x > 0 && x < duration).Prepend(0).Distinct().Order()
+            .Select(x => (x, Shown(entry, timeline.GetEffectiveStateAt(x).Value)));
+    }
+
+    /// <summary>Whether the song swings pairs anywhere, its swing's delay above 0, not a lilt alone.</summary>
+    private static bool SwingsPairs(StateTimelineMap common, double duration) =>
+        SongSteps(common, LaneEntries.Of("swing"), duration).Any(x => x.Value > 0);
+
+    /// <summary>The MIDI velocity a note's own pitches are written at by its part's first take, unmixed (<see cref="Render.PlayedVelocity" />).</summary>
+    internal static int MidiVelocity(RealizedNote note) => Midi.VelocityOf(Render.PlayedVelocity(note));
+
+    /// <summary>
+    ///     A part's velocity, each bar's where it has notes: the median MIDI velocity its notes are written at
+    ///     (<see cref="MidiVelocity" />), and the median of their sums, which a point adjusts.
+    /// </summary>
+    private static ImmutableArray<ImmutableArray<double>> VelocitySteps(ImmutableArray<(TimelineItem<RealizedNote> Note, double Seconds)> notes, IReadOnlyList<double> bars,
+        Func<double, double> seconds)
+    {
+        var steps = ImmutableArray.CreateBuilder<ImmutableArray<double>>();
+        foreach (var bar in notes.GroupBy(x => BarOf(bars, x.Note.Position)))
+        {
+            var step = ImmutableArray.Create(seconds(bars[bar.Key]), Math.Round(Median(bar.Select(x => (double)MidiVelocity(x.Note.Value))), 1),
+                Math.Round(Median(bar.Select(x => x.Note.Value.Velocity)), SumDecimals));
+            if (steps.Count == 0 || steps[^1][1] != step[1] || steps[^1][2] != step[2])
+                steps.Add(step);
+        }
+
+        return steps.ToImmutable();
+    }
+
+    /// <summary>The bar a position is in, the last to start at or before it, the first for one before the song's start.</summary>
+    internal static int BarOf(IReadOnlyList<double> bars, double position)
+    {
+        var (low, high) = (0, bars.Count - 1);
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (bars[middle] <= position + TimelineItem.Tolerance)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+
+        return low;
+    }
+
+    /// <summary>The middle of the values, the mean of the two in the middle of an even count.</summary>
+    internal static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.Order().ToArray();
+        return sorted.Length % 2 == 1 ? sorted[sorted.Length / 2] : (sorted[sorted.Length / 2 - 1] + sorted[sorted.Length / 2]) / 2;
+    }
+
+    /// <summary>Whether a part is played twice somewhere, its own program or one its notes switch to a driven guitar's (<see cref="DoubleTracking" />).</summary>
+    private static bool Doubled(Song song, TrackRole role, ImmutableArray<TimelineItem<RealizedNote>> notes) =>
+        song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().Where(x => x.Role == role).Select(x => x.InstrumentCode).FirstOrDefault(-1) is var own and >= 0
+        && (DoubleTracking.Doubles(role, own) || notes.Any(x => DoubleTracking.Doubles(role, InstrumentsOverTime.ProgramOf(x.Value.State, own))));
+
+    /// <summary>Steps where their value, rounded to the decimals given, changes, each served as <c>[seconds, value]</c>.</summary>
+    private static ImmutableArray<ImmutableArray<double>> Merged(IEnumerable<(double Seconds, double Value)> steps, int decimals) => [..MergedSteps(steps, decimals)];
+
+    private static IEnumerable<ImmutableArray<double>> MergedSteps(IEnumerable<(double Seconds, double Value)> steps, int decimals)
+    {
+        double? last = null;
+        foreach (var (seconds, unrounded) in steps)
+        {
+            var value = Math.Round(unrounded, decimals);
+            if (value == last)
+                continue;
+            last = value;
+            yield return [seconds, value];
+        }
+    }
+}

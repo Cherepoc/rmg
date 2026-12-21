@@ -16,6 +16,7 @@ namespace Rmg.Core.Songs;
 /// <param name="Edits">What the song's edits came to, those not applied and those a rule played otherwise.</param>
 /// <param name="Rhythms">Every part's rhythm settings as its genre has them, which a set inherits, by the choice's name and its settings' (<see cref="Rmg.Core.Composition.SongSets" />).</param>
 /// <param name="GenreOptions">The options of a section's values the song's genre names, by the entry's name (<see cref="SongOffers.Genre" />).</param>
+/// <param name="Lanes">Every lane the song plays, the song's and each part's, as it plays them (<see cref="LaneViews" />).</param>
 public sealed record SongView(
     SongStructure Form,
     IntroView Intro,
@@ -27,7 +28,8 @@ public sealed record SongView(
     bool HasTarget,
     SongEdits Edits,
     ImmutableDictionary<string, ImmutableDictionary<string, double>> Rhythms,
-    ImmutableDictionary<string, ImmutableArray<string>> GenreOptions
+    ImmutableDictionary<string, ImmutableArray<string>> GenreOptions,
+    ImmutableArray<LaneView> Lanes
 );
 
 /// <summary>A song's intro before its first section, its kind and where it plays, in seconds; none plays where it ends where it starts.</summary>

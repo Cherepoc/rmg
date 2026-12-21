@@ -33,7 +33,7 @@ public static class SongEndpoints
     ///     its options, its range and its rows' words: the values of a section's own in the order its head lists them, who
     ///     plays, each part's instrument, its role's own listed first, each part's rhythm, feel, figure and arpeggio, and the
     ///     devices of its lines, its drums and its band, each with its group and its part; and the General MIDI instruments as
-    ///     a part's instrument names them, by their programs.
+    ///     a part's instrument names them, by their programs; and every lane the editor draws, apart from the entries.
     /// </summary>
     internal static SongOptions Options() => new(
         [..Enumerable.Range(0, TempoScale.Steps).Select(x => TempoScale.Multiplier(x) * Meter.BaseTempo)],
@@ -46,7 +46,8 @@ public static class SongEndpoints
             ..SongSets.SectionValues.Append(SongSets.Plays).Concat(SongSets.Instruments.Values.OrderBy(x => x.Name, StringComparer.Ordinal)).Concat(SongSets.PartEntries)
                 .Concat(SongSets.Devices).Select(SectionValueOption.Of)
         ],
-        [..GeneralMidi.Programs.Select(GenreChoices.Name)]
+        [..GeneralMidi.Programs.Select(GenreChoices.Name)],
+        [..LaneEntries.All.Select(LaneOption.Of)]
     );
 
     /// <summary>
@@ -226,8 +227,9 @@ public static class SongEndpoints
 ///     and its devices, its lines', its drums', its band's and who solos (<see cref="SongSets.Devices" />).
 /// </param>
 /// <param name="Instruments">Every General MIDI instrument as a part's instrument names it, its option, by its program, which the page names it by.</param>
+/// <param name="Lanes">Every lane the editor draws, the song's and a part's, apart from the section values (<see cref="LaneEntries" />).</param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
-    ImmutableArray<SectionValueOption> SectionValues, ImmutableArray<string> Instruments);
+    ImmutableArray<SectionValueOption> SectionValues, ImmutableArray<string> Instruments, ImmutableArray<LaneOption> Lanes);
 
 /// <summary>
 ///     A value of a section's own it may be set (<see cref="Settable" />), as a request's set names it: its name, its kind by
@@ -271,6 +273,65 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
             entry.EveryAppearanceOnly, entry == SongSets.Mode ? [..entry.Options.Select(x => SongSets.ScaleOf(x).Offsets)] : null, SongSets.RoleOptionsOf(entry),
             entry.Group is { } group ? NameOf(group.ToString()) : null, entry.Part is { } part ? GenreChoices.Name(part.ToString()) : null,
             entry.OptionsAre is { } options ? NameOf(options.ToString()) : null, entry.Words, entry.Step);
+
+    // a name as the page reads it, its first letter lower case
+    private static string NameOf(string name) => char.ToLowerInvariant(name[0]) + name[1..];
+}
+
+/// <summary>
+///     A lane the editor draws (<see cref="LaneEntry" />), as data, so that the page draws a new lane with no code of its own:
+///     its name and kind, its words, whose it is and the parts it is not for, where it plays and how it is read, and a lane's
+///     adjustment, its result's domain, its landing, whose points a doubled note takes and why it takes none yet.
+/// </summary>
+/// <param name="Name">Its name, as a song's lanes name it (<see cref="LaneResponse" />).</param>
+/// <param name="Kind">The kind of state it draws, by name.</param>
+/// <param name="Owner"><c>song</c> or <c>part</c>.</param>
+/// <param name="Label">Its label.</param>
+/// <param name="Unit">The unit its played value reads in; empty for a number of its own.</param>
+/// <param name="Whole">Whether its played value is a whole number.</param>
+/// <param name="Decimals">How many decimals its played value is served to.</param>
+/// <param name="Help">What it is, a lane's, or why it takes no points, a read-only one's.</param>
+/// <param name="ReadOnly">Whether it is drawn without handles, a read-only kind's.</param>
+/// <param name="Plays">Where its kind plays: <c>always</c>, <c>everyNote</c>, <c>offDefault</c> or <c>swingsPairs</c>.</param>
+/// <param name="Reads">
+///     <c>timeline</c>, the song's common timeline's; <c>notes</c>, a part's notes' at each onset, their median where several start
+///     together; or <c>bars</c>, a part's notes' median each bar, the velocity's, the timing's and the length's, which zigzag from
+///     note to note; a lane that follows the line leaving out a note doubling another part's, whose source's it is.
+/// </param>
+/// <param name="Beside">The read-only lanes drawn beside it, by name.</param>
+/// <param name="NotFor">The parts it is not for, by name.</param>
+/// <param name="NotForDoubled">Whether it is not for a part played twice, a driven guitar's.</param>
+/// <param name="Join">A lane's: how a point is joined, <c>add</c> or <c>multiply</c>, its kind's own aggregate; none for a read-only one.</param>
+/// <param name="Conversion">A lane's: <c>millisecondsToBeats</c> where its adjustment is turned into its kind's beats at the tempo where the note plays; none else.</param>
+/// <param name="Least">A lane's: the least a point adjusts it by.</param>
+/// <param name="Most">A lane's: the most a point adjusts it by.</param>
+/// <param name="Step">A lane's: the step a point moves by.</param>
+/// <param name="Lowest">
+///     A lane's: the least its kind's value may come to, a point's result clamped to it, in the unit its adjustment is given in:
+///     the kind's own, a multiplicative kind's factor (the tempo's of 120 beats a minute, the fade's share), and the timing's
+///     milliseconds.
+/// </param>
+/// <param name="Highest">A lane's: the most its kind's value may come to, in the same unit as <paramref name="Lowest" />.</param>
+/// <param name="Landing">A lane's: <c>song</c>, <c>mix</c> or <c>notes</c>.</param>
+/// <param name="Follows">A part's lane's: whose points a doubled note takes, <c>line</c> or <c>sound</c>.</param>
+/// <param name="NoPoints">A lane's: why it takes no points yet; none for one that does.</param>
+/// <param name="Mapping">
+///     The velocity's: its sum as MIDI plays a single note of it, sampled every tenth, <c>[sum, MIDI]</c>, continuous, not rounded
+///     to a note-on's whole steps; none for any other. A point's effect on a note served at MIDI <c>v</c> and sum <c>s</c> is
+///     <c>v · mapping(s + adjustment) / mapping(s)</c>, exact, as every other factor of its loudness multiplies it.
+/// </param>
+public sealed record LaneOption(string Name, string Kind, string Owner, string Label, string Unit, bool Whole, int Decimals, string Help, bool ReadOnly, string Plays, string Reads,
+    ImmutableArray<string> Beside, ImmutableArray<string> NotFor, bool NotForDoubled, string? Join, string? Conversion, double? Least, double? Most, double? Step, double? Lowest,
+    double? Highest, string? Landing, string? Follows, string? NoPoints, ImmutableArray<ImmutableArray<double>>? Mapping)
+{
+    public static LaneOption Of(LaneEntry entry) =>
+        new(entry.Name, entry.Kind.Name, NameOf(entry.Owner.ToString()), entry.Label, entry.Unit, entry.Decimals == 0, entry.Decimals, entry.Help, !entry.IsLane,
+            NameOf(entry.Plays.ToString()), entry.Owner == LaneOwner.Song ? "timeline" : entry.PerBar ? "bars" : "notes", entry.Beside, [..entry.NotFor.Select(x => NameOf(x.ToString()))], entry.NotForDoubled,
+            entry.IsLane ? entry.Kind.Aggregation == Aggregation.Multiplicative ? "multiply" : "add" : null,
+            entry.IsLane && entry.Conversion != LaneConversion.None ? NameOf(entry.Conversion.ToString()) : null,
+            entry.Adjustment?.Least, entry.Adjustment?.Most, entry.Adjustment?.Step, entry.Domain?.Lowest, entry.Domain?.Highest,
+            entry.Landing is { } landing ? NameOf(landing.ToString()) : null, entry.Follows is { } follows ? NameOf(follows.ToString()) : null, entry.NoPoints,
+            entry.Kind == StateKinds.Velocity ? [..LaneEntries.VelocityMapping.Select(x => ImmutableArray.Create(x.Sum, x.Midi))] : null);
 
     // a name as the page reads it, its first letter lower case
     private static string NameOf(string name) => char.ToLowerInvariant(name[0]) + name[1..];

@@ -68,6 +68,11 @@ public sealed class SongEndpointsTest
             await Assert.That(answer.View.Appearances.Select(x => x.Role)).IsEquivalentTo(answer.Report.Sections.Select(x => x.Role));
             await Assert.That(answer.View.Appearances.All(x => x.Plays.Length > 0 && x.BarCount > 0 && x.Passes > 0)).IsTrue();
             await Assert.That(answer.View.Bars).IsInOrder();
+            // and its lanes, the song's tempo, fade and mix filter always, each a lane the options name, its part one that plays
+            await Assert.That(answer.View.Lanes.Where(x => x.Part is null).Select(x => x.Name)).Contains("tempo").And.Contains("fade").And.Contains("mixFilter");
+            await Assert.That(answer.View.Lanes.Select(x => x.Name).Except(SongEndpoints.Options().Lanes.Select(x => x.Name))).IsEmpty();
+            await Assert.That(answer.View.Lanes.Where(x => x.Part is not null).Select(x => x.Part!).Except(answer.View.Appearances.SelectMany(x => x.Plays))).IsEmpty();
+            await Assert.That(answer.View.Lanes.All(x => x.Steps.Length > 0 && x.Steps[0].Length >= 2)).IsTrue();
             await Assert.That(file).StartsWith("MThd");
         }
         finally
@@ -330,8 +335,11 @@ public sealed class SongEndpointsTest
                 await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
 
             var options = SongEndpoints.Options().SectionValues;
-            // every entry a section may be set, the values of its own first, in the order its head lists them
+            // every entry a section may be set, the values of its own first, in the order its head lists them, and the lanes apart
+            // from them, every lane's entry
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(SongSets.Settable.Keys);
+            await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name)).IsEquivalentTo(LaneEntries.All.Select(x => x.Name), CollectionOrdering.Matching);
+            await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name).Intersect(options.Select(x => x.Name))).IsEmpty();
             await Assert.That(options.Take(SongSets.SectionValues.Length).Select(x => x.Name)).IsEquivalentTo([
                 "section.energy", "sectionLength", "texture", "section.timeFeel", "section.key", "section.tempo", "section.mode", "progression", "section.chords", "harmonicRhythm",
                 "section.meter"

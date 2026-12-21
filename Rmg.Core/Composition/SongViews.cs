@@ -12,6 +12,27 @@ namespace Rmg.Core.Composition;
 public static class SongViews
 {
     /// <summary>
+    ///     Where every bar of a song starts, in beats, the intro's in the song's first meter, each section's in its own, and the
+    ///     ending's in the last's, and each section's first among them.
+    /// </summary>
+    internal static (List<double> Bars, List<int> FirstBars) BarsOf(SongMap map)
+    {
+        var bars = new List<double>();
+        for (var at = 0.0; at < map.Origin - 1e-9; at += map.Meter.BarDuration)
+            bars.Add(at);
+        var firstBars = new List<int>();
+        foreach (var span in map.Sections)
+        {
+            firstBars.Add(bars.Count);
+            bars.AddRange(span.Bars.Select(x => x.Start));
+        }
+        var last = map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter;
+        for (var at = map.Ending.Start; at < map.Ending.Start + map.Ending.Duration - 1e-9; at += last.BarDuration)
+            bars.Add(at);
+        return (bars, firstBars);
+    }
+
+    /// <summary>
     ///     A song viewed, from its rendering and the trace its generation recorded, with explains off (<see cref="StateTrace.Start" />):
     ///     its entries, and its appearances' own variants' (<see cref="StateTrace.VariantEntries" />), which such an appearance is
     ///     shown by, as it plays them.
@@ -62,19 +83,7 @@ public static class SongViews
         }
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 
-        // every bar's start, the intro's in the song's first meter, each section's in its own, and the ending's in the last's
-        var bars = new List<double>();
-        for (var at = 0.0; at < map.Origin - 1e-9; at += map.Meter.BarDuration)
-            bars.Add(at);
-        var firstBars = new List<int>();
-        foreach (var span in map.Sections)
-        {
-            firstBars.Add(bars.Count);
-            bars.AddRange(span.Bars.Select(x => x.Start));
-        }
-        var last = map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter;
-        for (var at = map.Ending.Start; at < map.Ending.Start + map.Ending.Duration - 1e-9; at += last.BarDuration)
-            bars.Add(at);
+        var (bars, firstBars) = BarsOf(map);
 
         // the parts each appearance plays, those with a note in it, and those it rests, whose notes there are another's, a
         // fill into the next section
@@ -123,7 +132,8 @@ public static class SongViews
             hasTarget,
             song.Edits ?? SongEdits.None,
             (ImmutableDictionary<string, ImmutableDictionary<string, double>>)trace.First(x => x.Point == TracePoints.PartRhythms).Value!,
-            offers.Genre
+            offers.Genre,
+            LaneViews.Of(song, rendered, bars)
         );
     }
 }

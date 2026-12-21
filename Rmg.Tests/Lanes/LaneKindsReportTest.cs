@@ -12,7 +12,8 @@ namespace Rmg.Tests.Lanes;
 ///     default, its changes per song, for a lane the share of parts whose notes carry it, and every stage that writes it,
 ///     a stage writing a kind where the kind's values, over every timeline and along every part's notes, differ from the
 ///     stage's before: along the notes as they change, not where, so that a stage moving notes or taking some out writes
-///     nothing, and realizing the notes writes only what no timeline carried.
+///     nothing, and realizing the notes writes only what no timeline carried; and every lane's share of songs and of parts
+///     where it plays by its predicate, as the editor is served it (<see cref="LaneViews" />).
 /// </summary>
 public sealed class LaneKindsReportTest
 {
@@ -218,6 +219,27 @@ public sealed class LaneKindsReportTest
             var writers = of.SelectMany(x => x.Writers).GroupBy(x => x).OrderBy(x => stageOrder[x.Key]).Select(x => $"{x.Key} ({x.Count()})");
             var name = kind.Name.StartsWith("Composition") && kind.Name != "Composition" ? kind.Name["Composition".Length..] : kind.Name;
             Console.WriteLine($"{name} | {kind.Aggregation} | {kind.Scope}{(kind.IsShared ? ", shared" : "")} | {song}/{part}/{notes}/{notesOnly} | {changes:F1} | {share} | {string.Join(", ", writers)}");
+        }
+
+        // every lane where it plays by its predicate, as the editor is served it (LaneViews): the songs that play it, the song's
+        // swing only where the song swings pairs, and a part's lane the parts it is served on among those of the parts it is for
+        var lanes = TestCorpus.Measure(Songs, song =>
+        {
+            var served = LaneViews.Of(song.Song, song.Rendered, SongViews.BarsOf(song.Map).Bars);
+            var parts = LaneViews.Parts(song.Song);
+            return LaneEntries.All.Select(entry =>
+            {
+                var playing = served.Count(x => x.Name == entry.Name && !(entry.Plays == LanePlays.SwingsPairs && x.ReadOnly is not null));
+                return (Plays: playing > 0, Parts: entry.Owner == LaneOwner.Part ? playing : 0, For: entry.Owner == LaneOwner.Part ? parts.Count(p => !entry.NotFor.Contains(p.Role)) : 0);
+            }).ToArray();
+        });
+        Console.WriteLine();
+        Console.WriteLine($"each lane where it plays, by its predicate, over {Songs} songs: lane | kind | plays | songs | parts among those it is for");
+        foreach (var (entry, i) in LaneEntries.All.Select((x, i) => (x, i)))
+        {
+            var (playing, parts, of) = (lanes.Count(x => x[i].Plays), lanes.Sum(x => x[i].Parts), lanes.Sum(x => x[i].For));
+            var share = entry.Owner == LaneOwner.Part ? $"{parts}/{of} ({100.0 * parts / Math.Max(1, of):F0}%)" : "";
+            Console.WriteLine($"{entry.Name}{(entry.IsLane ? "" : " (read-only)")} | {entry.Kind.Name} | {entry.Plays} | {playing}/{Songs} ({100.0 * playing / Songs:F0}%) | {share}");
         }
 
         await Task.CompletedTask;

@@ -440,7 +440,9 @@ the share of songs and parts where the song itself plays it.
     - **its unit's conversion**, as data: none, or seconds to beats at the tempo where the note plays (Timing, whose
       kind is in beats, Pocket.cs:87-91). It is the one conversion; the join stays the kind's own aggregate;
     - its adjustment's least, most and step (a multiplicative lane's least and most reciprocal, ×0.5 and ×2), and its
-      result's domain;
+      result's domain, the least and the most the kind's value may come to, in the unit its adjustment is given in: the
+      kind's own, a multiplicative kind's factor, Timing's milliseconds (Swing's 0 to a quarter of an 8ths' pair, which
+      E5 confirms against the song's period);
     - **where it plays**, one of a few served predicates, asserted per lane in `LaneKindsTest`: *every note* (Velocity,
       Timing but the band's hits: stop-time hits, ensemble hits and the final chord keep their 0, as Pocket does,
       Pocket.cs:68, 87), *off its default* (Filter depth, where a filter plays or is switched on), *the song swings pairs* (SwingDelay
@@ -508,12 +510,19 @@ the share of songs and parts where the song itself plays it.
 - **Served**: the view's `lanes` (`SongView.Lanes`) gives each lane, the song's and each playing part's:
   - the **played** value, as steps `[seconds, value]` merged where equal;
   - where the user's points change it, the **unadjusted** steps too;
-  - Velocity's unadjusted sum at each step, so the page shows a point's effect in MIDI through the served mapping.
+  - Velocity's unadjusted sum at each step, so the page shows a point's effect in MIDI through the served mapping: a
+    note served at MIDI `v` and sum `s` plays at `v · mapping(s + adjustment) / mapping(s)`, exact, as every other
+    factor of its loudness (a chord's softening, a mute, a slur) multiplies it; the mapping is continuous, 127 times
+    `ToMidiVelocity`, not rounded to a note-on's whole steps.
 
   A timeline lane's value is the timeline's (`common.GetEffectiveStateMapAt` for the song's lanes, the part's track
   timeline merged on it for a part's). A notes lane's value is read off the
-  part's realized notes, at each note's onset. Velocity's is each bar's median MIDI velocity of the part's notes, the
-  stems being the notes themselves.
+  part's realized notes, at each note's onset, the median where several start together. Velocity's is each bar's median
+  MIDI velocity of the part's notes, the stems being the notes themselves; Timing's and the Length kinds' are each
+  bar's median too (E2a's review), as they zigzag from note to note (the pocket plays each drum's role at its own
+  offset, and a note's length follows its gap), so that a step at every note would draw noise, not a level. A lane
+  that follows the line leaves out notes marked `Doubled`, whose source's they are. Steps are placed in seconds as the
+  song sounds, swung, through the tempo map summed once a song.
 
   **Which lanes are served**: a lane whose predicate is *always* on the song and on every part it is for (a part the
   song gives no tremolo still has a Tremolo depth lane, flat at nothing); any other lane where its kind plays
@@ -522,7 +531,11 @@ the share of songs and parts where the song itself plays it.
   swing".
 
   A size report over 64 songs prints the view's size with lanes, and a calibration test keeps a wide bound on it, the
-  range seen written beside it.
+  range seen written beside it. Seen at E2a after its review (21 December 2026, `LaneViewsTest.SizeReport`): the
+  lanes' JSON 17 to 88 KB a song, median 43 KB (gzipped 4 to 22 KB, median 10), beside the rest of the view's 180 KB
+  (12 KB gzipped) and the MIDI's 71 KB in base64, some 3,400 steps a song, Velocity, the accents, the Length kinds and
+  the register the most; `LaneViews.Of` takes a median 37 ms a song with 64 made at once. The bound is 1 MB a song
+  (`TheLanesServed_AreKeptToASize`).
 - **Drawn**, as a DAW's trim automation is drawn:
   - Each playing lane is 40 px tall, and a lane can be made taller by dragging its bottom edge (kept in
     `rmg.map.lanes`).

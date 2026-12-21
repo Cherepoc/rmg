@@ -75,8 +75,11 @@ public static class Midi
     private static byte[] NoteOn(byte channel, byte note, double velocity)
     {
         var header = ChannelMidiEventHeader(channel, 0x09);
-        return [header, note, (byte)Math.Min(127, Math.Floor(velocity * 127) + 1)];
+        return [header, note, VelocityOf(velocity)];
     }
+
+    /// <summary>A velocity from 0 to 1 as a note-on writes it, from 1 to 127.</summary>
+    internal static byte VelocityOf(double velocity) => (byte)Math.Min(127, Math.Floor(velocity * 127) + 1);
 
     private static byte[] NoteOff(byte channel, byte note)
     {

@@ -471,10 +471,16 @@ internal static class Realizer
         // or the way itself (SectionCourses.Gate)
         if (stateMap.GetStateValue(CompositionStateKinds.GateLength) is var gate and > 0)
             return Math.Max(gate * Math.Min(gap, bar), Math.Min(Math.Min(gap, bar), SectionCourses.Shortest));
-        var quarterNoteDuration = stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower).BounceInBounds(-2, 2).Pow2();
-        var nextNoteDurationFactor = stateMap.GetStateValue(StateKinds.NextNoteDurationFactor).BounceInBounds(0, 1);
+        var quarterNoteDuration = QuarterNoteDuration(stateMap.GetStateValue(StateKinds.QuarterNoteDurationPower));
+        var nextNoteDurationFactor = NextNoteDurationFactor(stateMap.GetStateValue(StateKinds.NextNoteDurationFactor));
         return Math.Min(Math.Min(gap, bar).WeightedAverage(nextNoteDurationFactor, quarterNoteDuration), bar);
     }
+
+    /// <summary>How far towards its next note a note's length goes, from 0, a quarter note's own, to 1, the whole way, as its kind's sum is read (<see cref="StateKinds.NextNoteDurationFactor" />).</summary>
+    internal static double NextNoteDurationFactor(double sum) => sum.BounceInBounds(0, 1);
+
+    /// <summary>A note's own length, in beats, from a 16th to a whole note, as its power's sum is read (<see cref="StateKinds.QuarterNoteDurationPower" />).</summary>
+    internal static double QuarterNoteDuration(double power) => power.BounceInBounds(-2, 2).Pow2();
 
     /// <summary>
     ///     Where a bass's own notes sound the chords' roots, from each note's start to its end, as the realizer plays them:
