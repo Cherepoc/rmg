@@ -504,7 +504,11 @@ the share of songs and parts where the song itself plays it.
       points are not applied (above).
     - A Tempo point that makes the tempo **move inside** the chorus's quoted stretch stops the
       quote (SongStages.cs:1173-1178). It is reported as a set a rule plays otherwise is: "The hook intro is left out:
-      the tempo moves in the chorus's first bars". A point that holds still at the stretch's start does not.
+      the tempo moves in the chorus's first bars". A point that holds still from the stretch's start does not move it,
+      but the intro quotes its chorus only where the chorus starts at the intro's tempo, as it does a drawn section
+      tempo (`HookQuote.TempoAlike`): the quote copies the chorus's realized notes, their timing in seconds made at the
+      chorus's tempo, and the intro's tempo is the song's, which a stage after the landings may not write. So a held
+      ×1 keeps the quote, and a held ×1.1 from 1:1 leaves it out as "the chorus starts at another tempo than the intro".
   - **Silent start** and **a riser** are made last (SongStages.cs:356-357). A held first note pulled into the intro
     keeps its own place's points, as a later copy does. A riser takes its carrier's note's velocity, adjustment
     included (Risers.cs:32-47), and is left out of its carrier's lanes.
@@ -606,14 +610,17 @@ the share of songs and parts where the song itself plays it.
       more named layer, "Points", beside the engine's "Lift" and "Rubato". It keeps its meaning after a remake.
   - **How long it holds**: every appearance starts unadjusted (0 or ×1). A point holds to the next point in its
     appearance or to its end. A glide reaches its point in 16th steps (Swing's in pairs) from the previous point, or
-    from the appearance's start. A point added after another in its appearance glides by default, as two breakpoints
+    from the appearance's start, a straight line on its lane's axis: even steps on an added lane (velocity, Mix
+    filter), even ratios on a factor's (Tempo, Fade), value × (target / value)^t. A point added after another in its appearance glides by default, as two breakpoints
     ramp in a DAW; G toggles it. A point moves with its appearance and never holds past it when the form is edited.
   - **Across a boundary**: a crescendo into a chorus is a glide to a point at the verse's last beat, then a point at
     the chorus's start.
   - **Not applied**, with its reason, rather than refused, on the set: a list applies the points that fit and plays
     them, and its note counts the rest:
-    - points past its appearance's end, as a section's length or meter edit can leave them ("1 of 3 points past the
-      bridge's end");
+    - points past its bar's end or its appearance's end, as a section's length or meter edit can leave them ("1 of 3
+      points past its bar's end in the bridge", "1 of 3 points past the bridge's end"), and a point at another's place
+      ("1 of 3 points at another point's place in the bridge"); a list for every appearance names the one that was
+      short ("the 2nd chorus");
     - a list where its kind does not play there ("no tremolo plays in the bridge"), or on a part the song leaves out.
 
     `Check` refuses only a negative or non-number place, a lane not classed or not yet taking points, a part the lane

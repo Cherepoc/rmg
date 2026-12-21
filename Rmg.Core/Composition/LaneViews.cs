@@ -15,7 +15,11 @@ namespace Rmg.Core.Composition;
 /// <param name="Part">The part it is of; none for the song's.</param>
 /// <param name="Steps">Each step, <c>[seconds, value]</c>, the velocity's <c>[seconds, MIDI, sum]</c>, its value in the lane's unit, rounded to its decimals.</param>
 /// <param name="ReadOnly">Why this lane takes no points in this song, beyond its entry: the riff's twin's line, which follows the riff's, and a song that does not swing; none else.</param>
-public sealed record LaneView(string Name, TrackRole? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly);
+public sealed record LaneView(string Name, TrackRole? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly)
+{
+    /// <summary>Where the song's points change the lane, its value as it would play without them, as its steps, at the seconds the song sounds them; none elsewhere.</summary>
+    public ImmutableArray<ImmutableArray<double>>? Unadjusted { get; init; }
+}
 
 /// <summary>
 ///     A song's lanes as the editor draws them (<c>plans/track-editor/daw.md</c> §5), from the song as it plays: the song's
@@ -50,7 +54,11 @@ public static class LaneViews
             if (entry.Plays == LanePlays.OffDefault && steps.All(x => x.Value == Shown(entry, entry.Kind.DefaultState.Value)))
                 continue;
             var swings = entry.Plays != LanePlays.SwingsPairs || SwingsPairs(common, song.Duration);
-            lanes.Add(new LaneView(entry.Name, null, Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals), swings ? null : "This song does not swing."));
+            var played = Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals);
+            // and as it would play without the song's points, where they change it
+            var unadjusted = song.Unadjusted.TryGetValue(entry.Kind, out var made) ? Merged(Steps(made, entry, song.Duration).Select(x => (seconds(x.Position), x.Value)), entry.Decimals) : played;
+            lanes.Add(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.")
+                { Unadjusted = unadjusted.SequenceEqual(played, (x, y) => x.SequenceEqual(y)) ? null : unadjusted });
         }
 
         foreach (var (role, all) in Parts(song))
@@ -147,14 +155,13 @@ public static class LaneViews
     }
 
     /// <summary>A song's lane's value wherever its timeline changes, from the song's start to its end.</summary>
-    private static IEnumerable<(double Position, double Value)> SongSteps(StateTimelineMap common, LaneEntry entry, double duration)
-    {
-        var timeline = common.StateTimelines.FirstOrDefault(x => x.StateKind == entry.Kind);
-        if (timeline is null)
-            return [(0, Shown(entry, entry.Kind.DefaultState.Value))];
-        return timeline.Positions.Where(x => x > 0 && x < duration).Prepend(0).Distinct().Order()
+    private static IEnumerable<(double Position, double Value)> SongSteps(StateTimelineMap common, LaneEntry entry, double duration) =>
+        common.StateTimelines.FirstOrDefault(x => x.StateKind == entry.Kind) is { } timeline ? Steps(timeline, entry, duration) : [(0, Shown(entry, entry.Kind.DefaultState.Value))];
+
+    /// <summary>A timeline's value wherever it changes, from the song's start to its end, in its lane's unit.</summary>
+    private static IEnumerable<(double Position, double Value)> Steps(IStateTimeline timeline, LaneEntry entry, double duration) =>
+        timeline.Positions.Where(x => x > 0 && x < duration).Prepend(0).Distinct().Order()
             .Select(x => (x, Shown(entry, timeline.GetEffectiveStateAt(x).Value)));
-    }
 
     /// <summary>Whether the song swings pairs anywhere, its swing's delay above 0, not a lilt alone.</summary>
     private static bool SwingsPairs(StateTimelineMap common, double duration) =>

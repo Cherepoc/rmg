@@ -39,7 +39,7 @@ public static class FormEdits
             ? []
             : new[] { other };
         var sets = overrides.Sets ?? [];
-        var drawn = sets.Any(x => AddressOf(x) == AddressOf(set)) ? [] : new[] { set };
+        var drawn = sets.Any(x => SongSets.AddressOf(x) == SongSets.AddressOf(set)) ? [] : new[] { set };
         return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn] };
     }
 
@@ -86,10 +86,6 @@ public static class FormEdits
             _ => new Take(section, TrackRole.Drum, 1, null) { Fill = true }
         };
     }
-
-    // where a set lands, one value an address (SongSets.Check)
-    private static (SectionKey, string, string?, Appearance?) AddressOf(Set set) =>
-        (set.Section, set.Choice, SongSets.Settable[set.Choice].ByOption ? set.Option : null, set.Appearance);
 
     // how many chords each section of a song plays before its devices colour them, as its trace records them unset
     private static ImmutableDictionary<int, int> ChordsOf(IReadOnlyList<StateTraceEntry> trace) => trace

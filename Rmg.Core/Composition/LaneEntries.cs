@@ -117,7 +117,7 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
     /// <summary>A part's lane's: whose points a doubled note takes (<see cref="LaneFollows" />); none for a song's or a read-only one.</summary>
     public LaneFollows? Follows { get; init; }
 
-    /// <summary>A lane's: why it takes no points yet; none for one that does.</summary>
+    /// <summary>A lane's: why it takes no points yet, bare, "the song swings as one", as whoever tells it words it; none for one that does.</summary>
     public string? NoPoints { get; init; }
 
     /// <summary>
@@ -135,7 +135,8 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
 /// </summary>
 public static class LaneEntries
 {
-    private const string NotYet = "This lane takes no points yet.";
+    // why a part's lane takes no points yet, bare, as Check and the page word it
+    private const string NotYet = "its points land on the notes, whose stage is not built yet";
 
     private static readonly ImmutableArray<TrackRole> Drums = [TrackRole.Drum];
 
@@ -143,10 +144,11 @@ public static class LaneEntries
 
     private static double Percent(double value) => 100 * value;
 
+    // a lane's, taking points where its landing is built, a part's on the notes not yet
     private static LaneEntry Lane(string name, IStateKind kind, string label, string unit, int decimals, LanePlays plays, Func<double, double> shown,
         (double, double, double) adjustment, (double, double) domain, LaneLanding landing, LaneFollows? follows) =>
         new(name, kind, label, unit, decimals, plays, shown)
-            { Adjustment = adjustment, Domain = domain, Landing = landing, Follows = follows, NoPoints = NotYet };
+            { Adjustment = adjustment, Domain = domain, Landing = landing, Follows = follows, NoPoints = landing == LaneLanding.Notes ? NotYet : null };
 
     // an expression lane's, a part's sound's: not the drums', whose effects are sent once for the song, and from nothing
     private static LaneEntry Expression(string name, IStateKind kind, string label, string unit, double reach, double highest, LanePlays plays = LanePlays.Always) =>
@@ -178,7 +180,7 @@ public static class LaneEntries
         Lane("swing", StateKinds.SwingDelay, "Swing", "beats", 3, LanePlays.SwingsPairs, Same, (-0.25, 0.25, 0.01), (0, 0.25), LaneLanding.Song, null) with
         {
             Beside = ["swingPeriod", "swingLilt", "swingWaltz"],
-            NoPoints = "Swing takes no points yet: the song swings as one."
+            NoPoints = "the song swings as one"
         },
         Lane("fade", StateKinds.Fade, "Fade", "%", 1, LanePlays.Always, Percent, (0.5, 2, 0.01), (0, 1), LaneLanding.Song, null),
         Lane("mixFilter", CompositionStateKinds.MixClosed, "Mix filter", "% closed", 1, LanePlays.Always, Percent, (-1, 1, 0.05), (0, 1), LaneLanding.Mix, null),
@@ -258,6 +260,29 @@ public static class LaneEntries
 
     /// <summary>Whether a lane of the name given is drawn.</summary>
     public static bool Has(string name) => ByName.ContainsKey(name);
+
+    /// <summary>What a point list's choice starts with, the lane's name after it (<see cref="ChoiceOf" />).</summary>
+    public const string ChoicePrefix = "lane.";
+
+    /// <summary>
+    ///     A lane's point lists' choice (<see cref="SetKind.Points" />): <c>lane.</c> and its name, a part's lane's with its part
+    ///     after it, as a part's rhythm names it, <c>lane.velocity.bass</c>.
+    /// </summary>
+    public static string ChoiceOf(LaneEntry entry, TrackRole? part) =>
+        $"{ChoicePrefix}{entry.Name}{(part is { } role ? $".{GenreChoices.Name(role.ToString())}" : "")}";
+
+    /// <summary>The lane a point list's choice names and its part, none for a song's lane (<see cref="ChoiceOf" />); none for a choice that names no lane drawn, or a part none is.</summary>
+    public static (LaneEntry Entry, TrackRole? Part)? OfChoice(string choice)
+    {
+        if (!choice.StartsWith(ChoicePrefix, StringComparison.Ordinal))
+            return null;
+        var names = choice[ChoicePrefix.Length..].Split('.');
+        if (names.Length > 2 || !ByName.TryGetValue(names[0], out var entry))
+            return null;
+        if (names.Length == 1)
+            return (entry, null);
+        return Enum.GetValues<TrackRole>().Where(x => GenreChoices.Name(x.ToString()) == names[1]).Select(x => ((LaneEntry, TrackRole?)?)(entry, x)).FirstOrDefault();
+    }
 
     /// <summary>
     ///     A state's value as a number, a kind's that adds or multiplies, or a lowest layer's, 0 where none is set; none for a

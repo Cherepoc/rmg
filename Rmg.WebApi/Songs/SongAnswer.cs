@@ -45,7 +45,7 @@ public sealed record SongViewResponse(
         view.Edits,
         view.Rhythms,
         view.GenreOptions,
-        [..view.Lanes.Select(x => new LaneResponse(x.Name, x.Part is { } part ? Name(part) : null, x.Steps, x.ReadOnly))]
+        [..view.Lanes.Select(x => new LaneResponse(x.Name, x.Part is { } part ? Name(part) : null, x.Steps, x.ReadOnly, x.Unadjusted))]
     );
 
     private static string Name<T>(T value) where T : notnull
@@ -86,4 +86,5 @@ public sealed record AppearanceResponse(
 /// <param name="Name">The lane's, as the options' lanes name it (<see cref="LaneOption" />).</param>
 /// <param name="Steps">Each step, <c>[seconds, value]</c>, the velocity's <c>[seconds, MIDI, sum]</c>.</param>
 /// <param name="ReadOnly">Why it takes no points in this song beyond its entry's reason; none else.</param>
-public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly);
+/// <param name="Unadjusted">Where the song's points change it, its steps as it would play without them; none elsewhere.</param>
+public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly, ImmutableArray<ImmutableArray<double>>? Unadjusted);

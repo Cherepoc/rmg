@@ -71,7 +71,7 @@ export const isLaneKind = (lane) => !lane.entry.readOnly && lane.reason == null;
 export function laneDescription(lane) {
     const { entry } = lane;
     const help = entry.help === "" ? null : `${entry.help.charAt(0).toUpperCase()}${entry.help.slice(1)}.`;
-    const words = entry.readOnly ? [lane.reason, help === null ? null : `Read-only: ${entry.help}.`] : [lane.reason, help, entry.noPoints];
+    const words = entry.readOnly ? [lane.reason, help === null ? null : `Read-only: ${entry.help}.`] : [lane.reason, help, entry.noPoints == null ? null : `No points yet: ${entry.noPoints}.`];
     return words.filter((x) => x != null && x !== "").join(" ");
 }
 

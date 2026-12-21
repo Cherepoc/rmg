@@ -140,7 +140,7 @@ public sealed record Unconventionality(double Base, ImmutableDictionary<Facet, d
 /// <param name="PlaysLean">How a length leans every section's plays (<see cref="SongLength.NearestLean" />), as given, in place of the lean the length draws, so that the sections keep their passes.</param>
 /// <param name="Intro">Whether the intro the song draws plays, a count-in, entries or a hook; given off, the song starts with its first section.</param>
 /// <param name="Takes">Another take of a section's draws, of a part's in it or of its chords or who plays (<see cref="Take" />); a take of a section the song does not play not applied (<see cref="SongEdits" />).</param>
-/// <param name="Sets">A part's rhythm, feel or figure in a section, set (<see cref="Set" />); a set of a section the song does not play not applied, and one a rule of the section overrides reported (<see cref="SongEdits" />).</param>
+/// <param name="Sets">A part's rhythm, feel or figure in a section, set (<see cref="Set" />), or a lane's points there (<see cref="SetKind.Points" />); a set of a section the song does not play not applied, and one a rule of the section overrides reported (<see cref="SongEdits" />).</param>
 /// <param name="LastRepeat">Whether the last section plays once more, as given, in place of the drawn, where its rule lets it (<see cref="SongEdits" />).</param>
 public sealed record SongOverrides(
     Meter? Meter = null,

@@ -180,6 +180,18 @@ internal sealed record SongDraft(
     public ExpressionPlan? Expression { get; init; }
 
     /// <summary>
+    ///     Each kind a landing of the lanes' points adjusted, as the stages before it made it (<see cref="LanePoints" />), which the
+    ///     view serves beside the value played, as a merged timeline keeps no layers once made; none for a kind given no points.
+    /// </summary>
+    public ImmutableDictionary<IStateKind, IStateTimeline> Unadjusted { get; init; } = ImmutableDictionary<IStateKind, IStateTimeline>.Empty;
+
+    /// <summary>What of the lanes' point lists a landing could not apply, each list's with its reason, as points past its appearance's end (<see cref="LanePoints" />).</summary>
+    public ImmutableArray<NotApplied> NotApplied { get; init; } = [];
+
+    /// <summary>What a rule of the song played otherwise for the lanes' point lists, each list's with the rule, as a hook intro left out where a tempo point moves its chorus's tempo (<see cref="SongStages.HookIntro" />).</summary>
+    public ImmutableArray<Overridden> Overridden { get; init; } = [];
+
+    /// <summary>
     ///     The stretches the stages have made that the others keep out of, each written by the stage that made it: a fill, a
     ///     kick-out, which the bass leaves with the kick (<see cref="SongStages.KickOutBass" />), a polymeter's sections, a
     ///     drum solo's turns, a calling verse's call and its answer (<see cref="Composition.CallAndResponse" />).
@@ -305,6 +317,7 @@ internal static class SongStages
     public static ImmutableArray<SongStage> All { get; } =
     [
         new("Key changes", KeyChanges, CanSkip: false),
+        new("Song points", LanePoints.Song, CanSkip: true),
         new("Reharmonisation", Reharmonise, CanSkip: true),
         new("Inner lines", Composition.InnerLines.Apply, CanSkip: true),
         new("Polymeter", Polymeter, CanSkip: true),
@@ -336,6 +349,7 @@ internal static class SongStages
         new("Expression choices", ExpressionChoices, CanSkip: false),
         new("Filtered drops", Composition.MixFilter.Drops, CanSkip: false),
         new("Mix filter", Composition.MixFilter.Apply, CanSkip: true),
+        new("Mix points", LanePoints.Mix, CanSkip: true),
         new("Rootless voicings", RootlessVoicings.Apply, CanSkip: true),
         new("Levels", Levels, CanSkip: true),
         new("Notes", RealizeNotes, CanSkip: false),
@@ -1170,22 +1184,51 @@ internal static class SongStages
 
         // but a chorus in a key or at a tempo of its own, which the intro's would move, and which the lines' quote plays as it is:
         // where neither changes within the stretch quoted or the intro, and the chorus starts in the intro's
-        bool Still<T>(StateKind<T> kind) where T : notnull =>
-            !draft.Timeline.CommonStateTimelineMap.GetStateTimeline(kind).Any(x => x.Position > 1e-9 && x.Position < lead - 1e-9 || x.Position > chorus.Start + 1e-9 && x.Position < chorus.Start + lead - 1e-9);
-        bool StartsAlike<T>(StateKind<T> kind) where T : notnull =>
-            draft.Timeline.CommonStateTimelineMap.GetStateTimeline(kind) is var timeline && Equals(timeline.GetEffectiveValueAt(chorus.Start), timeline.GetEffectiveValueAt(0));
-        var hook = new HookQuote(index, Still(StateKinds.KeyOffset) && Still(StateKinds.Tempo), StartsAlike(StateKinds.KeyOffset), StartsAlike(StateKinds.Tempo));
+        bool Still<T>(StateTimeline<T> timeline) where T : notnull =>
+            !timeline.Any(x => x.Position > 1e-9 && x.Position < lead - 1e-9 || x.Position > chorus.Start + 1e-9 && x.Position < chorus.Start + lead - 1e-9);
+        bool StartsAlike<T>(StateTimeline<T> timeline) where T : notnull => Equals(timeline.GetEffectiveValueAt(chorus.Start), timeline.GetEffectiveValueAt(0));
+        var (key, tempo) = (draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.KeyOffset), draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo));
+        var hook = new HookQuote(index, Still(key) && Still(tempo), StartsAlike(key), StartsAlike(tempo));
         if (!hook.Quotes)
+        {
+            // left out by the tempo's points alone, where the tempo as made would have let it quote, said on the chorus's list
+            if (Still(key) && StartsAlike(key) && draft.Unadjusted.GetValueOrDefault(StateKinds.Tempo) is StateTimeline<double> made && Still(made) && StartsAlike(made)
+                && song.Sets.PointsAt(song.KeyOf(chorus.SectionId), song.AppearancesAt[index]).TryGetValue(LaneEntries.ChoiceOf(LaneEntries.Of("tempo"), null), out var list))
+                return draft with
+                {
+                    Hook = hook,
+                    Overridden =
+                    [
+                        ..draft.Overridden, new Overridden("set", $"the hook intro is left out: {(Still(tempo) ? "the chorus starts at another tempo than the intro" : "the tempo moves in the chorus's first bars")}")
+                            { Section = list.Section.Value, Choice = list.Choice, Appearance = list.Appearance }
+                    ]
+                };
             return draft with { Hook = hook };
+        }
 
-        var tempo = draft.Timeline.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);
         // a part whose chorus anticipates the change at its phrase's last bar, a note struck an eighth before it and held over
         // it, which the quote plays, leaving its own strike on that bar out, as its chorus does
         bool Anticipates(EventTimeline<RealizedNote> notes) => notes.Any(n => Math.Abs(n.Position - (chorus.Start + lead - Pushes.Early)) < 1e-6 && n.Position + n.Value.Duration > chorus.Start + lead + 1e-6)
                                                               && !notes.Any(n => Math.Abs(n.Position - (chorus.Start + lead)) < 1e-6);
+        // the chorus's fade and mix filter points, the whole band's, not quoted, as the intro plays the song's own: said on the
+        // chorus's lists where they move the chorus's stretch the intro quotes
+        var lists = song.Sets.PointsAt(song.KeyOf(chorus.SectionId), song.AppearancesAt[index]);
+        ImmutableArray<Overridden> unquoted =
+        [
+            ..new[] { ("fade", "fade"), ("mixFilter", "mix filter") }
+                .Where(x => lists.ContainsKey(LaneEntries.ChoiceOf(LaneEntries.Of(x.Item1), null))
+                            && draft.Unadjusted.GetValueOrDefault(LaneEntries.Of(x.Item1).Kind) is StateTimeline<double> made
+                            && draft.Timeline.CommonStateTimelineMap.GetStateTimeline((StateKind<double>)made.StateKind) is var played
+                            && made.Positions.Concat(played.Positions).Append(chorus.Start)
+                                .Where(at => at >= chorus.Start - 1e-9 && at < chorus.Start + lead - 1e-9)
+                                .Any(at => played.GetEffectiveValueAt(at) != made.GetEffectiveValueAt(at)))
+                .Select(x => (Words: x.Item2, List: lists[LaneEntries.ChoiceOf(LaneEntries.Of(x.Item1), null)]))
+                .Select(x => new Overridden("set", $"the hook intro does not play the chorus's {x.Words} points") { Section = x.List.Section.Value, Choice = x.List.Choice, Appearance = x.List.Appearance })
+        ];
         return draft with
         {
             Hook = hook,
+            Overridden = [..draft.Overridden, ..unquoted],
             Notes = NotesOf(draft).ToImmutableSortedDictionary(x => x.Key, x =>
             {
                 var anticipates = Anticipates(x.Value);

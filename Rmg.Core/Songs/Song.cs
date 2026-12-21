@@ -37,6 +37,12 @@ public sealed class Song
     public SongOffers? Offers { get; init; }
 
     /// <summary>
+    ///     Each kind of the song's timeline its lanes' points adjusted, as it would play without them, which the view serves beside
+    ///     the value played (<see cref="Composition.LaneViews" />); none for a kind given no points, or a song made otherwise.
+    /// </summary>
+    public ImmutableDictionary<IStateKind, IStateTimeline> Unadjusted { get; init; } = ImmutableDictionary<IStateKind, IStateTimeline>.Empty;
+
+    /// <summary>
     ///     Every playing track's notes, by its number, as the song's generation decided them from its state; none for a
     ///     song made otherwise, which <c>Render</c> decides them for.
     /// </summary>

@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Rmg.Core.Events;
 using Rmg.Core.Songs;
 
@@ -39,7 +41,15 @@ public enum SetKind
     ///     Whole numbers from its least to its most, as many as its most count or fewer, one at least, carried in the option
     ///     spaced, such as a section's chords as degrees, "1 6 4 5" (<see cref="SongSets.DegreesOf" />).
     /// </summary>
-    Degrees
+    Degrees,
+
+    /// <summary>
+    ///     A lane's points in an appearance (<see cref="LaneEntries" />), its choice the lane, a part's lane by its part,
+    ///     <c>lane.tempo</c>, <c>lane.velocity.bass</c>, and its option the points, spaced, each its bar from 1 and its beat from 1
+    ///     in quarters within the appearance and its adjustment, <c>g</c> after it for a glide: "1:1:1.1 3:2.25:0.9g"
+    ///     (<see cref="SongSets.PointsOf" />); kept apart from every other set (<see cref="SongSets.Points" />).
+    /// </summary>
+    Points
 }
 
 /// <summary>Where a value set lands (<see cref="Settable" />), which decides whether an appearance's own makes it a variant of its section.</summary>
@@ -271,13 +281,23 @@ public sealed class SongSets
     // the sets as the appearance read in has them, its own choices' in place of every appearance's
     private readonly ImmutableDictionary<(long Section, string Choice, string? Option), double?> _sets;
 
-    public SongSets(IEnumerable<Set> sets) : this(sets.ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option, x.Appearance), x => x.Value), null)
+    // the lanes' point lists as given, by their sections, lanes and appearances, none for every appearance
+    private readonly ImmutableDictionary<(long Section, string Choice, Appearance? At), Set> _points;
+
+    // the point lists kept apart from every other set, which no reader of the sets meets (Points)
+    public SongSets(IEnumerable<Set> sets) : this(sets.ToLookup(x => IsPoints(x.Choice)))
     {
     }
 
-    private SongSets(ImmutableDictionary<(long Section, string Choice, string? Option, Appearance? At), double?> given, Appearance? at)
+    private SongSets(ILookup<bool, Set> sets) : this(sets[false].ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option, x.Appearance), x => x.Value),
+        sets[true].ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Appearance)), null)
     {
-        _given = given;
+    }
+
+    private SongSets(ImmutableDictionary<(long Section, string Choice, string? Option, Appearance? At), double?> given,
+        ImmutableDictionary<(long Section, string Choice, Appearance? At), Set> points, Appearance? at)
+    {
+        (_given, _points) = (given, points);
         // what an appearance sets of its own replaces every appearance's at its address: a pool's choice, whose one option it
         // is, an amount, or a setting's or a switch's option, its others as every appearance has them
         (long, string, string?) Address((long Section, string Choice, string? Option, Appearance? At) x) =>
@@ -285,16 +305,42 @@ public sealed class SongSets
         var own = given.Keys.Where(x => x.At is { } a && a == at).Select(Address).ToHashSet();
         _sets = given.Where(x => x.Key.At is null ? !own.Contains(Address(x.Key)) : x.Key.At == at)
             .ToImmutableDictionary(x => (x.Key.Section, x.Key.Choice, x.Key.Option), x => x.Value);
+        // and a lane's list of its own in place of every appearance's of the lane, by its section and lane, never its option
+        var ownLists = points.Keys.Where(x => x.At is { } a && a == at).Select(x => (x.Section, x.Choice)).ToHashSet();
+        Points = points.Where(x => x.Key.At is null ? !ownLists.Contains((x.Key.Section, x.Key.Choice)) : x.Key.At == at)
+            .ToImmutableDictionary(x => (new SectionKey(x.Key.Section), x.Key.Choice), x => x.Value);
     }
 
     /// <summary>The sets as an appearance of a section plays them, a choice it is set of its own in place of every appearance's of the choice.</summary>
-    public SongSets At(Appearance appearance) => new(_given, appearance);
+    public SongSets At(Appearance appearance) => new(_given, _points, appearance);
+
+    /// <summary>
+    ///     The lanes' point lists (<see cref="SetKind.Points" />), kept apart from every other set, which <see cref="All" /> and
+    ///     every reader of the sets never meet: as the appearance read in has them, its own list of a lane in place of its
+    ///     section's for every appearance, by the section and the lane; every appearance's alone where none is read in.
+    /// </summary>
+    public ImmutableDictionary<(SectionKey Section, string Choice), Set> Points { get; }
+
+    /// <summary>The point lists an appearance of a section plays, by the lane's choice, its own over its section's for every appearance: what the landings read.</summary>
+    public ImmutableDictionary<string, Set> PointsAt(SectionKey section, Appearance appearance) =>
+        At(appearance).Points.Where(x => x.Key.Section == section).ToImmutableDictionary(x => x.Key.Choice, x => x.Value);
+
+    /// <summary>Whether a choice is a lane's, whose set is a point list (<see cref="SetKind.Points" />).</summary>
+    public static bool IsPoints(string choice) => choice.StartsWith(LaneEntries.ChoicePrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Where a set lands, one value an address (<see cref="Check" />): its section, its choice, a setting's or a switch's
+    ///     option, and its appearance; a point list's without its option, which is its points.
+    /// </summary>
+    public static (SectionKey Section, string Choice, string? Option, Appearance? Appearance) AddressOf(Set set) =>
+        (set.Section, set.Choice, !IsPoints(set.Choice) && Settable[set.Choice].ByOption ? set.Option : null, set.Appearance);
 
     /// <summary>
     ///     Whether an appearance of a section is set a value of its own that lands where the section is made, which it is made
     ///     apart from the section's other appearances by (a variant); one that lands in the appearance or a stage makes none.
     /// </summary>
     public bool HasOwn(SectionKey section, Appearance appearance) =>
+        // a point list among none of them, as the lanes land after the notes (Points)
         _given.Keys.Any(x => x.Section == section.Value && x.At == appearance && Settable[x.Choice].Landing == SetLanding.Section);
 
     /// <summary>A section's energy against the song's, in the place of its own layers of it, the lane's steps (<see cref="SectionEnergy" />).</summary>
@@ -925,11 +971,12 @@ public sealed class SongSets
     /// <summary>
     ///     The part an entry of a part's own sets, by the entry's name: a part's rhythm, feel, figure and arpeggio its part's
     ///     (<see cref="PartEntries" />), a drum role's the drums', an instrument's, an articulation's, a tremolo's and a variant's,
-    ///     a drum's role the drums', and one whose options are parts, a level's and who solos, by its option; none for any other
-    ///     entry.
+    ///     a drum's role the drums', one whose options are parts, a level's and who solos, by its option, and a part's lane's
+    ///     point list its part's (<see cref="LaneEntries.OfChoice" />); none for any other entry.
     /// </summary>
     internal static TrackRole? PartOfEntry(string choice, string? option) =>
-        Settable.TryGetValue(choice, out var entry) && entry.OptionsAre == SetOptions.Parts ? option is null ? null : PartOfOption(option)
+        IsPoints(choice) ? LaneEntries.OfChoice(choice)?.Part
+        : Settable.TryGetValue(choice, out var entry) && entry.OptionsAre == SetOptions.Parts ? option is null ? null : PartOfOption(option)
         : entry is not null && PartEntries.Contains(entry) ? entry.Part
         : DrumOfEntry(choice) is not null ? TrackRole.Drum
         : InstrumentPartOf(choice) ?? PartDevices.SelectMany(x => x).Where(x => x.Value.Name == choice).Select(x => (TrackRole?)x.Key).FirstOrDefault();
@@ -1077,6 +1124,11 @@ public sealed class SongSets
     {
         foreach (var set in sets)
         {
+            if (IsPoints(set.Choice))
+            {
+                CheckPoints(set);
+                continue;
+            }
             if (!Settable.TryGetValue(set.Choice, out var entry) || entry.Kind switch
                 {
                     SetKind.Amount => set.Option is not null,
@@ -1098,9 +1150,63 @@ public sealed class SongSets
                 throw new ArgumentException($"{set.Choice} is set for every appearance of a section only.", nameof(sets));
         }
         // one value at an address: a setting's or a switch's option, a pool's one option, an amount, in every appearance or one
-        if (sets.DistinctBy(x => (x.Section, x.Choice, Settable[x.Choice].ByOption ? x.Option : null, x.Appearance)).Count() < sets.Length)
+        if (sets.DistinctBy(AddressOf).Count() < sets.Length)
             throw new ArgumentException("A section is set one value at an address.", nameof(sets));
     }
+
+    /// <summary>
+    ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points now, a part's of a part it is
+    ///     for and the song's of none, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
+    ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, and one
+    ///     point at a place.
+    /// </summary>
+    private static void CheckPoints(Set set)
+    {
+        if (LaneEntries.OfChoice(set.Choice) is not var (lane, part))
+            throw new ArgumentException($"{set.Choice} is no lane a song is given points of.", nameof(set));
+        if (lane.Adjustment is not var (least, most, _))
+            throw new ArgumentException($"{set.Choice} is drawn read-only: {lane.Help}.", nameof(set));
+        if (lane.Owner == LaneOwner.Song ? part is not null : part is not { } role || lane.NotFor.Contains(role) || !SongParts.All.Contains(role))
+            throw new ArgumentException($"{set.Choice} is not a lane of {(part is { } named ? $"the {SongDescriptions.PartName(named)}" : "the song")}.", nameof(set));
+        if (lane.NoPoints is { } why)
+            throw new ArgumentException($"{(part is { } of ? $"{Capitalized(SongDescriptions.PartName(of))} {lane.Label.ToLowerInvariant()}" : lane.Label)} takes no points yet: {why}.", nameof(set));
+        if (set.Value is not null || set.Option is not { } option || PointsOf(option, lane.Kind.Aggregation == Aggregation.Additive) is not { } points)
+            throw new ArgumentException($"{set.Choice} is set by its option alone, its points spaced, each bar:beat:adjustment, a glide's ending in g, its bar and beat numbers from 1.", nameof(set));
+        if (points.Any(x => !(x.Value >= least && x.Value <= most)))
+            throw new ArgumentException($"{set.Choice}'s points adjust it from {least} to {most}.", nameof(set));
+        if (points.DistinctBy(x => (x.Bar, x.Beat)).Count() < points.Length)
+            throw new ArgumentException($"{set.Choice} is given one point at a place.", nameof(set));
+    }
+
+    private static string Capitalized(string words) => $"{char.ToUpperInvariant(words[0])}{words[1..]}";
+
+    /// <summary>
+    ///     The points a point list gives (<see cref="SetKind.Points" />), in order: each <c>bar:beat:adjustment</c>, single spaced,
+    ///     its bar a whole number from 1 and its beat a number from 1 in quarters within its appearance, "3:2.25" the 2nd beat's
+    ///     second 16th, its adjustment a decimal, signed where it adds, a plain factor where it multiplies, <c>g</c> after it
+    ///     for a glide; none where one is not, or where there are none.
+    /// </summary>
+    /// <param name="signed">Whether its adjustments add, each signed or not, rather than multiply, each a plain factor.</param>
+    public static ImmutableArray<LanePoint>? PointsOf(string option, bool signed)
+    {
+        var points = ImmutableArray.CreateBuilder<LanePoint>();
+        foreach (var point in option.Split(' '))
+        {
+            var match = PointGrammar.Match(point);
+            if (!match.Success || !signed && match.Groups[3].Value.Length > 0)
+                return null;
+            var (bar, beat, value) = (int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
+                double.Parse(match.Groups[3].Value + match.Groups[4].Value, CultureInfo.InvariantCulture));
+            if (bar < 1 || beat < 1)
+                return null;
+            points.Add(new LanePoint(bar, beat, value, match.Groups[5].Length > 0));
+        }
+
+        return points.ToImmutable();
+    }
+
+    // a point: its bar, its beat, its adjustment's sign and number, and a glide's g
+    private static readonly Regex PointGrammar = new(@"^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([+-]?)([0-9]{1,6}(?:\.[0-9]{1,9})?)(g?)$", RegexOptions.CultureInvariant);
 
     // what a value set of an entry is, as a set out of it is told
     private static string RangeOf(Settable entry) => entry.Kind switch

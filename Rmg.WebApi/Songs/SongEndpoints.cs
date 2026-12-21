@@ -314,7 +314,7 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
 /// <param name="Highest">A lane's: the most its kind's value may come to, in the same unit as <paramref name="Lowest" />.</param>
 /// <param name="Landing">A lane's: <c>song</c>, <c>mix</c> or <c>notes</c>.</param>
 /// <param name="Follows">A part's lane's: whose points a doubled note takes, <c>line</c> or <c>sound</c>.</param>
-/// <param name="NoPoints">A lane's: why it takes no points yet; none for one that does.</param>
+/// <param name="NoPoints">A lane's: why it takes no points yet, bare, "the song swings as one"; none for one that does.</param>
 /// <param name="ValueEntry">
 ///     The section value that sets the same thing, by its name among the options' section values: the tempo's
 ///     <c>section.tempo</c>, the velocity's <c>levels</c>; none for any other.
