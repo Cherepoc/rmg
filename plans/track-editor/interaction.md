@@ -40,7 +40,7 @@ and the edits record the engine returns.
 | **From ‹broader›'s take n** | a broader take covers it (the deepest only) | `⚄n`, unfilled | "From the chorus's take 2" · [Keep the original] |
 | **Kept original** | a take 0 here | `=` | Uncovered: "Original, kept: plays as the song made it" · Remove. Under a broader take: "Original, kept: its own part, over what the chorus shares (its chords, feel and energy)", and from 2e [Keep the chords too] |
 | **Not applied** | its target is gone or unknown | none | only in Changes: "Not applied: ‹reason›" · Remove |
-| **Overridden** (beside any of the above) | a value set here | `●`, named "overridden" | its box ticked, "Energy: +1, overridden (the song chose +0)" on its second line; unticking removes it (DAW; Remove before) |
+| **Overridden** (beside any of the above) | a value set here | `●`, named "overridden" | its box ticked, "Energy: +1, overridden" on its second line, "The song chose +0" in its (?)'s popover; unticking removes it (DAW; Remove before, and "(the song chose +0)" on the line until C2c) |
 
 - **Where badges sit.** At the cell's top right: the take's badge, then `●` if the cell has a set of its own. A bar
   pattern's badge sits at that bar's x position in the cell, and on every bar of its letter in the detail view's bar
@@ -50,7 +50,10 @@ and the edits record the engine returns.
   appearance's column head. Where it takes the place of an every-appearance edit of the same kind, the cell shows only
   its boxed badge. The accessible name says "your take 4, the 3rd chorus only".
 
-**Notes.** A note is a second line on the row, never a state and never a badge:
+**Notes.** A note is never a state and never a badge. What the user must see is on the row's second line, the server's
+notes of a set among them, which say where or why it is not heard as set ("the band plays on here: …"); what the page
+explains of the value itself, an appearance's step by its place, which way a rhythm setting changes how it plays, is
+in its (?)'s popover (DAW, C2c):
 - **"Plays differently since your other edits":** the cell's notes differ from the unedited song's, and nothing
   addresses or covers it. The page compares bar hashes with the pinned unedited answer.
 - **"Rests the 2nd time: the song leaves it out some times":** the section value says it plays, but this cell is
@@ -59,25 +62,26 @@ and the edits record the engine returns.
 - **A set value and a take on one part:** a take picks the seeds the part draws from, and a set replaces one value
   after the draw, whichever seed drew it. The take row adds "your set values stay".
 - **A section's energy or key set** replaces the section's offset from the song's value. Its place still adds: "the
-  3rd chorus still rises +1 as the last".
+  3rd chorus still rises +1 as the last", in the popover.
 - **A section's tempo set** is the tempo of every appearance it reaches, whatever each would have drawn: "Tempo: 132,
-  ×1.1 the song's, overridden (the song chose 120)".
+  ×1.1 the song's, overridden", the popover saying "The song chose 120".
 - **A value outside the genre's pool:** "not one of Rock's".
 - **A set value a rule overrode:** one form at This and at Every (DAW): "· played otherwise: ‹what plays› (‹rule label›)"
   at This, a part's rhythm and feel's "Overridden · played otherwise: ‹what plays› (‹rule label›)" too, and "· played
   otherwise in the 1st verse: ‹what plays› (‹rule label›)" at Every. Among them: a key or tempo set
   on the section heard first ("played as the song's: it plays first"), a key of +7 ("played as −5"), a key set on a
-  section that loops the first ("follows the section it loops").
-- **Deeper layers stray around a set.** Every set row's help ends with one line saying what may still vary under it,
-  for example a feel: "a bar or a lead may still change it here and there".
+  section that loops the first ("follows the section it loops"). The line stays; the row's (?) becomes **!**, its
+  popover saying why first (DAW, C2c).
+- **Deeper layers stray around a set.** Every set row's help, in its popover, ends with one line saying what may still
+  vary under it, for example a feel: "a bar or a lead may still change it here and there".
 
 ### The song's values (the song bar and the corner)
 
 | State | Chip shows | Row text |
 |---|---|---|
 | The song's | the value | nothing, its box unticked (DAW; the value alone before) |
-| Your setting (Composition panel, every song) | the value | "Your setting for every song", its box unticked |
-| Overridden (this song, 2e) | `●` value, "overridden:" to a screen reader | its box ticked, "132 bpm, overridden (the song chose 120)" · Use for new songs too on its second line; unticking removes it (DAW; Remove before) |
+| Your setting (Composition panel, every song) | the value | "Your setting for every song" on its second line, its box unticked; its popover "Your setting for every song: 120 bpm" |
+| Overridden (this song, 2e) | `●` value, "overridden:" to a screen reader | its box ticked, "132 bpm, overridden" · Use for new songs too on its second line, "The song chose 120" (or "Your setting for every song: 120") in its popover; unticking removes it (DAW; Remove before) |
 | Sections kept (2b) | the real length, "· sections kept", titled "The song's length follows its sections" | on length, experimental, the facets, genre, mood, tempo and meter: "sections kept: [Let the sections change]" |
 | Your order (2a) | the real length, "· your order" | as sections kept where the song has a length target; else none |
 
@@ -148,6 +152,7 @@ and **your order**.
 | **Use in every chorus** | moves an edit made for one appearance to the section, replacing the section's own | | 2f |
 | **Leave out of this song** | a part plays in no section | | 3a |
 | **‹label›** (an amount's slider: "Energy", "Key", "Bass' level", "Hat rolls") | the inspector's control of an amount, a section's energy and key and a device's setting (DAW; − and + a step either way before, "Less energy" and "More energy"): a slider stepped as its entry, its ends its title ("Less energy ↔ More energy"), beside it an output of one width saying the true value in short, its number and unit, never cut ("+0.4", "G (+2)", "E", "35%"), its words whole in its title and its `aria-valuetext` ("E, the song's key", "35% of free bars"), a drawn value off the steps included, the slider at its nearest step. It overrides on its change, a release or a key, one change each; the output follows it as it moves | ← → ↑ ↓ by a step, PageUp / PageDown, Home / End (the slider) | DAW |
+| **About ‹label›** ("About energy"; (?)) / **‹label›: played otherwise** ("Tempo: played otherwise"; !) | every inspector row's fourth column, `aria-expanded`: opens a popover in the row's flow under its line, scrolled into view, one at a time, of the help and what may vary under it, what the song chose ("The song chose +0"; at the corner "Your setting for every song: 120 bpm" where your setting gave it) and the notes the page explains the value by ("the 3rd chorus still rises +1 as the last"); at the corner, that Override is for this song only and Composition for every song. ! in place of (?) where a rule plays the value otherwise, its popover saying why first, then the help. A press outside closes it; a remake closes it, focus kept on its (?) or ! (DAW, C2c; the help under the row and "(the song chose …)" on its line before) | Escape closes it, focus back on the (?) | DAW |
 | **Override ‹name›** ("Override tempo", "Override bass") | the Composition and Parts panels' box, titled "Tick to set it yourself; untick to let the song choose it": ticked, the value shown is used for every song; unticked, the song chooses it (DAW; "Give the ‹name›" before). Every row of the inspector has one too, "Override ‹label›" ("Override energy"), titled the same: ticking overrides with the value shown, unticking removes the override, a change to its control ticks it; off while unticked only where no option names the value shown | Delete or Backspace on a ticked row (inspector) | DAW |
 
 - **Keys.** Ctrl is ⌘ on a Mac. Backspace does whatever Delete does, everywhere. Letters (with or without Ctrl) are
@@ -161,8 +166,8 @@ and **your order**.
   holds shows at its cell and in Changes, with Remove. The Drums part is the drums' scope, fills included; the Chords
   part is the comping part; the solo part is the **Soloist**. Never All, Harmony, Arrangement or cell.
 - **Override.** One word for a value set by you, where the page said "set by you" and "chosen by the song" before
-  (DAW): a row not overridden says nothing of it, its box unticked; one overridden says "+1, overridden (the song chose
-  +0)", its box ticked; at This under every appearance's, its box unticked, "Every chorus: +1" (DAW; "overridden in every
+  (DAW): a row not overridden says nothing of it, its box unticked; one overridden says "+1, overridden", its box
+  ticked, what the song chose in its (?)'s popover ("(the song chose +0)" on the line until C2c); at This under every appearance's, its box unticked, "Every chorus: +1" (DAW; "overridden in every
   chorus" before); the `●` badge is named "overridden", as a cell's, a head's and a
   row head's names say it; the folded summaries count "Values (2 overridden)", "Facets (1 overridden)", "Effects and
   tricks (3 on, 1 overridden)"; an option's label names it alone. **Messages and Changes rows**, one pattern, target
@@ -232,12 +237,27 @@ are set apart ("Set per drum: set each in its role's tab to override it"), and t
 meter, whose controls are off too ("Plays in the song's key: set it at the song"). The control is enabled while unticked,
 muted, and a change to it ticks the box. A second line only where the row says something: its state, its notes
 ("varies", "played otherwise: ‹what plays›", "every chorus: ‹value›", "the 2nd chorus plays its own"), Use in every
-chorus, Use for new songs too, set it at the song. What the song chose (where it is not overridden; at the corner, your
-setting for every song's value alone, its line saying whose it is), the second line, its notes among them set it at the
-song, and the help describe the box and the control. A button that is the row's control, Leave out of this song, is named
-by its own words, not the row's label. The box, the control and the second line's buttons keep focus across a remake,
-a button gone with the override it moved, as Use for new songs too, leaving it on the row's box. The help stays under the row
-until the (?) (C2c).
+chorus, Use for new songs too, set it at the song. What explains the value is in the popover of the row's fourth column,
+its (?), "About ‹label›", or its ! where a rule plays it otherwise (§2): the help and what may vary under it, what the
+song chose, overridden or not ("The song chose +0"; at the corner "Your setting for every song: 120 bpm" where your
+setting gave it), and the notes the page explains the value by, an appearance's step by its place ("The 3rd chorus plays
++1.5: its place in the song adds +0.5"), which way a rhythm setting changes how it plays; the !'s why first, a set's
+by its rules ("Played otherwise in the intro: 120 bpm, the song's tempo (‹rule›)"), a drawn value's by what plays ("The
+song plays it as −5 here"), its second line still saying "played otherwise". The server's notes of a set, which say
+where it is not heard as set, and a figure an arpeggio is not heard with, stay on the second line. The popover opens in
+the row's flow under its line, the second line below it in sight, scrolled into view. It stays in the page while closed,
+so that the second line, its notes among them set it at the song, then what the song chose, the help and the popover's
+notes describe the box and the control. A button that is the row's control, Leave out of this song, is named
+by its own words, not the row's label. The box, the control, the (?) or ! and the second line's buttons keep focus across
+a remake, a button gone with the override it moved, as Use for new songs too, leaving it on the row's box; a popover open
+across a remake closes, the focus on its (?) or ! where it was in either (the simpler of keeping it open on the same row).
+
+**The corner's song values** (DAW) are rows of the same kind: the box is this song's own value; unticked where your
+Composition setting gave the value, its second line "Your setting for every song"; its popover "Override sets it for this
+song only; Composition sets it for every song.", which is not read out with the box; Use for new songs too on its second line. Its amounts are sliders with
+their value beside them, as a section's. The chords' Your own… numerals' preview, under the row's line, is said in the message line once
+typing rests 300 ms and only where it says something new, for a while and never in place of an error there, not by a
+live region of the row's own (DAW, C2c; `aria-live` before).
 
 ### "Selected", top to bottom
 
@@ -289,7 +309,7 @@ sections."
   This they stay editable, labelled "every chorus only", the outline shows every chorus while one is focused, and the
   message says "Meter in every chorus: 3/4, overridden (it cannot differ between choruses)".
 - **Rows at This:** "Take 4, the 2nd chorus only (every chorus: take 2)", with Remove and Use in every chorus. A value
-  reads "Energy: +2, overridden (the song chose +0), this chorus only · every chorus: +1, set aside here", its box
+  reads "Energy: +2, overridden, this chorus only · every chorus: +1, set aside here", its box
   ticked, Use in every chorus on its second line; under every appearance's alone, its box unticked, "Every chorus: +1",
   which ticking makes this appearance's own (DAW; "+1, overridden in every chorus (the song chose +0)" before).
 - **Rows at Every:** "Take 2 · the 2nd chorus plays its own take 4". A value drawn per appearance shows "varies: 3 of
@@ -322,8 +342,8 @@ engine's registry of settable choices; the page names no choice.
   replaces only that role's set.
 - **Which rows.** The choices settable for this part at this reach. A choice the song left off here still has its
   row, reading "off" (a figure: "its own rhythm"). A part the song leaves out has no rows.
-- **Words.** Each row has a short public label ("Rhythm", "Swing feel"), and help: the description's first sentence,
-  with the full text behind "more", then the line on what may still vary (§1).
+- **Words.** Each row has a short public label ("Rhythm", "Swing feel"), and help, in its (?)'s popover: the
+  description's first sentence, with the full text behind "more", then the line on what may still vary (§1).
 - **One control per kind:**
   - **Select:** one of the options, the drawn one marked, any outside the genre's pool marked "not one of Rock's".
   - **On / off / as drawn.**
@@ -565,12 +585,12 @@ Every remake follows the same steps:
 
 **F4. Set a section's energy** (3a).
 1. Bridge head → Values → Energy: its box unticked, "+0" shown, muted.
-2. Drag its slider to +1 and release, or press → on it until +1, each press a change (or tick the box, overriding with +0 as shown): "Energy: +1, overridden (the song chose +0)", the box
+2. Drag its slider to +1 and release, or press → on it until +1, each press a change (or tick the box, overriding with +0 as shown): "Energy: +1, overridden", its (?) saying "The song chose +0", the box
    ticked; the energy lane shows the step. A take of the bridge, or a change of order, leaves it at the song's +1.
 3. "Energy in the bridge: +1, overridden. 3 other places changed… [Undo] [Hear it]". Unticking takes the override out:
    "Energy in the bridge: override removed."
-4. Key reads the same way: "Key: +2, overridden (the song chose +0)". Tempo reads as §1's note. Where a rule overrides the set,
-   the row says so (§1).
+4. Key reads the same way: "Key: +2, overridden". Tempo reads as §1's note. Where a rule overrides the set,
+   the row says so (§1), and its (?) is a !, its popover saying why.
 
 **F5. A tempo change with section edits: the sections are kept** (2b).
 1. The song has a length target. The first take appends to its message: "· The song's length now follows its

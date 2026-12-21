@@ -256,8 +256,8 @@ public sealed class DetailTest(Site site)
         await Assert.That(chips).IsEquivalentTo(["genre", "key", "tempo", "meter", "darkness", "length"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(chips.All(rows.Contains)).IsTrue();
         var tempo = await page.Page.Locator(".map-chip-button[data-value=tempo] .map-chip-value").TextContentAsync();
-        // not overridden, its box the state, what the song chose read out with it
-        await Assert.That(await selected.Locator(".map-value[data-value=tempo] .map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {tempo}");
+        // not overridden, its box the state, what the song chose in its popover, read out with it
+        await Assert.That(await selected.Locator(".map-value[data-value=tempo] .map-set-popover .map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {tempo}");
         await Assert.That(await selected.Locator(".map-export").CountAsync()).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
     }

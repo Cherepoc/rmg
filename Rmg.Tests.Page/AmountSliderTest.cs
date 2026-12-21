@@ -109,7 +109,16 @@ public sealed class AmountSliderTest(Site site)
 
     private static ILocator Output(SongPage page) => Row(page).Locator("output.map-set-amount");
 
-    private static async Task<string> State(ILocator row) => await row.Locator(".map-set-state").TextContentAsync() ?? "";
+    /// <summary>A row's second line's state, which never says what the song chose: its popover does.</summary>
+    private static async Task<string> State(ILocator row)
+    {
+        var state = await row.Locator(".map-set-state").TextContentAsync() ?? "";
+        await Assert.That(state).DoesNotContain("the song chose");
+        return state;
+    }
+
+    /// <summary>What the song chose, as the row's popover says it.</summary>
+    private static async Task<string> Chose(ILocator row) => await row.Locator(".map-set-popover .map-set-chose").TextContentAsync() ?? "";
 
     private static async Task<double> ValueOf(ILocator slider) => double.Parse(await slider.InputValueAsync(), CultureInfo.InvariantCulture);
 
@@ -171,7 +180,7 @@ public sealed class AmountSliderTest(Site site)
         var request = await Asked(page, () => Slider(page).PressAsync("ArrowRight"));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {Energy} - {raised.ToString("0.##", CultureInfo.InvariantCulture)} -"]);
         await Assert.That(page.Since(before).Count).IsEqualTo(1);
-        await page.Until(() => page.Page.EvaluateAsync<bool>($"() => document.activeElement?.dataset.focusKey === '{Energy}' && document.activeElement.type === 'range'"), "the slider focused again");
+        await page.Until(() => page.Page.EvaluateAsync<bool>($"() => document.activeElement?.dataset.focusKey === '{Energy}' && document.activeElement.type === 'range'"), "the slider focused again", 30);
         await Assert.That(await Row(page).Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         await Assert.That(await Slider(page).GetAttributeAsync("aria-valuetext")).IsEqualTo(EnergyText(raised));
 
@@ -179,7 +188,7 @@ public sealed class AmountSliderTest(Site site)
         // rebuild under load may replace the element the keyboard's focus was on
         request = await Asked(page, () => Slider(page).PressAsync("ArrowRight"));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {Energy} - {(raised + 0.25).ToString("0.##", CultureInfo.InvariantCulture)} -"]);
-        await page.Until(() => page.Page.EvaluateAsync<bool>($"() => document.activeElement?.dataset.focusKey === '{Energy}'"), "the slider focused again");
+        await page.Until(() => page.Page.EvaluateAsync<bool>($"() => document.activeElement?.dataset.focusKey === '{Energy}'"), "the slider focused again", 30);
         await Assert.That(await Output(page).TextContentAsync()).IsEqualTo(EnergyText(raised + 0.25));
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -207,7 +216,8 @@ public sealed class AmountSliderTest(Site site)
         // ticked: overridden at the nearest step, said so, the note gone
         var request = await Asked(page, () => row.Locator(".map-set-box").ClickAsync());
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {Energy} - {nearest.ToString("0.##", CultureInfo.InvariantCulture)} {(isThis ? AtOf(view, column) : "-")}"]);
-        await Assert.That(await State(row)).StartsWith($"{EnergyText(nearest)}, overridden (the song chose {EnergyText(drawn)})");
+        await Assert.That(await State(row)).StartsWith($"{EnergyText(nearest)}, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {EnergyText(drawn)}");
         await Assert.That(await Output(page).TextContentAsync()).IsEqualTo(EnergyText(nearest));
         await Assert.That(await Slider(page).GetAttributeAsync("aria-valuetext")).IsEqualTo(EnergyText(nearest));
         await Assert.That(await ValueOf(Slider(page))).IsEqualTo(nearest).Within(1e-9);

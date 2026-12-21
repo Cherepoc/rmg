@@ -4025,8 +4025,56 @@ button.map-set-control {
     font-size: 13px;
 }
 
-.map-set > .map-set-help {
-    padding-left: calc(var(--map-set-box) + var(--map-set-gap));
+/* a row's (?), or its ! where a rule plays it otherwise, in the fourth column */
+.map-set-about {
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    justify-content: center;
+    color: var(--muted);
+}
+
+.map-set-about.is-otherwise {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.map-set-about[aria-expanded="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+/* its popover, in the row's flow under its line, so that the second line stays in sight below it */
+.map-set-popover {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-left: calc(var(--map-set-box) + var(--map-set-gap));
+    padding: 8px 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+.map-set-popover[hidden] {
+    display: none;
+}
+
+.map-set-popover p {
+    margin: 0;
+    font-size: 12px;
+}
+
+.map-set-why {
+    font-weight: 600;
 }
 
 .map-set-help p,

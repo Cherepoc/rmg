@@ -96,7 +96,16 @@ public sealed class ChordsAndSoundTest(Site site)
 
     private static ILocator ChangesTab(SongPage page) => page.Page.Locator("#map-changes-tab");
 
-    private static async Task<string> State(ILocator row) => await row.Locator(".map-set-state").TextContentAsync() ?? "";
+    /// <summary>A row's second line's state, which never says what the song chose: its popover does.</summary>
+    private static async Task<string> State(ILocator row)
+    {
+        var state = await row.Locator(".map-set-state").TextContentAsync() ?? "";
+        await Assert.That(state).DoesNotContain("the song chose");
+        return state;
+    }
+
+    /// <summary>What the song chose, as the row's popover says it and its box and its control read out.</summary>
+    private static async Task<string> Chose(ILocator row) => await row.Locator(".map-set-popover .map-set-chose").TextContentAsync() ?? "";
 
     /// <summary>A cell or a head selected, at This where asked, and its Values unfolded.</summary>
     private static async Task Unfold(SongPage page, ILocator target, string values, bool isThis = false)
@@ -144,7 +153,8 @@ public sealed class ChordsAndSoundTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.instrument.chords {other} -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(row)).StartsWith($"{name}, overridden (the song chose ");
+        await Assert.That(await State(row)).StartsWith($"{name}, overridden");
+        await Assert.That(await Chose(row)).StartsWith("The song chose ");
         foreach (var c in columns)
         {
             await Assert.That(await Cell(page, "chords", c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
@@ -216,7 +226,8 @@ public sealed class ChordsAndSoundTest(Site site)
             await Assert.That(await Head(page, c).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(0);
         }
         // its row at This reading every appearance's set, its box ticked, which unticking takes out
-        await page.Until(async () => (await State(row)).StartsWith($"{other}, overridden (the song chose {drawn})"), "the row read at This as every appearance's");
+        await page.Until(async () => (await State(row)).StartsWith($"{other}, overridden"), "the row read at This as every appearance's");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {drawn}");
         await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         await Assert.That(page.Errors).IsEmpty();
     }

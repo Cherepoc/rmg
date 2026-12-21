@@ -152,6 +152,10 @@ const map = createMap({
     getListen: (part) => ({ mute: muted.has(part), solo: soloed.has(part) }),
     toggleListen: (part, kind) => toggleListening(part, kind),
     tell: (text) => setStatus(text),
+    // said for a while, then quiet again, never in place of an error the line shows
+    announce: (text) => {
+        if (!elements.status.classList.contains("error")) announce(text);
+    },
 });
 elements.songPanel.after(map.element);
 

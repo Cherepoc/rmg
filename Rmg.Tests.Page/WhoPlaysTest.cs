@@ -120,7 +120,16 @@ public sealed class WhoPlaysTest(Site site)
 
     private static ILocator PlaysRow(SongPage page) => Selected(page).Locator(".map-plays");
 
-    private static async Task<string> State(ILocator row) => await row.Locator(".map-set-state").TextContentAsync() ?? "";
+    /// <summary>A row's second line's state, which never says what the song chose: its popover does.</summary>
+    private static async Task<string> State(ILocator row)
+    {
+        var state = await row.Locator(".map-set-state").TextContentAsync() ?? "";
+        await Assert.That(state).DoesNotContain("the song chose");
+        return state;
+    }
+
+    /// <summary>What the song chose, as the row's popover says it and its box and its control read out.</summary>
+    private static async Task<string> Chose(ILocator row) => await row.Locator(".map-set-popover .map-set-chose").TextContentAsync() ?? "";
 
     /// <summary>A cell selected, at This where asked, and its Values unfolded.</summary>
     private static async Task Unfold(SongPage page, string part, int column, bool isThis = false)
@@ -170,7 +179,8 @@ public sealed class WhoPlaysTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.plays {part} 0 -"]);
         await page.Until(async () => (await State(PlaysRow(page))).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(PlaysRow(page))).StartsWith("Rests, overridden (the song chose plays)");
+        await Assert.That(await State(PlaysRow(page))).StartsWith("Rests, overridden");
+        await Assert.That(await Chose(PlaysRow(page))).IsEqualTo("The song chose plays");
         foreach (var c in columns)
         {
             // its cells empty where it rests, and where a rule of the song plays it, said why
@@ -221,7 +231,8 @@ public sealed class WhoPlaysTest(Site site)
         await page.Until(async () => (await State(PlaysRow(page))).Contains(", overridden"), "the row overridden");
         await Assert.That(await PlaysRow(page).Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         var state = await State(PlaysRow(page));
-        await Assert.That(state).StartsWith("Plays, overridden (the song chose rests)");
+        await Assert.That(state).StartsWith("Plays, overridden");
+        await Assert.That(await Chose(PlaysRow(page))).IsEqualTo("The song chose rests");
         var plays = await Cell(page, part, column).GetAttributeAsync("data-plays") == "true";
         // the part playing there, or why not
         if (!plays) await Assert.That(state.Contains(" · played otherwise: rests") || state.Contains(" · played otherwise in ") || state.Contains(" · not applied: ")).IsTrue().Because(state);
@@ -406,7 +417,8 @@ public sealed class WhoPlaysTest(Site site)
         await Assert.That(await page.Page.Locator($".map-cell[data-part='{part}']").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.plays)")).DoesNotContain("true");
         await Assert.That(await head.Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
         await page.Until(async () => (await State(row)).StartsWith("Left out of this song, overridden"), "the row left out");
-        await Assert.That(await State(row)).IsEqualTo("Left out of this song, overridden (the song chose plays)");
+        await Assert.That(await State(row)).IsEqualTo("Left out of this song, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo("The song chose plays");
         // its export gone with it, as it plays nowhere
         await Assert.That(await Selected(page).Locator(".map-export").CountAsync()).IsEqualTo(0);
         await Assert.That(await page.Seed()).IsEqualTo($"{seed} ✎");

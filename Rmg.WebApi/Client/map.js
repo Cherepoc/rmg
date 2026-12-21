@@ -37,6 +37,12 @@ const CONCERN_TAKES = { chords: "Another take of the chord changes", plays: "Ano
 /** Why the only block left playing cannot be dropped, as its ⋯'s Drop and Delete on it say. */
 const ONE_SECTION = "Drop: a song needs one section";
 
+/** How long, in milliseconds, typed numerals rest before what they make is said in the message line. */
+const NUMERALS_SAID_AFTER = 300;
+
+/** Whose a song value's box is, as its popover says it at the corner (daw §3, The corner's song values). */
+const THIS_SONG_ONLY = "Override sets it for this song only; Composition sets it for every song.";
+
 /** The parts a row is shown for, in the mixer's order, the riff's twin beside the riff. */
 const ROW_PARTS = ["melody", "chords", "bass", "pad", "counterMelody", "drum", "riff", "riffTwin", "rhythm", "solo"];
 
@@ -160,11 +166,12 @@ const HOW_PHASE = "daw";
  *     the change did (its message, the appearance or the take it changed, and where a drop joined), <paramref name="undo" />
  *     and <paramref name="redo" /> step through the changes, <paramref name="getListen" /> says whether a part is muted
  *     and soloed on the page, { mute, solo }, which only the page hears, and <paramref name="toggleListen" /> presses one in
- *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line.
+ *     or out, by "mute" or "solo", the parts panel's own, and <paramref name="tell" /> says something on the status line, and <paramref name="announce" /> for a while, never in place
+ *     of an error it shows.
  */
 export function createMap({
     back, playOrPause, stop, playFrom, seekTo, putCursor, atCursor, getForm, getTakes, getSets, getValues, getEvery, letChoose, getChoices, getSectionOptions, getHeard, getUnused, getUnusedValues, getUnusedTakes,
-    getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell,
+    getUnusedSets, change, removeUnused, saveCopy, undo, redo, toggleUnedited, getListen, toggleListen, tell, announce,
 }) {
     const region = html("section", "map");
     region.id = "map-region";
@@ -1650,42 +1657,37 @@ export function createMap({
             select.addEventListener("change", () => setValue(row, options[Number(select.value)].value));
             return { control: select, shown: select };
         }
-        const input = document.createElement("input");
-        input.type = "range";
-        input.className = "map-set-slider";
-        input.min = "0";
-        input.max = String(row.control.last);
-        input.step = "1";
-        input.value = String(value);
-        input.setAttribute("aria-valuetext", row.text(value));
-        input.addEventListener("input", () => input.setAttribute("aria-valuetext", row.text(Number(input.value))));
-        input.addEventListener("change", () => setValue(row, Number(input.value)));
-        const shown = html("span", "map-set-range");
-        shown.append(html("span", "map-set-end", row.control.ends[0]), input, html("span", "map-set-end", row.control.ends[1]));
+        // an amount, its value beside it as a section's is (rangeOf), its steps the panel's
+        const { input, shown } = rangeOf({
+            id: `value-${row.key}`, min: 0, max: row.control.last, step: 1, value, tick: row.chose ?? row.reported, ends: row.control.ends,
+            valueText: row.text(value), changed: (x) => setValue(row, x), said: (x) => ({ text: row.text(x), short: row.text(x) }),
+        });
         return { control: input, shown };
     }
 
     /**
-     *     What a value of the song's says (interaction §1): "132 bpm, overridden (the song chose 120 bpm)" where it is this
-     *     song's own, "(your setting for every song: …)" where your setting gave it; else nothing, its box its state, or "your
-     *     setting for every song". The value as <paramref name="row" /> says it (text), with what it chose and whether your
-     *     setting gives it.
+     *     What a value of the song's says on its second line (interaction §1): "132 bpm, overridden" where it is this song's
+     *     own; else nothing, its box its state, or "your setting for every song". The value as <paramref name="row" /> says
+     *     it (text), with whether your setting gives it.
      */
-    function songValueState(row, value, isOwn) {
-        const chose = row.chose === null ? "" : row.isEvery ? ` (your setting for every song: ${row.text(row.chose)})` : ` (the song chose ${row.text(row.chose)})`;
-        return isOwn ? `${row.text(value)}, overridden${chose}` : row.isEvery ? "Your setting for every song" : "";
+    const songValueState = (row, value, isOwn) => (isOwn ? `${row.text(value)}, overridden` : row.isEvery ? "Your setting for every song" : "");
+
+    /**
+     *     What the song chose of a value of its own, its popover's, read out with its box: "the song chose 120 bpm", or "your
+     *     setting for every song: 120 bpm" where your setting gave it; at <paramref name="value" /> where it is not its own,
+     *     which plays the choice; none where it is and the song says none.
+     */
+    function songValueChose(row, value, isOwn) {
+        const chose = isOwn ? row.chose : value;
+        if (chose === null) return null;
+        return row.isEvery ? `your setting for every song: ${row.text(chose)}` : `the song chose ${row.text(chose)}`;
     }
 
     /**
-     *     What a value of the song's not its own plays, read out with its box: "the song chose 120 bpm"; where your setting
-     *     gives it the value alone, its second line saying whose it is.
-     */
-    const songValueChose = (row, value) => (row.isEvery ? row.text(value) : `the song chose ${row.text(value)}`);
-
-    /**
-     *     A value's row at the corner (interaction §1, §4): its control, and its state, "132 bpm, overridden (the song chose
-     *     120 bpm)" with Use for new songs too where it is this song's own, its box ticked, which ticking gives the value shown
-     *     and unticking takes out; else nothing, or your setting for every song.
+     *     A value's row at the corner (interaction §1, §4; daw §3, The corner's song values): its control, and its state,
+     *     "132 bpm, overridden" with Use for new songs too where it is this song's own, its box ticked, which ticking gives
+     *     the value shown and unticking takes out; else nothing, or your setting for every song. Its popover says what the
+     *     song chose or your setting gave, and that the box is for this song only, Composition for every song.
      */
     function valueRow(row) {
         const values = getValues();
@@ -1706,7 +1708,7 @@ export function createMap({
         for (const line of row.help) help.append(html("p", null, line));
         const element = setRow({
             label: row.name, control, shown: head, state, help, tick: () => setValue(row, value), remove: isOwn ? () => removeValue(row) : null,
-            chose: songValueChose(row, value), actions: isOwn ? [useForNewButton(row)] : [], focusKey: `value:${row.key}`,
+            chose: songValueChose(row, value, isOwn), whose: THIS_SONG_ONLY, actions: isOwn ? [useForNewButton(row)] : [], focusKey: `value:${row.key}`,
         });
         element.classList.add("map-value");
         element.dataset.value = row.key;
@@ -2032,19 +2034,104 @@ export function createMap({
         });
     }
 
+    // a row's (?) or ! open, its popover shown under it, { button, box }; one at a time, none while every one is closed
+    let about = null;
+
+    /** The open popover closed, its button saying so, focus back on it where <paramref name="refocus" /> asks. */
+    function closeAbout(refocus = false) {
+        if (about === null) return;
+        const { button, box } = about;
+        about = null;
+        box.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", outsideAbout, true);
+        if (refocus) button.focus();
+    }
+
+    /** A press outside the open popover and its button, which closes it, focus where the press puts it. */
+    function outsideAbout(event) {
+        if (about !== null && !about.box.contains(event.target) && !about.button.contains(event.target)) closeAbout();
+    }
+
+    /** A row's popover opened by its (?) or its !, any other closed. */
+    function openAbout(button, box) {
+        closeAbout();
+        about = { button, box };
+        box.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        document.addEventListener("pointerdown", outsideAbout, true);
+        // the popover in view, the last row's under the inspector's fold included
+        box.scrollIntoView({ block: "nearest" });
+    }
+
+    /**
+     *     A row's (?), "About ‹label›", or, where a rule plays the value otherwise (<paramref name="otherwise" />, why, ""
+     *     where none does), its !, "‹label›: played otherwise", and the popover it opens under the row: why it plays
+     *     otherwise, the help and what may vary under it, what the song chose (<paramref name="chose" />), the notes that
+     *     explain the value (<paramref name="notes" />), and whose its box is (<paramref name="whose" />, null for none),
+     *     which says nothing of the value and is not read out with the box. Escape closes it, focus back on its button; a press outside it
+     *     closes it. The popover stays in the page closed, so that the box and the control are described by what it says.
+     */
+    function aboutOf({ label, otherwise, help, chose, notes, whose, id, focusKey }) {
+        const isOtherwise = otherwise !== "";
+        const button = html("button", `map-set-about${isOtherwise ? " is-otherwise" : ""}`, isOtherwise ? "!" : "?");
+        button.type = "button";
+        button.dataset.focusKey = `about:${focusKey}`;
+        const name = isOtherwise ? `${label}: played otherwise` : `About ${lowered(label)}`;
+        button.setAttribute("aria-label", name);
+        button.title = name;
+        const box = html("div", "map-set-popover");
+        box.id = `${id}-about`;
+        box.hidden = true;
+        // focusable by a press in it, so that its keys are its own and a remake finds the focus was in it
+        box.tabIndex = -1;
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-controls", box.id);
+        if (isOtherwise) box.append(html("p", "map-set-why", otherwise));
+        if (help !== null) {
+            help.id = `${id}-help`;
+            box.append(help);
+        }
+        const chosen = html("p", "map-set-chose", chose === null ? "" : capitalised(chose));
+        chosen.id = `${id}-chose`;
+        chosen.hidden = chosen.textContent === "";
+        box.append(chosen);
+        const explained = notes.map((note, i) => {
+            const element = html("p", "map-note", note);
+            element.id = `${id}-about-${i}`;
+            return element;
+        });
+        box.append(...explained);
+        if (whose !== null) box.append(html("p", "map-note map-set-whose", whose));
+        button.addEventListener("click", () => (about?.button === button ? closeAbout() : openAbout(button, box)));
+        // Escape on the button or in the popover closes it, not the inspector's own Escape
+        const escape = (event) => {
+            if (event.key !== "Escape" || about?.box !== box) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeAbout(true);
+        };
+        button.addEventListener("keydown", escape);
+        box.addEventListener("keydown", escape);
+        const described = [...(chosen.hidden ? [] : [chosen.id]), ...(help === null ? [] : [help.id]), ...explained.map((x) => x.id)];
+        return { button, box, described };
+    }
+
     /**
      *     A value's row (daw §3, A row): one line of a grid of four columns every row shares, its box, "Override ‹label›",
      *     ticked where it is overridden at the row's reach, which ticking overrides with the value shown (<paramref
      *     name="tick" />, null where none can be, the box then off while unticked) and unticking removes (<paramref
      *     name="remove" />, null where it is not overridden); its label, cut where it is long, whole in its title; its
-     *     control, enabled while unticked and muted, a change to it overriding; and the (?)'s column, empty for now. A second
-     *     line only where it says something: its state (nothing where it is not overridden, the box being its state, else
-     *     "overridden", what a rule played instead, why it was not applied), its notes, its <paramref name="actions" /> and
-     *     Use in every chorus. What the song chose (<paramref name="chose" />, read out only, where it is not overridden), the
-     *     second line and the help describe the box and the control; Delete and Backspace on the row untick it, or say it is
-     *     not overridden.
+     *     control, enabled while unticked and muted, a change to it overriding; and its (?), or its ! where a rule plays it
+     *     otherwise (<paramref name="otherwise" />), opening a popover of the help, what the song chose (<paramref
+     *     name="chose" />), the notes that explain it (<paramref name="about" />) and whose the box is (<paramref name="whose" />),
+     *     and why it plays otherwise first (aboutOf), in the row's flow under its line.
+     *     A second line only where it says something the user must see: its state (nothing where it is not overridden, the
+     *     box being its state, else "overridden", what a rule played instead, why it was not applied), its notes, its
+     *     <paramref name="actions" /> and Use in every chorus. The second line, what the song chose and the help describe
+     *     the box and the control; Delete and Backspace on the row untick it, or say it is not overridden.
      */
-    function setRow({ label, control, shown = control, state, notes = [], help = null, tick, remove = null, use = null, chose = null, actions = [], focusKey }) {
+    function setRow({ label, control, shown = control, state, notes = [], about: explained = [], whose = null, otherwise = "", help = null, tick, remove = null, use = null, chose = null, actions = [], focusKey }) {
         const isTicked = remove !== null;
         const row = html("div", `map-set${isTicked ? " is-overridden" : ""}`);
         row.dataset.focusKey = `row:${focusKey}`;
@@ -2068,7 +2155,8 @@ export function createMap({
         shown.classList.add("map-set-control");
         // a closed list's choice cut where it is long, whole in its title
         if (control instanceof HTMLSelectElement) control.title = control.selectedOptions[0]?.text ?? "";
-        head.append(box, name, shown, html("span", "map-set-about"));
+        const popover = aboutOf({ label, otherwise, help, chose, notes: explained, whose, id: control.id, focusKey });
+        head.append(box, name, shown, popover.button);
         // a row not overridden says nothing of it, where it says nothing else
         const second = html("div", "map-set-second");
         const said = html("p", "map-set-state", stateText(state));
@@ -2092,12 +2180,8 @@ export function createMap({
         second.append(...actions);
         if (use !== null) second.append(useButton(use, focusKey));
         second.hidden = said.hidden && second.childElementCount === 1;
-        // what the song chose read out with the box and the control where it is not overridden, as the ticked state says it
-        const chosen = html("span", "map-set-chose", isTicked || chose === null ? "" : capitalised(chose));
-        chosen.id = `${control.id}-chose`;
-        chosen.hidden = true;
-        if (help !== null) help.id = `${control.id}-help`;
-        const description = [...(chosen.textContent === "" ? [] : [chosen.id]), ...described, ...(help === null ? [] : [help.id])].join(" ");
+        // the state, then what the song chose, the help and the notes the popover holds, from the box and the control alike
+        const description = [...described, ...popover.described].join(" ");
         box.setAttribute("aria-describedby", description);
         if (!control.hasAttribute("aria-describedby")) control.setAttribute("aria-describedby", description);
         row.addEventListener("keydown", (event) => {
@@ -2107,8 +2191,7 @@ export function createMap({
             if (isTicked) remove();
             else tell("Not overridden");
         });
-        row.append(head, second, chosen);
-        if (help !== null) row.append(help);
+        row.append(head, popover.box, second);
         return row;
     }
 
@@ -2164,10 +2247,11 @@ export function createMap({
         const overridden = set === undefined ? [] : setOverridden(address.section, choice, appearanceOfEdit(set));
         const reason = set === undefined ? null : setNotApplied(set);
         const by = own === undefined && set !== undefined ? everyLine(address, lowered(optionLabel(choice, set.option))) : "Overridden";
+        const otherwise = set === undefined || reason !== null || overridden.length === 0 ? "" : `played otherwise: ${playingLabel} (${overridden.join("; ")})`;
         const state = (set === undefined
             ? ""
             : reason !== null ? `${by} · not applied: ${reason}`
-            : overridden.length > 0 ? `${by} · played otherwise: ${playingLabel} (${overridden.join("; ")})`
+            : otherwise !== "" ? `${by} · ${otherwise}`
             : by) + setPrecedence(address, own, choice, null, (x) => lowered(optionLabel(choice, x.option)));
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         // what each appearance of the section plays of it, where they differ, before it is overridden, which pins them all,
@@ -2177,7 +2261,8 @@ export function createMap({
         // nothing shown to override with where nothing of it plays here, which its line says
         const isNone = select.value === "";
         return setRow({
-            label: words.label, control: select, state, notes: [...extraNotes, ...varies, ...(isNone ? ["Nothing of it plays here; pick one to override"] : [])], help: helpOf(words),
+            label: words.label, control: select, state, notes: [...extraNotes, ...varies, ...(isNone ? ["Nothing of it plays here; pick one to override"] : [])],
+            otherwise: otherwise === "" ? "" : capitalised(otherwise), help: helpOf(words),
             tick: isNone ? null : () => putSet(address, choice, select.value, null), remove, chose: `the song plays ${playingLabel}`,
             use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, subjectOf(choice), address.role)), focusKey: choice,
         });
@@ -2240,10 +2325,11 @@ export function createMap({
         const state = (set === undefined ? ""
             : `${own === undefined ? everyLine(address, moved) : `${capitalised(moved)}, overridden`}${reason === null ? "" : ` · not applied: ${reason}`}`)
             + setPrecedence(address, own, choice, setting, (x) => moveWords(words, x.value, inherited));
-        const notes = words.only == null ? [] : [`Only toward ${words.ends[words.only]} changes how it plays.`];
+        // which way it changes how it plays, explained in its popover
+        const explained = words.only == null ? [] : [`Only toward ${words.ends[words.only]} changes how it plays.`];
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         const step = Number(input.step);
-        return setRow({ label, control: input, shown: control, state, notes, remove, chose: "as the song plays",
+        return setRow({ label, control: input, shown: control, state, about: explained, remove, chose: "as the song plays",
             tick: () => putSet(address, choice, setting, step > 0 ? nearestStep(set?.value ?? inherited, step, 0, 1) : set?.value ?? inherited),
             use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, subjectOf(choice), address.role)), focusKey: `${choice}.${setting}` });
     }
@@ -2363,8 +2449,8 @@ export function createMap({
      *     A device's row (interaction §4, How it plays, Effects and tricks), built from the server's entry (sets.js deviceOf):
      *     a switch's on and off, each by its words, a pool's options, a setting's slider between its worded ends; showing what
      *     the song drew at the column its section's rows read (columnRead), its box ticking which overrides with the value
-     *     shown, a setting's at its nearest step; its state, "Changes on the beat, overridden (the song chose changes
-     *     pushed)" where it is set, its box ticked, which unticking removes, else nothing; where it plays otherwise, the server's
+     *     shown, a setting's at its nearest step; its state, "Changes on the beat, overridden", what the
+     *     song chose in its popover, where it is set, its box ticked, which unticking removes, else nothing; where it plays otherwise, the server's
      *     rule, its notes of what else it reaches, and where the appearances drew it otherwise. A value a rule of the column
      *     would play otherwise, as the view offers it, off, marked by why in short, its whole reason its title; one its genre
      *     never draws marked "not one of Rock's" (genreOptionsOf). None where the view gives it no value there, as where its
@@ -2427,7 +2513,7 @@ export function createMap({
             shown = select;
         }
         const told = isPool ? null : option;
-        const state = valueState({
+        const { state, otherwise } = valueState({
             address, choice: device.name, option: told, set, own, drawn: value.drawn, used: value.used, said,
             otherwise: () => playedOtherwise(address, device.name, set, own, { key, said }),
         });
@@ -2442,7 +2528,7 @@ export function createMap({
             notes.push(`The song's ${said(shownValue)}; overridden at ${said({ option, value: stepped })}`);
         const tick = () => (isPool ? putDevice(address, device, shownValue.option, null) : putDevice(address, device, option, stepped));
         const row = setRow({
-            label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes,
+            label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes, otherwise,
             help: helpOf(words), tick, remove, chose: `the song chose ${said(value.drawn)}`, use: useOf(address, own === undefined ? [] : [own], target), focusKey: key,
         });
         row.classList.add("map-device");
@@ -2811,29 +2897,34 @@ export function createMap({
     }
 
     /**
-     *     What a row of a section's value or a cell's who plays says on its second line (interaction §2): nothing where
-     *     nothing is set, its box its state, but "played otherwise: −5" where what plays (<paramref name="used" />, none where
-     *     the row does not say it) is not what the song drew, which its control shows; "+1.0, overridden (the song chose +0.4)"
-     *     where it is overridden, at This under every appearance's set "Every chorus: +1.0", then why it was not applied or
-     *     where it plays otherwise (<paramref name="otherwise" />); and the other reach's set at its address. Each value said
-     *     by <paramref name="said" />, the first capitalised by <paramref name="capital" /> and followed by <paramref
-     *     name="aside" />, as the chords' "· vamped"; the other reach's said by <paramref name="precedence" /> where the row
-     *     words it itself.
+     *     What a row of a section's value or a cell's who plays says (interaction §2), { state, otherwise }: on its second
+     *     line, nothing where nothing is set, its box its state, but "played otherwise: −5" where what plays (<paramref
+     *     name="used" />, none where the row does not say it) is not what the song drew, which its control shows; "+1.0,
+     *     overridden" where it is overridden, what the song chose in its popover, at This under every appearance's set "Every
+     *     chorus: +1.0", then why it was not applied or where it plays otherwise (<paramref name="otherwise" />); and the
+     *     other reach's set at its address. And why it plays otherwise, its !'s popover's first words, "" where it plays as
+     *     shown or as set. Each value said by <paramref name="said" />, the first capitalised by <paramref name="capital" />
+     *     and followed by <paramref name="aside" />, as the chords' "· vamped"; the other reach's said by <paramref
+     *     name="precedence" /> where the row words it itself.
      */
     function valueState({ address, choice, option = null, set, own, drawn, used = undefined, said, otherwise, capital = capitalised, precedence = undefined, aside = "" }) {
         const reason = set === undefined ? null : setNotApplied(set);
         const after = reason !== null ? ` · not applied: ${reason}` : set === undefined ? "" : otherwise();
         // what plays said otherwise than what the song drew, as a tempo by its option and its factor alike are not
-        return (set === undefined ? `${aside}${used === undefined || said(used) === said(drawn) ? "" : ` · played otherwise: ${said(used)}`}`
+        const drift = set === undefined && used !== undefined && said(used) !== said(drawn) ? ` · played otherwise: ${said(used)}` : "";
+        const state = (set === undefined ? `${aside}${drift}`
             : own === undefined ? `${everyLine(address, said(set))}${aside}${after}`
-            : `${capital(said(set))}${aside}, overridden (the song chose ${said(drawn)})${after}`)
+            : `${capital(said(set))}${aside}, overridden${after}`)
             + (precedence ?? setPrecedence(address, own, choice, option, said));
+        // a draw played otherwise, which the view does not say why, said as what plays; a set's, by its rules
+        const why = drift !== "" ? `The song plays it as ${said(used)} here` : reason === null ? stateText(after) : "";
+        return { state, otherwise: why };
     }
 
     /**
      *     A section value's row (interaction §4, Values at a section): its control, a slider of an amount or a select of its
      *     options, showing what the song drew there, its box ticking which overrides with the value shown, an amount at its
-     *     nearest step, a tempo none of the options names leaving it off; its state, "+1.0, overridden (the song chose +0.4)"
+     *     nearest step, a tempo none of the options names leaving it off; its state, "+1.0, overridden", what the song chose in its popover,
      *     where it is set, its box ticked, which unticking removes, else nothing; where it plays otherwise, its notes, its place's step for energy, the song's first
      *     appearance's key and tempo the song's, and where the appearances drew it otherwise. At Every it reads the section's
      *     first appearance that is no variant (columnRead). A value set for every appearance only, the meter, reads and writes
@@ -2871,11 +2962,12 @@ export function createMap({
         // and a set there reaches no other appearance, so that its control is off; a mode or a meter set there none at all
         const isOff = isSongs && (times === 1 || address.at !== null || isFirstSections);
         control.disabled = isOff;
-        const state = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own) });
+        const { state, otherwise } = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own) });
         const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note");
-        // an appearance's energy is its section's and a step by its place
+        // an appearance's energy is its section's and a step by its place, explained in its popover
+        const explained = [];
         if (choice === "section.energy" && Math.abs(appearance.energy - value.used.value) >= 0.05)
-            notes.push(`${capitalised(columnNames[column])} plays ${energyText(appearance.energy)}: its place in the song adds ${energyText(appearance.energy - value.used.value)}`);
+            explained.push(`${capitalised(columnNames[column])} plays ${energyText(appearance.energy)}: its place in the song adds ${energyText(appearance.energy - value.used.value)}`);
         if (set === undefined) notes.push(...variesOf({ ...address, column }, (x) => (x.values?.[choice] === undefined ? undefined : said(x.values[choice].drawn)), (x) => x));
         // the value shown overridden: an amount at its nearest step, said where the song drew it off them; an option by its
         // name, a tempo by the option of its factor, none where no option names it, which a pick of one overrides
@@ -2900,7 +2992,7 @@ export function createMap({
             actions.push(note);
         }
         const row = setRow({
-            label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes,
+            label: isEveryOnly ? `${words.label} · every ${sectionWord(address.role)} only` : words.label, control, shown, state, notes, about: explained, otherwise,
             help: helpOf(words), tick, remove, chose: `the song chose ${said(value.drawn)}`, actions,
             use: useOf(address, own === undefined ? [] : [own], sectionTarget(address.section, address.role)), focusKey: choice,
         });
@@ -2938,7 +3030,7 @@ export function createMap({
      *     shown, as it is typed, as numerals with their chords as the server names them at the column, and Set, offered only
      *     for a count the server says fits, the counts that do said (the view's offers); a numeral that is none said, and set
      *     aside; a flat or a sharp typed that the mode does not make there said, as the mode makes it. Its preview and its
-     *     counts describe the field and are read out as they change.
+     *     counts describe the field; the preview, as it changes, said in the message line (daw §3, The second line).
      */
     function ownChordsField(address, column, given, progression) {
         const box = html("div", "map-chords-own");
@@ -2960,7 +3052,6 @@ export function createMap({
         button.type = "button";
         const shown = html("p", "map-note map-chords-shown");
         shown.id = "map-chords-shown";
-        shown.setAttribute("aria-live", "polite");
         // the counts that fit, as the server counts them, the most first, its chords' own
         const counts = song.view.appearances[column]?.offers?.counts ?? [];
         const said = counts.length < 2 ? counts.join("") : `${counts.slice(0, -1).join(", ")} or ${counts.at(-1)}`;
@@ -2995,7 +3086,19 @@ export function createMap({
             event.preventDefault();
             put();
         });
-        field.addEventListener("input", read);
+        // what is typed said in the message line once it rests a moment, and only where it says something new, rather than
+        // by a live region of the row's own
+        let saying = 0;
+        let lastSaid = shown.textContent;
+        field.addEventListener("input", () => {
+            read();
+            clearTimeout(saying);
+            saying = setTimeout(() => {
+                if (!field.isConnected || shown.textContent === lastSaid) return;
+                lastSaid = shown.textContent;
+                announce(lastSaid);
+            }, NUMERALS_SAID_AFTER);
+        });
         button.addEventListener("click", put);
         read();
         const line = html("div", "map-chords-line");
@@ -3045,8 +3148,8 @@ export function createMap({
     /**
      *     A section's chords' row (interaction §4, Chords): a select of the song's own, the genre's progressions, each named by
      *     its chords from the section's home, off with why in short where it cannot play here, its whole reason its title, and
-     *     Your own…, which opens a field of numerals (ownChordsField); its state, "I–vi–IV–V (C–Am–F–G), overridden (the song
-     *     chose …)", the song's chords named in the mode it drew, "vamped" or "planing" beside what plays where the section holds its
+     *     Your own…, which opens a field of numerals (ownChordsField); its state, "I–vi–IV–V (C–Am–F–G), overridden", what the
+     *     song chose in its popover, the song's chords named in the mode it drew, "vamped" or "planing" beside what plays where the section holds its
      *     chords, where it plays otherwise as the server words it, its box ticked by the sets at its address, which unticking
      *     removes, ticking overriding with the chords shown; this appearance's own template beaten by your own chords in every
      *     appearance said as its override, set aside. Its two values are
@@ -3112,8 +3215,8 @@ export function createMap({
         // this appearance's own template set aside by your own chords in every appearance said as its override, which the
         // second line says is beaten, as a set beaten by another is said; else the set that plays
         const aside = held === null ? "" : ` · ${held}`;
-        const state = own === undefined && owns.length > 0
-            ? `${capital(setSaid(owns[0]))}${aside}, overridden (the song chose ${drawnText})${chordsPrecedence(address, setSaid)}`
+        const { state, otherwise: why } = own === undefined && owns.length > 0
+            ? { state: `${capital(setSaid(owns[0]))}${aside}, overridden${chordsPrecedence(address, setSaid)}`, otherwise: "" }
             : valueState({ address, choice, set, own, drawn: values.progression.drawn, said, otherwise, capital, precedence: chordsPrecedence(address, setSaid), aside });
         const notes = set === undefined ? [] : setOverridden(set.section, set.choice, appearanceOfEdit(set), "note").map(capitalised);
         // the selected template's whole reason, where it cannot play here; another's is its option's title
@@ -3124,7 +3227,7 @@ export function createMap({
         const remove = owns.length === 0 ? null : () => removeSets(address, owns, owns.map(overrideTarget).join("; "));
         const tick = () => putSectionValue(address, set?.choice ?? "progression", set?.option ?? drawn, null);
         const row = setRow({
-            label: sectionValueLabel("progression"), control: select, state, notes, help: helpOf(sectionValueWords("progression")), tick, remove,
+            label: sectionValueLabel("progression"), control: select, state, notes, otherwise: why, help: helpOf(sectionValueWords("progression")), tick, remove,
             chose: `the song chose ${drawnText}`, use: useOf(address, owns, sectionTarget(address.section, address.role)), focusKey: "progression",
         });
         row.classList.add("map-section-value", "map-chords");
@@ -3220,7 +3323,7 @@ export function createMap({
 
     /**
      *     A cell's row of who plays, Plays here (interaction §4, Values at a cell): plays or rests, showing what the song drew there,
-     *     what the song drew, and its state, "Rests, overridden (the song chose plays)" where it is set, its box ticked, which
+     *     what the song drew, and its state, "Rests, overridden", what the song chose in its popover, where it is set, its box ticked, which
      *     unticking removes, else nothing;
      *     where it plays otherwise and why, its notes, and where the song's own draws rest it some times. It reads the cell's
      *     own appearance.
@@ -3235,7 +3338,7 @@ export function createMap({
         select.value = String(set?.value ?? value.drawn.value);
         select.addEventListener("change", () => putPlays(address, Number(select.value)));
         const said = (x) => playsWord(x.value);
-        const state = valueState({
+        const { state, otherwise } = valueState({
             address, choice: PLAYS, option, set, own, drawn: value.drawn, used: value.used, said,
             otherwise: () => playedOtherwise(address, PLAYS, set, own, { key: `${PLAYS}.${option}`, said }),
         });
@@ -3244,7 +3347,7 @@ export function createMap({
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         const words = wordsOf(entryOf(PLAYS), option);
         const row = setRow({
-            label: words.label, control: select, state, notes, help: helpOf(words), tick: () => putPlays(address, (set ?? value.drawn).value), remove,
+            label: words.label, control: select, state, notes, otherwise, help: helpOf(words), tick: () => putPlays(address, (set ?? value.drawn).value), remove,
             chose: `the song chose ${said(value.drawn)}`, use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, option, address.role)), focusKey: `${PLAYS}.${option}`,
         });
         row.classList.add("map-plays");
@@ -3275,7 +3378,7 @@ export function createMap({
 
     /**
      *     A cell's row of the part's instrument (interaction §4, Values at a cell): the role's instruments by name first, then
-     *     every other, showing what the song drew there, and its state, "Violin, overridden (the song chose Electric Guitar (clean))"
+     *     every other, showing what the song drew there, and its state, "Violin, overridden", what the song chose in its popover,
      *     where it is set, its box ticked, which unticking removes, else nothing, one outside the role's list "not in the list"; where a form holds
      *     the part to another, as the server words it. It reads the cell's own appearance; the row head keeps the part's own.
      */
@@ -3297,12 +3400,12 @@ export function createMap({
         select.value = set?.option ?? value.drawn.option;
         select.addEventListener("change", () => putInstrument(address, select.value));
         const said = (x) => `${instrumentLabel(x.option)}${listed.length === 0 || listed.includes(x.option) ? "" : " · not in the list"}`;
-        const state = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own, { said }) });
+        const { state, otherwise } = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own, { said }) });
         const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note").map(capitalised);
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         const words = wordsOf(entryOf(choice), null);
         const row = setRow({
-            label: words.label, control: select, state, notes, help: helpOf(words), tick: () => putInstrument(address, (set ?? value.drawn).option), remove,
+            label: words.label, control: select, state, notes, otherwise, help: helpOf(words), tick: () => putInstrument(address, (set ?? value.drawn).option), remove,
             chose: `the song chose ${said(value.drawn)}`, use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, address.part, address.role)), focusKey: choice,
         });
         row.classList.add("map-instrument-value");
@@ -3382,7 +3485,7 @@ export function createMap({
     /**
      *     A part's row at its row head (interaction §4, Leave out of this song): Leave out of this song, which gives this song
      *     its plays out of its own, its box ticking which gives the song its plays as shown; and its state, "Left out of this
-     *     song, overridden (the song chose plays)" with its box ticked, which unticking brings it back, and Use for new songs
+     *     song, overridden", what the song chose in its popover, with its box ticked, which unticking brings it back, and Use for new songs
      *     too where it is this song's own; else nothing, or your setting for every song.
      */
     function partRow(part) {
@@ -3401,14 +3504,15 @@ export function createMap({
         // said as the corner says a value (songValueState), the song's plays, what it chose or your setting for every song gives
         const value = { text: (x) => (x ? "plays" : "left out of this song"), chose: given.chose, isEvery: given.isEvery };
         const shown = plays === undefined ? given.reported : plays === "on";
-        const said = songValueState(value, shown, plays !== undefined);
+        const isOwn = plays !== undefined;
+        const said = songValueState(value, shown, isOwn);
         const state = said === "" ? "" : capitalised(said);
         const help = html("div", "map-set-help");
         help.append(html("p", null, "Whether the part is in this song: left out, it plays nowhere in it, the song made again without it. Other songs keep it."));
         const element = setRow({
             label: "In this song", control: button, state, notes: refused === null ? [] : [`Cannot be left out: ${refused}.`], help,
             tick: () => keepPlays(part, shown ? "on" : "off"), remove: plays === undefined ? null : () => bringBack(part),
-            chose: songValueChose(value, shown), actions: plays === undefined ? [] : [partForNewButton(part)], focusKey: `part:${part}`,
+            chose: songValueChose(value, shown, isOwn), actions: plays === undefined ? [] : [partForNewButton(part)], focusKey: `part:${part}`,
         });
         element.classList.add("map-part-value");
         element.dataset.part = part;
@@ -4815,8 +4919,11 @@ export function createMap({
     /** The Selected tab's lines for what is selected: where it is, its name, Play from here, its bar pattern, its export, and the song's values at the corner. */
     function showSelected() {
         if (song === null || selected === null) return;
-        // the control focused in the panel, found again by its key once the panel is drawn again
-        const focusKey = selectedPanel.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
+        // the control focused in the panel, found again by its key once the panel is drawn again; in a row's open popover,
+        // which a remake closes, its (?) or its !
+        const focusKey = about?.box.contains(document.activeElement) ? about.button.dataset.focusKey
+            : selectedPanel.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
+        closeAbout();
         const view = song.view;
         const appearance = selectedAppearance() === null ? null : view.appearances[selected.column];
         const ghost = selected.kind === "ghost" ? idOf(selected.key) : null;

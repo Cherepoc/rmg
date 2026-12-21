@@ -231,9 +231,9 @@ public sealed class ChordValuesTest(Site site)
         var section = Section(view, column);
         await Unfold(page, column);
         var row = Row(page, "progression");
-        // not overridden: its box unticked, what the song chose read out with it
+        // not overridden: its box unticked, what the song chose in its popover, read out with it
         await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
-        await Assert.That(await row.Locator(".map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {await DrawnText(view, column)}");
+        await Assert.That(await row.Locator(".map-set-popover .map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {await DrawnText(view, column)}");
 
         var degrees = Other(Chords(view, column, "used"));
         var (request, answer) = await SetOwn(page, string.Join(' ', degrees.Select(x => Roman[x - 1].ToLowerInvariant())));
@@ -279,16 +279,22 @@ public sealed class ChordValuesTest(Site site)
         await Assert.That(counts).IsEquivalentTo(Enumerable.Range(1, Math.Min(played, 64)).Where(x => played % x == 0).Reverse().ToArray(), CollectionOrdering.Matching);
         await Assert.That(counts).IsEquivalentTo(Offers(view, column).GetProperty("counts").EnumerateArray().Select(x => x.GetInt32()).ToArray(), CollectionOrdering.Matching);
         await Assert.That(await row.Locator(".map-chords-field").GetAttributeAsync("aria-describedby")).IsEqualTo("map-chords-shown map-chords-counts");
-        await Assert.That(await row.Locator(".map-chords-shown").GetAttributeAsync("aria-live")).IsEqualTo("polite");
+        // no live region of the row's own: what is typed said in the message line instead (daw §3)
+        await Assert.That(await row.Locator(".map-chords-shown").GetAttributeAsync("aria-live")).IsNull();
+        await Assert.That(await row.Locator("[aria-live]").CountAsync()).IsEqualTo(0);
 
         var field = row.Locator(".map-chords-field");
         await field.FillAsync(string.Join(' ', Enumerable.Repeat("1", played + 1)));
         await Assert.That(await row.Locator(".map-chords-set").IsDisabledAsync()).IsTrue();
         await Assert.That(await row.Locator(".map-chords-shown").TextContentAsync()).Contains("do not fit here");
+        var preview = (await row.Locator(".map-chords-shown").TextContentAsync())!;
+        await page.Until(async () => await page.Status() == preview, "what is typed said in the message line once it rests");
         // a numeral that is none
         await field.FillAsync("I IX");
         await Assert.That(await row.Locator(".map-chords-set").IsDisabledAsync()).IsTrue();
         await Assert.That(await row.Locator(".map-chords-shown").TextContentAsync()).StartsWith("IX is no numeral");
+        preview = (await row.Locator(".map-chords-shown").TextContentAsync())!;
+        await page.Until(async () => await page.Status() == preview, "what is typed said in the message line once it rests");
         await field.FillAsync(string.Join(' ', Enumerable.Repeat("1", played)));
         await Assert.That(await row.Locator(".map-chords-set").IsEnabledAsync()).IsTrue();
         await Assert.That(page.Errors).IsEmpty();
@@ -349,7 +355,8 @@ public sealed class ChordValuesTest(Site site)
         var label = (await TemplateLabels())[template];
         var (request, _) = await Asked(page, () => Row(page, "progression").Locator("select").SelectOptionAsync(template));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} progression {template} - -"]);
-        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).StartsWith($"{label}, overridden (the song chose ");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).StartsWith($"{label}, overridden");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-popover .map-set-chose").TextContentAsync()).StartsWith("The song chose ");
         await Assert.That(await Row(page, "progression").Locator($"select option[value='{template}']").TextContentAsync()).StartsWith($"{chords}, ");
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains($": {label}, overridden");
@@ -453,7 +460,8 @@ public sealed class ChordValuesTest(Site site)
         // this appearance's own template, its box ticked, said as its override set aside by your own chords
         var state = await Row(page, "progression").Locator(".map-set-state").TextContentAsync();
         await Assert.That(await Row(page, "progression").Locator(".map-set-box").IsCheckedAsync()).IsTrue();
-        await Assert.That(state).Matches($@"^.+, overridden \(the song chose .+\), this {role} only · your own chords in every {role} beat this template$");
+        await Assert.That(state).Matches($@"^.+, overridden, this {role} only · your own chords in every {role} beat this template$");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-popover .map-set-chose").TextContentAsync()).StartsWith("The song chose ");
         await Assert.That(await Row(page, "progression").Locator("select").InputValueAsync()).IsEqualTo("own");
 
         await page.Page.Locator(".map-reach-option[data-reach='every']").ClickAsync();

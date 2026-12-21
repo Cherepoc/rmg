@@ -126,7 +126,16 @@ public sealed class DeviceValuesTest(Site site)
 
     private static ILocator Device(SongPage page, string key) => Selected(page).Locator($".map-device[data-value='{key}']");
 
-    private static async Task<string> State(ILocator row) => await row.Locator(".map-set-state").TextContentAsync() ?? "";
+    /// <summary>A row's second line's state, which never says what the song chose: its popover does.</summary>
+    private static async Task<string> State(ILocator row)
+    {
+        var state = await row.Locator(".map-set-state").TextContentAsync() ?? "";
+        await Assert.That(state).DoesNotContain("the song chose");
+        return state;
+    }
+
+    /// <summary>What the song chose, as the row's popover says it and its box and its control read out.</summary>
+    private static async Task<string> Chose(ILocator row) => await row.Locator(".map-set-popover .map-set-chose").TextContentAsync() ?? "";
 
     /// <summary>
     ///     A row not overridden: its box unticked, its line saying nothing, its list showing what the song chose, <paramref
@@ -138,7 +147,7 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
         await Assert.That(await row.Locator("select").InputValueAsync()).IsEqualTo(value);
         var text = (await row.Locator("select").EvaluateAsync<string>("x => x.selectedOptions[0].text")).Split(" · ")[0];
-        var chose = await row.Locator(".map-set-chose").TextContentAsync() ?? "";
+        var chose = await Chose(row);
         await Assert.That(chose).StartsWith("The song chose ");
         var said = chose["The song chose ".Length..];
         // the option capitalised, the read-out mid-sentence
@@ -207,14 +216,15 @@ public sealed class DeviceValuesTest(Site site)
         var row = Device(page, "push.changes");
         await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo("Push");
         await Unticked(row, "1");
-        // its control described by what the song chose, its state and its help
-        await Assert.That(await row.Locator("select").GetAttributeAsync("aria-describedby")).IsEqualTo("map-set-push-changes-chose map-set-push-changes-state map-set-push-changes-help");
+        // its control described by its state, then what the song chose and its help, from its popover
+        await Assert.That(await row.Locator("select").GetAttributeAsync("aria-describedby")).IsEqualTo("map-set-push-changes-state map-set-push-changes-chose map-set-push-changes-help");
 
         var request = await Asked(page, () => row.Locator("select").SelectOptionAsync("0"));
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} push changes 0 -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(row)).StartsWith("Changes on the beat, overridden (the song chose changes pushed)");
+        await Assert.That(await State(row)).StartsWith("Changes on the beat, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo("The song chose changes pushed");
         await Assert.That(await summary.TextContentAsync()).IsEqualTo($"Effects and tricks ({on - 1} on, 1 overridden)");
         foreach (var c in columns)
         {
@@ -244,7 +254,8 @@ public sealed class DeviceValuesTest(Site site)
         // undone: set again
         await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
         foreach (var c in columns) await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
-        await page.Until(async () => (await State(row)).StartsWith("Changes on the beat, overridden (the song chose changes pushed)"), "the set back");
+        await page.Until(async () => (await State(row)).StartsWith("Changes on the beat, overridden"), "the set back");
+        await Assert.That(await Chose(row)).IsEqualTo("The song chose changes pushed");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -291,9 +302,9 @@ public sealed class DeviceValuesTest(Site site)
                 return;
             }
             // unheard, as where the bass has no weak note after another of its chord: the server's note of why where one thing
-            // alone holds them back, else the set shown as it plays, the song's no octaves beside it; another song
-            var notes = await row.Locator(".map-note").AllTextContentsAsync();
-            await Assert.That(notes.Count > 0 || (await State(row)).StartsWith("Octaves, overridden (the song chose no octaves)")).IsTrue()
+            // alone holds them back, on its second line, else the set shown as it plays, the song's no octaves in its popover; another song
+            var notes = await row.Locator(".map-set-second .map-note").AllTextContentsAsync();
+            await Assert.That(notes.Count > 0 || ((await State(row)).StartsWith("Octaves, overridden") && await Chose(row) == "The song chose no octaves")).IsTrue()
                 .Because($"state \"{await State(row)}\", notes {string.Join("; ", notes)}");
             await Assert.That(tries).IsLessThan(8);
             view = await Next(page, x => SecondVerse(x) >= 0);
@@ -369,7 +380,8 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} hatRolls bars 1 -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
         var of = served.GetProperty("words")[0].GetProperty("of").GetString();
-        await Assert.That(await State(row)).StartsWith($"100% of {of}, overridden (the song chose {drawn}% of {of})");
+        await Assert.That(await State(row)).StartsWith($"100% of {of}, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {drawn}% of {of}");
         await Assert.That(await slider.GetAttributeAsync("aria-valuetext")).IsEqualTo($"100% of {of}");
         // its output in short, whole in its title
         await Assert.That(await row.Locator(".map-set-amount").TextContentAsync()).IsEqualTo("100%");
@@ -457,6 +469,17 @@ public sealed class DeviceValuesTest(Site site)
         await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
         await Assert.That(await row.Locator("input[type='range']").InputValueAsync()).IsEqualTo("1");
         await Assert.That(await State(row)).StartsWith("Played otherwise: 0% of ");
+        // its ! in the (?)'s place, its popover saying what plays, then the help
+        var bang = row.Locator(".map-set-about");
+        await Assert.That(await bang.TextContentAsync()).IsEqualTo("!");
+        await Assert.That(await bang.GetAttributeAsync("aria-label")).IsEqualTo($"{await row.Locator(".map-set-label").TextContentAsync()}: played otherwise");
+        await bang.ClickAsync();
+        var popover = row.Locator(".map-set-popover");
+        await Assert.That(await popover.IsVisibleAsync()).IsTrue();
+        await Assert.That(await popover.EvaluateAsync<string[]>("x => [...x.children].filter(c => !c.hidden).slice(0, 2).map(c => c.classList[0])"))
+            .IsEquivalentTo(["map-set-why", "map-set-help"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(await popover.Locator(".map-set-why").TextContentAsync()).IsEqualTo($"The song plays it as {(await State(row))["Played otherwise: ".Length..]} here");
+        await bang.PressAsync("Escape");
 
         // ticked at Every, the request the route answers
         var shown = await Shown(page);
@@ -531,7 +554,8 @@ public sealed class DeviceValuesTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} vamp vamp 1 -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(row)).StartsWith("A vamp on one chord, overridden (the song chose chords that move)");
+        await Assert.That(await State(row)).StartsWith("A vamp on one chord, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo("The song chose chords that move");
         foreach (var c in Columns(view, section)) await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
         // a turnaround, which the vamp now holds, offered off with its reason
         var item = Device(page, "turnaround.turnaround").Locator("option[value='1']");
@@ -583,7 +607,8 @@ public sealed class DeviceValuesTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} callAndResponse calls 1 -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(row)).StartsWith("Call and response, overridden (the song chose no call and response)");
+        await Assert.That(await State(row)).StartsWith("Call and response, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo("The song chose no call and response");
         foreach (var c in Columns(view, section)) await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -743,7 +768,8 @@ public sealed class DeviceValuesTest(Site site)
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.solos {part} 1 -"]);
         await page.Until(async () => (await State(row)).Contains(", overridden"), "the row overridden");
-        await Assert.That(await State(row)).StartsWith($"{Capital(ends[1])}, overridden (the song chose {ends[0]})");
+        await Assert.That(await State(row)).StartsWith($"{Capital(ends[1])}, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {ends[0]}");
         await Assert.That(await Selected(page).Locator(".map-cell-values > summary").TextContentAsync()).IsEqualTo("Values (1 overridden)");
         foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
 
@@ -770,7 +796,8 @@ public sealed class DeviceValuesTest(Site site)
         await page.Page.Locator("#map-selected-tab").ClickAsync();
         await Remade(page, () => page.Page.Locator(".map-header .map-undo").ClickAsync());
         foreach (var c in Columns(view, section)) await Assert.That(await Cell(page, part, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
-        await page.Until(async () => (await State(row)).StartsWith($"{Capital(ends[1])}, overridden (the song chose {ends[0]})"), "the set back");
+        await page.Until(async () => (await State(row)).StartsWith($"{Capital(ends[1])}, overridden"), "the set back");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {ends[0]}");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -928,8 +955,8 @@ public sealed class DeviceValuesTest(Site site)
                     if (!has)
                         continue;
                     await Assert.That(await row.Locator(".map-set-label").TextContentAsync()).IsEqualTo(words.GetProperty("label").GetString()).Because(key);
-                    await Assert.That(await row.Locator(".map-set-help").TextContentAsync()).StartsWith(words.GetProperty("help").GetString()!).Because(key);
-                    await Assert.That(await row.Locator(".map-set-varies").TextContentAsync()).IsEqualTo(words.GetProperty("varies").GetString()).Because(key);
+                    await Assert.That(await row.Locator(".map-set-popover .map-set-help").TextContentAsync()).StartsWith(words.GetProperty("help").GetString()!).Because(key);
+                    await Assert.That(await row.Locator(".map-set-popover .map-set-varies").TextContentAsync()).IsEqualTo(words.GetProperty("varies").GetString()).Because(key);
                     if (kind != "switch")
                         continue;
                     var ends = words.GetProperty("ends").EnumerateArray().Select(x => x.GetString()!).ToArray();

@@ -110,7 +110,16 @@ public sealed class OverrideBoxTest(Site site)
 
     private static ILocator Box(ILocator row) => row.Locator(".map-set-box");
 
-    private static async Task<string> State(ILocator row) => await row.Locator(".map-set-state").TextContentAsync() ?? "";
+    /// <summary>A row's second line's state, which never says what the song chose: its popover does.</summary>
+    private static async Task<string> State(ILocator row)
+    {
+        var state = await row.Locator(".map-set-state").TextContentAsync() ?? "";
+        await Assert.That(state).DoesNotContain("the song chose");
+        return state;
+    }
+
+    /// <summary>What the song chose, as the row's popover says it and its box and its control read out.</summary>
+    private static async Task<string> Chose(ILocator row) => await row.Locator(".map-set-popover .map-set-chose").TextContentAsync() ?? "";
 
     /// <summary>The second line's notes.</summary>
     private static Task<IReadOnlyList<string>> Notes(ILocator row) => row.Locator(".map-set-second .map-note").AllTextContentsAsync();
@@ -160,7 +169,8 @@ public sealed class OverrideBoxTest(Site site)
         var request = await Asked(page, () => Box(row).ClickAsync());
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {Feel} {drawn} - -"]);
         await Assert.That(await Box(row).IsCheckedAsync()).IsTrue();
-        await Assert.That(await State(row)).StartsWith($"{shown}, overridden (the song chose {said})");
+        await Assert.That(await State(row)).StartsWith($"{shown}, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {said}");
         await Assert.That(await page.Status()).Contains($": {said}, overridden.");
 
         // unticked: the override removed, the song as it was
@@ -175,7 +185,8 @@ public sealed class OverrideBoxTest(Site site)
         request = await Asked(page, () => row.Locator("select").SelectOptionAsync(other));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} {Feel} {other} - -"]);
         await Assert.That(await Box(row).IsCheckedAsync()).IsTrue();
-        await Assert.That(await State(row)).StartsWith($"{(await TextOf(row, other)).Shown}, overridden (the song chose {said})");
+        await Assert.That(await State(row)).StartsWith($"{(await TextOf(row, other)).Shown}, overridden");
+        await Assert.That(await Chose(row)).IsEqualTo($"The song chose {said}");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -206,8 +217,9 @@ public sealed class OverrideBoxTest(Site site)
         var request = await Asked(page, () => Box(row).ClickAsync());
         await Assert.That(Sets(request)).IsEquivalentTo([every, $"{section} {Feel} {other} - {AtOf(view, second)}"]);
         await Assert.That(await Box(row).IsCheckedAsync()).IsTrue();
-        await Assert.That(await State(row)).StartsWith($"{shown}, overridden (the song chose ");
+        await Assert.That(await State(row)).StartsWith($"{shown}, overridden");
         await Assert.That(await State(row)).Contains($", this {word} only · every {word}: {said}, set aside here");
+        await Assert.That(await Chose(row)).StartsWith("The song chose ");
         await Assert.That(await Head(page, second).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(1);
 
         // at Every, the second plays its own, said on the second line
@@ -381,7 +393,7 @@ public sealed class OverrideBoxTest(Site site)
         await Unfold(page, column, "every");
         var row = Row(page, Feel);
         var (_, said) = await TextOf(row, drawn);
-        var help = (await row.Locator(".map-set-help").TextContentAsync())!.Trim();
+        var help = (await row.Locator(".map-set-popover .map-set-help").TextContentAsync())!.Trim();
         // not overridden: what the song chose, then the help, from the box and the control alike
         await Assert.That(await Described(Box(row))).IsEqualTo($"The song chose {said} | {help}");
         await Assert.That(await Described(row.Locator("select"))).IsEqualTo(await Described(Box(row)));
@@ -392,10 +404,10 @@ public sealed class OverrideBoxTest(Site site)
         await page.Until(async () => await page.Page.EvaluateAsync<string?>("() => document.activeElement?.dataset.focusKey ?? null") == $"box:{Feel}", "the box focused again");
         await Assert.That(await Box(row).IsCheckedAsync()).IsTrue();
 
-        // overridden: its state, then the help
+        // overridden: its state, then what the song chose and the help, from its popover
         var state = await State(row);
-        await Assert.That(state).StartsWith(", overridden (the song chose ".Insert(0, (await TextOf(row, drawn)).Shown));
-        await Assert.That(await Described(Box(row))).IsEqualTo($"{state} | {help}");
+        await Assert.That(state).StartsWith($"{(await TextOf(row, drawn)).Shown}, overridden");
+        await Assert.That(await Described(Box(row))).IsEqualTo($"{state} | The song chose {said} | {help}");
         await Assert.That(await Described(row.Locator("select"))).IsEqualTo(await Described(Box(row)));
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -411,16 +423,23 @@ public sealed class OverrideBoxTest(Site site)
         if (await effects.CountAsync() > 0 && await effects.GetAttributeAsync("open") is null) await effects.Locator(":scope > summary").ClickAsync();
         await Assert.That((int)(await page.Page.Locator(".map-inspector").BoundingBoxAsync())!.Width).IsEqualTo(320);
 
-        // every row's box, label and control on one line of the shared columns, each control one width and 28 px tall
+        // every row's box, label, control and (?) on one line of the shared columns, each control one width and 28 px tall,
+        // the (?) after it within the inspector; the help no longer under the row
+        var right = await page.Page.Locator(".map-inspector").EvaluateAsync<double>("x => x.getBoundingClientRect().right");
         var rows = await Selected(page).Locator(".map-set-head").EvaluateAllAsync<double[][]>(
-            "xs => xs.filter(x => x.offsetParent !== null).map(x => [...x.children].slice(0, 3).map(c => c.getBoundingClientRect()).flatMap(b => [b.top, b.bottom, b.left, b.width, b.height]))");
+            "xs => xs.filter(x => x.offsetParent !== null).map(x => [...x.children].slice(0, 4).map(c => c.getBoundingClientRect()).flatMap(b => [b.top, b.bottom, b.left, b.width, b.height]))");
         await Assert.That(rows.Length).IsGreaterThan(3);
+        await Assert.That(await Selected(page).Locator(".map-set > .map-set-help").CountAsync()).IsEqualTo(0);
+        await Assert.That(await Selected(page).Locator(".map-set-popover").EvaluateAllAsync<bool>("xs => xs.every(x => x.offsetParent === null)")).IsTrue();
         foreach (var row in rows)
         {
-            var (box, label, control) = (row[..5], row[5..10], row[10..15]);
+            var (box, label, control, about) = (row[..5], row[5..10], row[10..15], row[15..20]);
             // centred on one line
             await Assert.That(Math.Abs((box[0] + box[1]) / 2 - (control[0] + control[1]) / 2)).IsLessThan(2);
             await Assert.That(Math.Abs((label[0] + label[1]) / 2 - (control[0] + control[1]) / 2)).IsLessThan(2);
+            await Assert.That(Math.Abs((about[0] + about[1]) / 2 - (control[0] + control[1]) / 2)).IsLessThan(2);
+            await Assert.That(about[2]).IsGreaterThanOrEqualTo(control[2] + control[3]);
+            await Assert.That(about[2] + about[3]).IsLessThanOrEqualTo(right);
             await Assert.That(control[4]).IsEqualTo(28).Within(0.5);
             await Assert.That(control[2]).IsEqualTo(rows[0][12]).Within(0.5);
             await Assert.That(control[3]).IsEqualTo(rows[0][13]).Within(0.5);
