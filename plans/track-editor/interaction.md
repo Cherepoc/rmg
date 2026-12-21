@@ -35,12 +35,12 @@ and the edits record the engine returns.
 
 | State | When | Badge | Row text in the inspector |
 |---|---|---|---|
-| **The song's** | no edit addresses or covers it | none | nothing (a value's row its value alone: "Energy: +0") |
+| **The song's** | no edit addresses or covers it | none | nothing (a value's row its box unticked, its control showing what the song chose, muted; DAW, its value said before) |
 | **Your take n** | a take of its own | `⚄n`, filled | "Take n" ‹ › · ⚄ · Remove |
 | **From ‹broader›'s take n** | a broader take covers it (the deepest only) | `⚄n`, unfilled | "From the chorus's take 2" · [Keep the original] |
 | **Kept original** | a take 0 here | `=` | Uncovered: "Original, kept: plays as the song made it" · Remove. Under a broader take: "Original, kept: its own part, over what the chorus shares (its chords, feel and energy)", and from 2e [Keep the chords too] |
 | **Not applied** | its target is gone or unknown | none | only in Changes: "Not applied: ‹reason›" · Remove |
-| **Overridden** (beside any of the above) | a value set here | `●`, named "overridden" | "Energy: +1, overridden (the song chose +0)" · Remove |
+| **Overridden** (beside any of the above) | a value set here | `●`, named "overridden" | its box ticked, "Energy: +1, overridden (the song chose +0)" on its second line; unticking removes it (DAW; Remove before) |
 
 - **Where badges sit.** At the cell's top right: the take's badge, then `●` if the cell has a set of its own. A bar
   pattern's badge sits at that bar's x position in the cell, and on every bar of its letter in the detail view's bar
@@ -63,7 +63,9 @@ and the edits record the engine returns.
 - **A section's tempo set** is the tempo of every appearance it reaches, whatever each would have drawn: "Tempo: 132,
   ×1.1 the song's, overridden (the song chose 120)".
 - **A value outside the genre's pool:** "not one of Rock's".
-- **A set value a rule overrode:** "Overridden · played as ‹what plays›: ‹rule label›". Among them: a key or tempo set
+- **A set value a rule overrode:** one form at This and at Every (DAW): "· played otherwise: ‹what plays› (‹rule label›)"
+  at This, a part's rhythm and feel's "Overridden · played otherwise: ‹what plays› (‹rule label›)" too, and "· played
+  otherwise in the 1st verse: ‹what plays› (‹rule label›)" at Every. Among them: a key or tempo set
   on the section heard first ("played as the song's: it plays first"), a key of +7 ("played as −5"), a key set on a
   section that loops the first ("follows the section it loops").
 - **Deeper layers stray around a set.** Every set row's help ends with one line saying what may still vary under it,
@@ -73,9 +75,9 @@ and the edits record the engine returns.
 
 | State | Chip shows | Row text |
 |---|---|---|
-| The song's | the value | the value alone |
-| Your setting (Composition panel, every song) | the value | "your setting for every song" |
-| Overridden (this song, 2e) | `●` value, "overridden:" to a screen reader | "132 bpm, overridden (the song chose 120)" · Remove · Use for new songs too |
+| The song's | the value | nothing, its box unticked (DAW; the value alone before) |
+| Your setting (Composition panel, every song) | the value | "Your setting for every song", its box unticked |
+| Overridden (this song, 2e) | `●` value, "overridden:" to a screen reader | its box ticked, "132 bpm, overridden (the song chose 120)" · Use for new songs too on its second line; unticking removes it (DAW; Remove before) |
 | Sections kept (2b) | the real length, "· sections kept", titled "The song's length follows its sections" | on length, experimental, the facets, genre, mood, tempo and meter: "sections kept: [Let the sections change]" |
 | Your order (2a) | the real length, "· your order" | as sections kept where the song has a length target; else none |
 
@@ -130,7 +132,7 @@ and **your order**.
 | **Restore the song's order** | removes every change to the order, the intro's and the last chorus's included. From 2b, sections kept stay while a section edit needs them | | 2a |
 | **Let the sections change / Keep the sections** | removes / adds again sections kept (F5). Where you have an order of your own it reads "Let the sections change (your order goes)", and its message names the order's changes it removed, with Undo | | 2b |
 | **Undo / Redo** | the last change, the song's whole snapshot (§6). Every note-changing change to this song counts: map, chips, panels, Remove | Ctrl+Z; Shift+Ctrl+Z or Ctrl+Y (on a Mac only ⇧⌘Z) | 2a |
-| **Remove** | takes away edits, wherever offered: on a row its one edit; on a cell or row head, all of its own edits at the switch's reach; on a column head, the section's own edits only, the parts' own staying. One change, named: "Removed 2 edits of every chorus; the parts' own edits stay". On Changes rows it is ✕, named "Remove ‹row›" | Delete or Backspace (grid, inspector) | 2a |
+| **Remove** | takes away edits, wherever offered: on a row its one edit, by unticking its box (DAW; a Remove button before); on a cell or row head, all of its own edits at the switch's reach; on a column head, the section's own edits only, the parts' own staying. One change, named: "Removed 2 edits of every chorus; the parts' own edits stay". On Changes rows it is ✕, named "Remove ‹row›" | Delete or Backspace (grid, inspector) | 2a |
 | **Hear it** | plays the target's next appearance; after a Drop, from the bar before the join | | 2a |
 | **Back to your edited song** | returns to the edited song just left (§5) | | 2a |
 | **Save a copy in So far** | duplicates the current entry at once | | 2a |
@@ -145,7 +147,7 @@ and **your order**.
 | **Every chorus \| This chorus (the 2nd)** (the switch) | which appearances the next edit reaches (§4) | A (grid) | 2f |
 | **Use in every chorus** | moves an edit made for one appearance to the section, replacing the section's own | | 2f |
 | **Leave out of this song** | a part plays in no section | | 3a |
-| **Override ‹name›** ("Override tempo", "Override bass") | the Composition and Parts panels' box, titled "Tick to set it yourself; untick to let the song choose it": ticked, the value shown is used for every song; unticked, the song chooses it (DAW; "Give the ‹name›" before) | | DAW |
+| **Override ‹name›** ("Override tempo", "Override bass") | the Composition and Parts panels' box, titled "Tick to set it yourself; untick to let the song choose it": ticked, the value shown is used for every song; unticked, the song chooses it (DAW; "Give the ‹name›" before). Every row of the inspector has one too, "Override ‹label›" ("Override energy"), titled the same: ticking overrides with the value shown, unticking removes the override, a change to its control ticks it; off while unticked only where no option names the value shown | Delete or Backspace on a ticked row (inspector) | DAW |
 
 - **Keys.** Ctrl is ⌘ on a Mac. Backspace does whatever Delete does, everywhere. Letters (with or without Ctrl) are
   read by `event.code`, so they work on any layout, Cyrillic and Greek included. [ and ] are read by `event.key`, AltGr
@@ -158,8 +160,9 @@ and **your order**.
   holds shows at its cell and in Changes, with Remove. The Drums part is the drums' scope, fills included; the Chords
   part is the comping part; the solo part is the **Soloist**. Never All, Harmony, Arrangement or cell.
 - **Override.** One word for a value set by you, where the page said "set by you" and "chosen by the song" before
-  (DAW): a row not overridden says nothing of it; one overridden says "+1, overridden (the song chose +0)", "overridden
-  in every chorus" at This under every appearance's; the `●` badge is named "overridden", as a cell's, a head's and a
+  (DAW): a row not overridden says nothing of it, its box unticked; one overridden says "+1, overridden (the song chose
+  +0)", its box ticked; at This under every appearance's, its box unticked, "Every chorus: +1" (DAW; "overridden in every
+  chorus" before); the `●` badge is named "overridden", as a cell's, a head's and a
   row head's names say it; the folded summaries count "Values (2 overridden)", "Facets (1 overridden)", "Effects and
   tricks (3 on, 1 overridden)"; an option's label names it alone. **Messages and Changes rows**, one pattern, target
   first: "Energy in every chorus: +1, overridden", "Chords' instrument in the bridge: Clean, overridden", "Bass' figure
@@ -214,6 +217,27 @@ that adds a line brings it back once). It names only what the phase has:
 - 3a adds: "Each value plays as the song made it unless you override it." (DAW; "Each value is chosen by the song or set
   by you" before).
 
+**A value's row** (DAW): one line of four columns every row shares, `[☐] Label ……… [control] (?)`, the box column's
+head saying *Override* once over each group of rows; every control one width and 28 px tall, a closed list's choice or
+a label longer than its column cut with "…", whole in its title and its name; at the narrowest inspector (320 px) the
+control column shrinks rather than wrapping. The box, "Override ‹label›", ticked where the row is overridden at the
+switch's reach: ticking overrides with the value shown, the set that reaches the row or else what the song drew, never
+what a rule plays, an amount off its steps at its nearest step ("The song's +0.27; overridden at +0.25", an energy said
+to two places); a part's feel, figure and arpeggio, which the view gives only as they play, with what plays. A box
+unticked is off only where it has nothing to override with, and its second line says why: a tempo no option names ("The
+song's 164 bpm, ×1.37, none of the options; pick one to override"), a pool of which nothing plays here ("Nothing of it
+plays here; pick one to override"), All drums where no drum plays ("No drum plays here to override") or where the drums
+are set apart ("Set per drum: set each in its role's tab to override it"), and the first section's key, tempo, mode and
+meter, whose controls are off too ("Plays in the song's key: set it at the song"). The control is enabled while unticked,
+muted, and a change to it ticks the box. A second line only where the row says something: its state, its notes
+("varies", "played otherwise: ‹what plays›", "every chorus: ‹value›", "the 2nd chorus plays its own"), Use in every
+chorus, Use for new songs too, set it at the song. What the song chose (where it is not overridden; at the corner, your
+setting for every song's value alone, its line saying whose it is), the second line, its notes among them set it at the
+song, and the help describe the box and the control. A button that is the row's control, Leave out of this song, is named
+by its own words, not the row's label. The box, the control and the second line's buttons keep focus across a remake,
+a button gone with the override it moved, as Use for new songs too, leaving it on the row's box. The help stays under the row
+until the (?) (C2c).
+
 ### "Selected", top to bottom
 
 At a **cell** (a part in a section):
@@ -264,10 +288,12 @@ sections."
   This they stay editable, labelled "every chorus only", the outline shows every chorus while one is focused, and the
   message says "Meter in every chorus: 3/4, overridden (it cannot differ between choruses)".
 - **Rows at This:** "Take 4, the 2nd chorus only (every chorus: take 2)", with Remove and Use in every chorus. A value
-  reads "Energy: +2, overridden (the song chose +0), this chorus only · every chorus: +1, set aside here"; under every
-  appearance's alone, "+1, overridden in every chorus (the song chose +0)".
+  reads "Energy: +2, overridden (the song chose +0), this chorus only · every chorus: +1, set aside here", its box
+  ticked, Use in every chorus on its second line; under every appearance's alone, its box unticked, "Every chorus: +1",
+  which ticking makes this appearance's own (DAW; "+1, overridden in every chorus (the song chose +0)" before).
 - **Rows at Every:** "Take 2 · the 2nd chorus plays its own take 4". A value drawn per appearance shows "varies: 3 of
-  4 choruses play the bass".
+  4 choruses play the bass" while nothing is set there, before ticking, as ticking pins them all; a value an appearance
+  sets of its own, "the 2nd chorus plays its own: +2".
 
 ### How it plays (RF, then 3c)
 
@@ -466,7 +492,8 @@ The map binds no Alt+arrow: Alt+← and Alt+→ stay the browser's Back and Forw
 | U, L, Space, Shift+Space | Hear unedited, Loop, Play/Pause, Play from here |
 | I | the inspector's first row (and the sheet at 760-1039). Esc there returns to the cell |
 
-In the inspector, Delete and Backspace on a row or its control are its Remove. Undo and Redo work anywhere on the page
+In the inspector, Delete and Backspace on a row or its control untick its box, removing its override; on a row not
+overridden the message says "Not overridden" (DAW). Undo and Redo work anywhere on the page
 while the song has an undo stack, sliders and selects included, except in a text field or while a modal (the genre
 editor) is open. Each key is offered only from the phase of its control (§2).
 
@@ -532,10 +559,10 @@ Every remake follows the same steps:
    and said in the drums row's help.
 
 **F4. Set a section's energy** (3a).
-1. Bridge head → Values → Energy: "Energy: +0".
-2. Press +: "Energy: +1, overridden (the song chose +0)"; the energy lane shows the step. A take of the bridge,
-   or a change of order, leaves it at the song's +1.
-3. "Energy in the bridge: +1, overridden. 3 other places changed… [Undo] [Hear it]". Remove takes the override out:
+1. Bridge head → Values → Energy: its box unticked, "+0" shown, muted.
+2. Press + (or tick the box, overriding with +0 as shown): "Energy: +1, overridden (the song chose +0)", the box
+   ticked; the energy lane shows the step. A take of the bridge, or a change of order, leaves it at the song's +1.
+3. "Energy in the bridge: +1, overridden. 3 other places changed… [Undo] [Hear it]". Unticking takes the override out:
    "Energy in the bridge: override removed."
 4. Key reads the same way: "Key: +2, overridden (the song chose +0)". Tempo reads as §1's note. Where a rule overrides the set,
    the row says so (§1).

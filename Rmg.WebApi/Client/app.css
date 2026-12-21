@@ -3385,7 +3385,6 @@ body.editing .map {
 
 .map-value-control {
     display: inline-flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
 }
@@ -3872,7 +3871,11 @@ body.editing .map {
     font-weight: 600;
 }
 
+/* a value's row (daw §3): one line of four columns every row shares, its box, its label, its control and its (?), the
+   control's column shrinking in a narrow inspector rather than wrapping; a second line only where it says something */
 .map-set {
+    --map-set-box: 20px;
+    --map-set-gap: 6px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -3880,14 +3883,112 @@ body.editing .map {
 }
 
 .map-set-head {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: var(--map-set-box) minmax(6em, 1fr) minmax(0, 11em) 20px;
     align-items: center;
-    gap: 8px;
+    gap: var(--map-set-gap);
+    min-height: 28px;
 }
 
-.map-set-label {
-    min-width: 8em;
+.map-set-box {
+    margin: 0;
+    width: 16px;
+    height: 16px;
+    justify-self: center;
+}
+
+.map-set-label,
+.map-set-control {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* every control one width, its column's, and one height */
+.map-set-control {
+    width: 100%;
+    height: 28px;
+    box-sizing: border-box;
+}
+
+select.map-set-control {
+    padding: 0 4px;
+}
+
+span.map-set-control {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+button.map-set-control {
+    display: block;
+    min-height: 0;
+    padding: 0 8px;
+    font-size: 14px;
+}
+
+.map-set-control > select,
+.map-set-control .map-stepper-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.map-set-control > select {
+    height: 28px;
+}
+
+/* a slider inside the corner's control, its column's width */
+.map-set-control > .map-set-range {
+    flex: 1;
+    min-width: 0;
+}
+
+/* the corner's list keeps half its column beside its action, the action cut, whole in its title */
+.map-set-control.map-value-control > select {
+    min-width: 50%;
+}
+
+.map-set-control .map-value-action {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.map-set-control button {
+    min-height: 0;
+    height: 28px;
+    padding: 0 8px;
+    flex: none;
+}
+
+.map-set-control input[type="range"] {
+    flex: 1;
+    min-width: 0;
+}
+
+/* a control not overridden shows what the song chose, muted until a change overrides it */
+.map-set:not(.is-overridden) .map-set-control {
+    color: var(--muted);
+}
+
+.map-set:not(.is-overridden) .map-set-control input[type="range"],
+.map-set:not(.is-overridden) input[type="range"].map-set-control {
+    opacity: 0.6;
+}
+
+/* the box column's head, once over a group of rows */
+.map-set-columns {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 11px;
 }
 
 .map-set-select {
@@ -3903,15 +4004,34 @@ body.editing .map {
 .map-set-end {
     color: var(--muted);
     font-size: 12px;
+    flex: none;
+    max-width: 30%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.map-set-remove {
-    align-self: flex-start;
+/* the second line, under the label and the control: the state, the notes and the row's buttons */
+.map-set-second {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding-left: calc(var(--map-set-box) + var(--map-set-gap));
+}
+
+.map-set-second > button {
+    padding: 2px 8px;
+    font-size: 13px;
 }
 
 .map-set-state {
     margin: 0;
     font-size: 13px;
+}
+
+.map-set > .map-set-help {
+    padding-left: calc(var(--map-set-box) + var(--map-set-gap));
 }
 
 .map-set-help p,

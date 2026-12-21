@@ -130,7 +130,10 @@ public sealed class ChordsAndSoundTest(Site site)
         var own = await head.TextContentAsync();
         await Unfold(page, Cell(page, "chords", column), ".map-cell-values");
         var row = Selected(page).Locator(".map-instrument-value");
-        await Assert.That(await State(row)).IsEqualTo((await row.Locator($"option[value='{drawn}']").TextContentAsync())!);
+        // not overridden: its box unticked, its line saying nothing, its list showing what the song chose
+        await Assert.That(await State(row)).IsEqualTo("");
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await row.Locator("select").InputValueAsync()).IsEqualTo(drawn);
         // the role's own listed first, every other instrument after them
         await Assert.That(await row.Locator("optgroup").EvaluateAllAsync<string[]>("xs => xs.map(x => x.label)")).IsEquivalentTo(["Chords instruments", "Other instruments"], CollectionOrdering.Matching);
         // another of the role's own
@@ -184,6 +187,12 @@ public sealed class ChordsAndSoundTest(Site site)
         var first = Selected(page).Locator(".map-section-value[data-value='section.meter']");
         await Assert.That(await first.Locator("select").IsDisabledAsync()).IsTrue();
         await Assert.That(await first.Locator(".map-song-value").TextContentAsync()).IsEqualTo("Plays in the song's meter: set it at the song");
+        // its box off, the note saying why, which describes it
+        await Assert.That(await first.Locator(".map-set-box").IsDisabledAsync()).IsTrue();
+        var noteId = await first.Locator(".map-song-value").GetAttributeAsync("id");
+        await Assert.That(noteId).IsNotNull();
+        await Assert.That((await first.Locator(".map-set-box").GetAttributeAsync("aria-describedby"))!.Split(' ')).Contains(noteId!);
+        await Assert.That((await first.Locator("select").GetAttributeAsync("aria-describedby"))!.Split(' ')).Contains(noteId!);
 
         var column = Repeated(view);
         var section = Section(view, column);
@@ -206,9 +215,9 @@ public sealed class ChordsAndSoundTest(Site site)
             await Assert.That(await Head(page, c).Locator(".map-set-badge").CountAsync()).IsEqualTo(1);
             await Assert.That(await Head(page, c).Locator(".map-set-badge[data-boxed='true']").CountAsync()).IsEqualTo(0);
         }
-        // its row at This reading every appearance's set, which its Remove takes out
+        // its row at This reading every appearance's set, its box ticked, which unticking takes out
         await page.Until(async () => (await State(row)).StartsWith($"{other}, overridden (the song chose {drawn})"), "the row read at This as every appearance's");
-        await Assert.That(await row.Locator(".map-set-remove").CountAsync()).IsEqualTo(1);
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         await Assert.That(page.Errors).IsEmpty();
     }
 }

@@ -231,7 +231,9 @@ public sealed class ChordValuesTest(Site site)
         var section = Section(view, column);
         await Unfold(page, column);
         var row = Row(page, "progression");
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo(await DrawnText(view, column));
+        // not overridden: its box unticked, what the song chose read out with it
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await row.Locator(".map-set-chose").TextContentAsync()).IsEqualTo($"The song chose {await DrawnText(view, column)}");
 
         var degrees = Other(Chords(view, column, "used"));
         var (request, answer) = await SetOwn(page, string.Join(' ', degrees.Select(x => Roman[x - 1].ToLowerInvariant())));
@@ -448,9 +450,10 @@ public sealed class ChordValuesTest(Site site)
         var template = Fitting(view, columns[1])[0].Option;
         (request, _) = await Asked(page, () => Row(page, "progression").Locator("select").SelectOptionAsync(template));
         await Assert.That(Sets(request)).IsEquivalentTo([chords, $"{section} progression {template} - {appearance}"]);
+        // this appearance's own template, its box ticked, said as its override set aside by your own chords
         var state = await Row(page, "progression").Locator(".map-set-state").TextContentAsync();
-        await Assert.That(state).Contains($"overridden in every {role}");
-        await Assert.That(state).Contains($"your own chords in every {role} beat this template");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-box").IsCheckedAsync()).IsTrue();
+        await Assert.That(state).Matches($@"^.+, overridden \(the song chose .+\), this {role} only · your own chords in every {role} beat this template$");
         await Assert.That(await Row(page, "progression").Locator("select").InputValueAsync()).IsEqualTo("own");
 
         await page.Page.Locator(".map-reach-option[data-reach='every']").ClickAsync();

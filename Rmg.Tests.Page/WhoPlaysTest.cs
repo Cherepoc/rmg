@@ -161,7 +161,10 @@ public sealed class WhoPlaysTest(Site site)
         var section = Section(view, column);
         var columns = Columns(view, section);
         await Unfold(page, part, column);
-        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Plays");
+        // not overridden: its box unticked, its line saying nothing, its control showing what the song chose
+        await Assert.That(await State(PlaysRow(page))).IsEqualTo("");
+        await Assert.That(await PlaysRow(page).Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await PlaysRow(page).Locator("select").InputValueAsync()).IsEqualTo("1");
 
         var (request, answered) = await Asked(page, () => PlaysRow(page).Locator("select").SelectOptionAsync("0"));
 
@@ -172,7 +175,7 @@ public sealed class WhoPlaysTest(Site site)
         {
             // its cells empty where it rests, and where a rule of the song plays it, said why
             if (Plays(answered, c, part, "used") == 0) await Assert.That(await Cell(page, part, c).GetAttributeAsync("data-plays")).IsEqualTo("false");
-            else await Assert.That(await State(PlaysRow(page))).Contains(" plays it: ");
+            else await Assert.That(await State(PlaysRow(page))).Matches(@" · played otherwise in [^:]+: plays");
             await Assert.That(await Badges(page, part, c)).IsEqualTo(1);
             await Assert.That(await BoxedBadges(page, part, c)).IsEqualTo(0);
         }
@@ -207,17 +210,21 @@ public sealed class WhoPlaysTest(Site site)
         var (column, part) = Resting(view)!.Value;
         var section = Section(view, column);
         await Unfold(page, part, column);
-        await Assert.That(await State(PlaysRow(page))).IsEqualTo("Rests");
+        await Assert.That(await State(PlaysRow(page))).IsEqualTo("");
+        await Assert.That(await PlaysRow(page).Locator("select").InputValueAsync()).IsEqualTo("0");
+        await Assert.That(await PlaysRow(page).Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await PlaysRow(page).Locator(".map-set-box").IsEnabledAsync()).IsTrue();
 
         var (request, answered) = await Asked(page, () => PlaysRow(page).Locator("select").SelectOptionAsync("1"));
 
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} section.plays {part} 1 -"]);
         await page.Until(async () => (await State(PlaysRow(page))).Contains(", overridden"), "the row overridden");
+        await Assert.That(await PlaysRow(page).Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         var state = await State(PlaysRow(page));
         await Assert.That(state).StartsWith("Plays, overridden (the song chose rests)");
         var plays = await Cell(page, part, column).GetAttributeAsync("data-plays") == "true";
         // the part playing there, or why not
-        if (!plays) await Assert.That(state.Contains(" · played as rests: ") || state.Contains(" rests it: ") || state.Contains(" · not applied: ") || state.Contains(" · played otherwise: ")).IsTrue();
+        if (!plays) await Assert.That(state.Contains(" · played otherwise: rests") || state.Contains(" · played otherwise in ") || state.Contains(" · not applied: ")).IsTrue().Because(state);
         else await Assert.That(Plays(answered, column, part, "used")).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -287,6 +294,27 @@ public sealed class WhoPlaysTest(Site site)
         // the song chose to play it: the panel shows the draw, not this song's own value, the part not given for every song
         await Assert.That(await PanelPlays(page, "pad").IsCheckedAsync()).IsTrue();
         await Assert.That(await PanelGiven(page, "pad").IsCheckedAsync()).IsFalse();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task UseForNewSongsToo_OnAPartKeptPlaying_LeavesTheFocusOnItsRowsBox()
+    {
+        await using var page = await SongPage.Open(site);
+        await OpenMap(page, x => HasRow(x, "pad"));
+        await page.Page.Locator(".map-row-head[data-part='pad']").ClickAsync();
+        var row = Selected(page).Locator(".map-part-value[data-part='pad']");
+        // ticked: the pad kept playing in this song, its own
+        await Remade(page, () => row.Locator(".map-set-box").ClickAsync());
+        await page.Until(() => row.Locator(".map-set-box").IsCheckedAsync(), "the box ticked");
+        await Assert.That(await State(row)).StartsWith("Plays, overridden");
+
+        await Remade(page, () => row.Locator(".map-use-new").ClickAsync());
+
+        // the button gone with the override it moved, its row's box focused and unticked
+        await page.Until(async () => await page.Page.EvaluateAsync<string?>("() => document.activeElement?.dataset.focusKey ?? null") == "box:part:pad", "the box focused");
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await row.Locator(".map-use-new").CountAsync()).IsEqualTo(0);
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -363,7 +391,11 @@ public sealed class WhoPlaysTest(Site site)
         var head = page.Page.Locator($".map-row-head[data-part='{part}']");
         await head.ClickAsync();
         var row = Selected(page).Locator($".map-part-value[data-part='{part}']");
-        await Assert.That(await State(row)).IsEqualTo("Plays");
+        await Assert.That(await State(row)).IsEqualTo("");
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        // the button named by its own words and titled, its row's label not for it
+        await Assert.That(await row.Locator(".map-leave-out").GetAttributeAsync("title")).IsEqualTo("Leave the part out of this song; other songs keep it");
+        await Assert.That(await row.Locator(".map-set-label").GetAttributeAsync("for")).IsNull();
 
         var request = await Remade(page, () => row.Locator(".map-leave-out").ClickAsync());
 
@@ -393,12 +425,13 @@ public sealed class WhoPlaysTest(Site site)
             await Assert.That(opened.Errors).IsEmpty();
         }
 
-        // Remove brings it back: the song as RMG made it, unedited again (D5)
+        // unticked, it comes back: the song as RMG made it, unedited again (D5)
         await page.Page.Locator("#map-selected-tab").ClickAsync();
         await head.ClickAsync();
-        await Remade(page, () => row.Locator(".map-set-remove").ClickAsync());
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsTrue();
+        await Remade(page, () => row.Locator(".map-set-box").ClickAsync());
         await Assert.That(await page.Page.Locator($".map-cell[data-part='{part}']").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.plays)")).Contains("true");
-        await Assert.That(await State(row)).IsEqualTo("Plays");
+        await Assert.That(await State(row)).IsEqualTo("");
         await Assert.That(await head.Locator(".map-set-badge").CountAsync()).IsEqualTo(0);
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (0)");
         await Assert.That(await page.Seed()).IsEqualTo(seed);

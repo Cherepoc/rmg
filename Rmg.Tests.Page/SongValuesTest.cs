@@ -41,6 +41,9 @@ public sealed class SongValuesTest(Site site)
 
     private static async Task<string> State(SongPage page, string key) => (await Row(page, key).Locator(".map-set-state").TextContentAsync())!;
 
+    /// <summary>What a row not overridden reads out with its box and its control: "The song chose 120 bpm".</summary>
+    private static async Task<string> Chose(SongPage page, string key) => (await Row(page, key).Locator(".map-set-chose").TextContentAsync())!;
+
     private static ILocator Chip(SongPage page, string key) => page.Page.Locator($".map-chip-button[data-value='{key}']");
 
     /// <summary>A value's slider moved to a step and let go of, as a hand does.</summary>
@@ -92,7 +95,10 @@ public sealed class SongValuesTest(Site site)
         await OpenMap(page);
         var panel = await page.Given();
         var drawn = await PanelTempo(page).InputValueAsync();
-        await Assert.That(await State(page, "tempo")).IsEqualTo((await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync())!);
+        // not overridden: its box unticked, its line saying nothing, what the song chose read out with its box
+        await Assert.That(await State(page, "tempo")).IsEqualTo("");
+        await Assert.That(await Row(page, "tempo").Locator(".map-set-box").IsCheckedAsync()).IsFalse();
+        await Assert.That(await Chose(page, "tempo")).IsEqualTo($"The song chose {await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync()}");
 
         var (step, before, request) = await SetTempo(page);
 
@@ -101,7 +107,7 @@ public sealed class SongValuesTest(Site site)
         await Assert.That(await State(page, "tempo")).EndsWith($", overridden (the song chose {before})");
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-own").CountAsync()).IsEqualTo(1);
         await Assert.That(await Chip(page, "tempo").Locator(".visually-hidden").TextContentAsync()).IsEqualTo("overridden:");
-        await Assert.That(await Row(page, "tempo").Locator(".map-set-remove").CountAsync()).IsEqualTo(1);
+        await Assert.That(await Row(page, "tempo").Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (1)");
         // Changes lists it first in this song
         await ChangesTab(page).ClickAsync();
@@ -126,9 +132,10 @@ public sealed class SongValuesTest(Site site)
         await Assert.That(await page.Page.Locator("#like").IsDisabledAsync()).IsTrue();
 
         // the song as it was made, which the page answers from the view it kept of it, asking nothing
-        await Remade(page, () => Row(page, "tempo").Locator(".map-set-remove").ClickAsync());
+        await Remade(page, () => Row(page, "tempo").Locator(".map-set-box").ClickAsync());
 
-        await Assert.That(await State(page, "tempo")).IsEqualTo($"{before}");
+        await Assert.That(await State(page, "tempo")).IsEqualTo("");
+        await Assert.That(await Chose(page, "tempo")).IsEqualTo($"The song chose {before}");
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync()).IsEqualTo(before);
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-own").CountAsync()).IsEqualTo(0);
         await Assert.That(await page.Seed()).IsEqualTo(seed);
@@ -293,7 +300,9 @@ public sealed class SongValuesTest(Site site)
         var request = await Remade(page, () => page.SetSetting("tempo", panelStep));
 
         await Assert.That(Given(request!, "tempo")).IsEqualTo(panelStep);
-        await Assert.That(await State(page, "tempo")).EndsWith(" · your setting for every song");
+        await Assert.That(await State(page, "tempo")).IsEqualTo("Your setting for every song");
+        // its read-out the value alone, its line saying whose it is
+        await Assert.That(await Chose(page, "tempo")).IsEqualTo((await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync())!);
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-own").CountAsync()).IsEqualTo(0);
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (0)");
 
@@ -345,9 +354,11 @@ public sealed class SongValuesTest(Site site)
         // the same song, the tempo given for every song in place of its own: answered from the view the page kept of it
         await Remade(page, () => Row(page, "tempo").Locator(".map-use-new").ClickAsync());
 
+        // the button gone with the override it moved, its row's box focused
+        await page.Until(async () => await page.Page.EvaluateAsync<string?>("() => document.activeElement?.dataset.focusKey ?? null") == "box:value:tempo", "the box focused");
         await Assert.That(await given.IsCheckedAsync()).IsTrue();
         await Assert.That(await PanelTempo(page).InputValueAsync()).IsEqualTo(step.ToString());
-        await Assert.That(await State(page, "tempo")).EndsWith(" · your setting for every song");
+        await Assert.That(await State(page, "tempo")).IsEqualTo("Your setting for every song");
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-own").CountAsync()).IsEqualTo(0);
         await Assert.That(await ChangesTab(page).TextContentAsync()).IsEqualTo("Changes (0)");
         await page.Until(async () => (await page.Status()).StartsWith("Tempo: ") && (await page.Status()).Contains(", for new songs too."), "the change said");
@@ -377,7 +388,7 @@ public sealed class SongValuesTest(Site site)
         var step = (int.Parse(await PanelTempo(page).InputValueAsync()) + 9) % 62;
         var request = await Remade(page, () => page.SetSetting("tempo", step));
         await Assert.That(Given(request!, "tempo")).IsEqualTo(step);
-        await Assert.That(await State(page, "tempo")).EndsWith(" · your setting for every song");
+        await Assert.That(await State(page, "tempo")).IsEqualTo("Your setting for every song");
 
         await ChangesTab(page).ClickAsync();
         var group = page.Page.Locator("#map-changes .map-every");
@@ -392,7 +403,8 @@ public sealed class SongValuesTest(Site site)
         await Assert.That(await page.Page.Locator("#song-settings [aria-label='Override tempo']").IsCheckedAsync()).IsFalse();
         await Assert.That(await Chip(page, "tempo").Locator(".map-chip-value").TextContentAsync()).IsEqualTo(before);
         await Assert.That(await page.Page.Locator("#map-changes .map-every").CountAsync()).IsEqualTo(0);
-        await Assert.That(await State(page, "tempo")).IsEqualTo($"{before}");
+        await Assert.That(await State(page, "tempo")).IsEqualTo("");
+        await Assert.That(await Chose(page, "tempo")).IsEqualTo($"The song chose {before}");
         await Assert.That(page.Errors).IsEmpty();
     }
 }

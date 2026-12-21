@@ -143,13 +143,15 @@ public sealed class SetTest(Site site)
         var (_, column, _) = await SetBassFullness(page, 0.25);
         await page.Until(async () => await SetBadges(Cell(page, "bass", column)) == 1, "the ● badge");
 
-        var request = await Remade(page, () => page.Page.Locator(".map-selected .map-set-remove").ClickAsync());
+        // its box unticked
+        var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-rhythm-bass-fullness") });
+        var request = await Remade(page, () => row.Locator(".map-set-box").ClickAsync());
         if (request is not null) await Assert.That(Sets(request)).IsEmpty();
         await page.Until(async () => await SetBadges(Cell(page, "bass", column)) == 0, "the badge gone");
         await Assert.That(await page.Status()).StartsWith("Bass' ");
         await Assert.That(await page.Status()).Contains(": override removed.");
-        var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-rhythm-bass-fullness") });
-        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("As the song plays");
+        await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).IsEqualTo("");
+        await Assert.That(await row.Locator(".map-set-box").IsCheckedAsync()).IsFalse();
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-no-changes").CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
@@ -271,7 +273,7 @@ public sealed class SetTest(Site site)
 
         await Remade(page, () => page.Page.Locator("#map-set-figure-bass").SelectOptionAsync("eighths"));
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-figure-bass") });
-        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Overridden · played as its own rhythm: "), "the rule said");
+        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Overridden · played otherwise: its own rhythm ("), "the rule said");
         await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains(rule);
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(rule);
