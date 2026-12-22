@@ -4386,6 +4386,60 @@ button.map-set-control {
     opacity: 0.6;
 }
 
+/* the Playing block (daw §5): a playing lane's row, a line for each of its points, Add a point at the cursor and the link
+   to its value entry's row */
+.map-playing-block {
+    margin: 4px 0 8px;
+}
+
+.map-point-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin: 2px 0 2px calc(var(--map-set-box, 20px) + 6px);
+    padding: 2px 4px;
+    font-size: 13px;
+}
+
+.map-point-line.is-selected {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.map-point-place {
+    flex: 1 0 9em;
+    font-variant-numeric: tabular-nums;
+}
+
+.map-point-step,
+.map-point-remove {
+    min-height: 0;
+    height: 24px;
+    padding: 0 6px;
+}
+
+.map-point-line .map-set-range {
+    flex: 1 1 8em;
+    min-width: 0;
+}
+
+.map-point-line input[type="range"] {
+    flex: 1;
+    min-width: 0;
+}
+
+.map-point-glide {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.map-points-add,
+.map-points-link {
+    margin: 4px 6px 0 0;
+}
+
 /* the box column's head, once over a group of rows */
 .map-set-columns {
     margin-top: 4px;

@@ -24,41 +24,41 @@ public sealed class LanePointsTest(Site site)
     ///     A verse, a chorus three times and a bridge, [verse, chorus, verse, chorus, bridge, chorus], in 6/8, its beats eighths:
     ///     the bass resting in the bridge, the melody playing throughout.
     /// </summary>
-    private const string Song = "?song=lanes0";
+    internal const string Song = "?song=lanes0";
 
-    private const string LanesKey = "rmg.map.lanes";
+    internal const string LanesKey = "rmg.map.lanes";
 
-    private const string Velocity = "lane:velocity:melody";
+    internal const string Velocity = "lane:velocity:melody";
 
-    private const string Bridge = "the bridge";
+    internal const string Bridge = "the bridge";
 
-    private const int BridgeColumn = 4;
+    internal const int BridgeColumn = 4;
 
-    private static ILocator Lane(SongPage page, string key) => page.Page.Locator($".map-value-lanes [role=row][data-key='{key}']");
+    internal static ILocator Lane(SongPage page, string key) => page.Page.Locator($".map-value-lanes [role=row][data-key='{key}']");
 
-    private static ILocator Cell(SongPage page, string key, int column) => Lane(page, key).Locator($"[role=gridcell][data-column='{column}']");
+    internal static ILocator Cell(SongPage page, string key, int column) => Lane(page, key).Locator($"[role=gridcell][data-column='{column}']");
 
-    private static ILocator Handles(SongPage page, string key, int column) => Cell(page, key, column).Locator(".map-playing-handle");
+    internal static ILocator Handles(SongPage page, string key, int column) => Cell(page, key, column).Locator(".map-playing-handle");
 
-    private static Task<bool> IsFocused(ILocator element) => element.EvaluateAsync<bool>("x => x === document.activeElement");
+    internal static Task<bool> IsFocused(ILocator element) => element.EvaluateAsync<bool>("x => x === document.activeElement");
 
     /// <summary>A script that keeps a choice of lanes shown before the page's first load alone.</summary>
-    private static string Shown(params string[] keys) =>
+    internal static string Shown(params string[] keys) =>
         $"if (!sessionStorage.getItem('kept')) {{ sessionStorage.setItem('kept', '1'); localStorage.setItem('{LanesKey}', {JsonSerializer.Serialize(JsonSerializer.Serialize(new { shown = keys, hidden = Array.Empty<string>(), heights = new { } }))}); }}";
 
     /// <summary>An edited link's fragment, of these point lists, as the page writes it (app.js encodeEdits).</summary>
-    private static string Edits(params JsonObject[] points) =>
+    internal static string Edits(params JsonObject[] points) =>
         Convert.ToBase64String(Encoding.UTF8.GetBytes(new JsonObject { ["points"] = new JsonArray([..points]) }.ToJsonString())).Replace('+', '-').Replace('/', '_').TrimEnd('=');
 
     /// <summary>A link's edits as the page wrote them (app.js decodeEdits' JSON).</summary>
-    private static JsonElement Decoded(string url)
+    internal static JsonElement Decoded(string url)
     {
         var text = url[(url.IndexOf("edits=", StringComparison.Ordinal) + 6)..].Split('&')[0].Replace('-', '+').Replace('_', '/');
         return JsonDocument.Parse(Convert.FromBase64String(text.PadRight(text.Length + (4 - text.Length % 4) % 4, '='))).RootElement.Clone();
     }
 
     /// <summary>A point list of the song's at a column's section, of every appearance, or of the column's own where <paramref name="own" />.</summary>
-    private static JsonObject ListAt(JsonElement view, int column, string choice, string points, bool own = false)
+    internal static JsonObject ListAt(JsonElement view, int column, string choice, string points, bool own = false)
     {
         var appearance = view.GetProperty("appearances")[column];
         var list = new JsonObject
@@ -70,7 +70,7 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>The song's view, as the server serves it unedited.</summary>
-    private static async Task<JsonElement> View(Site site)
+    internal static async Task<JsonElement> View(Site site)
     {
         using var client = new HttpClient { BaseAddress = site.Address, Timeout = TimeSpan.FromSeconds(60) };
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/songs/generate") { Content = JsonContent.Create(new { seed = "lanes0" }) };
@@ -81,7 +81,7 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>The editing view of the song at <paramref name="path" />, its lanes shown, the melody's velocity among them.</summary>
-    private static async Task<SongPage> OpenSong(Site site, string path, string? script = null)
+    internal static async Task<SongPage> OpenSong(Site site, string path, string? script = null)
     {
         var page = await SongPage.Open(site, path, script: script ?? Shown(Velocity, "lane:tempo"));
         await page.Page.SetViewportSizeAsync(1280, 900);
@@ -98,10 +98,10 @@ public sealed class LanePointsTest(Site site)
         return page;
     }
 
-    private static async Task<int> ShownCount(SongPage page) => int.Parse(await page.Page.Locator(".map").GetAttributeAsync("data-shown") ?? "0");
+    internal static async Task<int> ShownCount(SongPage page) => int.Parse(await page.Page.Locator(".map").GetAttributeAsync("data-shown") ?? "0");
 
     /// <summary>Does something that makes the song again, and waits for it made and shown: the one request it was made by.</summary>
-    private static async Task<SongRequest> Remade(SongPage page, Func<Task> act)
+    internal static async Task<SongRequest> Remade(SongPage page, Func<Task> act)
     {
         var before = (Requests: page.Requests.Count, Shown: await ShownCount(page));
         await act();
@@ -113,7 +113,7 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>Does something that shows the song again, from the server or kept, as undo and redo may, and waits for it shown.</summary>
-    private static async Task Shown(SongPage page, Func<Task> act)
+    internal static async Task Shown(SongPage page, Func<Task> act)
     {
         var before = await ShownCount(page);
         await act();
@@ -122,19 +122,19 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>The point lists a request asked for, among its sets, each "section choice option appearance", "-" for none.</summary>
-    private static string[] Lists(SongRequest request) =>
+    internal static string[] Lists(SongRequest request) =>
         request.Body.TryGetProperty("sets", out var sets)
             ? [..sets.EnumerateArray().Where(x => x.GetProperty("choice").GetString()!.StartsWith("lane.")).Select(x => string.Join(' ', x.GetProperty("section").GetInt64(),
                 x.GetProperty("choice").GetString(), x.GetProperty("option").GetString(), x.TryGetProperty("appearance", out var at) ? $"{at.GetProperty("ordinal").GetInt32()}/{at.GetProperty("copy").GetInt32()}" : "-"))]
             : [];
 
-    private static long Section(JsonElement view, int column) => view.GetProperty("appearances")[column].GetProperty("section").GetInt64();
+    internal static long Section(JsonElement view, int column) => view.GetProperty("appearances")[column].GetProperty("section").GetInt64();
 
-    private static string AtOf(JsonElement view, int column) =>
+    internal static string AtOf(JsonElement view, int column) =>
         $"{view.GetProperty("appearances")[column].GetProperty("ordinal").GetInt32()}/{view.GetProperty("appearances")[column].GetProperty("copy").GetInt32()}";
 
     /// <summary>Where a point at a bar and a beat of a column's appearance plays, in seconds, by its bar's start and the song's one tempo.</summary>
-    private static double SecondsOf(JsonElement view, int column, int bar, double beat)
+    internal static double SecondsOf(JsonElement view, int column, int bar, double beat)
     {
         var appearance = view.GetProperty("appearances")[column];
         var start = view.GetProperty("bars")[appearance.GetProperty("firstBar").GetInt32() + bar - 1].GetDouble();
@@ -142,11 +142,11 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>The song's tempo, which is one throughout.</summary>
-    private static double Bpm(JsonElement view) =>
+    internal static double Bpm(JsonElement view) =>
         view.GetProperty("lanes").EnumerateArray().Single(x => x.GetProperty("name").GetString() == "tempo").GetProperty("steps")[0][1].GetDouble();
 
     /// <summary>Where a time is along a lane's cell of a column, in the window's pixels, its x, and its y at the cell's middle or <paramref name="y" /> from its top.</summary>
-    private static async Task<(double X, double Y)> PointOf(SongPage page, JsonElement view, string key, int column, double seconds, double? y = null)
+    internal static async Task<(double X, double Y)> PointOf(SongPage page, JsonElement view, string key, int column, double seconds, double? y = null)
     {
         var appearance = view.GetProperty("appearances")[column];
         var (start, end) = (appearance.GetProperty("start").GetDouble(), appearance.GetProperty("end").GetDouble());
@@ -155,14 +155,14 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>A handle's middle, in the window's pixels.</summary>
-    private static async Task<(double X, double Y)> Middle(ILocator handle)
+    internal static async Task<(double X, double Y)> Middle(ILocator handle)
     {
         var box = (await handle.BoundingBoxAsync())!;
         return (box.X + box.Width / 2, box.Y + box.Height / 2);
     }
 
     /// <summary>A cell focused, and so selected and brought into view, without the click that would put the cursor too.</summary>
-    private static async Task Reach(SongPage page, string key, int column)
+    internal static async Task Reach(SongPage page, string key, int column)
     {
         var cell = Cell(page, key, column);
         await cell.FocusAsync();
@@ -170,7 +170,7 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>A handle dragged by a number of pixels, <paramref name="keys" /> held down while it is.</summary>
-    private static async Task Drag(SongPage page, ILocator handle, double dx, double dy, params string[] keys)
+    internal static async Task Drag(SongPage page, ILocator handle, double dx, double dy, params string[] keys)
     {
         var (x, y) = await Middle(handle);
         await page.Page.Mouse.MoveAsync((float)x, (float)y);
@@ -301,7 +301,7 @@ public sealed class LanePointsTest(Site site)
         await Assert.That(await Cell(page, Velocity, BridgeColumn).Locator(".map-playing-handle.is-selected").CountAsync()).IsEqualTo(0);
         var before = page.Requests.Count;
         await Cell(page, Velocity, BridgeColumn).PressAsync("Delete");
-        await Assert.That(await page.Status()).IsEqualTo("No point selected: press one, or double click it to remove it");
+        await Assert.That(await page.Status()).IsEqualTo("No point selected: press one, or double click it to remove it, or untick the row to remove them all");
         await Cell(page, Velocity, BridgeColumn).PressAsync("g");
         await Assert.That(await page.Status()).IsEqualTo("No point selected: press one, or double click it to remove it");
         // a cell with none says no more
@@ -364,7 +364,7 @@ public sealed class LanePointsTest(Site site)
     }
 
     /// <summary>The selection's switch put at Every, by its button in the inspector.</summary>
-    private static async Task AtEvery(SongPage page)
+    internal static async Task AtEvery(SongPage page)
     {
         var every = page.Page.Locator(".map-reach-option[data-reach='every']");
         await every.ClickAsync();

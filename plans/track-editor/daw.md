@@ -729,7 +729,7 @@ the share of songs and parts where the song itself plays it.
       cursor is not in the bridge".
     - **Enter** from the lanes grid goes to the selected point's line when a point is selected, to the row otherwise.
     - **Where a value entry sets the same thing** (Tempo's `section.tempo`, Velocity's `levels`), a link to that row,
-      "Section tempo: ×1.1 ↗", in its own units, read at the inspector's This or Every. It reveals the existing row (`revealRow`), never a copy.
+      its row's label and its value in its own units, "Tempo: ×1.10 ↗", "Bass' level: 0.6 ↗", the arrow not read out, read at the inspector's This or Every. It reveals the existing row (`revealRow`), never a copy.
     - **Shift+Delete** on a playing lane says "No change here": Same as before is a value lane's.
   - **One lane per thing**: a value entry named by a playing lane is not a value lane of its own (§4), from E2b on,
     E1's registry naming them. Its edits show on the playing lane's curve, and an overridden value entry shows its
@@ -886,7 +886,7 @@ drawn switch, not a form's held program).
    opens Lanes ▾, types "vel" in its filter and ticks Bass › Playing › Velocity; presses Escape to clear the filter,
    and ticks Song › Playing › Swing. Bass velocity moves bar by bar, higher in the choruses, its notes as stems.
    - Arrows down the lanes grid to the bass velocity's bridge cell: the bridge's bass cell is selected. The
-     inspector's Playing block shows `[☐] Bass velocity` and "Bass level: 0.6 ↗". "Add a point at the cursor" is
+     inspector's Playing block shows `[☐] Bass velocity` and "Bass' level: 0.6 ↗". "Add a point at the cursor" is
      disabled (the cursor is in the first verse).
    - Slides the unticked slider to +0.3 ("about +12 MIDI here"): ticked, one commit, the bridge's own point list with
      a point at its start; the bridge plays louder, and the chorus after it starts unadjusted. Undo, redo.

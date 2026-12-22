@@ -3,7 +3,7 @@ import { changesOf, DEFAULT_LANES, defaultLanes, isKeyedByOption, isLaneEntry, i
 import { listenButton } from "./listen.js";
 import { keepChannels, keepRange } from "./midi-filter.js";
 import {
-    adjustmentAt, adjustmentAtY, adjustmentText, adjustmentY, defaultPlaying, DRAWN_WIDTH, isLaneKind, laneDescription, laneValueText, linePath, PLAYING_HEIGHT, PLAYING_HIGHEST,
+    adjustmentAt, adjustmentAtY, adjustmentText, adjustmentY, defaultPlaying, DRAWN_WIDTH, isLaneKind, laneDescription, laneValueText, linePath, neutralOf, PLAYING_HEIGHT, PLAYING_HIGHEST,
     PLAYING_LOWEST, playingKey as laneKey, playingKeyOf, playingLanes, pointsPath, quartersBetween, rangeText, roundedAdjustment, scaleOf, stemsPath, stepAt, stepsWithin,
     takesPoints, timeAfterQuarters,
 } from "./playing.js";
@@ -875,6 +875,7 @@ export function createMap({
             if (element.hasAttribute("aria-selected")) element.setAttribute("aria-selected", "false");
         }
         selected = next;
+        linkedRow = null;
         const marked = next.kind === "block" ? [blocks[next.column]]
             : next.kind === "ghost" ? [laneItems.find((x) => x.isGhost && keyOf(x.id) === next.key).element]
             : next.kind === "head" ? [heads[next.column]]
@@ -2336,9 +2337,10 @@ export function createMap({
      *     A second line only where it says something the user must see: its state (nothing where it is not overridden, the
      *     box being its state, else "overridden", what a rule played instead, why it was not applied), its notes, its
      *     <paramref name="actions" /> and Use in every chorus. The second line, what the song chose and the help describe
-     *     the box and the control; Delete and Backspace on the row untick it, or say it is not overridden.
+     *     the box and the control; Delete and Backspace on the row untick it, or say it is not overridden (<paramref
+     *     name="unticked" />). A row of points (daw §5) names its box itself (<paramref name="box" />, { name, title }).
      */
-    function setRow({ label, control, shown = control, state, notes = [], about: explained = [], whose = null, otherwise = "", help = null, tick, remove = null, use = null, chose = null, actions = [], focusKey }) {
+    function setRow({ label, control, shown = control, state, notes = [], about: explained = [], whose = null, otherwise = "", help = null, tick, remove = null, use = null, chose = null, actions = [], focusKey, box: named = null, unticked = "Not overridden" }) {
         const isTicked = remove !== null;
         const row = html("div", `map-set${isTicked ? " is-overridden" : ""}`);
         row.dataset.focusKey = `row:${focusKey}`;
@@ -2352,8 +2354,8 @@ export function createMap({
         box.dataset.focusKey = `box:${focusKey}`;
         box.checked = isTicked;
         box.disabled = !isTicked && tick === null;
-        box.setAttribute("aria-label", `Override ${lowered(label)}`);
-        box.title = "Tick to set it yourself; untick to let the song choose it";
+        box.setAttribute("aria-label", named?.name ?? `Override ${lowered(label)}`);
+        box.title = named?.title ?? "Tick to set it yourself; untick to let the song choose it";
         box.addEventListener("change", () => (box.checked ? tick() : remove()));
         const name = html("label", "map-set-label", label);
         // a button named by its own words, not its row's label
@@ -2396,19 +2398,19 @@ export function createMap({
             event.preventDefault();
             event.stopPropagation();
             if (isTicked) remove();
-            else tell("Not overridden");
+            else tell(unticked);
         });
         row.append(head, popover.box, second);
         return row;
     }
 
     /**
-     *     The head of the rows' box column, "Override", once over each group of rows, above its first; the boxes named by
-     *     themselves, it is not read out.
+     *     The head of the rows' box column, "Override", once over each group of rows, above its first, "Points" over the
+     *     Playing block's (daw §5); the boxes named by themselves, it is not read out.
      */
     function overrideHeads(panel) {
         for (const parent of new Set([...panel.querySelectorAll(".map-set")].map((x) => x.parentElement))) {
-            const head = html("div", "map-set-columns", "Override");
+            const head = html("div", "map-set-columns", parent.matches(".map-playing-block") ? "Points" : "Override");
             head.setAttribute("aria-hidden", "true");
             parent.querySelector(":scope > .map-set").before(head);
         }
@@ -5353,7 +5355,7 @@ export function createMap({
             const listed = isEdge || !takesPoints(lane) ? null : listAt(lane, column);
             const points = listed === null ? [] : placedPoints(lane, appearances[column], listed.list);
             for (const point of points) cell.append(pointHandle(lane, column, point, listed.isOwn, height));
-            const count = points.length === 0 ? "" : `, ${points.length === 1 ? "a point" : `${points.length} points`}`;
+            const count = points.length === 0 ? "" : `, ${pointsCount(points.length)}`;
             const name = `${lane.name} in ${laneColumnName(column)}: ${rests ? "rests" : rangeText(lane.entry, stepsWithin(lane.steps, span.start, span.end))}${count}`;
             cell.setAttribute("aria-label", name);
             cell.title = name;
@@ -5542,6 +5544,23 @@ export function createMap({
     /** A number of a point's place as its list writes it, to four decimals, as few as it needs: a beat of "2.25". */
     const placeText = (value) => String(Number(value.toFixed(4)));
 
+    /** A number of points in words: "a point", "3 points". */
+    const pointsCount = (count) => (count === 1 ? "a point" : `${count} points`);
+
+    /**
+     *     Why a playing lane's cell takes no points, said where an edit is asked of it: a lane that takes none its description,
+     *     "Melody legato: Read-only: …", the intro's and the ending's "Bass velocity takes no points in the ending yet"; null
+     *     where it takes them.
+     */
+    function noPointsWhy(lane, column) {
+        if (!takesPoints(lane)) return `${lane.name}: ${laneDescription(lane)}`;
+        if (column < 0 || column >= endingColumn()) return `${lane.name} takes no points in ${laneColumnName(column)} yet`;
+        return null;
+    }
+
+    /** What an edit at This says where it would leave an appearance that plays its section's every-appearance list with none of its own: "The 2nd chorus plays every chorus' points: remove them at Every". */
+    const removeAtEvery = (column, role, section) => `${capitalised(columnNames[column])} plays ${possessive(reachOf(role, sectionOf(section).times))} points: remove them at Every`;
+
     /** A playing lane's point lists' choice: "lane.tempo", "lane.velocity.bass". */
     const choiceOfLane = (lane) => pointsChoice(lane.entry.name, lane.part);
 
@@ -5640,7 +5659,7 @@ export function createMap({
         const { times } = sectionOf(target.section);
         // the last point of the section's list for every appearance taken out at This: no list of its own is empty
         if (points.length === 0 && target.isCopied) {
-            tell(`${capitalised(columnNames[target.column])} plays ${possessive(reachOf(target.role, times))} points: remove them at Every`);
+            tell(removeAtEvery(target.column, target.role, target.section));
             return;
         }
         const choice = choiceOfLane(lane);
@@ -5664,17 +5683,42 @@ export function createMap({
         const { bars } = song.view;
         let bar = 0;
         while (bar + 1 < appearance.barCount && bars[appearance.firstBar + bar + 1] <= seconds + 1e-6) bar++;
-        const { start, end } = barSpan(song.view, appearance, bar);
-        const meter = tempoChanges.findLast((x) => x.seconds <= start + 1e-6)?.meter;
-        if (meter === undefined) throw new Error(`The song's file sets no meter by ${start} s.`);
-        const length = quartersBetween(tempoSteps(), start, end);
-        const grid = isFine ? 0.25 : length / Number(meter.split("/")[0]);
+        const { start, length, grid } = beatGrid(appearance, bar, isFine);
         let quarters = Math.round(quartersBetween(tempoSteps(), start, Math.max(seconds, start)) / grid) * grid;
         if (quarters > length - 1e-6) {
             if (bar + 1 < appearance.barCount) return { bar: bar + 2, beat: 1 };
             quarters = Math.ceil((length - 1e-6) / grid - 1) * grid;
         }
         return { bar: bar + 1, beat: Number((quarters + 1).toFixed(4)) };
+    }
+
+    /**
+     *     A bar of an appearance's beats, from 0, as a point is placed on them (daw §5): { start, length, grid }, where it
+     *     starts, its length in quarters, and its beat in quarters, the meter's, an eighth in a /8 meter, or with
+     *     <paramref name="isFine" /> (Shift) a 16th.
+     */
+    function beatGrid(appearance, bar, isFine) {
+        const { start, end } = barSpan(song.view, appearance, bar);
+        const meter = tempoChanges.findLast((x) => x.seconds <= start + 1e-6)?.meter;
+        if (meter === undefined) throw new Error(`The song's file sets no meter by ${start} s.`);
+        const length = quartersBetween(tempoSteps(), start, end);
+        return { start, length, grid: isFine ? 0.25 : length / Number(meter.split("/")[0]) };
+    }
+
+    /**
+     *     A point of a cell edited, in the list an edit writes there (pointsTarget), as one change said <paramref name="said" />:
+     *     <paramref name="edit" /> makes the list's points, { points, point }, the point then selected, none (null) for one
+     *     removed; where the point is not in that list, said so, nothing changed, and false.
+     */
+    function editPoint(lane, column, point, edit, said) {
+        const target = pointsTarget(lane, column);
+        if (!target.points.some((x) => isSamePlace(x, point))) {
+            tell("This point is not in the list your edits write here");
+            return false;
+        }
+        const { points, point: kept } = edit(target.points);
+        putPoints(lane, target, points, kept ?? point, said, kept !== null);
+        return true;
     }
 
     /**
@@ -5720,14 +5764,18 @@ export function createMap({
         markSelectedPoint();
     }
 
-    /** The selected point's handle marked, where its lane and its cell are shown; any other's not. */
+    /** The selected point's handle marked, where its lane and its cell are shown, and its line in the Playing block; any other's not. */
     function markSelectedPoint() {
         for (const handle of valueLanes.querySelectorAll(".map-playing-handle.is-selected")) handle.classList.remove("is-selected");
+        for (const line of selectedPanel.querySelectorAll(".map-point-line")) line.classList.toggle("is-selected", isSelectedPoint(line.dataset));
         if (selected?.point === undefined || selected.lane === undefined) return;
         const cell = cellOf(shownLanes.findIndex((x) => x.key === selected.lane), selected.laneColumn ?? selected.column);
         const handle = [...(cell?.querySelectorAll(".map-playing-handle") ?? [])].find((x) => isSamePlace({ bar: Number(x.dataset.bar), beat: Number(x.dataset.beat) }, selected.point));
         handle?.classList.add("is-selected");
     }
+
+    /** Whether a place, { bar, beat } as numbers or their text, is the selected point's. */
+    const isSelectedPoint = ({ bar, beat }) => selected?.point !== undefined && isSamePlace({ bar: Number(bar), beat: Number(beat) }, selected.point);
 
     /** The point selected in a playing lane's cell, as its lane plays it there; null where none is, or the selection is another cell's. */
     function selectedPoint(lane, column) {
@@ -5782,14 +5830,8 @@ export function createMap({
         const { lane, column, from, to, isMoved } = dragging;
         dragging = null;
         if (!isMoved || (isSamePlace(from, to) && from.value === to.value)) return;
-        const target = pointsTarget(lane, column);
-        if (!target.points.some((x) => isSamePlace(x, from))) {
-            cancelled(handle, lane, column, from);
-            tell("This point is not in the list your edits write here");
-            return;
-        }
         const moved = { bar: to.bar, beat: to.beat, value: to.value, glide: from.glide };
-        putPoints(lane, target, [...target.points.filter((x) => !isSamePlace(x, from)), moved], moved, "point moved");
+        if (!editPoint(lane, column, from, (points) => ({ points: [...points.filter((x) => !isSamePlace(x, from)), moved], point: moved }), "point moved")) cancelled(handle, lane, column, from);
     }
 
     /** A drag let go of without moving a point, its handle and its lane's path as they were. */
@@ -5813,12 +5855,9 @@ export function createMap({
      */
     function addPoint(lane, column, seconds, isFine) {
         if (song === null) return;
-        if (!takesPoints(lane)) {
-            tell(`${lane.name}: ${laneDescription(lane)}`);
-            return;
-        }
-        if (column < 0 || column >= endingColumn()) {
-            tell(`${lane.name} takes no points in ${laneColumnName(column)} yet`);
+        const why = noPointsWhy(lane, column);
+        if (why !== null) {
+            tell(why);
             return;
         }
         const appearance = song.view.appearances[column];
@@ -5840,48 +5879,42 @@ export function createMap({
 
     /** A point removed from the list an edit writes there (pointsTarget), by a double click on its handle or Delete; the selection's point with it. */
     function removePoint(lane, column, point) {
-        const target = pointsTarget(lane, column);
-        const points = target.points.filter((x) => !isSamePlace(x, point));
-        if (points.length === target.points.length) {
-            tell("This point is not in the list your edits write here");
-            return;
-        }
-        putPoints(lane, target, points, point, "point removed", false);
+        editPoint(lane, column, point, (points) => ({ points: points.filter((x) => !isSamePlace(x, point)), point: null }), "point removed");
     }
 
     /** G on a playing lane: the selected point's glide turned on or off (daw §5); said where none is selected. */
     function glidePoint(lane, column) {
         const point = selectedPoint(lane, column);
-        if (point === null) {
-            tell(noPointSelected(lane, column));
-            return;
-        }
-        const target = pointsTarget(lane, column);
+        if (point === null) tell(noPointSelected(lane, column));
+        else toggleGlide(lane, column, point);
+    }
+
+    /** A point's glide turned on or off, by G or its line's Glide, in the list an edit writes there (pointsTarget). */
+    function toggleGlide(lane, column, point) {
         const glided = { bar: point.bar, beat: point.beat, value: point.value, glide: !point.glide };
-        if (!target.points.some((x) => isSamePlace(x, point))) {
-            tell("This point is not in the list your edits write here");
-            return;
-        }
-        putPoints(lane, target, target.points.map((x) => (isSamePlace(x, point) ? glided : x)), glided, glided.glide ? "glides" : "holds");
+        editPoint(lane, column, point, (points) => ({ points: points.map((x) => (isSamePlace(x, point) ? glided : x)), point: glided }), glided.glide ? "glides" : "holds");
     }
 
     /** Delete on a playing lane: the selected point removed (daw §5); said where none is selected. */
     function deletePoint(lane, column) {
         const point = selectedPoint(lane, column);
-        if (point === null) tell(noPointSelected(lane, column));
+        if (point === null) tell(noPointSelected(lane, column, true));
         else removePoint(lane, column, point);
     }
 
-    /** What Delete and G say where no point is selected: how to select one, where the cell has points. */
-    function noPointSelected(lane, column) {
-        const has = column >= 0 && column < endingColumn() && takesPoints(lane) && placedPoints(lane, song.view.appearances[column], listAt(lane, column).list).length > 0;
-        return has ? "No point selected: press one, or double click it to remove it" : "No point selected";
+    /** What Delete and G say where no point is selected: how to select one, where the cell has points, and for Delete how to remove them all. */
+    function noPointSelected(lane, column, isDelete = false) {
+        const has = cellPoints(lane, column).length > 0;
+        if (!has) return "No point selected";
+        return `No point selected: press one, or double click it to remove it${isDelete ? ", or untick the row to remove them all" : ""}`;
     }
+
+    /** The points a playing lane's cell plays, as its handles show them (placedPoints); none at the intro and the ending, or on a lane that takes none. */
+    const cellPoints = (lane, column) => (noPointsWhy(lane, column) !== null ? [] : placedPoints(lane, song.view.appearances[column], listAt(lane, column).list));
 
     /** A point list in words, as Changes lists it: "Bass velocity in the bridge: 3 points". */
     function pointsLine(list) {
-        const count = pointsOfList(list).length;
-        return `${listLaneName(list)} in ${setWhere(list.section, list.role, appearanceOfEdit(list))}: ${count === 1 ? "a point" : `${count} points`}`;
+        return `${listLaneName(list)} in ${setWhere(list.section, list.role, appearanceOfEdit(list))}: ${pointsCount(pointsOfList(list).length)}`;
     }
 
     /**
@@ -5917,6 +5950,319 @@ export function createMap({
             message: `${listLaneName(list)} in ${setWhere(list.section, list.role, appearanceOfEdit(list))}: points removed.`,
             target: column === undefined ? null : columnKeys[column], section: list.section, part: pointsLane(list.choice)?.part ?? null, at: appearanceOfEdit(list),
         });
+    }
+
+    // --- the inspector's Playing block (daw §5, Editing with the keyboard and the inspector) --------------------------------
+
+    /** The playing lane selected and its cell's column, { lane, column }; null where the selection is no playing lane's. */
+    function selectedPlaying() {
+        const lane = selected?.lane === undefined ? undefined : playingLaneList.find((x) => x.key === selected.lane);
+        return lane === undefined ? null : { lane, column: selected.laneColumn ?? selected.column };
+    }
+
+    // the key of the value entry's row the Playing block's link revealed, which Escape in it leaves for the playing lane's
+    // cell, until another thing is selected; null for none
+    let linkedRow = null;
+
+    /**
+     *     A slider of a point's adjustment (daw §5): between the lane's least and most, by its step, none or ×1 its tick, the
+     *     adjustment said beside it, "+0.3", "×0.90"; a change rounded as a drag rounds it (roundedAdjustment).
+     */
+    function adjustmentSlider(lane, id, value, changed) {
+        const { entry } = lane;
+        const said = (x) => ({ text: adjustmentText(entry, x), short: adjustmentText(entry, x) });
+        return rangeOf({
+            id, min: entry.least, max: entry.most, step: entry.step, value, tick: neutralOf(entry), ends: [adjustmentText(entry, entry.least), adjustmentText(entry, entry.most)],
+            valueText: adjustmentText(entry, value), said, changed: (x) => changed(roundedAdjustment(entry, x)),
+        });
+    }
+
+    /**
+     *     The Playing block (daw §5), at the inspector's top, the same for every playing lane, for the lane and the cell
+     *     selected: under its column's head, "Points", the row, its box "Own points: Bass velocity", ticked where the appearance
+     *     has its own points at This, or every appearance has points at Every, which ticking makes so from the list in force
+     *     there (ownPoints) and unticking, or Delete on the row, takes out; its second line counting them, "Every chorus: 2
+     *     points" under This, and at Every whose the points below are where they are not every appearance's, and the other
+     *     appearances that play their own; its slider while no list plays there, a change adding a point at the
+     *     appearance's start, ticked in the same change; then a line for each point (pointLine); Add a point at the cursor,
+     *     off with its reason where the cursor is elsewhere; and the link to the value entry that sets the same thing
+     *     (valueEntryLink). A lane that takes no points, and the intro's and the ending's cells, say why (noPointsWhy).
+     */
+    function playingBlock(lane, column) {
+        const block = html("div", "map-playing-block");
+        block.dataset.lane = lane.key;
+        const why = noPointsWhy(lane, column);
+        if (why !== null) {
+            block.append(html("p", "map-note", why));
+            return block;
+        }
+        const appearance = song.view.appearances[column];
+        const choice = choiceOfLane(lane);
+        const { times, columns } = sectionOf(appearance.section);
+        const word = sectionWord(appearance.role);
+        const isOnce = times < 2;
+        // the box's list: the appearance's own at This, every appearance's at Every, the one list of a section that plays once
+        const at = isOnce || selected.reach === "every" ? null : appearanceOf(appearance);
+        const address = { section: appearance.section, role: appearance.role, column, at };
+        const own = setAt(getPoints(), appearance.section, choice, null, at);
+        // the list in force here, which the lines below are and ticking copies: its own, else every appearance's
+        const { list } = listAt(lane, column);
+        const points = placedPoints(lane, appearance, list);
+        const counted = (x) => pointsCount(pointsOfList(x).length);
+        const left = own === undefined ? null : pointsNotApplied(own);
+        const notApplied = left === null ? "" : ` · ${left.isWhole ? "" : `${left.points} of ${counted(own)} `}not applied: ${left.reason}`;
+        // at Every, the appearances that play their own list in place of every appearance's, this one's the points below
+        const owning = at !== null || isOnce ? [] : columns.filter((c) => setAt(getPoints(), appearance.section, choice, null, appearanceOf(song.view.appearances[c])) !== undefined);
+        const others = owning.filter((c) => c !== column);
+        const below = owning.includes(column) ? ` · the points below are ${possessive(columnNames[column])} own` : "";
+        const varies = others.length === 0 ? "" : ` · varies: ${others.map((c) => columnNames[c]).join(", ")} ${others.length === 1 ? "plays its" : "play their"} own`;
+        const state = (own !== undefined ? `${capitalised(counted(own))}${notApplied}`
+            : at !== null && list !== undefined ? everyLine(address, counted(list))
+            : at === null && !isOnce ? `No points for every ${word}` : "") + below + varies;
+        // the row's slider while no list plays here, a change a point at the appearance's start, its box ticked with it
+        const slider = list !== undefined ? null : adjustmentSlider(lane, lane.key, neutralOf(lane.entry), (value) => {
+            const point = { bar: 1, beat: 1, value, glide: false };
+            putPoints(lane, pointsTarget(lane, column), [point], point, "point added");
+        });
+        const control = slider?.input ?? html("span");
+        // Delete on the row unticked: at This on every appearance's list, where to remove it
+        const unticked = isOnce ? "No points here" : at === null ? `No points for every ${word}` : list !== undefined ? removeAtEvery(column, appearance.role, appearance.section) : "No points of its own here";
+        const title = isOnce ? "Tick to add a point at its start; untick to remove them all"
+            : at === null ? `Tick to give every ${word} points, from the list in force here; untick to remove every ${word}'s`
+            : `Tick to give this ${word} its own points, from the list in force here; untick to remove them`;
+        const row = setRow({
+            label: lane.name, control, shown: slider?.shown ?? control, state, help: html("div", "map-set-help", laneDescription(lane)), tick: () => ownPoints(lane, address, list),
+            remove: own === undefined ? null : () => removePoints(own), focusKey: lane.key, unticked, box: { name: `Own points: ${lane.name}`, title },
+        });
+        // a row with points has no control of its own: each point has its line
+        if (slider === null) control.removeAttribute("data-focus-key");
+        block.append(row, ...points.map((point, i) => pointLine(lane, column, point, i)), ...addAtCursor(lane, column));
+        const link = valueEntryLink(lane);
+        if (link !== null) block.append(link);
+        return block;
+    }
+
+    /**
+     *     The Playing block's box ticked (daw §5): the list in force at the cell (<paramref name="inForce" />) copied to the
+     *     box's, the appearance's own at This, from every appearance's, and every appearance's at Every, from this one's own;
+     *     with none in force, a point at the appearance's start at none or ×1; one change.
+     */
+    function ownPoints(lane, address, inForce) {
+        const { section, role, column, at } = address;
+        if (inForce === undefined) {
+            const point = { bar: 1, beat: 1, value: neutralOf(lane.entry), glide: false };
+            putPoints(lane, { section, role, column, at, points: [], isCopied: false }, [point], point, "point added");
+            return;
+        }
+        const list = setOf({ section, choice: choiceOfLane(lane), option: inForce.option, value: null, role }, at);
+        const reach = reachOf(role, sectionOf(section).times);
+        commit({ form: getForm(), takes: getTakes(), points: withSet(getPoints(), list) }, {
+            message: at === null ? `${lane.name} in ${reach}: points from ${possessive(columnNames[column])}.` : `${lane.name} in ${columnNames[column]}: its own points, from ${possessive(reach)}.`,
+            target: columnKeys[column] ?? null, section, part: lane.part, at,
+        });
+    }
+
+    /**
+     *     A point's line in the Playing block (daw §5, Its points): "Bar 3 (57), beat 1", its bar within its appearance and the
+     *     song's, as the ruler numbers it; its place stepper, a beat earlier or later, with Shift a 16th (stepPoint); its
+     *     adjustment's slider, its Glide and its Remove; focusing it selects its point, and Delete or Backspace in it removes it.
+     *     Its controls are kept focused across a remake by the point's place in its list, which a step never changes.
+     */
+    function pointLine(lane, column, point, index) {
+        const { entry } = lane;
+        const appearance = song.view.appearances[column];
+        const line = html("div", `map-point-line${isSelectedPoint(point) ? " is-selected" : ""}`);
+        line.setAttribute("role", "group");
+        const place = `Bar ${point.bar} (${appearance.firstBar + point.bar}), beat ${placeText(point.beat)}`;
+        line.setAttribute("aria-label", `${place}: ${adjustmentText(entry, point.value)}${point.glide ? ", gliding to it" : ""}`);
+        line.dataset.bar = String(point.bar);
+        line.dataset.beat = placeText(point.beat);
+        const keyed = (element, control) => {
+            element.dataset.focusKey = `point:${index}:${control}`;
+            return element;
+        };
+        const step = (by, text, name) => {
+            const button = keyed(html("button", "map-point-step", text), by < 0 ? "earlier" : "later");
+            button.type = "button";
+            button.setAttribute("aria-label", name);
+            button.title = `${name}, snapped to the beat as a drag is (Shift: a 16th)`;
+            button.addEventListener("click", (event) => stepPoint(lane, column, point, by, event.shiftKey));
+            return button;
+        };
+        const { input, shown } = adjustmentSlider(lane, `${lane.key}-${index}`, point.value, (value) => setPointValue(lane, column, point, value));
+        keyed(input, "value").setAttribute("aria-label", "Adjustment");
+        const glide = keyed(document.createElement("input"), "glide");
+        glide.type = "checkbox";
+        glide.checked = point.glide;
+        glide.title = "Glide to it from the point before, or the appearance's start (G on its lane)";
+        glide.addEventListener("change", () => toggleGlide(lane, column, point));
+        const glided = html("label", "map-point-glide");
+        glided.append(glide, "Glide");
+        const remove = keyed(html("button", "map-point-remove", "Remove"), "remove");
+        remove.type = "button";
+        remove.addEventListener("click", () => removePoint(lane, column, point));
+        line.append(html("span", "map-point-place", place), step(-1, "◂", "A beat earlier"), step(1, "▸", "A beat later"), shown, glided, remove);
+        line.addEventListener("focusin", () => {
+            if (!isSelectedPoint(point)) markPoint(point);
+        });
+        line.addEventListener("keydown", (event) => {
+            if ((event.key !== "Delete" && event.key !== "Backspace") || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+            event.preventDefault();
+            event.stopPropagation();
+            removePoint(lane, column, point);
+        });
+        return line;
+    }
+
+    /**
+     *     A point moved a beat earlier or later by its line's stepper, with <paramref name="isFine" /> (Shift) a 16th, on its bar's
+     *     beats (beatGrid) and snapped as a drag is (pointPlace), within its appearance and held between its neighbours, which
+     *     is said where it cannot move.
+     */
+    function stepPoint(lane, column, point, by, isFine) {
+        const appearance = song.view.appearances[column];
+        const tempo = tempoSteps();
+        const quarters = quartersBetween(tempo, appearance.start, point.at) + by * beatGrid(appearance, point.bar - 1, isFine).grid;
+        const place = quarters < -1e-6 ? point : pointPlace(appearance, timeAfterQuarters(tempo, appearance.start, Math.max(quarters, 0)), isFine);
+        const at = pointSeconds(appearance, place);
+        const others = cellPoints(lane, column).filter((x) => !isSamePlace(x, point));
+        const isBetween = !others.some((x) => (by < 0 ? x.at < point.at - 1e-6 && x.at >= at - 1e-6 : x.at > point.at + 1e-6 && x.at <= at + 1e-6));
+        if (isSamePlace(place, point) || !isBetween || at >= appearance.end - 1e-6) {
+            tell(isBetween ? `Held in ${columnNames[column]}` : "Held between its neighbours");
+            return;
+        }
+        const moved = { bar: place.bar, beat: place.beat, value: point.value, glide: point.glide };
+        editPoint(lane, column, point, (points) => ({ points: [...points.filter((x) => !isSamePlace(x, point)), moved], point: moved }), "point moved");
+    }
+
+    /** A point's adjustment set by its line's slider, in the list an edit writes there (editPoint). */
+    function setPointValue(lane, column, point, value) {
+        const moved = { bar: point.bar, beat: point.beat, value, glide: point.glide };
+        editPoint(lane, column, point, (points) => ({ points: points.map((x) => (isSamePlace(x, point) ? moved : x)), point: moved }), "point moved");
+    }
+
+    /** Why the cursor, or the playhead where none is put, cannot add a point in a column's appearance: "The cursor is not in the bridge"; null where it can. */
+    const cursorElsewhere = (column) => (laneColumnAt(cursorAt ?? playheadAt) === column ? null : `The cursor is not in ${columnNames[column]}`);
+
+    /**
+     *     Add a point at the cursor (daw §5): a point where the cursor is, at the adjustment in force there, as a double click
+     *     adds it (addPoint), selected, focus on its line; off where the cursor is not in the cell's appearance (showAddAt),
+     *     and, where the cursor has moved since, saying so. The button and its reason, hidden, which describes it while it is off.
+     */
+    function addAtCursor(lane, column) {
+        const button = html("button", "map-points-add", "Add a point at the cursor");
+        button.type = "button";
+        button.dataset.focusKey = "points:add";
+        const reason = html("span", "map-points-add-why");
+        reason.id = `map-points-add-why-${++laneIds}`;
+        reason.hidden = true;
+        button.dataset.reason = reason.id;
+        button.addEventListener("click", () => {
+            const why = cursorElsewhere(column);
+            if (why !== null) {
+                tell(why);
+                return;
+            }
+            addPoint(lane, column, cursorAt ?? playheadAt, false);
+            selectedPanel.querySelector(".map-point-line.is-selected [data-focus-key$=':value']")?.focus();
+        });
+        showAddAt(button, reason, column);
+        return [button, reason];
+    }
+
+    /** Add a point at the cursor on where the cursor is in its cell's appearance (cursorElsewhere); else off, its reason its title and its description. */
+    function showAddAt(button, reason, column) {
+        const why = cursorElsewhere(column);
+        button.disabled = why !== null;
+        reason.textContent = why ?? "";
+        button.title = why ?? "Add a point where the cursor is, at the adjustment there";
+        if (why !== null) button.setAttribute("aria-describedby", reason.id);
+        else button.removeAttribute("aria-describedby");
+    }
+
+    /** The Playing block's Add a point at the cursor shown as the cursor is now. */
+    function showAddAtCursor() {
+        const playing = selectedPlaying();
+        const button = selectedPanel.querySelector(".map-points-add");
+        if (song === null || playing === null || button === null) return;
+        showAddAt(button, document.getElementById(button.dataset.reason), playing.column);
+    }
+
+    /**
+     *     The link from the Playing block to the row of the value entry that sets the same thing (daw §5), its row's label and
+     *     what plays at the selection's This or Every in its words, "Tempo: ×1.10 ↗", "Melody's level: 0.6 ↗", the arrow not
+     *     read out, revealing its row (revealValueRow); none where the lane has no value entry or the view gives it no value here.
+     */
+    function valueEntryLink(lane) {
+        const choice = lane.entry.valueEntry;
+        const address = addressOf(selected);
+        if (choice == null || address === null) return null;
+        // a part's entry at its part, as the levels' options are the parts; the song's none
+        const option = isSectionValue(choice) ? null : lane.part;
+        const key = valueKey(choice, option);
+        const read = columnRead(address.section, address.at);
+        const value = read === undefined ? undefined : song.view.appearances[read].values?.[key];
+        if (value === undefined) return null;
+        const set = setsOfRow(address, choice, option).playing;
+        const label = isSectionValue(choice) ? sectionValueLabel(choice) : wordsOf(entryOf(choice), option).label;
+        const button = html("button", "map-points-link", `${label}: ${valueText(key, set ?? value.used, null)} `);
+        const arrow = html("span", null, "↗");
+        arrow.setAttribute("aria-hidden", "true");
+        button.append(arrow);
+        button.type = "button";
+        button.dataset.focusKey = "points:link";
+        button.title = `Show ${lowered(label)}'s row`;
+        button.addEventListener("click", () => revealValueRow({ choice, option, section: address.section }, key));
+        return button;
+    }
+
+    /**
+     *     A value entry's row shown, its fold opened, highlighted and in view, its control focused (focusRow), as Enter on a
+     *     value lane's segment does; never a copy of it. Escape in it goes back to the playing lane's cell (linkedRow).
+     */
+    function revealValueRow(set, key) {
+        openRowOf(set);
+        linkedRow = key;
+        showSelected();
+        const row = selectedPanel.querySelector(`[data-focus-key="${CSS.escape(`row:${key}`)}"]`);
+        if (row === null) {
+            tell("Its row is not shown here");
+            return;
+        }
+        focusRow(row, key);
+    }
+
+    /**
+     *     Enter on a playing lane's cell (daw §5): focus on the selected point's line in the Playing block, else on its row,
+     *     its slider where it shows one, else its box; a lane that takes no points, the intro and the ending say why.
+     */
+    function enterPoints(lane, column) {
+        const why = noPointsWhy(lane, column);
+        if (why !== null) {
+            tell(why);
+            return;
+        }
+        const block = selectedPanel.querySelector(`.map-playing-block[data-lane="${CSS.escape(lane.key)}"]`);
+        const line = block?.querySelector(".map-point-line.is-selected") ?? null;
+        const row = block?.querySelector(".map-set") ?? null;
+        const target = line?.querySelector("input[type=range]") ?? row?.querySelector("input[type=range]") ?? row?.querySelector(".map-set-box");
+        if (target == null) return;
+        scrollToRow(line ?? row);
+        target.focus({ preventScroll: !inspectorUnder.matches });
+    }
+
+    /** PageUp / PageDown on a playing lane's cell (daw §5): its previous or next point selected, the first or the last where none is, and said; where it has none, said so. */
+    function selectNextPoint(lane, column, by) {
+        const points = cellPoints(lane, column);
+        if (points.length === 0) {
+            tell("No points here");
+            return;
+        }
+        const now = selectedPoint(lane, column);
+        const index = now === null ? (by > 0 ? 0 : points.length - 1) : Math.min(Math.max(points.findIndex((x) => isSamePlace(x, now)) + by, 0), points.length - 1);
+        const point = points[index];
+        markPoint(point);
+        tell(`${lane.name} in ${laneColumnName(column)}, bar ${point.bar} beat ${placeText(point.beat)}: ${adjustmentText(lane.entry, point.value)}${point.glide ? ", gliding to it" : ""}`);
     }
 
     /**
@@ -6202,6 +6548,11 @@ export function createMap({
             tell("Its row is not shown here");
             return;
         }
+        focusRow(row, key);
+    }
+
+    /** A row of the inspector scrolled into view (scrollToRow) and its control of <paramref name="key" /> focused, its box where the control is off. */
+    function focusRow(row, key) {
         scrollToRow(row);
         const control = row.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
         const target = control !== null && !control.disabled ? control : row.querySelector(".map-set-box:not(:disabled)") ?? control;
@@ -6223,9 +6574,10 @@ export function createMap({
     // the lanes grid's keys, value and playing lanes alike: ↑ ↓ between lanes, up from the first into the grid's last row at
     // the same appearance, the intro's at the first and the ending's at the last; ← → Home End along the intro, the
     // appearances and the ending; Escape to the corner, I to the inspector; on a value lane Enter to the segment's row and
-    // Delete and Backspace removing its override, with Shift Same as before; on a playing lane Enter saying why it takes no
-    // points, Delete removing the cell's selected point and G turning its glide on or off, each saying where none is, with
-    // Shift Delete that there is no change, Shift+↑ Shift+↓ making it 8 pixels
+    // Delete and Backspace removing its override, with Shift Same as before; on a playing lane Enter to the selected point's
+    // line in the Playing block, or its row, PageUp PageDown selecting the cell's points, Delete removing the cell's
+    // selected point and G turning its glide on or off, each saying where none is, with Shift Delete that there is no
+    // change, Shift+↑ Shift+↓ making it 8 pixels
     // shorter or taller, kept as a drag of its edge is; the take keys say where takes are; and the keys of playing
     valueLanes.addEventListener("keydown", (event) => {
         if (song === null || shownLanes.length === 0 || event.target.closest(".map-lane-resize") !== null) return;
@@ -6257,18 +6609,22 @@ export function createMap({
         else if (event.key === "ArrowUp" && l > 0) focusValue({ key: shownLanes[l - 1].key, column });
         else if (event.key === "ArrowUp") focusGrid({ row: rowHeads.length, column: Math.min(Math.max(column, 0), song.view.appearances.length - 1) + 1 });
         else if (event.key === "Escape") focusGrid({ row: 0, column: 0 });
-        else if (event.key === "Enter" && lane.isPlaying) tell(`${lane.name}: ${laneDescription(lane)}`);
+        else if (event.key === "Enter" && lane.isPlaying) enterPoints(lane, column);
+        else if ((event.key === "PageUp" || event.key === "PageDown") && lane.isPlaying) selectNextPoint(lane, column, event.key === "PageDown" ? 1 : -1);
         else if (event.key === "Enter") enterRow(valueAt);
         else if (event.code === "KeyI") focusInspector();
         else return;
         event.preventDefault();
     });
 
-    // Escape in the row a value lane's segment selected, back to the segment
+    // Escape in the row a value lane's segment selected, or in the Playing block of a playing lane's cell, back to the cell
     selectedPanel.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || event.defaultPrevented || selected?.lane === undefined) return;
         const at = { key: selected.lane, column: selected.laneColumn ?? selected.column };
-        if (!event.target.closest(`[data-focus-key="${CSS.escape(`row:${at.key}`)}"]`) || !shownLanes.some((x) => x.key === at.key)) return;
+        const key = CSS.escape(at.key);
+        // and in the row a playing lane's link revealed
+        const linked = linkedRow === null || selectedPlaying() === null ? "" : `, [data-focus-key="${CSS.escape(`row:${linkedRow}`)}"]`;
+        if (!event.target.closest(`[data-focus-key="${CSS.escape(`row:${at.key}`)}"], .map-playing-block[data-lane="${key}"]${linked}`) || !shownLanes.some((x) => x.key === at.key)) return;
         event.preventDefault();
         focusValue(at);
     });
@@ -6599,6 +6955,9 @@ export function createMap({
             title.append(button);
         }
         lines.push(title);
+        // and, for a playing lane's cell, its Playing block
+        const playing = selectedPlaying();
+        if (playing !== null) lines.push(playingBlock(playing.lane, playing.column));
         const ends = selected.kind === "block" ? formSwitches(idOf(columnKeys[selected.column])) : null;
         if (ends !== null) lines.push(ends);
         const address = addressOf(selected);
@@ -6657,6 +7016,8 @@ export function createMap({
         selectedPanel.replaceChildren(...lines);
         overrideHeads(selectedPanel);
         if (selected.lane !== undefined) highlightRow(selected.lane, selected.laneColumn ?? selected.column);
+        // and the row a playing lane's link revealed
+        if (linkedRow !== null) selectedPanel.querySelector(`[data-focus-key="${CSS.escape(`row:${linkedRow}`)}"]`)?.classList.add("is-highlighted");
         // a Remove gone with what it removed leaves its row's control focused
         const focusOf = (key) => selectedPanel.querySelector(`[data-focus-key="${CSS.escape(key)}"]`);
         // and a row's Use in every chorus or its other buttons, as Use for new songs too, or Same as before, gone with the
@@ -6664,7 +7025,11 @@ export function createMap({
         const found = focusKey === undefined ? null : focusOf(focusKey) ?? (focusKey.startsWith("remove:") ? focusOf(focusKey.slice("remove:".length))
             : focusKey.startsWith("use:") ? focusOf(`box:${focusKey.slice("use:".length)}`)
             : focusKey.startsWith("same:") ? focusOf(`box:${focusKey.slice("same:".length)}`)
-            : focusKey.startsWith("action:") ? focusOf(`box:${focusKey.slice("action:".length, focusKey.lastIndexOf(":"))}`) : null);
+            : focusKey.startsWith("action:") ? focusOf(`box:${focusKey.slice("action:".length, focusKey.lastIndexOf(":"))}`)
+            // and a point's line gone with its point, the next one's, else the one before's, else its row's box; the row's
+            // slider gone with the point it added, that point's
+            : focusKey.startsWith("point:") ? focusOf(`point:${Number(focusKey.split(":")[1]) - 1}:value`) ?? selectedPanel.querySelector(".map-playing-block .map-set-box")
+            : focusKey.startsWith("lane:") ? focusOf("point:0:value") : null);
         found?.focus();
         showPhone();
     }
@@ -7431,6 +7796,7 @@ export function createMap({
         setCursor(seconds) {
             cursorAt = seconds;
             showPosition();
+            showAddAtCursor();
             showCursor();
             showLaneValues();
             followCursor();
