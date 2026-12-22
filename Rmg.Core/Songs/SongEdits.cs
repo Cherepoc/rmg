@@ -38,6 +38,9 @@ public sealed record NotApplied(string Edit, string Reason)
 
     /// <summary>How many of a lane's point list's points it leaves out, all of them where the list plays on no note; none for another edit.</summary>
     public int? Points { get; init; }
+
+    /// <summary>The bracket a lane's point list addresses, <c>intro</c> or <c>ending</c>, in place of a section (<see cref="Composition.Set.Bracket" />); none for another edit.</summary>
+    public string? Bracket { get; init; }
 }
 
 /// <summary>

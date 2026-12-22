@@ -722,8 +722,9 @@ internal sealed record SongDecisions(
         foreach (var take in overrides.Takes ?? [])
             if (take.Section is { } key && !played.Any(id => structure.KeyOf(id) == key))
                 notApplied.Add(new NotApplied("take", NoSection(key)) { Section = key.Value, Part = PartOf(take), Concern = ConcernOf(take), Fill = FillOf(take), Letter = take.Letter, Appearance = take.Appearance });
+        // a list in a bracket, of no section, said where it lands (LanePoints)
         foreach (var set in overrides.Sets ?? [])
-            if (!played.Any(id => structure.KeyOf(id) == set.Section))
+            if (set.Bracket is null && !played.Any(id => structure.KeyOf(id) == set.Section))
                 notApplied.Add(new NotApplied("set", NoSection(set.Section)) { Section = set.Section.Value, Choice = set.Choice, Part = PartOfSet(set), Appearance = set.Appearance });
         StateTrace.RecordSong(TracePoints.AppearanceIdentities, string.Join(", ", identities.Select(x => $"{x.Ordinal}.{x.Copy}")), identities);
         ImmutableArray<long> appearances = [..played.Select((id, index) => Seeds.Key(structure.KeyOf(id).Value, IdentityOf(identities[index])))];
@@ -756,7 +757,7 @@ internal sealed record SongDecisions(
                     { Section = set.Section.Value, Choice = set.Choice, Part = set.Option, Appearance = set.Appearance });
         // and an instrument or a sound set a part the song leaves out alike
         foreach (var set in overrides.Sets ?? [])
-            if (SongSets.PartOfEntry(set.Choice, set.Option) is { } part && absent.Contains(part)
+            if (SongSets.PartOfEntry(set.Choice, set.Option) is { } part && absent.Contains(part) && set.Bracket is null
                 && played.Where((id, index) => structure.KeyOf(id) == set.Section && (set.Appearance is not { } at || AppearanceAt(index) == at)).Any())
                 notApplied.Add(new NotApplied("set", $"the song has no {SongDescriptions.PartName(part)}")
                     { Section = set.Section.Value, Choice = set.Choice, Part = SongSets.NameOfPart(part), Appearance = set.Appearance });

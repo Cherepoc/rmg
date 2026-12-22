@@ -303,6 +303,45 @@ public sealed class SongEndpointsTest
     }
 
     /// <summary>
+    ///     A lane's point list in a bracket, by the bracket in place of a section, is read and played or said not applied on its
+    ///     bracket; one naming a section too, or neither, or a bracket that is none, is refused, and so is a bracket on another set.
+    /// </summary>
+    [Test]
+    public async Task APointListInABracket_IsReadByItsBracket_AndOneNamingASectionToo_IsRefused()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            var (_, json) = await Generate(store, new GenerateSongRequest("g"), editing: true, asJson: true);
+            var answer = JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!;
+            var section = answer.View.Appearances[0].Section;
+            var request = JsonSerializer.Deserialize<GenerateSongRequest>("""{"seed":"g","sets":[{"bracket":"ending","choice":"lane.fade","option":"1:1:0.5","value":null}]}""", JsonSerializerOptions.Web)!;
+            var (_, set) = await Generate(store, request, editing: true, asJson: true);
+            var made = JsonSerializer.Deserialize<SongAnswer>(set, JsonSerializerOptions.Web)!;
+            var left = made.View.Edits.NotApplied.Where(x => x.Choice == "lane.fade").ToArray();
+            // played where the song holds a final chord, else said not applied on its bracket
+            if (answer.View.Ending.End > answer.View.Ending.Start + 1e-9)
+            {
+                await Assert.That(left).IsEmpty();
+                await Assert.That(made.Midi).IsNotEqualTo(answer.Midi);
+            }
+            else
+                await Assert.That(left.Select(x => (x.Bracket, x.Section, x.Reason))).IsEquivalentTo([("ending", (long?)null, "the song has no final chord now")]);
+            foreach (var wrong in new[]
+                     {
+                         new SetRequest(section, "lane.fade", "1:1:0.5", null, Bracket: "ending"), new SetRequest(null, "lane.fade", "1:1:0.5", null),
+                         new SetRequest(null, "lane.fade", "1:1:0.5", null, Bracket: "middle"), new SetRequest(null, "rhythm.bass", "speed", 1, Bracket: "intro")
+                     })
+                await Assert.That((await Generate(store, new GenerateSongRequest("g", Sets: [wrong]), editing: true, asJson: true)).Context.Response.StatusCode).IsEqualTo(400);
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
     ///     A section's energy set by its section's key, an amount with no option, is what the view says the section plays, beside
     ///     what the song drew; one set with an option or out of its range is refused; and the options name every value of a
     ///     section's own with its kind and range, a mode's options with their scales, and a section's own chords as degrees with

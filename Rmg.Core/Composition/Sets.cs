@@ -20,6 +20,27 @@ public sealed record Set(SectionKey Section, string Choice, string? Option, doub
 {
     /// <summary>The one appearance of the section the value is set in, none for every appearance, where it wins over a set for every appearance of its choice (<see cref="Take.Appearance" />).</summary>
     public Appearance? Appearance { get; init; }
+
+    /// <summary>
+    ///     The bracket a lane's point list plays in (<see cref="SetKind.Points" />), the intro before the first section or the
+    ///     ending after the last, in place of an appearance: its section then none of the song's, 0, and its appearance none;
+    ///     none for a list of an appearance, and for every other set.
+    /// </summary>
+    public Bracket? Bracket { get; init; }
+}
+
+/// <summary>
+///     A song's ends, where a lane's point list plays in place of an appearance (<see cref="Set.Bracket" />): the intro before
+///     the first section, a count-in, a hook intro or an intro of entries' window, and the ending after the last section, its
+///     final chord; a fade's and a strip's tail are appearances already.
+/// </summary>
+public enum Bracket
+{
+    /// <summary>The intro before the first section.</summary>
+    Intro,
+
+    /// <summary>The ending after the last section, its final chord.</summary>
+    Ending
 }
 
 /// <summary>What an entry the editor sets is (<see cref="Settable" />), which a value set of it is checked by.</summary>
@@ -287,20 +308,25 @@ public sealed class SongSets
     // the lanes' point lists as given, by their sections, lanes and appearances, none for every appearance
     private readonly ImmutableDictionary<(long Section, string Choice, Appearance? At), Set> _points;
 
-    // the point lists kept apart from every other set, which no reader of the sets meets (Points)
+    // the lanes' point lists in the brackets, by their brackets and lanes
+    private readonly ImmutableDictionary<(Bracket Bracket, string Choice), Set> _brackets;
+
+    // the point lists kept apart from every other set, which no reader of the sets meets (Points), those in a bracket apart
+    // from those of an appearance (PointsIn)
     public SongSets(IEnumerable<Set> sets) : this(sets.ToLookup(x => IsPoints(x.Choice)))
     {
     }
 
     private SongSets(ILookup<bool, Set> sets) : this(sets[false].ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Option, x.Appearance), x => x.Value),
-        sets[true].ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Appearance)), null)
+        sets[true].Where(x => x.Bracket is null).ToImmutableDictionary(x => (x.Section.Value, x.Choice, x.Appearance)),
+        sets[true].Where(x => x.Bracket is not null).ToImmutableDictionary(x => (x.Bracket!.Value, x.Choice)), null)
     {
     }
 
     private SongSets(ImmutableDictionary<(long Section, string Choice, string? Option, Appearance? At), double?> given,
-        ImmutableDictionary<(long Section, string Choice, Appearance? At), Set> points, Appearance? at)
+        ImmutableDictionary<(long Section, string Choice, Appearance? At), Set> points, ImmutableDictionary<(Bracket Bracket, string Choice), Set> brackets, Appearance? at)
     {
-        (_given, _points) = (given, points);
+        (_given, _points, _brackets) = (given, points, brackets);
         // what an appearance sets of its own replaces every appearance's at its address: a pool's choice, whose one option it
         // is, an amount, or a setting's or a switch's option, its others as every appearance has them
         (long, string, string?) Address((long Section, string Choice, string? Option, Appearance? At) x) =>
@@ -315,7 +341,7 @@ public sealed class SongSets
     }
 
     /// <summary>The sets as an appearance of a section plays them, a choice it is set of its own in place of every appearance's of the choice.</summary>
-    public SongSets At(Appearance appearance) => new(_given, _points, appearance);
+    public SongSets At(Appearance appearance) => new(_given, _points, _brackets, appearance);
 
     /// <summary>
     ///     The lanes' point lists (<see cref="SetKind.Points" />), kept apart from every other set, which <see cref="All" /> and
@@ -328,15 +354,19 @@ public sealed class SongSets
     public ImmutableDictionary<string, Set> PointsAt(SectionKey section, Appearance appearance) =>
         At(appearance).Points.Where(x => x.Key.Section == section).ToImmutableDictionary(x => x.Key.Choice, x => x.Value);
 
+    /// <summary>The point lists a bracket plays, by the lane's choice (<see cref="Set.Bracket" />): what the landings read there.</summary>
+    public ImmutableDictionary<string, Set> PointsIn(Bracket bracket) =>
+        _brackets.Where(x => x.Key.Bracket == bracket).ToImmutableDictionary(x => x.Key.Choice, x => x.Value);
+
     /// <summary>Whether a choice is a lane's, whose set is a point list (<see cref="SetKind.Points" />).</summary>
     public static bool IsPoints(string choice) => choice.StartsWith(LaneEntries.ChoicePrefix, StringComparison.Ordinal);
 
     /// <summary>
     ///     Where a set lands, one value an address (<see cref="Check" />): its section, its choice, a setting's or a switch's
-    ///     option, and its appearance; a point list's without its option, which is its points.
+    ///     option, and its appearance; a point list's without its option, which is its points, and with its bracket.
     /// </summary>
-    public static (SectionKey Section, string Choice, string? Option, Appearance? Appearance) AddressOf(Set set) =>
-        (set.Section, set.Choice, !IsPoints(set.Choice) && Settable[set.Choice].ByOption ? set.Option : null, set.Appearance);
+    public static (SectionKey Section, string Choice, string? Option, Appearance? Appearance, Bracket? Bracket) AddressOf(Set set) =>
+        (set.Section, set.Choice, !IsPoints(set.Choice) && Settable[set.Choice].ByOption ? set.Option : null, set.Appearance, set.Bracket);
 
     /// <summary>
     ///     Whether an appearance of a section is set a value of its own that lands where the section is made, which it is made
@@ -1166,6 +1196,8 @@ public sealed class SongSets
                 CheckPoints(set);
                 continue;
             }
+            if (set.Bracket is not null)
+                throw new ArgumentException($"{set.Choice} is set a section, never a bracket: a lane's points alone play in one.", nameof(sets));
             if (!Settable.TryGetValue(set.Choice, out var entry) || entry.Kind switch
                 {
                     SetKind.Amount => set.Option is not null,
@@ -1186,16 +1218,19 @@ public sealed class SongSets
             if (entry.EveryAppearanceOnly && set.Appearance is not null)
                 throw new ArgumentException($"{set.Choice} is set for every appearance of a section only.", nameof(sets));
         }
-        // one value at an address: a setting's or a switch's option, a pool's one option, an amount, in every appearance or one
-        if (sets.DistinctBy(AddressOf).Count() < sets.Length)
-            throw new ArgumentException("A section is set one value at an address.", nameof(sets));
+        // one value at an address: a setting's or a switch's option, a pool's one option, an amount, in every appearance or one;
+        // a lane's one list in a bracket
+        if (sets.GroupBy(AddressOf).FirstOrDefault(x => x.Count() > 1) is { Key: var twice })
+            throw new ArgumentException(twice.Bracket is { } bracket
+                ? $"{twice.Choice} is given one list in the {GenreChoices.Name(bracket.ToString())}."
+                : "A section is set one value at an address.", nameof(sets));
     }
 
     /// <summary>
     ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points now, a part's of a part it is
     ///     for and the song's of none, but the riff twin's lanes of its line, which follows the riff's, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
-    ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, and one
-    ///     point at a place.
+    ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, one
+    ///     point at a place, and one in a bracket with no section and no appearance.
     /// </summary>
     private static void CheckPoints(Set set)
     {
@@ -1215,6 +1250,8 @@ public sealed class SongSets
             throw new ArgumentException($"{set.Choice}'s points adjust it from {least} to {most}.", nameof(set));
         if (points.DistinctBy(x => (x.Bar, x.Beat)).Count() < points.Length)
             throw new ArgumentException($"{set.Choice} is given one point at a place.", nameof(set));
+        if (set.Bracket is not null && (set.Section != default || set.Appearance is not null))
+            throw new ArgumentException($"{set.Choice} in a bracket names no section and no appearance.", nameof(set));
     }
 
     private static string Capitalized(string words) => $"{char.ToUpperInvariant(words[0])}{words[1..]}";

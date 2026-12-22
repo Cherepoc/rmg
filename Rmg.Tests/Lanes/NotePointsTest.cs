@@ -269,8 +269,8 @@ public sealed class NotePointsTest
 
     /// <summary>
     ///     A timing point moves a part's notes by its milliseconds at the tempo where each plays, but the band's hits, stop time's,
-    ///     which stay on the beat, as the pocket leaves them. And a guard until the ending takes points of its own (E3d): the final
-    ///     chord, after the last appearance, which no point's span reaches, keeps its place where the last appearance is given one.
+    ///     which stay on the beat, as the pocket leaves them. And the final chord, after the last appearance, which no point's span
+    ///     there reaches, keeps its place where the last appearance is given one, the ending taking lists of its own (E3d).
     /// </summary>
     [Test]
     public async Task ATimingPoint_MovesANoteByItsMilliseconds_AndLeavesTheHitsAndTheFinalChordOnTheBeat()
@@ -552,9 +552,12 @@ public sealed class NotePointsTest
     }
 
     /// <summary>
-    ///     The edited songs' point lists (<see cref="FormEdits.DrawPoints" />), drawn from streams of their own: how many a song is
-    ///     drawn and the share applied, wholly and in part, of 64 songs edited from the plain song, the measure printed, its bound
-    ///     wide (seen 22 December 2026: 161 lists, 2.5 a song, 69% applied and 4% in part, drawn for the parts the song plays).
+    ///     The edited songs' point lists (<see cref="FormEdits.DrawPoints" />, <see cref="FormEdits.DrawBracketPoints" />), drawn from
+    ///     streams of their own: how many a song is drawn and the share applied, wholly and in part, and of those in a bracket, of 64
+    ///     songs edited from the plain song, the measure printed, its bound wide (seen 22 December 2026: 161 lists, 2.5 a song, 69%
+    ///     applied and 4% in part, drawn for the parts the song plays; with those in a bracket, E3d, each drawn into a bracket the song
+    ///     plays it in: 197 lists, 3.1 a song, 72% applied and 4% in part, 36 of them in a bracket on 25 songs, 83% of those applied,
+    ///     most of the rest on a part that plays no note there, the reasons printed).
     /// </summary>
     [Test]
     public async Task TheEditedSongsPointLists_AreMostlyApplied()
@@ -565,14 +568,21 @@ public sealed class NotePointsTest
             var edited = TestCorpus.OfSongSeed(plain.SongSeed, FormEdits.Edit(plain.SongSeed, plain.Overrides, plain.Trace));
             var lists = (edited.Overrides.Sets ?? []).Where(x => SongSets.IsPoints(x.Choice)).ToArray();
             var left = edited.Song.Edits!.NotApplied.Where(x => x.Choice is { } choice && SongSets.IsPoints(choice)).ToArray();
-            NotApplied? Of(Set list) => left.FirstOrDefault(x => x.Choice == list.Choice && x.Section == list.Section.Value && x.Appearance == list.Appearance);
+            NotApplied? Of(Set list) => left.FirstOrDefault(x => x.Choice == list.Choice && x.Appearance == list.Appearance
+                                                                  && (list.Bracket is { } bracket ? x.Bracket == GenreChoices.Name(bracket.ToString()) : x.Section == list.Section.Value));
             // a list left out whole, every one of its points
             bool Whole(Set list) => Of(list) is { } of && of.Points == SongSets.PointsOf(list.Option!, LaneEntries.OfChoice(list.Choice)!.Value.Entry.Kind.Aggregation == Aggregation.Additive)!.Value.Length;
             bool Some(Set list) => Of(list) is not null;
-            return (Lists: lists.Length, Applied: lists.Count(x => !Some(x)), InPart: lists.Count(x => Some(x) && !Whole(x)));
+            var brackets = lists.Where(x => x.Bracket is not null).ToArray();
+            return (Lists: lists.Length, Applied: lists.Count(x => !Some(x)), InPart: lists.Count(x => Some(x) && !Whole(x)), Brackets: brackets.Length, BracketsApplied: brackets.Count(x => !Some(x)),
+                Why: brackets.Select(Of).OfType<NotApplied>().Select(x => x.Reason).ToArray());
         });
         var (lists, applied, inPart) = (measured.Sum(x => x.Lists), measured.Sum(x => x.Applied), measured.Sum(x => x.InPart));
+        var (brackets, bracketsApplied) = (measured.Sum(x => x.Brackets), measured.Sum(x => x.BracketsApplied));
         Console.WriteLine($"{lists} point lists drawn on 64 edited songs, {(double)lists / 64:F1} a song: {(double)applied / lists:P0} applied, {(double)inPart / lists:P0} in part");
+        Console.WriteLine($"{brackets} of them in a bracket, on {measured.Count(x => x.Brackets > 0)} songs: {(double)bracketsApplied / Math.Max(1, brackets):P0} applied");
+        foreach (var why in measured.SelectMany(x => x.Why).Select(x => System.Text.RegularExpressions.Regex.Replace(x, "the [a-z -]+ plays", "a part plays")).GroupBy(x => x).OrderByDescending(x => x.Count()))
+            Console.WriteLine($"  {why.Count()} not applied: {why.Key}");
         await Assert.That(lists).IsGreaterThan(64);
         await Assert.That((double)applied / lists).IsGreaterThan(0.2);
     }

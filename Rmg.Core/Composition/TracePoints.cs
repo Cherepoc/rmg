@@ -468,6 +468,9 @@ internal static class TracePoints
     /// <summary>A song's sections in its order and their roles (a <see cref="SongStructure" />).</summary>
     public const string SongForm = "Song form";
 
+    /// <summary>A song's intro and ending as a point list meets them, whether they play time of their own (a <see cref="Composition.SongEnds" />).</summary>
+    public const string SongEnds = "Song ends";
+
     /// <summary>The parts a song leaves out (an <c>ImmutableHashSet</c> of <see cref="Songs.TrackRole" />).</summary>
     public const string SongParts = "Song parts";
 

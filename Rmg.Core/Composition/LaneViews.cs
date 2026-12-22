@@ -19,6 +19,12 @@ public sealed record LaneView(string Name, TrackRole? Part, ImmutableArray<Immut
 {
     /// <summary>Where the song's points change the lane, its value as it would play without them, as its steps, at the seconds the song sounds them; none elsewhere.</summary>
     public ImmutableArray<ImmutableArray<double>>? Unadjusted { get; init; }
+
+    /// <summary>Why a list of the lane in the intro plays nowhere in this song, its rule's words (<see cref="SongEnds.NotTaken" />); none where it plays, or where the lane takes no points.</summary>
+    public string? Intro { get; init; }
+
+    /// <summary>Why a list of the lane in the ending plays nowhere in this song (<see cref="SongEnds.NotTaken" />); none where it plays, or where the lane takes no points.</summary>
+    public string? Ending { get; init; }
 }
 
 /// <summary>
@@ -47,6 +53,10 @@ public static class LaneViews
         var tempo = common.GetStateTimeline(StateKinds.Tempo);
         var seconds = Clock(song, rendered);
         var lanes = ImmutableArray.CreateBuilder<LaneView>();
+        // why a lane's list in each bracket plays nowhere, as the landing leaves it out (LanePoints)
+        var ends = song.Map is { } map ? SongEnds.Of(map) : null;
+        LaneView Brackets(LaneView lane, LaneEntry entry) => ends is null || entry.Adjustment is null || entry.NoPoints is not null || lane.ReadOnly is not null ? lane
+            : lane with { Intro = ends.NotTaken(Bracket.Intro, entry, lane.Part), Ending = ends.NotTaken(Bracket.Ending, entry, lane.Part) };
 
         foreach (var entry in LaneEntries.All.Where(x => x.Owner == LaneOwner.Song))
         {
@@ -57,7 +67,7 @@ public static class LaneViews
             var played = Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals);
             // and as it would play without the song's points, where they change it
             var without = song.Unadjusted.TryGetValue(entry.Kind, out var made) ? Merged(Steps(made, entry, song.Duration).Select(x => (seconds(x.Position), x.Value)), entry.Decimals) : played;
-            lanes.Add(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.") { Unadjusted = Same(without, played) ? null : without });
+            lanes.Add(Brackets(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.") { Unadjusted = Same(without, played) ? null : without }, entry));
         }
 
         // and each part's notes as they would play without the song's points, where it is given some, in the same order
@@ -78,7 +88,7 @@ public static class LaneViews
                 var readOnly = LaneEntries.ReadOnlyOn(entry, role) is { } why ? $"This lane {why}." : null;
                 var steps = PartSteps(entry, notes, bars, seconds, tempo);
                 var without = unadjusted is null ? steps : PartSteps(entry, Read(entry, made, at), bars, seconds, tempo);
-                lanes.Add(new LaneView(entry.Name, role, steps, readOnly) { Unadjusted = Same(without, steps) ? null : without });
+                lanes.Add(Brackets(new LaneView(entry.Name, role, steps, readOnly) { Unadjusted = Same(without, steps) ? null : without }, entry));
             }
         }
 

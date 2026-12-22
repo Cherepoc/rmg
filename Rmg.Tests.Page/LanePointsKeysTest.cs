@@ -180,17 +180,18 @@ public sealed class LanePointsKeysTest(Site site)
     }
 
     [Test]
-    public async Task Enter_OnTheEndingOrALaneTakingNone_SaysWhy_AsItsPlayingBlockDoes()
+    public async Task Enter_OnAnIntroTheSongDoesNotPlayOrALaneTakingNone_SaysWhy_AsItsPlayingBlockDoes()
     {
         await using var page = await OpenSong(site, Song, Shown(Velocity, "lane:legato:melody"));
         await page.Until(() => Lane(page, "lane:legato:melody").IsVisibleAsync(), "the read-only lane shown");
-        var ending = Lane(page, Velocity).Locator("[role=gridcell][data-place='ending']");
-        await ending.FocusAsync();
-        await page.Until(async () => await ending.GetAttributeAsync("aria-selected") == "true", "the ending's cell selected");
-        await ending.PressAsync("Enter");
-        await Assert.That(await page.Status()).IsEqualTo("Melody velocity takes no points in the ending yet");
-        await Assert.That(await Block(page, Velocity).TextContentAsync()).IsEqualTo("Melody velocity takes no points in the ending yet");
-        await Assert.That(await IsFocused(ending)).IsTrue();
+        // the intro's cell of a song whose intro of entries plays as its first section
+        var intro = Lane(page, Velocity).Locator("[role=gridcell][data-place='intro']");
+        await intro.FocusAsync();
+        await page.Until(async () => await intro.GetAttributeAsync("aria-selected") == "true", "the intro's cell selected");
+        await intro.PressAsync("Enter");
+        await Assert.That(await page.Status()).IsEqualTo("Melody velocity: the intro plays as the first section: its points are its");
+        await Assert.That(await Block(page, Velocity).TextContentAsync()).IsEqualTo("Melody velocity: the intro plays as the first section: its points are its");
+        await Assert.That(await IsFocused(intro)).IsTrue();
 
         await Reach(page, "lane:legato:melody", 1);
         await Cell(page, "lane:legato:melody", 1).PressAsync("Enter");

@@ -270,6 +270,7 @@ internal sealed class SongFormGenerator
             new EndingSpan(plan.Ending, end, endingDuration, held, plan.Stop, plan.SlowsDown),
             appearances
         );
+        StateTrace.RecordSong(TracePoints.SongEnds, $"{plan.Intro} {origin:F2}, {plan.Ending} {endingDuration:F2}", SongEnds.Of(map));
 
         var blocks = ImmutableArray.CreateBuilder<TrackEventStateTimelineMap<StateMap>>();
         if (introBlock is not null)

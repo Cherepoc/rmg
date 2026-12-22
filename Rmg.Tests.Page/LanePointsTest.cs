@@ -121,10 +121,11 @@ public sealed class LanePointsTest(Site site)
         await page.Settled(30);
     }
 
-    /// <summary>The point lists a request asked for, among its sets, each "section choice option appearance", "-" for none.</summary>
+    /// <summary>The point lists a request asked for, among its sets, each "section choice option appearance", "-" for none, a bracket's by its bracket in place of its section.</summary>
     internal static string[] Lists(SongRequest request) =>
         request.Body.TryGetProperty("sets", out var sets)
-            ? [..sets.EnumerateArray().Where(x => x.GetProperty("choice").GetString()!.StartsWith("lane.")).Select(x => string.Join(' ', x.GetProperty("section").GetInt64(),
+            ? [..sets.EnumerateArray().Where(x => x.GetProperty("choice").GetString()!.StartsWith("lane.")).Select(x => string.Join(' ',
+                x.TryGetProperty("section", out var section) ? section.GetInt64().ToString(CultureInfo.InvariantCulture) : x.GetProperty("bracket").GetString(),
                 x.GetProperty("choice").GetString(), x.GetProperty("option").GetString(), x.TryGetProperty("appearance", out var at) ? $"{at.GetProperty("ordinal").GetInt32()}/{at.GetProperty("copy").GetInt32()}" : "-"))]
             : [];
 
@@ -515,6 +516,65 @@ public sealed class LanePointsTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    /// <summary>
+    ///     A point added in the ending's cell (daw §5, the brackets) is the ending's list, sent by its bracket in place of a section,
+    ///     its handle filled, its Playing block the bracket's, without This and Every; named in the message and in Changes by the
+    ///     ending; the link keeping it by its bracket, round trip.
+    /// </summary>
+    [Test]
+    public async Task APointAddedInTheEndingsCell_IsTheEndingsList_ByItsBracket_RoundTrip()
+    {
+        const string tempo = "lane:tempo";
+        var view = await View(site);
+        var ending = view.GetProperty("ending");
+        var (start, end) = (ending.GetProperty("start").GetDouble(), ending.GetProperty("end").GetDouble());
+        var column = view.GetProperty("appearances").GetArrayLength();
+        await using var page = await OpenSong(site, Song);
+        var cell = Cell(page, tempo, column);
+        await Assert.That(await cell.GetAttributeAsync("data-place")).IsEqualTo("ending");
+        await Reach(page, tempo, column);
+
+        // a double click a little after the ending's start: a point at its first beat, ×1, the ending's own list
+        var box = (await cell.BoundingBoxAsync())!;
+        var x = box.X + 0.15 / (end - start) * box.Width;
+        var request = await Remade(page, () => page.Page.Mouse.DblClickAsync((float)x, (float)(box.Y + box.Height / 2)));
+        await Assert.That(Lists(request)).IsEquivalentTo(["ending lane.tempo 1:1:1 -"]);
+        await Assert.That(await page.Status()).StartsWith("Tempo in the ending, bar 1 beat 1: ×1.00, point added.");
+        var handle = Handles(page, tempo, column);
+        await Assert.That(await handle.CountAsync()).IsEqualTo(1);
+        await Assert.That(await handle.GetAttributeAsync("class")).DoesNotContain("is-hollow");
+        await Assert.That(await handle.GetAttributeAsync("class")).Contains("is-selected");
+
+        // its Playing block the ending's: its box ticked, its point's line, the song's bar beside the ending's, no This and Every
+        var block = page.Page.Locator($".map-selected .map-playing-block[data-lane='{tempo}']");
+        await Assert.That(await block.Locator(".map-set-box").IsCheckedAsync()).IsTrue();
+        await Assert.That(await block.Locator(".map-point-line").CountAsync()).IsEqualTo(1);
+        var firstBar = view.GetProperty("appearances")[column - 1].GetProperty("firstBar").GetInt32() + view.GetProperty("appearances")[column - 1].GetProperty("barCount").GetInt32();
+        await Assert.That(await block.Locator(".map-point-place").TextContentAsync()).IsEqualTo($"Bar 1 ({firstBar + 1}), beat 1");
+        await Assert.That(await block.Locator(".map-points-link").CountAsync()).IsEqualTo(0);
+
+        // a step of its slider makes it slower there, the ending's list still
+        request = await Remade(page, () => block.Locator(".map-point-line input[type=range]").PressAsync("ArrowLeft"));
+        await Assert.That(Lists(request)).IsEquivalentTo(["ending lane.tempo 1:1:0.99 -"]);
+
+        // the link keeps it by its bracket, no section, and a page opened by it plays it
+        await page.Until(() => page.Page.Url.Contains("#edits=") && page.Page.Url.Contains("&v="), "the link written with its edits and version");
+        var list = Decoded(page.Page.Url).GetProperty("points")[0];
+        await Assert.That(list.GetProperty("bracket").GetString()).IsEqualTo("ending");
+        await Assert.That(list.TryGetProperty("section", out _)).IsFalse();
+        await using (var again = await OpenSong(site, SongPage.PathOf(page.Page.Url)))
+        {
+            await again.Until(async () => await Handles(again, tempo, column).CountAsync() == 1, "the ending's handle again");
+            await Assert.That(Lists(again.Requests.Last(x => x.Ended == "200"))).IsEquivalentTo(["ending lane.tempo 1:1:0.99 -"]);
+            await Assert.That(again.Errors).IsEmpty();
+        }
+
+        // Changes: its row by the ending
+        await page.Page.Locator("#map-changes-tab").ClickAsync();
+        await Assert.That(await page.Page.Locator(".map-points-row .map-take-target").TextContentAsync()).IsEqualTo("Tempo in the ending: a point");
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task ALinksPointLists_AreReadByTheirLanes_TheMalformedLeftUnsent()
     {
@@ -539,9 +599,6 @@ public sealed class LanePointsTest(Site site)
         await page.Until(() => Lane(page, "lane:legato:melody").IsVisibleAsync(), "the read-only lane shown");
         var before = page.Requests.Count;
 
-        // the ending's cell, its points E3d's
-        await Lane(page, Velocity).Locator("[role=gridcell][data-place='ending']").DblClickAsync();
-        await Assert.That(await page.Status()).IsEqualTo("Melody velocity takes no points in the ending yet");
         // a read-only lane: its description
         await Cell(page, "lane:legato:melody", 1).DblClickAsync();
         await Assert.That(await page.Status()).IsEqualTo("Melody legato: Read-only: an on/off mark, which adding cannot adjust.");

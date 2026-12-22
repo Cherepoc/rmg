@@ -50,7 +50,9 @@ export function playingLanes(served, entries, parts) {
             return false;
         })
         .filter((lane) => lane.part === null || parts.includes(lane.part))
-        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: entries[named(lane)], steps: lane.steps, unadjusted: lane.unadjusted ?? null, reason: lane.readOnly }))
+        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: entries[named(lane)], steps: lane.steps, unadjusted: lane.unadjusted ?? null, reason: lane.readOnly,
+            // why a list in each bracket plays nowhere in this song, as the server leaves it out; null where it plays
+            brackets: { intro: lane.intro ?? null, ending: lane.ending ?? null } }))
         .sort((a, b) => order(a) - order(b) || entries.indexOf(a.entry) - entries.indexOf(b.entry));
 }
 

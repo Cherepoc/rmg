@@ -467,9 +467,13 @@ public sealed class PointsTest
         await Assert.That(hooked).IsGreaterThan(0);
     }
 
-    /// <summary>The intro and the ending take no points (until step E3d): a list in the first and the last appearance leaves the tempo and the fade before the first and after the last as they were.</summary>
+    /// <summary>
+    ///     A list in the first and the last appearance leaves the tempo and the fade before the first and after the last as they
+    ///     were: the intro and the ending take lists of their own (<see cref="BracketPointsTest" />); but an intro of entries'
+    ///     window, which plays as the first section, its list (<see cref="BracketPointsTest.AnIntroOfEntries_PlaysTheFirstSectionsList_AndAListInItsIntroIsNot" />).
+    /// </summary>
     [Test]
-    public async Task TheIntroAndTheEnding_TakeNoPoints()
+    public async Task TheFirstAndTheLastAppearancesLists_LeaveTheIntroAndTheEndingAsTheyWere()
     {
         var (intros, endings) = (0, 0);
         foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
@@ -478,15 +482,16 @@ public sealed class PointsTest
             var given = With(song, List(song, 0, "tempo", "1:1:1.2"), List(song, last, "tempo", "1:1:0.8"), List(song, 0, "fade", "1:1:0.5"), List(song, last, "fade", "1:1:0.5"));
             foreach (var kind in new[] { StateKinds.Tempo, StateKinds.Fade })
             {
-                await Assert.That(Played(given, kind).Where(x => x.Position < song.Map.Origin - 1e-9).Select(x => (x.Position, x.Value)))
-                    .IsEquivalentTo(Played(song, kind).Where(x => x.Position < song.Map.Origin - 1e-9).Select(x => (x.Position, x.Value)), CollectionOrdering.Matching).Because($"seed {song.Seed}");
+                if (song.Map.Window is null)
+                    await Assert.That(Played(given, kind).Where(x => x.Position < song.Map.Origin - 1e-9).Select(x => (x.Position, x.Value)))
+                        .IsEquivalentTo(Played(song, kind).Where(x => x.Position < song.Map.Origin - 1e-9).Select(x => (x.Position, x.Value)), CollectionOrdering.Matching).Because($"seed {song.Seed}");
                 foreach (var at in Played(song, kind).Positions.Append(song.Map.Ending.Start).Where(x => x >= song.Map.Ending.Start - 1e-9))
                     await Assert.That(Played(given, kind).GetEffectiveValueAt(at)).IsEqualTo(Played(song, kind).GetEffectiveValueAt(at)).Because($"seed {song.Seed}, {kind.Name} at {at}");
             }
-            intros += song.Map.Origin > 1e-9 ? 1 : 0;
+            intros += song.Map.Origin > 1e-9 && song.Map.Window is null ? 1 : 0;
             endings += song.Map.Ending.Duration > 1e-9 ? 1 : 0;
         }
-        Console.WriteLine($"{intros} of 16 songs with an intro, {endings} with an ending");
+        Console.WriteLine($"{intros} of 16 songs with an intro of its own, {endings} with an ending");
         await Assert.That(intros).IsGreaterThan(0);
         await Assert.That(endings).IsGreaterThan(0);
     }

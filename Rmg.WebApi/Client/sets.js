@@ -181,36 +181,54 @@ export function choicesOf(subject) {
     return Object.values(choices).every((x) => x === null) ? null : choices;
 }
 
-/** Whether a set is at an address: its section, its choice, its option where the choice is keyed by it, a rhythm's setting or who plays' part, and its appearance. */
-const isAt = (set, section, choice, option, at) =>
-    set.section === section && set.choice === choice && (!isByOption(choice) || set.option === option) && isSameAppearance(appearanceOfEdit(set), at);
+/**
+ *     Whether a set is at an address: its section, its choice, its option where the choice is keyed by it, a rhythm's setting
+ *     or who plays' part, and its appearance; a point list in a bracket (BRACKETS) by its bracket and its choice alone.
+ */
+const isAt = (set, section, choice, option, at, bracket = null) =>
+    (set.bracket ?? null) === bracket && (bracket !== null || set.section === section) && set.choice === choice && (!isByOption(choice) || set.option === option)
+    && isSameAppearance(appearanceOfEdit(set), at);
+
+/** Whether two sets are at one address (isAt). */
+const isSameAddress = (set, other) => isAt(set, other.section, other.choice, other.option, appearanceOfEdit(other), other.bracket ?? null);
 
 /** The set at an address, one appearance's by it; undefined for none. */
 export const setAt = (sets, section, choice, option = null, at = null) => sets.find((x) => isAt(x, section, choice, option, at));
+
+/** The intro and the ending, a point list's places in place of an appearance (daw §5, the server's Bracket): a point list in one has its bracket and no section. */
+export const BRACKETS = ["intro", "ending"];
+
+/** A lane's point list in a bracket, by its choice; undefined for none. */
+export const bracketListAt = (points, bracket, choice) => points.find((x) => isAt(x, undefined, choice, null, null, bracket));
+
+/** A point list in a bracket as the page keeps it: its bracket, its choice and its points. */
+export const bracketListOf = (bracket, choice, option) => ({ bracket, choice, option, value: null });
 
 /** The set that plays at an address: one appearance's own, else every appearance's; undefined for none. */
 export const setPlaying = (sets, section, choice, option = null, at = null) => (at === null ? undefined : setAt(sets, section, choice, option, at)) ?? setAt(sets, section, choice, option);
 
 /** The sets in one order, by their section, their choice, their option and their appearance, every appearance's first, so that one set of them asks one way. */
 export function canonical(sets) {
-    return [...sets].sort((a, b) => a.section - b.section || a.choice.localeCompare(b.choice) || (a.option ?? "").localeCompare(b.option ?? "") || byAppearance(a, b));
+    return [...sets].sort((a, b) => (a.bracket ?? "").localeCompare(b.bracket ?? "") || (a.section ?? 0) - (b.section ?? 0) || a.choice.localeCompare(b.choice)
+        || (a.option ?? "").localeCompare(b.option ?? "") || byAppearance(a, b));
 }
 
 /** A set as the page keeps it, of one appearance where one is given: its section, choice, option, value and role. */
 export const setOf = ({ section, choice, option, value, role }, at) => ({ section, choice, option, value, role, ...appearanceField(at) });
 
 /** The sets with one at its address, in place of any there, kept with its section's role, which names it. */
-export const withSet = (sets, set) => canonical([...sets.filter((x) => !isAt(x, set.section, set.choice, set.option, appearanceOfEdit(set))), set]);
+export const withSet = (sets, set) => canonical([...sets.filter((x) => !isSameAddress(x, set)), set]);
 
 /** The sets without those at the addresses of the ones given. */
-export const withoutSets = (sets, gone) => sets.filter((x) => !gone.some((y) => isAt(x, y.section, y.choice, y.option, appearanceOfEdit(y))));
+export const withoutSets = (sets, gone) => sets.filter((x) => !gone.some((y) => isSameAddress(x, y)));
 
 /**
  *     What the page sends of its sets (the server's SetRequest): each by its section, its choice, its option, its value and the
- *     appearance it is of; its point lists among them, kept apart from them everywhere else (daw §5, The page).
+ *     appearance it is of; its point lists among them, kept apart from them everywhere else (daw §5, The page), one in a bracket
+ *     by its bracket in place of a section.
  */
-export const setsRequest = (sets, points = []) => canonical([...sets, ...points]).map(({ section, choice, option, value, appearance }) => ({
-    section, choice, option, value, ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
+export const setsRequest = (sets, points = []) => canonical([...sets, ...points]).map(({ section, choice, option, value, appearance, bracket }) => ({
+    ...(bracket === undefined ? { section } : { bracket }), choice, option, value, ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
 }));
 
 /**
@@ -237,6 +255,12 @@ function isEntryRead(entry, { option, value, appearance }) {
  *     not be served them (isFinal).
  */
 function isSetRead(x, isFinal) {
+    // a point list in a bracket: its bracket, no section, role nor appearance, and its points
+    if (x?.bracket !== undefined) {
+        if (!BRACKETS.includes(x.bracket) || x.section !== undefined || x.role !== undefined || x.appearance !== undefined || !isPointsChoice(x.choice)) return false;
+        if (served === null) return !isFinal && typeof x.option === "string" && x.value === null;
+        return laneOf(x.choice) !== null && isEntryRead({ kind: "points", lane: laneOf(x.choice).entry }, x);
+    }
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
     if (served === null) return !isFinal && (x.option === null || typeof x.option === "string") && (x.value === null || Number.isFinite(x.value));
     if (isPointsChoice(x.choice)) return laneOf(x.choice) !== null && isEntryRead({ kind: "points", lane: laneOf(x.choice).entry }, x);
@@ -253,7 +277,7 @@ function isSetRead(x, isFinal) {
 export function readSets(sets, { isFinal = false } = {}) {
     const read = [];
     const unused = [];
-    for (const x of sets) (isSetRead(x, isFinal) && !read.some((y) => isAt(y, x.section, x.choice, x.option, appearanceOfEdit(x))) ? read : unused).push(x);
+    for (const x of sets) (isSetRead(x, isFinal) && !read.some((y) => isSameAddress(y, x)) ? read : unused).push(x);
     return { sets: read, unused };
 }
 

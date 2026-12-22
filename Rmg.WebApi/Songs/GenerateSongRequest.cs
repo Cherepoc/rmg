@@ -267,6 +267,21 @@ public sealed record GenerateSongRequest(
 
         if (Sets?.Any(x => x.Appearance is { Ordinal: < 0 } or { Copy: < 0 }) == true)
             return Fail("A set's appearance is an ordinal and a copy from 0.", out error);
+        var sets = ImmutableArray.CreateBuilder<Set>();
+        foreach (var set in Sets ?? [])
+        {
+            // a section's, or a point list's in a bracket, named by it in place of a section
+            Bracket? bracket = null;
+            if (set.Bracket is { } bracketName)
+            {
+                if (!TryName<Bracket>(bracketName, out var place))
+                    return Fail($"A set's bracket {bracketName} is not intro nor ending.", out error);
+                bracket = place;
+            }
+            if ((set.Section is null) == (bracket is null))
+                return Fail("A set names its section, or a point list its bracket in place of one.", out error);
+            sets.Add(new Set(new SectionKey(set.Section ?? 0), set.Choice, set.Option, set.Value) { Appearance = AppearanceOf(set.Appearance), Bracket = bracket });
+        }
 
         overrides = new SongOverrides(
             Base: Unconventionality is { } unconventionality ? StepScale.ToAmount(unconventionality) : null,
@@ -287,7 +302,7 @@ public sealed record GenerateSongRequest(
             Intro: Intro,
             LastRepeat: LastRepeat,
             Takes: Takes is null ? null : takes.ToImmutable(),
-            Sets: Sets is null ? null : [..Sets.Select(x => new Set(new SectionKey(x.Section), x.Choice, x.Option, x.Value) { Appearance = AppearanceOf(x.Appearance) })]
+            Sets: Sets is null ? null : sets.ToImmutable()
         );
         // the form and the plays' lean as the song checks them, which the steps above cannot
         try
@@ -375,9 +390,10 @@ public sealed record TakeRequest(long? Section, string? Part, long Take, int? Le
 /// <summary>
 ///     A value set (<see cref="Set" />): its section by its key as the view gives it, the entry and its option by name, none for
 ///     an amount, such as a section's energy; a setting's value from 0 to 1, an amount's or a switch's, none for a pool's option,
-///     a feel or a figure; and the one appearance it is set in, none for every appearance.
+///     a feel or a figure; and the one appearance it is set in, none for every appearance; or, a lane's point list's in place of
+///     a section's appearance, its bracket, <c>intro</c> or <c>ending</c>, with no section (<see cref="Set.Bracket" />).
 /// </summary>
-public sealed record SetRequest(long Section, string Choice, string? Option, double? Value, AppearanceRequest? Appearance = null);
+public sealed record SetRequest(long? Section, string Choice, string? Option, double? Value, AppearanceRequest? Appearance = null, string? Bracket = null);
 
 /// <summary>An appearance of a section (<see cref="Appearance" />): how many times its section played before it in the form drawn, and its copy, 0 for itself.</summary>
 public sealed record AppearanceRequest(int Ordinal, int Copy);

@@ -12,8 +12,8 @@ namespace Rmg.Core.Composition;
 ///     one appearance of a section that plays more than once, its section's or a part's, so that an edited song plays a
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
 ///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
-///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />) and
-///     a part's effect switched (<see cref="DrawEffects" />).
+///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />), one
+///     in a bracket (<see cref="DrawBracketPoints" />) and a part's effect switched (<see cref="DrawEffects" />).
 /// </summary>
 public static class FormEdits
 {
@@ -46,7 +46,9 @@ public static class FormEdits
         // and the lanes' point lists of the song and the parts it plays, each lane's from a stream of its own, those at an address
         // given one left out
         var absent = ((IEnumerable<TrackRole>)trace.First(x => x.Point == TracePoints.SongParts).Value!).ToHashSet();
-        var points = DrawPoints(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
+        var ends = (SongEnds)trace.First(x => x.Point == TracePoints.SongEnds).Value!;
+        var points = DrawPoints(seed, form, [..SongParts.All.Except(absent)]).Concat(DrawBracketPoints(seed, [..SongParts.All.Except(absent)], ends))
+            .Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         // and the parts' effects switched, each part's from a stream of its own, those at an address given one left out
         var effects = DrawEffects(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..effects] };
@@ -91,12 +93,49 @@ public static class FormEdits
     /// </summary>
     /// <param name="parts">The parts the song plays, as its trace records them.</param>
     public static IEnumerable<Set> DrawPoints(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
+        PointLanes(parts).Select(x => DrawPoint(new GenerationContext(Seeds.Derive(seed, PointKey(x.Lane, x.Part))), form, x.Lane, x.Part)).OfType<Set>();
+
+    /// <summary>
+    ///     The lists drawn for each lane in a bracket (<see cref="Bracket" />), the song's and each part's it is for of those the
+    ///     song plays, each from a stream of its own, keyed by the lane's name and its part apart from its lists of the
+    ///     appearances (<see cref="DrawPoints" />), so that those are drawn as they were.
+    /// </summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    /// <param name="ends">The song's intro and ending, as its trace records them, whose brackets a list is drawn into.</param>
+    public static IEnumerable<Set> DrawBracketPoints(ulong seed, IReadOnlyCollection<TrackRole> parts, SongEnds ends) =>
+        PointLanes(parts).Select(x => DrawBracketPoint(new GenerationContext(Seeds.Derive(seed, Seeds.Key(BracketStream, PointKey(x.Lane, x.Part)))), ends, x.Lane, x.Part))
+            .OfType<Set>();
+
+    /// <summary>The lanes that take points, the song's and each part's it is for of those given, but the riff twin's lanes of its line.</summary>
+    private static IEnumerable<(LaneEntry Lane, TrackRole? Part)> PointLanes(IReadOnlyCollection<TrackRole> parts) =>
         LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null)
             .SelectMany(lane => lane.Owner == LaneOwner.Song
                 ? [(lane, (TrackRole?)null)]
-                : parts.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).Select(x => (lane, (TrackRole?)x)))
-            .Select(x => DrawPoint(new GenerationContext(Seeds.Derive(seed, PointKey(x.lane, x.Item2))), form, x.lane, x.Item2))
-            .OfType<Set>();
+                : parts.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).Select(x => (lane, (TrackRole?)x)));
+
+    /// <summary>The stream a song's lists in the brackets are drawn from, each lane's and part's keyed from it (<see cref="DrawBracketPoints" />).</summary>
+    private const long BracketStream = 0x427261636B6574;
+
+    /// <summary>The chance a song's lane is drawn a list in a bracket, and a part's lane of each part it is for, as a user now and then edits a song's ends.</summary>
+    private const double BracketSongLaneChance = 1.0 / 8, BracketPartLaneChance = 1.0 / 128;
+
+    /// <summary>
+    ///     A lane's list in a bracket, at its chance, in one the song plays it in (<see cref="SongEnds.NotTaken" />), the intro or
+    ///     the ending, either as likely where it plays both, but the ending's timing, which its final chord, the band's hit, keeps
+    ///     on the beat: one to three points in its first bar, as <see cref="DrawPoint" /> draws them, a count-in's a bar long, a
+    ///     part's first in the ending on its first beat, where its chord is struck; none where the chance misses or no bracket
+    ///     takes the lane.
+    /// </summary>
+    public static Set? DrawBracketPoint(IGenerationContext context, SongEnds ends, LaneEntry lane, TrackRole? part)
+    {
+        if (!context.TestProbability(part is null ? BracketSongLaneChance : BracketPartLaneChance))
+            return null;
+        Bracket[] brackets = [..new[] { Bracket.Intro, Bracket.Ending }.Where(x => ends.NotTaken(x, lane, part) is null && !(x == Bracket.Ending && lane.Kind == CompositionStateKinds.TimingOffset))];
+        if (brackets.Length == 0)
+            return null;
+        var bracket = brackets.Length == 1 ? brackets[0] : brackets[context.GenerateInt(0, brackets.Length)];
+        return new Set(default, LaneEntries.ChoiceOf(lane, part), PointsText(context, lane, 1, part is not null && bracket == Bracket.Ending), null) { Bracket = bracket };
+    }
 
     /// <summary>A lane's stream's key, of its name and its part, a part's by its role, as wide as a seed.</summary>
     private static long PointKey(LaneEntry lane, TrackRole? part) =>
@@ -115,15 +154,26 @@ public static class FormEdits
         int[] ids = [..form.SectionIds.Distinct()];
         var id = ids[context.GenerateInt(0, ids.Length)];
         Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(x => x == id)), 0);
+        return new Set(form.KeyOf(id), LaneEntries.ChoiceOf(lane, part), PointsText(context, lane, 4), null) { Appearance = appearance };
+    }
+
+    /// <summary>
+    ///     A lane's points drawn, as a list's option gives them: one to three, each in one of its first bars given on a beat of
+    ///     four, at a quarter's step from the lane's least to its most, a factor's on its axis, gliding or not; the first moved to
+    ///     the first bar's first beat where <paramref name="fromStart" />.
+    /// </summary>
+    private static string PointsText(IGenerationContext context, LaneEntry lane, int bars, bool fromStart = false)
+    {
         var (least, most, _) = lane.Adjustment!.Value;
         var adds = lane.Kind.Aggregation == Aggregation.Additive;
         var points = Enumerable.Range(0, context.GenerateInt(1, 4)).Select(_ =>
         {
-            var (bar, beat, step, glide) = (context.GenerateInt(1, 5), context.GenerateInt(1, 5), context.GenerateInt(0, 5) / 4.0, context.GenerateInt(0, 2) == 1);
-            var value = Math.Round(adds ? least + (most - least) * step : least * Math.Pow(most / least, step), 3);
-            return (bar, beat, Text: $"{bar}:{beat}:{(adds && value >= 0 ? "+" : "")}{value.ToString(CultureInfo.InvariantCulture)}{(glide ? "g" : "")}");
-        }).DistinctBy(x => (x.bar, x.beat)).OrderBy(x => x.bar).ThenBy(x => x.beat);
-        return new Set(form.KeyOf(id), LaneEntries.ChoiceOf(lane, part), string.Join(" ", points.Select(x => x.Text)), null) { Appearance = appearance };
+            var (bar, beat, step, glide) = (context.GenerateInt(1, bars + 1), context.GenerateInt(1, 5), context.GenerateInt(0, 5) / 4.0, context.GenerateInt(0, 2) == 1);
+            return (bar, beat, Value: Math.Round(adds ? least + (most - least) * step : least * Math.Pow(most / least, step), 3), glide);
+        }).DistinctBy(x => (x.bar, x.beat)).OrderBy(x => x.bar).ThenBy(x => x.beat).ToArray();
+        if (fromStart)
+            points = [..points.Select((x, i) => i == 0 ? x with { bar = 1, beat = 1 } : x).DistinctBy(x => (x.bar, x.beat))];
+        return string.Join(" ", points.Select(x => $"{x.bar}:{x.beat}:{(adds && x.Value >= 0 ? "+" : "")}{x.Value.ToString(CultureInfo.InvariantCulture)}{(x.glide ? "g" : "")}"));
     }
 
     /// <summary>The parts a take of one appearance is drawn of, none for its section's every draw.</summary>

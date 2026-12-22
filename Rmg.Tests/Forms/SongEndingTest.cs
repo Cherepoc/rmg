@@ -346,11 +346,15 @@ public sealed class SongEndingTest
         await Assert.That(checkedNotes).IsGreaterThan(100);
     }
 
-    /// <summary>The final chord in the sound the last section left each part in: its reverb, its tone and its tape, not reset at the ending.</summary>
+    /// <summary>
+    ///     The final chord in the sound the last section left each part in: its reverb, its tone and its tape, not reset at the
+    ///     ending; and where an edited song gives the ending a list of a part's lane that plays there, that list's adjustment on
+    ///     top of it, as the ending's own list adds to what its notes carry (daw §5, E3d).
+    /// </summary>
     [Test]
     public async Task TheFinalChord_KeepsTheLastSectionsSound()
     {
-        var checkedNotes = 0;
+        var (checkedNotes, adjusted) = (0, 0);
         foreach (var song in TestCorpus.Stream(64).Where(x => x.Map.Ending.Duration > 0))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack))
         {
@@ -361,10 +365,44 @@ public sealed class SongEndingTest
             foreach (var kind in new[] { CompositionStateKinds.Reverb, CompositionStateKinds.Tone, CompositionStateKinds.Wow })
             {
                 checkedNotes++;
-                await Assert.That(note.Value.State.GetStateValue(kind)).IsEqualTo(last.Value.State.GetStateValue(kind)).Because($"seed {song.Seed}, track {track}, {kind.Name}");
+                var carried = (double)last.Value.State.GetStateValue(kind);
+                var played = note.Value.State.GetStateValue(kind);
+                if (EndingsOwn(song, song.Song.TrackDefinitions[track].Role, kind, note.Position) is not { } own)
+                {
+                    await Assert.That(played).IsEqualTo(last.Value.State.GetStateValue(kind)).Because($"seed {song.Seed}, track {track}, {kind.Name}");
+                    continue;
+                }
+                // its own on the carried, within the lane's domain, the kind's whole numbers rounded on each
+                var (lowest, highest) = LaneEntries.All.Single(x => x.Kind == kind && x.Owner == LaneOwner.Part).Domain!.Value;
+                await Assert.That((double)played).IsEqualTo(Math.Clamp(carried + own, Math.Min(lowest, carried), Math.Max(highest, carried))).Within(1)
+                    .Because($"seed {song.Seed}, track {track}, {kind.Name}, its own {own}");
+                adjusted++;
             }
         }
 
+        Console.WriteLine($"{checkedNotes} notes' sounds, {adjusted} of them adjusted by the ending's own list");
         await Assert.That(checkedNotes).IsGreaterThan(100);
+    }
+
+    /// <summary>
+    ///     The adjustment a song's own list in its ending of a part's lane of a kind, an added one, makes at a place, held from its point before;
+    ///     none where the song gives the ending no such list, where it is not applied, or where the place is before a point that
+    ///     glides, whose steps this leaves out.
+    /// </summary>
+    private static double? EndingsOwn(CorpusSong song, TrackRole part, IStateKind kind, double position)
+    {
+        if (LaneEntries.All.SingleOrDefault(x => x.Kind == kind && x.Owner == LaneOwner.Part) is not { } lane
+            || song.Overrides.Sets?.SingleOrDefault(x => x.Bracket == Bracket.Ending && x.Choice == LaneEntries.ChoiceOf(lane, part)) is not { } list)
+            return null;
+        var points = SongSets.PointsOf(list.Option!, lane.Kind.Aggregation == Aggregation.Additive)!.Value;
+        if (song.Song.Edits!.NotApplied.Any(x => x.Bracket == "ending" && x.Choice == list.Choice && x.Points == points.Length))
+            return null;
+        var (start, bar) = (song.Map.Ending.Start, song.Map.Sections[^1].Meter.BarDuration);
+        var placed = points.Select(x => (At: start + (x.Bar - 1) * bar + x.Beat - 1, x.Value, x.Glide)).OrderBy(x => x.At).ToArray();
+        if (placed.FirstOrDefault(x => x.At > position + 1e-9) is { Glide: true })
+            return null;
+        // unadjusted, added 0, before its first point
+        var held = placed.Where(x => x.At <= position + 1e-9).ToArray();
+        return held.Length == 0 ? 0 : held[^1].Value;
     }
 }

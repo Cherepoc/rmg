@@ -502,8 +502,10 @@ the share of songs and parts where the song itself plays it.
     their reason "follows the riff's".
   - **The ending's notes**, the final chord, play in the sound their part last played in (Expression's steady kinds), so
     they take, per lane of that sound, the adjustment their track's last note before the ending took: a Reverb point on
-    the last appearance is still heard on the final chord. Their line's lanes (Velocity, Timing) take no point until the
-    ending bracket takes its own (E3d).
+    the last appearance is still heard on the final chord. From E3d the ending takes lists of its own, added on top of
+    what its notes carry (a +10 Reverb point at the ending over a +40 on the last appearance plays +50), so that a list
+    the ending does not apply, its first point after the chord is struck, changes nothing; its line's lanes (Velocity;
+    Timing spares the final chord, a band's hit) take points there only so.
   - **The hook intro** is made after the landings, from its chorus's realized notes, so it plays its chorus's notes'
     points, as a part made from another is treated as its source.
     - Song-timeline points at the chorus (Fade, Mix filter) are not quoted, and the hook's report says so. The hook
@@ -592,16 +594,25 @@ the share of songs and parts where the song itself plays it.
     - tail repeats and a fade are `Appearance`s already (Takes.cs:66-71);
     - **the intro and the ending brackets** take points too (the owner, 21 December), as the engine has them: the
       count-in or the hook intro before the first section (an entries intro is played as the first section, so its
-      points are that section's), and the ending's final chord after the last (a fade's or a strip's tail is its
-      appearances already, so its points are theirs). A point list's **place** is typed: an appearance, the intro
-      bracket or the ending bracket. Only the point sites meet it, as point lists are kept apart from the sets
-      (below): `SongSets.Points`, `PointsAt`, the landings, `Check`, the page's `points` and the request's own
-      `points` array (each with its section and appearance, or its bracket), so no set's section changes meaning. A
-      bracket has no This and Every. A list at a bracket the song does not play is not applied ("the song has no
-      count-in now"). At the hook intro, Tempo and Swing points are not applied ("the hook intro plays its chorus's
-      tempo"), as moving the tempo there would drop the quote (SongStages.cs:1173-1174), and a part's points are not
-      applied ("the hook intro plays its chorus's"); Fade and Mix filter apply. The words follow interaction.md §1's
-      bracket names: "in the count-in", "in the hook intro", "in the ending". Step E3d.
+      points are that section's: the first section's lists land over its window before the first section too, as every
+      stage treats what is made from a section as its source, and a list in the intro bracket of such a song is not applied,
+      "the intro plays as the first section: its points are its"; the intro bracket is the count-in, and whatever other
+      intro is not made from a section), and the ending's final chord after the last (a fade's or a strip's tail is its appearances already,
+      so its points are theirs). A point list's **place** is typed: an appearance, the intro bracket or the ending
+      bracket (`Set.Bracket`, its section 0 and its appearance none, `Check` refusing either beside a bracket and a
+      bracket on any other set). Only the point sites meet it, as point lists are kept apart from the sets (below):
+      `SongSets.Points` and `PointsAt` an appearance's, `PointsIn` a bracket's, the landings, `Check`, the page's
+      `points` and the request's sets, among which a list in a bracket is sent by `bracket` in place of `section` (built
+      so at E3d: the lists already rode among the request's sets from E3a1, so a request array of their own was left
+      out), so no set's section changes meaning. A bracket's bars count from its start, the intro's in the song's first
+      meter, as the view's bars do, the ending's in the last section's. A bracket has no This and Every. A list at a
+      bracket the song does not play is not applied, whole, said on its bracket ("the song has no intro now", "the song
+      has no final chord now"), the rule one (`SongEnds.NotTaken`), served on each lane of the view for the page's cells. At the hook intro, Tempo and Swing points are not applied ("the hook intro plays its
+      chorus's tempo"), as moving the tempo there would drop the quote (SongStages.cs:1173-1174), and a part's points are
+      not applied ("the hook intro plays its chorus's"); Fade and Mix filter apply. A tempo point at the ending
+      multiplies the song's ritardando there, so the final chord slows further; a song's fade has no final chord to meet
+      one. The words follow interaction.md §1's bracket names: "in the count-in", "in the hook intro", "in the ending".
+      Step E3d.
   - **Where the point lists live**: the `SongSets` constructor puts `lane.*` sets into a property of their own,
     `Points`, so `All`, the given sets' dictionary and every reader of them (some 25 sites, `SectionValuesOverridden`
     among them, SongGenerator.cs:211-221, and the 21 `Settable[...]` lookups) never meet one. `RegistryTest.Landings`
@@ -1109,7 +1120,10 @@ E3d. Points in the brackets (the owner's answer, 21 December): a point list's ty
    bracket cells taking points (interaction.md §1's "a click on a bracket selects the nearest block" kept). Tests: a
    Tempo point in a count-in and a Fade point at the ending's final chord apply; a point in a fade's tail is its
    appearance's; a Tempo point in a hook intro is not applied and the quote stays; a list at a count-in in a cold
-   song is not applied; the link's round trip; the page: a point added in the ending's cell.
+   song is not applied; the link's round trip; the page: a point added in the ending's cell. Built (22 December): the
+   lists in the brackets drawn on the edited songs too (`FormEdits.DrawBracketPoints`, a stream of its own), only into a
+   bracket the song plays the lane in, by its ends recorded in the trace (`TracePoints.SongEnds`), not the ending's
+   timing, a part's first ending point on the chord; 18 of 64 changed.
 E4. Stepwiseness and note dynamics (the owner's answer, 21 December): `stepwiseness.<part>` and `dynamics.<part>`
    entries (`Part` set, in `PartEntries`), their words and `drawn` values, the section-track layers (stepwiseness the
    given value less the layers above), `SongSets.Decide`, `SectionValueRules`, `EveryEntryRecorded` where the part
