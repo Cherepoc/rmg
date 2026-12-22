@@ -38,7 +38,7 @@ public sealed class PocketTest
     [Test]
     public async Task ThePlainestFeel_PlaysNoNoteOffItsPlace()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 0))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 0)))))))
             await Assert.That(song.Song.Notes!.Values.SelectMany(x => x).All(x => x.Value.State.GetStateValue(CompositionStateKinds.TimingOffset) == 0)).IsTrue().Because($"seed {song.Seed}");
     }
 
@@ -47,7 +47,7 @@ public sealed class PocketTest
     public async Task ADrumsPocket_IsItsRolesWay()
     {
         var offset = 0;
-        foreach (var song in TestCorpus.Stream(16))
+        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unpointed))
         foreach (var (track, notes) in song.Song.Notes!.Where(x => song.IsDrum(x.Key)))
         {
             var role = DrumRoles.Of(song.Song.TrackDefinitions[track].StateMap);
@@ -119,7 +119,7 @@ public sealed class PocketTest
         foreach (var genre in new[] { GenrePresets.Genre("punk"), PocketOf(0) })
         {
             var (ahead, notes) = (0, 0);
-            foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: genre))))
+            foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: genre)))))
             foreach (var (track, timeline) in song.Song.Notes!)
             {
                 var definition = song.Song.TrackDefinitions[track];
@@ -143,7 +143,7 @@ public sealed class PocketTest
     [Test]
     public async Task ThePlainestFeel_PlaysNoNoteOffItsPlace_InARushingGenre()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 0)), Genre: GenrePresets.Genre("punk")))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 0)), Genre: GenrePresets.Genre("punk"))))))
             await Assert.That(song.Song.Notes!.Values.SelectMany(x => x).All(x => x.Value.State.GetStateValue(CompositionStateKinds.TimingOffset) == 0)).IsTrue().Because($"seed {song.Seed}");
     }
 

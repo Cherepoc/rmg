@@ -21,7 +21,7 @@ public static class SongFingerprint
     /// <summary>How many seeds, from 0, are played with each of the values supplied.</summary>
     public const int OverrideSeeds = 8;
 
-    /// <summary>How many songs are played edited, a form edit, a take of one appearance, a take of another kind and a value set a section drawn on each (<see cref="FormEdits.Edit" />), seed by seed from 0, each in a genre after the last.</summary>
+    /// <summary>How many songs are played edited, a form edit, a take of one appearance, a take of another kind, a value set a section and now and then a lane's point list drawn on each (<see cref="FormEdits.Edit" />), seed by seed from 0, each in a genre after the last.</summary>
     public const int EditedSongCount = 64;
 
     /// <summary>How many seeds, from 0, are played in each genre.</summary>
@@ -92,8 +92,8 @@ public static class SongFingerprint
             .Concat(EditedSongs(genres).Select(x => $"{x.Name} {Hash(x.File)}"));
 
     /// <summary>
-    ///     The edited songs: seeds 0 to <see cref="EditedSongCount" /> - 1, each in the genres in turn, a form edit drawn on
-    ///     it, as the editor's user might make one, named "edited/genre/seed", in order; none where no genre is given.
+    ///     The edited songs: seeds 0 to <see cref="EditedSongCount" /> - 1, each in the genres in turn, a form edit, takes, a
+    ///     value set and point lists drawn on it, as the editor's user might make them, named "edited/genre/seed", in order; none where no genre is given.
     /// </summary>
     private static IEnumerable<(string Name, byte[] File)> EditedSongs(IReadOnlyList<(string Id, Genre Genre)> genres) =>
         Enumerable.Range(0, genres.Count == 0 ? 0 : EditedSongCount).AsParallel().AsOrdered().Select(seed =>

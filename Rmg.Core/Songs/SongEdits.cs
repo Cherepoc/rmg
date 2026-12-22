@@ -35,6 +35,9 @@ public sealed record NotApplied(string Edit, string Reason)
 
     /// <summary>The one appearance a take or a set addresses (<see cref="Composition.Take.Appearance" />); none for every appearance or another edit.</summary>
     public Composition.Appearance? Appearance { get; init; }
+
+    /// <summary>How many of a lane's point list's points it leaves out, all of them where the list plays on no note; none for another edit.</summary>
+    public int? Points { get; init; }
 }
 
 /// <summary>

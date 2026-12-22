@@ -265,10 +265,11 @@ public sealed class PlayingLanesTest(Site site)
         await Assert.That(await Lane(page, "lane:swing").Locator(".map-playing-axis").CountAsync()).IsEqualTo(0);
         await Assert.That(await Head(page, "lane:swing").GetAttributeAsync("title")).Contains("This song does not swing.");
         foreach (var key in new[] { "lane:legato:melody", "lane:swing", BassVelocity })
-        {
             await Assert.That(await Lane(page, key).Locator(".map-playing-handle").CountAsync()).IsEqualTo(0).Because(key);
+        foreach (var key in new[] { "lane:legato:melody", "lane:swing" })
             await Assert.That(await Lane(page, key).GetAttributeAsync("class")).Contains("is-read-only").Because(key);
-        }
+        // a part's lane takes points, its notes' landing built (E3a2), with none given here
+        await Assert.That(await Lane(page, BassVelocity).GetAttributeAsync("class")).DoesNotContain("is-read-only");
 
         // a lane that adjusts its kind, its axis through its middle, the velocity's added and the tempo's multiplied
         await Assert.That(await Lane(page, BassVelocity).Locator(".map-playing-drawing").GetAttributeAsync("data-axis")).IsEqualTo("linear");

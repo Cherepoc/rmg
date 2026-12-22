@@ -24,6 +24,11 @@ internal static class DoubleTracking
     public static bool Doubles(TrackRole role, int program) =>
         role is TrackRole.Riff or TrackRole.RiffTwin or TrackRole.Rhythm or TrackRole.Chords && InstrumentTraits.Has(program, InstrumentTrait.Driven);
 
+    /// <summary>Whether a part is played twice somewhere, on its own program or one its notes switch to.</summary>
+    /// <param name="own">The part's own program.</param>
+    public static bool PlaysTwice(TrackRole role, int own, IEnumerable<RealizedNote> notes) =>
+        Doubles(role, own) || notes.Any(x => Doubles(role, InstrumentsOverTime.ProgramOf(x.State, own)));
+
     /// <summary>The programs a second take plays on another: the other driven guitar, overdriven for distortion and back.</summary>
     public static ImmutableSortedDictionary<int, int> SecondTakes { get; } = new Dictionary<int, int> { [29] = 30, [30] = 29 }.ToImmutableSortedDictionary();
 

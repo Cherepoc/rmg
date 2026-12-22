@@ -48,6 +48,9 @@ internal static class Pocket
     /// </summary>
     public static double Factor(double shift) => shift >= 0 ? Math.Pow(GenreReach, shift) : 1 + (1 + RushReach) * shift;
 
+    /// <summary>Whether a note at a position is one of the band's hits, stop time's, an ensemble hit's or the final chord's, which the band strikes together on the beat.</summary>
+    internal static bool Anchored(Holds holds, double position) => holds.At(Hold.Stop | Hold.Final, position);
+
     /// <summary>
     ///     Every note played off the beat as its part's role has it (<see cref="OffsetOf" />), as much as the song's feel
     ///     facet plays it and a genre's pocket moves it, laid back, tight or rushing (<see cref="Factor" />); but stop time and its ensemble hits, the band
@@ -85,7 +88,7 @@ internal static class Pocket
                 : WithKick(position) || Runs(position) ? onKick
                 : offset;
             // in beats at the tempo where the note plays
-            double Beats(RealizedNote note, double position) => holds.At(Hold.Stop | Hold.Final, position) ? 0 : OffsetOfNote(note, position) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
+            double Beats(RealizedNote note, double position) => Anchored(holds, position) ? 0 : OffsetOfNote(note, position) * Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
             result[track] = EventTimeline.Create(timeline.Duration, timeline.Select(note => Beats(note.Value, note.Position) is var beats && beats == 0
                 ? note
                 : (note.Value with { State = note.Value.State.With(CompositionStateKinds.TimingOffset, beats) }).ToTimelineItem(note.Position)));

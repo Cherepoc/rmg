@@ -72,7 +72,7 @@ public static class LaneViews
                 if (notes.Length == 0 || entry.Plays is LanePlays.OffDefault && notes.All(x => x.Note.Value.State.GetState(entry.Kind).IsDefault))
                     continue;
                 // the twin's line is the riff's, struck and placed as the riff's is
-                var readOnly = role == TrackRole.RiffTwin && entry.Follows == LaneFollows.Line ? "This lane follows the riff's." : null;
+                var readOnly = LaneEntries.ReadOnlyOn(entry, role) is { } why ? $"This lane {why}." : null;
                 var steps = !entry.PerBar
                     ? Merged(notes.GroupBy(x => x.Seconds).Select(x => (x.Key, Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals)
                     : entry.Kind == StateKinds.Velocity
@@ -215,7 +215,7 @@ public static class LaneViews
     /// <summary>Whether a part is played twice somewhere, its own program or one its notes switch to a driven guitar's (<see cref="DoubleTracking" />).</summary>
     private static bool Doubled(Song song, TrackRole role, ImmutableArray<TimelineItem<RealizedNote>> notes) =>
         song.TrackDefinitions.Values.OfType<PitchInstrumentTrack>().Where(x => x.Role == role).Select(x => x.InstrumentCode).FirstOrDefault(-1) is var own and >= 0
-        && (DoubleTracking.Doubles(role, own) || notes.Any(x => DoubleTracking.Doubles(role, InstrumentsOverTime.ProgramOf(x.Value.State, own))));
+        && DoubleTracking.PlaysTwice(role, own, notes.Select(x => x.Value));
 
     /// <summary>Steps where their value, rounded to the decimals given, changes, each served as <c>[seconds, value]</c>.</summary>
     private static ImmutableArray<ImmutableArray<double>> Merged(IEnumerable<(double Seconds, double Value)> steps, int decimals) => [..MergedSteps(steps, decimals)];

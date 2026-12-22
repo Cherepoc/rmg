@@ -1129,7 +1129,7 @@ public sealed class SoloTest
     [Test]
     public async Task ALoneSoloist_PlaysAtLeastAsLoudAsTheLoudestOfItsBand()
     {
-        var solos = Loudness(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Facets(1, 0.5))));
+        var solos = Loudness(TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, Facets(1, 0.5)))));
 
         await Assert.That(solos.Length).IsGreaterThan(20);
         foreach (var (seed, soloist, solo, band) in solos)

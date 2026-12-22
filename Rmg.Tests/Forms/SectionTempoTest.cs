@@ -15,7 +15,7 @@ public sealed class SectionTempoTest
     public async Task AnAppearance_PlaysAtTheSongsTempoTimesItsOwn_TheFirstSectionAtTheSongs()
     {
         var changed = 0;
-        foreach (var song in TestCorpus.Stream(128))
+        foreach (var song in TestCorpus.Stream(128).Select(TestCorpus.Unpointed))
         {
             var tempos = Tempos(song);
             var tempo = song.Rendered.TempoTimeline;
@@ -34,7 +34,7 @@ public sealed class SectionTempoTest
     public async Task AChangeOfTempo_IsEasedIntoHalfTheTime_OverTheBarBefore_ButAMetricOne()
     {
         var (changes, eased) = (0, 0);
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 1))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Feel, 1)))))))
         {
             var tempos = Tempos(song);
             var tempo = song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo);

@@ -477,7 +477,8 @@ the share of songs and parts where the song itself plays it.
   - **Mix**: a stage "Mix points" right after "Mix filter", which rewrites the song's MixClosed (MixFilter.cs:122),
     before "Levels" and "Notes", as the mix filter is state and needs no notes.
   - **Notes**: a stage "Points" after "Expression" and before "Hook intro" (SongStages.cs:354-355). It adjusts each
-    realized note in the point's span, where its kind plays there, by the kind's own aggregate, clamped to its domain;
+    realized note in the point's span, where its kind plays there, by the kind's own aggregate, clamped to its domain (a
+    note already outside it never moved against the point's way);
     Velocity through `RealizedNote.WithVelocity` (RealizedNote.cs:15), its sum.
 
   Every writer of these kinds runs before its landing, and the landings draw nothing. Each is `CanSkip: true` (it only
@@ -497,6 +498,10 @@ the share of songs and parts where the song itself plays it.
     imitation a bar later takes the source's points where it sounds). The riff's twin, all of whose notes are the
     riff's, takes the riff's Velocity and Timing and its own sound, so its Velocity and Timing lanes are read-only,
     their reason "follows the riff's".
+  - **The ending's notes**, the final chord, play in the sound their part last played in (Expression's steady kinds), so
+    they take, per lane of that sound, the adjustment their track's last note before the ending took: a Reverb point on
+    the last appearance is still heard on the final chord. Their line's lanes (Velocity, Timing) take no point until the
+    ending bracket takes its own (E3d).
   - **The hook intro** is made after the landings, from its chorus's realized notes, so it plays its chorus's notes'
     points, as a part made from another is treated as its source.
     - Song-timeline points at the chorus (Fade, Mix filter) are not quoted, and the hook's report says so. The hook
@@ -621,13 +626,17 @@ the share of songs and parts where the song itself plays it.
       points past its bar's end in the bridge", "1 of 3 points past the bridge's end"), and a point at another's place
       ("1 of 3 points at another point's place in the bridge"); a list for every appearance names the one that was
       short ("the 2nd chorus");
-    - a list where its kind does not play there ("no tremolo plays in the bridge"), or on a part the song leaves out.
+    - a list where its kind does not play there ("no filter depth plays in the bridge"), where every note of its part
+      doubles another's ("the bass doubles the riff in the bridge; its notes follow the riff's"), where its part plays no
+      note there, or none from the list's first point on, on a driven guitar played twice for Auto-pan, or on a part the
+      song leaves out. Each carries how many of the list's points it leaves out, all of them where the list plays on no
+      note (`NotApplied.Points`).
 
     `Check` refuses only a negative or non-number place, a lane not classed or not yet taking points, a part the lane
-    is not for, and a value outside its least and most.
+    is not for, the riff twin's Velocity and Timing ("follows the riff's"), and a value outside its least and most.
   - **No draws**: points draw nothing. A song with no points gets no layer and is made as now: 0 of 256, the
     fingerprint test its guard. From E3a2, the edited corpus draws point lists after its sets (`FormEdits.DrawPoint`),
-    each lane's chance from a stream keyed by its name and, for a part's lane, its part's role, as a 64-bit key, so a lane that starts taking points (Swing at E5) leaves the
+    for the song's lanes and the lanes of the parts the traced song plays, the riff twin's line lanes left out, each lane's chance from a stream keyed by its name and, for a part's lane, its part's role, as a 64-bit key, so a lane that starts taking points (Swing at E5) leaves the
     others' draws as they were. Each such commit counts "n of 64 edited changed" and prints the share of drawn lists
     applied.
   - **The span rule**, a rule test in the suite: for every lane that takes points, on two seeds per lane where its

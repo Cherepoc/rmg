@@ -17,7 +17,7 @@ public sealed class TimingTest
     [Test]
     public async Task APartsNotes_CarryTheirRolesShift_ALaidBackGenresDrumsMore()
     {
-        var songs = TestCorpus.Range(16).ToArray();
+        var songs = TestCorpus.Range(16).Select(TestCorpus.Unpointed).ToArray();
         foreach (var song in songs)
         foreach (var track in song.Rendered.Tracks)
             // the shift is the role's own, never its sign turned: a bass ahead, a lead behind

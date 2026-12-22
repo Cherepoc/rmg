@@ -14,7 +14,7 @@ public sealed class ExpressionTest
     [Test]
     public async Task ThePlainestSongs_PlayAReverbAlone()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, Sound(0))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, Sound(0)))))
         {
             await Assert.That(PartEffects(song).Sum(x => x.Count(has => has))).IsEqualTo(0);
             await Assert.That(song.Rendered.Tracks.All(x => x.Controllers.Any(c => c.Controller == ExpressionRender.ReverbController))).IsTrue();
@@ -28,7 +28,7 @@ public sealed class ExpressionTest
     [Test]
     public async Task ThePlainestSoundAndForm_PlayNoneOfTheirDevices()
     {
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0), (Facet.Form, 0))))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Sound, 0), (Facet.Form, 0)))))))
         {
             var notes = song.Song.Notes!.SelectMany(x => x.Value.Select(n => (Track: x.Key, Note: n.Value))).ToArray();
             await Assert.That(notes.All(x => x.Note.State.GetStateValue(CompositionStateKinds.Tone) == 0 && x.Note.State.GetStateValue(CompositionStateKinds.Wow) == 0
@@ -78,7 +78,7 @@ public sealed class ExpressionTest
     public async Task ATremolo_PlaysAWholeSectionOfHeldNotes_OrNone()
     {
         var trembling = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Trembling))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: Trembling)))))
         foreach (var (track, span, notes) in TremoloSections(song).Where(x => x.Notes.Any(n => n.Trembles)))
         {
             trembling++;
@@ -105,7 +105,7 @@ public sealed class ExpressionTest
     [Test]
     public async Task ThePartThatEchoes_NeitherSingsAVibrato_NorBends_NorIsTheBass()
     {
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, Sound(1)));
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, Sound(1))));
         var parts = songs.SelectMany(PartEffects).ToArray();
         var (vibrato, bends, echo) = (Array.FindIndex(Effects, x => x.Name == "vibrato"), Array.FindIndex(Effects, x => x.Name == "bends"), Array.FindIndex(Effects, x => x.Name == "echo"));
 
@@ -452,7 +452,7 @@ public sealed class ExpressionTest
     public async Task OnlyALineOfAnInstrumentThatBends_Bends_InOctavesToo()
     {
         var bent = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Get(seed, Sound(1))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, Sound(1)))))
         foreach (var (track, notes) in song.Song.Notes!)
         foreach (var note in notes.Where(x => Has(CompositionStateKinds.Bend, CompositionStateKinds.Vibrato, CompositionStateKinds.WideVibrato)(x.Value.State)))
         {

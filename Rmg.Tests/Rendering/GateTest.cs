@@ -16,7 +16,7 @@ public sealed class GateTest
     public async Task AGatedPart_SoundsAndFallsSilentOnlyOnTheSwungGrid_AndSoundsOnEveryBarsFirst16th()
     {
         var gated = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Gating))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: Gating)))))
         {
             // a part's own track, not its double's, which a driven guitar's second take copies the gate to
             var chopped = song.Rendered.Tracks.Where(x => !x.IsDouble && x.Expression.Any(e => e.Value == 0)).ToArray();

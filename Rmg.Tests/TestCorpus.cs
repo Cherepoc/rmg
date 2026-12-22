@@ -205,6 +205,18 @@ internal static class TestCorpus
     /// </summary>
     public static CorpusSong Unset(CorpusSong song) => song.Overrides.Sets is null ? song : Get(song.Seed, song.Overrides with { Sets = null });
 
+    /// <summary>
+    ///     The song made again without the lanes' point lists it was given, an edited corpus's drawn ones among them
+    ///     (<see cref="FormEdits.DrawPoints" />), its form edit, takes and other sets kept, for a test of what a lane's kind plays
+    ///     as the song draws it, the tempo, the fade, the mix filter or the pocket; the song itself where it has none.
+    /// </summary>
+    public static CorpusSong Unpointed(CorpusSong song) =>
+        song.Overrides.Sets?.Any(x => SongSets.IsPoints(x.Choice)) == true ? Get(song.Seed, Unpointed(song.Overrides)) : song;
+
+    /// <summary>The overrides without the lanes' point lists among their sets (<see cref="Unpointed(CorpusSong)" />).</summary>
+    public static SongOverrides Unpointed(SongOverrides overrides) =>
+        overrides.Sets is { } sets && sets.Any(x => SongSets.IsPoints(x.Choice)) ? overrides with { Sets = [..sets.Where(x => !SongSets.IsPoints(x.Choice))] } : overrides;
+
     /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
     public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
 

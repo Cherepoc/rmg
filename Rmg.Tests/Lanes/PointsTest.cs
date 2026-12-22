@@ -14,21 +14,21 @@ namespace Rmg.Tests.Lanes;
 /// </summary>
 public sealed class PointsTest
 {
-    private static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
+    internal static SongStructure FormOf(CorpusSong song) => (SongStructure)song.Trace.Single(x => x.Point == TracePoints.SongForm).Value!;
 
     /// <summary>An appearance's identity, by its place among the song's sections, as its trace records it.</summary>
-    private static Appearance AppearanceAt(CorpusSong song, int index)
+    internal static Appearance AppearanceAt(CorpusSong song, int index)
     {
         var (ordinal, copy) = ((ImmutableArray<(int Ordinal, int Copy)>)song.Trace.Single(x => x.Point == TracePoints.AppearanceIdentities).Value!)[index];
         return new Appearance(ordinal, copy);
     }
 
     /// <summary>A lane's point list in an appearance, by its place, its own or its section's for every appearance.</summary>
-    private static Set List(CorpusSong song, int index, string lane, string points, bool own = true) =>
+    internal static Set List(CorpusSong song, int index, string lane, string points, bool own = true) =>
         new(FormOf(song).KeyOf(song.Map.Sections[index].SectionId), LaneEntries.ChoicePrefix + lane, points, null) { Appearance = own ? AppearanceAt(song, index) : null };
 
     /// <summary>The song made again with the sets given beside its own.</summary>
-    private static CorpusSong With(CorpusSong song, params Set[] sets) => TestCorpus.Get(song.Seed, song.Overrides with { Sets = [..song.Overrides.Sets ?? [], ..sets] });
+    internal static CorpusSong With(CorpusSong song, params Set[] sets) => TestCorpus.Get(song.Seed, song.Overrides with { Sets = [..song.Overrides.Sets ?? [], ..sets] });
 
     private static StateTimeline<double> Played(CorpusSong song, StateKind<double> kind) => song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(kind);
 
@@ -37,7 +37,7 @@ public sealed class PointsTest
         Played(song, kind).GetEffectiveValueAt(at) / ((StateTimeline<double>)song.Song.Unadjusted[kind]).GetEffectiveValueAt(at);
 
     /// <summary>The songs whose middle appearance is long enough to hold the points tested, with its place.</summary>
-    private static IEnumerable<(CorpusSong Song, int Index)> Middles(int count) =>
+    internal static IEnumerable<(CorpusSong Song, int Index)> Middles(int count) =>
         TestCorpus.Stream(count).Select(TestCorpus.Unset).Select(x => (x, x.Map.Sections.Length / 2)).Where(x => x.x.Map.Sections[x.Item2].BarCount >= 4);
 
     /// <summary>
@@ -49,16 +49,63 @@ public sealed class PointsTest
     public async Task AListOfEachLane_IsMadeAndServed_ItsSectionsDrawnAsTheyWere()
     {
         ImmutableArray<string> taking = [..LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null).Select(x => x.Name)];
-        await Assert.That(taking).IsEquivalentTo(["tempo", "fade", "mixFilter"]);
+        await Assert.That(taking).IsEquivalentTo(["tempo", "fade", "mixFilter", "velocity", "timing", "tone", "pump", "vibrato", "tremolo", "filterDepth", "autoPan", "reverb", "chorus"]);
         foreach (var (song, index) in Middles(8))
         {
-            var given = With(song, List(song, index, "tempo", "1:1:1.1 2:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5 3:1:-0.25"));
+            // and each of the parts' lanes on the bass, the drums' velocity and timing
+            ImmutableArray<Set> parts =
+            [
+                ..taking.Select(LaneEntries.Of).Where(x => x.Owner == LaneOwner.Part).Select(x => List(song, index, $"{x.Name}.bass", "1:1:+1 2:1:-1g")),
+                List(song, index, "velocity.drum", "1:1:+0.5"), List(song, index, "timing.drum", "1:1:-20")
+            ];
+            var given = With(song, [List(song, index, "tempo", "1:1:1.1 2:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5 3:1:-0.25"), ..parts]);
             var lanes = SongViews.Make(given.Song, given.Rendered, given.Trace, given.VariantTrace).Lanes;
-            foreach (var name in taking)
+            // the song's lanes' unadjusted steps served; a part's are its notes' (E3b1)
+            foreach (var name in taking.Where(x => LaneEntries.Of(x).Owner == LaneOwner.Song))
                 await Assert.That(lanes.Single(x => x.Name == name).Unadjusted).IsNotNull().Because($"seed {song.Seed}, {name}");
             await Assert.That(SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Lanes.All(x => x.Unadjusted is null)).IsTrue().Because($"seed {song.Seed}");
             await Assert.That(given.Variants.SetEquals(song.Variants)).IsTrue().Because($"seed {song.Seed}");
-            await Assert.That(given.Song.Edits!.NotApplied).IsEquivalentTo(song.Song.Edits!.NotApplied).Because($"seed {song.Seed}");
+            await Assert.That(given.Song.Edits!.NotApplied.Where(x => x.Choice is not { } choice || !SongSets.IsPoints(choice) || LaneEntries.OfChoice(choice)!.Value.Part is null))
+                .IsEquivalentTo(song.Song.Edits!.NotApplied).Because($"seed {song.Seed}");
+            // and each part's list applied, or not with the reason its notes give
+            await Assert.That(given.Song.Edits!.NotApplied.Where(x => x.Choice is { } choice && SongSets.IsPoints(choice) && LaneEntries.OfChoice(choice)!.Value.Part is not null)
+                    .Select(x => (x.Choice, x.Reason)))
+                .IsEquivalentTo(Expected(given, index, parts)).Because($"seed {song.Seed}");
+        }
+    }
+
+    /// <summary>
+    ///     The part lists of an appearance, each from its start, that no note of their part takes, with the reason, as the notes the
+    ///     points land on give it: a part that plays nothing there, a lane whose kind plays on none of its notes, every note one of
+    ///     the band's hits for the timing, its line the source's for a line lane, played twice for the auto-pan.
+    /// </summary>
+    private static IEnumerable<(string?, string)> Expected(CorpusSong song, int index, IEnumerable<Set> lists)
+    {
+        SongDraft? draft = null;
+        SongGenerator.GenerateSong(song.SongSeed, song.Overrides, ImmutableHashSet<string>.Empty, (stage, made) => draft = stage == "Expression" ? made : draft, CancellationToken.None);
+        var span = song.Map.Sections[index];
+        var role = FormOf(song).Roles[span.SectionId];
+        var where = role == SectionRole.Free ? "its section" : $"the {SongDescriptions.RoleName(role).ToLowerInvariant()}";
+        foreach (var list in lists)
+        {
+            var (lane, part) = (LaneEntries.OfChoice(list.Choice)!.Value.Entry, LaneEntries.OfChoice(list.Choice)!.Value.Part!.Value);
+            var name = SongDescriptions.PartName(part);
+            var tracks = song.Song.TrackDefinitions.Where(x => x.Value.Role == part && draft!.Notes!.ContainsKey(x.Key)).ToArray();
+            var all = tracks.SelectMany(x => draft!.Notes![x.Key]).ToArray();
+            if (all.Length == 0)
+                continue;
+            var inSpan = all.Where(x => x.IsWithin(span.Start, span.End)).ToArray();
+            var doubled = inSpan.Where(x => x.Value.State.GetStateValue(CompositionStateKinds.Doubled) > 0).ToArray();
+            var source = doubled.Length == 0 ? "" : SongDescriptions.PartName((TrackRole)(doubled[0].Value.State.GetStateValue(CompositionStateKinds.Doubled) - 1));
+            string? reason = inSpan.Length == 0 ? $"the {name} plays no note in {where}"
+                : lane.Follows == LaneFollows.Line && doubled.Length == inSpan.Length ? $"the {name} doubles the {source} in {where}; its notes follow the {source}'s"
+                : lane.Plays == LanePlays.OffDefault && inSpan.All(x => x.Value.State.GetState(lane.Kind).IsDefault) ? $"no {lane.Label.ToLowerInvariant()} plays in {where}"
+                : lane.SparesHits && inSpan.All(x => song.InStopTimeOrHits(x.Position)) ? $"every note of the {name} in {where} is one of the band's hits, which keep their place"
+                : lane.NotForDoubled && tracks[0].Value is PitchInstrumentTrack twice && DoubleTracking.PlaysTwice(part, twice.InstrumentCode, all.Select(x => x.Value))
+                    ? $"the {name} is played twice, from side to side, which sweeps no pan"
+                    : null;
+            if (reason is not null)
+                yield return (list.Choice, reason);
         }
     }
 
@@ -149,7 +196,8 @@ public sealed class PointsTest
     public async Task AList_FollowsItsAppearance_AndAnAppearancesOwnReplacesItsSections()
     {
         var (reordered, every) = (0, 0);
-        foreach (var song in TestCorpus.Stream(16).Select(TestCorpus.Unset))
+        // the plain songs, as an edited one's form is given already
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 16), seed => TestCorpus.Unedited(seed, SongOverrides.None)))
         {
             var form = FormOf(song);
             var ids = song.Map.Sections.Select(x => x.SectionId).ToArray();
@@ -172,7 +220,7 @@ public sealed class PointsTest
             reordered++;
 
             // every appearance's, and the second's own in its place
-            var both = With(song, List(song, second.i, "tempo", "1:1:1.1", own: false), List(song, second.i, "tempo", "1:1:0.9"));
+            var both = TestCorpus.Unedited(song.Seed, song.Overrides with { Sets = [List(song, second.i, "tempo", "1:1:1.1", own: false), List(song, second.i, "tempo", "1:1:0.9")] });
             for (var index = 0; index < both.Map.Sections.Length; index++)
             {
                 var span = both.Map.Sections[index];
@@ -326,7 +374,10 @@ public sealed class PointsTest
                      ("tempo.bass", "1:1:1.1", "is not a lane of the bass"),
                      ("velocity", "1:1:+0.3", "is not a lane of the song"),
                      ("reverb.drum", "1:1:+10", "is not a lane of the drums"),
-                     ("velocity.bass", "1:1:+0.3", "Bass velocity takes no points yet: its points land on the notes, whose stage is not built yet."),
+                     ("velocity.bass", "1:1:+1.5", "adjust it from -1 to 1"),
+                     ("timing.melody", "1:1:+60", "adjust it from -50 to 50"),
+                     ("velocity.riffTwin", "1:1:+0.3", "velocity.riffTwin takes no points: it follows the riff's."),
+                     ("timing.riffTwin", "1:1:+20", "timing.riffTwin takes no points: it follows the riff's."),
                      ("swing", "1:1:+0.1", "Swing takes no points yet: the song swings as one."),
                      ("tempo", null, "by its option alone"),
                      ("tempo", "", "by its option alone"),
@@ -349,6 +400,9 @@ public sealed class PointsTest
         Check("tempo", "1:1:1.1 3:2.25:0.9g");
         Check("fade", "4:1:0.5g");
         Check("mixFilter", "1:1:+0.5 2:1:-0.25 3:1:0g");
+        Check("velocity.bass", "1:1:+0.3 2:1:-0.3g");
+        Check("timing.drum", "1:1:-20");
+        Check("reverb.riffTwin", "1:1:+64");
         new SongOverrides(Sets: [new Set(chorus, "lane.tempo", "1:1:1.1", null), new Set(chorus, "lane.tempo", "2:1:1.1", null) { Appearance = new Appearance(1, 0) }]).Check();
         await Assert.That(SongSets.PointsOf("1:1:1.1 3:2.25:0.9g", false)!.Value).IsEquivalentTo([new LanePoint(1, 1, 1.1, false), new LanePoint(3, 2.25, 0.9, true)]);
     }
@@ -450,6 +504,9 @@ public sealed class PointsTest
             ["Song points"] = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Song).Select(x => x.Kind)],
             ["Mix points"] = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Mix).Select(x => x.Kind)]
         };
+        // and the notes' kinds, on the notes the stages after keep: the same track, onset and pitches before and after, a stage's
+        // own notes, a hook intro's quote, a silent start's restrike and a riser, out, as the intro's are before the first section
+        ImmutableArray<IStateKind> noteKinds = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes).Select(x => x.Kind)];
         var problems = new List<string>();
         // the songs as drawn, and songs where the rare stages after a landing play: a hook intro, a filtered drop and its riser,
         // a drum solo, a polymeter
@@ -465,8 +522,15 @@ public sealed class PointsTest
         var ran = new Dictionary<string, int> { ["Hook intro"] = 0, ["Filtered drops"] = 0, ["Risers"] = 0, ["Drum solos"] = 0, ["Polymeter"] = 0 };
         foreach (var (song, index) in songs)
         {
-            var given = With(song, List(song, index, "tempo", "1:1:1.1 3:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5"));
+            var part = song.Song.TrackDefinitions.Values.Select(x => x.Role).FirstOrDefault(x => x is TrackRole.Bass or TrackRole.Melody or TrackRole.Chords, TrackRole.Drum);
+            var given = With(song, [List(song, index, "tempo", "1:1:1.1 3:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5"),
+                ..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes && !x.NotFor.Contains(part)).Select(x => List(song, index, $"{x.Name}.{GenreChoices.Name(part.ToString())}", "1:1:+1 2:1:-1g"))]);
             var landed = new Dictionary<IStateKind, string>();
+            Dictionary<string, string>? kept = null;
+            // each note's key and its notes' kinds, of the notes alone at their key from the first section on
+            Dictionary<string, string> Kept(SongDraft draft) => draft.Notes!.SelectMany(t => t.Value.Where(n => n.Position >= song.Map.Origin - 1e-9)
+                    .Select(n => (Key: $"{t.Key} {n.Position:R} {string.Join(",", n.Value.Pitches)}", Kinds: $"{n.Value.Velocity:R} {string.Join(" ", noteKinds.Select(k => n.Value.State.GetState(k).Value))}")))
+                .GroupBy(x => x.Key).Where(x => x.Count() == 1).ToDictionary(x => x.Key, x => x.Single().Kinds);
             var notes = 0;
             string Items(SongDraft draft, IStateKind kind) =>
                 string.Join(";", draft.Timeline.CommonStateTimelineMap.StateTimelines.Where(x => x.StateKind == kind).SelectMany(x => x.Positions.Select(p => $"{p:R}={x.GetEffectiveStateAt(p).Value}")));
@@ -478,6 +542,16 @@ public sealed class PointsTest
                 if (landings.TryGetValue(stage, out var kinds))
                     foreach (var kind in kinds)
                         landed[kind] = Items(draft, kind);
+                if (kept is not null)
+                {
+                    var now = Kept(draft);
+                    foreach (var (key, values) in kept)
+                        if (now.TryGetValue(key, out var after) && after != values)
+                            problems.Add($"seed {song.Seed}: {stage} writes a note's points' kinds after their landing, at {key}");
+                    kept = now;
+                }
+                if (stage == "Points")
+                    kept = Kept(draft);
                 var count = draft.Notes?.Sum(x => x.Value.Count) ?? 0;
                 ran["Hook intro"] += stage == "Hook intro" && draft.Hook is { Quotes: true } ? 1 : 0;
                 ran["Risers"] += stage == "Risers" && count > notes ? 1 : 0;
@@ -488,6 +562,7 @@ public sealed class PointsTest
             ran["Drum solos"] += Traced(TracePoints.DrumSolo) ? 1 : 0;
             ran["Polymeter"] += Traced(TracePoints.Polymeter) ? 1 : 0;
             await Assert.That(landed.Count).IsEqualTo(landings.Values.Sum(x => x.Length));
+            await Assert.That(kept).IsNotNull();
         }
         Console.WriteLine(string.Join(", ", ran.Select(x => $"{x.Key} in {x.Value} songs")));
         foreach (var (stage, count) in ran)

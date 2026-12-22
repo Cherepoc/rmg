@@ -79,10 +79,10 @@ public sealed class ShapeTimingTest
     /// <summary>The songs a rule is held to: the corpus's, and Metal's and Blues', which bend and shake the most, and Surf's, whose whammy dips.</summary>
     private static Shaped[] RuledNotes() =>
     [
-        ..TestCorpus.InParallel(Enumerable.Range(0, 64), seed => ShapedNotes(TestCorpus.Get(seed)).ToArray()).SelectMany(x => x),
-        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal")))).ToArray()).SelectMany(x => x),
-        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("blues")))).ToArray()).SelectMany(x => x),
-        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("surf")))).ToArray()).SelectMany(x => x)
+        ..TestCorpus.InParallel(Enumerable.Range(0, 64), seed => ShapedNotes(TestCorpus.Unpointed(TestCorpus.Get(seed))).ToArray()).SelectMany(x => x),
+        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("metal"))))).ToArray()).SelectMany(x => x),
+        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("blues"))))).ToArray()).SelectMany(x => x),
+        ..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => ShapedNotes(TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("surf"))))).ToArray()).SelectMany(x => x)
     ];
 
     /// <summary>
@@ -293,7 +293,7 @@ public sealed class ShapeTimingTest
     [Test]
     public async Task AGenresVibratos_AreTheWidthsItNames_AJazzGuitarsNeverAStepWide_AMetalOnesOften()
     {
-        Vibrato[] Of(string genre) => [..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => GuitarVibratos(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))).ToArray()).SelectMany(x => x)];
+        Vibrato[] Of(string genre) => [..TestCorpus.InParallel(Enumerable.Range(0, 32), seed => GuitarVibratos(TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))))).ToArray()).SelectMany(x => x)];
         var jazz = Of("jazz");
         await Assert.That(jazz.Length).IsGreaterThan(20);
         await Assert.That(jazz.All(x => x.Steps == 0)).IsTrue();
@@ -309,7 +309,7 @@ public sealed class ShapeTimingTest
     {
         // the corpus's, and the presets' that name a fast step or play acoustic guitars
         var genres = new[] { "metal", "doom", "folk", "country", "surf" };
-        var songs = TestCorpus.Range(64).Concat(genres.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))))));
+        var songs = TestCorpus.Range(64).Select(TestCorpus.Unpointed).Concat(genres.SelectMany(genre => TestCorpus.InParallel(Enumerable.Range(0, 16), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))));
         var wrong = songs.AsParallel().Select(song => song.Song.Notes!
                 .Where(x => song.Song.TrackDefinitions[x.Key] is PitchInstrumentTrack)
                 .SelectMany(x => x.Value.Select(note => (Program: InstrumentsOverTime.ProgramOf(note.Value.State, ((PitchInstrumentTrack)song.Song.TrackDefinitions[x.Key]).InstrumentCode), note.Value.State)))

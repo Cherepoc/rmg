@@ -134,6 +134,9 @@ internal static class Expression
         CompositionStateKinds.FilterDepth
     ];
 
+    /// <summary>Whether a kind is one a part plays steadily, which the ending's notes take from the last it played (<see cref="SteadyKinds" />).</summary>
+    internal static bool IsSteady(IStateKind kind) => SteadyKinds.Contains(kind);
+
     /// <summary>
     ///     A note in the steady sound of another's state, its tremolo among it, the section's it copies.
     /// </summary>
@@ -471,11 +474,21 @@ internal static class Expression
     public static StateMap Unbent(StateMap state, double seconds, int program)
     {
         var plain = state.With(CompositionStateKinds.Bend, 0).With(CompositionStateKinds.BendDepth, 0).With(CompositionStateKinds.BendRise, 0);
-        var sings = InstrumentTraits.Has(program, InstrumentTrait.SingsVibrato) || state.GetStateValue(CompositionStateKinds.Pinch) == 1;
-        return state.GetStateValue(CompositionStateKinds.VibratoRate) is var rate and > 0
-            ? plain.With(CompositionStateKinds.VibratoDelay, (int)Math.Round(10 * VibratoWait(BendKind.None, 0, seconds, 0, rate / 10.0, sings)))
-            : plain;
+        return state.GetStateValue(CompositionStateKinds.VibratoRate) is var rate and > 0 ? Timed(plain, rate / 10.0, seconds, 0, program) : plain;
     }
+
+    /// <summary>
+    ///     A note's state with a vibrato's rate and its wait: the rate given, and the wait its bend and its length leave
+    ///     (<see cref="VibratoWait" />), sung soon on an instrument that sings it or by a pinch's squeal.
+    /// </summary>
+    /// <param name="seconds">How long the note lasts, in seconds.</param>
+    /// <param name="eighth">How long an eighth lasts where it plays, in seconds.</param>
+    /// <param name="program">The instrument the note plays on.</param>
+    internal static StateMap Timed(StateMap state, double rate, double seconds, double eighth, int program) =>
+        state.With(CompositionStateKinds.VibratoRate, (int)Math.Round(10 * rate))
+            .With(CompositionStateKinds.VibratoDelay, (int)Math.Round(10 * VibratoWait((BendKind)state.GetStateValue(CompositionStateKinds.Bend),
+                state.GetStateValue(CompositionStateKinds.BendRise) / 1000.0, seconds, eighth, rate,
+                InstrumentTraits.Has(program, InstrumentTrait.SingsVibrato) || state.GetStateValue(CompositionStateKinds.Pinch) == 1)));
 
     /// <summary>Whether a note holds long enough for a vibrato of a rate, its wait, its growth and its heard cycles, where its pitch is held.</summary>
     public static bool HoldsVibrato(BendKind kind, double rise, double seconds, double eighth, double rate, bool sings) =>
@@ -1108,11 +1121,9 @@ internal static class Expression
                     var width = !Suits(noteVibrato, noteProgram) || noteVibrato.Steps != 0 && !IsOnScale(note.Value) ? NarrowFor(noteProgram) : noteVibrato;
                     var sings = InstrumentTraits.Has(noteProgram, InstrumentTrait.SingsVibrato);
                     if ((soloist is null ? vibrates : soloist.Vibrates && !echoes) && isLine && Bends(noteProgram) && HoldsVibrato(shape, rise, seconds, eighth, width.Rate, sings))
-                        state = (width.Steps != 0
-                                ? state.With(CompositionStateKinds.WideVibrato, ScaleDistance(note.Value, width.Steps))
-                                : state.With(CompositionStateKinds.Vibrato, width.Cents))
-                            .With(CompositionStateKinds.VibratoRate, (int)Math.Round(10 * width.Rate))
-                            .With(CompositionStateKinds.VibratoDelay, (int)Math.Round(10 * VibratoWait(shape, rise, seconds, eighth, width.Rate, sings)));
+                        state = Timed(width.Steps != 0
+                            ? state.With(CompositionStateKinds.WideVibrato, ScaleDistance(note.Value, width.Steps))
+                            : state.With(CompositionStateKinds.Vibrato, width.Cents), width.Rate, seconds, eighth, noteProgram);
                     // a soloist attacks its notes rather than swell into them, and a melody swells only into its phrase's held last
                     // note, as a voice or a bow lets a phrase bloom, on a sound that holds, where a softer attack on every long
                     // note would blur its rhythm; none under a note still ringing, which it would duck

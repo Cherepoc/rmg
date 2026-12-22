@@ -1156,7 +1156,7 @@ public sealed class SongSets
 
     /// <summary>
     ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points now, a part's of a part it is
-    ///     for and the song's of none, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
+    ///     for and the song's of none, but the riff twin's lanes of its line, which follows the riff's, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
     ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, and one
     ///     point at a place.
     /// </summary>
@@ -1170,6 +1170,8 @@ public sealed class SongSets
             throw new ArgumentException($"{set.Choice} is not a lane of {(part is { } named ? $"the {SongDescriptions.PartName(named)}" : "the song")}.", nameof(set));
         if (lane.NoPoints is { } why)
             throw new ArgumentException($"{(part is { } of ? $"{Capitalized(SongDescriptions.PartName(of))} {lane.Label.ToLowerInvariant()}" : lane.Label)} takes no points yet: {why}.", nameof(set));
+        if (part is { } on && LaneEntries.ReadOnlyOn(lane, on) is { } follows)
+            throw new ArgumentException($"{set.Choice} takes no points: it {follows}.", nameof(set));
         if (set.Value is not null || set.Option is not { } option || PointsOf(option, lane.Kind.Aggregation == Aggregation.Additive) is not { } points)
             throw new ArgumentException($"{set.Choice} is set by its option alone, its points spaced, each bar:beat:adjustment, a glide's ending in g, its bar and beat numbers from 1.", nameof(set));
         if (points.Any(x => !(x.Value >= least && x.Value <= most)))

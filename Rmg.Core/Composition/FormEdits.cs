@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
 using Rmg.Core.Songs;
@@ -11,7 +12,7 @@ namespace Rmg.Core.Composition;
 ///     one appearance of a section that plays more than once, its section's or a part's, so that an edited song plays a
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
 ///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
-///     for every appearance or one (<see cref="DrawSet" />).
+///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />).
 /// </summary>
 public static class FormEdits
 {
@@ -21,8 +22,9 @@ public static class FormEdits
     /// <summary>
     ///     A song's overrides with a form edit drawn on the form its trace records, from its seed, its plays' lean kept, and a
     ///     take of one appearance drawn after it (<see cref="DrawTake" />) and a take of another kind after that
-    ///     (<see cref="DrawOtherTake" />) and a value set a section after those (<see cref="DrawSet" />), as the editor asks for
-    ///     them; the song made with them is the song edited.
+    ///     (<see cref="DrawOtherTake" />) and a value set a section after those (<see cref="DrawSet" />), and the lanes' point lists
+    ///     from streams of their own (<see cref="DrawPoints" />), as the editor asks for them; the song made with them is the song
+    ///     edited.
     /// </summary>
     public static SongOverrides Edit(ulong seed, SongOverrides overrides, IReadOnlyList<StateTraceEntry> trace)
     {
@@ -40,7 +42,59 @@ public static class FormEdits
             : new[] { other };
         var sets = overrides.Sets ?? [];
         var drawn = sets.Any(x => SongSets.AddressOf(x) == SongSets.AddressOf(set)) ? [] : new[] { set };
-        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn] };
+        // and the lanes' point lists of the song and the parts it plays, each lane's from a stream of its own, those at an address
+        // given one left out
+        var absent = ((IEnumerable<TrackRole>)trace.First(x => x.Point == TracePoints.SongParts).Value!).ToHashSet();
+        var points = DrawPoints(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
+        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points] };
+    }
+
+    /// <summary>The stream a song's point lists are drawn from, by its seed, each lane's and part's keyed from it (<see cref="DrawPoint" />).</summary>
+    private const long PointStream = 0x506F696E7473;
+
+    /// <summary>The chance a song's lane is drawn a point list, and a part's lane of each part it is for, as a song is given a few lists of its many lanes.</summary>
+    private const double SongLaneChance = 0.25, PartLaneChance = 1.0 / 32;
+
+    /// <summary>
+    ///     A point list drawn for each lane that takes points, the song's and each part's it is for of those the song plays, each
+    ///     from a stream of its own, keyed by the lane's name and its part, so that a lane that starts taking points, or a part the
+    ///     song plays or leaves out, leaves the others' lists as they were.
+    /// </summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    public static IEnumerable<Set> DrawPoints(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
+        LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null)
+            .SelectMany(lane => lane.Owner == LaneOwner.Song
+                ? [(lane, (TrackRole?)null)]
+                : parts.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).Select(x => (lane, (TrackRole?)x)))
+            .Select(x => DrawPoint(new GenerationContext(Seeds.Derive(seed, PointKey(x.lane, x.Item2))), form, x.lane, x.Item2))
+            .OfType<Set>();
+
+    /// <summary>A lane's stream's key, of its name and its part, a part's by its role, as wide as a seed.</summary>
+    private static long PointKey(LaneEntry lane, TrackRole? part) =>
+        Seeds.Key(lane.Name.Aggregate(PointStream, (key, c) => Seeds.Key(key, c)), part is { } role ? (long)role + 1 : 0);
+
+    /// <summary>
+    ///     A lane's point list, at its chance, on a section the traced form plays, for every appearance of it or one of the traced
+    ///     form's, as a value set is (<see cref="DrawSet" />): one to three points, each in one of its first four bars on a beat
+    ///     of four, a few past a short appearance's bars or its bar's end left not applied, each at a quarter's step from the
+    ///     lane's least to its most, a factor's on its axis, gliding or not; none where the chance misses.
+    /// </summary>
+    public static Set? DrawPoint(IGenerationContext context, SongStructure form, LaneEntry lane, TrackRole? part)
+    {
+        if (!context.TestProbability(part is null ? SongLaneChance : PartLaneChance))
+            return null;
+        int[] ids = [..form.SectionIds.Distinct()];
+        var id = ids[context.GenerateInt(0, ids.Length)];
+        Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(x => x == id)), 0);
+        var (least, most, _) = lane.Adjustment!.Value;
+        var adds = lane.Kind.Aggregation == Aggregation.Additive;
+        var points = Enumerable.Range(0, context.GenerateInt(1, 4)).Select(_ =>
+        {
+            var (bar, beat, step, glide) = (context.GenerateInt(1, 5), context.GenerateInt(1, 5), context.GenerateInt(0, 5) / 4.0, context.GenerateInt(0, 2) == 1);
+            var value = Math.Round(adds ? least + (most - least) * step : least * Math.Pow(most / least, step), 3);
+            return (bar, beat, Text: $"{bar}:{beat}:{(adds && value >= 0 ? "+" : "")}{value.ToString(CultureInfo.InvariantCulture)}{(glide ? "g" : "")}");
+        }).DistinctBy(x => (x.bar, x.beat)).OrderBy(x => x.bar).ThenBy(x => x.beat);
+        return new Set(form.KeyOf(id), LaneEntries.ChoiceOf(lane, part), string.Join(" ", points.Select(x => x.Text)), null) { Appearance = appearance };
     }
 
     /// <summary>The parts a take of one appearance is drawn of, none for its section's every draw.</summary>

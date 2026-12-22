@@ -48,7 +48,7 @@ public sealed class SongEndingTest
     [Test]
     public async Task AFadingSong_PlaysItsLastSectionOnceMore_AndFadesOutOverIt()
     {
-        var fading = TestCorpus.Range(128).Where(x => Ending(x).Kind == EndingKind.Fade).ToArray();
+        var fading = TestCorpus.Range(128).Where(x => Ending(x).Kind == EndingKind.Fade).Select(TestCorpus.Unpointed).ToArray();
 
         await Assert.That(fading.Length).IsGreaterThan(5);
         foreach (var song in fading)
@@ -69,7 +69,7 @@ public sealed class SongEndingTest
             await Assert.That(fade[^1].Value).IsEqualTo(FormLayers.FadeStep / (sections[^1].End - fadeStart)).Within(1e-9);
         }
 
-        await Assert.That(Songs.Where(x => Ending(x).Kind != EndingKind.Fade).All(x => x.Rendered.FadeTimeline.Count == 0)).IsTrue();
+        await Assert.That(Songs.Where(x => Ending(x).Kind != EndingKind.Fade).Select(TestCorpus.Unpointed).All(x => x.Rendered.FadeTimeline.Count == 0)).IsTrue();
     }
 
     [Test]
@@ -217,7 +217,7 @@ public sealed class SongEndingTest
     public async Task Ritardandos_SlowTheBarBeforeTheEnding()
     {
         var slowing = 0;
-        foreach (var song in TestCorpus.Stream(128).Where(x => Ending(x).SlowsDown))
+        foreach (var song in TestCorpus.Stream(128).Where(x => Ending(x).SlowsDown).Select(TestCorpus.Unpointed))
         {
             slowing++;
             var tempo = song.Rendered.TempoTimeline;

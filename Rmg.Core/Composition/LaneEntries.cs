@@ -121,6 +121,12 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
     public string? NoPoints { get; init; }
 
     /// <summary>
+    ///     A part's lane's: whether the band's hits keep their place under its points, stop time's, the ensemble hits' and the
+    ///     final chord's, as the pocket keeps them on the beat (<see cref="Pocket.Anchored" />).
+    /// </summary>
+    public bool SparesHits { get; init; }
+
+    /// <summary>
     ///     The value entry that sets the same thing a section at a time, by its name (<c>SongSets</c>'): the tempo's
     ///     <c>section.tempo</c>, the velocity's <c>levels</c>; none for any other. It is no value lane of its own, its edits
     ///     shown on this lane's curve (<c>plans/track-editor/daw.md</c> §5).
@@ -135,20 +141,16 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
 /// </summary>
 public static class LaneEntries
 {
-    // why a part's lane takes no points yet, bare, as Check and the page word it
-    private const string NotYet = "its points land on the notes, whose stage is not built yet";
-
     private static readonly ImmutableArray<TrackRole> Drums = [TrackRole.Drum];
 
     private static double Same(double value) => value;
 
     private static double Percent(double value) => 100 * value;
 
-    // a lane's, taking points where its landing is built, a part's on the notes not yet
+    // a lane's, taking points
     private static LaneEntry Lane(string name, IStateKind kind, string label, string unit, int decimals, LanePlays plays, Func<double, double> shown,
         (double, double, double) adjustment, (double, double) domain, LaneLanding landing, LaneFollows? follows) =>
-        new(name, kind, label, unit, decimals, plays, shown)
-            { Adjustment = adjustment, Domain = domain, Landing = landing, Follows = follows, NoPoints = landing == LaneLanding.Notes ? NotYet : null };
+        new(name, kind, label, unit, decimals, plays, shown) { Adjustment = adjustment, Domain = domain, Landing = landing, Follows = follows };
 
     // an expression lane's, a part's sound's: not the drums', whose effects are sent once for the song, and from nothing
     private static LaneEntry Expression(string name, IStateKind kind, string label, string unit, double reach, double highest, LanePlays plays = LanePlays.Always) =>
@@ -187,9 +189,9 @@ public static class LaneEntries
 
         // each part's: as each note is struck and placed, the line's, which a doubled note takes from its source
         Lane("velocity", StateKinds.Velocity, "Velocity", "MIDI", 1, LanePlays.EveryNote, Same, (-1, 1, 0.05), (-3, 3), LaneLanding.Notes, LaneFollows.Line) with { PerBar = true, ValueEntry = "levels" },
-        // each bar's, as a part's pocket plays its roles' offsets apart, a drum's from another's
+        // each bar's, as a part's pocket plays its roles' offsets apart, a drum's from another's; the band's hits on the beat
         Lane("timing", CompositionStateKinds.TimingOffset, "Timing", "ms", 1, LanePlays.EveryNote, Same, (-50, 50, 1), (-100, 100), LaneLanding.Notes, LaneFollows.Line) with
-            { Conversion = LaneConversion.MillisecondsToBeats, PerBar = true },
+            { Conversion = LaneConversion.MillisecondsToBeats, PerBar = true, SparesHits = true },
 
         // and as it sounds, the doubling part's own
         Expression("tone", CompositionStateKinds.Tone, "Tone", "steps darker", 40, 64),
@@ -254,6 +256,12 @@ public static class LaneEntries
     }.ToImmutableDictionary();
 
     private static readonly ImmutableDictionary<string, LaneEntry> ByName = All.ToImmutableDictionary(x => x.Name);
+
+    /// <summary>
+    ///     Why a lane takes no points on a part beyond its entry, bare, "follows the riff's": the riff's twin's line lanes, as its
+    ///     line is the riff's, struck and placed as the riff's is; none for any other.
+    /// </summary>
+    public static string? ReadOnlyOn(LaneEntry entry, TrackRole part) => part == TrackRole.RiffTwin && entry.Follows == LaneFollows.Line ? "follows the riff's" : null;
 
     /// <summary>The lane of the name given, a name no lane has failing.</summary>
     public static LaneEntry Of(string name) => ByName.TryGetValue(name, out var entry) ? entry : throw new ArgumentException($"No lane is named {name}.", nameof(name));

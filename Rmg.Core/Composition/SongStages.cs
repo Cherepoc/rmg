@@ -366,6 +366,7 @@ internal static class SongStages
         new("Timing", Pocket.Apply, CanSkip: true),
         new("Kick-out bass", KickOutBass, CanSkip: true),
         new("Expression", ExpressionStage, CanSkip: true),
+        new("Points", LanePoints.Notes, CanSkip: true),
         new("Hook intro", HookIntro, CanSkip: true),
         new("Silent start", Composition.SilentStart.Apply, CanSkip: true),
         new("Risers", Composition.Risers.Apply, CanSkip: true)

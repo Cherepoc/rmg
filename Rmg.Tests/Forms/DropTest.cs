@@ -95,7 +95,7 @@ public sealed class DropTest
     public async Task AFilteredDrop_KeepsTheBandPlaying_TheMixClosingOverTheBarBefore_AndOpeningOnIt()
     {
         var drops = 0;
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("techno"))));
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 32), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("techno")))));
         foreach (var song in songs)
         foreach (var at in song.Trace.Where(x => x.Point == TracePoints.FilteredDrop).Select(x => (double)x.Value!))
         {
@@ -122,12 +122,12 @@ public sealed class DropTest
         var drops = 0;
         var overrides = new SongOverrides(Genre: GenrePresets.Genre("techno"));
         // 32 songs, as 16 edited songs at 20801000000 found two drops
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Get(seed, overrides)))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 32), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, overrides))))
         {
             double[] filtered = [..song.Trace.Where(x => x.Point == TracePoints.FilteredDrop).Select(x => (double)x.Value!)];
             if (filtered.Length == 0)
                 continue;
-            var without = SongGenerator.GenerateSong(song.SongSeed, TestCorpus.Overrides(song.SongSeed, overrides), new HashSet<string> { "Mix filter" }, CancellationToken.None);
+            var without = SongGenerator.GenerateSong(song.SongSeed, song.Overrides, new HashSet<string> { "Mix filter" }, CancellationToken.None);
             var mix = without.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(CompositionStateKinds.MixClosed);
             foreach (var at in filtered)
             {

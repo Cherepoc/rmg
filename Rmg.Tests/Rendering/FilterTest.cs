@@ -15,7 +15,7 @@ public sealed class FilterTest
         .Add(GenreChoices.Effects.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("tone", new ByConvention(0, 0, 0)))
         .Add(GenreChoices.MixFilter.Name, ImmutableDictionary<string, ByConvention>.Empty.Add("opening", new ByConvention(0, 0, 0))));
 
-    private static CorpusSong[] Songs(StrongEffect effect) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: Playing(effect))));
+    private static CorpusSong[] Songs(StrongEffect effect) => TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: Playing(effect)))));
 
     [Test]
     [Arguments(StrongEffect.Wobble)]
