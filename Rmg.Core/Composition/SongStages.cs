@@ -185,6 +185,12 @@ internal sealed record SongDraft(
     /// </summary>
     public ImmutableDictionary<IStateKind, IStateTimeline> Unadjusted { get; init; } = ImmutableDictionary<IStateKind, IStateTimeline>.Empty;
 
+    /// <summary>
+    ///     The notes as the stages before the parts' lanes' points made them (<see cref="LanePoints.Notes" />), which the view
+    ///     reads a part's lane off as it would play without them; none where the song is given no part's points.
+    /// </summary>
+    public ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>? UnadjustedNotes { get; init; }
+
     /// <summary>What of the lanes' point lists a landing could not apply, each list's with its reason, as points past its appearance's end (<see cref="LanePoints" />).</summary>
     public ImmutableArray<NotApplied> NotApplied { get; init; } = [];
 

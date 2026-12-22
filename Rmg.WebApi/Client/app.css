@@ -3371,6 +3371,50 @@ body.editing .map {
     vector-effect: non-scaling-stroke;
 }
 
+/* the line as it would play without your points, faint under the line played */
+.map-playing-unadjusted {
+    fill: none;
+    stroke: color-mix(in srgb, var(--accent) 35%, transparent);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* your points' adjustment on the axis: a hold flat, a glide a slope */
+.map-points-line {
+    fill: none;
+    stroke: color-mix(in srgb, var(--text) 55%, transparent);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* a point's handle, filled where it is its appearance's own, hollow where it is every appearance's */
+.map-playing-handle {
+    position: absolute;
+    z-index: 2;
+    width: 9px;
+    height: 9px;
+    margin: -6px 0 0 -6px;
+    border: 1.5px solid var(--text);
+    border-radius: 50%;
+    background: var(--text);
+    cursor: grab;
+    touch-action: none;
+}
+
+.map-playing-handle.is-hollow {
+    background: var(--bg);
+}
+
+.map-playing-handle.is-selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.map-playing-handle.is-hollow.is-selected {
+    background: var(--bg);
+}
+
 .map-playing-cell {
     top: 0;
     bottom: 0;

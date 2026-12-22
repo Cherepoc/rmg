@@ -7,8 +7,8 @@ namespace Rmg.Tests.Page;
 
 /// <summary>
 ///     How long an edited song's link is (interaction §6, the link's <c>edits=</c>), with 0, 10, 30 and 60 changes of every
-///     kind mixed, an order's, takes of a part, of a section, of a concern and of a part across the song, and sets of every
-///     kind an entry is, each at every appearance and at one: the whole address the page writes once it has made the song,
+///     kind mixed, an order's, takes of a part, of a section, of a concern and of a part across the song, sets of every
+///     kind an entry is, and lanes' point lists of two points each, each at every appearance and at one: the whole address the page writes once it has made the song,
 ///     printed beside the length links are kept whole within, 2,000 characters (app.js LINK_KEPT, the warning: past it the
 ///     page says a link handed over is long); at 30 changes within <see cref="Ceiling" />, the calibration's bound. A
 ///     calibration of the encoding, explicit.
@@ -19,13 +19,13 @@ public sealed class LinkLengthTest(Site site)
     /// <summary>
     ///     The length links are commonly kept within so that every browser, chat app and mail they pass keeps them whole
     ///     (Internet Explorer's 2,083 the oldest bound; a chat app's preview and a mail client's wrapping the usual places a
-    ///     longer one is cut), which 30 changes pass (about 3,600 on 20 December 2026), so that the page says so (app.js LINK_KEPT).
+    ///     longer one is cut), which 30 changes pass (about 3,700 on 22 December 2026, point lists among them), so that the page says so (app.js LINK_KEPT).
     /// </summary>
     private const int Kept = 2000;
 
     /// <summary>
     ///     The calibration's bound at 30 changes, against the encoding growing: about the length of 30 changes as measured on
-    ///     20 December 2026 and a sixth more. The edits ride in the fragment, which no server is sent, so no request line bounds
+    ///     22 December 2026, 3,694 with three point lists among them (3,600 before them), and a tenth more. The edits ride in the fragment, which no server is sent, so no request line bounds
     ///     them; past 2,000 characters (<see cref="Kept" />) the page warns that a link may be cut.
     /// </summary>
     private const int Ceiling = 4096;
@@ -63,10 +63,11 @@ public sealed class LinkLengthTest(Site site)
             var said = count == 0 ? "" : await page.Status();
             var asked = page.Requests.Last(x => x.Ended == "200").Body;
             var sent = (Takes: asked.TryGetProperty("takes", out var takes) ? takes.GetArrayLength() : 0,
-                Sets: asked.TryGetProperty("sets", out var sets) ? sets.GetArrayLength() : 0, Form: asked.TryGetProperty("form", out _));
+                Sets: asked.TryGetProperty("sets", out var sets) ? sets.GetArrayLength() : 0, Form: asked.TryGetProperty("form", out _),
+                Points: asked.TryGetProperty("sets", out var listed) ? listed.EnumerateArray().Count(x => x.GetProperty("choice").GetString()!.StartsWith("lane.")) : 0);
             lengths[count] = link.Length;
             Console.WriteLine($"{count} changes: {link.Length} characters{(link.Length > Kept ? $", past the {Kept} kept" : "")}, edits= {(edits ?? "").Length}; "
-                + $"sent {sent.Takes} takes, {sent.Sets} sets{(sent.Form ? ", an order" : "")}; \"{said}\"");
+                + $"sent {sent.Takes} takes, {sent.Sets} sets ({sent.Points} point lists){(sent.Form ? ", an order" : "")}; \"{said}\"");
             if (count == 0) Console.WriteLine(link);
         }
 
@@ -93,9 +94,10 @@ public sealed class LinkLengthTest(Site site)
         var changes = new List<JsonObject>();
         var takes = new List<JsonObject>();
         var sets = new List<JsonObject>();
+        var points = new List<JsonObject>();
         var used = new HashSet<string>();
-        var kinds = new[] { "order", "part", "section", "concern", "across" }.Concat(byKind.Keys.Order()).ToArray();
-        for (var i = 0; changes.Count + takes.Count + sets.Count < count; i++)
+        var kinds = new[] { "order", "part", "section", "concern", "across", "points" }.Concat(byKind.Keys.Order()).ToArray();
+        for (var i = 0; changes.Count + takes.Count + sets.Count + points.Count < count; i++)
         {
             var kind = kinds[i % kinds.Length];
             var appearance = appearances[i / kinds.Length * 3 % appearances.Length];
@@ -123,6 +125,17 @@ public sealed class LinkLengthTest(Site site)
                 case "concern":
                     made = new JsonObject { ["section"] = section, ["part"] = null, ["take"] = i % 5 + 1, ["role"] = RoleOf(section), ["concern"] = i % 2 == 0 ? "chords" : "plays" };
                     break;
+                case "points":
+                    // a part's velocity, or the song's tempo, two points each, the second gliding
+                    var isTempo = i / kinds.Length % 3 == 2;
+                    var list = new JsonObject
+                    {
+                        ["section"] = section, ["choice"] = isTempo ? "lane.tempo" : $"lane.velocity.{part}", ["option"] = isTempo ? "1:1:1.1 3:2.5:0.9g" : "1:1:+0.3 3:2.5:-0.25g",
+                        ["value"] = null, ["role"] = RoleOf(section),
+                    };
+                    if (isThis) list["appearance"] = At(appearance);
+                    if (used.Add($"points {list["section"]} {list["choice"]} {list["appearance"]?.ToJsonString()}")) points.Add(list);
+                    continue;
                 case "across":
                     made = new JsonObject { ["section"] = null, ["part"] = part, ["take"] = i % 5 + 1, ["role"] = null };
                     isThis = false;
@@ -171,6 +184,7 @@ public sealed class LinkLengthTest(Site site)
         if (form is not null) edits["form"] = form;
         if (takes.Count > 0) edits["takes"] = new JsonArray([..takes]);
         if (sets.Count > 0) edits["sets"] = new JsonArray([..sets]);
+        if (points.Count > 0) edits["points"] = new JsonArray([..points]);
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(edits.ToJsonString())).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 }

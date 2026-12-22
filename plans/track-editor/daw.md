@@ -524,6 +524,10 @@ the share of songs and parts where the song itself plays it.
     note served at MIDI `v` and sum `s` plays at `v · mapping(s + adjustment) / mapping(s)`, exact, as every other
     factor of its loudness (a chord's softening, a mute, a slur) multiplies it; the mapping is continuous, 127 times
     `ToMidiVelocity`, not rounded to a note-on's whole steps.
+  - A part's unadjusted steps are read off its notes as "Points" was handed them (`Song.UnadjustedNotes`), each played
+    note found there by its place and pitches (`LaneViews.Restored`); a note a stage after "Points" makes or moves, the
+    hook intro's quote of its chorus or a note "Silent start" moves, is found by neither and counts as it plays, its
+    chorus's points and all (E3b1).
 
   A timeline lane's value is the timeline's (`common.GetEffectiveStateMapAt` for the song's lanes, the part's track
   timeline merged on it for a part's). A notes lane's value is read off the
@@ -566,7 +570,10 @@ the share of songs and parts where the song itself plays it.
     gives both: "×0.90 (100 BPM here)".
   - **The stems** are the part's notes as the page reads them from the song's MIDI, its own channel's, so doubled notes
     and a riser's are among them, while the line, a lane that follows the line, leaves them out (E2b). The per-note
-    sums E3's points scale a stem by (`v · mapping(s + adjustment) / mapping(s)`) are E3b1's to serve beside the steps.
+    sums E3's points scale a stem by (`v · mapping(s + adjustment) / mapping(s)`) are left out (E3b1): served, they
+    took the lanes past their size (30–168 KB a song against 17–88), and nothing would read them, as a drag shows its
+    handle and its points' path and commits on release, the stems redrawn from the song made. They are served with a
+    live drag preview of the stems, if one is ever built.
   - **The head** shows the label and the played value at the playhead while playing, at the cursor otherwise.
   - **The (?)** says what the line is and what the points are; on Velocity, that the line is the part's level and the
     stems what each note plays.
@@ -617,7 +624,9 @@ the share of songs and parts where the song itself plays it.
     appearance or to its end. A glide reaches its point in 16th steps (Swing's in pairs) from the previous point, or
     from the appearance's start, a straight line on its lane's axis: even steps on an added lane (velocity, Mix
     filter), even ratios on a factor's (Tempo, Fade), value × (target / value)^t. A point added after another in its appearance glides by default, as two breakpoints
-    ramp in a DAW; G toggles it. A point moves with its appearance and never holds past it when the form is edited.
+    ramp in a DAW, and so does one added before a gliding point, so that a point added under a ramp leaves the line as it
+    was;
+    G toggles it. A point moves with its appearance and never holds past it when the form is edited.
   - **Across a boundary**: a crescendo into a chorus is a glide to a point at the verse's last beat, then a point at
     the chorus's start.
   - **Not applied**, with its reason, rather than refused, on the set: a list applies the points that fit and plays
@@ -665,10 +674,12 @@ the share of songs and parts where the song itself plays it.
     bridge: 3 points", "Bass velocity in every chorus: points removed".
 - **Editing with the mouse**, as in a DAW:
   - **Which list an edit writes**: the list the cell plays, at the inspector's switch. A press or click in the
-    already-selected cell keeps the switch as it is; only a move to another cell resets it to This. Where the appearance has its own, that one. Where it plays
+    already-selected cell keeps the switch as it is; only a move to another cell resets it to This. Where the appearance has its own, that one, at either. Where it plays
     its section's every-appearance list, the first edit at This copies that list into the appearance's own, then
     edits it, in one commit, the message saying so ("2nd chorus: its own points, from every chorus's"); at Every it
-    edits the section's list. Where there is none, at This the appearance's own.
+    edits the section's list. Where there is none, at This the appearance's own. Removing the last point of the
+    section's list at This does nothing and says so ("The 2nd chorus plays every chorus' points: remove them at
+    Every"), as an appearance's own list is never empty.
   - A click on a playing lane's empty part places the cursor at the nearest beat (§1), the snap Add uses, moves the lanes grid's focus to that
     cell, selects the lane and its cell, and clears the point selection.
   - A **press on a handle** moves the grid's focus to its cell, selects the lane, the cell and that point, and never
@@ -684,8 +695,9 @@ the share of songs and parts where the song itself plays it.
     its new place after a drag), as §4's highlighted key is; selecting anything that is not a playing lane's cell or
     handle clears them. So they survive the remake each commit makes, and the
     inspector follows the selected lane, not focus.
-  - **Delete** removes the selected point. With none selected it says "No point selected; untick the row to remove
-    them all". **G** turns the selected point's glide on or off. Both act only on a point in the focused cell's lane.
+  - **Delete** removes the selected point. With none selected it says "No point selected", and where the cell has
+    points "No point selected: press one, or double click it to remove it" (E3b1); E3b2, which brings the row, adds
+    "untick the row to remove them all". **G** turns the selected point's glide on or off. Both act only on a point in the focused cell's lane.
 - **Editing with the keyboard and the inspector**. The lanes grid (§4) holds both kinds in one order, the same as Lanes ▾'s: the song (its values, then its playing lanes),
   then each part (its values, then its playing lanes).
   - **Cells**: every lane's gridcells are its appearances, plus the intro and the ending. A value lane's intro and
@@ -1065,8 +1077,8 @@ E3a2. Points in the engine, the notes': the "Points" stage, Velocity, Timing, Re
      the Tempo test of the 2nd chorus's point moving the 1st chorus's pulse;
    - nothing writes after a landing.
 E3b1. Points on the page, by mouse: sets.js's point lists (`laneOf`, the "points" case of `isEntryRead`, `readSets`,
-   `setsRequest`), the faint unadjusted line where points change a lane (moved from E2b) and Velocity's per-note sums
-   served for its stems, filled and hollow handles on the adjustment axis (a press focuses the cell and selects, never
+   `setsRequest`), the faint unadjusted line where points change a lane (moved from E2b; Velocity's per-note sums left
+   out, see The stems), filled and hollow handles on the adjustment axis (a press focuses the cell and selects, never
    places), which list an edit writes, double click to add and on a handle to remove, drag with Shift and Ctrl, a
    point added after another gliding, Delete, G, the lane and point kept with the selection across a remake, the link
    (LinkLengthTest re-measured), the page's `points` beside `sets`, Changes' row per list and the messages, bars named within the appearance. Tests: each
@@ -1075,7 +1087,8 @@ E3b1. Points on the page, by mouse: sets.js's point lists (`laneOf`, the "points
 E3b2. Points on the page, by keyboard: the Playing block (its column head, the box's name and its tick copying the
    list in force, its second lines at This and Every, its slider at the start point, the point list with place
    steppers, Add at the cursor at the adjustment in force selecting its point, its disabled reason, Enter to the
-   selected point's line, the value entry's link), PageUp / PageDown, This and Every for points. Tests: each of these,
+   selected point's line, the value entry's link), PageUp / PageDown, This and Every for points, Delete with no point
+   selected adding "untick the row to remove them all". Tests: each of these,
    focus after a remake, a list at every chorus from Every, "every chorus: 2 points" under This, the link revealing
    `levels` without a copy, Alt+← in the lanes grid left to the browser.
 E3c. Effects switched on (the owner's answer, 21 December): `section.effect.<device>.<part>` Switches for the filter's

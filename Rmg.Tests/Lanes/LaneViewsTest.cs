@@ -278,6 +278,48 @@ public sealed class LaneViewsTest
         }
     }
 
+    /// <summary>
+    ///     Where a part's points change its lanes (<c>plans/track-editor/daw.md</c> §5, Served), each such lane is served as it would
+    ///     play without them too, read off its notes before "Points": the lanes of the song made with none, as points draw nothing;
+    ///     a lane they leave as it was, and every lane of a song given none, serve no such steps. Songs that open on a hook intro
+    ///     are left out, as it quotes its chorus's notes as played.
+    /// </summary>
+    [Test]
+    public async Task APartsPoints_ServeItsLanesAsTheyWouldPlayWithoutThem_TheSongsMadeWithNone()
+    {
+        var served = 0;
+        foreach (var (song, index) in PointsTest.Middles(12).Where(x => x.Song.Map.Intro.Kind != IntroKind.Hook))
+        {
+            var span = song.Map.Sections[index];
+            var bass = song.Song.TrackDefinitions.Where(x => x.Value.Role == TrackRole.Bass).Select(x => x.Key).ToArray();
+            if (!bass.Any(x => song.Song.Notes!.TryGetValue(x, out var notes) && notes.Any(n => n.IsWithin(span.Start, span.End))))
+                continue;
+            var given = PointsTest.With(song, PointsTest.List(song, index, "velocity.bass", "1:1:-0.5"), PointsTest.List(song, index, "reverb.bass", "1:1:+20"));
+            var (without, with) = (Viewed(song).Lanes, Viewed(given).Lanes);
+            foreach (var name in new[] { "velocity", "reverb" })
+            {
+                var lane = with.Single(x => x.Name == name && x.Part == TrackRole.Bass);
+                var unpointed = without.Single(x => x.Name == name && x.Part == TrackRole.Bass);
+                // a list its part's notes take none of there, a bass doubling the riff's line, changes nothing, served as it plays
+                if (given.Song.Edits!.NotApplied.Any(x => x.Choice == $"lane.{name}.bass"))
+                {
+                    await Assert.That(lane.Unadjusted).IsNull().Because($"seed {song.Seed}, {name} not applied");
+                    continue;
+                }
+
+                await Assert.That(lane.Unadjusted).IsNotNull().Because($"seed {song.Seed}, {name}");
+                await Assert.That(string.Join(" ", lane.Unadjusted!.Value.Select(x => string.Join(",", x)))).IsEqualTo(string.Join(" ", unpointed.Steps.Select(x => string.Join(",", x))))
+                    .Because($"seed {song.Seed}, {name}");
+            }
+
+            await Assert.That(with.Where(x => x.Part != TrackRole.Bass || x.Name is not ("velocity" or "reverb")).All(x => x.Unadjusted is null)).IsTrue().Because($"seed {song.Seed}");
+            await Assert.That(without.All(x => x.Unadjusted is null)).IsTrue().Because($"seed {song.Seed}");
+            served += with.Count(x => x.Unadjusted is not null);
+        }
+
+        await Assert.That(served).IsGreaterThanOrEqualTo(6);
+    }
+
     /// <summary>A riser's notes, which follow their carrier's note, are left out of its carrier's lanes: they are the lanes of the song with no risers.</summary>
     [Test]
     public async Task ARisersNotes_AreLeftOutOfItsCarriersLanes()

@@ -56,16 +56,19 @@ public static class LaneViews
             var swings = entry.Plays != LanePlays.SwingsPairs || SwingsPairs(common, song.Duration);
             var played = Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals);
             // and as it would play without the song's points, where they change it
-            var unadjusted = song.Unadjusted.TryGetValue(entry.Kind, out var made) ? Merged(Steps(made, entry, song.Duration).Select(x => (seconds(x.Position), x.Value)), entry.Decimals) : played;
-            lanes.Add(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.")
-                { Unadjusted = unadjusted.SequenceEqual(played, (x, y) => x.SequenceEqual(y)) ? null : unadjusted });
+            var without = song.Unadjusted.TryGetValue(entry.Kind, out var made) ? Merged(Steps(made, entry, song.Duration).Select(x => (seconds(x.Position), x.Value)), entry.Decimals) : played;
+            lanes.Add(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.") { Unadjusted = Same(without, played) ? null : without });
         }
 
+        // and each part's notes as they would play without the song's points, where it is given some, in the same order
+        var unadjusted = song.UnadjustedNotes is { } before ? Parts(song, Restored(song.Notes!, before)).ToDictionary(x => x.Role, x => x.Notes) : null;
         foreach (var (role, all) in Parts(song))
         {
             var doubled = Doubled(song, role, all);
             // each note's seconds once, which every lane of the part reads
             var at = all.Select(x => seconds(x.Position)).ToImmutableArray();
+            // the restored notes are the played ones' tracks, note for note (Restored), so that they hold every part played
+            var made = unadjusted?[role] ?? all;
             foreach (var entry in LaneEntries.All.Where(x => x.Owner == LaneOwner.Part && !x.NotFor.Contains(role) && !(x.NotForDoubled && doubled)))
             {
                 var notes = Read(entry, all, at);
@@ -73,17 +76,52 @@ public static class LaneViews
                     continue;
                 // the twin's line is the riff's, struck and placed as the riff's is
                 var readOnly = LaneEntries.ReadOnlyOn(entry, role) is { } why ? $"This lane {why}." : null;
-                var steps = !entry.PerBar
-                    ? Merged(notes.GroupBy(x => x.Seconds).Select(x => (x.Key, Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals)
-                    : entry.Kind == StateKinds.Velocity
-                        ? VelocitySteps(notes, bars, seconds)
-                        : Merged(notes.GroupBy(x => BarOf(bars, x.Note.Position)).Select(x => (seconds(bars[x.Key]), Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals);
-                lanes.Add(new LaneView(entry.Name, role, steps, readOnly));
+                var steps = PartSteps(entry, notes, bars, seconds, tempo);
+                var without = unadjusted is null ? steps : PartSteps(entry, Read(entry, made, at), bars, seconds, tempo);
+                lanes.Add(new LaneView(entry.Name, role, steps, readOnly) { Unadjusted = Same(without, steps) ? null : without });
             }
         }
 
         return lanes.ToImmutable();
     }
+
+    /// <summary>
+    ///     A part's lane's steps off the notes it reads: each onset's, the median of those starting together, or a lane read each
+    ///     bar its notes' median there, the velocity's its MIDI velocity's and its sum's (<see cref="VelocitySteps" />).
+    /// </summary>
+    private static ImmutableArray<ImmutableArray<double>> PartSteps(LaneEntry entry, ImmutableArray<(TimelineItem<RealizedNote> Note, double Seconds)> notes,
+        IReadOnlyList<double> bars, Func<double, double> seconds, StateTimeline<double> tempo) =>
+        !entry.PerBar
+            ? Merged(notes.GroupBy(x => x.Seconds).Select(x => (x.Key, Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals)
+            : entry.Kind == StateKinds.Velocity
+                ? VelocitySteps(notes, bars, seconds)
+                : Merged(notes.GroupBy(x => BarOf(bars, x.Note.Position)).Select(x => (seconds(bars[x.Key]), Median(x.Select(n => Value(entry, n.Note, tempo))))), entry.Decimals);
+
+    /// <summary>Whether two lanes' steps are the same.</summary>
+    private static bool Same(ImmutableArray<ImmutableArray<double>> a, ImmutableArray<ImmutableArray<double>> b) => a.SequenceEqual(b, (x, y) => x.SequenceEqual(y));
+
+    /// <summary>
+    ///     Each track's notes as played, but those the parts' lanes' points adjusted as they were before (<see cref="Song.UnadjustedNotes" />),
+    ///     each found by its place and its pitches; in the same order. A note a stage after "Points" made or moved, the hook
+    ///     intro's quote of its chorus (<see cref="SongStages.HookIntro" />) or a note "Silent start" moved, is found by neither
+    ///     and stays as it plays, its chorus's points and all, so that the line without them is the played one there.
+    /// </summary>
+    private static ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> Restored(ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> played,
+        ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> before) =>
+        played.ToImmutableSortedDictionary(x => x.Key, x =>
+        {
+            if (!before.TryGetValue(x.Key, out var made))
+                return x.Value;
+            var at = made.ToLookup(n => (Math.Round(n.Position, 6), string.Join(",", n.Value.Pitches)));
+            var taken = new Dictionary<(double, string), int>();
+            return EventTimeline.Create(x.Value.Duration, x.Value.Select(n =>
+            {
+                var key = (Math.Round(n.Position, 6), string.Join(",", n.Value.Pitches));
+                var nth = taken.GetValueOrDefault(key);
+                taken[key] = nth + 1;
+                return at[key].Skip(nth).Select(t => (TimelineItem<RealizedNote>?)t).FirstOrDefault() ?? n;
+            }));
+        });
 
     /// <summary>
     ///     The notes a part's lane reads, each with its seconds: all of them, or, a lane that follows the line, those of the
@@ -135,9 +173,11 @@ public static class LaneViews
     ///     left out, which follows its carrier's note; in the parts' order. A note of a track with no definition fails, as the
     ///     render fails on it.
     /// </summary>
-    public static ImmutableArray<(TrackRole Role, ImmutableArray<TimelineItem<RealizedNote>> Notes)> Parts(Song song) =>
+    public static ImmutableArray<(TrackRole Role, ImmutableArray<TimelineItem<RealizedNote>> Notes)> Parts(Song song) => Parts(song, song.Notes!);
+
+    private static ImmutableArray<(TrackRole Role, ImmutableArray<TimelineItem<RealizedNote>> Notes)> Parts(Song song, ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> notes) =>
     [
-        ..song.Notes!.GroupBy(x => song.TrackDefinitions[x.Key].Role)
+        ..notes.GroupBy(x => song.TrackDefinitions[x.Key].Role)
             .OrderBy(x => x.Key)
             .Select(x => (x.Key, x.OrderBy(t => t.Key).SelectMany(t => t.Value).Where(n => !Risers.IsRiser(n.Value.State)).OrderBy(n => n.Position).ToImmutableArray()))
             .Where(x => x.Item2.Length > 0)

@@ -193,7 +193,7 @@ internal static class LanePoints
                 left.Add((list.List, reason, SongSets.PointsOf(list.List.Option!, list.Lane.Kind.Aggregation == Aggregation.Additive)!.Value.Length));
         }
 
-        return draft with { Notes = result.ToImmutable(), NotApplied = [..draft.NotApplied, ..NotApplied(left)] };
+        return draft with { Notes = result.ToImmutable(), UnadjustedNotes = placed.Length == 0 ? draft.UnadjustedNotes : notes, NotApplied = [..draft.NotApplied, ..NotApplied(left)] };
     }
 
     /// <summary>A note with a kind's value, a whole number's rounded, its velocity's sum through <see cref="RealizedNote.WithVelocity" />.</summary>

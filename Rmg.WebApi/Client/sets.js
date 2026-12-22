@@ -144,7 +144,7 @@ export const deviceKey = optionKey;
  *     settings, who plays' parts and a device's (the server's Settable.ByOption); until the entries are served, any choice, so
  *     that a link's sets of it are each kept until they are read by their entries.
  */
-const isByOption = (choice) => served === null || (entryOf(choice) !== undefined && isKeyedByOption(entryOf(choice)));
+const isByOption = (choice) => !isPointsChoice(choice) && (served === null || (entryOf(choice) !== undefined && isKeyedByOption(entryOf(choice))));
 
 /**
  *     The drums' roles, each a tab of the Drums cell, in the order the server serves them, a drum's role's options (the
@@ -205,8 +205,11 @@ export const withSet = (sets, set) => canonical([...sets.filter((x) => !isAt(x, 
 /** The sets without those at the addresses of the ones given. */
 export const withoutSets = (sets, gone) => sets.filter((x) => !gone.some((y) => isAt(x, y.section, y.choice, y.option, appearanceOfEdit(y))));
 
-/** What the page sends of its sets (the server's SetRequest): each by its section, its choice, its option, its value and the appearance it is of. */
-export const setsRequest = (sets) => canonical(sets).map(({ section, choice, option, value, appearance }) => ({
+/**
+ *     What the page sends of its sets (the server's SetRequest): each by its section, its choice, its option, its value and the
+ *     appearance it is of; its point lists among them, kept apart from them everywhere else (daw §5, The page).
+ */
+export const setsRequest = (sets, points = []) => canonical([...sets, ...points]).map(({ section, choice, option, value, appearance }) => ({
     section, choice, option, value, ...(appearance === undefined ? {} : { appearance: appearanceOf(appearance) }),
 }));
 
@@ -217,6 +220,7 @@ export const setsRequest = (sets) => canonical(sets).map(({ section, choice, opt
  *     a switch's 1 or 0, a setting's a value from its least to its most, a pool's none.
  */
 function isEntryRead(entry, { option, value, appearance }) {
+    if (entry.kind === "points") return value === null && typeof option === "string" && pointsOf(option, entry.lane) !== null;
     if (appearance !== undefined && entry.everyAppearanceOnly) return false;
     if (entry.kind === "amount") return option === null && Number.isFinite(value) && value >= entry.min && value <= entry.max && (!entry.whole || Number.isInteger(value));
     if (entry.kind === "degrees") return value === null && degreesIn(option, entry) !== null;
@@ -235,6 +239,7 @@ function isEntryRead(entry, { option, value, appearance }) {
 function isSetRead(x, isFinal) {
     if (!Number.isInteger(x?.section) || typeof x.choice !== "string" || typeof x.role !== "string" || (x.appearance !== undefined && !isAppearanceRead(x.appearance))) return false;
     if (served === null) return !isFinal && (x.option === null || typeof x.option === "string") && (x.value === null || Number.isFinite(x.value));
+    if (isPointsChoice(x.choice)) return laneOf(x.choice) !== null && isEntryRead({ kind: "points", lane: laneOf(x.choice).entry }, x);
     const entry = entryOf(x.choice);
     return entry !== undefined && isEntryRead(entry, x);
 }
@@ -294,3 +299,61 @@ export function firstSentence(text) {
     return at < 0 ? text : text.slice(0, at + 1).replace(/:$/, ".");
 }
 
+
+// --- the lanes' points (daw §5, Points are sets) ----------------------------------------------------------------------------
+
+/** What a lane's point lists' choices start with, its name after it, a part's lane's its part after that: "lane.velocity.bass". */
+const POINTS_PREFIX = "lane.";
+
+/** Whether a choice is a lane's, whose set is a point list, kept apart from the sets (the server's SongSets.IsPoints). */
+export const isPointsChoice = (choice) => typeof choice === "string" && choice.startsWith(POINTS_PREFIX);
+
+/** A lane's point lists' choice, by its name and its part, none for the song's: "lane.tempo", "lane.velocity.bass" (the server's LaneEntries.ChoiceOf). */
+export const pointsChoice = (name, part) => (part === null ? `${POINTS_PREFIX}${name}` : `${POINTS_PREFIX}${name}.${part}`);
+
+/**
+ *     The lane a point list's choice names, { entry, part }, its entry one of the served lanes that takes points (not a
+ *     read-only kind's, nor one that takes none yet), a song's of no part and a part's of a part it is for; null for any
+ *     other choice, or until the lanes are served.
+ */
+export function laneOf(choice) {
+    const match = /^lane\.([^.]+)(?:\.([^.]+))?$/.exec(choice);
+    const entry = match === null ? undefined : lanes.find((x) => x.name === match[1]);
+    if (entry === undefined || entry.readOnly || entry.noPoints != null) return null;
+    const part = match[2] ?? null;
+    return (entry.owner === "song" ? part === null : part !== null && !entry.notFor.includes(part)) ? { entry, part } : null;
+}
+
+/** A point's place and adjustment: its bar from 1 and its beat from 1 in quarters within its appearance, "3:2.25" the 2nd beat's second 16th. */
+const POINT = /^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([+-]?)([0-9]{1,6}(?:\.[0-9]{1,9})?)(g?)$/;
+
+/**
+ *     The points a list's option gives (the server's SongSets.PointsOf), each { bar, beat, value, glide }, in its order: each
+ *     bar:beat:adjustment, spaced, a glide's ending in g, an added lane's adjustment signed or not, a multiplied one's a plain
+ *     factor; each adjustment from the lane's least to its most, and one point at a place. Null where it gives none so.
+ */
+export function pointsOf(option, entry) {
+    const points = [];
+    for (const text of option.split(" ")) {
+        const match = POINT.exec(text);
+        if (match === null || (entry.join === "multiply" && match[3] !== "")) return null;
+        const point = { bar: Number(match[1]), beat: Number(match[2]), value: Number(`${match[3]}${match[4]}`), glide: match[5] === "g" };
+        if (point.bar < 1 || point.beat < 1 || point.value < entry.least - 1e-9 || point.value > entry.most + 1e-9) return null;
+        if (points.some((x) => isSamePlace(x, point))) return null;
+        points.push(point);
+    }
+    return points;
+}
+
+/** Whether two points are at one place, their bar and their beat. */
+export const isSamePlace = (a, b) => a.bar === b.bar && Math.abs(a.beat - b.beat) < 1e-6;
+
+/** A number as a list writes it, to six decimals, as few as it needs. */
+const written = (value) => String(Number(value.toFixed(6)));
+
+/**
+ *     A list's option of its points (pointsOf), in their order along the appearance: each bar:beat:adjustment, an added lane's
+ *     signed, "+0.3", "-0.25", a multiplied one's a plain factor, "1.1"; g after a glide's.
+ */
+export const pointsOption = (points, entry) => [...points].sort((a, b) => a.bar - b.bar || a.beat - b.beat)
+    .map((x) => `${x.bar}:${written(x.beat)}:${entry.join === "multiply" || x.value < 0 ? "" : "+"}${written(x.value)}${x.glide ? "g" : ""}`).join(" ");

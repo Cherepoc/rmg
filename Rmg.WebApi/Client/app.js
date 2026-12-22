@@ -133,6 +133,7 @@ const map = createMap({
     getForm: () => pageForm,
     getTakes: () => pageTakes,
     getSets: () => pageSets,
+    getPoints: () => pagePoints,
     getValues: () => pageValues,
     getEvery: () => everySongSettings(),
     letChoose: (key) => letSongChoose(key),
@@ -218,6 +219,10 @@ let songTakes = [];
 // your set values (sets.js) as the page has them now, and as the song on the page was made with, none for the song's own
 let pageSets = [];
 let songSets = [];
+// your lanes' point lists (sets.js, daw §5), kept apart from the sets, as the page has them now and as the song on the page
+// was made with, none for the song's own
+let pagePoints = [];
+let songPoints = [];
 // this song's own values (song-values.js) as the page has them now, and as the song on the page was made with, none for the song's own
 let pageValues = {};
 let songValues = {};
@@ -419,12 +424,12 @@ function updateTransport() {
 }
 
 /** The edits the song on the page is heard with: none while Hear unedited is pressed in, else its own. */
-const heardEdits = () => (isUnedited ? { form: null, takes: [], sets: [], values: {} } : { form: songForm, takes: songTakes, sets: songSets, values: songValues });
+const heardEdits = () => (isUnedited ? { form: null, takes: [], sets: [], points: [], values: {} } : { form: songForm, takes: songTakes, sets: songSets, points: songPoints, values: songValues });
 
 /** Whether the song on the page has changes of yours, its order, its takes, its set values, its own values or what a link held that could not be used. */
 function isEdited() {
     return songForm !== null || songUnused !== null || countValues(songUnusedValues) > 0 || songUnusedTakes.length > 0 || songUnusedSets.length > 0 || songTakes.length > 0 || songSets.length > 0
-        || countValues(songValues) > 0;
+        || songPoints.length > 0 || countValues(songValues) > 0;
 }
 
 /** The song on the page by its seed, marked ✎ where it has changes of yours, its full name in its title. */
@@ -559,16 +564,16 @@ function withSkip(request, skip) {
  *     settings, the stages it leaves out, your order, null for the song's own, and its own values over its settings. It
  *     fails where one is missing.
  */
-function songRequest(seed, songSettings, { skip, form, takes, sets, values } = {}) {
-    if (songSettings == null || skip === undefined || form === undefined || takes === undefined || sets === undefined || values === undefined)
-        throw new Error("A song's request wants its settings, the stages it leaves out, its order, its takes, its set values and its own values.");
-    return withEdits(withSkip(requestFor(seed, overlaid(songSettings, values)), skip), form, takes, sets);
+function songRequest(seed, songSettings, { skip, form, takes, sets, points, values } = {}) {
+    if (songSettings == null || skip === undefined || form === undefined || takes === undefined || sets === undefined || points === undefined || values === undefined)
+        throw new Error("A song's request wants its settings, the stages it leaves out, its order, its takes, its set values, its point lists and its own values.");
+    return withEdits(withSkip(requestFor(seed, overlaid(songSettings, values)), skip), form, takes, sets, points);
 }
 
-/** A request with your order, your takes and your set values, each left out where it is none. */
-function withEdits(request, form, takes, sets) {
+/** A request with your order, your takes and your set values, your point lists among them (sets.js setsRequest), each left out where it is none. */
+function withEdits(request, form, takes, sets, points) {
     const sent = takesRequest(takes);
-    const given = setsRequest(sets);
+    const given = setsRequest(sets, points);
     return { ...request, ...(form === null ? {} : formRequest(form)), ...(sent.length === 0 ? {} : { takes: sent }), ...(given.length === 0 ? {} : { sets: given }) };
 }
 
@@ -577,7 +582,7 @@ function withEdits(request, form, takes, sets) {
  *     it may not use (usable), which tells one ask for the same song from another.
  */
 function wantedOf(seed, songSettings, edited = null) {
-    return JSON.stringify({ ...withEdits(requestFor(seed, songSettings), edited?.form ?? null, edited?.takes ?? [], edited?.sets ?? []), values: edited?.values ?? {} });
+    return JSON.stringify({ ...withEdits(requestFor(seed, songSettings), edited?.form ?? null, edited?.takes ?? [], edited?.sets ?? [], edited?.points ?? []), values: edited?.values ?? {} });
 }
 
 /**
@@ -586,10 +591,12 @@ function wantedOf(seed, songSettings, edited = null) {
  *     theirs beside them; an entry's with the version it was heard in (madeIn), which a link carries as its v; none, the
  *     song as RMG made it, null.
  */
-function encodeEdits({ form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, values, version = null }) {
-    if (form === null && unused === null && countValues(unusedValues) === 0 && unusedTakes.length === 0 && unusedSets.length === 0 && takes.length === 0 && sets.length === 0 && countValues(values) === 0) return null;
+function encodeEdits({ form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, points, values, version = null }) {
+    if (form === null && unused === null && countValues(unusedValues) === 0 && unusedTakes.length === 0 && unusedSets.length === 0 && takes.length === 0 && sets.length === 0
+        && points.length === 0 && countValues(values) === 0) return null;
     const bytes = new TextEncoder().encode(JSON.stringify({
         ...(form === null ? {} : { form }), ...(unused === null ? {} : { unused }), ...(takes.length === 0 ? {} : { takes }), ...(sets.length === 0 ? {} : { sets }),
+        ...(points.length === 0 ? {} : { points }),
         ...(countValues(values) === 0 ? {} : { values: inOrder(values) }), ...(countValues(unusedValues) === 0 ? {} : { unusedValues: inOrder(unusedValues) }),
         ...(unusedTakes.length === 0 ? {} : { unusedTakes }), ...(unusedSets.length === 0 ? {} : { unusedSets }), ...(version === null ? {} : { v: version }),
     }));
@@ -613,13 +620,19 @@ function decodeEdits(text) {
         // and one of an earlier phase still, which held no set values; each set read on its own, as a take is
         const readSet = Array.isArray(edits?.sets ?? []) ? readSets(edits?.sets ?? []) : null;
         const sets = readSet?.sets ?? [];
-        const unusedSets = Array.isArray(edits?.unusedSets ?? []) ? [...(edits?.unusedSets ?? []), ...(readSet?.unused ?? [])] : null;
+        // and one of an earlier phase still, which held no point lists, each read as a set is, one the page cannot play kept
+        // unused among the sets, as the server is sent them
+        const readPoints = Array.isArray(edits?.points ?? []) ? readSets(edits?.points ?? []) : null;
+        const points = readPoints?.sets ?? [];
+        const unusedSets = Array.isArray(edits?.unusedSets ?? []) ? [...(edits?.unusedSets ?? []), ...(readSet?.unused ?? []), ...(readPoints?.unused ?? [])] : null;
         // and one of an earlier phase still, which held none of the song's own values, nor any it could not use
         const values = edits?.values ?? {};
         const unusedValues = edits?.unusedValues ?? {};
-        return isFormRead(form) && isFormRead(unused) && read !== null && unusedTakes !== null && readSet !== null && unusedSets !== null && isValuesRead(values) && isValuesRead(unusedValues)
-            && (form !== null || unused !== null || takes.length > 0 || sets.length > 0 || countValues(values) > 0 || countValues(unusedValues) > 0 || unusedTakes.length > 0 || unusedSets.length > 0)
-            ? { form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, values, version: typeof edits?.v === "string" ? edits.v : null }
+        return isFormRead(form) && isFormRead(unused) && read !== null && unusedTakes !== null && readSet !== null && readPoints !== null && unusedSets !== null && isValuesRead(values)
+            && isValuesRead(unusedValues)
+            && (form !== null || unused !== null || takes.length > 0 || sets.length > 0 || points.length > 0 || countValues(values) > 0 || countValues(unusedValues) > 0 || unusedTakes.length > 0
+                || unusedSets.length > 0)
+            ? { form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, points, values, version: typeof edits?.v === "string" ? edits.v : null }
             : null;
     } catch {
         return null;
@@ -641,8 +654,8 @@ function isFormRead(form) {
 /** The edits of the song on the page as encodeEdits writes them, a link's, or an entry's with the version it is heard in; null for none. */
 function songEditsText(isEntry = false) {
     return encodeEdits({
-        form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, unusedSets: songUnusedSets, takes: songTakes, sets: songSets, values: songValues,
-        version: isEntry ? madeIn() : null,
+        form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, unusedSets: songUnusedSets, takes: songTakes, sets: songSets, points: songPoints,
+        values: songValues, version: isEntry ? madeIn() : null,
     });
 }
 
@@ -670,12 +683,12 @@ function changedSince(version) {
 }
 
 /** How many changes a song's edits have, as Changes counts them, and how many of them were not applied. */
-function countChanges({ form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, values }, viewNotApplied = 0) {
+function countChanges({ form, unused, unusedValues, unusedTakes, unusedSets, takes, sets, points, values }, viewNotApplied = 0) {
     const offs = (x) => (x === null ? 0 : (x.intro === false ? 1 : 0) + (x.lastRepeat === false ? 1 : 0));
     const skipped = form === null ? 0 : rebuild(form).notApplied.length;
     const unusedCount = (unused === null ? 0 : unused.changes.length + offs(unused)) + countValues(unusedValues) + unusedTakes.length + unusedSets.length;
-    const changes = (form === null ? 0 : form.changes.length + offs(form)) + unusedCount + takes.length + sets.length + countValues(values);
-    return { changes, notApplied: skipped + unusedCount + (form === null && takes.length === 0 && sets.length === 0 ? 0 : viewNotApplied) };
+    const changes = (form === null ? 0 : form.changes.length + offs(form)) + unusedCount + takes.length + sets.length + points.length + countValues(values);
+    return { changes, notApplied: skipped + unusedCount + (form === null && takes.length === 0 && sets.length === 0 && points.length === 0 ? 0 : viewNotApplied) };
 }
 
 // --- soundfont -------------------------------------------------------------
@@ -1455,6 +1468,9 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         // a choice the page does not know by itself
         const fromSets = isRemade || edited === null ? null : (await optionsListed, readSets(edited.sets ?? [], { isFinal: true }));
         let sets = isRemade ? pageSets : fromSets?.sets ?? [];
+        // and its point lists, read the same way, those not read kept unused among the sets
+        const fromPoints = isRemade || edited === null ? null : readSets(edited.points ?? [], { isFinal: true });
+        let points = isRemade ? pagePoints : fromPoints?.sets ?? [];
         // and its own values: a remake's as the page has them but those a change of the settings for every song gave
         // otherwise, which it takes out (interaction §6); an edited song's those this version can use, the others kept unused
         // (an undo or a redo puts back the settings and the values together, which no change of the settings takes out)
@@ -1469,7 +1485,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         const isViewed = map.isOpen || edited?.fromLink === true;
         // a remake heard unedited asked for with the settings alone, its edits kept as the song's
         const isPlain = isRemade && isUnedited;
-        const asking = () => songRequest(seed, requested, isPlain ? { skip, form: null, takes: [], sets: [], values: {} } : { skip, form, takes, sets, values });
+        const asking = () => songRequest(seed, requested, isPlain ? { skip, form: null, takes: [], sets: [], points: [], values: {} } : { skip, form, takes, sets, points, values });
         let request = asking();
         // a song the map was shown before, as one gone back to on the list, taken as it was answered; another asked for
         let answer = map.isOpen && seed !== null ? keptView(request) : null;
@@ -1490,9 +1506,10 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
                 response = await requestSong(request, signal, isViewed);
             }
             // and its set values, the same way
-            if (response.status === 400 && edited?.fromLink === true && sets.length > 0 && !signal?.aborted) {
-                refusedSets = sets;
+            if (response.status === 400 && edited?.fromLink === true && sets.length + points.length > 0 && !signal?.aborted) {
+                refusedSets = [...sets, ...points];
                 sets = [];
+                points = [];
                 request = asking();
                 response = await requestSong(request, signal, isViewed);
             }
@@ -1510,7 +1527,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             unusedForm = form;
             form = null;
         }
-        const serverNotApplied = isPlain ? songServerNotApplied : form === null && takes.length === 0 && sets.length === 0 ? 0 : answer.view?.edits?.notApplied?.length ?? 0;
+        const serverNotApplied = isPlain ? songServerNotApplied : form === null && takes.length === 0 && sets.length === 0 && points.length === 0 ? 0 : answer.view?.edits?.notApplied?.length ?? 0;
         // let go of once it was all here, which the reading no longer notices
         if (signal?.aborted) return false;
 
@@ -1550,6 +1567,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         songForm = form;
         songTakes = takes;
         songSets = sets;
+        songPoints = points;
         songValues = values;
         isCommitted = true;
         if (!isRemade) {
@@ -1557,11 +1575,12 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
             pageForm = form;
             pageTakes = takes;
             pageSets = sets;
+            pagePoints = points;
             pageValues = values;
             songUnused = unusedForm ?? edited?.unused ?? null;
             songUnusedValues = { ...(edited?.unusedValues ?? {}), ...(fromEdits?.unused ?? {}) };
             songUnusedTakes = [...(edited?.unusedTakes ?? []), ...refusedTakes];
-            songUnusedSets = [...(edited?.unusedSets ?? []), ...(fromSets?.unused ?? []), ...refusedSets];
+            songUnusedSets = [...(edited?.unusedSets ?? []), ...(fromSets?.unused ?? []), ...(fromPoints?.unused ?? []), ...refusedSets];
             songEntryId = edited?.entryId ?? null;
             editHistory = { undo: [], redo: [] };
             // and is heard edited
@@ -1576,7 +1595,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
                 // and with the song's own values it took out
                 editHistory.undo.push({
                     state: {
-                        settings: settingsBefore, form: formBefore, takes: songTakes, sets: songSets, values: valuesBefore, unused: songUnused, unusedValues: songUnusedValues,
+                        settings: settingsBefore, form: formBefore, takes: songTakes, sets: songSets, points: songPoints, values: valuesBefore, unused: songUnused, unusedValues: songUnusedValues,
                         unusedTakes: songUnusedTakes, unusedSets: songUnusedSets,
                     },
                     label: "the change of the settings",
@@ -2099,7 +2118,7 @@ async function playFromList(item, origin) {
     if (listed === null) return;
     const edited = edits === null ? null
         : {
-            form: edits.form, unused: edits.unused, unusedValues: edits.unusedValues, unusedTakes: edits.unusedTakes, unusedSets: edits.unusedSets, takes: edits.takes, sets: edits.sets, values: edits.values, genreKey,
+            form: edits.form, unused: edits.unused, unusedValues: edits.unusedValues, unusedTakes: edits.unusedTakes, unusedSets: edits.unusedSets, takes: edits.takes, sets: edits.sets, points: edits.points, values: edits.values, genreKey,
             entryId: item.dataset.editedId,
         };
     const isMade = await playNew(seed, origin, listed, { keepsPlace: true, edited });
@@ -4019,7 +4038,8 @@ function showMap({ song, report, view }, edit = null) {
 
 /** What the page keeps of a song's changes to undo one: the settings for every song, your order, your takes, and what a link held unused. */
 const editState = () => ({
-    settings: structuredClone(settings), form: structuredClone(pageForm), takes: structuredClone(pageTakes), sets: structuredClone(pageSets), values: structuredClone(pageValues),
+    settings: structuredClone(settings), form: structuredClone(pageForm), takes: structuredClone(pageTakes), sets: structuredClone(pageSets), points: structuredClone(pagePoints),
+    values: structuredClone(pageValues),
     unused: structuredClone(songUnused), unusedValues: structuredClone(songUnusedValues), unusedTakes: structuredClone(songUnusedTakes),
     unusedSets: structuredClone(songUnusedSets),
 });
@@ -4028,8 +4048,8 @@ const editState = () => ({
  *     A change of the song made in the map, its order or its takes: the state before it kept to undo it, your order and your
  *     takes the page's, and the song made again by them, the message saying what it did once it comes.
  */
-function changeEdits({ form, takes, sets, values, every }, edit) {
-    const kind = editKind({ form, takes, sets, values });
+function changeEdits({ form, takes, sets, points, values, every }, edit) {
+    const kind = editKind({ form, takes, sets, points, values });
     const before = beforeChange();
     returnToEdited();
     const pushed = { state: editState(), label: edit.message.replace(/\.$/, "") };
@@ -4054,6 +4074,7 @@ function changeEdits({ form, takes, sets, values, every }, edit) {
     pageForm = form;
     pageTakes = takes;
     pageSets = sets;
+    pagePoints = points;
     pageValues = values;
     remakeEdited(edit, kind, before, () => {
         editHistory.undo = editHistory.undo.filter((x) => x !== pushed);
@@ -4068,13 +4089,13 @@ const beforeChange = () => ({ history: { undo: [...editHistory.undo], redo: [...
 
 /**
  *     What kind of change of the song a change in the map is, which the analytics count it by, and nothing of what it
- *     changed: a take, a keep (a take 0, the song's own, kept under another), a set (a set value, or a song's own value),
+ *     changed: a take, a keep (a take 0, the song's own, kept under another), a set (a set value, a point list, or a song's own value),
  *     or else its order.
  */
-function editKind({ takes, sets, values }) {
+function editKind({ takes, sets, points, values }) {
     const kept = (x) => x.filter((take) => take.take === 0).length;
     if (JSON.stringify(takes) !== JSON.stringify(pageTakes)) return kept(takes) > kept(pageTakes) ? "keep" : "take";
-    if (JSON.stringify(sets) !== JSON.stringify(pageSets) || JSON.stringify(values) !== JSON.stringify(pageValues)) return "set";
+    if (JSON.stringify(sets) !== JSON.stringify(pageSets) || JSON.stringify(points) !== JSON.stringify(pagePoints) || JSON.stringify(values) !== JSON.stringify(pageValues)) return "set";
     return "form";
 }
 
@@ -4097,6 +4118,7 @@ function stepHistory(isUndo) {
     pageForm = step.state.form;
     pageTakes = step.state.takes ?? [];
     pageSets = step.state.sets ?? [];
+    pagePoints = step.state.points ?? [];
     pageValues = step.state.values ?? {};
     const message = `${isUndo ? "Undone" : "Redone"}: ${step.label.charAt(0).toLowerCase() + step.label.slice(1)}.`;
     // what a link held unused is no part of the song made, so a step of it alone remakes nothing
@@ -4107,7 +4129,8 @@ function stepHistory(isUndo) {
     songUnusedTakes = step.state.unusedTakes ?? [];
     songUnusedSets = step.state.unusedSets ?? [];
     if (isUnused && JSON.stringify(pageForm) === JSON.stringify(songForm) && JSON.stringify(pageTakes) === JSON.stringify(songTakes)
-        && JSON.stringify(pageSets) === JSON.stringify(songSets) && JSON.stringify(pageValues) === JSON.stringify(songValues) && !isSettings && !wasUnedited) {
+        && JSON.stringify(pageSets) === JSON.stringify(songSets) && JSON.stringify(pagePoints) === JSON.stringify(songPoints) && JSON.stringify(pageValues) === JSON.stringify(songValues)
+        && !isSettings && !wasUnedited) {
         showUnusedChange(message);
         return;
     }
@@ -4232,6 +4255,7 @@ function putBack({ before: { history, state, isAnyGenre: wasAnyGenre, isUnedited
     pageForm = songForm;
     pageTakes = songTakes;
     pageSets = songSets;
+    pagePoints = songPoints;
     pageValues = songValues;
     showName();
     showMapButton();
@@ -4277,7 +4301,7 @@ function setUnedited(value) {
  */
 function toggleUnedited() {
     if (songSeed === null) return;
-    if (!isUnedited && songForm === null && songTakes.length === 0 && songSets.length === 0 && countValues(songValues) === 0) {
+    if (!isUnedited && songForm === null && songTakes.length === 0 && songSets.length === 0 && songPoints.length === 0 && countValues(songValues) === 0) {
         setStatus("No changes: this is the song as RMG made it");
         return;
     }
@@ -4606,7 +4630,7 @@ async function start() {
     const edited = isEditedLink
         ? {
             form: linked.edits.form, unused: linked.edits.unused, unusedValues: linked.edits.unusedValues, unusedTakes: linked.edits.unusedTakes, unusedSets: linked.edits.unusedSets, takes: linked.edits.takes,
-            sets: linked.edits.sets, values: linked.edits.values,
+            sets: linked.edits.sets, points: linked.edits.points, values: linked.edits.values,
             genreKey: linked.genreKey, entryId: null, fromLink: true,
         }
         : null;
@@ -4676,7 +4700,8 @@ function sayEditedEntry(version) {
 /** The edited song on the page said (F7): what may sound different since it was made ("song", "takes", null), its changes, and its order refused. */
 function sayEdited(changed, isRefused) {
     const { changes, notApplied } = countChanges(
-        { form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, unusedSets: songUnusedSets, takes: songTakes, sets: songSets, values: songValues },
+        { form: songForm, unused: songUnused, unusedValues: songUnusedValues, unusedTakes: songUnusedTakes, unusedSets: songUnusedSets, takes: songTakes, sets: songSets, points: songPoints,
+            values: songValues },
         songServerNotApplied);
     const counted = `${changes} ${changes === 1 ? "change" : "changes"}${notApplied > 0 ? `, ${notApplied} not applied` : ""}`;
     const what = { song: "the song itself", takes: "its takes" }[changed];

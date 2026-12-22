@@ -99,7 +99,7 @@ public static class SongGenerator
             [..form.Map.Sections.Select((x, i) => (song.Structure.Roles[x.SectionId], song.Solos.TryGetValue(i, out var solo) ? solo.Soloists : []))], song.Mood,
             song.CommonStateMap.GetStateValue(StateKinds.Tempo), song.Chose)) { Edits = song.Edits with { NotApplied = [..song.Edits.NotApplied, ..staged.NotApplied],
                 Overridden = [..song.Edits.Overridden, ..SectionValuesOverridden(song, staged), ..SectionValuesNoted(song, staged), ..staged.Overridden] },
-            Offers = OffersOf(song, staged), Unadjusted = staged.Unadjusted };
+            Offers = OffersOf(song, staged), Unadjusted = staged.Unadjusted, UnadjustedNotes = staged.UnadjustedNotes };
     }
 
     /// <summary>

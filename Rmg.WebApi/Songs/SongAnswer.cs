@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Rmg.Core.Songs;
 
 namespace Rmg.WebApi.Songs;
@@ -86,5 +87,6 @@ public sealed record AppearanceResponse(
 /// <param name="Name">The lane's, as the options' lanes name it (<see cref="LaneOption" />).</param>
 /// <param name="Steps">Each step, <c>[seconds, value]</c>, the velocity's <c>[seconds, MIDI, sum]</c>.</param>
 /// <param name="ReadOnly">Why it takes no points in this song beyond its entry's reason; none else.</param>
-/// <param name="Unadjusted">Where the song's points change it, its steps as it would play without them; none elsewhere.</param>
-public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly, ImmutableArray<ImmutableArray<double>>? Unadjusted);
+/// <param name="Unadjusted">Where the song's points change it, its steps as it would play without them; left out elsewhere, as most lanes have none.</param>
+public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<ImmutableArray<double>>? Unadjusted);

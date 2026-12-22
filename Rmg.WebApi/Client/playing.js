@@ -35,8 +35,8 @@ export function playingKeyOf(key) {
 }
 
 /**
- *     The playing lanes a song has, each { key, part, entry, steps, reason }: every lane its view serves whose entry
- *     the options serve, the song's, then each of <paramref name="parts" />' in their order, each in the entries' order; a
+ *     The playing lanes a song has, each { key, part, entry, steps, unadjusted, reason }: every lane its view serves whose
+ *     entry the options serve, its steps as it would play without your points where they change it (null elsewhere), the song's, then each of <paramref name="parts" />' in their order, each in the entries' order; a
  *     part's where it is one of them. Its reason, the song's own, why it takes no points in this song beyond its entry's.
  *     A lane whose entry is not served is left out, said in the console.
  */
@@ -50,7 +50,7 @@ export function playingLanes(served, entries, parts) {
             return false;
         })
         .filter((lane) => lane.part === null || parts.includes(lane.part))
-        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: entries[named(lane)], steps: lane.steps, reason: lane.readOnly }))
+        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: entries[named(lane)], steps: lane.steps, unadjusted: lane.unadjusted ?? null, reason: lane.readOnly }))
         .sort((a, b) => order(a) - order(b) || entries.indexOf(a.entry) - entries.indexOf(b.entry));
 }
 
@@ -153,7 +153,7 @@ export function smallestStep(steps) {
  *     and <paramref name="others" />' drawn on it (a velocity's notes), padded a tenth of their range either way, less where
  *     that would draw its smallest step closer than SMALLEST_STEP pixels, none where even its range alone does (a lane too
  *     short for it, its smallest step as far apart as its height allows); a unit either way of a value that never moves, so
- *     that the line sits in its middle. E3 widens it by the unadjusted steps, which points move the played line off.
+ *     that the line sits in its middle. The unadjusted steps, which points move the played line off, are among the others.
  */
 export function scaleOf(steps, others, height) {
     const range = rangeOf([...steps, ...others.map((x) => [0, x])]);
@@ -235,4 +235,68 @@ export function linePath(steps, scale, height, seconds, sixteenth) {
 export function stemsPath(notes, scale, height, seconds) {
     const foot = (height - MARGIN).toFixed(1);
     return notes.map((x) => `M${((DRAWN_WIDTH * x.start) / seconds).toFixed(1)} ${foot}V${yOf(scale, height, x.velocity).toFixed(1)}`).join("");
+}
+
+/** An adjustment that changes nothing: ×1 on a lane that multiplies, else none. */
+export const neutralOf = (entry) => (entry.join === "multiply" ? 1 : 0);
+
+/** How many decimals a lane's step is written to, which its points' adjustments are rounded to: 2 for 0.05, none for 1. */
+const stepDecimals = (entry) => (String(entry.step).split(".")[1] ?? "").length;
+
+/**
+ *     The adjustment drawn at a height on a lane's axis (adjustmentY), from its top, in pixels: held to the least and the
+ *     most, rounded to its step's decimals, or with <paramref name="isStepped" /> to a whole number of its steps (Ctrl or Cmd).
+ */
+export function adjustmentAtY(entry, height, y, isStepped) {
+    const at = (x) => (entry.join === "multiply" ? Math.log(x) : x);
+    const share = Math.min(Math.max((y - MARGIN) / (height - 2 * MARGIN), 0), 1);
+    const along = at(entry.most) - share * (at(entry.most) - at(entry.least));
+    return roundedAdjustment(entry, entry.join === "multiply" ? Math.exp(along) : along, isStepped);
+}
+
+/** An adjustment held to a lane's least and most and rounded to its step's decimals, or a whole number of its steps. */
+export function roundedAdjustment(entry, value, isStepped = false) {
+    const rounded = isStepped ? Math.round(value / entry.step) * entry.step : value;
+    return Math.min(Math.max(Number(rounded.toFixed(stepDecimals(entry))), entry.least), entry.most);
+}
+
+/** An adjustment in words: a lane that multiplies its factor, "×0.90", to its step's decimals; one that adds signed, "+0.3", "-5". */
+export function adjustmentText(entry, value) {
+    if (entry.join === "multiply") return `×${value.toFixed(stepDecimals(entry))}`;
+    const number = String(Number(value.toFixed(stepDecimals(entry))));
+    return value > 0 || number === "0" ? `+${number}` : number;
+}
+
+/**
+ *     The adjustment a list's points make at a time in their appearance (daw §5, How long it holds): none or ×1 from its
+ *     start, each point held to the next, a glide reaching its point in a straight line on the lane's axis from the point
+ *     before or the start; <paramref name="points" /> each { at, value, glide }, in order, at their times.
+ */
+export function adjustmentAt(entry, start, points, seconds) {
+    let [from, value] = [start, neutralOf(entry)];
+    for (const point of points) {
+        if (seconds < point.at - 1e-6) {
+            if (!point.glide || point.at - from < 1e-6) return value;
+            const share = (seconds - from) / (point.at - from);
+            return entry.join === "multiply" ? value * (point.value / value) ** share : value + (point.value - value) * share;
+        }
+        [from, value] = [point.at, point.value];
+    }
+    return value;
+}
+
+/**
+ *     The points' adjustment along a lane as one path, in its drawing's units (DRAWN_WIDTH across the song's
+ *     <paramref name="seconds" />, pixels down on its axis, adjustmentY): in each of <paramref name="spans" />, { start, end,
+ *     points }, from none at its start, a hold flat to its point and stepping there, a glide a slope to it, the last held to
+ *     the span's end and none again from there.
+ */
+export function pointsPath(entry, spans, height, seconds) {
+    const x = (time) => ((DRAWN_WIDTH * time) / seconds).toFixed(1);
+    const y = (value) => adjustmentY(entry, height, value).toFixed(1);
+    return spans.filter((span) => span.points.length > 0).map(({ start, end, points }) => {
+        let path = `M${x(start)} ${y(neutralOf(entry))}`;
+        for (const point of points) path += point.glide ? `L${x(point.at)} ${y(point.value)}` : `H${x(point.at)}V${y(point.value)}`;
+        return `${path}H${x(end)}V${y(neutralOf(entry))}`;
+    }).join("");
 }

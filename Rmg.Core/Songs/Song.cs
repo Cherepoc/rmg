@@ -43,6 +43,13 @@ public sealed class Song
     public ImmutableDictionary<IStateKind, IStateTimeline> Unadjusted { get; init; } = ImmutableDictionary<IStateKind, IStateTimeline>.Empty;
 
     /// <summary>
+    ///     Every playing track's notes as they were before its parts' lanes' points adjusted them, which the view reads a part's
+    ///     lane off as it would play without them (<see cref="Composition.LaneViews" />); none where the song is given no part's
+    ///     points, or is made otherwise.
+    /// </summary>
+    public ImmutableSortedDictionary<int, EventTimeline<RealizedNote>>? UnadjustedNotes { get; init; }
+
+    /// <summary>
     ///     Every playing track's notes, by its number, as the song's generation decided them from its state; none for a
     ///     song made otherwise, which <c>Render</c> decides them for.
     /// </summary>
