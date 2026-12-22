@@ -392,6 +392,8 @@ public sealed class SongEndpointsTest
                 "progression", "harmonicRhythm",
                 ..new[] { "melody", "chords", "bass", "pad", "counterMelody", "riff", "rhythm", "ground", "backbeat", "time", "colour" }.SelectMany(x => new[] { $"rhythm.{x}", $"feel.{x}" }),
                 ..new[] { "ground", "backbeat", "riff", "claves", "chords", "bass", "time", "comp" }.Select(x => $"figure.{x}"), "arpeggio.chords", "arpeggio.rhythm",
+                ..new[] { "melody", "bass", "counterMelody", "riff" }.Select(x => $"stepwiseness.{x}"),
+                ..new[] { "melody", "bass", "chords", "counterMelody", "riff", "rhythm" }.Select(x => $"dynamics.{x}"),
                 "section.instrument.bass",
                 "section.instrument.chords", "section.instrument.counterMelody", "section.instrument.melody", "section.instrument.pad", "section.instrument.riff",
                 "section.instrument.rhythm", "section.instrument.solo", "octaveBass", "section.bassCycle", "riff", "section.hook", "sung", "section.twinLead", "ghosts", "hatRolls", "push", "polymeter",
@@ -436,6 +438,10 @@ public sealed class SongEndpointsTest
                 // but the levels, whose options are the parts; a part's effects at its cell
                 await Assert.That(device.Group is "style" or "drums" or "partEffects" && device.Name != "levels" ? device.Part is not null : device.Part is null).IsTrue().Because(device.Name);
             }
+            // a line's values worded as the devices are, one sentence each, their ends in lower case
+            foreach (var value in options.Where(x => SongSets.LineValues.Any(e => e.Name == x.Name)))
+                await Assert.That(value.Words.All(x => x.Help.EndsWith('.') && x.Help.Count(c => c == '.') == 1 && !x.Help.Contains(": ")
+                                                       && x.Varies.EndsWith('.') && x.Varies.Count(c => c == '.') == 1 && x.Ends.All(e => e.Length > 0 && char.IsLower(e[0])))).IsTrue().Because(value.Name);
             // each device's chances, as its genre's options are known by, among the genre options it names
             foreach (var entry in SongSets.Devices)
                 await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);

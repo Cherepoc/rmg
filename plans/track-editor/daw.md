@@ -1138,6 +1138,26 @@ E4. Stepwiseness and note dynamics (the owner's answer, 21 December): `stepwisen
    - an appearance's own value makes a variant, as phase 2f's test has it (the other appearances keep their onsets
      and pitches, but for the bar leading in);
    - the page: the stepwiseness row at a melody cell, set, shown in Lanes ▾ and in Changes.
+
+   Built (22 December): `SongSets.Stepwiseness` (melody, bass, counter-melody, riff) and `SongSets.Dynamics` (melody,
+   bass, chords, counter-melody, riff, rhythm), amounts in no group (`SongSets.LineValues`, ending `PartEntries`),
+   landed as a layer of the part's in the section (`SectionGenerator.LineLayer`, merged over `TrackStateMap`), no stage
+   of their own. Stepwiseness's `drawn` is the merged value clamped to 0..1, a set at it adding no layer; dynamics'
+   ×1. Left out where no part's line reads them: the pad (made by `GeneratePad`, which reads no `NoteDynamics`), the
+   soloist, the twin (playing its riff's) and the drums. A part the song leaves out is neither landed nor recorded. A
+   loop's bass and riff play the section they loop: recorded with its values and the loop's rule, as its devices are.
+   A part that doubles another's line throughout an appearance, playing no note of its own there, is told so where a value
+   set there differs from the drawn ("the bass doubles the riff's line here"), as its notes are its source's
+   (`SectionValueRules`, from `SongDraft.Doublings`); one that still plays a note of its own there, a walk or a phrase its
+   source rests in, is not. The page's rows are the device rows' sliders (`isLineValue`, by the entries' names), said
+   "90%" and "×1.5". Unset 0 of 256 changed (0 of 470 others); the edited songs drawn one now and then, each entry's and
+   part's from a stream of its own, a sixteenth of the time, at 0, ¼, ½, ¾ or the whole of its range (31 draws on 64
+   songs, 28 played as set, 3 told the part doubles another's line; 14 of 64 changed). Stepwiseness sets how often a note
+   means to leap (none at 1: `LineStep` 2; 28% to 32% of the melody's notes at 0), not where it lands, and the line moves
+   by step little more: a strong beat takes its chord's next note, a third or a fourth away as often, a repeated figure its
+   first notes again, and a drawn 0.68 is near the top already (the bridge's melody, 64 songs: onto weak beats 54.7% steps
+   at 0, 65.2% unset, 69.4% at 1; onto strong ones 30.2%, 35.3%, 36.2%). Making it stronger would mean placing a strong
+   beat's step by the scale, a musical change of its own, for the owner.
 E5. Swing along the song: `Render.GetSwing` building (Start, Origin, Warps) spans from the SwingDelay timeline, every
    reader of the swing at a place using it (`song.Swing` staying the song's), swing points and glides by pairs, only
    where the song swings pairs, the Swing entry taking points; ROADMAP's "No new devices" rewritten for swing (0 of

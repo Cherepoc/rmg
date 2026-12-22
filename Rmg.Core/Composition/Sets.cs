@@ -295,8 +295,9 @@ internal sealed record PartValue(SectionValueTrace Value, string? Cause);
 ///     The values a song is set (<see cref="Set" />), each landing where its choice is decided, so that a set draws nothing
 ///     and every draw is made as it was: a part's rhythm as a difference from what it inherits, its genre's, added at the
 ///     part's layer in the section, so that every layer below still varies around it as around the genre's, a value set
-///     back changing nothing; its feel as its own in the section (<see cref="StateDepths.SectionTrack" />); and a figure
-///     in place of the one the section draws, where a rule of the section lets it play, and so a chords part's arpeggio.
+///     back changing nothing; its feel as its own in the section (<see cref="StateDepths.SectionTrack" />); a figure
+///     in place of the one the section draws, where a rule of the section lets it play, and so a chords part's arpeggio; and
+///     a line's stepwiseness and a part's dynamics as layers of the part's in the section (<see cref="LineValues" />).
 /// </summary>
 public sealed class SongSets
 {
@@ -1111,15 +1112,56 @@ public sealed class SongSets
         EntryOf(choice, landing, [new SetWords(label, help ?? choice.Description, "", [])], leans);
 
     /// <summary>
+    ///     How often a part's line means to leap rather than move on to its next note in a section, from 0, most often, to 1,
+    ///     never, used as given: the line drawn by it in every bar, its layers above it given back
+    ///     (<see cref="CompositionStateKinds.LineStepwiseness" />); a strong beat's next note its chord's next, which may be a
+    ///     third or a fourth away, so that the line moves by step only a little more at 1 than at 0; for each
+    ///     part that draws a line, the melody, the bass, the counter-melody and the riff, its twin playing the riff's.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Stepwiseness { get; } = new[] { TrackRole.Melody, TrackRole.Bass, TrackRole.CounterMelody, TrackRole.Riff }
+        .ToImmutableDictionary(role => role, role => new Settable($"stepwiseness.{NameOfPart(role)}", SetKind.Amount, [], 0, 1, false, SetLanding.Section, false)
+        {
+            Names = [], Part = role, Step = 0.05,
+            Words = [new("Stepwiseness", "How often the part's line means to leap rather than move on to its next note, most often at 0 and never at 1; on a strong beat its next note is its chord's next, which may be a third or a fourth away.",
+                "A line repeating a figure or holding its chord's root may change little or not at all.", ["leaps", "steps"])]
+        });
+
+    /// <summary>
+    ///     How strongly a part's beats are accented in a section, a factor on the part's own, from ×0, its beats accented alike,
+    ///     through ×1, as the song plays it, to ×2, twice as strongly (<see cref="CompositionStateKinds.NoteDynamics" />): its
+    ///     accents and their spread, the part a little softer or louder with them; for each part whose notes its bar patterns accent, not the pad's held chords, the soloist's solos, the
+    ///     riff's twin, which plays the riff's, nor the drums, whose pieces are accented each by its own.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Dynamics { get; } = new[]
+        {
+            TrackRole.Melody, TrackRole.Bass, TrackRole.Chords, TrackRole.CounterMelody, TrackRole.Riff, TrackRole.Rhythm
+        }
+        .ToImmutableDictionary(role => role, role => new Settable($"dynamics.{NameOfPart(role)}", SetKind.Amount, [], 0, 2, false, SetLanding.Section, false)
+        {
+            Names = [], Part = role, Step = 0.25,
+            Words = [new("Dynamics", "How strongly the part's beats are accented, alike at ×0 though its notes still vary, as the song plays them at ×1 and twice as strongly at ×2, the part playing a little softer or louder with them.",
+                "Its level and its articulations still shape it as the song draws them.", ["even", "accented"])]
+        });
+
+    /// <summary>
+    ///     The values of a part's line the editor sets in a section, landing where it is made as layers of the part's
+    ///     (<see cref="Stepwiseness" />, <see cref="Dynamics" />), each at its part's cell, recorded where the part plays.
+    /// </summary>
+    public static ImmutableArray<Settable> LineValues { get; } =
+        [..Stepwiseness.OrderBy(x => x.Key).Select(x => x.Value), ..Dynamics.OrderBy(x => x.Key).Select(x => x.Value)];
+
+    /// <summary>
     ///     The entries the editor sets a part of in a section, its rhythm, its feel, its figure and its arpeggio, the genre's
-    ///     choices of them, each at its part's cell, a drum role's the drums', landing where the part is made.
+    ///     choices of them, each at its part's cell, a drum role's the drums', and its line's values (<see cref="LineValues" />),
+    ///     landing where the part is made.
     /// </summary>
     public static ImmutableArray<Settable> PartEntries { get; } =
     [
         ..GenreChoices.Rhythms.Select(x => RhythmEntry(x.Key, x.Value)),
         ..GenreChoices.PartFeels.Select(x => PartPoolEntry(PartOf(x.Key), x.Value, "Feel", "A bar or a lead may still change it here and there.")),
         ..GenreChoices.Figures.Select(x => PartPoolEntry(Figures.RoleOf(x.Key), x.Value, "Figure", "A rule of the section may still play another figure here.")),
-        ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them."))
+        ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them.")),
+        ..LineValues
     ];
 
     /// <summary>The entry of a part's rhythm.</summary>
@@ -1135,8 +1177,8 @@ public sealed class SongSets
     public static Settable? ArpeggioOf(TrackRole role) => GenreChoices.PartArpeggios.TryGetValue(role, out var choice) ? Settable[choice.Name] : null;
 
     /// <summary>
-    ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, and
-    ///     the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
+    ///     The entries the editor sets per section, by their names: a part's rhythm, its feel, its figure and its arpeggio, its
+    ///     line's stepwiseness and dynamics, and the section's length, its progression, its chords' pace and its texture, the genre choices the song decides per
     ///     section and part, as the genre names their options; and the values of the section's own, its energy, its drums'
     ///     time, who plays, its key, its tempo, its mode, its own chords and its meter, each part's instrument, and the devices of
     ///     its lines, its drums, its band and its harmony, those its stages decide among them; each landing where it is decided.

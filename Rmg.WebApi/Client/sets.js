@@ -94,8 +94,17 @@ export const isInstrument = (choice) => instrumentPartOf(choice) !== null;
 /** An instrument's name by its option, as the page names its program (instruments.js); the option itself where the server serves no such instrument. */
 export const instrumentLabel = (option) => INSTRUMENT_FAMILIES.flatMap((x) => x.instruments)[programs.indexOf(option)] ?? option;
 
-/** Whether a choice is set at a part's cell as one of its Values: who plays, the part's instrument, whether it solos (group "solos") and its effects (group "partEffects"). */
-export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice) || ["solos", "partEffects"].includes(deviceOf(choice)?.group);
+/** The kinds of a part's line's values, as their entries' names begin (the server's SongSets.LineValues): "stepwiseness.melody", "dynamics.bass". */
+export const LINE_VALUES = ["stepwiseness", "dynamics"];
+
+/** Whether a choice is a value of a part's line the server serves, set at its part's cell: its stepwiseness or its dynamics (LINE_VALUES). */
+export const isLineValue = (choice) => LINE_VALUES.includes(kindOf(choice)) && entryOf(choice) !== undefined;
+
+/** The values of a part's line the server serves, in its order (isLineValue); none until served. */
+export const servedLineValues = (part) => (served ?? []).filter((x) => isLineValue(x.name) && x.part === part);
+
+/** Whether a choice is set at a part's cell as one of its Values: who plays, the part's instrument, whether it solos (group "solos"), its line's values and its effects (group "partEffects"). */
+export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice) || isLineValue(choice) || ["solos", "partEffects"].includes(deviceOf(choice)?.group);
 
 /** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (rowOf). */
 export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : rowOf(set.choice)));

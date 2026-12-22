@@ -16,7 +16,8 @@ import {
 } from "./order.js";
 import {
     choicesOf, clamped, degreesEntry, degreesOf, deviceKey, deviceOf, drumRoles, drumStep, entryOf, firstSentence, instrumentChoice, instrumentLabel, isCellValue, isDevice, isEffect,
-    isHeadValue, isInstrument, isPlays, isRhythm, isSectionValue, moveWords, PLAYS, playsAs, readNumerals, rowOfSet, sectionValueEntries, sectionValueOf, servedDevices, servedRows,
+    isHeadValue, isInstrument, isLineValue, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOfSet, sectionValueEntries, sectionValueOf, servedDevices,
+    servedLineValues, servedRows,
     bracketListAt, bracketListOf, isDrumRole, isSamePlace, laneOf as pointsLane, pointsChoice, pointsOf, pointsOption, servedEntries, servedLanes, setAt, setOf, setPlaying, rhythmStep, subjectOf,
     subjectOfSet, withoutSets, withSet, wordsOf,
 } from "./sets.js";
@@ -1973,8 +1974,9 @@ export function createMap({
      *     A value of a view key in words (daw §4), as a set's or as the view gives it ({ option, value }), the rows' and the
      *     lanes' alike: a section value's as sectionValueText says it, "+1.0", "Dorian", at a column for its own chords; who
      *     plays' "plays" or "rests"; a device's as the server words its row, "changes pushed", "35% of free bars"; an
-     *     instrument's name, "Violin"; a rhythm setting's move from what it inherits, "a step toward shorter notes"; a
-     *     feel's, a figure's or an arpeggio's option as the server labels it, "a pulse in even 8ths".
+     *     instrument's name, "Violin"; a rhythm setting's move from what it inherits, "a step toward shorter notes"; a line's
+     *     value, "70%", "×1.5" (lineValueText); a feel's, a figure's or an arpeggio's option as the server labels it, "a pulse
+     *     in even 8ths".
      */
     function valueText(key, { option, value }, column) {
         const { entry } = keyEntry(key);
@@ -1982,6 +1984,7 @@ export function createMap({
         if (isSectionValue(choice)) return sectionValueText(choice, { option, value }, column);
         if (isPlays(choice)) return playsWord(value);
         if (isDevice(choice)) return deviceValueText(entry, { option, value });
+        if (isLineValue(choice)) return lineValueText(choice, value);
         if (isInstrument(choice)) return instrumentLabel(option);
         if (isRhythm(choice)) return moveWords(wordsOf(entry, option), value, song === null ? 0.5 : inheritedOf(choice, option));
         return lowered(optionLabel(choice, option));
@@ -2641,6 +2644,18 @@ export function createMap({
     /** A device setting's share in short, as its output beside its slider says it: "35%"; its words whole as deviceValueText says them. */
     const shareShort = (value) => `${Math.round(100 * value)}%`;
 
+    /** A line's value in words (sets.js isLineValue): its dynamics a factor on the part's own, "×1.5", "×0", its stepwiseness a share, "70%"; another fails, worded by none. */
+    function lineValueText(choice, value) {
+        switch (kindOf(choice)) {
+            case "dynamics":
+                return `×${Math.round(value * 100) / 100}`;
+            case "stepwiseness":
+                return shareShort(value);
+            default:
+                throw new Error(`A line's value ${choice} has no words.`);
+        }
+    }
+
     /**
      *     A device set, at a cell or a section's head, in the appearances it reaches: one set, in place of any at its address,
      *     as one change; one set for every appearance only, at This, said so, as the meter's is: "Hi-hat's role in every
@@ -2656,8 +2671,9 @@ export function createMap({
     }
 
     /**
-     *     A device's row (interaction §4, How it plays, Effects and tricks), built from the server's entry (sets.js deviceOf):
-     *     a switch's on and off, each by its words, a pool's options, a setting's slider between its worded ends; showing what
+     *     A device's row (interaction §4, How it plays, Effects and tricks), built from the server's entry (sets.js deviceOf),
+     *     and a line's value's (sets.js isLineValue): a switch's on and off, each by its words, a pool's options, a setting's
+     *     slider between its worded ends, and a line's value's alike; showing what
      *     the song drew at the column its section's rows read (columnRead), its box ticking which overrides with the value
      *     shown, a setting's at its nearest step; its state, "Changes on the beat, overridden", what the
      *     song chose in its popover, where it is set, its box ticked, which unticking removes, else nothing; where it plays otherwise, the server's
@@ -2687,11 +2703,14 @@ export function createMap({
         const notes = [];
         let control;
         let shown;
-        if (device.kind === "setting") {
+        // a setting's slider, and a line's value's, an amount of a part's alone (sets.js isLineValue)
+        const isSlider = device.kind === "setting" || device.kind === "amount";
+        if (isSlider) {
             const most = refusedOf({ option, value: device.max });
             ({ input: control, shown } = rangeOf({
                 id: key, min: device.min, max: device.max, step: device.step, value: set?.value ?? value.drawn.value, tick: value.drawn.value, ends: words.ends,
-                valueText: said(set ?? value.drawn), changed: (x) => putDevice(address, device, option, x), said: (x) => ({ text: said({ option, value: x }), short: shareShort(x) }),
+                valueText: said(set ?? value.drawn), changed: (x) => putDevice(address, device, option, x),
+                said: (x) => ({ text: said({ option, value: x }), short: device.kind === "amount" ? said({ option, value: x }) : shareShort(x) }),
             }));
             // a share a rule keeps at none marked why, its control enabled as every row's is, what it plays said where it plays otherwise
             if (most !== undefined) {
@@ -2733,8 +2752,8 @@ export function createMap({
         const target = address.part === null ? sectionTarget(address.section, address.role) : setTarget(address.section, address.part, address.role);
         // the value shown overridden, a setting's at its nearest step, said where the song drew it off them
         const shownValue = set ?? value.drawn;
-        const stepped = device.kind === "setting" ? nearestStep(shownValue.value, device.step, device.min, device.max) : shownValue.value;
-        if (set === undefined && device.kind === "setting" && said(shownValue) !== said({ option, value: stepped }))
+        const stepped = isSlider ? nearestStep(shownValue.value, device.step, device.min, device.max) : shownValue.value;
+        if (set === undefined && isSlider && said(shownValue) !== said({ option, value: stepped }))
             notes.push(`The song's ${said(shownValue)}; overridden at ${said({ option, value: stepped })}`);
         const tick = () => (isPool ? putDevice(address, device, shownValue.option, null) : putDevice(address, device, option, stepped));
         const row = setRow({
@@ -3633,7 +3652,7 @@ export function createMap({
         return row;
     }
 
-    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, the part's instrument and its Effects, each where the view offers it. */
+    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, the part's instrument, its line's values and its Effects, each where the view offers it. */
     function cellValues(address) {
         const box = html("details", "map-cell-values");
         box.open = isValuesOpen;
@@ -3650,9 +3669,13 @@ export function createMap({
         if (playsValueAt(address.column, address.part) !== undefined) box.append(playsRow(address));
         box.append(...deviceRows(address, "solos"));
         if (instrumentValueAt(address.column, address.part) !== undefined) box.append(instrumentRow(address));
+        box.append(...lineValueRows(address));
         box.append(...effectRows(address));
         return box;
     }
+
+    /** A part's line's values at its cell's Values (daw.md §5, step E4): its stepwiseness and its dynamics, each a slider as a device's setting is; none where the view gives none, as where the part rests throughout. */
+    const lineValueRows = (address) => servedLineValues(address.part).map((entry) => deviceRow(address, entry, null)).filter((x) => x !== null);
 
     /** A part's Effects at its cell's Values (daw.md §5): each effect switched on or off, a filter's, an echo, a gate, under their heading; none where the view gives none. */
     function effectRows(address) {

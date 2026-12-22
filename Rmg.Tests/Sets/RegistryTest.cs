@@ -261,8 +261,9 @@ public sealed class RegistryTest
     // the options the entries name, as "choice.option", with their entries
     private static IEnumerable<(string Name, Settable Entry)> Named => SongSets.Settable.Values.SelectMany(x => x.Names.Select(n => (n, x)));
 
-    // the entries outside the parts' choices, each a value of the section's own or of the section as a whole
-    private static IEnumerable<Settable> OwnEntries => SongSets.Settable.Values.Where(x => SongSets.PartEntries.All(p => p.Name != x.Name));
+    // the entries outside the parts' choices, each a value of the section's own or of the section as a whole, or of a part's
+    // line, which is recorded wherever the part plays
+    private static IEnumerable<Settable> OwnEntries => SongSets.Settable.Values.Where(x => SongSets.LineValues.Contains(x) || SongSets.PartEntries.All(p => p.Name != x.Name));
 
     /// <summary>
     ///     Every option of the genre's choices is named by one entry or classed by one row of the table, and the table classes
@@ -363,7 +364,8 @@ public sealed class RegistryTest
     ///     appearance plays a variant of its section: one landing where the section is made once in each appearance's section or
     ///     variant, a switch's once for each of its options, one set for every appearance only once in each section, a drum's role where the song has the drum, and one landing in the appearance or a stage once in
     ///     each appearance, a setting's or a switch's once for each option it records, the same options in every appearance, a
-    ///     part's instrument where the song plays the part. RF's part entries are recorded by points of their own.
+    ///     part's instrument where the song plays the part, and a part's line's values where the section is made, where the song
+    ///     plays the part. RF's part entries are recorded by points of their own.
     /// </summary>
     [Test]
     public async Task EveryEntryRecorded()
@@ -395,19 +397,19 @@ public sealed class RegistryTest
                 }
                 // the options a setting or a switch records, the song's, alike in every appearance
                 string?[]? options = null;
+                // a part's own entry none where the song leaves the part out
+                var absent = SongSets.PartOfEntry(entry.Name, null) is { } part && !roles.Contains(part);
                 for (var index = 0; index < song.Map.Sections.Length; index++)
                 {
                     if (entry.Landing == SetLanding.Section)
                     {
                         // a switch's every option once, any other entry once
                         string?[] made = [..song.EntriesAt(TracePoints.SectionValue, index).Select(x => (SectionValueTrace)x.Value!).Where(x => x.Choice == entry.Name).Select(x => x.Option).Order()];
-                        if (!made.SequenceEqual(entry.ByOption ? entry.Options.Order().Cast<string?>() : [null]))
-                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than once{(entry.ByOption ? " an option" : "")} where appearance {index}'s {(song.Variants.Contains(index) ? "variant" : "section")} is made");
+                        if (!made.SequenceEqual(absent ? [] : entry.ByOption ? entry.Options.Order().Cast<string?>() : [null]))
+                            problems.Add($"seed {song.Seed}: {entry.Name} recorded otherwise than {(absent ? "never" : "once")}{(entry.ByOption ? " an option" : "")} where appearance {index}'s {(song.Variants.Contains(index) ? "variant" : "section")} is made");
                         continue;
                     }
                     string?[] recorded = [..values.Where(x => x.Appearance == index && x.Choice == entry.Name).Select(x => x.Option).Order()];
-                    // a part's own entry none where the song leaves the part out
-                    var absent = SongSets.PartOfEntry(entry.Name, null) is { } part && !roles.Contains(part);
                     var expected = absent ? []
                         : entry.ByOption ? options ??= recorded
                         : [null];

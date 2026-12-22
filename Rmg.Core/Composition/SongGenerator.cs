@@ -923,7 +923,9 @@ public static class SongGenerator
     ///     instrument by the plan's, its appearance's form holding it to one (<see cref="SongDraft.Programs" />); a meter by the
     ///     rule its section recorded, the first's the song's (<see cref="MeterValue" />); a device of the bass, the riff or the
     ///     melody, and of the harmony, by the rule its section recorded (<see cref="GeneratedSection.Devices" />); a part's rhythm, feel,
-    ///     figure and arpeggio by the rule recorded where it was played otherwise (<see cref="PartValue" />); and none for an energy.
+    ///     figure and arpeggio by the rule recorded where it was played otherwise (<see cref="PartValue" />); a line's stepwiseness and
+    ///     dynamics by a loop's, as its section recorded them (<see cref="GeneratedSection.Devices" />), or by the doubling the part
+    ///     plays another's line by throughout the appearance (<see cref="SongDraft.Doublings" />); and none for an energy.
     /// </summary>
     internal static ImmutableDictionary<string, Func<SongDecisions, SongDraft, Set, int, string?>> SectionValueRules => SectionValueRuleTable.Rules;
 
@@ -989,8 +991,34 @@ public static class SongGenerator
                 song.Soloing.Values.GetValueOrDefault((index, x.Name, set.Option!)) is { Rule: not null } ? SoloCause(song, x, set.Option!, index) : null))))
             .Concat(SongSets.DrumRoleDevices.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, _, set, index) =>
                 song.DrumRoleAt(song.Played[index], x) is { Rule: { } rule } value && value.Used.Option != set.Option ? DrumRoleWords(song, x, rule, index) : null))))
-            .Concat(SongSets.PartEntries.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
-                PartRule(song, staged, x, set, index))))).ToImmutableDictionary();
+            .Concat(SongSets.PartEntries.Except(SongSets.LineValues).Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                PartRule(song, staged, x, set, index)))))
+            // a line's values a loop's riff and bass play as the section it loops does, as their section recorded it, and none to be
+            // heard where the part plays another's line throughout the appearance (DoublingRule)
+            .Concat(SongSets.LineValues.Select(x => KeyValuePair.Create(x.Name, (Func<SongDecisions, SongDraft, Set, int, string?>)((song, staged, set, index) =>
+                song.SectionAt(index).DeviceOf(x, null) is var value && value.Rule is StageRule.Loop ? LoopRule(song, index)
+                // a value set at what the song drew, which the copy plays as it would unset
+                : Math.Abs(value.Drawn.Value!.Value - set.Value!.Value) < 1e-9 ? null
+                : DoublingRule(song, staged, x.Part!.Value, index))))).ToImmutableDictionary();
+
+        // why a part's line's values are not heard in an appearance where it plays another part's line, a doubling's, an
+        // imitation's or an echo's (SongDraft.Doublings), and plays no note of its own there: every note of it in the appearance
+        // a copy, which plays its source's line and accents; none where it plays a note of its own, held on a pedal too, as a walk
+        // there, a walk or a phrase its source rests in, which the values reach; a value set at what the song drew asked of none
+        private static string? DoublingRule(SongDecisions song, SongDraft staged, TrackRole part, int index)
+        {
+            if (staged.Doublings.Where(x => x.Index == index && LineDoubling.Pairs[x.Pair].Target == part).Select(x => (DoubledLine?)x).FirstOrDefault() is not { } doubling
+                || !song.Playing.TrackOf().TryGetValue(part, out var track))
+                return null;
+            var delay = doubling.Delay;
+            var span = song.Form.Map.Sections[index];
+            if (staged.Timeline.TrackTimelineMap[track].EventTimeline.Any(x => span.IsWithin(x.Position) && x.Value.GetStateValue(CompositionStateKinds.Doubled) == 0))
+                return null;
+            var (name, source) = (SongDescriptions.PartName(part), SongDescriptions.PartName(LineDoubling.Pairs[doubling.Pair].Source));
+            return LineDoubling.Echoes(doubling.Pair, delay) ? $"the {name} echoes the {source}'s line here"
+                : delay.IsLater ? $"the {name} answers the {source}'s line here, a bar later"
+                : $"the {name} doubles the {source}'s line here";
+        }
 
         // the rule an appearance plays a part's rhythm, feel, figure or arpeggio set otherwise by, as the place that played it so
         // recorded it, only where one did (PartValue): a figure's where the figures were laid, by the appearance's section as it

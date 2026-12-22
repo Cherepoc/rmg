@@ -257,9 +257,10 @@ internal sealed class SectionGenerator
     /// <param name="Chords">Its chords' shapes, its pool and the pick the section's state makes of it (<see cref="ChordKinds" />).</param>
     /// <param name="ChordBars">Its bars' picks of the pool and their roles' chords, and the bass's ways into and onto them (<see cref="ChordBarKinds" />).</param>
     /// <param name="Feels">Its riff's and bass's feels as drawn, with nothing set, and as played, by track, which a loop playing their lines plays.</param>
+    /// <param name="LineValues">What its parts drew and played of their lines' values (<see cref="SongSets.LineValues" />), which a loop playing its riff and bass plays.</param>
     private sealed record LoopSource(int Id, LineDevices Devices,
         ImmutableDictionary<int, (GeneratedBars Bars, SectionLine Line)> Lines, int? FeelChange, StateMap Chords, StateTimelineMap ChordBars, SectionCourse Course,
-        ImmutableDictionary<int, (int Drawn, int Used)> Feels);
+        ImmutableDictionary<int, (int Drawn, int Used)> Feels, ImmutableArray<SectionValueTrace> LineValues);
 
     /// <summary>The kinds of a section's state that pick its chords' shapes, which a loop takes from its source.</summary>
     private static readonly IStateKind[] ChordKinds = [CompositionStateKinds.ChordPool.Collection, CompositionStateKinds.ChordPool.Index];
@@ -515,7 +516,10 @@ internal sealed class SectionGenerator
         StateTrace.RecordSection(TracePoints.SungEighths, SectionTrace, sectionId, $"{sung}", sung);
         if (looped)
             StateTrace.RecordSection(TracePoints.LinesFrom, SectionTrace, sectionId, $"{Source.Id}", Source.Id);
-        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, sung, powerChords.Used, chugs.Used, drone.Used, riffHook.Used, twinLead.Used, form, looped, feels).ToArray();
+        var lineValues = new List<SectionValueTrace>();
+        var pitched = GeneratePitchedTracks(sectionId, sectionStateMap, barStateTimelineMap, harmonicRhythm, sectionRhythm, meter, hooks, hookMoves, sung, powerChords.Used, chugs.Used, drone.Used, riffHook.Used, twinLead.Used, form, looped, feels,
+            lineValues).ToArray();
+        devices.AddRange(lineValues);
         // what it plays otherwise of a part's rhythm or feel set it, and why, recorded where a rule does
         var partValues = PartValues(sectionId, looped, sectionRoles, doubles, feelLeads, feels);
         foreach (var value in partValues)
@@ -588,7 +592,8 @@ internal sealed class SectionGenerator
             _loopSource = new LoopSource(sectionId, new LineDevices(powerChords, chugs, octaveBass, alternatingBass, boogie, drone, riffHook),
                 pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => (x.Bars, x.Line!)),
                 feelChange, sectionStateMap.Subset(ChordKinds), barStateTimelineMap, course,
-                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => feels[x.Track]));
+                pitched.Where(x => x.Line is not null && _tracks.Definitions[x.Track].Role is TrackRole.Bass or TrackRole.Riff).ToImmutableDictionary(x => x.Track, x => feels[x.Track]),
+                [..lineValues]);
         // every part, which each appearance leaves out of it what it rests
         return section;
     }
@@ -1321,6 +1326,7 @@ internal sealed class SectionGenerator
 
     /// <summary>The pitched tracks, each making its patterns on its own, over the section's state, and how many bar patterns each has, none for a track with none of its own.</summary>
     /// <param name="feels">Each track's feel as drawn and as played, by its number, to which each track with notes of its own adds its own.</param>
+    /// <param name="lineValues">What each part drew and played of its line's values (<see cref="SongSets.LineValues" />), to which each track with notes of its own adds its own.</param>
     private IEnumerable<(int Track, GeneratedBars Bars, SectionLine? Line, int Patterns)> GeneratePitchedTracks(
         int sectionId,
         StateMap sectionStateMap,
@@ -1338,7 +1344,8 @@ internal sealed class SectionGenerator
         bool twinLead,
         SectionForm form,
         bool looped,
-        Dictionary<int, (int Drawn, int Used)> feels
+        Dictionary<int, (int Drawn, int Used)> feels,
+        List<SectionValueTrace> lineValues
     )
     {
         foreach (var trackNumber in _tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack).Select(x => x.Key))
@@ -1358,7 +1365,7 @@ internal sealed class SectionGenerator
 
             // each track from a sequence of its own
             var context = Stream(sectionId, SectionStream.PitchedTracks, trackNumber);
-            var trackStateMap = TrackStateMap(context, trackNumber, sectionId, sectionStateMap, sectionRhythm, sung, powerChords, pedal, drone, twinLead, form, feels);
+            var trackStateMap = TrackStateMap(context, trackNumber, sectionId, sectionStateMap, sectionRhythm, sung, powerChords, pedal, drone, twinLead, form, looped, feels, lineValues);
             // a hooked melody's repeats moved along the scale over another chord (LinePattern.Hook)
             if (hooks && hookMoves && _tracks.Definitions[trackNumber].Role == TrackRole.Melody)
                 trackStateMap = trackStateMap.With(CompositionStateKinds.LineHookMoves, 1);
@@ -1523,11 +1530,13 @@ internal sealed class SectionGenerator
     /// <summary>
     ///     A pitched track's state in the section: its own section layer, its voice leading, the melody's stepwiseness and
     ///     busyness, the melody's and the riff's line scales, the riff in power chords, the chords broken now and then, and
-    ///     its fullness by the section's energy, over the section's state.
+    ///     its fullness by the section's energy, over the section's state; and its line's values as the editor sets them.
     /// </summary>
+    /// <param name="looped">Whether the section loops the song's first, whose riff and bass it plays.</param>
     /// <param name="feels">Each track's feel as drawn, with no set, and as played, by its number, to which the track's is added.</param>
+    /// <param name="lineValues">What each part drew and played of its line's values, to which the track's are added.</param>
     private StateMap TrackStateMap(IGenerationContext context, int trackNumber, int sectionId, StateMap sectionStateMap, SectionRhythm sectionRhythm, bool sung, bool powerChords, bool pedal, bool drone, bool twinLead,
-        SectionForm form, Dictionary<int, (int Drawn, int Used)> feels)
+        SectionForm form, bool looped, Dictionary<int, (int Drawn, int Used)> feels, List<SectionValueTrace> lineValues)
     {
         // a section's chords move more smoothly or more in blocks than the song's, and its melody more or less by step,
         // and is as busy as the section has it
@@ -1627,7 +1636,51 @@ internal sealed class SectionGenerator
         feels[trackNumber] = (Feels.Of(unset), Feels.Of(trackStateMap));
         if (part is { } played)
             RecordPartFeel(sectionId, trackNumber, played, trackStateMap);
-        return trackStateMap;
+        return trackStateMap.MergeWith(LineLayer(trackNumber, sectionId, trackStateMap, looped, lineValues));
+    }
+
+    /// <summary>
+    ///     A part's line's values in a section as the editor sets them, a layer of its own over the part's state, which draws
+    ///     nothing (<see cref="SongSets.LineValues" />): its stepwiseness as given, the layers above it given back, so that every
+    ///     bar of it draws its line by the value set; its dynamics' factor; none where nothing is set it, or it is set what the
+    ///     song drew. What it drew and played of each recorded, the stepwiseness as its line draws by it, from 0 to 1, the
+    ///     dynamics ×1 as drawn; a loop's riff and bass its source's, whose lines it plays (Loop); none of a part the song
+    ///     leaves out, whose set is not applied.
+    /// </summary>
+    /// <param name="above">The part's state in the section, its layers above the one set.</param>
+    private StateMap LineLayer(int trackNumber, int sectionId, StateMap above, bool looped, List<SectionValueTrace> lineValues)
+    {
+        var role = _tracks.Definitions[trackNumber].Role;
+        if (_absent.Contains(role))
+            return StateMap.Default;
+        var key = _keyOf(sectionId);
+        // a loop's riff and bass its source's, as drawn and as played
+        (SetValue, StageRule?) Rule(Settable entry, SetValue value, bool unset) =>
+            looped && role is TrackRole.Bass or TrackRole.Riff && Source.LineValues.Single(x => x.Choice == entry.Name) is var source
+                ? (unset ? source.Drawn : source.Used, StageRule.Loop)
+                : (value, null);
+        // what the song drew and played of an entry, recorded among the section's devices, whether set or not
+        void Record(Settable entry, double drawn) =>
+            lineValues.Add(_sets.Decide(entry, sectionId, key, null, new SetValue(null, drawn), (x, unset) => Rule(entry, x, unset)));
+        var states = new List<IState>();
+        // the stepwiseness as its line draws by it, from 0 to 1, a set one written as the layers above it give it back
+        var merged = above.GetStateValue(CompositionStateKinds.LineStepwiseness);
+        if (SongSets.Stepwiseness.TryGetValue(role, out var stepwise))
+        {
+            Record(stepwise, Math.Clamp(merged, 0, 1));
+            if (_sets.Of(stepwise, key, null) is { Value: { } stepwiseness } && Math.Abs(stepwiseness - Math.Clamp(merged, 0, 1)) > 1e-9)
+                states.Add(CompositionStateKinds.LineStepwiseness.CreateState(stepwiseness - merged));
+        }
+
+        // the dynamics' factor, ×1 as drawn
+        if (SongSets.Dynamics.TryGetValue(role, out var dynamic))
+        {
+            Record(dynamic, 1);
+            if (_sets.Of(dynamic, key, null) is { Value: { } dynamics })
+                states.Add(CompositionStateKinds.NoteDynamics.CreateState(dynamics));
+        }
+
+        return StateMap.FromStates([..states.Where(x => !x.IsDefault)]);
     }
 
     /// <summary>
@@ -2135,7 +2188,11 @@ internal sealed record GeneratedSection(
     /// <summary>How its energy moves over its phrases (<see cref="SectionCourses" />), which its appearances keep.</summary>
     public SectionCourse Course { get; init; }
 
-    /// <summary>What it drew and played of its bass's, its riff's, its melody's and its harmony's devices the editor sets, and the rules that played a set otherwise (<see cref="SongSets.LineDevices" />, <see cref="SongSets.HarmonyDevices" />).</summary>
+    /// <summary>
+    ///     What it drew and played of its bass's, its riff's, its melody's and its harmony's devices the editor sets, and of its
+    ///     parts' lines' values, and the rules that played a set otherwise (<see cref="SongSets.LineDevices" />, <see cref="SongSets.HarmonyDevices" />,
+    ///     <see cref="SongSets.LineValues" />).
+    /// </summary>
     public required ImmutableArray<SectionValueTrace> Devices { get; init; }
 
     /// <summary>What it drew and played of a device the editor sets, a switch's at its option (<see cref="Devices" />).</summary>

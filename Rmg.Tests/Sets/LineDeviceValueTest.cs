@@ -50,7 +50,7 @@ public sealed class LineDeviceValueTest
     internal static IEnumerable<int> PlayedOf(CorpusSong song) => song.Map.Sections.Select(x => x.SectionId).Distinct();
 
     // whether a section loops the song's first's lines, as it is made
-    private static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id);
+    internal static bool Loops(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.LinesFrom && x.Section == id);
 
     // whether a section breaks down, as it is made
     internal static bool BreaksDown(CorpusSong song, int id) => song.Trace.Any(x => x.Point == TracePoints.Breakdown && x.Section == id && (bool)x.Value!);

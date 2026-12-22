@@ -13,7 +13,8 @@ namespace Rmg.Core.Composition;
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
 ///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
 ///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />), one
-///     in a bracket (<see cref="DrawBracketPoints" />) and a part's effect switched (<see cref="DrawEffects" />).
+///     in a bracket (<see cref="DrawBracketPoints" />), a part's effect switched (<see cref="DrawEffects" />) and a part's line's
+///     value set (<see cref="DrawLaneSet" />).
 /// </summary>
 public static class FormEdits
 {
@@ -51,8 +52,38 @@ public static class FormEdits
             .Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         // and the parts' effects switched, each part's from a stream of its own, those at an address given one left out
         var effects = DrawEffects(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
-        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..effects] };
+        // and the parts' lines' values, each entry's from a stream of its own, those at an address given one left out
+        var lines = DrawLaneSet(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
+        return overrides with
+        {
+            Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..effects, ..lines]
+        };
     }
+
+    /// <summary>The stream a song's lines' values are set from, by its seed, each entry's keyed from it (<see cref="DrawLaneSet" />).</summary>
+    private const long LaneSetStream = 0x4C616E65536574;
+
+    /// <summary>The chance a part's line's value is set, as a user now and then sets a line very stepwise or its accents flat.</summary>
+    private const double LaneSetChance = 1.0 / 16;
+
+    /// <summary>
+    ///     A value set of each of the parts' lines' values for the parts the song plays (<see cref="SongSets.LineValues" />), at its
+    ///     chance, each entry's from a stream of its own, keyed by its name, its part's in it, so that an entry added or a part
+    ///     the song plays or leaves out leaves the others' as they were: a quarter's step from its least to its most, on a section
+    ///     the traced form plays, for every appearance of it or one of the traced form's, as a value set is (<see cref="DrawSet" />).
+    /// </summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    public static IEnumerable<Set> DrawLaneSet(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
+        SongSets.LineValues.Where(x => parts.Contains(x.Part!.Value)).Select(x =>
+        {
+            var context = new GenerationContext(Seeds.Derive(seed, x.Name.Aggregate(LaneSetStream, (key, c) => Seeds.Key(key, c))));
+            if (!context.TestProbability(LaneSetChance))
+                return null;
+            int[] ids = [..form.SectionIds.Distinct()];
+            var id = ids[context.GenerateInt(0, ids.Length)];
+            Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(s => s == id)), 0);
+            return new Set(form.KeyOf(id), x.Name, null, x.Min + (x.Max - x.Min) * context.GenerateInt(0, 5) / 4.0) { Appearance = appearance };
+        }).OfType<Set>();
 
     /// <summary>The stream a song's effects are switched from, by its seed, each part's keyed from it (<see cref="DrawEffects" />).</summary>
     private const long EffectStream = 0x456666656374;
