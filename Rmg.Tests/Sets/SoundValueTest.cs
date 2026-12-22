@@ -631,7 +631,7 @@ public sealed class SoundValueTest
     }
 
     /// <summary>
-    ///     A value set drawn of every sound's kind, among the others, over many draws: each a value of its entry the song checks,
+    ///     A value set drawn of every sound's kind but an effect's, among the others, over many draws: each a value of its entry the song checks,
     ///     a switch's on and off, a variant's every option, a level's quarters; and a tremolo a part does not pick refused.
     /// </summary>
     [Test]
@@ -642,7 +642,8 @@ public sealed class SoundValueTest
         Set[] drawn = [..Enumerable.Range(0, 20000).Select(seed => FormEdits.DrawSet(new GenerationContext((ulong)seed), form, chords, SongSets.DrumRoleDevices))];
         foreach (var set in drawn)
             SongSets.Check([set]);
-        foreach (var (entry, option) in Devices)
+        // but a part's effects, drawn from streams of their own (EffectValueTest)
+        foreach (var (entry, option) in Devices.Where(x => !SongSets.Effects.ContainsValue(x.Entry)))
             await Assert.That(drawn.Where(x => x.Choice == entry.Name && (option is null || x.Option == option)).Select(x => entry.Kind == SetKind.Pool ? x.Option : $"{x.Value}").Distinct().Count())
                 .IsEqualTo(entry.Kind switch { SetKind.Pool => entry.Options.Length, SetKind.Setting => 5, _ => 2 }).Because($"{entry.Name} {option}");
         await Assert.That(() => SongSets.Check([new Set(form.KeyOf(0), SongSets.Tremolos[TrackRole.Chords].Name, "picked", 1)])).Throws<ArgumentException>();

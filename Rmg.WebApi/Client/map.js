@@ -3633,7 +3633,7 @@ export function createMap({
         return row;
     }
 
-    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, and the part's instrument, each where the view offers it. */
+    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, the part's instrument and its Effects, each where the view offers it. */
     function cellValues(address) {
         const box = html("details", "map-cell-values");
         box.open = isValuesOpen;
@@ -3650,7 +3650,14 @@ export function createMap({
         if (playsValueAt(address.column, address.part) !== undefined) box.append(playsRow(address));
         box.append(...deviceRows(address, "solos"));
         if (instrumentValueAt(address.column, address.part) !== undefined) box.append(instrumentRow(address));
+        box.append(...effectRows(address));
         return box;
+    }
+
+    /** A part's Effects at its cell's Values (daw.md §5): each effect switched on or off, a filter's, an echo, a gate, under their heading; none where the view gives none. */
+    function effectRows(address) {
+        const rows = deviceRows(address, "partEffects");
+        return rows.length === 0 ? [] : [html("h5", "map-set-group", "Effects"), ...rows];
     }
 
     // --- the parts this song leaves out ------------------------------------------------------------------------------------

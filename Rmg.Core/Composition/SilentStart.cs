@@ -50,7 +50,7 @@ internal static class SilentStart
         foreach (var part in together)
         {
             StateTrace.RecordSong(TracePoints.SilentStart, $"{song.Tracks.Definitions[part].Role}", song.Tracks.Definitions[part].Role);
-            notes = notes.SetItem(part, Held(song, part, notes[part], earliest, sourced));
+            notes = notes.SetItem(part, Held(song, draft, part, notes[part], earliest, sourced));
         }
         return draft with { Notes = notes };
     }
@@ -58,14 +58,17 @@ internal static class SilentStart
     /// <summary>
     ///     A part's notes with its first note held from the song's start into where it was; a holder coming in after the
     ///     earliest part held only until that part comes in, so that it sounds over no other chord; a part the gate chops
-    ///     struck again, softer, on every bar line of a section it holds across, where it dies away, as the gate holds its
+    ///     struck again, softer, on every bar line of a section it holds across, where it dies away, where the gate chops it, as the gate holds its
     ///     chords (<see cref="GatedChords" />), so that the gate has a sound to chop; a doubling's opening unmarked as a copy
     ///     where its source is not held with it.
     /// </summary>
-    private static EventTimeline<RealizedNote> Held(SongDecisions song, int track, EventTimeline<RealizedNote> timeline, double earliest, bool sourced)
+    private static EventTimeline<RealizedNote> Held(SongDecisions song, SongDraft draft, int track, EventTimeline<RealizedNote> timeline, double earliest, bool sourced)
     {
         var opening = sourced ? timeline[0] : (timeline[0].Value with { State = timeline[0].Value.State.With(CompositionStateKinds.Doubled, 0) }).ToTimelineItem(timeline[0].Position);
-        var gated = song.Sound.Carriers.TryGetValue(StrongEffect.Gate, out var carrier) && song.DrawsAs(track) == carrier;
+        // gated where the appearance it opens in gates it, or the first the song plays where it opens before any, and the gate
+        // holds its chords there, as Expression holds them
+        var plan = draft.Expression ?? throw new InvalidOperationException("A song's start is held before its expression is chosen.");
+        var gated = Expression.HoldsForGate(song.Tracks.Definitions[track].Role) && plan.Parts[track].Sections[(song.Form.Map.PlayingAt(opening.Position) ?? song.Form.Map.Plays[0]).Index].Effects.Gates;
         var decays = InstrumentTraits.Has(InstrumentsOverTime.ProgramOf(opening.Value.State, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode), InstrumentTrait.Decays);
         IEnumerable<TimelineItem<RealizedNote>> To(double end) => gated
             ? GatedChords.Strokes(opening.Value, 0, end, decays, song.Form.Map.Plays.Where(x => !x.IsEnding).SelectMany(x => x.Span.Bars.Select(b => b.Start)), song.Form.Map)

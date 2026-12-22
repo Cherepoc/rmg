@@ -37,6 +37,7 @@ internal static class GatedChords
     /// <param name="decays">Whether a note's instrument dies away as it rings (<see cref="InstrumentTrait.Decays" />).</param>
     /// <param name="role">The gated part's role, whose chord may leave its root to the bass (<see cref="Realizer.LeavesRoot" />).</param>
     /// <param name="bassSounds">Whether a bass sounds at a position, which a rootless chord leaves its root to (<see cref="CompositionStateKinds.BassSounds" />).</param>
+    /// <param name="gates">Whether the part is gated in an appearance, by its place, whose notes alone are held; another's as they are.</param>
     public static EventTimeline<RealizedNote> Hold(
         EventTimeline<RealizedNote> timeline,
         SongMap map,
@@ -45,21 +46,24 @@ internal static class GatedChords
         IReadOnlyList<(double Start, double End)> stopTime,
         Func<RealizedNote, bool> decays,
         TrackRole role,
-        Func<double, bool> bassSounds
+        Func<double, bool> bassSounds,
+        Func<int, bool> gates
     )
     {
         bool InStopTime(double position) => stopTime.Any(x => Span.Within(position, x.Start, x.End));
         var stops = cuts.Concat(stopTime.Select(x => x.Start)).Order().ToArray();
         double NextStop(double position) => stops.FirstOrDefault(x => x > position + Epsilon, double.PositiveInfinity);
 
-        // every stretch the song plays as a section's, an intro's window as its section's first bars; an intro of its own's
-        // and the ending's notes, which play no gate, as they are, and a broken chord's, a build's strokes and a solo's, which
-        // hold no chord
+        // every stretch the song plays as a section's, an intro's window as its section's first bars, that the part is gated
+        // in; an intro of its own's and the ending's notes, which play no gate, as they are, and those of a stretch it is not
+        // gated in, and a broken chord's, a build's strokes and a solo's, which hold no chord
         bool HoldsNoChord(RealizedNote note) => note.State.GetStateValue(CompositionStateKinds.Arpeggio).Value != 0 || note.State.GetStateValue(CompositionStateKinds.LineSolo) != 0
                                                 || note.State.GetStateValue(CompositionStateKinds.Articulation).Value.BuildFrom > 0 && note.State.GetStateValue(CompositionStateKinds.Picked) > 0;
-        var played = map.Plays.Where(x => !x.IsEnding).Select(x => x.Span).ToArray();
-        var held = timeline.Where(x => InStopTime(x.Position) || HoldsNoChord(x.Value) || x.Position < played[0].Start - Epsilon || x.Position >= map.Sections[^1].End - Epsilon).ToList();
-        foreach (var section in played)
+        var played = map.Plays.Where(x => !x.IsEnding).ToArray();
+        var ungated = played.Where(x => !gates(x.Index)).Select(x => x.Span).ToArray();
+        var held = timeline.Where(x => InStopTime(x.Position) || HoldsNoChord(x.Value) || x.Position < played[0].Span.Start - Epsilon || x.Position >= map.Sections[^1].End - Epsilon
+                                       || ungated.Any(s => s.IsWithin(x.Position))).ToList();
+        foreach (var section in played.Where(x => gates(x.Index)).Select(x => x.Span))
         {
             var bar = section.Meter.BarDuration;
             // the next beat of the bar at or after a position

@@ -67,6 +67,21 @@ public enum StrongEffect
 }
 
 /// <summary>
+///     An effect a section switches on or off for a part (<see cref="SongSets.Effects" />), one that needs a kind of its own
+///     rather than a depth alone: a filter's wobble, squelch or opening, an echo, a gate, a tape's detune; the filters first, in
+///     the order the first of them on plays.
+/// </summary>
+public enum PartEffect
+{
+    Wobble,
+    Squelch,
+    Opening,
+    Echo,
+    Gate,
+    Detune
+}
+
+/// <summary>
 ///     How the parts are played, beyond their notes: a line's vibrato and bends, as pitch bend, where its instrument can
 ///     bend, a single line at a time; a held chord's swell and an instrument's tremolo, as its expression; a pad's sweep
 ///     from side to side; a synth's filter wobbling, squelching or opening; a lead's echo, the synthesizer's delay, as a
@@ -120,8 +135,23 @@ internal static class Expression
         (TrackRole.Riff, new ByConvention(0, 0, 0))
     ];
 
+    /// <summary>
+    ///     Whether the gate holds a part's chords for it to chop, as it does a pad's, the chords', a rhythm part's or a riff's
+    ///     (<see cref="GateParts" />), a twin's as its riff's; any other part's notes it chops as they are.
+    /// </summary>
+    internal static bool HoldsForGate(TrackRole role) => GateParts.Any(x => x.Role == role.Source());
+
     /// <summary>Whether a strong effect is a filter's, which only a part it suits plays, a synth's.</summary>
     private static bool IsFilter(StrongEffect effect) => effect is StrongEffect.Wobble or StrongEffect.Squelch or StrongEffect.Opening;
+
+    /// <summary>The filter a switched effect is, none for one that is no filter's (<see cref="PartEffect" />).</summary>
+    internal static StrongEffect FilterOf(PartEffect effect) => effect switch
+    {
+        PartEffect.Wobble => StrongEffect.Wobble,
+        PartEffect.Squelch => StrongEffect.Squelch,
+        PartEffect.Opening => StrongEffect.Opening,
+        _ => StrongEffect.None
+    };
 
     /// <summary>
     ///     The states a part plays steadily, not a note's gestures, which an intro's notes take from the section it is made of
@@ -748,7 +778,11 @@ internal static class Expression
     /// <param name="pinchStream">The song's sequence of whether its guitars pinch and dive.</param>
     /// <param name="pinchStreams">A part's sequence of its pinches, by its track.</param>
     /// <param name="drawsAs">The track a part draws as, the riff's for its twin.</param>
-    /// <param name="onsetsOf">A part's notes' onsets as they sound, swung, in order, which the part that echoes leans its delay by; none for a part with no notes yet.</param>
+    /// <param name="onsetsOf">A part's notes' onsets as they sound, swung, in order, which a part leans its echo's delay by; none for a part with no notes yet.</param>
+    /// <param name="effectsAt">
+    ///     The effects a part plays in an appearance as the editor switches them (<see cref="SongSets.Effects" />), by the
+    ///     appearance's place and the part's track, from those it draws there, the strong effects it carries.
+    /// </param>
     public static ExpressionPlan Plan(
         ImmutableSortedDictionary<int, IInstrumentTrack> definitions,
         SongMap map,
@@ -764,7 +798,8 @@ internal static class Expression
         Func<int, IGenerationContext> pinchStreams,
         Genre genre,
         Func<int, int> drawsAs,
-        Func<int, double[]> onsetsOf
+        Func<int, double[]> onsetsOf,
+        Func<int, int, SectionEffects, SectionEffects> effectsAt
     )
     {
         var ((songVibrato, songChorus, songSwell, songBends, _, _), carriers) = songEffects;
@@ -804,26 +839,21 @@ internal static class Expression
             var echoes = Carries(StrongEffect.Echo);
             // a pump every part's it suits, not one's, as a kick ducks the whole of a mix under it
             var pumps = carriers.ContainsKey(StrongEffect.Pump) && Suits(StrongEffect.Pump, role, program);
-            // an echo repeats the notes as they are played, so a bent or wavering one would smear: the part that echoes plays
-            // them straight
-            vibrates &= !echoes;
-            bendsHere &= !echoes;
             var echoKinds = ByConvention.Weigh(EchoKinds.Select(x => (x, x.Weight)), songSound, genre.Pool<EchoKind>(GenreChoices.Echo) is { } pool ? x => pool(x.Kind) : null);
-            // the part that echoes leaning to a delay its echoes fall in its own gaps at, as a dotted 8th falls between straight
-            // 8ths where a quarter lands on the next note and is lost in it, a twin as its riff, whose line it plays; but an echo
-            // heard once, the cascade, whose repeat fills the gaps between its notes by design, as it is
-            if (echoes)
+            // a part leaning to a delay its echoes fall in its own gaps at, as a dotted 8th falls between straight 8ths where a
+            // quarter lands on the next note and is lost in it, a twin as its riff, whose line it plays; but an echo heard once,
+            // the cascade, whose repeat fills the gaps between its notes by design, as it is; every part's, so that one a section
+            // switches an echo on echoes as the part that carries it does
+            var played = onsetsOf(drawsAs(track));
+            var unleaned = echoKinds;
+            echoKinds = Tilt.Of(EchoGapOdds, 1).Weigh(echoKinds, x => x.Once ? 0 : 2 * InGaps(played, x.Delay) - 1);
+            // how clear the part that carries an echo leaves it, as weighed and as leaned
+            if (echoes && StateTrace.IsRunning)
             {
-                var played = onsetsOf(drawsAs(track));
-                var unleaned = echoKinds;
-                echoKinds = Tilt.Of(EchoGapOdds, 1).Weigh(echoKinds, x => x.Once ? 0 : 2 * InGaps(played, x.Delay) - 1);
-                if (StateTrace.IsRunning)
-                {
-                    double Clear(ImmutableArray<Weighted<(EchoKind Kind, double Delay, bool Once, ByConvention Weight)>> kinds) =>
-                        kinds.Sum(x => x.Weight * InGaps(played, x.Value.Delay)) / Math.Max(1e-12, kinds.Sum(x => x.Weight));
-                    var (asWeighed, leaned) = (Clear(unleaned), Clear(echoKinds));
-                    StateTrace.Record(TracePoints.EchoGaps, track, 0, 0, StateMap.Default, 0, $"{asWeighed:P0} to {leaned:P0} clear", (asWeighed, leaned));
-                }
+                double Clear(ImmutableArray<Weighted<(EchoKind Kind, double Delay, bool Once, ByConvention Weight)>> kinds) =>
+                    kinds.Sum(x => x.Weight * InGaps(played, x.Value.Delay)) / Math.Max(1e-12, kinds.Sum(x => x.Weight));
+                var (asWeighed, leaned) = (Clear(unleaned), Clear(echoKinds));
+                StateTrace.Record(TracePoints.EchoGaps, track, 0, 0, StateMap.Default, 0, $"{asWeighed:P0} to {leaned:P0} clear", (asWeighed, leaned));
             }
             var (_, delay, once, _) = echoKinds[Generators.WeightedIndex(echoKinds)(part)].Value;
             var room = Reverb(role, genre);
@@ -832,15 +862,15 @@ internal static class Expression
             var chorus = 40 + part.GenerateInt(0, 60);
             // how much the part leans to the bigger sizes, around 0
             var strength = StrengthSpread.At(songSound) * Generators.SplineValue()(part);
-            // and whether it slides from note to note, and how often, but where it echoes, playing straight
-            var slides = part.TestProbability(SlideChance.At(songSound)) & !echoes;
+            // and whether it slides from note to note, and how often
+            var slides = part.TestProbability(SlideChance.At(songSound));
             var slideRate = SlideRate.At(songSound) * 2 * part.GenerateDouble();
             // a bass that glides, a genre's, into half the notes it may from the note before, as an 808's or an acid line's
             // does, on an instrument that bends; drawn whatever the genre, so that the part's other draws stay
             // and a lead that glides, a G-funk's or a trance's whining line, its own chance of the same draw, the share of
             // notes either slides into a genre's (GenreChoices.GlideRate)
             var glideOption = role switch { TrackRole.Bass => "bass", TrackRole.Melody => "lead", _ => null };
-            var glides = part.TestProbability(glideOption is null ? 0 : GlideChance.At(songSound, genre.Chance(GenreChoices.Glide, glideOption))) && glideOption is not null && !echoes && Bends(program);
+            var glides = part.TestProbability(glideOption is null ? 0 : GlideChance.At(songSound, genre.Chance(GenreChoices.Glide, glideOption))) && glideOption is not null && Bends(program);
             if (glides)
                 (slides, slideRate) = (true, GlideRate * (1 + genre.Shift(GenreChoices.GlideRate, "share")));
             // and how far its filter closes, and a wobble's cycle, drawn last, so that the part's other draws stay
@@ -848,10 +878,11 @@ internal static class Expression
             var wobbleCycle = WobbleCycles[part.GenerateInt(0, WobbleCycles.Length)];
             // the filter this part plays, one at most
             var filter = carriers.Where(x => IsFilter(x.Key) && x.Value == drawsAs(track)).Select(x => x.Key).FirstOrDefault();
-            // and a gate's 16ths, every one or a pattern's, its first always sounding, drawn whatever the song plays
+            // and a gate's 16ths, every one or a pattern's, its first always sounding, drawn whatever the song plays, kept for
+            // every part, so that a gate a section switches on plays them
             var patterned = part.TestProbability(GatePatternChance.At(songSound));
             var steps = Enumerable.Range(0, 16).Select(_ => part.TestProbability(GateStepChance)).ToArray();
-            var gate = Carries(StrongEffect.Gate) ? steps.Select((x, i) => i == 0 || !patterned || x ? 1 << i : 0).Sum() : 0;
+            var gate = steps.Select((x, i) => i == 0 || !patterned || x ? 1 << i : 0).Sum();
             // and its tone, from a sequence of its own
             var partTone = new GenerationContext(Seeds.Derive(toneSeed, drawsAs(track)));
             var toned = partTone.TestProbability(ToneChance.At(songSound)) & songTone && role != TrackRole.Drum;
@@ -865,7 +896,8 @@ internal static class Expression
             var pinchSeed = pinchStreams(track).GenerateSeed();
             // and its vibrato in each section, the part's strength and the section's energy as one lean to the wider, the wide only
             // where its instrument suits it, and the seed of every note's draws there, by its place, so that a note a stage
-            // before took out leaves the others' as they were
+            // before took out leaves the others' as they were; and the effects it plays there, those it carries as switched
+            var carried = new SectionEffects(filter, echoes, Carries(StrongEffect.Gate), detuned);
             ImmutableArray<SectionExpression> sections =
             [
                 ..map.Sections.Select((_, index) =>
@@ -873,11 +905,11 @@ internal static class Expression
                     var context = streams(index, track);
                     var lean = new Tilt(Tilt.Of(StrengthOdds, strength).LogOdds + SectionEnergy.Tilt(energies[index], SizeCoupling).LogOdds);
                     var vibrato = PickVibrato(context, lean, sound[index], program, widths);
-                    return new SectionExpression(vibrato, context.GenerateSeed());
+                    return new SectionExpression(vibrato, context.GenerateSeed(), effectsAt(index, track, carried));
                 })
             ];
             return new PartExpression(vibrates, swells, bendsHere, tremolo, sweeps, echoes, pumps, delay, once, reverb, choruses, chorus, strength, slides, slideRate, glides,
-                filterDepth, wobbleCycle, filter, gate, toned, toneDepth, detuned, detune, pinchSeed, sections);
+                filterDepth, wobbleCycle, gate, toned, toneDepth, detune, pinchSeed, sections);
         });
         var songExpression = new SongExpression(songTone, tape, wow, toneSeed, tapeSeed, songDives, songPinches);
         StateTrace.RecordSong(TracePoints.SongExpression, $"tone {songTone}, tape {tape}, dives {songDives}, pinches {songPinches}", songExpression);
@@ -925,15 +957,16 @@ internal static class Expression
     )
     {
         var ((songVibrato, songChorus, songSwell, songBends, _, _), carriers) = songEffects;
-        // a gated part holding its chords, which the gate chops in time, where it plays at all, a riff's twin with it
-        if (carriers.TryGetValue(StrongEffect.Gate, out var gateCarrier))
-            foreach (var gated in notes.Keys.Where(x => drawsAs(x) == gateCarrier).ToArray())
-                notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop | Hold.DrumSolo).Select(x => (x.Start, x.End))],
-                    note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays), definitions[gated].Role, bassSounds));
+        // a gated part holding its chords, which the gate chops in time, in the appearances it is gated in, a riff's twin with it,
+        // where the gate holds a part's chords, a pad's, the chords', a rhythm part's or a riff's; any other's notes chopped as
+        // they are
+        foreach (var gated in notes.Keys.Where(x => HoldsForGate(definitions[x].Role) && plan.Parts[x].Sections.Any(s => s.Effects.Gates)).ToArray())
+            notes = notes.SetItem(gated, GatedChords.Hold(notes[gated], map, changes, cuts(gated), [..holds.Of(Hold.Stop | Hold.DrumSolo).Select(x => (x.Start, x.End))],
+                note => InstrumentTraits.Has(ProgramOf(note, ((PitchInstrumentTrack)definitions[gated]).InstrumentCode), InstrumentTrait.Decays), definitions[gated].Role, bassSounds,
+                index => plan.Parts[gated].Sections[index].Effects.Gates));
 
         // the snares, which echo with a comping part's echo, at its delay
         var backbeat = DrumGroups.Snare.Tracks.ToHashSet();
-        (double Delay, bool Once)? carrierEcho = null;
         var (songTone, tape, wow, toneSeed, tapeSeed, songDives, songPinches) = plan.Song;
 
         // the bars a kick strikes in, which a pump ducks the band in, by where each starts, so that a pad alone or the
@@ -984,13 +1017,9 @@ internal static class Expression
             }
 
             // the part's sound for the whole song, as planned
-            var (vibrates, swells, bendsHere, tremolo, sweeps, echoes, pumps, delay, once, reverb, choruses, chorus, strength, slides, slideRate, glides, filterDepth, wobbleCycle,
-                filter, gate, toned, toneDepth, detuned, detune, pinchSeed, sections) = plan.Parts[track];
+            var (vibratesAt, swells, bendsAt, tremolo, sweeps, _, pumps, delay, once, reverb, choruses, chorus, strength, slidesAt, slideRate, glidesAt, filterDepth, wobbleCycle,
+                gate, toned, toneDepth, detune, pinchSeed, sections) = plan.Parts[track];
             var isSung = role is TrackRole.Melody or TrackRole.CounterMelody;
-            if (echoes)
-                carrierEcho = (delay, once);
-            // and from across a gap, into a short note too
-            var (slideGap, shortestSlide) = glides ? (GlideGap, GlideShortest) : (SlideGap, 0.0);
             IGenerationContext Pinching(double position, int decision) =>
                 new GenerationContext(Seeds.Derive(Seeds.Derive(pinchSeed, map.PlaceKey(position)), decision));
             var pinchedPhrases = new HashSet<(double, int)>();
@@ -1008,7 +1037,12 @@ internal static class Expression
                 // only where its instrument suits it
                 var lean = new Tilt(Tilt.Of(StrengthOdds, strength).LogOdds + SectionEnergy.Tilt(energies[index], SizeCoupling).LogOdds);
                 var sizes = lean.Weigh(ByConvention.Weigh(BendSizes, u), steps => steps > 1 ? 1 : -1);
-                var (vibrato, noteSeed) = sections[index];
+                var (vibrato, noteSeed, (filter, echoes, gates, detuned)) = sections[index];
+                // an echo repeats the notes as they are played, so a bent or wavering one would smear: a part that echoes here
+                // plays them straight
+                var (vibrates, bendsHere, slides, glides) = (vibratesAt && !echoes, bendsAt && !echoes, slidesAt && !echoes, glidesAt && !echoes);
+                // and from across a gap, into a short note too
+                var (slideGap, shortestSlide) = glides ? (GlideGap, GlideShortest) : (SlideGap, 0.0);
                 // the part's tone here, darker the quieter the section, as dark as it goes at an energy of -1 and below, half as
                 // dark at 1 and above
                 var tone = toned ? (int)Math.Round(ToneReach * toneDepth * (3 - Math.Clamp(energies[index], -1, 1)) / 4) : 0;
@@ -1127,7 +1161,7 @@ internal static class Expression
                     // a soloist attacks its notes rather than swell into them, and a melody swells only into its phrase's held last
                     // note, as a voice or a bow lets a phrase bloom, on a sound that holds, where a softer attack on every long
                     // note would blur its rhythm; none under a note still ringing, which it would duck
-                    if (swells && !isSolo && gate == 0 && !overlapped[i] && (isSung
+                    if (swells && !isSolo && !gates && !overlapped[i] && (isSung
                             ? note.Value.State.GetStateValue(StateKinds.HeldDuration) > 0 && note.Value.Duration >= LineSwellBeats && !InstrumentTraits.Has(noteProgram, InstrumentTrait.Decays)
                             : note.Value.Duration >= 1))
                         state = state.With(CompositionStateKinds.Swell, 1);
@@ -1135,15 +1169,20 @@ internal static class Expression
                         state = state.With(CompositionStateKinds.Tremolo, trembles ? tremolo : 0).With(CompositionStateKinds.AutoPan, sweeps);
                     if (pumps && kicked.Contains(BarStart(note.Position)))
                         state = state.With(CompositionStateKinds.Pump, PumpDepth);
-                    // but a chord cycled at the frame rate, whose cycle an echo would blur
-                    if (echoes && (isLine || role == TrackRole.Rhythm) && note.Value.State.GetStateValue(CompositionStateKinds.Cycled) == 0)
+                    // a line's single notes, or every note of a part that plays no line, a comping part's stabs; but a chord cycled at
+                    // the frame rate, whose cycle an echo would blur
+                    if (echoes && (isLine || !role.PlaysLine()) && note.Value.State.GetStateValue(CompositionStateKinds.Cycled) == 0)
                         state = state.With(CompositionStateKinds.Echo, (int)Math.Round(delay * 4)).With(CompositionStateKinds.EchoOnce, once ? 1 : 0);
-                    if (gate != 0)
+                    if (gates)
                         state = state.With(CompositionStateKinds.Gate, gate);
                     if (tone != 0)
                         state = state.With(CompositionStateKinds.Tone, tone);
+                    // the tape's wow the song's, a part's detune its own, held off where it is here whether or not the song plays off
+                    // a tape
                     if (tape && role != TrackRole.Drum)
                         state = state.With(CompositionStateKinds.Wow, wow).With(CompositionStateKinds.Detune, detuned ? detune : 0);
+                    else if (detuned)
+                        state = state.With(CompositionStateKinds.Detune, detune);
                     if (filter != StrongEffect.None)
                         state = state.With(CompositionStateKinds.Filter, (int)filter).With(CompositionStateKinds.FilterDepth, filterDepth)
                             .With(CompositionStateKinds.FilterCycle, filter == StrongEffect.Opening ? span.Meter.PatternDuration : wobbleCycle);
@@ -1252,14 +1291,20 @@ internal static class Expression
         }
 
         // and a backbeat drum, a snare's, where the rhythm part echoes, as a dub echoes its skank and its snare, every stroke
-        // of it, as a drum's send to the delay is its note's, at the rhythm part's delay
-        if (carriers.TryGetValue(StrongEffect.Echo, out var echoing) && definitions[echoing].Role == TrackRole.Rhythm && carrierEcho is var (echoDelay, echoOnce))
+        // of it, as a drum's send to the delay is its note's, at the rhythm part's delay: in an appearance where the rhythm part
+        // echoes, and outside every appearance where it carries the song's echo
+        if (notes.Keys.Where(x => definitions[x].Role == TrackRole.Rhythm).Select(x => plan.Parts[x]).FirstOrDefault() is { } rhythm)
+        {
+            bool Echoes(double position) => map.PlayingAt(position) is { Index: var index } ? rhythm.Sections[index].Effects.Echoes : rhythm.Echoes;
             foreach (var track in backbeat.Where(result.ContainsKey))
                 result[track] = EventTimeline.Create(result[track].Duration,
-                    result[track].Select(x => (x.Value with
-                    {
-                        State = x.Value.State.With(CompositionStateKinds.Echo, (int)Math.Round(echoDelay * 4)).With(CompositionStateKinds.EchoOnce, echoOnce ? 1 : 0)
-                    }).ToTimelineItem(x.Position)));
+                    result[track].Select(x => Echoes(x.Position)
+                        ? (x.Value with
+                        {
+                            State = x.Value.State.With(CompositionStateKinds.Echo, (int)Math.Round(rhythm.Delay * 4)).With(CompositionStateKinds.EchoOnce, rhythm.Once ? 1 : 0)
+                        }).ToTimelineItem(x.Position)
+                        : x));
+        }
 
         return result.ToImmutable();
     }
@@ -1271,14 +1316,34 @@ internal sealed record SongExpression(bool Tone, bool Tape, int Wow, ulong ToneS
 /// <summary>
 ///     A part's expression for the whole song, chosen before its notes (<see cref="Expression.Plan" />): its vibrato, swells and
 ///     bends, the strong effects it carries and their depths, its echo's delay, its reverb and chorus, its strength, its slides
-///     and glides, its filter, its gate's steps, its tone, its detune, its pinches' seed, and its sections'.
+///     and glides, its filter's depth and cycle, its gate's steps, its tone, its detune, its pinches' seed, and its sections', which
+///     say which filter, echo, gate and detune it plays where (<see cref="SectionEffects" />). Its vibrato, bends,
+///     slides and glides as drawn, which an appearance it echoes in plays straight; its echo's delay, its filter's depth and
+///     cycle, its gate's steps and its detune drawn and kept whether or not it carries them, so that an effect a section
+///     switches on plays them (<see cref="SectionExpression.Effects" />).
 /// </summary>
 internal sealed record PartExpression(bool Vibrates, bool Swells, bool Bends, int Tremolo, int Sweeps, bool Echoes, bool Pumps, double Delay, bool Once, int Reverb,
-    bool Choruses, int Chorus, double Strength, bool Slides, double SlideRate, bool Glides, int FilterDepth, double WobbleCycle, StrongEffect Filter, int Gate,
-    bool Toned, double ToneDepth, bool Detuned, int Detune, ulong PinchSeed, ImmutableArray<SectionExpression> Sections);
+    bool Choruses, int Chorus, double Strength, bool Slides, double SlideRate, bool Glides, int FilterDepth, double WobbleCycle, int Gate,
+    bool Toned, double ToneDepth, int Detune, ulong PinchSeed, ImmutableArray<SectionExpression> Sections);
 
-/// <summary>A part's vibrato in a section, and the seed of its notes' draws there (<see cref="Expression.Plan" />).</summary>
-internal sealed record SectionExpression(Vibrato Vibrato, ulong NoteSeed);
+/// <summary>A part's vibrato in a section, the seed of its notes' draws there, and the effects it plays there (<see cref="Expression.Plan" />).</summary>
+internal sealed record SectionExpression(Vibrato Vibrato, ulong NoteSeed, SectionEffects Effects);
+
+/// <summary>
+///     The effects a part plays in an appearance that a section switches (<see cref="PartEffect" />): its filter, none where it
+///     plays none, whether it echoes, whether it is gated and whether it is held off the band's pitch.
+/// </summary>
+internal sealed record SectionEffects(StrongEffect Filter, bool Echoes, bool Gates, bool Detuned)
+{
+    /// <summary>Whether it plays an effect.</summary>
+    public bool Plays(PartEffect effect) => effect switch
+    {
+        PartEffect.Echo => Echoes,
+        PartEffect.Gate => Gates,
+        PartEffect.Detune => Detuned,
+        _ => Filter == Expression.FilterOf(effect)
+    };
+}
 
 /// <summary>The song's and every part's expression, by its track, chosen before the notes (<see cref="Expression.Plan" />).</summary>
 internal sealed record ExpressionPlan(SongExpression Song, ImmutableDictionary<int, PartExpression> Parts);

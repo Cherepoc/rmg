@@ -1037,6 +1037,9 @@ public static class SongGenerator
             // the part's track, one of a pitched part's, not the drums'
             int Track() => song.Track(part).Key;
             string Instrument() => GeneralMidi.Programs[staged.Planned[Track()][index].Program].ToLowerInvariant();
+            // the filter an effect's entry plays in the appearance, as its row is labelled
+            string FilterPlaying() => Enum.GetValues<PartEffect>().Where(x => Expression.FilterOf(x) != StrongEffect.None).Select(SongSets.NameOfEffect)
+                .Where(x => staged.StageDevice(song, entry, x, index).Value is { Used.Value: 1 }).Select(x => entry.Words[entry.Options.IndexOf(x)].Label).First();
             return (SongSets.FamilyOf(entry), option, rule) switch
             {
                 (_, _, StageRule.Absent) => $"the {SongDescriptions.PartName(part)} {(part == TrackRole.Drum ? "rest" : "rests")} throughout here",
@@ -1050,6 +1053,7 @@ public static class SongGenerator
                 ("section.articulationMode", _, StageRule.Requires) => InstrumentsOverTime.Variants.ContainsKey(staged.Planned[Track()][index].Program)
                     ? $"the genre leaves the {Instrument()}'s other articulations out, or another part plays them here"
                     : $"{(Instrument() is var name && "aeiou".Contains(name[0]) ? "an" : "a")} {Instrument()} has no other articulation",
+                ("section.effect", _, StageRule.Excludes) => $"its {FilterPlaying().ToLowerInvariant()} plays here: one filter at a time, a set one before a drawn one",
                 _ => throw new InvalidOperationException($"{entry.Name} {option} is played otherwise by {rule}, which no device of a part's sound records.")
             };
         }

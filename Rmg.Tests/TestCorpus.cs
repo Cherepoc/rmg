@@ -217,6 +217,17 @@ internal static class TestCorpus
     public static SongOverrides Unpointed(SongOverrides overrides) =>
         overrides.Sets is { } sets && sets.Any(x => SongSets.IsPoints(x.Choice)) ? overrides with { Sets = [..sets.Where(x => !SongSets.IsPoints(x.Choice))] } : overrides;
 
+    /// <summary>
+    ///     The song made again without the parts' effects it was switched, an edited corpus's drawn ones among them
+    ///     (<see cref="FormEdits.DrawEffects" />), nor the lanes' point lists (<see cref="Unpointed(CorpusSong)" />), its form
+    ///     edit, takes and other sets kept, for a test of the effects the song draws, which a switch plays otherwise; the song
+    ///     itself where it has neither.
+    /// </summary>
+    public static CorpusSong Unswitched(CorpusSong song) =>
+        song.Overrides.Sets is { } sets && sets.Any(IsUnswitched) ? Get(song.Seed, song.Overrides with { Sets = [..sets.Where(x => !IsUnswitched(x))] }) : song;
+
+    private static bool IsUnswitched(Set set) => SongSets.IsPoints(set.Choice) || SongSets.Effects.Values.Any(x => x.Name == set.Choice);
+
     /// <summary>The song of a corpus's seed with what the overrides set and the stages named left out, traced and made afresh, as a test of a stage asks it.</summary>
     public static CorpusSong Skipping(int seed, SongOverrides overrides, params string[] skipped) => Skipping(seed, SongSeed(seed), overrides, skipped);
 

@@ -154,7 +154,10 @@ public enum SetGroup
     Drums,
 
     /// <summary>Who solos in an appearance, each part's at its cell beside who plays.</summary>
-    Solos
+    Solos,
+
+    /// <summary>A part's effects switched on or off in an appearance, each part's at its cell beside who plays: a filter, an echo, a gate.</summary>
+    PartEffects
 }
 
 /// <summary>
@@ -828,7 +831,7 @@ public sealed class SongSets
             [
                 ..new (string Option, string Genre, SetWords Words)[]
                 {
-                    ("picked", "tremolo", new("Tremolo", "Whether the part tremolo-picks its notes, the finer the more energy the section has; never in a calm section, whose guitars ring.",
+                    ("picked", "tremolo", new("Tremolo picking", "Whether the part tremolo-picks its notes, the finer the more energy the section has; never in a calm section, whose guitars ring.",
                         "Its step still varies as the section draws it, its speed as the song draws it.", ["single strokes", "tremolo-picked"])),
                     ("built", "tremoloBuild", new("Build", "Whether the part picks faster and faster through its last bar into a louder section, or over a drop's build, where its instrument strikes again and the steps can climb.",
                         "Its steps still follow the song's speed and the tempo.", ["no build", "a build"]))
@@ -856,6 +859,39 @@ public sealed class SongSets
             Words = [new("Variant", "Whether and how the part plays its instrument's other articulation, as a slapped bass or a muted guitar, in a bar now and then, which some sections draw none of, or on its accents.",
                 "Which bars and which variant still vary as the section draws them.", [..InstrumentsOverTime.Modes.Select(x => InstrumentsOverTime.LabelOf(x.Mode).ToLowerInvariant())])]
         });
+
+    /// <summary>
+    ///     Whether a part plays each of the effects that need a kind of their own in an appearance, each on or off, by the part
+    ///     (<see cref="PartEffect" />): a filter's wobble, squelch or opening, an echo, a gate and a tape's detune, in
+    ///     its own drawn settings, its echo's delay leaned to its gaps, whatever the song draws; on where the part would not play
+    ///     it, on an instrument or a role it never goes to, as a user asks for what the song usually does not. One filter at a
+    ///     time, the first of them on, a set one before a drawn one; an echo playing the part straight; not the riff's twin, which plays as the riff, nor the
+    ///     soloist, whose solos are its own, nor the drums, whose effects are sent once for the song.
+    /// </summary>
+    public static ImmutableDictionary<TrackRole, Settable> Effects { get; } = SoundParts.ToImmutableDictionary(role => role, role =>
+        new Settable($"section.effect.{NameOfPart(role)}", SetKind.Switch, [..Enum.GetValues<PartEffect>().Select(NameOfEffect)], null, null, false, SetLanding.Stage, false)
+        {
+            Names = [], Group = SetGroup.PartEffects, Part = role,
+            Words = [..Enum.GetValues<PartEffect>().Select(x => EffectWords(role)[NameOfEffect(x)])]
+        });
+
+    /// <summary>A switchable effect as the entry names it, its option (<see cref="Effects" />).</summary>
+    internal static string NameOfEffect(PartEffect effect) => GenreChoices.Name(effect.ToString());
+
+    // what may still vary under an effect switched
+    private const string EffectVaries = "Its settings are the part's own, as the song draws them.";
+
+    // each effect's words for a part, the bass's echo blurring its low notes
+    private static ImmutableDictionary<string, SetWords> EffectWords(TrackRole role) => new Dictionary<string, SetWords>
+    {
+        ["wobble"] = new("Wobble filter", "Whether a filter closes and opens on the part again and again, in time, as a wobbling bass does; one filter at a time, a set one before a drawn one.", EffectVaries, ["no wobble", "a wobble"]),
+        ["squelch"] = new("Squelch filter", "Whether a filter opens on every note of the part and closes over it, as an acid line squelches; one filter at a time, a set one before a drawn one.", EffectVaries, ["no squelch", "a squelch"]),
+        ["opening"] = new("Opening filter", "Whether a filter opens on the part over the section's first pattern, as a track builds in; one filter at a time, a set one before a drawn one.", EffectVaries, ["no opening", "an opening"]),
+        ["echo"] = new("Echo", $"Whether the part's notes echo, a delay repeating them; the part plays straight where it echoes, with no vibrato, bends or slides{(role == TrackRole.Bass ? ", and its low notes may blur" : "")}.", EffectVaries, ["no echo", "an echo"]),
+        ["gate"] = new("Gate", "Whether a trance gate chops the part in 16ths, sounding in some and silent between; a pad, the chords, a rhythm part or a riff holding its chords for it, a line's notes on a silent 16th falling silent.", EffectVaries,
+            ["no gate", "gated"]),
+        ["detune"] = new("Tape detune", "Whether the part is held a few cents off the rest of the band, as a worn tape holds a part off.", EffectVaries, ["in tune", "held off"])
+    }.ToImmutableDictionary();
 
     /// <summary>An articulation mode as the entry names it, its option (<see cref="ArticulationModes" />).</summary>
     internal static string NameOfMode(ArticulationMode mode) => GenreChoices.Name(mode.ToString());
@@ -959,18 +995,19 @@ public sealed class SongSets
     internal static PercussionInstrumentDefinition? DrumOfEntry(string choice) =>
         DrumRoleDevices.Select((x, i) => (x.Name, i)).Where(x => x.Name == choice).Select(x => DrumGroups.AllDrums[x.i]).FirstOrDefault();
 
-    /// <summary>The devices of a part's sound the editor sets, decided in the stages that play them (<see cref="SongStages" />): its articulations, its tremolo, its instrument's variant, by the part, and the parts' levels.</summary>
+    /// <summary>The devices of a part's sound the editor sets, decided in the stages that play them (<see cref="SongStages" />): its articulations, its tremolo, its instrument's variant, its effects, by the part, and the parts' levels.</summary>
     public static ImmutableArray<Settable> SoundDevices { get; } =
     [
-        ..Articulations.OrderBy(x => x.Key).Select(x => x.Value), ..Tremolos.OrderBy(x => x.Key).Select(x => x.Value), ..ArticulationModes.OrderBy(x => x.Key).Select(x => x.Value), Levels
+        ..Articulations.OrderBy(x => x.Key).Select(x => x.Value), ..Tremolos.OrderBy(x => x.Key).Select(x => x.Value), ..ArticulationModes.OrderBy(x => x.Key).Select(x => x.Value), Levels,
+        ..Effects.OrderBy(x => x.Key).Select(x => x.Value)
     ];
 
-    /// <summary>The devices the editor sets a part of, one entry for each part, by the part (<see cref="Articulations" />, <see cref="Tremolos" />, <see cref="ArticulationModes" />).</summary>
-    public static ImmutableArray<ImmutableDictionary<TrackRole, Settable>> PartDevices { get; } = [Articulations, Tremolos, ArticulationModes];
+    /// <summary>The devices the editor sets a part of, one entry for each part, by the part (<see cref="Articulations" />, <see cref="Tremolos" />, <see cref="ArticulationModes" />, <see cref="Effects" />).</summary>
+    public static ImmutableArray<ImmutableDictionary<TrackRole, Settable>> PartDevices { get; } = [Articulations, Tremolos, ArticulationModes, Effects];
 
     /// <summary>
     ///     The part an entry of a part's own sets, by the entry's name: a part's rhythm, feel, figure and arpeggio its part's
-    ///     (<see cref="PartEntries" />), a drum role's the drums', an instrument's, an articulation's, a tremolo's and a variant's,
+    ///     (<see cref="PartEntries" />), a drum role's the drums', an instrument's, an articulation's, a tremolo's, a variant's and an effect's,
     ///     a drum's role the drums', one whose options are parts, a level's and who solos, by its option, and a part's lane's
     ///     point list its part's (<see cref="LaneEntries.OfChoice" />); none for any other entry.
     /// </summary>

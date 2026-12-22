@@ -12,7 +12,8 @@ namespace Rmg.Core.Composition;
 ///     one appearance of a section that plays more than once, its section's or a part's, so that an edited song plays a
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
 ///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
-///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />).
+///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />) and
+///     a part's effect switched (<see cref="DrawEffects" />).
 /// </summary>
 public static class FormEdits
 {
@@ -46,8 +47,36 @@ public static class FormEdits
         // given one left out
         var absent = ((IEnumerable<TrackRole>)trace.First(x => x.Point == TracePoints.SongParts).Value!).ToHashSet();
         var points = DrawPoints(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
-        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points] };
+        // and the parts' effects switched, each part's from a stream of its own, those at an address given one left out
+        var effects = DrawEffects(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
+        return overrides with { Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..effects] };
     }
+
+    /// <summary>The stream a song's effects are switched from, by its seed, each part's keyed from it (<see cref="DrawEffects" />).</summary>
+    private const long EffectStream = 0x456666656374;
+
+    /// <summary>The chance a part's effect is switched, and the chance it is switched on rather than off, as a user mostly asks for one the song does not play.</summary>
+    private const double EffectChance = 1.0 / 16, EffectOnChance = 0.75;
+
+    /// <summary>
+    ///     An effect switched for each part the song plays that has effects (<see cref="SongSets.Effects" />), at its chance, each
+    ///     part's from a stream of its own, keyed by its role, so that a part the song plays or leaves out leaves the others'
+    ///     as they were: one effect, on or off, on a section the traced form plays, for every appearance of it or one of the
+    ///     traced form's, as a value set is (<see cref="DrawSet" />).
+    /// </summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    public static IEnumerable<Set> DrawEffects(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
+        SongSets.Effects.OrderBy(x => x.Key).Where(x => parts.Contains(x.Key)).Select(x =>
+        {
+            var context = new GenerationContext(Seeds.Derive(seed, Seeds.Key(EffectStream, (long)x.Key + 1)));
+            if (!context.TestProbability(EffectChance))
+                return null;
+            int[] ids = [..form.SectionIds.Distinct()];
+            var id = ids[context.GenerateInt(0, ids.Length)];
+            Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(s => s == id)), 0);
+            var option = x.Value.Options[context.GenerateInt(0, x.Value.Options.Length)];
+            return new Set(form.KeyOf(id), x.Value.Name, option, context.TestProbability(EffectOnChance) ? 1 : 0) { Appearance = appearance };
+        }).OfType<Set>();
 
     /// <summary>The stream a song's point lists are drawn from, by its seed, each lane's and part's keyed from it (<see cref="DrawPoint" />).</summary>
     private const long PointStream = 0x506F696E7473;
@@ -184,7 +213,11 @@ public static class FormEdits
         // drawn
         ImmutableArray<Settable> devices = [..SongSets.LineDevices, ..SongSets.DrumDevices, ..SongSets.HarmonyDevices, ..SongSets.StageDevices, SongSets.Levels, ..SongSets.SoloDevices];
         // and of a drum drawn its role, where the song has drums whose roles it records
-        IReadOnlyList<Settable>[] families = [..SongSets.PartDevices.Select(x => x.OrderBy(e => e.Key).Select(e => e.Value).ToArray()), ..drumRoles.Count > 0 ? new[] { drumRoles } : []];
+        // but its effects, drawn from streams of their own (DrawEffects)
+        IReadOnlyList<Settable>[] families =
+        [
+            ..SongSets.PartDevices.Where(x => x != SongSets.Effects).Select(x => x.OrderBy(e => e.Key).Select(e => e.Value).ToArray()), ..drumRoles.Count > 0 ? new[] { drumRoles } : []
+        ];
         Settable OfPart(IReadOnlyList<Settable> family) => family[context.GenerateInt(0, family.Count)];
         (string Choice, string? Option, double? Value) drawn = context.GenerateInt(0, 13 + devices.Length + families.Length) switch
         {

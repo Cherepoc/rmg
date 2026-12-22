@@ -410,12 +410,14 @@ kind's own aggregate, so it can also start what the song left at nothing.
     on every note (Expression.cs:1077), so its points adjust a send that is always there. Their predicate is
     *always*. They land after Expression, which writes these kinds per note with `.With` and would overwrite an
     earlier layer.
-  - **Devices switched on**: the filter's kinds (wobble, squelch, opening), echo, gate and tape detune, one entry per
-    device and part, `section.effect.<device>.<part>`, a Switch, its `drawn` whether the part plays it there, landing
+  - **Devices switched on**: the filter's kinds (wobble, squelch, opening), echo, gate and tape detune, one row per
+    device and part: an entry per part, `section.effect.<part>`, a Switch whose options are the devices (built so at E3c, as
+    the parts' articulations are; the view's key `section.effect.<part>.<device>`), its `drawn` whether the part plays it there, landing
     where Expression chooses its effects and playing the part's own drawn settings: `PartExpression` keeps the drawn
     gate pattern and depths whether or not the part carries them (no draw moves), and a switched echo's delay leans
     toward the part's gaps as a drawn one does (Expression.cs:796-808). A switch overrides suitability (a role, an
-    instrument's traits, the one-filter rule, Expression.cs:104-107): the owner's "do what we usually don't". An echo
+    instrument's traits, Expression.cs:104-107): the owner's "do what we usually don't"; but one filter plays at a
+    time, a set one before a drawn one, the others kept out and told. An echo
     switched on plays the part straight there, as a drawn echo does (no vibrato, bends or slides, Expression.cs:791-817),
     which its row's (?) says. The riff's twin follows the riff's. Their rows sit in an Effects group at the part's cell,
     labelled by device ("Wobble filter", "Echo"); tremolo picking's row is relabelled "Tremolo picking". Step E3c.
@@ -1091,7 +1093,7 @@ E3b2. Points on the page, by keyboard: the Playing block (its column head, the b
    selected adding "untick the row to remove them all". Tests: each of these,
    focus after a remake, a list at every chorus from Every, "every chorus: 2 points" under This, the link revealing
    `levels` without a copy, Alt+← in the lanes grid left to the browser.
-E3c. Effects switched on (the owner's answer, 21 December): `section.effect.<device>.<part>` Switches for the filter's
+E3c. Effects switched on (the owner's answer, 21 December): `section.effect.<part>` Switches, their options the filter's
    kinds, echo, gate and tape detune, landing where Expression chooses its effects, playing the part's drawn settings
    (`PartExpression` keeping them for every part, an echo's delay leaned toward the gaps), overriding suitability, an
    echo playing the part straight; registered (`RegistryTest`, `SectionValueRules`, `EveryEntryRecorded`, `drawn`

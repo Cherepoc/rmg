@@ -359,6 +359,7 @@ public sealed class SongEndpointsTest
                 "section.stops", "ensembleHits", "turnaround", "vamp", "planing", "deceptiveCadence", "section.pedal", "harmonyDevices", "callAndResponse", "soloAnswers", "lineChords",
                 ..new[] { "articulation", "articulationMode" }.SelectMany(x => new[] { "bass", "chords", "counterMelody", "melody", "pad", "riff", "rhythm" }.Select(p => $"section.{x}.{p}")),
                 "section.tremolo.chords", "section.tremolo.melody", "section.tremolo.pad", "section.tremolo.riff", "section.tremolo.rhythm", "levels",
+                "section.effect.bass", "section.effect.chords", "section.effect.counterMelody", "section.effect.melody", "section.effect.pad", "section.effect.riff", "section.effect.rhythm",
                 "section.solos", "solos", ..Rmg.Core.Composition.DrumPieces.All.Select(x => $"section.drumRole.{x.Name}")
             ]);
             // every entry with its rows' words: a setting's and a switch's a row for each option, its ends off and on or least
@@ -393,14 +394,14 @@ public sealed class SongEndpointsTest
                                                  && x.Varies.EndsWith('.') && x.Varies.Count(c => c == '.') == 1 && x.Ends.All(e => e.Length > 0 && char.IsLower(e[0]))
                                                  && x.Ends.Length == (device.Kind == "pool" ? device.Options.Length : 2))).IsTrue().Because(device.Name);
                 await Assert.That(device.Kind == "setting" ? device.Step > 0 : device.Step is null).IsTrue().Because(device.Name);
-                // but the levels, whose options are the parts
-                await Assert.That(device.Group is "style" or "drums" && device.Name != "levels" ? device.Part is not null : device.Part is null).IsTrue().Because(device.Name);
+                // but the levels, whose options are the parts; a part's effects at its cell
+                await Assert.That(device.Group is "style" or "drums" or "partEffects" && device.Name != "levels" ? device.Part is not null : device.Part is null).IsTrue().Because(device.Name);
             }
             // each device's chances, as its genre's options are known by, among the genre options it names
             foreach (var entry in SongSets.Devices)
                 await Assert.That(entry.Chances.All(x => entry.Options.Contains(x.Key) && x.Value.All(entry.Names.Contains))).IsTrue().Because(entry.Name);
             await Assert.That(options.Where(x => x.Group is not null).GroupBy(x => x.Group).ToDictionary(x => x.Key!, x => x.Count()))
-                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 26, ["drums"] = 2 + SongSets.DrumRoleDevices.Length, ["effects"] = 14, ["solos"] = 1 });
+                .IsEquivalentTo(new Dictionary<string, int> { ["style"] = 26, ["drums"] = 2 + SongSets.DrumRoleDevices.Length, ["effects"] = 14, ["solos"] = 1, ["partEffects"] = SongSets.Effects.Count });
             // the General MIDI instruments by their programs, as a part's instrument names them
             var programs = SongEndpoints.Options().Instruments;
             await Assert.That(programs).IsEquivalentTo(Rmg.Core.Songs.GeneralMidi.Programs.Select(GenreChoices.Name), CollectionOrdering.Matching);

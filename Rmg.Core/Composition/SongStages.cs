@@ -929,9 +929,55 @@ internal static class SongStages
     internal static SongDraft RealizeNotes(SongDecisions song, SongDraft draft) =>
         draft with { Notes = song.Form.Edits.CutNotes(Realizer.Realize(song.Tracks.Definitions, draft.Timeline, song.Form.Map.PlaceOf), song.Roles) };
 
-    /// <summary>The song's and its parts' expression, chosen before the notes, a twin's as its riff's.</summary>
-    internal static SongDraft ExpressionChoices(SongDecisions song, SongDraft draft) =>
-        draft with
+    /// <summary>
+    ///     The song's and its parts' expression, chosen before the notes, a twin's as its riff's; and each part's effects in each
+    ///     appearance as the editor switches them there in place of those it carries (<see cref="SongSets.Effects" />), every draw
+    ///     made as it was, what it drew and played recorded where the song plays the part, as the rules play them: none of them
+    ///     where the part rests throughout (<see cref="StageRule.Absent" />), and one filter, the first on, where several are
+    ///     (<see cref="StageRule.Excludes" />).
+    /// </summary>
+    internal static SongDraft ExpressionChoices(SongDecisions song, SongDraft draft)
+    {
+        var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
+        var swing = Rendering.Render.GetSwing(draft.Timeline.CommonStateTimelineMap, song.Form.Map);
+        var switched = new Dictionary<(int Index, int Track), SectionEffects>();
+        // a part's effects in an appearance as switched, a twin's its riff's
+        SectionEffects EffectsAt(int index, int track, SectionEffects carried)
+        {
+            var source = song.DrawsAs(track);
+            if (switched.TryGetValue((index, source), out var made))
+                return made;
+            var role = song.Tracks.Definitions[source].Role;
+            if (!song.Playing.ContainsKey(source) || !SongSets.Effects.TryGetValue(role, out var entry))
+                return switched[(index, source)] = carried;
+            var (id, sets) = (song.Played[index], song.Sets.At(song.AppearancesAt[index]));
+            bool Rests(bool unset) => PartRests(song, draft, role, index, unset);
+            // the one filter that plays, unset and as set: of those on, the first, a set one before a drawn one; one asked on that
+            // is not on as set or drawn asked as it would play set, as an offer is, a drawn one on as it plays unset
+            var filters = Enum.GetValues<PartEffect>().Where(x => Expression.FilterOf(x) != StrongEffect.None).ToArray();
+            PartEffect? filterUnset = filters.Where(carried.Plays).Select(x => (PartEffect?)x).FirstOrDefault();
+            int? SetAt(PartEffect effect) => sets.Of(entry, song.KeyOf(id), SongSets.NameOfEffect(effect))?.Value is { } set ? (int)set : null;
+            bool KeptOut(PartEffect effect)
+            {
+                var isSet = SetAt(effect) is not null || !carried.Plays(effect);
+                return filters.Where(x => x == effect || (SetAt(x) ?? (carried.Plays(x) ? 1 : 0)) == 1).OrderBy(x => x == effect ? !isSet : SetAt(x) is null).First() != effect;
+            }
+            bool Plays(PartEffect effect)
+            {
+                var isFilter = Expression.FilterOf(effect) != StrongEffect.None;
+                var value = decided[(index, entry.Name, SongSets.NameOfEffect(effect))] = sets.Switch(entry, SongSets.NameOfEffect(effect), id, song.KeyOf(id), index, carried.Plays(effect),
+                    (on, unset) => on && Rests(unset) ? (false, StageRule.Absent)
+                        : on && isFilter && (unset ? filterUnset != effect : KeptOut(effect)) ? (false, StageRule.Excludes)
+                        : (on, null));
+                return value.Used.Value == 1;
+            }
+            var plays = Enum.GetValues<PartEffect>().ToDictionary(x => x, Plays);
+            // where the part rests nothing of it plays, and what it carries stays the song's, as a snare's echo follows the rhythm part's
+            var played = filters.Where(x => plays[x]).Select(Expression.FilterOf).FirstOrDefault();
+            return switched[(index, source)] = Rests(false) ? carried : new SectionEffects(played, plays[PartEffect.Echo], plays[PartEffect.Gate], plays[PartEffect.Detune]);
+        }
+
+        return draft with
         {
             Expression = Expression.Plan(
                 song.Tracks.Definitions,
@@ -950,11 +996,14 @@ internal static class SongStages
                 song.DrawsAs,
                 // a part's onsets as they sound, swung, as the delay waits in time, not in the grid's beats; none of a part with no
                 // notes yet, a soloist's before its solos, which leans its delay no way
-                track => Rendering.Render.GetSwing(draft.Timeline.CommonStateTimelineMap, song.Form.Map) is var swing && draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
+                track => draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
                     ? [..timeline.EventTimeline.Select(x => swing.Apply(x.Position)).Distinct().Order()]
-                    : []
-            )
+                    : [],
+                EffectsAt
+            ),
+            AppearanceDevices = draft.AppearanceDevices.SetItems(decided)
         };
+    }
 
     /// <summary>
     ///     The bass in every phrase of a section it plays in whose riff sounds a driven guitar (<see cref="LineDoubling.UnderDrivenRiff" />),

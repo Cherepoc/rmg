@@ -245,7 +245,7 @@ public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<d
 ///     instrument after them (<see cref="SongSets.RoleOptionsOf" />); none for any other.
 /// </param>
 /// <param name="Group">
-///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c>, <c>drums</c> or <c>solos</c>, <see cref="Settable.Group" />);
+///     The group of rows the page shows it in, by name (<c>style</c>, <c>effects</c>, <c>drums</c>, <c>solos</c> or <c>partEffects</c>, <see cref="Settable.Group" />);
 ///     none for an entry the page places by what it is, a value of the section's own, who plays, a part's instrument, rhythm, feel, figure and arpeggio.
 /// </param>
 /// <param name="Part">
