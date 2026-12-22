@@ -48,7 +48,9 @@ public static class FormEdits
         // given one left out
         var absent = ((IEnumerable<TrackRole>)trace.First(x => x.Point == TracePoints.SongParts).Value!).ToHashSet();
         var ends = (SongEnds)trace.First(x => x.Point == TracePoints.SongEnds).Value!;
-        var points = DrawPoints(seed, form, [..SongParts.All.Except(absent)]).Concat(DrawBracketPoints(seed, [..SongParts.All.Except(absent)], ends))
+        // the swing's where the song swings pairs, as its lane takes none elsewhere
+        ImmutableArray<(LaneEntry, TrackRole?)> lanes = [..PointLanes([..SongParts.All.Except(absent)], ((Swing)trace.First(x => x.Point == TracePoints.Swing).Value!).Delay > 0)];
+        var points = DrawPoints(seed, form, lanes).Concat(DrawBracketPoints(seed, lanes, ends))
             .Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         // and the parts' effects switched, each part's from a stream of its own, those at an address given one left out
         var effects = DrawEffects(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
@@ -118,28 +120,28 @@ public static class FormEdits
     private const double SongLaneChance = 0.25, PartLaneChance = 1.0 / 32;
 
     /// <summary>
-    ///     A point list drawn for each lane that takes points, the song's and each part's it is for of those the song plays, each
+    ///     A point list drawn for each lane given, the song's and each part's (<see cref="PointLanes" />), each
     ///     from a stream of its own, keyed by the lane's name and its part, so that a lane that starts taking points, or a part the
     ///     song plays or leaves out, leaves the others' lists as they were.
     /// </summary>
-    /// <param name="parts">The parts the song plays, as its trace records them.</param>
-    public static IEnumerable<Set> DrawPoints(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
-        PointLanes(parts).Select(x => DrawPoint(new GenerationContext(Seeds.Derive(seed, PointKey(x.Lane, x.Part))), form, x.Lane, x.Part)).OfType<Set>();
+    public static IEnumerable<Set> DrawPoints(ulong seed, SongStructure form, IEnumerable<(LaneEntry Lane, TrackRole? Part)> lanes) =>
+        lanes.Select(x => DrawPoint(new GenerationContext(Seeds.Derive(seed, PointKey(x.Lane, x.Part))), form, x.Lane, x.Part)).OfType<Set>();
 
     /// <summary>
-    ///     The lists drawn for each lane in a bracket (<see cref="Bracket" />), the song's and each part's it is for of those the
-    ///     song plays, each from a stream of its own, keyed by the lane's name and its part apart from its lists of the
+    ///     The lists drawn for each lane given in a bracket (<see cref="Bracket" />), the song's and each part's
+    ///     (<see cref="PointLanes" />), each from a stream of its own, keyed by the lane's name and its part apart from its lists of the
     ///     appearances (<see cref="DrawPoints" />), so that those are drawn as they were.
     /// </summary>
-    /// <param name="parts">The parts the song plays, as its trace records them.</param>
     /// <param name="ends">The song's intro and ending, as its trace records them, whose brackets a list is drawn into.</param>
-    public static IEnumerable<Set> DrawBracketPoints(ulong seed, IReadOnlyCollection<TrackRole> parts, SongEnds ends) =>
-        PointLanes(parts).Select(x => DrawBracketPoint(new GenerationContext(Seeds.Derive(seed, Seeds.Key(BracketStream, PointKey(x.Lane, x.Part)))), ends, x.Lane, x.Part))
+    public static IEnumerable<Set> DrawBracketPoints(ulong seed, IEnumerable<(LaneEntry Lane, TrackRole? Part)> lanes, SongEnds ends) =>
+        lanes.Select(x => DrawBracketPoint(new GenerationContext(Seeds.Derive(seed, Seeds.Key(BracketStream, PointKey(x.Lane, x.Part)))), ends, x.Lane, x.Part))
             .OfType<Set>();
 
-    /// <summary>The lanes that take points, the song's and each part's it is for of those given, but the riff twin's lanes of its line.</summary>
-    private static IEnumerable<(LaneEntry Lane, TrackRole? Part)> PointLanes(IReadOnlyCollection<TrackRole> parts) =>
-        LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null)
+    /// <summary>The lanes that take points in a song, the song's, the swing's where it swings pairs, and each part's it is for of those it plays, but the riff twin's lanes of its line.</summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    /// <param name="swingsPairs">Whether the song swings pairs, as its trace records its swing.</param>
+    private static IEnumerable<(LaneEntry Lane, TrackRole? Part)> PointLanes(IReadOnlyCollection<TrackRole> parts, bool swingsPairs) =>
+        LaneEntries.All.Where(x => x.Adjustment is not null && (swingsPairs || x.Plays != LanePlays.SwingsPairs))
             .SelectMany(lane => lane.Owner == LaneOwner.Song
                 ? [(lane, (TrackRole?)null)]
                 : parts.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).Select(x => (lane, (TrackRole?)x)));

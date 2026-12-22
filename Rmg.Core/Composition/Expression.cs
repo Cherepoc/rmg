@@ -778,7 +778,7 @@ internal static class Expression
     /// <param name="pinchStream">The song's sequence of whether its guitars pinch and dive.</param>
     /// <param name="pinchStreams">A part's sequence of its pinches, by its track.</param>
     /// <param name="drawsAs">The track a part draws as, the riff's for its twin.</param>
-    /// <param name="onsetsOf">A part's notes' onsets as they sound, swung, in order, which a part leans its echo's delay by; none for a part with no notes yet.</param>
+    /// <param name="onsetsOf">A part's notes' onsets as the song swings them, its swing's points aside, in order, which a part leans its echo's delay by; none for a part with no notes yet.</param>
     /// <param name="effectsAt">
     ///     The effects a part plays in an appearance as the editor switches them (<see cref="SongSets.Effects" />), by the
     ///     appearance's place and the part's track, from those it draws there, the strong effects it carries.

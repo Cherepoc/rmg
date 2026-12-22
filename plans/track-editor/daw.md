@@ -444,8 +444,8 @@ the share of songs and parts where the song itself plays it.
       kind is in beats, Pocket.cs:87-91). It is the one conversion; the join stays the kind's own aggregate;
     - its adjustment's least, most and step (a multiplicative lane's least and most reciprocal, ×0.5 and ×2), and its
       result's domain, the least and the most the kind's value may come to, in the unit its adjustment is given in: the
-      kind's own, a multiplicative kind's factor, Timing's milliseconds (Swing's 0 to a quarter of an 8ths' pair, which
-      E5 confirms against the song's period);
+      kind's own, a multiplicative kind's factor, Timing's milliseconds (Swing's 0 to a quarter of an 8ths' pair, half
+      that where the song swings 16ths, whose second note a quarter of a beat late would play at the next pair);
     - **where it plays**, one of a few served predicates, asserted per lane in `LaneKindsTest`: *every note* (Velocity,
       Timing but the band's hits: stop-time hits, ensemble hits and the final chord keep their 0, as Pocket does,
       Pocket.cs:68, 87), *off its default* (Filter depth, where a filter plays or is switched on), *the song swings pairs* (SwingDelay
@@ -458,8 +458,7 @@ the share of songs and parts where the song itself plays it.
       own, as its reverb send is its own, Expression.cs:634-653), as the project's rule on parts made from another's
       notes has it;
     - its landing, and whether its value is read off a timeline or off the notes;
-    - whether it takes points yet, with the reason where not: Swing until E5; the part lanes between E3a1 and E3a2,
-      whose stage plays them. `Check` refuses a set on a lane that takes none yet.
+    - whether it takes points: every lane does from E5 on, a read-only kind none, its reason its entry's.
   - **How an adjustment joins** is never written by hand: it is the kind's own aggregate, added to an additive kind and
     multiplied with a multiplicative one.
   - **The entries are served** with the options (`api/songs/options`) as an array of their own, `lanes`, beside the
@@ -475,7 +474,8 @@ the share of songs and parts where the song itself plays it.
   the kind, the timelines edited as state before the notes and the notes' kinds after them:
   - **Song**: a stage of its own, "Song points", right after "Key changes" (SongStages.cs:307), for Tempo, Fade and
     Swing on the song's timeline. It comes after the groove is merged (SongStages.cs:430) and before Lines, Fills and
-    "Expression choices", so every stage that reads the tempo or the swing reads them as played.
+    "Expression choices", so every stage that reads the tempo reads it as played. The swing is read as played by the render alone: a choice of
+    the whole song's, the echo's delay, reads the song's own (E5).
   - **Mix**: a stage "Mix points" right after "Mix filter", which rewrites the song's MixClosed (MixFilter.cs:122),
     before "Levels" and "Notes", as the mix filter is state and needs no notes.
   - **Notes**: a stage "Points" after "Expression" and before "Hook intro" (SongStages.cs:354-355). It adjusts each
@@ -608,7 +608,8 @@ the share of songs and parts where the song itself plays it.
       meter, as the view's bars do, the ending's in the last section's. A bracket has no This and Every. A list at a
       bracket the song does not play is not applied, whole, said on its bracket ("the song has no intro now", "the song
       has no final chord now"), the rule one (`SongEnds.NotTaken`), served on each lane of the view for the page's cells. At the hook intro, Tempo and Swing points are not applied ("the hook intro plays its
-      chorus's tempo"), as moving the tempo there would drop the quote (SongStages.cs:1173-1174), and a part's points are
+      chorus's tempo", "… its chorus's swing"): moving the tempo there would drop the quote (SongStages.cs:1173-1174), and
+      the intro swings under its chorus's own Swing lists, so that it stays what it quotes; and a part's points are
       not applied ("the hook intro plays its chorus's"); Fade and Mix filter apply. A tempo point at the ending
       multiplies the song's ritardando there, so the final chord slows further; a song's fade has no final chord to meet
       one. The words follow interaction.md §1's bracket names: "in the count-in", "in the hook intro", "in the ending".
@@ -654,7 +655,7 @@ the share of songs and parts where the song itself plays it.
       song leaves out. Each carries how many of the list's points it leaves out, all of them where the list plays on no
       note (`NotApplied.Points`).
 
-    `Check` refuses only a negative or non-number place, a lane not classed or not yet taking points, a part the lane
+    `Check` refuses only a negative or non-number place, a kind that is no lane, a read-only one, a part the lane
     is not for, the riff twin's Velocity and Timing ("follows the riff's"), and a value outside its least and most.
   - **No draws**: points draw nothing. A song with no points gets no layer and is made as now: 0 of 256, the
     fingerprint test its guard. From E3a2, the edited corpus draws point lists after its sets (`FormEdits.DrawPoint`),
@@ -671,11 +672,12 @@ the share of songs and parts where the song itself plays it.
     - outside, every note's onset in beats, pitch, and controllers, bend and velocity in force at its onset are
       unchanged: before the appearance and from one bar after it. Left out: the hook intro's window, [0, the origin
       less a bar), which quotes a chorus; risers (`Risers.IsRiser`), which follow their carrier's adjusted note
-      wherever it is (Risers.cs:39-44); and for Tempo and Swing, the same section's other appearances, as the tempo is
+      wherever it is (Risers.cs:39-44); and for Tempo, the same section's other appearances, as the tempo is
       read while the song is made and a section decides some things from every play of it (BrokenPulse lays a
       section's pulse at the fastest any play goes, BrokenPulse.cs:97). So a Tempo point re-composes its section a
       little, as a tempo edit does; a named test shows it, a ×2 point at the 2nd chorus moving the 1st chorus's
-      broken-chord pulse and nothing else there.
+      broken-chord pulse and nothing else there. The song's one echo, its length and whether it is heard once, is
+      unchanged for every lane.
 
     An explicit run of the same over 16 songs per lane prints the range seen.
   - **Nothing writes after a landing**, a rule test over the edited corpus: no stage after a landing changes that
@@ -818,13 +820,32 @@ the share of songs and parts where the song itself plays it.
   - makes `GetSwing` build the spans from the SwingDelay timeline as (Start, Origin, Warps), each span's group origin
     its section's start, so odd meters' warps and lilt or waltz bars do not shift;
   - snaps swing points, and steps their glides, to pairs;
-  - has every reader of the swing at a place use it.
+  - has every reader of the swing at a place use it, but a choice of the whole song's.
 
   The song's drawn swing (`song.Swing`), which generation reads (SongGenerator.cs:400-402, SongDescriptions.cs:174),
   stays the song's. No song changes: the engine's swing timeline holds one value. The Swing lane's points adjust
-  SwingDelay by adding, only where the song swings pairs (SwingDelay above 0; a lilt alone is not). Lilt and waltz are drawn beside it read-only. Until E5, the entry
-  takes no points: the lane has no handles, and its reason is its rowheader's description and the Playing block's
-  second line.
+  SwingDelay by adding, only where the song swings pairs (SwingDelay above 0; a lilt alone is not). Lilt and waltz are drawn beside it read-only.
+
+  As built:
+  - A point plays from the start of the pair it falls in, and a second point in one pair is not applied; a glide steps at
+    every pair's start. So a pair is swung by one value, its ends stay on the beat, and the time neither jumps nor turns
+    back where the swing changes; every bar keeps its seconds.
+  - Not applied, whole: a list in a song that swings no pairs ("the song does not swing"), and one where the section's
+    meter holds none ("no pair swings there, as its meter groups its notes otherwise"), which the page says up front, by the server's
+    words (the lane's `noPairs`).
+  - A hook intro swings as its chorus: the chorus's Swing lists land over it too, as its notes are quoted in beats and the
+    swing is placed at render; it keeps its quote, and takes no Swing list of its own ("the hook intro plays its chorus's
+    swing").
+  - The adjustment and the domain are an 8ths' pair's, scaled to the song's pair on the view's lane (`range`): ±0.125 of a
+    beat by 0.005 where the song swings 16ths. `Check`, which knows no song, takes ±0.25, clamped where it plays.
+  - The view serves the Swing lane's `pairs`, where each pair starts in a bar, for the intro, each appearance and the
+    ending; the page places, drags and steps its points at them, Shift or not.
+  - The swing's readers: at a place, Render (notes, ornaments, runs, program changes, risers, the mix filter's steps, the
+    controllers and bends) and `LaneViews.Clock`; the song's, `SongDecisions.Swing` (the meters' reach, the lanes' period,
+    whether the song swings, and "Expression choices", which leans a part's delay by its onsets over the whole song) and
+    the drawn one the descriptions and the report give. So a swing point leaves the song's echo as it was. A Tempo point
+    may move the echo's lean where it re-composes a broken pulse, as an edit of the notes does: the lean in 1 of 27
+    echoing songs at ×2, the echo in none (`SwingPointsTest.SongWideReport`).
 - **Generation kinds** (31, read only while a section's notes are drawn) are not playing lanes. Most are value lanes
   already: energy, rhythm, feel, the drums' time, a drum's role. Two more become **value lanes** (the owner, 21
   December), a line's **stepwiseness** and a part's **note dynamics** (step E4):
@@ -1163,7 +1184,7 @@ E5. Swing along the song: `Render.GetSwing` building (Start, Origin, Warps) span
    where the song swings pairs, the Swing entry taking points; ROADMAP's "No new devices" rewritten for swing (0 of
    256: the engine's swing holds one value; the edited corpus counted, as Swing joins `DrawPoint`). Tests: a swing
    point at the bridge swings the bridge only; one in a straight or a lilting, unswung song is not applied;
-   "Expression choices" and Render agree on the swing at a swung point; a 7/8 bar's warps unchanged by a point; the
+   a swing point leaves the song's echo as it was; a 7/8 bar's warps unchanged by a point; the
    page: the Swing lane takes a point and its reason is gone.
 E6. Choice points, the instrument at any beat (the owner's answer, 21 December): `Aggregation`'s lowest layer wins,
    the *choice* class, `given` as (beat, program) lists and `SectionInstrument` as stretches, the rules once per

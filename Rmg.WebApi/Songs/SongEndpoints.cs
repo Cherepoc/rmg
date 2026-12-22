@@ -311,10 +311,9 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
 ///     the kind's own, a multiplicative kind's factor (the tempo's of 120 beats a minute, the fade's share), and the timing's
 ///     milliseconds.
 /// </param>
-/// <param name="Highest">A lane's: the most its kind's value may come to, in the same unit as <paramref name="Lowest" />.</param>
+/// <param name="Highest">A lane's: the most its kind's value may come to, in the same unit as <paramref name="Lowest" />, the swing's, as its adjustment, an 8ths' pair's, a song's lane giving its own (<see cref="LaneResponse.Range" />).</param>
 /// <param name="Landing">A lane's: <c>song</c>, <c>mix</c> or <c>notes</c>.</param>
 /// <param name="Follows">A part's lane's: whose points a doubled note takes, <c>line</c> or <c>sound</c>.</param>
-/// <param name="NoPoints">A lane's: why it takes no points yet, bare, "the song swings as one"; none for one that does.</param>
 /// <param name="ValueEntry">
 ///     The section value that sets the same thing, by its name among the options' section values: the tempo's
 ///     <c>section.tempo</c>, the velocity's <c>levels</c>; none for any other.
@@ -326,7 +325,7 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
 /// </param>
 public sealed record LaneOption(string Name, string Kind, string Owner, string Label, string Unit, bool Whole, int Decimals, string Help, bool ReadOnly, string Plays, string Reads,
     ImmutableArray<string> Beside, ImmutableArray<string> NotFor, bool NotForDoubled, string? Join, string? Conversion, double? Least, double? Most, double? Step, double? Lowest,
-    double? Highest, string? Landing, string? Follows, string? NoPoints, string? ValueEntry, ImmutableArray<ImmutableArray<double>>? Mapping)
+    double? Highest, string? Landing, string? Follows, string? ValueEntry, ImmutableArray<ImmutableArray<double>>? Mapping)
 {
     public static LaneOption Of(LaneEntry entry) =>
         new(entry.Name, entry.Kind.Name, NameOf(entry.Owner.ToString()), entry.Label, entry.Unit, entry.Decimals == 0, entry.Decimals, entry.Help, !entry.IsLane,
@@ -334,7 +333,7 @@ public sealed record LaneOption(string Name, string Kind, string Owner, string L
             entry.IsLane ? entry.Kind.Aggregation == Aggregation.Multiplicative ? "multiply" : "add" : null,
             entry.IsLane && entry.Conversion != LaneConversion.None ? NameOf(entry.Conversion.ToString()) : null,
             entry.Adjustment?.Least, entry.Adjustment?.Most, entry.Adjustment?.Step, entry.Domain?.Lowest, entry.Domain?.Highest,
-            entry.Landing is { } landing ? NameOf(landing.ToString()) : null, entry.Follows is { } follows ? NameOf(follows.ToString()) : null, entry.NoPoints, entry.ValueEntry,
+            entry.Landing is { } landing ? NameOf(landing.ToString()) : null, entry.Follows is { } follows ? NameOf(follows.ToString()) : null, entry.ValueEntry,
             entry.Kind == StateKinds.Velocity ? [..LaneEntries.VelocityMapping.Select(x => ImmutableArray.Create(x.Sum, x.Midi))] : null);
 
     // a name as the page reads it, its first letter lower case

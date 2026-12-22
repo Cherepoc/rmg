@@ -346,13 +346,13 @@ export const pointsChoice = (name, part) => (part === null ? `${POINTS_PREFIX}${
 
 /**
  *     The lane a point list's choice names, { entry, part }, its entry one of the served lanes that takes points (not a
- *     read-only kind's, nor one that takes none yet), a song's of no part and a part's of a part it is for; null for any
+ *     read-only kind's), a song's of no part and a part's of a part it is for; null for any
  *     other choice, or until the lanes are served.
  */
 export function laneOf(choice) {
     const match = /^lane\.([^.]+)(?:\.([^.]+))?$/.exec(choice);
     const entry = match === null ? undefined : lanes.find((x) => x.name === match[1]);
-    if (entry === undefined || entry.readOnly || entry.noPoints != null) return null;
+    if (entry === undefined || entry.readOnly) return null;
     const part = match[2] ?? null;
     return (entry.owner === "song" ? part === null : part !== null && !entry.notFor.includes(part)) ? { entry, part } : null;
 }

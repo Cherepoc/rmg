@@ -3,7 +3,7 @@ import { changesOf, DEFAULT_LANES, defaultLanes, isKeyedByOption, isLaneEntry, i
 import { listenButton } from "./listen.js";
 import { keepChannels, keepRange } from "./midi-filter.js";
 import {
-    adjustmentAt, adjustmentAtY, adjustmentText, adjustmentY, defaultPlaying, DRAWN_WIDTH, isLaneKind, laneDescription, laneValueText, linePath, neutralOf, PLAYING_HEIGHT, PLAYING_HIGHEST,
+    AT_EDGE, adjustmentAt, adjustmentAtY, adjustmentText, adjustmentY, defaultPlaying, DRAWN_WIDTH, laneDescription, laneValueText, linePath, neutralOf, PLAYING_HEIGHT, PLAYING_HIGHEST,
     PLAYING_LOWEST, playingKey as laneKey, playingKeyOf, playingLanes, pointsPath, quartersBetween, rangeText, roundedAdjustment, scaleOf, stemsPath, stepAt, stepsWithin,
     takesPoints, timeAfterQuarters,
 } from "./playing.js";
@@ -5468,7 +5468,7 @@ export function createMap({
      *     A playing lane's drawing, once for the song at any scale, stretched along its track (daw §5, Drawn): its played value
      *     as a step line on its own scale, held for the song, a run of steps no farther apart than a 16th a line through them
      *     (playing.js linePath); a velocity's notes, its part's own take's, as stems on the same scale, in MIDI (its entry's
-     *     mapping, the velocity's alone, says its value is MIDI); and a lane of a kind that takes points (isLaneKind) the
+     *     mapping, the velocity's alone, says its value is MIDI); and a lane that takes points (takesPoints) the
      *     adjustment's axis, its none or ×1 along the middle, logarithmic for one that multiplies; where your points change it, the
      *     line as it would play without them, faint under it, on the same scale, and over it your points' adjustment on the axis
      *     (pointsPath). Where the part rests nothing but your points is drawn. Its scale
@@ -5498,7 +5498,7 @@ export function createMap({
         }
         if (from < seconds) spans.push(`<rect x="${x(from)}" y="0" width="${x(seconds - from)}" height="${height}" />`);
         const clip = `map-lane-clip-${++laneIds}`;
-        const axis = isLaneKind(lane) ? adjustmentY(lane.entry, height, lane.entry.join === "multiply" ? 1 : 0) : null;
+        const axis = takesPoints(lane) ? adjustmentY(lane.entry, height, lane.entry.join === "multiply" ? 1 : 0) : null;
         if (axis !== null) svg.dataset.axis = lane.entry.join === "multiply" ? "log" : "linear";
         svg.innerHTML = `<defs><clipPath id="${clip}">${spans.join("")}</clipPath></defs>`
             + `<g clip-path="url(#${clip})">`
@@ -5599,11 +5599,12 @@ export function createMap({
      *     Why a playing lane's cell takes no points, said where an edit is asked of it: a lane that takes none its description,
      *     "Melody legato: Read-only: …"; a bracket where the song plays none of its list, by the server's reason, "Tempo: the song
      *     has no intro now", "Melody velocity: the intro plays as the first section: its points are its", "Tempo: the hook intro
-     *     plays its chorus's tempo"; null where it takes them.
+     *     plays its chorus's tempo"; the swing's where the appearance's meter holds no pair, by the server's reason; null where
+     *     it takes them.
      */
     function noPointsWhy(lane, column) {
         if (!takesPoints(lane)) return `${lane.name}: ${laneDescription(lane)}`;
-        if (column >= 0 && column < endingColumn()) return null;
+        if (column >= 0 && column < endingColumn()) return lane.pairs?.[column + 1].length === 0 ? `${lane.name}: ${lane.noPairs}` : null;
         const why = lane.brackets[column < 0 ? "intro" : "ending"];
         if (why !== null) return `${lane.name}: ${why}`;
         return pointsPlace(column) === null ? `${lane.name}: the song has no ${column < 0 ? "intro" : "final chord"} now` : null;
@@ -5655,7 +5656,7 @@ export function createMap({
      *     their order along it; those past their bar's end or the appearance's left out, as the song leaves them out.
      */
     function placedPoints(lane, appearance, list) {
-        const points = list === undefined ? [] : pointsOf(list.option, lane.entry) ?? [];
+        const points = list === undefined ? [] : pointsOfList(list);
         const fits = (point) => {
             if (point.bar > appearance.barCount) return false;
             const { start, end } = barSpan(song.view, appearance, point.bar - 1);
@@ -5740,34 +5741,42 @@ export function createMap({
     }
 
     /**
-     *     The place nearest a time in an appearance a point is put at (daw §5): its bar, from 1, and its beat on the bar's beats,
-     *     the meter's, eighths in a /8 meter, or with <paramref name="isFine" /> (Shift) on its 16ths, written in quarters from
-     *     1; within the appearance, a place at a bar's end its next bar's first, the appearance's last bar's last beat at most.
+     *     The place nearest a time in an appearance a lane's point is put at (daw §5), of those its bars give (pointGrid), written
+     *     in quarters from 1; within the appearance, a place at a bar's end its next bar's first, the appearance's last bar's last
+     *     at most.
      */
-    function pointPlace(appearance, seconds, isFine) {
+    function pointPlace(lane, appearance, seconds, isFine) {
         const { bars } = song.view;
         let bar = 0;
         while (bar + 1 < appearance.barCount && bars[appearance.firstBar + bar + 1] <= seconds + 1e-6) bar++;
-        const { start, length, grid } = beatGrid(appearance, bar, isFine);
-        let quarters = Math.round(quartersBetween(tempoSteps(), start, Math.max(seconds, start)) / grid) * grid;
-        if (quarters > length - 1e-6) {
-            if (bar + 1 < appearance.barCount) return { bar: bar + 2, beat: 1 };
-            quarters = Math.ceil((length - 1e-6) / grid - 1) * grid;
-        }
-        return { bar: bar + 1, beat: Number((quarters + 1).toFixed(4)) };
+        // the bar's places and those of the bars beside it, the later of two as near
+        const far = (at) => Math.abs(quartersBetween(tempoSteps(), Math.min(at, seconds), Math.max(at, seconds)));
+        const near = [bar - 1, bar, bar + 1].filter((x) => x >= 0 && x < appearance.barCount)
+            .flatMap((x) => pointGrid(lane, appearance, x, isFine).map((quarters) => pointAt(x, quarters)))
+            .map((place) => ({ place, far: far(pointSeconds(appearance, place)) }));
+        return near.reduce((a, b) => (b.far <= a.far + 1e-6 ? b : a)).place;
     }
 
+    /** A bar of an appearance, from 0, and how far into it, in quarters, as a point's place, { bar, beat }, both from 1. */
+    const pointAt = (bar, quarters) => ({ bar: bar + 1, beat: Number((quarters + 1).toFixed(4)) });
+
     /**
-     *     A bar of an appearance's beats, from 0, as a point is placed on them (daw §5): { start, length, grid }, where it
-     *     starts, its length in quarters, and its beat in quarters, the meter's, an eighth in a /8 meter, or with
-     *     <paramref name="isFine" /> (Shift) a 16th.
+     *     Where a lane's points may be placed in a bar of an appearance, from 0 (daw §5), in quarters from its start: its beats,
+     *     the meter's, eighths in a /8 meter, or with <paramref name="isFine" /> (Shift) its 16ths; the swing's the starts of its
+     *     pairs, each swung as one (the server's LaneView.Pairs).
      */
-    function beatGrid(appearance, bar, isFine) {
+    function pointGrid(lane, appearance, bar, isFine) {
         const { start, end } = barSpan(song.view, appearance, bar);
         const meter = tempoChanges.findLast((x) => x.seconds <= start + 1e-6)?.meter;
         if (meter === undefined) throw new Error(`The song's file sets no meter by ${start} s.`);
         const length = quartersBetween(tempoSteps(), start, end);
-        return { start, length, grid: isFine ? 0.25 : length / Number(meter.split("/")[0]) };
+        const { pairs } = lane;
+        if (pairs !== null) {
+            const swung = appearance.bracket === "intro" ? pairs[0] : appearance.bracket === "ending" ? pairs.at(-1) : pairs[song.view.appearances.indexOf(appearance) + 1];
+            return swung.filter((x) => x < length - 0.01);
+        }
+        const grid = isFine ? 0.25 : length / Number(meter.split("/")[0]);
+        return Array.from({ length: Math.max(1, Math.ceil(length / grid - 0.01)) }, (_, i) => i * grid);
     }
 
     /**
@@ -5816,7 +5825,8 @@ export function createMap({
         handle.dataset.value = String(point.value);
         handle.style.left = `${(100 * (point.at - span.start)) / (span.end - span.start)}%`;
         handle.style.top = `${adjustmentY(lane.entry, height, point.value)}px`;
-        const played = stepAt(lane.steps, point.at);
+        // the step the point itself makes, served to the millisecond, so a hair after its place reckoned here
+        const played = stepAt(lane.steps, point.at + AT_EDGE);
         handle.title = `Bar ${point.bar} beat ${placeText(point.beat)}: ${adjustmentText(lane.entry, point.value)}${played === undefined ? "" : ` (${laneValueText(lane.entry, played[1])} here)`}`
             + `${point.glide ? ", gliding to it" : ""}`;
     }
@@ -5860,7 +5870,7 @@ export function createMap({
 
     /**
      *     A handle dragged (daw §5): up or down for its adjustment alone, rounded to its step's decimals or, with Ctrl or Cmd,
-     *     to its steps; along the lane for its place, snapped to the beat, with Shift to the 16th, within its appearance and
+     *     to its steps; along the lane for its place, snapped to the beat, with Shift to the 16th, the swing's to its pairs, within its appearance and
      *     held between its neighbours; shown on the page, its lane's points' path with it, and nothing asked of the server
      *     until it is let go of.
      */
@@ -5874,7 +5884,7 @@ export function createMap({
         const track = handle.closest(".map-track");
         const seconds = from.at + (dx / track.getBoundingClientRect().width) * song.view.seconds;
         const value = adjustmentAtY(lane.entry, height, adjustmentY(lane.entry, height, from.value) + dy, event.ctrlKey || event.metaKey);
-        const place = pointPlace(appearance, Math.min(Math.max(seconds, appearance.start), appearance.end), event.shiftKey);
+        const place = pointPlace(lane, appearance, Math.min(Math.max(seconds, appearance.start), appearance.end), event.shiftKey);
         const others = placedPoints(lane, appearance, listAt(lane, column).list).filter((x) => !isSamePlace(x, from));
         const at = pointSeconds(appearance, place);
         const before = others.findLast((x) => x.at < from.at);
@@ -5914,7 +5924,7 @@ export function createMap({
     /**
      *     A double click on a playing lane's empty part (daw §5): a point added there, snapped as a drag is, at the adjustment in
      *     force, gliding where a point comes before it in its appearance or the next one glides, and selected; one already
-     *     there selected. A lane that takes none, a bracket the song does not play and the hook intro's tempo and parts, say
+     *     there selected. A lane that takes none, a bracket the song does not play and the hook intro's tempo, swing and parts, say
      *     why, and so does the song's tail in the ending's cell, whose points are its appearances'.
      */
     function addPoint(lane, column, seconds, isFine) {
@@ -5930,7 +5940,7 @@ export function createMap({
             tell(`${capitalised(laneColumnName(column))} takes points on its last chord, from ${minutesAndSeconds(appearance.start)}`);
             return;
         }
-        const place = pointPlace(appearance, seconds, isFine);
+        const place = pointPlace(lane, appearance, seconds, isFine);
         const target = pointsTarget(lane, column);
         const there = target.points.find((x) => isSamePlace(x, place));
         if (there !== undefined) {
@@ -6062,7 +6072,7 @@ export function createMap({
      *     appearances that play their own; its slider while no list plays there, a change adding a point at the
      *     appearance's start, ticked in the same change; then a line for each point (pointLine); Add a point at the cursor,
      *     off with its reason where the cursor is elsewhere; and the link to the value entry that sets the same thing
-     *     (valueEntryLink). A lane that takes no points, a bracket the song does not play and the hook intro's tempo and parts
+     *     (valueEntryLink). A lane that takes no points, a bracket the song does not play and the hook intro's tempo, swing and parts
      *     say why (noPointsWhy); a bracket's has no This and Every (bracketBlock).
      */
     function playingBlock(lane, column) {
@@ -6174,7 +6184,7 @@ export function createMap({
 
     /**
      *     A point's line in the Playing block (daw §5, Its points): "Bar 3 (57), beat 1", its bar within its appearance and the
-     *     song's, as the ruler numbers it; its place stepper, a beat earlier or later, with Shift a 16th (stepPoint); its
+     *     song's, as the ruler numbers it; its place stepper, a beat earlier or later, with Shift a 16th, the swing's a pair (stepPoint); its
      *     adjustment's slider, its Glide and its Remove; focusing it selects its point, and Delete or Backspace in it removes it.
      *     Its controls are kept focused across a remake by the point's place in its list, which a step never changes.
      */
@@ -6195,7 +6205,7 @@ export function createMap({
             const button = keyed(html("button", "map-point-step", text), by < 0 ? "earlier" : "later");
             button.type = "button";
             button.setAttribute("aria-label", name);
-            button.title = `${name}, snapped to the beat as a drag is (Shift: a 16th)`;
+            button.title = `${name}, snapped ${lane.pairs !== null ? "to a pair's start as a drag is" : "to the beat as a drag is (Shift: a 16th)"}`;
             button.addEventListener("click", (event) => stepPoint(lane, column, point, by, event.shiftKey));
             return button;
         };
@@ -6211,7 +6221,8 @@ export function createMap({
         const remove = keyed(html("button", "map-point-remove", "Remove"), "remove");
         remove.type = "button";
         remove.addEventListener("click", () => removePoint(lane, column, point));
-        line.append(html("span", "map-point-place", place), step(-1, "◂", "A beat earlier"), step(1, "▸", "A beat later"), shown, glided, remove);
+        const unit = lane.pairs !== null ? "pair" : "beat";
+        line.append(html("span", "map-point-place", place), step(-1, "◂", `A ${unit} earlier`), step(1, "▸", `A ${unit} later`), shown, glided, remove);
         line.addEventListener("focusin", () => {
             if (!isSelectedPoint(point)) markPoint(point);
         });
@@ -6225,15 +6236,17 @@ export function createMap({
     }
 
     /**
-     *     A point moved a beat earlier or later by its line's stepper, with <paramref name="isFine" /> (Shift) a 16th, on its bar's
-     *     beats (beatGrid) and snapped as a drag is (pointPlace), within its appearance and held between its neighbours, which
-     *     is said where it cannot move.
+     *     A point moved a beat earlier or later by its line's stepper, with <paramref name="isFine" /> (Shift) a 16th, the swing's a
+     *     pair: to the place before or after it of those a drag snaps to (pointGrid), its bar's or the next's, within its
+     *     appearance and held between its neighbours, which is said where it cannot move.
      */
     function stepPoint(lane, column, point, by, isFine) {
         const appearance = pointsPlace(column);
-        const tempo = tempoSteps();
-        const quarters = quartersBetween(tempo, appearance.start, point.at) + by * beatGrid(appearance, point.bar - 1, isFine).grid;
-        const place = quarters < -1e-6 ? point : pointPlace(appearance, timeAfterQuarters(tempo, appearance.start, Math.max(quarters, 0)), isFine);
+        const placesOf = (bar) => (bar >= 0 && bar < appearance.barCount ? pointGrid(lane, appearance, bar, isFine) : []);
+        const [bar, here] = [point.bar - 1, point.beat - 1];
+        const inBar = by < 0 ? placesOf(bar).findLast((x) => x < here - 1e-4) : placesOf(bar).find((x) => x > here + 1e-4);
+        const beyond = by < 0 ? placesOf(bar - 1).at(-1) : placesOf(bar + 1)[0];
+        const place = inBar !== undefined ? pointAt(bar, inBar) : beyond !== undefined ? pointAt(bar + by, beyond) : point;
         const at = pointSeconds(appearance, place);
         const others = cellPoints(lane, column).filter((x) => !isSamePlace(x, point));
         const isBetween = !others.some((x) => (by < 0 ? x.at < point.at - 1e-6 && x.at >= at - 1e-6 : x.at > point.at + 1e-6 && x.at <= at + 1e-6));

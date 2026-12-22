@@ -386,7 +386,12 @@ public sealed class NotePointsTest
         {
             var span = map.Sections[index];
             if (lane.Owner == LaneOwner.Song)
+            {
+                // the swing's where the song swings pairs and the appearance's meter holds them
+                if (lane.Plays == LanePlays.SwingsPairs && !(song.Swing.Delay > 0 && span.Meter.SwingsPairs(song.Swing.Period)))
+                    continue;
                 return (song, index, null);
+            }
             var parts = SongParts.All.Where(x => !lane.NotFor.Contains(x) && x != TrackRole.RiffTwin).OrderBy(x => ((int)x + seed) % SongParts.All.Length);
             foreach (var part in parts)
             {
@@ -425,7 +430,7 @@ public sealed class NotePointsTest
     ///     The span rule for a lane: a list of a point at its least and one at its most, in an appearance where its kind plays,
     ///     makes a song that renders; inside the appearance what the lane moves changes, in some of the songs, where the kind's
     ///     value as played differs from the song's without it; and outside, before the appearance and after it, every note plays
-    ///     as it did, the hook intro's window and the risers left out; for the tempo the bar after the appearance, which the tempo
+    ///     as it did, the song's echo too, the hook intro's window and the risers left out; for the tempo the bar after the appearance, which the tempo
     ///     eases into, and the section's other appearances, which a section decides some things from every play of; and for a
     ///     lane of a part's steady sound on the last appearance the ending, whose notes keep the sound its last notes played in. Of
     ///     the seeds from 1 where the kind plays, as many as asked.
@@ -469,6 +474,8 @@ public sealed class NotePointsTest
                     .Order(StringComparer.Ordinal)
             ];
             await Assert.That(given.Rendered.Tracks.Select(x => x.Role)).IsEquivalentTo(song.Rendered.Tracks.Select(x => x.Role), CollectionOrdering.Matching).Because($"{choice}, seed {seed}");
+            // the song's one echo as it was, its length and whether it is heard once
+            await Assert.That((given.Rendered.Echo, given.Rendered.EchoOnce)).IsEqualTo((song.Rendered.Echo, song.Rendered.EchoOnce)).Because($"{choice}, seed {seed}");
             var (before, after) = (Notes(song, Outside, false), Notes(given, Outside, false));
             await Assert.That(after.Length).IsEqualTo(before.Length).Because($"{choice}, seed {seed}");
             var differs = before.Zip(after).Where(x => x.First != x.Second).Take(3).ToArray();
@@ -494,7 +501,7 @@ public sealed class NotePointsTest
     }
 
     /// <summary>The lanes that take points, by their names.</summary>
-    public static IEnumerable<string> Taking() => LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null).Select(x => x.Name);
+    public static IEnumerable<string> Taking() => LaneEntries.All.Where(x => x.Adjustment is not null).Select(x => x.Name);
 
     /// <summary>A rule: a lane's points change what it moves in their appearance alone, on two songs per lane where its kind plays.</summary>
     [Test]
@@ -575,12 +582,16 @@ public sealed class NotePointsTest
             bool Some(Set list) => Of(list) is not null;
             var brackets = lists.Where(x => x.Bracket is not null).ToArray();
             return (Lists: lists.Length, Applied: lists.Count(x => !Some(x)), InPart: lists.Count(x => Some(x) && !Whole(x)), Brackets: brackets.Length, BracketsApplied: brackets.Count(x => !Some(x)),
+                Swings: lists.Count(x => x.Choice == "lane.swing"), SwingsLeft: lists.Where(x => x.Choice == "lane.swing").Select(Of).OfType<NotApplied>().Select(x => x.Reason).ToArray(),
+                SwingsPairs: plain.Swing.Delay > 0,
                 Why: brackets.Select(Of).OfType<NotApplied>().Select(x => x.Reason).ToArray());
         });
         var (lists, applied, inPart) = (measured.Sum(x => x.Lists), measured.Sum(x => x.Applied), measured.Sum(x => x.InPart));
         var (brackets, bracketsApplied) = (measured.Sum(x => x.Brackets), measured.Sum(x => x.BracketsApplied));
         Console.WriteLine($"{lists} point lists drawn on 64 edited songs, {(double)lists / 64:F1} a song: {(double)applied / lists:P0} applied, {(double)inPart / lists:P0} in part");
         Console.WriteLine($"{brackets} of them in a bracket, on {measured.Count(x => x.Brackets > 0)} songs: {(double)bracketsApplied / Math.Max(1, brackets):P0} applied");
+        Console.WriteLine($"{measured.Sum(x => x.Swings)} of them of the swing, in the {measured.Count(x => x.SwingsPairs)} songs that swing pairs, but {measured.Sum(x => x.SwingsLeft.Length)}: {string.Join("; ", measured.SelectMany(x => x.SwingsLeft))}");
+        await Assert.That(measured.Any(x => x.Swings > 0 && !x.SwingsPairs)).IsFalse();
         foreach (var why in measured.SelectMany(x => x.Why).Select(x => System.Text.RegularExpressions.Regex.Replace(x, "the [a-z -]+ plays", "a part plays")).GroupBy(x => x).OrderByDescending(x => x.Count()))
             Console.WriteLine($"  {why.Count()} not applied: {why.Key}");
         await Assert.That(lists).IsGreaterThan(64);

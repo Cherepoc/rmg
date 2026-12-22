@@ -23,7 +23,7 @@ public sealed class SwingTempoTest
     [Test]
     public async Task ADrawnSwing_LeavesItsSecondNoteATenthOfASecond_AtTheSongsTempo()
     {
-        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("jazz"))));
+        var songs = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unpointed(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre("jazz")))));
         var swung = songs.Select(x => (Song: x, Second: SecondNote(x))).Where(x => x.Second is not null).ToArray();
         var tempos = swung.Select(x => x.Song.Song.TrackEventStateTimelineMap.CommonStateTimelineMap.GetStateTimeline(StateKinds.Tempo).GetEffectiveValueAt(0) * Meter.BaseTempo).ToArray();
         Console.WriteLine($"{swung.Length} of 64 swung; the second note {swung.Min(x => x.Second!.Value) * 1000:0} ms at the shortest; " +

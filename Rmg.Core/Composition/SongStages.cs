@@ -939,7 +939,8 @@ internal static class SongStages
     internal static SongDraft ExpressionChoices(SongDecisions song, SongDraft draft)
     {
         var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
-        var swing = Rendering.Render.GetSwing(draft.Timeline.CommonStateTimelineMap, song.Form.Map);
+        // the song's own swing, without its points, which change an appearance and no choice of the whole song
+        var swing = song.Swing.Over(song.Form.Map);
         var switched = new Dictionary<(int Index, int Track), SectionEffects>();
         // a part's effects in an appearance as switched, a twin's its riff's
         SectionEffects EffectsAt(int index, int track, SectionEffects carried)
@@ -994,7 +995,7 @@ internal static class SongStages
                 track => song.Stream(SongStream.Pinch, song.DrawsAs(track)),
                 song.Genre,
                 song.DrawsAs,
-                // a part's onsets as they sound, swung, as the delay waits in time, not in the grid's beats; none of a part with no
+                // a part's onsets as the song swings them, as the delay waits in time, not in the grid's beats; none of a part with no
                 // notes yet, a soloist's before its solos, which leans its delay no way
                 track => draft.Timeline.TrackTimelineMap.TryGetValue(track, out var timeline)
                     ? [..timeline.EventTimeline.Select(x => swing.Apply(x.Position)).Distinct().Order()]

@@ -24,14 +24,14 @@ public sealed record SongEnds(IntroKind Intro, bool IntroTakesTime, EndingKind E
     /// <summary>
     ///     Why a lane's list in a bracket plays nowhere, none where it plays: an intro of no time of its own, a cold start's; an
     ///     intro of entries, which plays as the first section, its window before it playing that section's lists; the hook
-    ///     intro's tempo and parts, which it plays as its chorus; an ending of no final chord, a fade's or an open one's.
+    ///     intro's tempo, swing and parts, which it plays as its chorus; an ending of no final chord, a fade's or an open one's.
     /// </summary>
     public string? NotTaken(Bracket bracket, LaneEntry lane, TrackRole? part) => bracket switch
     {
         Bracket.Intro when Intro == IntroKind.Entries => "the intro plays as the first section: its points are its",
         Bracket.Intro when !IntroTakesTime => "the song has no intro now",
         Bracket.Intro when Intro == IntroKind.Hook && part is not null => "the hook intro plays its chorus's",
-        Bracket.Intro when Intro == IntroKind.Hook && lane.Kind == StateKinds.Tempo => $"the hook intro plays its chorus's {lane.Label.ToLowerInvariant()}",
+        Bracket.Intro when Intro == IntroKind.Hook && (lane.Kind == StateKinds.Tempo || lane.Kind == StateKinds.SwingDelay) => $"the hook intro plays its chorus's {lane.Label.ToLowerInvariant()}",
         Bracket.Ending when !HasFinalChord => "the song has no final chord now",
         _ => null
     };
@@ -44,18 +44,23 @@ public sealed record SongEnds(IntroKind Intro, bool IntroTakesTime, EndingKind E
 ///     or to the appearance's end, a glide reaching it in 16ths from the point before or the appearance's start, a straight line on
 ///     the lane's axis, and a point past its bar's or its appearance's end, or at another's place, is not applied, said on its list.
 ///     The intro and the ending's final chord take lists of their own (<see cref="Bracket" />), placed as an appearance's, but
-///     for the hook intro's tempo and parts, which it plays as its chorus; an intro of entries plays as the first section, its
-///     window before it the first section's lists. A landing draws nothing, and leaves a song given no points as it was.
+///     for the hook intro's tempo, swing and parts, which it plays as its chorus, its swing's lists over it too; an intro of
+///     entries plays as the first section, its window before it the first section's lists. The swing's points play where the song
+///     swings pairs alone, each at its pair's start and a glide stepped from pair to pair, so that every pair is swung as one, its
+///     ends on the beat. A landing draws nothing, and leaves a song given no points as it was.
 /// </summary>
 internal static class LanePoints
 {
     /// <summary>How far apart a glide's steps are, in beats: a 16th.</summary>
     private const double GlideStep = 0.25;
 
+    /// <summary>Why a swing list plays nowhere where the meter holds none of the pairs the song swings, as the view tells it too (<see cref="LaneView.NoPairs" />).</summary>
+    internal const string NoPairs = "no pair swings there, as its meter groups its notes otherwise";
+
     /// <summary>The layer the points are, as the states read from it record it.</summary>
     private const string LayerName = "Points";
 
-    /// <summary>The song's lanes' points, its tempo's and its fade's, on its timeline before the notes, which every stage after reads as played.</summary>
+    /// <summary>The song's lanes' points, its tempo's, its swing's and its fade's, on its timeline before the notes, which every stage after reads as played.</summary>
     internal static SongDraft Song(SongDecisions song, SongDraft draft) => Land(song, draft, LaneLanding.Song);
 
     /// <summary>The mix filter's points, on the timeline its stage wrote (<see cref="MixFilter" />).</summary>
@@ -64,19 +69,19 @@ internal static class LanePoints
     private static SongDraft Land(SongDecisions song, SongDraft draft, LaneLanding landing)
     {
         var map = song.Form.Map;
-        ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == landing && x.NoPoints is null)];
+        ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == landing)];
         // each lane's adjustment where it changes, and each list's points left out
         var steps = lanes.ToDictionary(x => x, _ => new SortedDictionary<double, double>());
         var left = new List<(Set List, string Reason, int Points)>();
         foreach (var list in Placed(song, lanes, left))
-            Steps(steps[list.Lane], list.Span, list.Fit, list.Lane.Kind.Aggregation == Aggregation.Multiplicative);
+            Steps(steps[list.Lane], list.Span, list.Fit, list.Lane.Kind.Aggregation == Aggregation.Multiplicative, list.Pairs);
 
         if (steps.Values.All(x => x.Count == 0) && left.Count == 0)
             return draft;
 
         var common = draft.Timeline.CommonStateTimelineMap;
         var layers = lanes.Where(x => steps[x].Count > 0)
-            .Select(x => (Kind: Kind(x), Layer: Layer(Kind(x), common.GetStateTimeline(Kind(x)), [..steps[x].Select(s => (s.Key, s.Value))], x.Domain!.Value, map.Duration)))
+            .Select(x => (Kind: Kind(x), Layer: Layer(Kind(x), common.GetStateTimeline(Kind(x)), [..steps[x].Select(s => (s.Key, s.Value))], x.In(song.Swing).Domain!.Value, map.Duration)))
             .ToArray();
         return draft with
         {
@@ -99,7 +104,7 @@ internal static class LanePoints
     internal static SongDraft Notes(SongDecisions song, SongDraft draft)
     {
         var map = song.Form.Map;
-        ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes && x.NoPoints is null)];
+        ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes)];
         var left = new List<(Set List, string Reason, int Points)>();
         var placed = Placed(song, lanes, left).ToArray();
         if (placed.Length == 0 && left.Count == 0)
@@ -111,7 +116,7 @@ internal static class LanePoints
         {
             var key = (list.Lane, list.Part ?? throw new InvalidOperationException($"{list.List.Choice} names no part."));
             Steps(steps.TryGetValue(key, out var made) ? made : steps[key] = new SortedDictionary<double, double>(), list.Span, list.Fit,
-                list.Lane.Kind.Aggregation == Aggregation.Multiplicative);
+                list.Lane.Kind.Aggregation == Aggregation.Multiplicative, list.Pairs);
         }
         var adjustments = steps.ToDictionary(x => x.Key, x => (Positions: x.Value.Keys.ToArray(), Values: x.Value.Values.ToArray()));
         // the adjustment a part's lane makes at a position, none before its first step
@@ -240,22 +245,30 @@ internal static class LanePoints
     ///     Each appearance's lists of the lanes given, and each bracket's, the intro's first and the ending's last, in the song's
     ///     order, each lane's in its name's, with the span its points are placed in, its words, and the points that fit in it
     ///     placed in the song, in order; those past their bar's or the span's end, or at another's place, said on their lists, and
-    ///     a list in a bracket the song does not play there (<see cref="SongEnds.NotTaken" />) said whole. An intro of entries'
-    ///     window before the first section plays the first section's lists as it plays its bars, quoted: those that fall past it
-    ///     left out unsaid, as the section plays them.
+    ///     a list in a bracket the song does not play there (<see cref="SongEnds.NotTaken" />), or of its swing where no pair
+    ///     swings, said whole; the swing's points each at the start of the pair it falls in, with the span's pairs' starts, which
+    ///     its glides step at. An intro of entries' window before the first section plays the first section's lists as it plays its
+    ///     bars, quoted, and a hook intro its chorus's of its swing, its notes quoted with their own: those that fall past it left
+    ///     out unsaid, as the section plays them.
     /// </summary>
-    private static IEnumerable<(LaneEntry Lane, TrackRole? Part, SectionSpan Span, string Where, Bracket? Bracket, bool Quoted, Set List, ImmutableArray<(double Position, LanePoint Point)> Fit)>
+    private static IEnumerable<(LaneEntry Lane, TrackRole? Part, SectionSpan Span, string Where, Bracket? Bracket, bool Quoted, Set List, ImmutableArray<(double Position, LanePoint Point)> Fit,
+            ImmutableArray<double>? Pairs)>
         Placed(SongDecisions song, ImmutableArray<LaneEntry> lanes, List<(Set List, string Reason, int Points)> left)
     {
         var map = song.Form.Map;
         var ends = SongEnds.Of(map);
         var brackets = Brackets(map);
-        var first = map.Sections.IsEmpty ? ImmutableDictionary<string, Set>.Empty : song.Sets.PointsAt(song.KeyOf(map.Sections[0].SectionId), song.AppearancesAt[0]);
+        ImmutableDictionary<string, Set> ListsAt(int index) => song.Sets.PointsAt(song.KeyOf(map.Sections[index].SectionId), song.AppearancesAt[index]);
+        // an intro that plays as a section, a hook's of its swing's lists alone
+        var intro = map.Origin > TimelineItem.Tolerance ? map.PlayingAt(0) : null;
+        var swing = LaneEntries.ChoiceOf(LaneEntries.Of("swing"), null);
         IEnumerable<(Bracket? Bracket, bool Quoted, int Index, SectionSpan? Span, string Words, ImmutableDictionary<string, Set> Lists)> places =
         [
             (Bracket.Intro, false, -1, brackets.Intro?.Span, brackets.Intro?.Words ?? "the intro", song.Sets.PointsIn(Bracket.Intro)),
-            ..map.Window is { } window ? [((Bracket?)null, true, 0, (SectionSpan?)window, "", first)] : Array.Empty<(Bracket?, bool, int, SectionSpan?, string, ImmutableDictionary<string, Set>)>(),
-            ..map.Sections.Select((span, index) => ((Bracket?)null, false, index, (SectionSpan?)span, "", song.Sets.PointsAt(song.KeyOf(span.SectionId), song.AppearancesAt[index]))),
+            ..intro is { } play
+                ? [((Bracket?)null, true, play.Index, (SectionSpan?)play.Span, "", ListsAt(play.Index).Where(x => map.Intro.Kind != IntroKind.Hook || x.Key == swing).ToImmutableDictionary())]
+                : Array.Empty<(Bracket?, bool, int, SectionSpan?, string, ImmutableDictionary<string, Set>)>(),
+            ..map.Sections.Select((span, index) => ((Bracket?)null, false, index, (SectionSpan?)span, "", ListsAt(index))),
             (Bracket.Ending, false, map.Sections.Length, brackets.Ending, "the ending", song.Sets.PointsIn(Bracket.Ending))
         ];
         foreach (var (bracket, quoted, index, span, words, lists) in places)
@@ -266,8 +279,13 @@ internal static class LanePoints
                     continue;
                 var points = SongSets.PointsOf(list.Option!, lane.Kind.Aggregation == Aggregation.Additive)
                              ?? throw new InvalidOperationException($"{list.Choice}'s points {list.Option} were not checked.");
-                // a bracket the song does not play, an intro of entries, and the hook intro's tempo and parts, which it plays as its chorus
-                if ((bracket is { } at ? ends.NotTaken(at, lane, part) : null) is { } whole)
+                var where = bracket is null ? Appearance(song, index, list.Appearance is null) : words;
+                ImmutableArray<double>? pairs = lane.Plays == LanePlays.SwingsPairs ? span is { } over && song.Swing.Delay > 0 ? PairsOver(map, over, song.Swing.Period) : [] : null;
+                // a bracket the song does not play, an intro of entries, and the hook intro's tempo, swing and parts, which it plays
+                // as its chorus; and the swing where the song swings no pairs, or the meter there holds none
+                var why = (bracket is { } at ? ends.NotTaken(at, lane, part) : null)
+                          ?? (pairs is not { IsEmpty: true } ? null : song.Swing.Delay > 0 ? NoPairs : "the song does not swing");
+                if (why is { } whole)
                 {
                     left.Add((list, whole, points.Length));
                     continue;
@@ -278,14 +296,28 @@ internal static class LanePoints
                 var pastBar = placed.Where(x => x.Point.Beat - 1 >= within.Meter.BarDuration - TimelineItem.Tolerance).ToArray();
                 var pastEnd = placed.Except(pastBar).Where(x => x.Position >= within.End - TimelineItem.Tolerance).ToArray();
                 var kept = placed.Except(pastBar).Except(pastEnd).ToArray();
+                // the swing's at the start of the pair it falls in, which is swung as one, a second in the pair at the first's place
+                if (pairs is { } starts)
+                    kept = [..kept.Select(x => (x.Point, starts.LastOrDefault(at => at <= x.Position + TimelineItem.Tolerance && x.Position < at + song.Swing.Period - TimelineItem.Tolerance, x.Position)))];
                 var fit = kept.DistinctBy(x => Math.Round(x.Position, 9)).OrderBy(x => x.Position).ToArray();
-                var where = bracket is null ? Appearance(song, index, list.Appearance is null) : words;
                 if (!quoted)
                     left.AddRange(new[] { (pastBar.Length, $"past its bar's end in {where}"), (pastEnd.Length, $"past {where}'s end"), (kept.Length - fit.Length, $"at another point's place in {where}") }
                     .Where(x => x.Item1 > 0).Select(x => (list, $"{x.Item1} of {placed.Length} points {x.Item2}", x.Item1)));
-                yield return (lane, part, within, where, bracket, quoted, list, [..fit.Select(x => (x.Position, x.Point))]);
+                yield return (lane, part, within, where, bracket, quoted, list, [..fit.Select(x => (x.Position, x.Point))], pairs);
             }
         }
+    }
+
+    /// <summary>Where each pair the swing moves starts in a span, in order, counted from where the span's groups are (<see cref="Swing.GroupedFrom" />), one the span starts inside at its start.</summary>
+    private static ImmutableArray<double> PairsOver(SongMap map, SectionSpan span, double period)
+    {
+        var (from, meter) = Swing.GroupedFrom(map).Last(x => x.Start <= span.Start + TimelineItem.Tolerance);
+        var inBar = Swing.PairsIn(meter, period);
+        return
+        [
+            ..Enumerable.Range(0, (int)Math.Ceiling((span.End - from) / meter.BarDuration)).SelectMany(bar => inBar.Select(x => from + bar * meter.BarDuration + x))
+                .Where(x => x + period > span.Start + TimelineItem.Tolerance && x < span.End - TimelineItem.Tolerance).Select(x => Math.Max(x, span.Start))
+        ];
     }
 
     /// <summary>
@@ -356,18 +388,20 @@ internal static class LanePoints
 
     /// <summary>
     ///     An appearance's adjustment where it changes, written into a lane's: unadjusted from its start, each point held to the
-    ///     next, a glide reaching it in 16ths from the point before or the start, and unadjusted again from its end. A glide is a
-    ///     straight line on its lane's axis: an added adjustment's even steps, a factor's even ratios.
+    ///     next, a glide reaching it in 16ths, or a step a pair, from the point before or the start, and unadjusted again from its
+    ///     end. A glide is a straight line on its lane's axis: an added adjustment's even steps, a factor's even ratios.
     /// </summary>
     /// <param name="points">The points that fit in it, in order, each at its place in the song.</param>
     /// <param name="multiplies">Whether the lane's adjustment is a factor, its neutral 1 and its glide's steps ratios, rather than added, its neutral 0.</param>
-    private static void Steps(SortedDictionary<double, double> steps, SectionSpan span, ImmutableArray<(double Position, LanePoint Point)> points, bool multiplies)
+    /// <param name="pairs">Where a glide steps, the swing's pairs' starts; none for every 16th.</param>
+    private static void Steps(SortedDictionary<double, double> steps, SectionSpan span, ImmutableArray<(double Position, LanePoint Point)> points, bool multiplies,
+        ImmutableArray<double>? pairs)
     {
         var (from, value) = (span.Start, multiplies ? 1.0 : 0.0);
         foreach (var (position, point) in points)
         {
             if (point.Glide)
-                for (var at = from + GlideStep; at < position - TimelineItem.Tolerance; at += GlideStep)
+                foreach (var at in pairs?.Where(x => x > from + TimelineItem.Tolerance && x < position - TimelineItem.Tolerance) ?? Sixteenths(from, position))
                 {
                     var share = (at - from) / (position - from);
                     steps[at] = multiplies ? value * Math.Pow(point.Value / value, share) : value + (point.Value - value) * share;
@@ -377,6 +411,13 @@ internal static class LanePoints
         }
 
         steps[span.End] = multiplies ? 1 : 0;
+    }
+
+    /// <summary>Every 16th from a place on, after it and before the place given.</summary>
+    private static IEnumerable<double> Sixteenths(double from, double to)
+    {
+        for (var at = from + GlideStep; at < to - TimelineItem.Tolerance; at += GlideStep)
+            yield return at;
     }
 
     /// <summary>

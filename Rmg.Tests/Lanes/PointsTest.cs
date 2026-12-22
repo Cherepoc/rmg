@@ -48,8 +48,8 @@ public sealed class PointsTest
     [Test]
     public async Task AListOfEachLane_IsMadeAndServed_ItsSectionsDrawnAsTheyWere()
     {
-        ImmutableArray<string> taking = [..LaneEntries.All.Where(x => x.Adjustment is not null && x.NoPoints is null).Select(x => x.Name)];
-        await Assert.That(taking).IsEquivalentTo(["tempo", "fade", "mixFilter", "velocity", "timing", "tone", "pump", "vibrato", "tremolo", "filterDepth", "autoPan", "reverb", "chorus"]);
+        ImmutableArray<string> taking = [..LaneEntries.All.Where(x => x.Adjustment is not null).Select(x => x.Name)];
+        await Assert.That(taking).IsEquivalentTo(["tempo", "swing", "fade", "mixFilter", "velocity", "timing", "tone", "pump", "vibrato", "tremolo", "filterDepth", "autoPan", "reverb", "chorus"]);
         foreach (var (song, index) in Middles(8))
         {
             // and each of the parts' lanes on the bass, the drums' velocity and timing
@@ -61,7 +61,7 @@ public sealed class PointsTest
             var given = With(song, [List(song, index, "tempo", "1:1:1.1 2:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5 3:1:-0.25"), ..parts]);
             var lanes = SongViews.Make(given.Song, given.Rendered, given.Trace, given.VariantTrace).Lanes;
             // the song's lanes' unadjusted steps served; a part's are its notes' (E3b1)
-            foreach (var name in taking.Where(x => LaneEntries.Of(x).Owner == LaneOwner.Song))
+            foreach (var name in taking.Where(x => LaneEntries.Of(x).Owner == LaneOwner.Song && x != "swing"))
                 await Assert.That(lanes.Single(x => x.Name == name).Unadjusted).IsNotNull().Because($"seed {song.Seed}, {name}");
             await Assert.That(SongViews.Make(song.Song, song.Rendered, song.Trace, song.VariantTrace).Lanes.All(x => x.Unadjusted is null)).IsTrue().Because($"seed {song.Seed}");
             await Assert.That(given.Variants.SetEquals(song.Variants)).IsTrue().Because($"seed {song.Seed}");
@@ -378,7 +378,8 @@ public sealed class PointsTest
                      ("timing.melody", "1:1:+60", "adjust it from -50 to 50"),
                      ("velocity.riffTwin", "1:1:+0.3", "velocity.riffTwin takes no points: it follows the riff's."),
                      ("timing.riffTwin", "1:1:+20", "timing.riffTwin takes no points: it follows the riff's."),
-                     ("swing", "1:1:+0.1", "Swing takes no points yet: the song swings as one."),
+                     ("swing.bass", "1:1:+0.1", "is not a lane of the bass"),
+                     ("swing", "1:1:+0.3", "adjust it from -0.25 to 0.25"),
                      ("tempo", null, "by its option alone"),
                      ("tempo", "", "by its option alone"),
                      ("tempo", "-1:1:1.1", "by its option alone"),
@@ -399,6 +400,7 @@ public sealed class PointsTest
 
         Check("tempo", "1:1:1.1 3:2.25:0.9g");
         Check("fade", "4:1:0.5g");
+        Check("swing", "1:1:-0.05 3:1:+0.1g");
         Check("mixFilter", "1:1:+0.5 2:1:-0.25 3:1:0g");
         Check("velocity.bass", "1:1:+0.3 2:1:-0.3g");
         Check("timing.drum", "1:1:-20");
@@ -519,6 +521,7 @@ public sealed class PointsTest
             TestCorpus.Streamed(Enumerable.Range(0, 8), seed => TestCorpus.Unset(TestCorpus.Get(seed, overrides))).Select(x => (x, x.Map.Sections.Length / 2))
                 .Where(x => x.x.Map.Sections[x.Item2].BarCount >= 4);
         var songs = Middles(16)
+            .Concat(Forced(new SongOverrides(Swing: 0.6)))
             .Concat(Forced(new SongOverrides(Genre: GenrePresets.With("trap", GenreChoices.Intro, ("hook", 1)))))
             .Concat(Forced(new SongOverrides(Genre: GenrePresets.Genre("techno"))))
             .Concat(Forced(new SongOverrides(Facets: TestCorpus.FacetsOf((Facet.Form, 1), (Facet.Melody, 1), (Facet.Fills, 1)),
@@ -528,7 +531,7 @@ public sealed class PointsTest
         foreach (var (song, index) in songs)
         {
             var part = song.Song.TrackDefinitions.Values.Select(x => x.Role).FirstOrDefault(x => x is TrackRole.Bass or TrackRole.Melody or TrackRole.Chords, TrackRole.Drum);
-            var given = With(song, [List(song, index, "tempo", "1:1:1.1 3:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5"),
+            var given = With(song, [List(song, index, "tempo", "1:1:1.1 3:1:0.9g"), List(song, index, "fade", "1:1:0.5"), List(song, index, "mixFilter", "1:1:+0.5"), List(song, index, "swing", "1:1:-0.1 3:1:+0.1g"),
                 ..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes && !x.NotFor.Contains(part)).Select(x => List(song, index, $"{x.Name}.{GenreChoices.Name(part.ToString())}", "1:1:+1 2:1:-1g"))]);
             var landed = new Dictionary<IStateKind, string>();
             Dictionary<string, string>? kept = null;

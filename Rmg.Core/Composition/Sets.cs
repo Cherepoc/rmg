@@ -1269,7 +1269,7 @@ public sealed class SongSets
     }
 
     /// <summary>
-    ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points now, a part's of a part it is
+    ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points, a part's of a part it is
     ///     for and the song's of none, but the riff twin's lanes of its line, which follows the riff's, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
     ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, one
     ///     point at a place, and one in a bracket with no section and no appearance.
@@ -1282,8 +1282,6 @@ public sealed class SongSets
             throw new ArgumentException($"{set.Choice} is drawn read-only: {lane.Help}.", nameof(set));
         if (lane.Owner == LaneOwner.Song ? part is not null : part is not { } role || lane.NotFor.Contains(role) || !SongParts.All.Contains(role))
             throw new ArgumentException($"{set.Choice} is not a lane of {(part is { } named ? $"the {SongDescriptions.PartName(named)}" : "the song")}.", nameof(set));
-        if (lane.NoPoints is { } why)
-            throw new ArgumentException($"{(part is { } of ? $"{Capitalized(SongDescriptions.PartName(of))} {lane.Label.ToLowerInvariant()}" : lane.Label)} takes no points yet: {why}.", nameof(set));
         if (part is { } on && LaneEntries.ReadOnlyOn(lane, on) is { } follows)
             throw new ArgumentException($"{set.Choice} takes no points: it {follows}.", nameof(set));
         if (set.Value is not null || set.Option is not { } option || PointsOf(option, lane.Kind.Aggregation == Aggregation.Additive) is not { } points)

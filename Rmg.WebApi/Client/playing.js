@@ -23,7 +23,7 @@ export const SMALLEST_STEP = 2;
 export const DRAWN_WIDTH = 10000;
 
 /** How near an appearance's edge a step is still at it, in seconds: steps are served to the millisecond. */
-const AT_EDGE = 0.005;
+export const AT_EDGE = 0.005;
 
 /** A playing lane's key, as Lanes ▾, the lanes grid and the choice kept in this browser name it: "lane:tempo", "lane:velocity:bass". */
 export const playingKey = (name, part) => (part === null ? `lane:${name}` : `lane:${name}:${part}`);
@@ -35,9 +35,9 @@ export function playingKeyOf(key) {
 }
 
 /**
- *     The playing lanes a song has, each { key, part, entry, steps, unadjusted, reason }: every lane its view serves whose
+ *     The playing lanes a song has, each { key, part, entry, steps, unadjusted, reason, brackets, pairs, noPairs }: every lane its view serves whose
  *     entry the options serve, its steps as it would play without your points where they change it (null elsewhere), the song's, then each of <paramref name="parts" />' in their order, each in the entries' order; a
- *     part's where it is one of them. Its reason, the song's own, why it takes no points in this song beyond its entry's.
+ *     part's where it is one of them; the swing's entry with its range in this song, in place of its own. Its reason, the song's own, why it takes no points in this song beyond its entry's.
  *     A lane whose entry is not served is left out, said in the console.
  */
 export function playingLanes(served, entries, parts) {
@@ -50,30 +50,30 @@ export function playingLanes(served, entries, parts) {
             return false;
         })
         .filter((lane) => lane.part === null || parts.includes(lane.part))
-        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: entries[named(lane)], steps: lane.steps, unadjusted: lane.unadjusted ?? null, reason: lane.readOnly,
+        .map((lane) => ({ key: playingKey(lane.name, lane.part), part: lane.part, entry: { ...entries[named(lane)], ...lane.range }, order: named(lane), steps: lane.steps, unadjusted: lane.unadjusted ?? null, reason: lane.readOnly,
             // why a list in each bracket plays nowhere in this song, as the server leaves it out; null where it plays
-            brackets: { intro: lane.intro ?? null, ending: lane.ending ?? null } }))
-        .sort((a, b) => order(a) - order(b) || entries.indexOf(a.entry) - entries.indexOf(b.entry));
+            brackets: { intro: lane.intro ?? null, ending: lane.ending ?? null },
+            // the swing's: where each pair its points are placed at starts in a bar, of the intro, each appearance and the ending
+            // and why a list plays nowhere in an appearance with none
+            pairs: lane.pairs ?? null, noPairs: lane.noPairs ?? null }))
+        .sort((a, b) => order(a) - order(b) || a.order - b.order);
 }
 
-/** Whether a playing lane takes points in this song: its entry's kind takes them, and does so now, and the song gives no reason it does not. */
-export const takesPoints = (lane) => isLaneKind(lane) && lane.entry.noPoints == null;
-
 /**
- *     Whether a playing lane is of a kind that takes points in this song, whether it takes them yet or not: a lane's kind,
+ *     Whether a playing lane takes points in this song: a lane's kind,
  *     not a read-only one (the swing's pair, its lilt, a stroke), and the song gives no reason it does not (a straight
  *     song's swing). Its adjustment's axis is drawn, and a song's that moves inside an appearance shows by default.
  */
-export const isLaneKind = (lane) => !lane.entry.readOnly && lane.reason == null;
+export const takesPoints = (lane) => !lane.entry.readOnly && lane.reason == null;
 
 /**
  *     What a playing lane is, as its head's description says it: why it takes no points, the song's reason first ("This song
- *     does not swing."), then its entry's, a read-only kind's or one that takes none yet; else what it is.
+ *     does not swing."), then its entry's, a read-only kind's; else what it is.
  */
 export function laneDescription(lane) {
     const { entry } = lane;
     const help = entry.help === "" ? null : `${entry.help.charAt(0).toUpperCase()}${entry.help.slice(1)}.`;
-    const words = entry.readOnly ? [lane.reason, help === null ? null : `Read-only: ${entry.help}.`] : [lane.reason, help, entry.noPoints == null ? null : `No points yet: ${entry.noPoints}.`];
+    const words = entry.readOnly ? [lane.reason, help === null ? null : `Read-only: ${entry.help}.`] : [lane.reason, help];
     return words.filter((x) => x != null && x !== "").join(" ");
 }
 
@@ -127,7 +127,7 @@ export const movesInside = (steps, appearances) => appearances.some((a) => steps
 /**
  *     The playing lanes a song shows unless you say otherwise, by their keys (daw §5, Which are shown): a lane with points of
  *     yours (<paramref name="points" />), one whose value entry you have overridden (<paramref name="sets" />, its choice, a
- *     part's lane at its part), and a song's lane of a kind that takes points (isLaneKind) whose played value moves inside one
+ *     part's lane at its part), and a song's lane that takes points (takesPoints) whose played value moves inside one
  *     of <paramref name="appearances" />, the song's order without its tail, a tempo's ramp or a fade.
  */
 export function defaultPlaying(lanes, appearances, sets, points) {
@@ -136,7 +136,7 @@ export function defaultPlaying(lanes, appearances, sets, points) {
         return choice !== null && sets.some((x) => x.choice === choice && (lane.part === null || x.option === lane.part));
     };
     const hasPoints = (lane) => points.some((x) => x.lane === lane.key);
-    const isMoving = (lane) => lane.part === null && isLaneKind(lane) && movesInside(lane.steps, appearances);
+    const isMoving = (lane) => lane.part === null && takesPoints(lane) && movesInside(lane.steps, appearances);
     return new Set(lanes.filter((lane) => hasPoints(lane) || isOverridden(lane) || isMoving(lane)).map((x) => x.key));
 }
 
@@ -211,7 +211,7 @@ export const yOf = ({ low, high }, height, value) => MARGIN + (1 - (value - low)
 export function adjustmentY(entry, height, value) {
     if (entry.join == null) return null;
     const at = (x) => (entry.join === "multiply" ? Math.log(x) : x);
-    return MARGIN + ((at(entry.most) - at(value)) / (at(entry.most) - at(entry.least))) * (height - 2 * MARGIN);
+    return MARGIN + ((at(entry.most) - at(Math.min(Math.max(value, entry.least), entry.most))) / (at(entry.most) - at(entry.least))) * (height - 2 * MARGIN);
 }
 
 /**

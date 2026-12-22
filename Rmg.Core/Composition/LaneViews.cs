@@ -25,7 +25,23 @@ public sealed record LaneView(string Name, TrackRole? Part, ImmutableArray<Immut
 
     /// <summary>Why a list of the lane in the ending plays nowhere in this song (<see cref="SongEnds.NotTaken" />); none where it plays, or where the lane takes no points.</summary>
     public string? Ending { get; init; }
+
+    /// <summary>
+    ///     The swing's, in a song that swings pairs: where each pair starts in a bar, in beats from the bar's start, of the intro,
+    ///     each appearance in the song's order and the ending, whose points are placed at them (<see cref="LanePoints" />), none in
+    ///     a meter that pairs none of its notes; none for any other lane.
+    /// </summary>
+    public ImmutableArray<ImmutableArray<double>>? Pairs { get; init; }
+
+    /// <summary>The swing's: why a list of it plays nowhere in an appearance whose <see cref="Pairs" /> are none (<see cref="LanePoints.NoPairs" />); none where every one has some, and for any other lane.</summary>
+    public string? NoPairs { get; init; }
+
+    /// <summary>The swing's, in a song that swings pairs: how much a point may adjust it and its domain, scaled to the song's pair (<see cref="LaneEntry.In" />); none for any other lane, whose entry's they are.</summary>
+    public LaneRange? Range { get; init; }
 }
+
+/// <summary>How much a point may adjust a lane, the least and the most and its step, and the least and the most its value may come to (<see cref="LaneEntry.Adjustment" />, <see cref="LaneEntry.Domain" />).</summary>
+public sealed record LaneRange(double Least, double Most, double Step, double Lowest, double Highest);
 
 /// <summary>
 ///     A song's lanes as the editor draws them (<c>plans/track-editor/daw.md</c> §5), from the song as it plays: the song's
@@ -52,10 +68,11 @@ public static class LaneViews
         var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
         var tempo = common.GetStateTimeline(StateKinds.Tempo);
         var seconds = Clock(song, rendered);
+        var swing = Render.GetSwing(song);
         var lanes = ImmutableArray.CreateBuilder<LaneView>();
         // why a lane's list in each bracket plays nowhere, as the landing leaves it out (LanePoints)
         var ends = song.Map is { } map ? SongEnds.Of(map) : null;
-        LaneView Brackets(LaneView lane, LaneEntry entry) => ends is null || entry.Adjustment is null || entry.NoPoints is not null || lane.ReadOnly is not null ? lane
+        LaneView Brackets(LaneView lane, LaneEntry entry) => ends is null || entry.Adjustment is null || lane.ReadOnly is not null ? lane
             : lane with { Intro = ends.NotTaken(Bracket.Intro, entry, lane.Part), Ending = ends.NotTaken(Bracket.Ending, entry, lane.Part) };
 
         foreach (var entry in LaneEntries.All.Where(x => x.Owner == LaneOwner.Song))
@@ -63,11 +80,14 @@ public static class LaneViews
             var steps = SongSteps(common, entry, song.Duration).ToArray();
             if (entry.Plays == LanePlays.OffDefault && steps.All(x => x.Value == Shown(entry, entry.Kind.DefaultState.Value)))
                 continue;
-            var swings = entry.Plays != LanePlays.SwingsPairs || SwingsPairs(common, song.Duration);
+            // the swing as the song has it without its points, which may straighten it
+            var isSwing = entry.Plays == LanePlays.SwingsPairs;
+            var swings = !isSwing || song.Unadjusted.GetValueOrDefault(entry.Kind, common.GetStateTimeline(StateKinds.SwingDelay)).GetEffectiveStateAt(0).Value is > 0.0;
             var played = Merged(steps.Select(x => (seconds(x.Position), x.Value)), entry.Decimals);
             // and as it would play without the song's points, where they change it
             var without = song.Unadjusted.TryGetValue(entry.Kind, out var made) ? Merged(Steps(made, entry, song.Duration).Select(x => (seconds(x.Position), x.Value)), entry.Decimals) : played;
-            lanes.Add(Brackets(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.") { Unadjusted = Same(without, played) ? null : without }, entry));
+            var lane = Brackets(new LaneView(entry.Name, null, played, swings ? null : "This song does not swing.") { Unadjusted = Same(without, played) ? null : without }, entry);
+            lanes.Add(isSwing && swings && song.Map is { } of ? Paired(lane, entry, of, swing) : lane);
         }
 
         // and each part's notes as they would play without the song's points, where it is given some, in the same order
@@ -93,6 +113,19 @@ public static class LaneViews
         }
 
         return lanes.ToImmutable();
+    }
+
+    /// <summary>The swing's lane with its pairs, why a list plays nowhere in a place that has none, a bracket's where its own rule gives no reason, and its range as the song's pair has it.</summary>
+    private static LaneView Paired(LaneView lane, LaneEntry entry, SongMap map, Swing swing)
+    {
+        ImmutableArray<ImmutableArray<double>> pairs = [..Swing.GroupedFrom(map).Select(x => Swing.PairsIn(x.Meter, swing.Period))];
+        string? Why(ImmutableArray<double> at) => at.IsEmpty ? LanePoints.NoPairs : null;
+        var ((least, most, step), (lowest, highest)) = (entry.In(swing).Adjustment!.Value, entry.In(swing).Domain!.Value);
+        return lane with
+        {
+            Pairs = pairs, NoPairs = pairs.Select(Why).FirstOrDefault(x => x is not null), Intro = lane.Intro ?? Why(pairs[0]), Ending = lane.Ending ?? Why(pairs[^1]),
+            Range = new LaneRange(least, most, step, lowest, highest)
+        };
     }
 
     /// <summary>
@@ -212,10 +245,6 @@ public static class LaneViews
     private static IEnumerable<(double Position, double Value)> Steps(IStateTimeline timeline, LaneEntry entry, double duration) =>
         timeline.Positions.Where(x => x > 0 && x < duration).Prepend(0).Distinct().Order()
             .Select(x => (x, Shown(entry, timeline.GetEffectiveStateAt(x).Value)));
-
-    /// <summary>Whether the song swings pairs anywhere, its swing's delay above 0, not a lilt alone.</summary>
-    private static bool SwingsPairs(StateTimelineMap common, double duration) =>
-        SongSteps(common, LaneEntries.Of("swing"), duration).Any(x => x.Value > 0);
 
     /// <summary>The MIDI velocity a note's own pitches are written at by its part's first take, unmixed (<see cref="Render.PlayedVelocity" />).</summary>
     internal static int MidiVelocity(RealizedNote note) => Midi.VelocityOf(Render.PlayedVelocity(note));

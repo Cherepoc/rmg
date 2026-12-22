@@ -46,7 +46,7 @@ public sealed record SongViewResponse(
         view.Edits,
         view.Rhythms,
         view.GenreOptions,
-        [..view.Lanes.Select(x => new LaneResponse(x.Name, x.Part is { } part ? Name(part) : null, x.Steps, x.ReadOnly, x.Unadjusted, x.Intro, x.Ending))]
+        [..view.Lanes.Select(x => new LaneResponse(x.Name, x.Part is { } part ? Name(part) : null, x.Steps, x.ReadOnly, x.Unadjusted, x.Intro, x.Ending, x.Pairs, x.NoPairs, x.Range))]
     );
 
     private static string Name<T>(T value) where T : notnull
@@ -90,7 +90,13 @@ public sealed record AppearanceResponse(
 /// <param name="Unadjusted">Where the song's points change it, its steps as it would play without them; left out elsewhere, as most lanes have none.</param>
 /// <param name="Intro">Why a list of it in the intro plays nowhere in this song; left out where it plays.</param>
 /// <param name="Ending">Why a list of it in the ending plays nowhere in this song; left out where it plays.</param>
+/// <param name="Pairs">The swing's: where each swung pair starts in a bar, in quarters from its start, of the intro, each appearance and the ending; left out for any other lane.</param>
+/// <param name="NoPairs">The swing's: why a list of it plays nowhere in an appearance whose pairs are none; left out where every one has some.</param>
+/// <param name="Range">The swing's: how much a point may adjust it and its domain in this song, in place of its option's; left out for any other lane.</param>
 public sealed record LaneResponse(string Name, string? Part, ImmutableArray<ImmutableArray<double>> Steps, string? ReadOnly,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<ImmutableArray<double>>? Unadjusted,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Intro,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ending);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Ending,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ImmutableArray<ImmutableArray<double>>? Pairs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NoPairs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Rmg.Core.Composition.LaneRange? Range);

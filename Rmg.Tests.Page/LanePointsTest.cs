@@ -69,11 +69,11 @@ public sealed class LanePointsTest(Site site)
         return list;
     }
 
-    /// <summary>The song's view, as the server serves it unedited.</summary>
-    internal static async Task<JsonElement> View(Site site)
+    /// <summary>The song's view, or another seed's, as the server serves it unedited.</summary>
+    internal static async Task<JsonElement> View(Site site, string seed = "lanes0")
     {
         using var client = new HttpClient { BaseAddress = site.Address, Timeout = TimeSpan.FromSeconds(60) };
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/songs/generate") { Content = JsonContent.Create(new { seed = "lanes0" }) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/songs/generate") { Content = JsonContent.Create(new { seed }) };
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
@@ -605,6 +605,85 @@ public sealed class LanePointsTest(Site site)
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Requests.Count).IsEqualTo(before);
         await Assert.That(await page.Page.Locator(".map-playing-handle").CountAsync()).IsEqualTo(0);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     The Swing lane of a song that swings its 16ths' pairs takes points (daw §5, step E5): no reason against them, a double
+    ///     click placing one at a pair's start, between the meter's beats, a drag with Shift and the stepper moving it by pairs,
+    ///     and its slider straightening the bridge alone, the lane's line without it drawn under it.
+    /// </summary>
+    [Test]
+    public async Task TheSwingLane_TakesPointsAtItsPairs_InASongThatSwings()
+    {
+        const string swing = "lane:swing";
+        const int bridge = 5;
+        var view = await View(site, "lanes45");
+        await Assert.That(view.GetProperty("appearances")[bridge].GetProperty("role").GetString()).IsEqualTo("bridge");
+        var section = Section(view, bridge);
+        await using var page = await OpenSong(site, "?song=lanes45", Shown(Velocity, swing));
+        await page.Until(() => Lane(page, swing).IsVisibleAsync(), "the Swing lane shown");
+        await Assert.That(await Lane(page, swing).GetAttributeAsync("class")).DoesNotContain("is-read-only");
+        await Assert.That(await Lane(page, swing).GetByRole(AriaRole.Rowheader).GetAttributeAsync("title")).DoesNotContain("not swing").And.DoesNotContain("No points");
+        await page.Page.Locator(".map-zoom-in").ClickAsync();
+        await page.Page.Locator(".map-zoom-in").ClickAsync();
+        await Reach(page, swing, bridge);
+        await Cell(page, swing, bridge).ScrollIntoViewIfNeededAsync();
+
+        // its bar's 2nd beat's second 8th, where a pair of 16ths starts
+        var (x, y) = await PointOf(page, view, swing, bridge, SecondsOf(view, bridge, 1, 2.5) + 0.02);
+        var request = await Remade(page, () => page.Page.Mouse.DblClickAsync((float)x, (float)y));
+        await Assert.That(Lists(request)).IsEquivalentTo([$"{section} lane.swing 1:2.5:+0 -"]);
+        await Assert.That(await page.Status()).StartsWith("Swing in the bridge, bar 1 beat 2.5: +0, point added.");
+
+        // a 16th on with Shift, and more: the next pair's start; a step earlier, back
+        var handle = Handles(page, swing, bridge);
+        var box = (await Cell(page, swing, bridge).BoundingBoxAsync())!;
+        var appearance = view.GetProperty("appearances")[bridge];
+        var quarter = box.Width / (appearance.GetProperty("end").GetDouble() - appearance.GetProperty("start").GetDouble()) * 60 / Bpm(view);
+        request = await Remade(page, () => Drag(page, handle, 0.35 * quarter, 0, "Shift"));
+        await Assert.That(Lists(request)).IsEquivalentTo([$"{section} lane.swing 1:3:+0 -"]);
+        var line = page.Page.Locator($".map-selected .map-playing-block[data-lane='{swing}'] .map-point-line");
+        await Shown(page, () => line.GetByRole(AriaRole.Button, new() { Name = "A pair earlier" }).ClickAsync());
+        await Assert.That(await handle.GetAttributeAsync("data-beat")).IsEqualTo("2.5");
+
+        // straightened by its slider's least, an eighth of a beat, a quarter of the song's pair: from the point on the lane plays
+        // 0, the line as it would play without it drawn under it
+        await Assert.That(await line.Locator("input[type=range]").GetAttributeAsync("max")).IsEqualTo("0.125");
+        request = await Remade(page, () => line.Locator("input[type=range]").PressAsync("Home"));
+        await Assert.That(Lists(request)).IsEquivalentTo([$"{section} lane.swing 1:2.5:-0.125 -"]);
+        await Assert.That(await handle.GetAttributeAsync("title")).StartsWith("Bar 1 beat 2.5: -0.125 (0 beats here)");
+        await Assert.That(await Lane(page, swing).Locator(".map-playing-unadjusted").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
+    ///     The Swing lane says why a section whose meter holds no pair of the song's takes no points, by the server's words, on a
+    ///     double click and in its Playing block, with none asked for, while the sections beside it take them.
+    /// </summary>
+    [Test]
+    public async Task TheSwingLane_InASectionWhoseMeterPairsNothing_SaysWhy()
+    {
+        const string swing = "lane:swing";
+        const string why = "Swing: no pair swings there, as its meter groups its notes otherwise";
+        var view = await View(site, "lanes13");
+        await Assert.That(view.GetProperty("appearances")[BridgeColumn].GetProperty("role").GetString()).IsEqualTo("bridge");
+        // the song in 4/4, its bridge set to 6/8, whose 8ths go in threes
+        var edits = new JsonObject { ["sets"] = new JsonArray(ListAt(view, BridgeColumn, "section.meter", "6/8")) }.ToJsonString();
+        var written = Convert.ToBase64String(Encoding.UTF8.GetBytes(edits)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        await using var page = await OpenSong(site, $"?song=lanes13#edits={written}", Shown(Velocity, swing));
+        await page.Until(() => Lane(page, swing).IsVisibleAsync(), "the Swing lane shown");
+        await Reach(page, swing, BridgeColumn);
+        await Assert.That(await page.Page.Locator($".map-selected .map-playing-block[data-lane='{swing}']").TextContentAsync()).Contains(why);
+        var before = page.Requests.Count;
+        await Cell(page, swing, BridgeColumn).DblClickAsync();
+        await Assert.That(await page.Status()).IsEqualTo(why);
+        await Task.Delay(SongPage.PastRemake);
+        await Assert.That(page.Requests.Count).IsEqualTo(before);
+
+        await Reach(page, swing, 1);
+        var request = await Remade(page, () => Cell(page, swing, 1).DblClickAsync());
+        await Assert.That(Lists(request).Single()).Contains(" lane.swing ");
         await Assert.That(page.Errors).IsEmpty();
     }
 }

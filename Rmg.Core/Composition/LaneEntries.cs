@@ -27,7 +27,7 @@ public enum LanePlays
     /// <summary>Where its kind is off its default, as a filter's depth is where a filter plays.</summary>
     OffDefault,
 
-    /// <summary>Where the song swings pairs, its swing's delay above 0, not a lilt alone.</summary>
+    /// <summary>Where the song swings pairs, its swing's delay above 0, not a lilt alone, a point placed and a glide stepped at them.</summary>
     SwingsPairs
 }
 
@@ -106,19 +106,23 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
 
     /// <summary>
     ///     A lane's: the least and the most its kind's value may come to, a point's result clamped to them, in the unit its
-    ///     adjustment is given in: the kind's own, a multiplicative kind's factor, and the timing's milliseconds; none for a
-    ///     read-only one.
+    ///     adjustment is given in: the kind's own, a multiplicative kind's factor, and the timing's milliseconds; the swing's an
+    ///     8ths' pair's, a shorter pair's as much shorter (<see cref="In" />); none for a read-only one.
     /// </summary>
     public (double Lowest, double Highest)? Domain { get; init; }
+
+    /// <summary>The lane as a song of a swing plays it: the swing's adjustment and its domain an 8ths' pair's, a beat long, as much shorter as the song's pair is; any other as it is.</summary>
+    public LaneEntry In(Swing swing) => Plays != LanePlays.SwingsPairs ? this : this with
+    {
+        Adjustment = Adjustment is var (least, most, step) ? (least * swing.Period, most * swing.Period, step * swing.Period) : null,
+        Domain = Domain is var (lowest, highest) ? (lowest * swing.Period, highest * swing.Period) : null
+    };
 
     /// <summary>A lane's: where its points land (<see cref="LaneLanding" />); none for a read-only one.</summary>
     public LaneLanding? Landing { get; init; }
 
     /// <summary>A part's lane's: whose points a doubled note takes (<see cref="LaneFollows" />); none for a song's or a read-only one.</summary>
     public LaneFollows? Follows { get; init; }
-
-    /// <summary>A lane's: why it takes no points yet, bare, "the song swings as one", as whoever tells it words it; none for one that does.</summary>
-    public string? NoPoints { get; init; }
 
     /// <summary>
     ///     A part's lane's: whether the band's hits keep their place under its points, stop time's, the ensemble hits' and the
@@ -178,11 +182,10 @@ public static class LaneEntries
     [
         // the song's
         Lane("tempo", StateKinds.Tempo, "Tempo", "BPM", 1, LanePlays.Always, x => x * Meter.BaseTempo, (0.5, 2, 0.01), (0.25, 4), LaneLanding.Song, null) with { ValueEntry = "section.tempo" },
-        // swung no later than a quarter of an 8ths' pair, which E5 confirms against the song's period
+        // swung no later than a quarter of a pair, its second note half as long as its half, as a dotted 8th and a 16th
         Lane("swing", StateKinds.SwingDelay, "Swing", "beats", 3, LanePlays.SwingsPairs, Same, (-0.25, 0.25, 0.01), (0, 0.25), LaneLanding.Song, null) with
         {
-            Beside = ["swingPeriod", "swingLilt", "swingWaltz"],
-            NoPoints = "the song swings as one"
+            Beside = ["swingPeriod", "swingLilt", "swingWaltz"]
         },
         Lane("fade", StateKinds.Fade, "Fade", "%", 1, LanePlays.Always, Percent, (0.5, 2, 0.01), (0, 1), LaneLanding.Song, null),
         Lane("mixFilter", CompositionStateKinds.MixClosed, "Mix filter", "% closed", 1, LanePlays.Always, Percent, (-1, 1, 0.05), (0, 1), LaneLanding.Mix, null),

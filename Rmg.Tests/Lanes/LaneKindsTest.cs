@@ -163,6 +163,6 @@ public sealed class LaneKindsTest
         await Assert.That(new[] { "voiceLeading", "register", "lift", "tension", "appoggiatura", "goal" }.All(x => LaneEntries.Of(x).NotFor.SequenceEqual([TrackRole.Drum]))).IsTrue();
         await Assert.That(new[] { "velocity", "timing", "length", "lengthPower" }.All(x => LaneEntries.Of(x).PerBar)).IsTrue();
         foreach (var entry in LaneEntries.All.Where(x => !x.IsLane))
-            await Assert.That(entry is { Plays: LanePlays.OffDefault, Adjustment: null, Domain: null, Landing: null, Follows: null, NoPoints: null }).IsTrue().Because(entry.Name);
+            await Assert.That(entry is { Plays: LanePlays.OffDefault, Adjustment: null, Domain: null, Landing: null, Follows: null }).IsTrue().Because(entry.Name);
     }
 }

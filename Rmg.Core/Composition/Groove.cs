@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Rmg.Core.Events;
 using Rmg.Core.Probabilities;
+using Rmg.Core.Songs;
 
 namespace Rmg.Core.Composition;
 
@@ -68,12 +69,13 @@ public readonly record struct Swing(double Delay, double Period, double Lilt, do
     public static Swing None { get; } = new(0, 1, 0, 0);
 
     /// <summary>
-    ///     Where its groups are counted from, every section's start and the ending's, and the feel the span plays, as its
-    ///     meter's groups hold the swing's notes (<see cref="WarpsIn" />), so that a section in a meter of its own neither
-    ///     swings across its groups nor shifts the groups of the sections after it; pairs counted from the song's start before the
-    ///     first, and where there are none.
+    ///     The feel each stretch of the song plays, in order: where it starts, where its groups are counted from, its section's
+    ///     start or the ending's, and its warps, as its meter's groups hold the swing's notes (<see cref="WarpsIn" />), so that a
+    ///     section in a meter of its own neither swings across its groups nor shifts the groups of the sections after it, and a
+    ///     swing that changes inside a section moves none of its groups; pairs counted from the song's start before the first,
+    ///     and where there are none.
     /// </summary>
-    public ImmutableArray<(double Start, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
+    public ImmutableArray<(double Start, double Origin, ImmutableArray<FeelWarp> Warps)> Spans { get; init; } = [];
 
     /// <summary>Whether another swing plays its pairs and threes as this one does, its waltz aside.</summary>
     public bool PairsAs(Swing other) => Math.Abs(Delay - other.Delay) < 1e-9 && Math.Abs(Period - other.Period) < 1e-9 && Math.Abs(Lilt - other.Lilt) < 1e-9;
@@ -119,26 +121,52 @@ public readonly record struct Swing(double Delay, double Period, double Lilt, do
     }
 
     /// <summary>
+    ///     Where a song's groups are counted from, in order, and the meter that groups its notes from there: the intro's start, its
+    ///     bars counted back from the first section's in the meter it plays in, a hook's its chorus's; every section's; and the
+    ///     ending's, in the last section's.
+    /// </summary>
+    public static ImmutableArray<(double Start, Meter Meter)> GroupedFrom(SongMap map)
+    {
+        var intro = map.MeterAt(0);
+        var introStart = map.Origin - Math.Ceiling(map.Origin / intro.BarDuration - 1e-9) * intro.BarDuration;
+        return [(introStart, intro), ..map.Sections.Select(x => (x.Start, x.Meter)), (map.Ending.Start, map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter)];
+    }
+
+    /// <summary>The swing over a song, one throughout, its groups counted from where the song's are (<see cref="GroupedFrom" />).</summary>
+    public Swing Over(SongMap map)
+    {
+        var swing = this;
+        return this with { Spans = [..GroupedFrom(map).Select(x => (x.Start, x.Start, swing.WarpsIn(x.Meter)))] };
+    }
+
+    /// <summary>Where each pair the swing moves starts in a bar of a meter, in beats, as its warps have them (<see cref="WarpsIn" />); none in a meter that pairs none of its notes.</summary>
+    public static ImmutableArray<double> PairsIn(Meter meter, double period) => meter.Pairs(period)
+        ? [..Enumerable.Range(0, (int)Math.Round(meter.BarDuration / period)).Select(x => x * period)]
+        : [..meter.PairGroupsOf(period).Select(x => x.Start / 4.0)];
+
+    /// <summary>
     ///     Where a position plays, as its span's feel moves it: every group's slots moved and everything in them, whatever
     ///     the grid, in proportion, a pair's first half stretched and its second squeezed so that its middle plays
     ///     <see cref="Delay" /> late. It keeps the order of any two positions and leaves the groups' ends where they are,
-    ///     so that no note crosses another and a bar starts on time.
+    ///     so that no note crosses another and a bar starts on time; and so where the swing changes too, from one pair to the
+    ///     next, whose shared end neither moves.
     /// </summary>
     public double Apply(double position)
     {
-        if (!Moves)
-            return position;
+        // the last span to start at or before it, by halving, as every note asks and a glide has a span a pair
+        var (low, high) = (0, Spans.IsDefault ? -1 : Spans.Length - 1);
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (Spans[middle].Start <= position + 1e-9)
+                low = middle + 1;
+            else
+                high = middle - 1;
+        }
 
-        var (from, warps) = (0.0, (ImmutableArray<FeelWarp>?)null);
-        for (var i = Spans.IsDefault ? -1 : Spans.Length - 1; i >= 0; i--)
-            if (Spans[i].Start <= position + 1e-9)
-            {
-                (from, warps) = Spans[i];
-                break;
-            }
-
-        foreach (var warp in warps ?? WarpsIn(null))
-            position = warp.Apply(position, from);
+        var (_, origin, warps) = high >= 0 ? Spans[high] : (0, 0, WarpsIn(null));
+        foreach (var warp in warps)
+            position = warp.Apply(position, origin);
         return position;
     }
 }

@@ -106,11 +106,14 @@ public sealed class LiltTest
     internal static async Task KeepsItsNotesOrderAndItsBarsStarts_AndItsShortNotes(CorpusSong song, Genre genre)
     {
         var swing = song.Swing;
-        var period = Groove.SwungPeriod(TempoOf(song), genre);
+        // the short notes as the song draws them, as a point may play a pair's second note shorter, or its beat faster
+        var unpointed = TestCorpus.Unpointed(song);
+        var (drawn, tempo) = (unpointed.Swing, TempoOf(unpointed));
+        var period = Groove.SwungPeriod(tempo, genre);
         var places = Enumerable.Range(0, (int)(song.Map.Duration * 24)).Select(x => x / 24.0).ToArray();
         var played = places.Select(swing.Apply).ToArray();
         await Assert.That(played.Zip(played.Skip(1)).All(x => x.First < x.Second)).IsTrue().Because($"seed {song.Seed}");
-        var seconds = Rmg.Core.Composition.Meter.SecondsPerBeat(TempoOf(song));
+        var seconds = Rmg.Core.Composition.Meter.SecondsPerBeat(tempo);
         foreach (var (meter, start, end) in SpansOf(song))
         {
             for (var bar = start; bar < end - 1e-9; bar += meter.BarDuration)
@@ -119,7 +122,7 @@ public sealed class LiltTest
             foreach (var note in new[] { period / 2, Groove.LiltNote(meter, period) ?? period / 2 })
                 for (var at = start; at + note < end + 1e-9; at += note)
                     if (at > -1e-9)
-                        await Assert.That((swing.Apply(at + note) - swing.Apply(at)) * seconds).IsGreaterThanOrEqualTo(Math.Min(note * seconds, Groove.ShortestSecondNote) - 1e-9)
+                        await Assert.That((drawn.Apply(at + note) - drawn.Apply(at)) * seconds).IsGreaterThanOrEqualTo(Math.Min(note * seconds, Groove.ShortestSecondNote) - 1e-9)
                             .Because($"seed {song.Seed} {meter} at {at}");
         }
 

@@ -30,7 +30,7 @@ public sealed class GrooveTest
     {
         // a bar of 7/8 from 0, its two pairs of 8ths swung and its three straight, and 4/4 from 3.5
         var plain = new Swing(1.0 / 6, 1, 0, 0);
-        var swing = plain with { Spans = [(0, plain.WarpsIn(new Meter([4, 4, 6]))), (3.5, plain.WarpsIn(Meter.FourFour))] };
+        var swing = plain with { Spans = [(0, 0, plain.WarpsIn(new Meter([4, 4, 6]))), (3.5, 3.5, plain.WarpsIn(Meter.FourFour))] };
 
         await Assert.That(swing.Apply(0.5)).IsEqualTo(2.0 / 3).Within(1e-9);
         await Assert.That(swing.Apply(1.5)).IsEqualTo(1 + 2.0 / 3).Within(1e-9);
@@ -98,7 +98,9 @@ public sealed class GrooveTest
         {
             var swing = Render.GetSwing(song.Song);
             var drawn = (Swing)song.Trace.Single(x => x.Point == TracePoints.Swing).Value!;
-            await Assert.That((drawn.Delay, drawn.Period)).IsEqualTo((swing.Delay, swing.Period));
+            // the drawn swing the song's without its points
+            var made = Render.GetSwing(TestCorpus.Unpointed(song).Song);
+            await Assert.That((drawn.Delay, drawn.Period)).IsEqualTo((made.Delay, made.Period));
 
             // a note's own place, and its ornament's every step, after it on a line and before it on a drum, a run's even notes
             // evenly between its ends

@@ -209,6 +209,9 @@ public sealed class LanePointsKeysTest(Site site)
         await using var page = await OpenSong(site, $"{Song}#edits={Edits(ListAt(view, BridgeColumn, "lane.velocity.melody", "2:1:+0.5 4:1:-0.5"))}");
         await page.Until(async () => await Handles(page, Velocity, BridgeColumn).CountAsync() == 2, "the points' handles");
 
+        // a click puts the cursor once the song can play, which wants the server's soundfont, a fresh checkout having none
+        await page.Playable();
+
         // the cursor in the 1st chorus: Add off in the bridge, its reason its title and its description
         await Cell(page, Velocity, 1).ClickAsync();
         await Reach(page, Velocity, BridgeColumn);

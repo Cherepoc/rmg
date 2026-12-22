@@ -336,29 +336,35 @@ public static class Render
         return changes.ToImmutable();
     }
 
-    /// <summary>How the song swings, which moves where its every note plays, its groups counted from the intro's start and each section's in the meter it has.</summary>
-    internal static Swing GetSwing(Song song) => GetSwing(song.TrackEventStateTimelineMap.CommonStateTimelineMap, song.Map);
-
-    /// <summary>How a song of the common state and the map given swings, as <see cref="GetSwing(Song)" />, which a stage before the notes reads too.</summary>
-    internal static Swing GetSwing(StateTimelineMap common, SongMap? map)
+    /// <summary>
+    ///     How the song swings, which moves where its every note plays, its groups counted from the intro's start and each section's in
+    ///     the meter it has (<see cref="Swing.GroupedFrom" />): its own values as it starts, and a span wherever its groups are counted
+    ///     afresh and wherever its pairs' swing changes between, which its points change at a pair's start alone
+    ///     (<see cref="LanePoints" />).
+    /// </summary>
+    internal static Swing GetSwing(Song song)
     {
+        var common = song.TrackEventStateTimelineMap.CommonStateTimelineMap;
+        var delay = common.GetStateTimeline(StateKinds.SwingDelay);
         var swing = new Swing(
-            common.GetStateTimeline(StateKinds.SwingDelay).GetEffectiveValueAt(0),
+            delay.GetEffectiveValueAt(0),
             common.GetStateTimeline(StateKinds.SwingPeriod).GetEffectiveValueAt(0),
             common.GetStateTimeline(StateKinds.SwingLilt).GetEffectiveValueAt(0),
             common.GetStateTimeline(StateKinds.SwingWaltz).GetEffectiveValueAt(0)
         );
-        if (map is null)
+        if (song.Map is not { } map)
             return swing;
-        // the intro's bars counted back from the first section's start in the meter it plays in, a hook's its chorus's
-        var intro = map.MeterAt(0);
-        var introStart = map.Origin - Math.Ceiling(map.Origin / intro.BarDuration - 1e-9) * intro.BarDuration;
+        // the swing in force at a place, the last to the song's end and past it, where a note may still sound
+        double DelayAt(double at) => delay.Where(x => x.Position <= Math.Max(0, at) + TimelineItem.Tolerance).Select(x => x.Value).LastOrDefault(delay.StateKind.DefaultValue);
+        var groups = Swing.GroupedFrom(map);
         return swing with
         {
             Spans =
             [
-                (introStart, swing.WarpsIn(intro)), ..map.Sections.Select(x => (x.Start, swing.WarpsIn(x.Meter))),
-                (map.Ending.Start, swing.WarpsIn(map.Sections.IsEmpty ? map.Meter : map.Sections[^1].Meter))
+                ..groups.SelectMany((group, i) => delay.Positions
+                    .Where(x => x > group.Start + TimelineItem.Tolerance && (i + 1 == groups.Length || x < groups[i + 1].Start - TimelineItem.Tolerance))
+                    .Prepend(group.Start)
+                    .Select(x => (x, group.Start, (swing with { Delay = DelayAt(x) }).WarpsIn(group.Meter))))
             ]
         };
     }
