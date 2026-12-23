@@ -483,7 +483,8 @@ public readonly record struct InstrumentStretch(double From, int Program, bool S
 ///     moves it, its instrument's or its variant's (<see cref="SongSets.Instruments" />, <see cref="SongSets.ArticulationModes" />),
 ///     as it keeps apart from that part, or from a part that does, playing another instrument than it would without that one set.
 /// </summary>
-public sealed record PartProgram(int Drawn, int Used, StageRule? Rule, ImmutableArray<string> MovedBy);
+/// <param name="Own">The program the appearance would start on without its choice points, its set's or its own, which a point back to the appearance's own plays.</param>
+public sealed record PartProgram(int Drawn, int Used, int Own, StageRule? Rule, ImmutableArray<string> MovedBy);
 
 /// <summary>An instrument a part switches to, and the part's octaves on it (<see cref="CompositionStateKinds.Instrument" />).</summary>
 public readonly record struct PartInstrument(int Program, int MinOctave, int MaxOctave);

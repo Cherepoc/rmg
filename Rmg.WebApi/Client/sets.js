@@ -346,16 +346,26 @@ export const pointsChoice = (name, part) => (part === null ? `${POINTS_PREFIX}${
 
 /**
  *     The lane a point list's choice names, { entry, part }, its entry one of the served lanes that takes points (not a
- *     read-only kind's), a song's of no part and a part's of a part it is for; null for any
- *     other choice, or until the lanes are served.
+ *     read-only kind's), a song's of no part and a part's of a part it is for, a lane of choices' of one whose instrument may
+ *     be set (instrumentChoice); null for any other choice, or until the lanes are served.
  */
 export function laneOf(choice) {
     const match = /^lane\.([^.]+)(?:\.([^.]+))?$/.exec(choice);
     const entry = match === null ? undefined : lanes.find((x) => x.name === match[1]);
     if (entry === undefined || entry.readOnly) return null;
     const part = match[2] ?? null;
+    if (isChoices(entry) && instrumentChoice(part) === null) return null;
     return (entry.owner === "song" ? part === null : part !== null && !entry.notFor.includes(part)) ? { entry, part } : null;
 }
+
+/** Whether a lane's points are choices, each an option held to the next, rather than adjustments: a part's instrument's (the server's LaneEntry.IsChoice). */
+export const isChoices = (entry) => entry.join === "choice";
+
+/** What a point of choices names in place of an option for the appearance's own, what it plays with no list (the server's SongSets.OwnChoice). */
+export const OWN = "own";
+
+/** A point of choices: its place, as an adjustment's, and its option, "5:1:drawbarOrgan", "7:1:own" (pointsOf). */
+const CHOICE_POINT = /^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([^:]+)$/;
 
 /** A point's place and adjustment: its bar from 1 and its beat from 1 in quarters within its appearance, "3:2.25" the 2nd beat's second 16th. */
 const POINT = /^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([+-]?)([0-9]{1,6}(?:\.[0-9]{1,9})?)(g?)$/;
@@ -363,19 +373,32 @@ const POINT = /^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([+-]?)([0-9]{1,6}(?:
 /**
  *     The points a list's option gives (the server's SongSets.PointsOf), each { bar, beat, value, glide }, in its order: each
  *     bar:beat:adjustment, spaced, a glide's ending in g, an added lane's adjustment signed or not, a multiplied one's a plain
- *     factor; each adjustment from the lane's least to its most, and one point at a place. Null where it gives none so.
+ *     factor; each adjustment from the lane's least to its most; a lane of choices' each bar:beat:option, its value an
+ *     instrument or the appearance's own (OWN), none gliding; and one point at a place. Null where it gives none so.
  */
 export function pointsOf(option, entry) {
     const points = [];
     for (const text of option.split(" ")) {
-        const match = POINT.exec(text);
-        if (match === null || (entry.join === "multiply" && match[3] !== "")) return null;
-        const point = { bar: Number(match[1]), beat: Number(match[2]), value: Number(`${match[3]}${match[4]}`), glide: match[5] === "g" };
-        if (point.bar < 1 || point.beat < 1 || point.value < entry.least - 1e-9 || point.value > entry.most + 1e-9) return null;
+        const point = (isChoices(entry) ? choiceOf : adjustmentOf)(text, entry);
+        if (point === null || point.bar < 1 || point.beat < 1) return null;
         if (points.some((x) => isSamePlace(x, point))) return null;
         points.push(point);
     }
     return points;
+}
+
+/** A point of a lane of adjustments, { bar, beat, value, glide }, from its text; null for none in its lane's reach. */
+function adjustmentOf(text, entry) {
+    const match = POINT.exec(text);
+    if (match === null || (entry.join === "multiply" && match[3] !== "")) return null;
+    const value = Number(`${match[3]}${match[4]}`);
+    return value < entry.least - 1e-9 || value > entry.most + 1e-9 ? null : { bar: Number(match[1]), beat: Number(match[2]), value, glide: match[5] === "g" };
+}
+
+/** A point of a lane of choices, { bar, beat, value, glide }, its value its option, from its text; null for none of an instrument's or OWN. */
+function choiceOf(text) {
+    const match = CHOICE_POINT.exec(text);
+    return match === null || (match[3] !== OWN && !programs.includes(match[3])) ? null : { bar: Number(match[1]), beat: Number(match[2]), value: match[3], glide: false };
 }
 
 /** Whether two points are at one place, their bar and their beat. */
@@ -386,7 +409,10 @@ const written = (value) => String(Number(value.toFixed(6)));
 
 /**
  *     A list's option of its points (pointsOf), in their order along the appearance: each bar:beat:adjustment, an added lane's
- *     signed, "+0.3", "-0.25", a multiplied one's a plain factor, "1.1"; g after a glide's.
+ *     signed, "+0.3", "-0.25", a multiplied one's a plain factor, "1.1", g after a glide's; a lane of choices' its option.
  */
 export const pointsOption = (points, entry) => [...points].sort((a, b) => a.bar - b.bar || a.beat - b.beat)
-    .map((x) => `${x.bar}:${written(x.beat)}:${entry.join === "multiply" || x.value < 0 ? "" : "+"}${written(x.value)}${x.glide ? "g" : ""}`).join(" ");
+    .map((x) => `${x.bar}:${written(x.beat)}:${isChoices(entry) ? x.value : adjustmentWritten(x, entry)}`).join(" ");
+
+/** A point's adjustment as a list writes it (pointsOption). */
+const adjustmentWritten = (x, entry) => `${entry.join === "multiply" || x.value < 0 ? "" : "+"}${written(x.value)}${x.glide ? "g" : ""}`;

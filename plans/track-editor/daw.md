@@ -809,18 +809,34 @@ the share of songs and parts where the song itself plays it.
     (above), stays read-only, as its points would re-voice every part.
   - **No draws**: 0 of 256; the edited corpus draws choice points on its own stream, counted.
 
-  On the page (E6b), checked against the code:
+  On the page (E6b), as built:
   - **One lane, one editing model**: the Instrument value lane keeps a value lane's mouse and keys on its segments (§4). Its
-    points after 1:1 are ticks on it, named with the instrument from there; a press on a tick selects it and a drag moves it
-    along the lane; the Playing block, beside the Instrument row, lists them with a select in place of a slider, and "Add a
-    point at the cursor" adds one, the cursor placed by the ruler or a playing lane. With a tick selected, Delete removes it
-    and G says "A choice point holds". The keys table has its row.
+    points after 1:1 are ticks on it, the instrument from there written after each and in its title; a press on a tick selects
+    it and a drag moves it along the lane; the Playing block, beside the Instrument row, lists every point, the one at 1:1 too,
+    so that it can be stepped later, with a select in place of the slider and Glide, and "Add a point at the cursor" adds one at
+    the instrument in force, the cursor placed by the ruler or a playing lane. Its box ticked with no list starts one with the
+    appearance's own at 1:1, which changes nothing heard, so that a point is added without the cursor. With a tick selected,
+    Delete removes it and G says "A choice point holds"; a click on the segment selects no point. The keys table has its row.
+  - **Beside a tick**: the segment after an appearance whose last point leaves another instrument is worded as a change. The
+    lane shows by default where it has points. At the part's cell in the grid, the Instrument row says "2 points change it
+    along the bridge, on its lane", those after its start, the block being the selected lane's alone.
+  - **What the server says** of a list, its left-out points and its notes (over the form, beside a part on the same
+    instrument), is on its ticks and in its block, and the left-out in Changes. The server gives each reason and note its
+    appearance, by its place in the view, and its points, by bar and beat, none for the whole list (`NotApplied.At`,
+    `Overridden.At`), on every lane's list, the numbers' too; so each cell says its own appearance's, and each handle or tick
+    its own point's or the whole list's. `NotApplied.Points` counts the points that play in no appearance, so that a list for
+    every verse whose part rests in the 1st alone is applied, saying where it is not, and only one that plays nowhere is under
+    Not applied.
+  - **Where none is taken**: the intro's and the ending's cells say "Chords' instrument: the intro takes no points, the
+    sections do", in the block. The drums and the riff's twin have no Instrument lane or row, and a link's list for them is
+    kept unused (`laneOf` takes a list of choices only for a part with an instrument entry).
   - **Where the ticks come from**: the page's own lists, as a playing lane's handles do (`listAt`, `placedPoints`, which leaves
     out what does not fit, map.js), so no stretch is served: the plan stays on `SongDraft`, and `TracePoints.InstrumentPoint`,
     which leaves out `own` and silent stretches, is the tests'. The one thing the lists cannot tell is what `own` plays where a
     point at 1:1 hides it, as `values["section.instrument.<part>"].used` is what the appearance starts on, and its `drawn` knows
-    neither the set nor a set of another part's that moves it. "Instrument plan" records it beside `Used` (`SectionValueTrace`, from
-    `SongDraft.UnpointedAt` at the appearance's start), `SectionValueView` serves it as `own`, left out where it is `used`.
+    neither the set nor a set of another part's that moves it. "Instrument plan" records it beside `Used` (`PartProgram.Own`,
+    `SectionValueTrace.Own`), `SectionValueView` serves it as `own`, left out where it is `used`, so that a song with no point
+    at an appearance's start is served as before.
   - **The options**: `api/songs/options` serves `LaneEntries.All.Concat(LaneEntries.Choices)`. The two are not merged:
     `LaneViews`, `LanePoints` and the drawn lists read `All`'s kinds as numbers. `LaneOption.Of` gives a choice's
     `join: "choice"` and `readOnly: false` (`IsLane || IsChoice`), its numbers none as they are nullable already, and no
@@ -831,13 +847,14 @@ the share of songs and parts where the song itself plays it.
   - **The grammar**: `laneOf` (sets.js) returns the lane once served as no read-only one. `pointsOf` and `pointsOption` branch on
     `entry.join === "choice"`: the same place, then an option of `programs` or `own`, no `g`, each point's `value` the
     option; `adjustmentText`, `putPoints`' message and Changes' row say its label. Before that, a link's list is kept unused.
-  - **A segment whose list has a point at 1:1**: what is heard is the point, and the entry's set beneath it is not, so the
-    segment and its row act on the point: the row's select writes the 1:1 point through `putPoints`, and Delete and the row's box
-    unticked remove it, the set or the drawn heard again, which a second Delete then acts on. A set written there would be told
-    "its points play the organ from its start" and change nothing. `laneMeant`, which Same as before and the `!` read, takes the
-    1:1 point first, and Same as before writes a point where the segment has one. An inherited list's is `pointsTarget`'s: at
-    This it is copied first, and its last point is taken out at Every, as the message says already. With no point at 1:1, all of
-    these act on the set, as now.
+  - **A segment whose list has a point at 1:1** that names an instrument (one of `own` hides nothing): what is heard is the
+    point, and the entry's set beneath it is not, so the segment and its row act on the point: the row's select writes the
+    1:1 point through `putPoints`, and Delete and the row's box unticked remove it, the set or the drawn heard again, which
+    a second Delete then acts on. A set written there would be told "its points play the organ from its start" and change
+    nothing. `laneMeant`, which Same as before and the `!` read, takes the 1:1 point first, and Same as before writes a
+    point where the segment has one. An inherited list's is `pointsTarget`'s: at This it is copied first, and its last point
+    is taken out at Every, as the message says already; but Same as before at This, where that point is all there is, writes
+    the earlier instrument in a list of its own. With no point at 1:1, all of these act on the set, as now.
 - **Swing along the song (E5)**. The engine sets swing once, for the song (Groove.cs:396-402), and reads it once, at
   0, through `Render.GetSwing` (Render.cs:350-372), which builds the `Swing.Spans` (declared at Groove.cs:76) and is
   called by Render and by "Expression choices", before the notes (SongStages.cs:932). E5:
@@ -910,7 +927,7 @@ Tab order (the overview, which §8 lists, is not focusable today and stays so): 
 | A block (Sections lane) | Enter, ContextMenu, Shift+F10 open its ⋯ menu (Enter focused the order actions before) |
 | The value lanes | Escape to the corner, I to the inspector; ↑ ↓ between lanes, ← → Home / End between appearances, Enter to the row, Escape back from it, Delete / Backspace, Shift+Delete / Shift+Backspace as in §4, Space, Shift+Space, L, U as in the grid; R, K, Shift+K, [ ], A say "Takes are on the grid: press ↑" |
 | A playing lane (in the lanes grid) | ↑ ↓ ← → Home / End, Space, Shift+Space, L, U, Escape to the corner and I to the inspector, R, K, Shift+K, [ ], A, as the value lanes; Shift+↑ / Shift+↓ make the lane 8 px shorter / taller (40 to 200 px), kept as a drag of its edge is, the edge itself no tab stop (E2b); PageUp / PageDown select the cell's points (Alt+arrows stay the browser's); Enter to the selected point's line, or to the row with none, Escape back; Delete on a point's line removes it; Delete / Backspace remove the selected point, or say "No point selected"; G a selected point's glide; Shift+Delete says "No change here" |
-| The Instrument lane (a value lane with choice points) | as the value lanes on its segments; a press on a tick selects it; with a tick selected, Delete / Backspace remove it, G says "A choice point holds", Enter goes to its line in the Playing block; PageUp / PageDown select the cell's ticks |
+| The Instrument lane (a value lane with choice points) | as the value lanes on its segments; a press on a tick selects it; with a point selected, Delete / Backspace remove it, G says "A choice point holds", Enter goes to its line in the Playing block; PageUp / PageDown select the cell's points, one at its start too |
 | A row | Delete / Backspace untick |
 | The resize handle | ← → by 16 px |
 
@@ -1224,6 +1241,7 @@ E6b. Choice points on the page (§5, "On the page (E6b)"): the lane's option and
    the ticks on the Instrument value lane from the page's lists, its Playing block, a segment's select and Delete on a point at
    1:1, its keys row. Tests: `own` served where a point at 1:1 hides it; a link's round trip of a list; a segment's select and
    Delete with a point at 1:1 and with none; Add at the cursor on the chords' Instrument lane, its select, a tick dragged, Delete on it, undo.
+   Built (23 December), as §5 says; 0 of 256 songs changed, the view's answer 48 bytes longer for each appearance a point starts.
 
 ## Beyond the owner's words
 

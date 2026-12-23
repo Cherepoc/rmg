@@ -263,7 +263,8 @@ public static class LaneEntries
 
     /// <summary>
     ///     The lanes of choices (<see cref="LaneEntry.IsChoice" />), a part's instrument alone: their points taken and landed
-    ///     (<see cref="LanePoints.Chosen" />), and apart from <see cref="All" />, as the view does not serve them yet.
+    ///     (<see cref="LanePoints.Chosen" />), and apart from <see cref="All" />, whose kinds read as numbers: the view serves none,
+    ///     as the page draws one's points on the value lane of the entry that sets the same thing.
     /// </summary>
     public static ImmutableArray<LaneEntry> Choices { get; } =
         [new("instrument", CompositionStateKinds.Instrument, "Instrument", "", 0, LanePlays.EveryNote, Same) { NotFor = Drums, Follows = LaneFollows.Sound }];

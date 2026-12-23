@@ -272,6 +272,12 @@ public sealed record SectionValueTrace(string Choice, string? Option, SetValue D
     public StageRule? Rule { get; init; }
 
     /// <summary>
+    ///     A part's instrument's: the one the appearance would start on without its choice points, its set's or its own, where
+    ///     they start it on another (<see cref="PartProgram.Own" />); none where it starts on its own, and for any other entry.
+    /// </summary>
+    public SetValue? Own { get; init; }
+
+    /// <summary>
     ///     The values a rule of the section would play otherwise were they set, each with its rule, a device's
     ///     (<see cref="Settable.Group" />), as the section plays its other values: a switch's on or off, a pool's options, a
     ///     setting's most; none for another entry, or where a landing records none.
@@ -280,9 +286,9 @@ public sealed record SectionValueTrace(string Choice, string? Option, SetValue D
 
     // alike where everything it records is, its refusals by their values in order
     public bool Equals(SectionValueTrace? other) => other is not null && Choice == other.Choice && Option == other.Option && Drawn == other.Drawn && Used == other.Used
-                                                    && Appearance == other.Appearance && Rule == other.Rule && Refused.SequenceEqual(other.Refused);
+                                                    && Appearance == other.Appearance && Rule == other.Rule && Own == other.Own && Refused.SequenceEqual(other.Refused);
 
-    public override int GetHashCode() => HashCode.Combine(Choice, Option, Drawn, Used, Appearance, Rule, Refused.Length);
+    public override int GetHashCode() => HashCode.Combine(Choice, Option, Drawn, Used, Appearance, Rule, Own, Refused.Length);
 }
 
 /// <summary>A value a rule of the section would play otherwise were it set, and the rule (<see cref="SectionValueTrace.Refused" />).</summary>
@@ -1370,6 +1376,10 @@ public sealed class SongSets
 
     /// <summary>How many points a checked list gives, of either grammar.</summary>
     internal static int CountOf(Set list) => list.Option!.Split(' ').Length;
+
+    /// <summary>Where a checked list's points are, of either grammar, in its order.</summary>
+    internal static ImmutableArray<PointPlace> PlacesOf(Set list) =>
+        [..list.Option!.Split(' ').Select(x => x.Split(':')).Select(x => new PointPlace(int.Parse(x[0], CultureInfo.InvariantCulture), double.Parse(x[1], CultureInfo.InvariantCulture)))];
 
     // a point's bar and beat, each from 1; none below it
     private static (int Bar, double Beat)? PlaceOf(Match point) =>

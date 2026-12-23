@@ -3415,6 +3415,39 @@ body.editing .map {
     background: var(--bg);
 }
 
+/* a choice point's (daw §5, Choice points): a tick across its value lane, its instrument's word after it; pressed a little
+   either side of it, over the segment beside it too */
+.map-playing-handle.is-choice {
+    top: 0;
+    bottom: 0;
+    box-sizing: content-box;
+    width: 3px;
+    height: auto;
+    margin: 0 0 0 -5px;
+    border-width: 0 4px;
+    border-color: transparent;
+    border-radius: 0;
+    background-clip: padding-box;
+    background-color: var(--text);
+}
+
+.map-playing-handle.is-choice.is-hollow {
+    background: linear-gradient(var(--text) 0 0) left / 1px 100% no-repeat padding-box, linear-gradient(var(--text) 0 0) right / 1px 100% no-repeat padding-box, var(--bg) padding-box;
+}
+
+.map-playing-handle.is-choice.is-selected {
+    background: var(--accent) padding-box;
+    box-shadow: none;
+}
+
+.map-playing-handle.is-choice.is-hollow.is-selected {
+    background: linear-gradient(var(--accent) 0 0) left / 1px 100% no-repeat padding-box, linear-gradient(var(--accent) 0 0) right / 1px 100% no-repeat padding-box, var(--bg) padding-box;
+}
+
+.map-choice-word {
+    pointer-events: none;
+}
+
 .map-playing-cell {
     top: 0;
     bottom: 0;
@@ -4426,6 +4459,12 @@ button.map-set-control {
 
 .map-point-line input[type="range"] {
     flex: 1;
+    min-width: 0;
+}
+
+/* a choice point's instrument on a line of its own with its Remove, wide enough for its name */
+.map-point-line .map-set-select {
+    flex: 1 1 14em;
     min-width: 0;
 }
 

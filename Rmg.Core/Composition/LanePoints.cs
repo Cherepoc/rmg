@@ -70,6 +70,12 @@ public sealed record SongEnds(IntroKind Intro, bool IntroTakesTime, EndingKind E
 /// </summary>
 internal static class LanePoints
 {
+    /// <summary>
+    ///     What of a list is left out at one appearance, by its place among the song's sections, none for a bracket's, with why,
+    ///     and the points it leaves out; none for the whole list.
+    /// </summary>
+    private readonly record struct LeftOut(Set List, int? Index, string Reason, ImmutableArray<PointPlace>? Points);
+
     /// <summary>How far apart a glide's steps are, in beats: a 16th.</summary>
     private const double GlideStep = 0.25;
 
@@ -91,7 +97,7 @@ internal static class LanePoints
         ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == landing)];
         // each lane's adjustment where it changes, and each list's points left out
         var steps = lanes.ToDictionary(x => x, _ => new SortedDictionary<double, double>());
-        var left = new List<(Set List, string Reason, int Points)>();
+        var left = new List<LeftOut>();
         foreach (var list in Placed(song, lanes, left))
             Steps(steps[list.Lane], list.Span, list.Fit, list.Lane.Kind.Aggregation == Aggregation.Multiplicative, list.Pairs);
 
@@ -106,7 +112,7 @@ internal static class LanePoints
         {
             Timeline = draft.Timeline.MergeStateTimelineMap(layers.Select(x => (IStateTimeline)x.Layer).ToStateTimelineMap(map.Duration)),
             Unadjusted = draft.Unadjusted.SetItems(layers.Select(x => KeyValuePair.Create((IStateKind)x.Kind, (IStateTimeline)common.GetStateTimeline(x.Kind)))),
-            NotApplied = [..draft.NotApplied, ..NotApplied(left)]
+            NotApplied = [..draft.NotApplied, ..NotApplied(song, left)]
         };
     }
 
@@ -124,7 +130,7 @@ internal static class LanePoints
     {
         var map = song.Form.Map;
         ImmutableArray<LaneEntry> lanes = [..LaneEntries.All.Where(x => x.Landing == LaneLanding.Notes)];
-        var left = new List<(Set List, string Reason, int Points)>();
+        var left = new List<LeftOut>();
         var placed = Placed(song, lanes, left).ToArray();
         if (placed.Length == 0 && left.Count == 0)
             return draft;
@@ -219,6 +225,7 @@ internal static class LanePoints
             var first = list.Fit[0].Position;
             var part = list.Part!.Value;
             var where = list.Where;
+            int? at = list.Bracket is null ? list.Index : null;
             var name = SongDescriptions.PartName(part);
             // a part the song leaves out said where the song is decided, but in a bracket, of no section, said here
             var all = definitions.Where(x => x.Value.Role == part && notes.ContainsKey(x.Key)).SelectMany(x => notes[x.Key]).ToArray();
@@ -226,7 +233,7 @@ internal static class LanePoints
                 continue;
             if (song.Absent.Contains(part))
             {
-                left.Add((list.List, $"the song has no {name}", SongSets.CountOf(list.List)));
+                left.Add(new LeftOut(list.List, at, $"the song has no {name}", null));
                 continue;
             }
             var inSpan = all.Where(x => x.IsWithin(span.Start, span.End)).ToArray();
@@ -245,10 +252,10 @@ internal static class LanePoints
                 && DoubleTracking.PlaysTwice(part, twice.InstrumentCode, all.Select(x => x.Value)))
                 reason = $"the {name} is played twice, from side to side, which sweeps no pan";
             if (reason is not null)
-                left.Add((list.List, reason, SongSets.CountOf(list.List)));
+                left.Add(new LeftOut(list.List, at, reason, null));
         }
 
-        return draft with { Notes = result.ToImmutable(), UnadjustedNotes = placed.Length == 0 ? draft.UnadjustedNotes : notes, NotApplied = [..draft.NotApplied, ..NotApplied(left)] };
+        return draft with { Notes = result.ToImmutable(), UnadjustedNotes = placed.Length == 0 ? draft.UnadjustedNotes : notes, NotApplied = [..draft.NotApplied, ..NotApplied(song, left)] };
     }
 
     /// <summary>A note with a kind's value, a whole number's rounded, its velocity's sum through <see cref="RealizedNote.WithVelocity" />.</summary>
@@ -270,9 +277,9 @@ internal static class LanePoints
     ///     bars, quoted, and a hook intro its chorus's of its swing, its notes quoted with their own: those that fall past it left
     ///     out unsaid, as the section plays them.
     /// </summary>
-    private static IEnumerable<(LaneEntry Lane, TrackRole? Part, SectionSpan Span, string Where, Bracket? Bracket, bool Quoted, Set List, ImmutableArray<(double Position, LanePoint Point)> Fit,
+    private static IEnumerable<(LaneEntry Lane, TrackRole? Part, SectionSpan Span, string Where, Bracket? Bracket, int Index, bool Quoted, Set List, ImmutableArray<(double Position, LanePoint Point)> Fit,
             ImmutableArray<double>? Pairs)>
-        Placed(SongDecisions song, ImmutableArray<LaneEntry> lanes, List<(Set List, string Reason, int Points)> left)
+        Placed(SongDecisions song, ImmutableArray<LaneEntry> lanes, List<LeftOut> left)
     {
         var map = song.Form.Map;
         var ends = SongEnds.Of(map);
@@ -306,7 +313,8 @@ internal static class LanePoints
                           ?? (pairs is not { IsEmpty: true } ? null : song.Swing.Delay > 0 ? NoPairs : "the song does not swing");
                 if (why is { } whole)
                 {
-                    left.Add((list, whole, points.Length));
+                    if (!quoted)
+                        left.Add(new LeftOut(list, bracket is null ? index : null, whole, null));
                     continue;
                 }
                 var within = span ?? throw new InvalidOperationException($"{list.Choice} in {words} has no span to be placed in.");
@@ -314,8 +322,8 @@ internal static class LanePoints
                 var (fit, outside) = Fit(points, within, where, x => pairs is { } starts
                     ? starts.LastOrDefault(at => at <= x + TimelineItem.Tolerance && x < at + song.Swing.Period - TimelineItem.Tolerance, x) : x);
                 if (!quoted)
-                    left.AddRange(outside.Select(x => (list, x.Reason, x.Points)));
-                yield return (lane, part, within, where, bracket, quoted, list, fit, pairs);
+                    left.AddRange(outside.Select(x => new LeftOut(list, bracket is null ? index : null, x.Reason, x.Points)));
+                yield return (lane, part, within, where, bracket, index, quoted, list, fit, pairs);
             }
         }
     }
@@ -325,7 +333,7 @@ internal static class LanePoints
     ///     end, or at another's place.
     /// </summary>
     /// <param name="snap">Where a point placed plays from, its own place or the start of the pair it falls in.</param>
-    private static (ImmutableArray<(double Position, T Point)> Fit, ImmutableArray<(string Reason, int Points)> Left) Fit<T>(ImmutableArray<T> points, SectionSpan span, string where, Func<double, double> snap)
+    private static (ImmutableArray<(double Position, T Point)> Fit, ImmutableArray<(string Reason, ImmutableArray<PointPlace> Points)> Left) Fit<T>(ImmutableArray<T> points, SectionSpan span, string where, Func<double, double> snap)
         where T : IPlacedPoint
     {
         var placed = points.Select(x => (Point: x, Position: span.Start + (x.Bar - 1) * span.Meter.BarDuration + x.Beat - 1)).ToArray();
@@ -334,9 +342,17 @@ internal static class LanePoints
         ImmutableArray<(double Position, T Point)> fit = [..kept.DistinctBy(x => Math.Round(x.Position, 9)).OrderBy(x => x.Position)];
         return (fit,
         [
-            ..new[] { (placed.Length - inBar.Length, $"past its bar's end in {where}"), (inBar.Length - kept.Length, $"past {where}'s end"), (kept.Length - fit.Length, $"at another point's place in {where}") }
-                .Where(x => x.Item1 > 0).Select(x => ($"{x.Item1} of {placed.Length} points {x.Item2}", x.Item1))
+            ..new[]
+                {
+                    (Out(placed.Select(x => x.Point), inBar.Select(x => x.Point)), $"past its bar's end in {where}"),
+                    (Out(inBar.Select(x => x.Point), kept.Select(x => x.Point)), $"past {where}'s end"),
+                    (Out(kept.Select(x => x.Point), fit.Select(x => x.Point)), $"at another point's place in {where}")
+                }
+                .Where(x => !x.Item1.IsEmpty).Select(x => ($"{x.Item1.Length} of {placed.Length} points {x.Item2}", x.Item1))
         ]);
+
+        // those of the points given left out of what is kept of them, by their places, one point at each
+        static ImmutableArray<PointPlace> Out(IEnumerable<T> given, IEnumerable<T> kept) => [..given.Select(x => new PointPlace(x.Bar, x.Beat)).Except(kept.Select(x => new PointPlace(x.Bar, x.Beat)))];
     }
 
     /// <summary>
@@ -345,12 +361,12 @@ internal static class LanePoints
     ///     for the appearance's own; and what of them is left out, a list in a bracket whole (<see cref="SongEnds.NotTaken" />).
     ///     The one lane of choices is the instrument's.
     /// </summary>
-    private static (ImmutableArray<(int Index, TrackRole Part, Set List, string Where, ImmutableArray<InstrumentPoint> Points)> Placed, ImmutableArray<(Set List, string Reason, int Points)> Left)
+    private static (ImmutableArray<(int Index, TrackRole Part, Set List, string Where, ImmutableArray<(InstrumentPoint Point, PointPlace Place)> Points)> Placed, ImmutableArray<LeftOut> Left)
         PlacedChoices(SongDecisions song)
     {
         var map = song.Form.Map;
-        var placed = ImmutableArray.CreateBuilder<(int, TrackRole, Set, string, ImmutableArray<InstrumentPoint>)>();
-        var left = ImmutableArray.CreateBuilder<(Set, string, int)>();
+        var placed = ImmutableArray.CreateBuilder<(int, TrackRole, Set, string, ImmutableArray<(InstrumentPoint, PointPlace)>)>();
+        var left = ImmutableArray.CreateBuilder<LeftOut>();
         static IEnumerable<(Set List, LaneEntry Lane, TrackRole Part)> Lists(ImmutableDictionary<string, Set> lists) =>
             from x in lists.OrderBy(x => x.Key, StringComparer.Ordinal)
             let of = LaneEntries.OfChoice(x.Key)
@@ -361,13 +377,16 @@ internal static class LanePoints
             {
                 var (span, where) = (map.Sections[index], Appearance(song, index, list.Appearance is null));
                 var (fit, outside) = Fit(SongSets.ChoicesOf(list.Option!) ?? throw new InvalidOperationException($"{list.Choice}'s points {list.Option} were not checked."), span, where, x => x);
-                left.AddRange(outside.Select(x => (list, x.Reason, x.Points)));
+                left.AddRange(outside.Select(x => new LeftOut(list, index, x.Reason, x.Points)));
                 placed.Add((index, part, list, where,
-                    [..fit.Select(x => new InstrumentPoint(x.Position - span.Start, x.Point.Option == SongSets.OwnChoice ? null : SongSets.ProgramOf(part, x.Point.Option)))]));
+                    [
+                        ..fit.Select(x => (new InstrumentPoint(x.Position - span.Start, x.Point.Option == SongSets.OwnChoice ? null : SongSets.ProgramOf(part, x.Point.Option)),
+                            new PointPlace(x.Point.Bar, x.Point.Beat)))
+                    ]));
             }
         foreach (var bracket in Enum.GetValues<Bracket>())
             foreach (var (list, lane, part) in Lists(song.Sets.PointsIn(bracket)))
-                left.Add((list, SongEnds.Of(map).NotTaken(bracket, lane, part) ?? throw new InvalidOperationException($"{list.Choice} plays in no bracket, and none tells why."), SongSets.CountOf(list)));
+                left.Add(new LeftOut(list, null, SongEnds.Of(map).NotTaken(bracket, lane, part) ?? throw new InvalidOperationException($"{list.Choice} plays in no bracket, and none tells why."), null));
         return (placed.ToImmutable(), left.ToImmutable());
     }
 
@@ -377,7 +396,7 @@ internal static class LanePoints
     ///     (<see cref="SongStages.InstrumentPlan" />): a layer over it, which draws nothing and moves no other part's instrument.
     /// </summary>
     internal static ImmutableDictionary<(int Index, TrackRole Part), ImmutableArray<InstrumentPoint>> Chosen(SongDecisions song) =>
-        PlacedChoices(song).Placed.Where(x => x.Points.Length > 0).ToImmutableDictionary(x => (x.Index, x.Part), x => x.Points);
+        PlacedChoices(song).Placed.Where(x => x.Points.Length > 0).ToImmutableDictionary(x => (x.Index, x.Part), x => (ImmutableArray<InstrumentPoint>)[..x.Points.Select(p => p.Point)]);
 
     /// <summary>
     ///     What came of the lists of choices, once the notes play them: the points left out, a list on a part that plays no note
@@ -394,7 +413,7 @@ internal static class LanePoints
             return draft;
         var (map, trackOf, notes) = (song.Form.Map, song.Playing.TrackOf(), SongStages.NotesOf(draft));
         var left = outside.ToList();
-        var told = new List<(Set List, string Note)>();
+        var told = new List<(Set List, int Index, string Note, PointPlace Place)>();
         // the notes a part plays as an appearance, an intro made of it and the ending among them, each with the stretch of the
         // part asked of it plays in
         (TimelineItem<RealizedNote> Note, InstrumentStretch In)[] Played(int track, int index, int of) =>
@@ -412,21 +431,22 @@ internal static class LanePoints
             var own = Played(track, index, track);
             if (own.Length == 0)
             {
-                left.Add((list, $"the {name} {(part == TrackRole.Chords ? "play" : "plays")} no note in {where}", SongSets.CountOf(list)));
+                left.Add(new LeftOut(list, index, $"the {name} {(part == TrackRole.Chords ? "play" : "plays")} no note in {where}", null));
                 continue;
             }
             // each point that names an instrument by the notes struck on it before the next, in the part's own sound or another's
             int SoundsAs((TimelineItem<RealizedNote> Note, InstrumentStretch In) x) => x.Note.Value.State.GetStateValue(CompositionStateKinds.SoundsAs);
-            var struck = points.Where(x => x.Program is not null).Select(point => own.Where(x => x.In.Pointed && x.In.From == point.Beats).ToArray()).ToArray();
-            void Leave(int count, string why)
+            var struck = points.Where(x => x.Point.Program is not null)
+                .Select(point => (point.Place, Notes: own.Where(x => x.In.Pointed && x.In.From == point.Point.Beats).ToArray())).ToArray();
+            void Leave(ImmutableArray<PointPlace> silent, string why)
             {
-                if (count > 0)
-                    left.Add((list, $"{count} of {SongSets.CountOf(list)} points {why}", count));
+                if (!silent.IsEmpty)
+                    left.Add(new LeftOut(list, index, $"{silent.Length} of {SongSets.CountOf(list)} points {why}", silent));
             }
-            Leave(struck.Count(x => x.Length == 0), $"where the {name} {(part == TrackRole.Chords ? "strike" : "strikes")} no note before the next in {where}");
-            foreach (var borrowed in struck.Where(x => x.Length > 0 && x.All(n => SoundsAs(n) > 0)).GroupBy(x => SoundsAs(x[0])).OrderBy(x => x.Key))
-                Leave(borrowed.Count(), $"where the {name} {(part == TrackRole.Chords ? "play" : "plays")} in the {SongDescriptions.PartName((TrackRole)(borrowed.Key - 1))}'s sound in {where}");
-            var sounding = struck.SelectMany(x => x).Where(x => SoundsAs(x) == 0).ToArray();
+            Leave([..struck.Where(x => x.Notes.Length == 0).Select(x => x.Place)], $"where the {name} {(part == TrackRole.Chords ? "strike" : "strikes")} no note before the next in {where}");
+            foreach (var borrowed in struck.Where(x => x.Notes.Length > 0 && x.Notes.All(n => SoundsAs(n) > 0)).GroupBy(x => SoundsAs(x.Notes[0])).OrderBy(x => x.Key))
+                Leave([..borrowed.Select(x => x.Place)], $"where the {name} {(part == TrackRole.Chords ? "play" : "plays")} in the {SongDescriptions.PartName((TrackRole)(borrowed.Key - 1))}'s sound in {where}");
+            var sounding = struck.SelectMany(x => x.Notes).Where(x => SoundsAs(x) == 0).ToArray();
             // the parts it keeps apart from and those that keep apart from it, each note of theirs in their own sound
             var others = trackOf.Where(x => x.Key != part && InstrumentRoles.KeepApart(part, x.Key.Source()) && song.Tracks.Definitions[x.Value] is PitchInstrumentTrack)
                 .Select(x => (Role: x.Key, Notes: Played(x.Value, index, track).Where(n => n.Note.Value.State.GetStateValue(CompositionStateKinds.SoundsAs) == 0)
@@ -438,15 +458,19 @@ internal static class LanePoints
                 StateTrace.RecordSection(TracePoints.InstrumentPoint, track, map.Sections[index].SectionId, $"{part} on {stretch.Program} from {stretch.From}",
                     new PlayedChoice(index, part, stretch.Program, stretch.From, overForm, clashes));
                 var instrument = GeneralMidi.Programs[stretch.Program].ToLowerInvariant();
+                var place = points.Single(x => x.Point.Beats == stretch.From).Place;
                 if (overForm)
-                    told.Add((list, $"the {instrument} plays over {where}'s form, which holds the {name} to the {GeneralMidi.Programs[held].ToLowerInvariant()}"));
-                told.AddRange(clashes.Select(x => (list, $"the {SongDescriptions.PartName(x)} also plays the {instrument} in {where}")));
+                    told.Add((list, index, $"the {instrument} plays over {where}'s form, which holds the {name} to the {GeneralMidi.Programs[held].ToLowerInvariant()}", place));
+                told.AddRange(clashes.Select(x => (list, index, $"the {SongDescriptions.PartName(x)} also plays the {instrument} in {where}", place)));
             }
         }
         return draft with
         {
-            NotApplied = [..draft.NotApplied, ..NotApplied(left)],
-            Overridden = [..draft.Overridden, ..told.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.List.Section.Value, Choice = x.List.Choice, Appearance = x.List.Appearance })]
+            NotApplied = [..draft.NotApplied, ..NotApplied(song, left)],
+            Overridden = [..draft.Overridden, ..told.GroupBy(x => (x.List, x.Index, x.Note)).Select(x => new Overridden("note", x.Key.Note)
+            {
+                Section = x.Key.List.Section.Value, Choice = x.Key.List.Choice, Appearance = x.Key.List.Appearance, At = new PointsAt(x.Key.Index, [..x.Select(p => p.Place).Distinct()])
+            })]
         };
     }
 
@@ -482,16 +506,28 @@ internal static class LanePoints
     }
 
     /// <summary>
-    ///     The lists' points left out, each list's reasons in one, said on the list, with how many of its points they leave out, all
-    ///     of them at most, a list an appearance leaves out whole counted whole however many of its points another left out.
+    ///     The lists' points left out, each list's reasons in one, said on the list, each with the appearance it is of and the
+    ///     points it leaves out there; and how many of its points play nowhere, those every appearance that plays the list leaves
+    ///     out, so that a list for every appearance that one of them leaves out whole is not said to be left out where it plays.
     /// </summary>
-    private static IEnumerable<NotApplied> NotApplied(IEnumerable<(Set List, string Reason, int Points)> left) =>
-        left.GroupBy(x => x.List).Select(x => new NotApplied("set", string.Join("; ", x.Select(r => r.Reason).Distinct()))
+    private static IEnumerable<NotApplied> NotApplied(SongDecisions song, IEnumerable<LeftOut> left)
+    {
+        // how many appearances play a list, a bracket's its one place
+        int PlayedAt(Set list) => list.Bracket is not null ? 1 : Enumerable.Range(0, song.Form.Map.Sections.Length)
+            .Count(x => song.Sets.PointsAt(song.KeyOf(song.Form.Map.Sections[x].SectionId), song.AppearancesAt[x]).GetValueOrDefault(list.Choice) == list);
+        int Unplayed(Set list, LeftOut[] of)
+        {
+            var played = PlayedAt(list);
+            return SongSets.PlacesOf(list).Count(place => of.Where(x => x.Points is not { } points || points.Contains(place)).Select(x => x.Index).Distinct().Count() >= played);
+        }
+        return left.GroupBy(x => x.List).Select(x => new NotApplied("set", string.Join("; ", x.Select(r => r.Reason).Distinct()))
         {
             Section = x.Key.Bracket is null ? x.Key.Section.Value : null, Bracket = x.Key.Bracket is { } bracket ? GenreChoices.Name(bracket.ToString()) : null, Choice = x.Key.Choice, Part = LaneEntries.OfChoice(x.Key.Choice)?.Part is { } part ? SongSets.NameOfPart(part) : null,
             Appearance = x.Key.Appearance,
-            Points = Math.Min(x.Sum(r => r.Points), SongSets.CountOf(x.Key))
+            Points = Unplayed(x.Key, [..x]),
+            At = [..x.Select(r => new LeftPoints(r.Reason, r.Index, r.Points))]
         });
+    }
 
     /// <summary>
     ///     An appearance as a list's points left out in it are said: "the chorus" for its own list, and for its section's list

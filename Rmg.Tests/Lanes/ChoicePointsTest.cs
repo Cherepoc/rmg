@@ -57,9 +57,12 @@ public sealed class ChoicePointsTest
 
     private static string[] Noted(CorpusSong song) => [..song.Song.Edits!.Overridden.Where(x => x.Choice?.StartsWith("lane.instrument.") == true && x.What == "note").Select(x => x.Rule)];
 
+    /// <summary>What a section value an appearance is recorded with drew and played.</summary>
+    private static SectionValueTrace Recorded(CorpusSong song, int index, Settable entry) => song.Trace.Concat(song.VariantTrace)
+        .Where(x => x.Point == TracePoints.SectionValue).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Appearance == index && x.Choice == entry.Name);
+
     /// <summary>What a section value an appearance is recorded with played.</summary>
-    private static SetValue Used(CorpusSong song, int index, Settable entry) => song.Trace.Concat(song.VariantTrace)
-        .Where(x => x.Point == TracePoints.SectionValue).Select(x => (SectionValueTrace)x.Value!).Single(x => x.Appearance == index && x.Choice == entry.Name).Used;
+    private static SetValue Used(CorpusSong song, int index, Settable entry) => Recorded(song, index, entry).Used;
 
     private static double Bar(CorpusSong song, int index, int bar) => song.Map.Sections[index].Start + (bar - 1) * song.Map.Sections[index].Meter.BarDuration;
 
@@ -369,11 +372,16 @@ public sealed class ChoicePointsTest
                 }
                 var told = Told(given).Single();
                 await Assert.That((told.Index, told.Part, told.Program, told.OverForm)).IsEqualTo((index, TrackRole.Chords, program, true)).Because($"seed {song.Seed}");
+                var overForm = given.Song.Edits!.Overridden.Single(x => x.Choice == list.Choice && x.What == "note" && x.Rule.Contains("form"));
+                await Assert.That((overForm.At!.Appearance, overForm.At.Points.Single())).IsEqualTo((index, new PointPlace(3, 1))).Because($"seed {song.Seed}");
                 await Assert.That(Noted(given).Single(x => x.Contains("form"))).Contains($"{GeneralMidi.Programs[program].ToLowerInvariant()} plays over").Because($"seed {song.Seed}");
                 await Assert.That(Left(given)).IsEmpty();
                 // its entry's record as its form holds it, where the list starts later
                 await Assert.That(Used(given, index, SongSets.Instruments[TrackRole.Chords]).Option).IsEqualTo(Option(SectionForm.PizzicatoStrings));
             }
+            // one from its start hides what the form holds it to, its own there
+            var started = Recorded(With(song, Choose(song, index, TrackRole.Chords, $"1:1:{Option(Organ)}")), index, SongSets.Instruments[TrackRole.Chords]);
+            await Assert.That((started.Used.Option, started.Own?.Option)).IsEqualTo((Option(Organ), Option(SectionForm.PizzicatoStrings))).Because($"seed {song.Seed}");
             held++;
         }
         await Assert.That(held).IsGreaterThan(0);
@@ -508,7 +516,10 @@ public sealed class ChoicePointsTest
             await Assert.That(Bars(both, 1, 2, 3)).IsEqualTo($"{Organ} {Organ} {Piano}").Because($"seed {song.Seed}");
             await Assert.That(Rules(both)).IsEquivalentTo([$"its points play the {GeneralMidi.Programs[Organ].ToLowerInvariant()} from its start"]).Because($"seed {song.Seed}");
             await Assert.That(Used(both, index, SongSets.Instruments[TrackRole.Chords]).Option).IsEqualTo(Option(Organ)).Because($"seed {song.Seed}");
+            // and the set it hides recorded as the appearance's own
+            await Assert.That(Recorded(both, index, SongSets.Instruments[TrackRole.Chords]).Own?.Option).IsEqualTo(Option(Piano)).Because($"seed {song.Seed}");
             var later = With(set, Choose(song, index, TrackRole.Chords, $"2:1:{Option(Organ)}"));
+            await Assert.That(Recorded(later, index, SongSets.Instruments[TrackRole.Chords]).Own).IsNull().Because($"seed {song.Seed}");
             await Assert.That(Bars(later, 1, 2)).IsEqualTo($"{Piano} {Organ}").Because($"seed {song.Seed}");
             await Assert.That(Rules(later)).IsEmpty().Because($"seed {song.Seed}");
             await Assert.That(Used(later, index, SongSets.Instruments[TrackRole.Chords]).Option).IsEqualTo(Option(Piano)).Because($"seed {song.Seed}");
@@ -587,6 +598,51 @@ public sealed class ChoicePointsTest
         Console.WriteLine($"{past} past the end, {resting} resting, {late} with none from the point on, {silent} points between two chords; {string.Join("; ", intros)}");
         await Assert.That(past).IsGreaterThan(0);
         await Assert.That(resting + late).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    ///     A list for every appearance of a section that rests its chords in some and plays them in others, on the instrument and on
+    ///     a lane of numbers alike: each reason said of the appearance it is of, by its place, and of the whole list there; and none
+    ///     of its points counted as left out, as they play in the others, where an own list the same appearance leaves out counts all.
+    ///     And the points of two instruments, one never struck, each told by its place alone.
+    /// </summary>
+    [Test]
+    public async Task WhatAListLeavesOut_IsSaidOfItsAppearanceAndItsPoints_AndNotOfThoseThatPlay()
+    {
+        var (some, silent) = (0, 0);
+        foreach (var song in TestCorpus.Stream(96).Select(TestCorpus.Unset).Where(x => !x.Absent.Contains(TrackRole.Chords)))
+        {
+            var notes = NotesOf(song, TrackRole.Chords);
+            bool Plays(int index) => notes.Any(x => song.Map.PlayingAt(x.Position)?.Index == index);
+            var all = Enumerable.Range(0, song.Map.Sections.Length).ToArray();
+            NotApplied Of(CorpusSong given, string choice) => given.Song.Edits!.NotApplied.Single(x => x.Choice == choice);
+            if (some < 6 && all.GroupBy(x => song.Map.Sections[x].SectionId).FirstOrDefault(x => x.Any(Plays) && x.Any(i => !Plays(i))) is { } section)
+            {
+                int[] resting = [..section.Where(x => !Plays(x))];
+                var given = With(song, Choose(song, section.First(), TrackRole.Chords, $"1:1:{Option(Organ)}", false), List(song, section.First(), "reverb.chords", "1:1:+10", false));
+                foreach (var choice in new[] { "lane.instrument.chords", "lane.reverb.chords" })
+                {
+                    var left = Of(given, choice);
+                    await Assert.That(left.Points).IsEqualTo(0).Because($"seed {song.Seed}, {choice}");
+                    await Assert.That(left.At!.Value.Select(x => x.Appearance)).IsEquivalentTo(resting.Select(x => (int?)x)).Because($"seed {song.Seed}, {choice}");
+                    await Assert.That(left.At!.Value.All(x => x.Points is null)).IsTrue().Because($"seed {song.Seed}, {choice}");
+                    await Assert.That(string.Join("; ", left.At!.Value.Select(x => x.Reason).Distinct())).IsEqualTo(left.Reason);
+                }
+                await Assert.That(Of(With(song, Choose(song, resting[0], TrackRole.Chords, $"1:1:{Option(Organ)}")), "lane.instrument.chords").Points).IsEqualTo(1);
+                some++;
+            }
+            // a point past the end beside one that plays
+            if (silent < 4 && all.FirstOrDefault(x => notes.Any(n => Sounds(n) && n.IsWithin(song.Map.Sections[x].Start, song.Map.Sections[x].End)), -1) is >= 0 and var index)
+            {
+                var past = new PointPlace(song.Map.Sections[index].BarCount + 1, 1);
+                var left = Of(With(song, Choose(song, index, TrackRole.Chords, $"1:1:{Option(Organ)} {past.Bar}:1:{Option(Flute)}")), "lane.instrument.chords");
+                var at = left.At!.Value.Single(x => x.Reason.Contains(" points past "));
+                await Assert.That((at.Appearance, at.Points!.Value.Single())).IsEqualTo((index, past)).Because($"seed {song.Seed}");
+                silent++;
+            }
+        }
+        await Assert.That(some).IsGreaterThan(1);
+        await Assert.That(silent).IsEqualTo(4);
     }
 
     /// <summary>

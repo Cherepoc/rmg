@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Rmg.Core.Songs;
 
@@ -36,8 +37,15 @@ public sealed record NotApplied(string Edit, string Reason)
     /// <summary>The one appearance a take or a set addresses (<see cref="Composition.Take.Appearance" />); none for every appearance or another edit.</summary>
     public Composition.Appearance? Appearance { get; init; }
 
-    /// <summary>How many of a lane's point list's points it leaves out, all of them where the list plays on no note; none for another edit.</summary>
+    /// <summary>
+    ///     How many of a lane's point list's points play nowhere, left out in every appearance that plays the list, all of them
+    ///     where it plays on no note, and 0 where each plays in one of them at least; none for another edit.
+    /// </summary>
     public int? Points { get; init; }
+
+    /// <summary>Where a lane's point list's points are left out, each reason with its appearance and its points (<see cref="LeftPoints" />); left out for another edit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableArray<LeftPoints>? At { get; init; }
 
     /// <summary>The bracket a lane's point list addresses, <c>intro</c> or <c>ending</c>, in place of a section (<see cref="Composition.Set.Bracket" />); none for another edit.</summary>
     public string? Bracket { get; init; }
@@ -61,4 +69,20 @@ public sealed record Overridden(string What, string Rule)
 
     /// <summary>The one appearance a set gives the value in (<see cref="Composition.Set.Appearance" />); none for every appearance or another value.</summary>
     public Composition.Appearance? Appearance { get; init; }
+
+    /// <summary>The appearance and the points a note of a lane's point list is of; left out for another value.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PointsAt? At { get; init; }
 }
+
+/// <summary>A point's place in its appearance, as its list writes it: its bar from 1 and its beat from 1, in quarters.</summary>
+public sealed record PointPlace(int Bar, double Beat);
+
+/// <summary>
+///     Why points of a lane's list are left out at one place: its appearance, by its place among the view's, none for a bracket;
+///     and the points, none for the whole list.
+/// </summary>
+public sealed record LeftPoints(string Reason, int? Appearance, ImmutableArray<PointPlace>? Points);
+
+/// <summary>Points of a lane's list at one appearance, by its place among the view's.</summary>
+public sealed record PointsAt(int Appearance, ImmutableArray<PointPlace> Points);

@@ -143,7 +143,7 @@ public static class LaneKinds
         Note(C + "Cycled", "a chord cycled at a sound chip's rate, " + ASingleNotes),
 
         // sound and instrument
-        Choice(C + "Instrument", "the part's instrument, its section instrument entry's, changed at any beat"),
+        Choice(C + "Instrument", "the part's instrument, changed at any beat of a section by a point, held to the next one"),
         ReadOnly(C + "Program", "what sounds, set per note from the instrument plan"),
         Note(C + "SoundsAs", "a note played in another part's sound, " + ASingleNotes),
         Value("DrumStroke", "the drum's devices"),

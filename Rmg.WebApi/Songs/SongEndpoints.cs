@@ -47,7 +47,7 @@ public static class SongEndpoints
                 .Concat(SongSets.Devices).Select(SectionValueOption.Of)
         ],
         [..GeneralMidi.Programs.Select(GenreChoices.Name)],
-        [..LaneEntries.All.Select(LaneOption.Of)]
+        [..LaneEntries.All.Concat(LaneEntries.Choices).Select(LaneOption.Of)]
     );
 
     /// <summary>
@@ -227,7 +227,7 @@ public static class SongEndpoints
 ///     and its devices, its lines', its drums', its band's and who solos (<see cref="SongSets.Devices" />).
 /// </param>
 /// <param name="Instruments">Every General MIDI instrument as a part's instrument names it, its option, by its program, which the page names it by.</param>
-/// <param name="Lanes">Every lane the editor draws, the song's and a part's, apart from the section values (<see cref="LaneEntries" />).</param>
+/// <param name="Lanes">Every lane the editor draws, the song's and a part's, apart from the section values, and a part's instrument, whose points are choices (<see cref="LaneEntries" />).</param>
 public sealed record SongOptions(ImmutableArray<double> Tempos, ImmutableArray<double> Lengths, ImmutableArray<string> Meters, ImmutableArray<DrumPiece> DrumPieces, ImmutableArray<string> Modes,
     ImmutableArray<SectionValueOption> SectionValues, ImmutableArray<string> Instruments, ImmutableArray<LaneOption> Lanes);
 
@@ -301,7 +301,8 @@ public sealed record SectionValueOption(string Name, string Kind, ImmutableArray
 /// <param name="Beside">The read-only lanes drawn beside it, by name.</param>
 /// <param name="NotFor">The parts it is not for, by name.</param>
 /// <param name="NotForDoubled">Whether it is not for a part played twice, a driven guitar's.</param>
-/// <param name="Join">A lane's: how a point is joined, <c>add</c> or <c>multiply</c>, its kind's own aggregate; none for a read-only one.</param>
+/// <param name="Join">A lane's: how a point is joined, <c>add</c> or <c>multiply</c>, its kind's own aggregate; none for a read-only one; <c>choice</c>, a part's instrument's, whose points are
+///     each an option of the part's instrument entry or <c>own</c>, the appearance's own, held to the next.</param>
 /// <param name="Conversion">A lane's: <c>millisecondsToBeats</c> where its adjustment is turned into its kind's beats at the tempo where the note plays; none else.</param>
 /// <param name="Least">A lane's: the least a point adjusts it by.</param>
 /// <param name="Most">A lane's: the most a point adjusts it by.</param>
@@ -328,9 +329,9 @@ public sealed record LaneOption(string Name, string Kind, string Owner, string L
     double? Highest, string? Landing, string? Follows, string? ValueEntry, ImmutableArray<ImmutableArray<double>>? Mapping)
 {
     public static LaneOption Of(LaneEntry entry) =>
-        new(entry.Name, entry.Kind.Name, NameOf(entry.Owner.ToString()), entry.Label, entry.Unit, entry.Decimals == 0, entry.Decimals, entry.Help, !entry.IsLane,
+        new(entry.Name, entry.Kind.Name, NameOf(entry.Owner.ToString()), entry.Label, entry.Unit, entry.Decimals == 0, entry.Decimals, entry.Help, !(entry.IsLane || entry.IsChoice),
             NameOf(entry.Plays.ToString()), entry.Owner == LaneOwner.Song ? "timeline" : entry.PerBar ? "bars" : "notes", entry.Beside, [..entry.NotFor.Select(x => NameOf(x.ToString()))], entry.NotForDoubled,
-            entry.IsLane ? entry.Kind.Aggregation == Aggregation.Multiplicative ? "multiply" : "add" : null,
+            entry.IsChoice ? "choice" : entry.IsLane ? entry.Kind.Aggregation == Aggregation.Multiplicative ? "multiply" : "add" : null,
             entry.IsLane && entry.Conversion != LaneConversion.None ? NameOf(entry.Conversion.ToString()) : null,
             entry.Adjustment?.Least, entry.Adjustment?.Most, entry.Adjustment?.Step, entry.Domain?.Lowest, entry.Domain?.Highest,
             entry.Landing is { } landing ? NameOf(landing.ToString()) : null, entry.Follows is { } follows ? NameOf(follows.ToString()) : null, entry.ValueEntry,

@@ -1077,8 +1077,9 @@ internal static class SongStages
     ///     its own (<see cref="OctaveUp" />); its tracks' state given after them (<see cref="InstrumentChoices" />). A part plays
     ///     the instrument the editor sets it in an appearance in place of the one it would (<see cref="SongSets.Instruments" />),
     ///     the riff's twin the riff's, every draw made as it was, and what it would play and plays where it starts is recorded, as
-    ///     its option's name, every program's. The choice points of its list there (<see cref="LanePoints.Chosen" />) are laid over
-    ///     what is planned, the planned instruments of the others as they were, so that a point moves no other part's.
+    ///     its option's name, every program's, and the one its choice points hide there (<see cref="SectionValueTrace.Own" />). The
+    ///     choice points of its list there (<see cref="LanePoints.Chosen" />) are laid over what is planned, the planned
+    ///     instruments of the others as they were, so that a point moves no other part's.
     /// </summary>
     internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft)
     {
@@ -1142,7 +1143,8 @@ internal static class SongStages
                     ..withoutSet.Where(x => SongSets.PartOfEntry(x.Key, null) != part && x.Value[track][index].Program != planned[track][index].Program).Select(x => x.Key).Order(StringComparer.Ordinal)
                 ];
                 var (starts, isHeld) = (StartsOn(track, index), song.Sections[index].Form.Programs.TryGetValue(track, out var held));
-                return new PartProgram(isHeld ? held : unset[track][index].Program, isHeld && !starts.Pointed ? held : starts.Program,
+                var own = isHeld ? held : planned[track][index].Program;
+                return new PartProgram(isHeld ? held : unset[track][index].Program, starts.Pointed ? starts.Program : own, own,
                     starts.Pointed ? StageRule.Points : isHeld ? StageRule.Held : null, isHeld ? [] : movedBy);
             }))
         ];
@@ -1154,8 +1156,13 @@ internal static class SongStages
         {
             var (id, sets) = (song.Form.Map.Sections[index].SectionId, song.Sets.At(song.AppearancesAt[index]));
             foreach (var (part, program) in programs[index])
-                sets.Decide(SongSets.Instruments[part], id, song.KeyOf(id), index, new SetValue(SongSets.NameOfProgram(part, program.Drawn), null),
-                    _ => new SetValue(SongSets.NameOfProgram(part, program.Used), null));
+            {
+                SetValue Named(int code) => new(SongSets.NameOfProgram(part, code), null);
+                SongSets.Record(id, new SectionValueTrace(SongSets.Instruments[part].Name, null, Named(program.Drawn), Named(program.Used), index)
+                {
+                    Own = program.Own == program.Used ? null : Named(program.Own)
+                });
+            }
             foreach (var part in SongSets.ArticulationModes.Keys.Where(trackOf.ContainsKey))
             {
                 var (track, entry, at) = (trackOf[part], SongSets.ArticulationModes[part], index);

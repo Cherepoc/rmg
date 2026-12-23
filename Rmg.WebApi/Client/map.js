@@ -18,7 +18,7 @@ import {
     choicesOf, clamped, degreesEntry, degreesOf, deviceKey, deviceOf, drumRoles, drumStep, entryOf, firstSentence, instrumentChoice, instrumentLabel, isCellValue, isDevice, isEffect,
     isHeadValue, isInstrument, isLineValue, isPlays, isRhythm, isSectionValue, kindOf, moveWords, PLAYS, playsAs, readNumerals, rowOfSet, sectionValueEntries, sectionValueOf, servedDevices,
     servedLineValues, servedRows,
-    bracketListAt, bracketListOf, isDrumRole, isSamePlace, laneOf as pointsLane, pointsChoice, pointsOf, pointsOption, servedEntries, servedLanes, setAt, setOf, setPlaying, rhythmStep, subjectOf,
+    bracketListAt, bracketListOf, isChoices, isDrumRole, isSamePlace, laneOf as pointsLane, OWN, pointsChoice, pointsOf, pointsOption, servedEntries, servedLanes, setAt, setOf, setPlaying, rhythmStep, subjectOf,
     subjectOfSet, withoutSets, withSet, wordsOf,
 } from "./sets.js";
 import {
@@ -3609,6 +3609,47 @@ export function createMap({
         return { options: served.options, own: served.roleOptions };
     }
 
+    /** A select of a part's instruments, its role's own by name first, then every other (instrumentOptions), after <paramref name="first" />'s. */
+    function instrumentSelect(part, first = []) {
+        const { options, own: listed } = instrumentOptions(part);
+        const select = document.createElement("select");
+        select.className = "map-set-select";
+        const group = (label, list) => {
+            const element = document.createElement("optgroup");
+            element.label = label;
+            element.append(...list.map((x) => new Option(instrumentLabel(x), x)));
+            return element;
+        };
+        const others = options.filter((x) => !listed.includes(x));
+        select.append(...first, ...(listed.length === 0 ? [group("Instruments", others)] : [group(`${PART_NAMES[part]} instruments`, listed), group("Other instruments", others)]));
+        return select;
+    }
+
+    /**
+     *     What an instrument's row says and does where a choice point of the list it reaches starts the appearance (daw §5),
+     *     its setRow's fields: the point's instrument, the set it hides, and what the song left out of the list or plays it over;
+     *     ticked where the list is the row's own, an untick removing the point, a tick copying every appearance's.
+     */
+    function startState(address, points, target, set) {
+        const list = setAt(getPoints(), target.section, choiceOfLane(points), null, target.isCopied ? null : target.at);
+        const text = `${instrumentLabel(startIn(target.points).value)}, by a point at its start`;
+        const isEvery = address.at === null && sectionOf(address.section).times > 1;
+        const whole = isEvery ? pointsNotApplied(list) : null;
+        const left = isEvery ? (whole?.isWhole === true ? [whole.reason] : []) : toldAt(list, address.column).left.filter((x) => isToldOf(x, startIn(target.points))).map((x) => x.text);
+        return {
+            state: `${target.isCopied ? everyLine(address, text) : text}${set === undefined ? "" : ` · hides ${valueText(set.choice, set, null)}, set`}${left.length === 0 ? "" : ` · not applied: ${left.join("; ")}`}`,
+            notes: [...(isEvery ? listNotes(list) : toldAt(list, address.column).notes).map((x) => x.text), ...alongNote(address)], tick: () => ownPoints(points, address, list), remove: target.isCopied ? null : () => putStart(points, target, null),
+            unticked: target.isCopied ? removeAtEvery(address.column, address.role, address.section) : undefined,
+        };
+    }
+
+    /** That choice points after its start change a part's instrument along the appearance a cell's row reads, where its lane, which shows them, is not selected; none for none. */
+    function alongNote(address) {
+        const lane = instrumentPoints(address.part);
+        const count = selected.lane === lane.key ? 0 : targetAt(lane, address.column, appearanceOf(song.view.appearances[address.column])).points.filter((x) => !isAtStart(x)).length;
+        return count === 0 ? [] : [`${capitalised(pointsCount(count))} ${count === 1 ? "changes" : "change"} it along ${columnNames[address.column]}, on its lane.`];
+    }
+
     /** An instrument set at a cell, in the appearances it reaches: one set, in place of any at its address, as one change. */
     function putInstrument(address, option) {
         const set = setOf({ section: address.section, choice: instrumentChoice(address.part), option, value: null, role: address.role }, address.at);
@@ -3620,45 +3661,48 @@ export function createMap({
      *     every other, showing what the song drew there, and its state, "Violin, overridden", what the song chose in its popover,
      *     where it is set, its box ticked, which unticking removes, else nothing, one outside the role's list "not in the list"; where a form holds
      *     the part to another, as the server words it. It reads the cell's own appearance; the row head keeps the part's own.
+     *     Where a choice point starts the appearance, the row is the point's (startState), as it is what is heard.
      */
     function instrumentRow(address) {
         const choice = instrumentChoice(address.part);
         const value = instrumentValueAt(address.column, address.part);
         const { own, playing: set } = setsOfRow(address, choice);
-        const { options, own: listed } = instrumentOptions(address.part);
-        const select = document.createElement("select");
-        select.className = "map-set-select";
-        const group = (label, list) => {
-            const element = document.createElement("optgroup");
-            element.label = label;
-            element.append(...list.map((x) => new Option(valueText(choice, { option: x, value: null }, null), x)));
-            return element;
-        };
-        const others = options.filter((x) => !listed.includes(x));
-        select.append(...(listed.length === 0 ? [group("Instruments", others)] : [group(`${PART_NAMES[address.part]} instruments`, listed), group("Other instruments", others)]));
-        select.value = set?.option ?? value.drawn.option;
-        select.addEventListener("change", () => putInstrument(address, select.value));
+        const { own: listed } = instrumentOptions(address.part);
+        // the choice point the appearance starts on at the row's reach, which is heard and the set under it is not
+        const points = instrumentPoints(address.part);
+        const target = targetAt(points, address.column, address.at);
+        const start = startIn(target.points);
+        const select = instrumentSelect(address.part);
+        select.value = start?.value ?? set?.option ?? value.drawn.option;
+        select.addEventListener("change", () => (start === undefined ? putInstrument(address, select.value) : putStart(points, target, select.value)));
         const said = (x) => `${valueText(choice, x, null)}${listed.length === 0 || listed.includes(x.option) ? "" : " · not in the list"}`;
-        const { state, otherwise } = valueState({ address, choice, set, own, drawn: value.drawn, used: value.used, said, otherwise: () => playedOtherwise(address, choice, set, own, { said }) });
-        const notes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note").map(capitalised);
+        const { state, otherwise } = valueState({ address, choice, set, own, drawn: value.drawn, used: value.own ?? value.used, said, otherwise: () => playedOtherwise(address, choice, set, own, { said }) });
+        const setNotes = set === undefined ? [] : setOverridden(set.section, choice, appearanceOfEdit(set), "note").map(capitalised);
         const remove = own === undefined ? null : () => removeSets(address, [own], overrideTarget(own));
         const words = wordsOf(entryOf(choice), null);
         const row = setRow({
-            label: words.label, control: select, state, notes, otherwise, help: helpOf(words), tick: () => putInstrument(address, (set ?? value.drawn).option), remove,
-            chose: `the song chose ${said(value.drawn)}`, use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, address.part, address.role)), focusKey: choice,
+            label: words.label, control: select, help: helpOf(words), chose: `the song chose ${said(value.drawn)}`, focusKey: choice,
+            ...(start === undefined ? {
+                state, notes: [...setNotes, ...alongNote(address)], otherwise, tick: () => putInstrument(address, (set ?? value.drawn).option), remove,
+                use: useOf(address, own === undefined ? [] : [own], setTarget(address.section, address.part, address.role)),
+            } : startState(address, points, target, set)),
         });
         row.classList.add("map-instrument-value");
         row.dataset.value = choice;
         return row;
     }
 
-    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, the part's instrument, its line's values and its Effects, each where the view offers it. */
+    /** A cell's Values (interaction §4), folded as a section's are, remembering whether they are unfolded: who plays, Solos here beside it, the part's instrument, with its points where its lane is selected, its line's values and its Effects, each where the view offers it. */
     function cellValues(address) {
         const box = html("details", "map-cell-values");
         box.open = isValuesOpen;
         box.addEventListener("toggle", () => (isValuesOpen = box.open));
         const own = getSets().filter((x) => x.section === address.section && isCellValue(x.choice) && rowOfSet(x) === address.part && isSameAppearance(appearanceOfEdit(x), address.at)).length;
-        const summary = html("summary", null, own === 0 ? "Values" : `Values (${own} overridden)`);
+        // its instrument by the point its appearance starts on, where no set of it is counted
+        const choice = getSectionOptions() === null ? null : instrumentChoice(address.part);
+        const target = choice === null || setAt(getSets(), address.section, choice, null, address.at) !== undefined ? undefined : targetAt(instrumentPoints(address.part), address.column, address.at);
+        const count = own + (target !== undefined && !target.isCopied && startIn(target.points) !== undefined ? 1 : 0);
+        const summary = html("summary", null, count === 0 ? "Values" : `Values (${count} overridden)`);
         summary.dataset.focusKey = "values";
         box.append(summary);
         // none of its rows known where the server could not serve its entries, which word and bound them
@@ -3668,7 +3712,12 @@ export function createMap({
         }
         if (playsValueAt(address.column, address.part) !== undefined) box.append(playsRow(address));
         box.append(...deviceRows(address, "solos"));
-        if (instrumentValueAt(address.column, address.part) !== undefined) box.append(instrumentRow(address));
+        if (instrumentValueAt(address.column, address.part) !== undefined) {
+            box.append(instrumentRow(address));
+            // and its choice points, where its lane is selected
+            const at = selected.lane === instrumentChoice(address.part) ? selectedPoints() : null;
+            if (at !== null) box.append(playingBlock(at.lane, at.column));
+        }
         box.append(...lineValueRows(address));
         box.append(...effectRows(address));
         return box;
@@ -5134,19 +5183,21 @@ export function createMap({
      *     The song's value lanes (daw §4), as lanes.js lists them (songLanes), the grid's parts': a lane for every view key of
      *     the entries that have them and a value in the song; its head's label the entry's own words where the lane is its
      *     part's own, "Instrument", else its name, "Ground (kick)'s feel"; how many times it changes, as the song drew it;
-     *     whether you have overridden it.
+     *     whether you have overridden it, by a set or a point; and, a part's instrument's, the lane its choice points are
+     *     edited by (instrumentPoints), none for any other.
      */
     function listLanes() {
         const entries = servedEntries();
         if (song === null || entries === null) return [];
         const appearances = laneAppearances();
-        const overridden = new Set(getSets().map((x) => valueKey(x.choice, x.option)));
+        const overridden = new Set([...getSets().map((x) => valueKey(x.choice, x.option)), ...getPoints().map(listKey)]);
         return songLanes(appearances, entries, servedLanes(), rows.map((x) => x.part), PLAYS).map((lane) => {
             const name = laneNameOf(lane.entry, lane.option, lane.part);
             const isOwn = lane.part !== null && subjectOfSet({ choice: lane.entry.name, option: lane.option }) === lane.part;
             return {
                 ...lane, name, label: isOwn ? wordsOf(lane.entry, lane.option).label : name, group: lane.part === null ? "Song" : PART_NAMES[lane.part],
                 isOverridden: overridden.has(lane.key), changes: changesOf(appearances, lane, "drawn"),
+                points: isInstrument(lane.entry.name) ? instrumentPoints(lane.part) : null,
             };
         });
     }
@@ -5277,7 +5328,8 @@ export function createMap({
      *     it, boxed for this appearance alone; ! where
      *     a rule plays it otherwise than what was set or drawn. A segment's words cut where they do not fit, whole in its
      *     title and its name, "Chords' instrument in the 2nd chorus: Clean, overridden"; a click on it puts the cursor at its
-     *     start (daw §1), focus on it, which selects it.
+     *     start (daw §1), focus on it, which selects it and no point. A part's instrument's choice points (daw §5) are ticks along
+     *     it, each named with the instrument from there (showChoices), but one at its start, which the segment itself is.
      */
     function laneRow(lane) {
         const { seconds } = song.view;
@@ -5290,7 +5342,10 @@ export function createMap({
         const isAmount = ["amount", "setting"].includes(lane.entry.kind);
         const steps = [];
         let before;
+        // each appearance's choice points and their list, where it plays one, a part's instrument's
+        const listed = appearances.map((_, c) => (lane.points === null ? undefined : listAt(lane.points, c)));
         const cells = appearances.map((appearance, c) => {
+            const points = lane.points === null ? [] : cellPoints(lane.points, c);
             const segment = html("div", "map-value");
             segment.setAttribute("role", "gridcell");
             segment.setAttribute("aria-selected", "false");
@@ -5302,32 +5357,39 @@ export function createMap({
             let name;
             if (used === undefined) {
                 segment.classList.add("is-empty");
-                name = `${where}: ${lane.restsBy !== null && !appearance.plays.includes(lane.part) ? "rests" : "no value"}`;
+                name = `${where}: ${lane.restsBy !== null && !appearance.plays.includes(lane.part) ? "rests" : "no value"}${points.length === 0 ? "" : `, ${pointsCount(points.length)}`}`;
             } else {
                 const text = valueText(lane.key, used, c);
-                const set = setPlaying(getSets(), appearance.section, lane.entry.name, lane.option, appearanceOf(appearance));
+                const start = startOf(lane, c);
+                const set = start === undefined ? setPlaying(getSets(), appearance.section, lane.entry.name, lane.option, appearanceOf(appearance)) : listed[c].list;
                 // what was set or drawn, the drawn value read where it plays, whether the song drew its part resting there or not
-                const meant = set ?? laneValue(appearance, { ...lane, restsBy: null }, "drawn");
-                const isOtherwise = meant !== undefined && text !== valueText(lane.key, meant, c);
+                const meant = laneMeant(lane, c);
+                const isOtherwise = (meant !== undefined && text !== valueText(lane.key, meant, c)) || (points.length > 0 && toldAt(listed[c].list, c).left.length > 0);
                 if (isAmount) steps.push({ c, value: used.value });
                 else {
                     const isChange = before === undefined || !isSameLaneValue(before, used);
                     segment.classList.add(isChange ? "is-change" : "is-run");
                     if (isChange) segment.append(html("span", "map-value-word", capitalised(text)));
                 }
-                before = used;
+                // what it plays at its end, its last point's, which the next one's is a change from
+                before = points.length === 0 ? used : { option: choiceSounds(lane.points, points.at(-1).value, c), value: null };
                 if (set !== undefined) segment.append(setBadge(appearanceOfEdit(set) !== null));
                 if (isOtherwise) {
                     const mark = html("span", "map-value-otherwise", "!");
                     mark.setAttribute("aria-hidden", "true");
                     segment.append(mark);
                 }
-                name = `${where}: ${text}${set === undefined ? "" : ", overridden"}${isOtherwise ? ", played otherwise" : ""}`;
+                name = `${where}: ${text}${set === undefined ? "" : ", overridden"}${points.length === 0 ? "" : `, ${pointsCount(points.length)}`}${isOtherwise ? ", played otherwise" : ""}`;
             }
+            const ticks = points.filter((x) => !isAtStart(x));
+            for (const point of ticks) segment.append(pointHandle(lane.points, c, point, listed[c].isOwn, null));
+            if (ticks.length > 0) showChoices(segment, lane.points, c, ticks);
             segment.setAttribute("aria-label", name);
             segment.title = name;
             segment.addEventListener("click", (event) => {
+                if (event.target.closest(".map-playing-handle") !== null) return;
                 focusValue({ key: lane.key, column: c });
+                markPoint(null);
                 placeAt(appearance.start, event);
             });
             return segment;
@@ -5580,6 +5642,99 @@ export function createMap({
         localStorage.setItem(LANES_KEY, JSON.stringify({ ...kept, heights: { ...kept.heights, [lane.key]: height } }));
     }
 
+    // --- a part's instrument's choice points (daw §5, Choice points) -----------------------------------------------------
+
+    /**
+     *     The lane a part's instrument's points are edited by, as a playing lane's are, { key, part, name, entry, reason, pairs },
+     *     its key its value lane's, on which they are drawn, and its entry the one the server serves whose points are choices
+     *     (sets.js isChoices). No playing lane itself: it has no steps.
+     */
+    function instrumentPoints(part) {
+        const entry = servedLanes().find(isChoices);
+        if (entry === undefined) throw new Error("The server serves no lane of choices, a part's instrument's.");
+        const choice = instrumentChoice(part);
+        return { key: choice, part, name: laneNameOf(entryOf(choice), null, part), entry, reason: null, pairs: null };
+    }
+
+    /** Whether a point is at its appearance's start, bar 1 beat 1. */
+    const isAtStart = (point) => isSamePlace(point, { bar: 1, beat: 1 });
+
+    /**
+     *     The point of a list that gives its appearance an instrument from its start, which is what is heard there and the set
+     *     under it is not, so that a segment and its row act on it (daw §5); none where it names the appearance's own.
+     */
+    const startIn = (points) => points.find((x) => isAtStart(x) && x.value !== OWN);
+
+    /** The choice point a value lane's appearance starts on (startIn), of the list it plays; undefined for none, or a lane of none. */
+    const startOf = (lane, column) => (lane.points === null || column < 0 || column >= endingColumn() ? undefined : startIn(cellPoints(lane.points, column)));
+
+    /** A part's instrument in an appearance without its points, by its option: its set's or the song's, which a point back to the appearance's own plays (the view's own where a point at its start hides it). */
+    function ownInstrument(lane, column) {
+        const value = instrumentValueAt(column, lane.part);
+        return (value?.own ?? value?.used)?.option ?? null;
+    }
+
+    /** The instrument a choice point's value plays in an appearance, by its option: its own, or the appearance's (ownInstrument). */
+    const choiceSounds = (lane, value, column) => (value === OWN ? ownInstrument(lane, column) : value);
+
+    /** What a point of a lane gives, in words: an adjustment, "+0.3"; or a choice's instrument, "Drawbar Organ", the appearance's own with what it plays there, "the section's own (Piano)", where a column is given. */
+    function pointValueText(lane, value, column = null) {
+        if (!isChoices(lane.entry)) return adjustmentText(lane.entry, value);
+        if (value !== OWN) return instrumentLabel(value);
+        const own = column === null ? null : ownInstrument(lane, column);
+        return `the section's own${own === null ? "" : ` (${instrumentLabel(own)})`}`;
+    }
+
+    /**
+     *     An appearance's choice points' instruments beside their ticks along its segment, each cut at the next one's, and the
+     *     segment's own at the first; as a drag moves them too.
+     */
+    function showChoices(segment, lane, column, points) {
+        const { start, end } = laneSpan(column);
+        const along = (point) => (100 * (point.at - start)) / (end - start);
+        const until = (i) => (points[i] === undefined ? "3px" : `calc(${100 - along(points[i])}% + 5px)`);
+        for (const word of segment.querySelectorAll(".map-choice-word")) word.remove();
+        const own = segment.querySelector(".map-value-word");
+        if (own !== null) own.style.right = until(0);
+        segment.append(...points.map((point, i) => {
+            const word = html("span", "map-value-word map-choice-word", instrumentLabel(choiceSounds(lane, point.value, column) ?? point.value));
+            word.setAttribute("aria-hidden", "true");
+            word.style.left = `calc(${along(point)}% + 4px)`;
+            word.style.right = until(i + 1);
+            return word;
+        }));
+    }
+
+    /** What the server noted of a point list the song plays, that it plays over a form or beside another part on its instrument, each { text, points, appearance }, its points' places at that appearance. */
+    const listNotes = (list) => (song.view.edits?.overridden ?? [])
+        .filter((x) => x.what === "note" && x.at !== undefined && x.section === list.section && x.choice === list.choice && isSameAppearance(x.appearance ?? null, appearanceOfEdit(list)))
+        .map((x) => ({ text: capitalised(x.rule), points: x.at.points, appearance: x.at.appearance }));
+
+    /**
+     *     What came of a point list at a column that plays it, { left, notes }, each { text, points }: why points of it are not
+     *     applied there and what they play over, by the appearance and the points the server gives each (LeftPoints, PointsAt),
+     *     points null for the whole list (isToldOf).
+     */
+    function toldAt(list, column) {
+        const left = pointsNotApplied(list);
+        const isHere = (x) => x.appearance === null || x.appearance === column;
+        return {
+            left: left === null ? [] : left.at === null ? [{ text: left.reason, points: null }] : left.at.filter(isHere).map((x) => ({ text: x.reason, points: x.points })),
+            notes: listNotes(list).filter(isHere),
+        };
+    }
+
+    /** Whether what the server told of a list at an appearance (toldAt) is of a point of it. */
+    const isToldOf = (told, point) => told.points === null || told.points.some((x) => isSamePlace(x, point));
+
+    /** The instrument at an appearance's start written on the point there, in the list <paramref name="target" /> writes (targetAt), or that point removed, <paramref name="value" /> null; none selected. */
+    function putStart(lane, target, value) {
+        const start = startIn(target.points);
+        const others = target.points.filter((x) => x !== start);
+        if (value === null) putPoints(lane, target, others, start, "point removed", false);
+        else putPoints(lane, target, [...others, { ...start, value }], { ...start, value }, "point changed", false);
+    }
+
     // --- the playing lanes' points (daw §5, Points are sets, Editing with the mouse) -------------------------------------
 
     // a handle dragged: its lane, its column, its lane's height, its point as pressed and where it is now, where the pointer
@@ -5599,12 +5754,13 @@ export function createMap({
      *     Why a playing lane's cell takes no points, said where an edit is asked of it: a lane that takes none its description,
      *     "Melody legato: Read-only: …"; a bracket where the song plays none of its list, by the server's reason, "Tempo: the song
      *     has no intro now", "Melody velocity: the intro plays as the first section: its points are its", "Tempo: the hook intro
-     *     plays its chorus's tempo"; the swing's where the appearance's meter holds no pair, by the server's reason; null where
-     *     it takes them.
+     *     plays its chorus's tempo"; a part's instrument's in either bracket, which no song plays a list of choices in; the
+     *     swing's where the appearance's meter holds no pair, by the server's reason; null where it takes them.
      */
     function noPointsWhy(lane, column) {
         if (!takesPoints(lane)) return `${lane.name}: ${laneDescription(lane)}`;
         if (column >= 0 && column < endingColumn()) return lane.pairs?.[column + 1].length === 0 ? `${lane.name}: ${lane.noPairs}` : null;
+        if (isChoices(lane.entry)) return `${lane.name}: ${laneColumnName(column)} takes no points, the sections do`;
         const why = lane.brackets[column < 0 ? "intro" : "ending"];
         if (why !== null) return `${lane.name}: ${why}`;
         return pointsPlace(column) === null ? `${lane.name}: the song has no ${column < 0 ? "intro" : "final chord"} now` : null;
@@ -5616,10 +5772,11 @@ export function createMap({
     /** A playing lane's point lists' choice: "lane.tempo", "lane.velocity.bass". */
     const choiceOfLane = (lane) => pointsChoice(lane.entry.name, lane.part);
 
-    /** A point list's playing lane's key, "lane:velocity:bass"; null for a list of no lane that takes points. */
+    /** A point list's lane's key, a playing lane's, "lane:velocity:bass", or a list of choices' its value lane's; null for a list of no lane that takes points. */
     function listKey(list) {
         const lane = pointsLane(list.choice);
-        return lane === null ? null : laneKey(lane.entry.name, lane.part);
+        if (lane === null) return null;
+        return isChoices(lane.entry) ? instrumentChoice(lane.part) : laneKey(lane.entry.name, lane.part);
     }
 
     /** A point list's playing lane, { entry, part }, which every list the page keeps has, as it reads them by it (sets.js readSets). */
@@ -5636,9 +5793,10 @@ export function createMap({
         return points;
     }
 
-    /** A point list's lane in words, as a playing lane's name says it: "Bass velocity", "Tempo". */
+    /** A point list's lane in words, as its lane's name says it: "Bass velocity", "Tempo", "Chords' instrument". */
     function listLaneName(list) {
         const lane = laneOfList(list);
+        if (isChoices(lane.entry)) return instrumentPoints(lane.part).name;
         if (lane.part === null) return lane.entry.label;
         const part = PART_NAMES[lane.part];
         if (part === undefined) throw new Error(`No name for the part ${lane.part}.`);
@@ -5703,13 +5861,23 @@ export function createMap({
             return { bracket, column, at: null, points: list === undefined ? [] : pointsOfList(list), isCopied: false };
         }
         const appearance = song.view.appearances[column];
-        const once = sectionOf(appearance.section).times < 2;
-        const own = once ? undefined : setAt(getPoints(), appearance.section, choice, null, appearanceOf(appearance));
+        const isOwn = setAt(getPoints(), appearance.section, choice, null, appearanceOf(appearance)) !== undefined;
+        return targetAt(lane, column, !isOwn && selected?.reach === "every" && selected.lane === lane.key ? null : appearanceOf(appearance));
+    }
+
+    /**
+     *     The list an edit writes at an appearance (pointsTarget): its own, or <paramref name="at" /> null its section's for every
+     *     appearance, the one list of a section that plays once; and the points it starts from.
+     */
+    function targetAt(lane, column, at) {
+        const choice = choiceOfLane(lane);
+        const appearance = song.view.appearances[column];
+        const isEvery = at === null || sectionOf(appearance.section).times < 2;
+        const own = isEvery ? undefined : setAt(getPoints(), appearance.section, choice, null, at);
         const every = setAt(getPoints(), appearance.section, choice);
-        const isEvery = once || (own === undefined && selected?.reach === "every" && selected.lane === lane.key);
-        const from = isEvery ? every : own ?? every;
+        const from = own ?? every;
         return {
-            section: appearance.section, role: appearance.role, column, at: isEvery ? null : appearanceOf(appearance), points: from === undefined ? [] : pointsOfList(from),
+            section: appearance.section, role: appearance.role, column, at: isEvery ? null : at, points: from === undefined ? [] : pointsOfList(from),
             isCopied: !isEvery && own === undefined && every !== undefined,
         };
     }
@@ -5735,7 +5903,7 @@ export function createMap({
         const note = target.isCopied ? `${capitalised(columnNames[target.column])}: its own points, from ${possessive(reachOf(target.role, sectionOf(target.section).times))}.` : undefined;
         markPoint(isKept ? point : null);
         commit({ form: getForm(), takes: getTakes(), points: next }, {
-            message: `${lane.name} in ${where}, bar ${point.bar} beat ${placeText(point.beat)}: ${adjustmentText(lane.entry, point.value)}, ${said}.`,
+            message: `${lane.name} in ${where}, bar ${point.bar} beat ${placeText(point.beat)}: ${pointValueText(lane, point.value, target.column)}, ${said}.`,
             note, target: isBracket ? null : columnKeys[target.column] ?? null, section: target.section, part: lane.part, at: target.at,
         });
     }
@@ -5800,10 +5968,16 @@ export function createMap({
      *     axis, filled where the list is the appearance's own and hollow where it is its section's for every appearance, its
      *     title its bar, beat and adjustment and the played value there, "Bar 3 beat 1: ×0.90 (100 BPM here)". A press
      *     focuses its cell and selects it, placing no cursor, and a drag moves it (pressHandle); a double click removes it.
+     *     A choice point's a tick across its lane, of no height, its title the instrument from there. Either's title says why the
+     *     song left the point out, or what it plays it over (toldAt).
      */
     function pointHandle(lane, column, point, isOwn, height) {
-        const handle = html("div", `map-playing-handle${isOwn ? "" : " is-hollow"}`);
+        const handle = html("div", `map-playing-handle${isOwn ? "" : " is-hollow"}${isChoices(lane.entry) ? " is-choice" : ""}`);
         handle.setAttribute("aria-hidden", "true");
+        const { left, notes } = toldAt(listAt(lane, column).list, column);
+        const of = (told) => told.filter((x) => isToldOf(x, point)).map((x) => x.text);
+        handle.dataset.column = String(column);
+        handle.dataset.told = [...of(left).map((x) => `Not applied: ${x}`), ...of(notes)].map((x) => ` · ${x}`).join("");
         showHandle(handle, lane, laneSpan(column), point, height);
         handle.addEventListener("pointerdown", (event) => pressHandle(event, lane, column, point, handle, height));
         handle.addEventListener("pointermove", (event) => dragHandle(event, handle));
@@ -5824,11 +5998,15 @@ export function createMap({
         handle.dataset.beat = placeText(point.beat);
         handle.dataset.value = String(point.value);
         handle.style.left = `${(100 * (point.at - span.start)) / (span.end - span.start)}%`;
+        if (isChoices(lane.entry)) {
+            handle.title = `Bar ${point.bar} beat ${placeText(point.beat)}: ${pointValueText(lane, point.value, Number(handle.dataset.column))} from here${handle.dataset.told}`;
+            return;
+        }
         handle.style.top = `${adjustmentY(lane.entry, height, point.value)}px`;
         // the step the point itself makes, served to the millisecond, so a hair after its place reckoned here
         const played = stepAt(lane.steps, point.at + AT_EDGE);
         handle.title = `Bar ${point.bar} beat ${placeText(point.beat)}: ${adjustmentText(lane.entry, point.value)}${played === undefined ? "" : ` (${laneValueText(lane.entry, played[1])} here)`}`
-            + `${point.glide ? ", gliding to it" : ""}`;
+            + `${point.glide ? ", gliding to it" : ""}${handle.dataset.told}`;
     }
 
     /** A point selected with its lane's cell, by its bar and beat, kept with the selection (daw §5); none, null, clearing it. */
@@ -5871,7 +6049,8 @@ export function createMap({
     /**
      *     A handle dragged (daw §5): up or down for its adjustment alone, rounded to its step's decimals or, with Ctrl or Cmd,
      *     to its steps; along the lane for its place, snapped to the beat, with Shift to the 16th, the swing's to its pairs, within its appearance and
-     *     held between its neighbours; shown on the page, its lane's points' path with it, and nothing asked of the server
+     *     held between its neighbours, a choice point's for its place alone; shown on the page, its lane's points' path or its
+     *     instruments' words with it, and nothing asked of the server
      *     until it is let go of.
      */
     function dragHandle(event, handle) {
@@ -5883,7 +6062,7 @@ export function createMap({
         const appearance = pointsPlace(column);
         const track = handle.closest(".map-track");
         const seconds = from.at + (dx / track.getBoundingClientRect().width) * song.view.seconds;
-        const value = adjustmentAtY(lane.entry, height, adjustmentY(lane.entry, height, from.value) + dy, event.ctrlKey || event.metaKey);
+        const value = isChoices(lane.entry) ? from.value : adjustmentAtY(lane.entry, height, adjustmentY(lane.entry, height, from.value) + dy, event.ctrlKey || event.metaKey);
         const place = pointPlace(lane, appearance, Math.min(Math.max(seconds, appearance.start), appearance.end), event.shiftKey);
         const others = placedPoints(lane, appearance, listAt(lane, column).list).filter((x) => !isSamePlace(x, from));
         const at = pointSeconds(appearance, place);
@@ -5894,6 +6073,10 @@ export function createMap({
         dragging.to = isBetween ? { ...from, ...place, value, at } : { ...dragging.to, value };
         showHandle(handle, lane, laneSpan(column), dragging.to, height);
         const points = [...others, dragging.to].sort((a, b) => a.at - b.at);
+        if (isChoices(lane.entry)) {
+            showChoices(handle.closest(".map-value"), lane, column, points.filter((x) => x === dragging.to || !isAtStart(x)));
+            return;
+        }
         handle.closest(".map-track").querySelector(".map-points-line")?.setAttribute("d", pointsPath(lane.entry, pointSpans(lane, { column, points }), height, song.view.seconds));
     }
 
@@ -5916,6 +6099,11 @@ export function createMap({
 
     /** A handle put back at its point as it was, <paramref name="from" />, and its lane's points' path redrawn without the drag. */
     function cancelled(handle, lane, column, from) {
+        if (isChoices(lane.entry)) {
+            showHandle(handle, lane, laneSpan(column), from, null);
+            showChoices(handle.closest(".map-value"), lane, column, cellPoints(lane, column).filter((x) => !isAtStart(x)));
+            return;
+        }
         const height = Number(handle.closest(".map-track").querySelector(".map-playing-drawing").viewBox.baseVal.height);
         showHandle(handle, lane, laneSpan(column), from, height);
         handle.closest(".map-track").querySelector(".map-points-line")?.setAttribute("d", pointsPath(lane.entry, pointSpans(lane), height, song.view.seconds));
@@ -5951,8 +6139,10 @@ export function createMap({
         const playing = placedPoints(lane, appearance, listAt(lane, column).list);
         // gliding where a point comes before it, or where the next glides, so that a point added under a ramp leaves it as it was
         const next = playing.find((x) => x.at > at + 1e-6);
-        const glide = playing.some((x) => x.at < at - 1e-6) || next?.glide === true;
-        const point = { ...place, value: roundedAdjustment(lane.entry, adjustmentAt(lane.entry, appearance.start, playing, at)), glide };
+        const glide = !isChoices(lane.entry) && (playing.some((x) => x.at < at - 1e-6) || next?.glide === true);
+        // a choice in force the one of the point before, the appearance's own with none
+        const value = isChoices(lane.entry) ? playing.findLast((x) => x.at < at - 1e-6)?.value ?? OWN : roundedAdjustment(lane.entry, adjustmentAt(lane.entry, appearance.start, playing, at));
+        const point = { ...place, value, glide };
         putPoints(lane, target, [...target.points, point], point, "point added");
     }
 
@@ -5983,39 +6173,46 @@ export function createMap({
 
     /** What Delete and G say where no point is selected: how to select one, where the cell has points, and for Delete how to remove them all. */
     function noPointSelected(lane, column, isDelete = false) {
-        const has = cellPoints(lane, column).length > 0;
-        if (!has) return "No point selected";
+        const points = cellPoints(lane, column);
+        if (points.length === 0) return "No point selected";
+        // a choice point at its start is its segment, with nothing to press
+        if (isChoices(lane.entry) && points.every(isAtStart)) return "No point selected: PageDown selects the one at its start";
         return `No point selected: press one, or double click it to remove it${isDelete ? ", or untick the row to remove them all" : ""}`;
     }
 
     /** The points a playing lane's cell plays, as its handles show them (placedPoints); none where it takes none (noPointsWhy). */
     const cellPoints = (lane, column) => (noPointsWhy(lane, column) !== null ? [] : placedPoints(lane, pointsPlace(column), listAt(lane, column).list));
 
-    /** A point list in words, as Changes lists it: "Bass velocity in the bridge: 3 points". */
+    /** A point list in words, as Changes lists it: "Bass velocity in the bridge: 3 points"; one of choices with them, "Chords' instrument in the bridge: 2 points (Drawbar Organ, the section's own)". */
     function pointsLine(list) {
-        return `${listLaneName(list)} in ${listWhere(list)}: ${pointsCount(pointsOfList(list).length)}`;
+        const [lane, points] = [laneOfList(list), pointsOfList(list)];
+        return `${listLaneName(list)} in ${listWhere(list)}: ${pointsCount(points.length)}${isChoices(lane.entry) ? ` (${points.map((x) => pointValueText(lane, x.value)).join(", ")})` : ""}`;
     }
 
     /** Where a point list plays in words: its appearance's, its section's, or its bracket's, "the count-in", "the ending". */
     const listWhere = (list) => (list.bracket !== undefined ? bracketWords(list.bracket) : setWhere(list.section, list.role, appearanceOfEdit(list)));
 
     /**
-     *     What the song left out of a point list, { reason, points, isWhole }: its section gone, every point of it, or what the
-     *     server said, how many points it left out, whole where they are all of them; null where it applied it whole.
+     *     What the song left out of a point list, { reason, points, isWhole, at }: its section gone, every point of it, or what the
+     *     server said, how many of its points play in no appearance, whole where that is all of them, and where each is left out,
+     *     null for a list left out as any set is; null where it applied it whole.
      */
     function pointsNotApplied(list) {
         const count = pointsOfList(list).length;
-        if (list.bracket === undefined && sectionOf(list.section).columns.length === 0) return { reason: `the song has no ${ROLE_NAMES[list.role] ?? "such section"} now`, points: count, isWhole: true };
+        if (list.bracket === undefined && sectionOf(list.section).columns.length === 0) return { reason: `the song has no ${ROLE_NAMES[list.role] ?? "such section"} now`, points: count, isWhole: true, at: null };
         // a bracket's said by the server on its bracket, as a section's other reasons are
         const told = (song.view.edits?.notApplied ?? []).find((x) => x.edit === "set" && x.choice === list.choice
             && (list.bracket !== undefined ? x.bracket === list.bracket : x.section === list.section && isSameAppearance(x.appearance ?? null, appearanceOfEdit(list))));
         if (told === undefined) return null;
         // the server counts the points its notes leave out (LanePoints); a list its section or appearance is gone for it
         // leaves out whole, as any set, with no count (SongDecisions)
-        if (told.points === null) return { reason: told.reason, points: count, isWhole: true };
+        if (told.points === null) return { reason: told.reason, points: count, isWhole: true, at: null };
         if (typeof told.points !== "number") throw new Error(`The song's left-out list of ${list.choice} has no count of its points.`);
-        return { reason: told.reason, points: told.points, isWhole: told.points >= count };
+        return { reason: told.reason, points: told.points, isWhole: told.points >= count, at: told.at };
     }
+
+    /** What a list's row says of what the song left out of it (pointsNotApplied), after its count: how many of its points play nowhere, where some do, and why; "" where nothing is left out. */
+    const leftText = (list, left) => (left === null ? "" : ` · ${left.isWhole || left.points === 0 ? "" : `${left.points} of ${pointsCount(pointsOfList(list).length)} `}not applied: ${left.reason}`);
 
     /** The lanes grid's column a point list plays first at: its first appearance's, or its bracket's; undefined for none. */
     const listColumn = (list) => (list.bracket === "intro" ? -1 : list.bracket === "ending" ? endingColumn() : firstColumnOf(list));
@@ -6046,6 +6243,12 @@ export function createMap({
         return lane === undefined ? null : { lane, column: selected.laneColumn ?? selected.column };
     }
 
+    /** The lane of points selected and its cell's column, { lane, column }: a playing lane (selectedPlaying), or a part's instrument's value lane's (instrumentPoints); null where the selection is neither's. */
+    function selectedPoints() {
+        const lane = selected?.lane === undefined ? undefined : valueLaneList.find((x) => x.key === selected.lane);
+        return lane === undefined || lane.points === null ? selectedPlaying() : { lane: lane.points, column: selected.laneColumn ?? selected.column };
+    }
+
     // the key of the value entry's row the Playing block's link revealed, which Escape in it leaves for the playing lane's
     // cell, until another thing is selected; null for none
     let linkedRow = null;
@@ -6073,7 +6276,8 @@ export function createMap({
      *     appearance's start, ticked in the same change; then a line for each point (pointLine); Add a point at the cursor,
      *     off with its reason where the cursor is elsewhere; and the link to the value entry that sets the same thing
      *     (valueEntryLink). A lane that takes no points, a bracket the song does not play and the hook intro's tempo, swing and parts
-     *     say why (noPointsWhy); a bracket's has no This and Every (bracketBlock).
+     *     say why (noPointsWhy); a bracket's has no This and Every (bracketBlock). A part's instrument's is beside its row
+     *     (cellValues), which is its slider: its row has none, a tick with no list starting one with the appearance's own.
      */
     function playingBlock(lane, column) {
         const block = html("div", "map-playing-block");
@@ -6100,18 +6304,17 @@ export function createMap({
         const { list } = listAt(lane, column);
         const points = placedPoints(lane, appearance, list);
         const counted = (x) => pointsCount(pointsOfList(x).length);
-        const left = own === undefined ? null : pointsNotApplied(own);
-        const notApplied = left === null ? "" : ` · ${left.isWhole ? "" : `${left.points} of ${counted(own)} `}not applied: ${left.reason}`;
+        const told = list === undefined ? { left: [], notes: [] } : toldAt(list, column);
         // at Every, the appearances that play their own list in place of every appearance's, this one's the points below
         const owning = at !== null || isOnce ? [] : columns.filter((c) => setAt(getPoints(), appearance.section, choice, null, appearanceOf(song.view.appearances[c])) !== undefined);
         const others = owning.filter((c) => c !== column);
         const below = owning.includes(column) ? ` · the points below are ${possessive(columnNames[column])} own` : "";
         const varies = others.length === 0 ? "" : ` · varies: ${others.map((c) => columnNames[c]).join(", ")} ${others.length === 1 ? "plays its" : "play their"} own`;
-        const state = (own !== undefined ? `${capitalised(counted(own))}${notApplied}`
-            : at !== null && list !== undefined ? everyLine(address, counted(list))
+        const state = (own !== undefined ? `${capitalised(counted(own))}${leftText(own, pointsNotApplied(own))}`
+            : at !== null && list !== undefined ? `${everyLine(address, counted(list))}${told.left.length === 0 ? "" : ` · not applied: ${told.left.map((x) => x.text).join("; ")}`}`
             : at === null && !isOnce ? `No points for every ${word}` : "") + below + varies;
         // the row's slider while no list plays here, a change a point at the appearance's start, its box ticked with it
-        const slider = list !== undefined ? null : adjustmentSlider(lane, lane.key, neutralOf(lane.entry), (value) => {
+        const slider = list !== undefined || isChoices(lane.entry) ? null : adjustmentSlider(lane, lane.key, neutralOf(lane.entry), (value) => {
             const point = { bar: 1, beat: 1, value, glide: false };
             putPoints(lane, pointsTarget(lane, column), [point], point, "point added");
         });
@@ -6123,7 +6326,9 @@ export function createMap({
             : `Tick to give this ${word} its own points, from the list in force here; untick to remove them`;
         const row = setRow({
             label: lane.name, control, shown: slider?.shown ?? control, state, help: html("div", "map-set-help", laneDescription(lane)), tick: () => ownPoints(lane, address, list),
-            remove: own === undefined ? null : () => removePoints(own), focusKey: lane.key, unticked, box: { name: `Own points: ${lane.name}`, title },
+            notes: list === undefined ? [] : (at === null && !isOnce ? listNotes(list) : told.notes).map((x) => x.text),
+            // its value lane's row, beside it, has the lane's key
+            remove: own === undefined ? null : () => removePoints(own), focusKey: isChoices(lane.entry) ? `points:${lane.key}` : lane.key, unticked, box: { name: `Own points: ${lane.name}`, title },
         });
         // a row with points has no control of its own: each point has its line
         if (slider === null) control.removeAttribute("data-focus-key");
@@ -6144,9 +6349,8 @@ export function createMap({
         const where = laneColumnName(column);
         const { list } = listAt(lane, column);
         const points = placedPoints(lane, place, list);
-        const left = list === undefined ? null : pointsNotApplied(list);
         const counted = list === undefined ? "" : capitalised(pointsCount(pointsOfList(list).length));
-        const state = left === null ? counted : `${counted} · ${left.isWhole ? "" : `${left.points} of ${pointsCount(pointsOfList(list).length)} `}not applied: ${left.reason}`;
+        const state = `${counted}${list === undefined ? "" : leftText(list, pointsNotApplied(list))}`;
         const started = (value) => {
             const point = { bar: 1, beat: 1, value, glide: false };
             putPoints(lane, pointsTarget(lane, column), [point], point, "point added");
@@ -6165,12 +6369,12 @@ export function createMap({
     /**
      *     The Playing block's box ticked (daw §5): the list in force at the cell (<paramref name="inForce" />) copied to the
      *     box's, the appearance's own at This, from every appearance's, and every appearance's at Every, from this one's own;
-     *     with none in force, a point at the appearance's start at none or ×1; one change.
+     *     with none in force, a point at the appearance's start at none or ×1, of choices the appearance's own; one change.
      */
     function ownPoints(lane, address, inForce) {
         const { section, role, column, at } = address;
         if (inForce === undefined) {
-            const point = { bar: 1, beat: 1, value: neutralOf(lane.entry), glide: false };
+            const point = { bar: 1, beat: 1, value: isChoices(lane.entry) ? OWN : neutralOf(lane.entry), glide: false };
             putPoints(lane, { section, role, column, at, points: [], isCopied: false }, [point], point, "point added");
             return;
         }
@@ -6186,7 +6390,8 @@ export function createMap({
      *     A point's line in the Playing block (daw §5, Its points): "Bar 3 (57), beat 1", its bar within its appearance and the
      *     song's, as the ruler numbers it; its place stepper, a beat earlier or later, with Shift a 16th, the swing's a pair (stepPoint); its
      *     adjustment's slider, its Glide and its Remove; focusing it selects its point, and Delete or Backspace in it removes it.
-     *     Its controls are kept focused across a remake by the point's place in its list, which a step never changes.
+     *     Its controls are kept focused across a remake by the point's place in its list, which a step never changes. A choice
+     *     point's has its instrument's select in place of the slider, the appearance's own first, and no Glide.
      */
     function pointLine(lane, column, point, index) {
         const { entry } = lane;
@@ -6194,7 +6399,7 @@ export function createMap({
         const line = html("div", `map-point-line${isSelectedPoint(point) ? " is-selected" : ""}`);
         line.setAttribute("role", "group");
         const place = `Bar ${point.bar} (${appearance.firstBar + point.bar}), beat ${placeText(point.beat)}`;
-        line.setAttribute("aria-label", `${place}: ${adjustmentText(entry, point.value)}${point.glide ? ", gliding to it" : ""}`);
+        line.setAttribute("aria-label", `${place}: ${pointValueText(lane, point.value, column)}${point.glide ? ", gliding to it" : ""}`);
         line.dataset.bar = String(point.bar);
         line.dataset.beat = placeText(point.beat);
         const keyed = (element, control) => {
@@ -6209,20 +6414,30 @@ export function createMap({
             button.addEventListener("click", (event) => stepPoint(lane, column, point, by, event.shiftKey));
             return button;
         };
-        const { input, shown } = adjustmentSlider(lane, `${lane.key}-${index}`, point.value, (value) => setPointValue(lane, column, point, value));
-        keyed(input, "value").setAttribute("aria-label", "Adjustment");
-        const glide = keyed(document.createElement("input"), "glide");
-        glide.type = "checkbox";
-        glide.checked = point.glide;
-        glide.title = "Glide to it from the point before, or the appearance's start (G on its lane)";
-        glide.addEventListener("change", () => toggleGlide(lane, column, point));
-        const glided = html("label", "map-point-glide");
-        glided.append(glide, "Glide");
+        const controls = [];
+        if (isChoices(entry)) {
+            const select = instrumentSelect(lane.part, [new Option(capitalised(pointValueText(lane, OWN, column)), OWN)]);
+            select.value = point.value;
+            select.addEventListener("change", () => setPointValue(lane, column, point, select.value));
+            keyed(select, "value").setAttribute("aria-label", "Instrument from here");
+            controls.push(select);
+        } else {
+            const { input, shown } = adjustmentSlider(lane, `${lane.key}-${index}`, point.value, (value) => setPointValue(lane, column, point, value));
+            keyed(input, "value").setAttribute("aria-label", "Adjustment");
+            const glide = keyed(document.createElement("input"), "glide");
+            glide.type = "checkbox";
+            glide.checked = point.glide;
+            glide.title = "Glide to it from the point before, or the appearance's start (G on its lane)";
+            glide.addEventListener("change", () => toggleGlide(lane, column, point));
+            const glided = html("label", "map-point-glide");
+            glided.append(glide, "Glide");
+            controls.push(shown, glided);
+        }
         const remove = keyed(html("button", "map-point-remove", "Remove"), "remove");
         remove.type = "button";
         remove.addEventListener("click", () => removePoint(lane, column, point));
         const unit = lane.pairs !== null ? "pair" : "beat";
-        line.append(html("span", "map-point-place", place), step(-1, "◂", `A ${unit} earlier`), step(1, "▸", `A ${unit} later`), shown, glided, remove);
+        line.append(html("span", "map-point-place", place), step(-1, "◂", `A ${unit} earlier`), step(1, "▸", `A ${unit} later`), ...controls, remove);
         line.addEventListener("focusin", () => {
             if (!isSelectedPoint(point)) markPoint(point);
         });
@@ -6258,10 +6473,10 @@ export function createMap({
         editPoint(lane, column, point, (points) => ({ points: [...points.filter((x) => !isSamePlace(x, point)), moved], point: moved }), "point moved");
     }
 
-    /** A point's adjustment set by its line's slider, in the list an edit writes there (editPoint). */
+    /** A point's adjustment set by its line's slider, or its instrument by its select, in the list an edit writes there (editPoint). */
     function setPointValue(lane, column, point, value) {
         const moved = { bar: point.bar, beat: point.beat, value, glide: point.glide };
-        editPoint(lane, column, point, (points) => ({ points: points.map((x) => (isSamePlace(x, point) ? moved : x)), point: moved }), "point moved");
+        editPoint(lane, column, point, (points) => ({ points: points.map((x) => (isSamePlace(x, point) ? moved : x)), point: moved }), isChoices(lane.entry) ? "point changed" : "point moved");
     }
 
     /**
@@ -6296,26 +6511,26 @@ export function createMap({
             addPoint(lane, column, cursorAt ?? playheadAt, false);
             selectedPanel.querySelector(".map-point-line.is-selected [data-focus-key$=':value']")?.focus();
         });
-        showAddAt(button, reason, column);
+        showAddAt(button, reason, lane, column);
         return [button, reason];
     }
 
     /** Add a point at the cursor on where the cursor is in its cell's appearance (cursorElsewhere); else off, its reason its title and its description. */
-    function showAddAt(button, reason, column) {
+    function showAddAt(button, reason, lane, column) {
         const why = cursorElsewhere(column);
         button.disabled = why !== null;
         reason.textContent = why ?? "";
-        button.title = why ?? "Add a point where the cursor is, at the adjustment there";
+        button.title = why ?? `Add a point where the cursor is, at the ${isChoices(lane.entry) ? "instrument" : "adjustment"} there`;
         if (why !== null) button.setAttribute("aria-describedby", reason.id);
         else button.removeAttribute("aria-describedby");
     }
 
     /** The Playing block's Add a point at the cursor shown as the cursor is now. */
     function showAddAtCursor() {
-        const playing = selectedPlaying();
+        const at = song === null ? null : selectedPoints();
         const button = selectedPanel.querySelector(".map-points-add");
-        if (song === null || playing === null || button === null) return;
-        showAddAt(button, document.getElementById(button.dataset.reason), playing.column);
+        if (at === null || button === null) return;
+        showAddAt(button, document.getElementById(button.dataset.reason), at.lane, at.column);
     }
 
     /**
@@ -6372,10 +6587,12 @@ export function createMap({
             tell(why);
             return;
         }
+        if (isChoices(lane.entry)) unfoldRow(lane.key, column);
+        else showTab(false);
         const block = selectedPanel.querySelector(`.map-playing-block[data-lane="${CSS.escape(lane.key)}"]`);
         const line = block?.querySelector(".map-point-line.is-selected") ?? null;
         const row = block?.querySelector(".map-set") ?? null;
-        const target = line?.querySelector("input[type=range]") ?? row?.querySelector("input[type=range]") ?? row?.querySelector(".map-set-box");
+        const target = line?.querySelector("[data-focus-key$=':value']") ?? row?.querySelector("input[type=range]") ?? row?.querySelector(".map-set-box");
         if (target == null) return;
         scrollToRow(line ?? row);
         target.focus({ preventScroll: !inspectorUnder.matches });
@@ -6392,7 +6609,7 @@ export function createMap({
         const index = now === null ? (by > 0 ? 0 : points.length - 1) : Math.min(Math.max(points.findIndex((x) => isSamePlace(x, now)) + by, 0), points.length - 1);
         const point = points[index];
         markPoint(point);
-        tell(`${lane.name} in ${laneColumnName(column)}, bar ${point.bar} beat ${placeText(point.beat)}: ${adjustmentText(lane.entry, point.value)}${point.glide ? ", gliding to it" : ""}`);
+        tell(`${lane.name} in ${laneColumnName(column)}, bar ${point.bar} beat ${placeText(point.beat)}: ${pointValueText(lane, point.value, column)}${point.glide ? ", gliding to it" : ""}`);
     }
 
     /**
@@ -6444,12 +6661,23 @@ export function createMap({
         const lane = valueLaneList.find((x) => x.key === key);
         if (song === null || lane === undefined) return;
         const column = nearestColumn(laneColumn);
-        const appearance = song.view.appearances[column];
-        const set = { choice: lane.entry.name, option: lane.option, section: appearance.section, at: appearanceOf(appearance) };
+        const set = laneRowSet(lane, column);
         const row = rows.findIndex((x) => x.part === rowOfSet(set));
         openRowOf(set);
         select(isHeadValue(set.choice) || row < 0 ? { kind: "head", column, lane: key, laneColumn, reach: "this" } : { kind: "cell", row, column, lane: key, laneColumn, reach: "this" });
         if (!inspectorUnder.matches) scrollToRow(laneRowOf(key));
+    }
+
+    /** A value lane's appearance as a set's address, by which its row is opened (openRowOf). */
+    const laneRowSet = (lane, column) => {
+        const appearance = song.view.appearances[column];
+        return { choice: lane.entry.name, option: lane.option, section: appearance.section, at: appearanceOf(appearance) };
+    };
+
+    /** The inspector shown at a value lane's row, its fold opened where you closed it, as Enter on its segment needs it. */
+    function unfoldRow(key, column) {
+        openRowOf(laneRowSet(valueLaneList.find((x) => x.key === key), nearestColumn(column)));
+        showSelected();
     }
 
     /**
@@ -6511,8 +6739,10 @@ export function createMap({
     /** What a value lane shows at a column, as it plays: undefined where it has no value, as at the intro and the ending. */
     const laneShown = (lane, column) => (column < 0 || column >= endingColumn() ? undefined : laneValue(song.view.appearances[column], lane, "used"));
 
-    /** What a value lane plays at a column as set or drawn: the set that plays there, else what the song drew, whether it drew its part resting there or not. */
+    /** What a value lane plays at a column as set or drawn: the choice point it starts on (startOf), the set that plays there, else what the song drew, whether it drew its part resting there or not. */
     const laneMeant = (lane, column) => {
+        const start = startOf(lane, column);
+        if (start !== undefined) return { option: start.value, value: null };
         const appearance = song.view.appearances[column];
         return setPlaying(getSets(), appearance.section, lane.entry.name, lane.option, appearanceOf(appearance)) ?? laneValue(appearance, { ...lane, restsBy: null }, "drawn");
     };
@@ -6535,17 +6765,24 @@ export function createMap({
 
     /**
      *     Delete on a value lane's segment (daw §4, Editing): the override that plays there removed at its reach, "Chords'
-     *     instrument in the bridge: override removed", as its row's box unticked does; where none does, said so.
+     *     instrument in the bridge: override removed", as its row's box unticked does, the choice point it starts on first,
+     *     which hides it; where none does, said so.
      */
     function removeAtLane({ key, column }) {
         const lane = valueLaneList.find((x) => x.key === key);
+        if (startOf(lane, column) !== undefined) {
+            putStart(lane.points, pointsTarget(lane.points, column), null);
+            return;
+        }
         if (laneShown(lane, column) === undefined) {
             tell("No value here");
             return;
         }
         const set = setPlaying(getSets(), song.view.appearances[column].section, lane.entry.name, lane.option, appearanceOf(song.view.appearances[column]));
         if (set === undefined) {
-            tell("Not overridden; Shift+Delete makes it the same as before");
+            const points = lane.points === null ? [] : cellPoints(lane.points, column);
+            const hint = points.length === 0 ? "" : ` at its start; ${points.every(isAtStart) ? "PageDown selects the point there" : "press a tick to remove it"}`;
+            tell(`Not overridden${hint}; Shift+Delete makes it the same as before`);
             return;
         }
         removeSets({ ...laneAddress(lane, column), at: appearanceOfEdit(set) }, [set], overrideTarget(set));
@@ -6593,9 +6830,17 @@ export function createMap({
      *     that override removed; else it overridden to <paramref name="before" /> as its row's box would write it, an amount
      *     at its nearest step, a tempo by its option, by the row's own way of setting it (putLaneValue). A value its row would
      *     not offer there is not written, said why: one that does not fit, one none of the options names, or the song's own
-     *     where its row is off.
+     *     where its row is off. A choice point it starts on, which hides its set, is what is changed (putStart), removed where
+     *     the instrument under it is the earlier one's, unless it is every appearance's list's one point, at This.
      */
     function makeSame(lane, column, before) {
+        if (startOf(lane, column) !== undefined) {
+            const target = pointsTarget(lane.points, column);
+            // removed but where that would leave a list of its own empty, every appearance's playing on (putPoints)
+            const isRemoved = ownInstrument(lane.points, column) === before.option && !(target.isCopied && target.points.length === 1);
+            putStart(lane.points, target, isRemoved ? null : before.option);
+            return;
+        }
         const address = laneAddress(lane, column);
         const choice = lane.entry.name;
         const where = segmentName(lane, column);
@@ -6669,11 +6914,12 @@ export function createMap({
      *     a row not shown is said so.
      */
     function enterRow({ key, column }) {
-        const row = laneRowOf(key);
         if (laneShown(valueLaneList.find((x) => x.key === key), column) === undefined) {
             tell("No value here");
             return;
         }
+        unfoldRow(key, column);
+        const row = laneRowOf(key);
         if (row === null) {
             tell("Its row is not shown here");
             return;
@@ -6704,7 +6950,8 @@ export function createMap({
     // the lanes grid's keys, value and playing lanes alike: ↑ ↓ between lanes, up from the first into the grid's last row at
     // the same appearance, the intro's at the first and the ending's at the last; ← → Home End along the intro, the
     // appearances and the ending; Escape to the corner, I to the inspector; on a value lane Enter to the segment's row and
-    // Delete and Backspace removing its override, with Shift Same as before; on a playing lane Enter to the selected point's
+    // Delete and Backspace removing its override, with Shift Same as before; on a part's instrument's, with a choice point
+    // selected, Delete removing it, Enter to its line, and PageUp PageDown selecting them; on a playing lane Enter to the selected point's
     // line in the Playing block, or its row, PageUp PageDown selecting the cell's points, Delete removing the cell's
     // selected point and G turning its glide on or off, each saying where none is, with Shift Delete that there is no
     // change, Shift+↑ Shift+↓ making it 8 pixels
@@ -6719,12 +6966,17 @@ export function createMap({
         const l = shownLanes.findIndex((x) => x.key === valueAt.key);
         const lane = shownLanes[l];
         const { column } = valueAt;
+        // a part's instrument's lane's choice points, and the one selected
+        const choices = lane.points ?? null;
+        const picked = choices === null ? null : selectedPoint(choices, column);
         const last = endingColumn();
         const across = { ArrowLeft: column - 1, ArrowRight: column + 1, Home: -1, End: last };
         if ((event.key === "Delete" || event.key === "Backspace") && lane.isPlaying) {
             if (event.shiftKey) tell("No change here");
             else deletePoint(lane, column);
         } else if (event.code === "KeyG" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && lane.isPlaying) glidePoint(lane, column);
+        else if (event.code === "KeyG" && !event.shiftKey && choices !== null) tell(picked === null ? noPointSelected(choices, column) : "A choice point holds");
+        else if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey && picked !== null) removePoint(choices, column, picked);
         else if (event.key === "Delete" || event.key === "Backspace") {
             if (event.shiftKey) sameAtLane(valueAt);
             else removeAtLane(valueAt);
@@ -6740,7 +6992,8 @@ export function createMap({
         else if (event.key === "ArrowUp") focusGrid({ row: rowHeads.length, column: Math.min(Math.max(column, 0), song.view.appearances.length - 1) + 1 });
         else if (event.key === "Escape") focusGrid({ row: 0, column: 0 });
         else if (event.key === "Enter" && lane.isPlaying) enterPoints(lane, column);
-        else if ((event.key === "PageUp" || event.key === "PageDown") && lane.isPlaying) selectNextPoint(lane, column, event.key === "PageDown" ? 1 : -1);
+        else if (event.key === "Enter" && picked !== null) enterPoints(choices, column);
+        else if ((event.key === "PageUp" || event.key === "PageDown") && (lane.isPlaying || choices !== null)) selectNextPoint(choices ?? lane, column, event.key === "PageDown" ? 1 : -1);
         else if (event.key === "Enter") enterRow(valueAt);
         else if (event.code === "KeyI") focusInspector();
         else return;

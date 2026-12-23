@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 using Rmg.Core.Composition;
 
 namespace Rmg.Core.Songs;
@@ -87,7 +88,12 @@ public sealed record AppearanceView(
 );
 
 /// <summary>A value of an appearance's the editor may set, as the song drew it and as it plays it, the set's where it is set (<see cref="AppearanceView.Values" />).</summary>
-public sealed record SectionValueView(SetValue Drawn, SetValue Used);
+public sealed record SectionValueView(SetValue Drawn, SetValue Used)
+{
+    /// <summary>A part's instrument's: what the appearance's own is, which a choice point back to it plays, where a point starts it on another; left out elsewhere, as it is what plays.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SetValue? Own { get; init; }
+}
 
 /// <summary>The drums' fill into an appearance: the bar it starts in among the song's (<see cref="SongView.Bars" />), and where it starts and ends, in seconds, its end the appearance's start.</summary>
 public sealed record FillView(int Bar, double Start, double End);

@@ -79,7 +79,7 @@ public static class SongViews
                                                                                                               && SongSets.Settable.TryGetValue(x.Value.Choice, out var entry) && entry.EveryAppearanceOnly;
             return values.Where(x => x.Value.Appearance is null ? Section(x) : x.Value.Appearance == index).OrderBy(x => x.Value.Appearance is not null)
                 .Select(x => x.Value).GroupBy(x => x.Option is { } option ? $"{x.Choice}.{option}" : x.Choice)
-                .ToImmutableDictionary(x => x.Key, x => new SectionValueView(x.Last().Drawn, x.Last().Used));
+                .ToImmutableDictionary(x => x.Key, x => new SectionValueView(x.Last().Drawn, x.Last().Used) { Own = x.Last().Own });
         }
         var notes = song.Notes!.Where(x => roles.ContainsKey(x.Key)).Select(x => (Role: roles[x.Key], Positions: x.Value.Select(n => n.Position).ToArray())).ToArray();
 

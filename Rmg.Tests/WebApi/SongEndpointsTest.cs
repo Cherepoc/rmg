@@ -375,9 +375,11 @@ public sealed class SongEndpointsTest
 
             var options = SongEndpoints.Options().SectionValues;
             // every entry a section may be set, the values of its own first, in the order its head lists them, and the lanes apart
-            // from them, every lane's entry
+            // from them, every lane's entry, then the instrument's, whose points are choices and which takes them
             await Assert.That(options.Select(x => x.Name)).IsEquivalentTo(SongSets.Settable.Keys);
-            await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name)).IsEquivalentTo(LaneEntries.All.Select(x => x.Name), CollectionOrdering.Matching);
+            await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name)).IsEquivalentTo(LaneEntries.All.Concat(LaneEntries.Choices).Select(x => x.Name), CollectionOrdering.Matching);
+            var choices = SongEndpoints.Options().Lanes.Single(x => x.Join == "choice");
+            await Assert.That((choices.Name, choices.ReadOnly, choices.Owner, choices.ValueEntry, choices.Least, choices.Step)).IsEqualTo(("instrument", false, "part", null, null, null));
             await Assert.That(SongEndpoints.Options().Lanes.Select(x => x.Name).Intersect(options.Select(x => x.Name))).IsEmpty();
             // a lane's value entry, the section value setting the same thing, a section value the options serve
             var valueEntries = SongEndpoints.Options().Lanes.Where(x => x.ValueEntry is not null).ToDictionary(x => x.Name, x => x.ValueEntry!);
@@ -475,6 +477,50 @@ public sealed class SongEndpointsTest
             var chords = options.Single(x => x.Name == "section.chords");
             await Assert.That((chords.Kind, chords.Options.Length, chords.Min, chords.Max, chords.Whole, chords.MaxCount)).IsEqualTo(("degrees", 0, 1.0, 7.0, true, 64));
             await Assert.That(options.Where(x => x != chords).All(x => x.MaxCount is null)).IsTrue();
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    /// <summary>
+    ///     An appearance's own instrument is served where a choice point at its start hides it, as the song drew it and as its set
+    ///     has it, and left out where what it starts on is its own: with no list, and with a point back to it there.
+    /// </summary>
+    [Test]
+    public async Task APartsOwnInstrument_IsServedWhereAPointAtTheStartHidesIt_AndLeftOutElsewhere()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = GenreStore.Create(directory.FullName);
+            async Task<(SongAnswer Answer, string Json)> Made(params SetRequest[] sets)
+            {
+                var (_, json) = await Generate(store, new GenerateSongRequest("g", Sets: [..sets]), editing: true, asJson: true);
+                return (JsonSerializer.Deserialize<SongAnswer>(json, JsonSerializerOptions.Web)!, json);
+            }
+            const string entry = "section.instrument.chords";
+            var (plain, unedited) = await Made();
+            var at = plain.View.Appearances.Select((x, i) => (x, i)).First(x => x.x.Plays.Contains("chords")).i;
+            var (section, drawn) = (plain.View.Appearances[at].Section, plain.View.Appearances[at].Values[entry].Used);
+            await Assert.That(plain.View.Appearances.SelectMany(x => x.Values.Values).All(x => x.Own is null)).IsTrue();
+            await Assert.That(unedited).DoesNotContain("\"own\":").And.DoesNotContain("\"at\":");
+
+            var options = JsonSerializer.Serialize(SongEndpoints.Options(), JsonSerializerOptions.Web);
+            var choice = JsonSerializer.Serialize(SongEndpoints.Options().Lanes.Single(x => x.Join == "choice"), JsonSerializerOptions.Web);
+            Console.WriteLine($"a song's answer {unedited.Length} bytes, as before with no point at a start; the options {options.Length}, the instrument's lane {choice.Length} of them");
+
+            SetRequest List(string points) => new(section, "lane.instrument.chords", points, null);
+            var organ = new SetValue("drawbarOrgan", null);
+            var (started, longer) = await Made(List("1:1:drawbarOrgan 2:1:own"));
+            Console.WriteLine($"a list from the start of {started.View.Appearances.Count(x => x.Values.Values.Any(v => v.Own is not null))} appearances: {longer.Split("\"own\":").Length - 1} own instruments, some {JsonSerializer.Serialize(drawn, JsonSerializerOptions.Web).Length + 7} bytes each");
+            var pointed = started.View.Appearances[at].Values[entry];
+            await Assert.That((pointed.Used, pointed.Own)).IsEqualTo((organ, drawn));
+            var set = (await Made(List("1:1:drawbarOrgan"), new SetRequest(section, entry, "flute", null))).Answer.View.Appearances[at].Values[entry];
+            await Assert.That((set.Used, set.Own)).IsEqualTo((organ, new SetValue("flute", null)));
+            var own = (await Made(List("1:1:own 2:1:drawbarOrgan"))).Answer.View.Appearances[at].Values[entry];
+            await Assert.That((own.Used, own.Own)).IsEqualTo((drawn, null));
         }
         finally
         {
