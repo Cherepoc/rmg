@@ -4,6 +4,7 @@
 # the cap leaves beyond the tests' work (TestCorpus.SongsKept). Run without a cap, the tests count the whole machine's
 # memory as theirs. The heap may take 85% of the cap, not the runtime's 75%. The suite in one run took 8.5 minutes in
 # 8 GB on 28 cores (peak 7.6 GB), 9.1 in 6 GB, and a namespace at a time 12.8 in 8 GB (6 November 2026); it outgrew 3 GB.
+# By 23 December 2026 it took 31 minutes, and 60 on the edited songs (RMG_CORPUS_EDITED=1), past the limit below.
 #
 #   ./test.sh                                                     # the suite in one run
 #   ./test.sh --parts                                             # the suite a namespace at a time, in a smaller cap
@@ -13,12 +14,29 @@
 #   RMG_CORPUS_OFFSET=0 ./test.sh                                 # the songs every calibration was measured on
 #   RMG_TEST_PARALLEL=3 ./test.sh                                 # three tests at a time, its peak further under the cap
 #   RMG_TEST_TIMEOUT=90m ./test.sh                                # a longer limit than 40 minutes a run
-#   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 40 s
+#   ./test.sh --page                                              # the page's tests (Rmg.Tests.Page), some 4 minutes
+#   ./test.sh --against before.txt [args]                         # as without it, then the failures not in an earlier run's output, failing only on those (not with --parts)
 #
 # Built first: dotnet build Rmg.slnx -c Release -p:UseSharedCompilation=false --disable-build-servers (or ./test.sh --build [args] to build the tests, capped too, then run them as without it: the whole suite where no filter follows).
 set -eu
 cd "$(dirname "$(realpath "$0")")"
 export PATH=$HOME/.dotnet:$PATH DOTNET_GCHeapHardLimitPercent=0x55
+# the run, then what fails in it and not in an earlier one's output, by name with its arguments, without its time; a run
+# with no summary, past its limit or killed, fails too
+if [ "${1:-}" = --against ]; then
+  known=${2:?the output of an earlier run}
+  grep -q '^ *total: ' "$known" || { echo "$known holds no finished run" >&2; exit 2; }
+  shift 2
+  failures() { grep '^failed ' "$1" | sed -E 's/ \([0-9hms ]+\)$//' | sort -u || true; }
+  output=$(mktemp -p "$HOME/.cache")
+  trap 'rm -f "$output"' EXIT
+  "./$(basename "$0")" "$@" 2>&1 | tee "$output"
+  grep -q '^ *total: ' "$output" || { echo "no summary: past its limit or killed (journalctl --user | grep oom)"; exit 1; }
+  new=$(comm -13 <(failures "$known") <(failures "$output"))
+  echo "failures not in $known: ${new:-none}"
+  [ -z "$new" ]
+  exit
+fi
 memory=${RMG_TEST_MEMORY:-8G}
 cpus=0-$(( $(nproc) - 5 ))
 # a run, or a namespace's, stopped past its limit, as a test caught in a loop once sat 8.5 hours with nothing printed

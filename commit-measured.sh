@@ -4,7 +4,8 @@
 # listening questions again there (ListeningQuestionsTest.Write), amending listening.json into the commit where it changed,
 # so that the questions' songs are the songs the commit makes (CLAUDE.md), and adds how many songs changed to the
 # message, "; 3 of 256 songs changed (5 of 463 others, 2 of 64 edited)", a reason amended in after where one is worth it. Run with
-# nothing else building or testing.
+# nothing else building or testing. Where it fails before the count, as on a build that fails, the commit is undone and its
+# files left staged, so that none goes in unmeasured (as on 16 and 22 December 2026, esbuild not found).
 #
 #   ./commit-measured.sh "The bass's fix (review #12)" Rmg.Core/Composition/Bass.cs Rmg.Tests/Bass/BassTest.cs
 #   git add -p Rmg.Core/Composition/Bass.cs && ./commit-measured.sh --staged "The bass's first fix (review #12)"
@@ -25,13 +26,30 @@ commit=$(git rev-parse HEAD)
 worktrees=${RMG_WORKTREES:-$HOME/.cache/rmg-worktrees}
 mkdir -p "$worktrees"
 tree=$(mktemp -d -p "$worktrees")
-trap 'git -C "$root" worktree remove --force "$tree/wt" >/dev/null 2>&1 || true; rm -rf "$tree"' EXIT
+measured=false
+given=${EsbuildPath:-}
+finish() {
+  cd "$root"
+  git -C "$root" worktree remove --force "$tree/wt" >/dev/null 2>&1 || true
+  rm -rf "$tree"
+  if ! $measured && [ "$(git -C "$root" rev-parse HEAD)" = "$commit" ]; then
+    git -C "$root" reset -q --soft "$commit~1"
+    echo "not measured: the commit undone, its files left staged" >&2
+  fi
+}
+trap finish EXIT
 git worktree add -q --detach "$tree/wt" "$commit~1"
 cd "$tree/wt"
+# a tree's build, with the esbuild this checkout has of the tree's version, where it has it, as a new worktree would download it
 build() {
-  systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- \
-    dotnet build "$1" -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers 2>&1 | grep -E " error |Error\(s\)" | sort -u
+  local own output status=0
+  own="$root/Rmg.WebApi/obj/tools/esbuild-$(sed -n 's:.*<EsbuildVersion>\(.*\)</EsbuildVersion>.*:\1:p' Rmg.WebApi/Client.targets)/package/bin/esbuild"
+  if [ -x "$own" ]; then export EsbuildPath=$own; else export EsbuildPath=$given; fi
+  output=$(systemd-run --user --scope --quiet -p MemoryMax=8G -p MemorySwapMax=0 -p AllowedCPUs=0-$(( $(nproc) - 5 )) -- \
+    dotnet build "$1" -c Release --nologo -v quiet -p:UseSharedCompilation=false --disable-build-servers 2>&1) || status=$?
   dotnet build-server shutdown >/dev/null 2>&1 || true
+  [ $status = 0 ] || { echo "$1 does not build:"; echo "$output" | grep -E " error |error MSB" | sort -u | head -20; }
+  return $status
 }
 # the CLI's build as the checked-out tree targets it, the projects' shared settings or, before them, its own project's,
 # which a commit may change, as the parent's .NET does the commit's
@@ -58,10 +76,12 @@ else
   cd "$root"
   git add Rmg.WebApi/Client/listening.json
   git commit -q --amend --no-edit
+  commit=$(git rev-parse HEAD)
   echo "the listening questions written again, into the commit"
 fi
 # the songs it changed in its message
 git -C "$root" commit -q --amend -m "$(git -C "$root" log -1 --format=%s); $(changed corpus) of 256 songs changed ($counts)"
+measured=true
 git -C "$root" log --oneline -1
 # last, so that a tail of the output keeps it
 echo "$songs"
