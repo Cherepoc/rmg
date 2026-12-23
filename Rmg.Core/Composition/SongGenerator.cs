@@ -89,10 +89,11 @@ public static class SongGenerator
             ? Stream(SongStream.Room).Pick(ByConvention.Weigh(GenreChoices.Rooms.Select(x => (x.Macro, GenreChoices.Room[x.Name].Own)), songUnconventionality[Facet.Sound], rooms))
             : (int?)null;
         // and the effect it plays one part through, if any, from a stream of its own, on a part every instrument of which, its
-        // own and those its notes switch to, suits it, a riser on its track another track's sound
+        // own and those its notes switch to, suits it; by the instruments planned, not
+        // those a choice point gives a part along the song, so that a point moves no choice of the whole song's
         var insertion = Insertions.Draw(Stream(SongStream.Insertion), songUnconventionality[Facet.Sound], genre,
             tracks.Definitions.Where(x => x.Value is PitchInstrumentTrack && !song.Absent.Contains(x.Value.Role)).Select(x => (x.Key, Part: (PitchInstrumentTrack)x.Value))
-                .Select(x => (x.Part.Role, (IEnumerable<int>)[x.Part.InstrumentCode, ..notes.GetValueOrDefault(x.Key)?.Where(n => !Risers.IsRiser(n.Value.State)).Select(n => InstrumentsOverTime.ProgramOf(n.Value.State, x.Part.InstrumentCode)) ?? []])));
+                .Select(x => (x.Part.Role, (IEnumerable<int>)[x.Part.InstrumentCode, ..staged.PlannedPrograms.GetValueOrDefault(x.Key, [])])));
 
         return new Song(songTrackNoteTimelineMap.Duration, song.Meter, tracks.Definitions, songTrackNoteTimelineMap, form.Map, notes, new SongDraws(songUnconventionality,
             [..SongParts.All.Except(song.Absent)], tracks.DrumSetup, [..tracks.SongDrums.Select(DrumPieces.NameOf)], song.Scale, song.Swing, kit, room, insertion,
@@ -200,6 +201,7 @@ public static class SongGenerator
         StageRule.Planing => "planing",
         StageRule.Calm => "a calm section",
         StageRule.Held => "held here",
+        StageRule.Points => "its points play here",
         _ => throw new InvalidOperationException($"{rule} keeps no device's value out.")
     };
 
@@ -440,7 +442,7 @@ public static class SongGenerator
         foreach (var index in Reached(song, set))
         {
             var program = staged.Programs[index][part];
-            if (program.Rule is not null || set.Option == SongSets.NameOfProgram(part, program.Drawn))
+            if (song.Sections[index].Form.Programs.ContainsKey(trackOf[part]) || set.Option == SongSets.NameOfProgram(part, program.Drawn))
                 continue;
             var span = song.Form.Map.Sections[index];
             TimelineItem<RealizedNote>[] NotesOf(TrackRole role) => trackOf.TryGetValue(role, out var track) && staged.Notes!.TryGetValue(track, out var notes)
@@ -1081,18 +1083,20 @@ public static class SongGenerator
                 ("section.articulationMode", _, StageRule.Requires) => InstrumentsOverTime.Variants.ContainsKey(staged.Planned[Track()][index].Program)
                     ? $"the genre leaves the {Instrument()}'s other articulations out, or another part plays them here"
                     : $"{(Instrument() is var name && "aeiou".Contains(name[0]) ? "an" : "a")} {Instrument()} has no other articulation",
+                ("section.articulationMode", _, StageRule.Points) => "its instrument's points give it another throughout here, played plain",
                 ("section.effect", _, StageRule.Excludes) => $"its {FilterPlaying().ToLowerInvariant()} plays here: one filter at a time, a set one before a drawn one",
                 _ => throw new InvalidOperationException($"{entry.Name} {option} is played otherwise by {rule}, which no device of a part's sound records.")
             };
         }
 
         // the rule a part plays its instrument set otherwise by, as the plan recorded it: its appearance's form holding it to
-        // one, a heavy section's strings in tremolo, where it is another than set
+        // one, a heavy section's strings in tremolo, or its choice points giving it one from the appearance's start, where it is
+        // another than set
         private static string? InstrumentRule(SongDecisions song, SongDraft staged, TrackRole part, Set set, int index) =>
-            staged.Programs[index].TryGetValue(part, out var program) && program.Rule is StageRule.Held && SongSets.NameOfProgram(part, program.Used) != set.Option
-                ? $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} "
-                  + $"holds the {SongDescriptions.PartName(part)} on {GeneralMidi.Programs[program.Used].ToLowerInvariant()}"
-                : null;
+            !staged.Programs[index].TryGetValue(part, out var program) || program.Rule is null || SongSets.NameOfProgram(part, program.Used) == set.Option ? null
+                : program.Rule is StageRule.Points ? $"its points play the {GeneralMidi.Programs[program.Used].ToLowerInvariant()} from its start"
+                : $"the {song.Sections[index].Form.Kind.ToString().ToLowerInvariant()} {SongDescriptions.RoleName(song.Structure.Roles[song.Played[index]]).ToLowerInvariant()} "
+                  + $"holds the {SongDescriptions.PartName(part)} on {GeneralMidi.Programs[program.Used].ToLowerInvariant()}";
 
         // the rule a section plays a device of its bass, its riff or its melody set otherwise by, as the section recorded it
         // (GeneratedSection.Devices): a loop's, playing its source's lines; a breakdown's, whose riff chugs and which no twin
@@ -1158,10 +1162,6 @@ public static class SongGenerator
         internal static string StageDeviceWords(SongDecisions song, SongDraft staged, Settable entry, string? option, StageRule rule, int index)
         {
             string Name(int id) => SongDescriptions.RoleName(song.Structure.Roles[id]).ToLowerInvariant();
-            // a line's instrument there, as it plays it, which stacks no notes
-            string Instrument(TrackRole role) => GeneralMidi.Programs[staged.PartPrograms?[index].TryGetValue(role, out var program) == true && !InstrumentRoles.PlaysChords(program.Used)
-                ? program.Used
-                : ((PitchInstrumentTrack)song.Track(role).Value).InstrumentCode].ToLowerInvariant();
             return (entry.Name, option, rule) switch
             {
                 ("section.pedal", _, StageRule.Loop) => $"it loops the {Name(song.SectionAt(index).LinesFrom!.Value)}, whose pedal it holds: set the {Name(song.SectionAt(index).LinesFrom!.Value)}'s",
@@ -1178,7 +1178,7 @@ public static class SongGenerator
                 ("lineChords", _, StageRule.Absent) => song.Absent.Contains(option == "riff" ? TrackRole.Riff : TrackRole.Melody)
                     ? $"the song has no {SongDescriptions.PartName(option == "riff" ? TrackRole.Riff : TrackRole.Melody)}"
                     : $"the {SongDescriptions.PartName(option == "riff" ? TrackRole.Riff : TrackRole.Melody)} plays no note here",
-                ("lineChords", _, StageRule.Requires) => $"a {Instrument(option == "riff" ? TrackRole.Riff : TrackRole.Melody)} plays one note at a time",
+                ("lineChords", _, StageRule.Requires) => CauseOf(song, staged, entry, option, index),
                 _ => throw new InvalidOperationException($"{entry.Name} {option} is played otherwise by {rule}, which no device of the stages records.")
             };
         }

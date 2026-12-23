@@ -60,7 +60,7 @@ public sealed class DroneAndQuieterFormTest
     [Test]
     public async Task ACalmSection_PlaysItsGuitarsAcousticOrClean_ItsChordsBrokenSlowly_TheDrumsSparser()
     {
-        var calm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("blackMetal", GenreChoices.LouderForms, "quieter"))));
+        var calm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Unchosen(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Adding("blackMetal", GenreChoices.LouderForms, "quieter")))));
         var storm = TestCorpus.InParallel(Enumerable.Range(0, 64), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Without("blackMetal", GenreChoices.LouderForms.Name))));
         var (sections, guitarNotes, drumsCalm, drumsOwn, gapsSlow, gapsAll) = (0, 0, 0.0, 0.0, 0, 0);
         foreach (var (song, own) in calm.Zip(storm))

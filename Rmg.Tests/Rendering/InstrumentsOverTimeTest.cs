@@ -18,7 +18,7 @@ public sealed class InstrumentsOverTimeTest
     {
         foreach (var seed in Enumerable.Range(0, 4))
         {
-            var plain = TestCorpus.Get(seed, Sound(0));
+            var plain = TestCorpus.Unchosen(TestCorpus.Get(seed, Sound(0)));
             await Assert.That(Changes(plain)).IsEmpty();
             // but where a part plays in another's sound, as a twin lead does, which is the arrangement's and not the sound's
             var soundsAs = plain.Song.Notes!.Where(x => x.Value.Any(n => n.Value.State.GetStateValue(CompositionStateKinds.SoundsAs) > 0))

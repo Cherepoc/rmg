@@ -437,14 +437,14 @@ internal static class LineDoubling
     ///     its own under, and a solo's notes, the soloist's line and not the riff's. After the instruments are planned, as it
     ///     reads the program the riff sounds in a section; it draws nothing.
     /// </summary>
-    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a section, by its place among the song's sections.</param>
+    /// <param name="drivenRiff">Whether the riff plays on a driven guitar in a stretch the song plays as a section, from a position in it, a phrase's start.</param>
     /// <param name="twinLeads">Whether an appearance is one its twin leads in, by its place, under which the bass plays its own.</param>
     /// <param name="bassSilent">Whether an appearance's texture leaves the bass out of a phrase, by the appearance's place and the phrase's, as one part alone does.</param>
     public static TrackEventStateTimelineMap<StateMap> UnderDrivenRiff(
         TrackEventStateTimelineMap<StateMap> song,
         IReadOnlyDictionary<int, TrackRole> roles,
         SongMap map,
-        Func<int, bool> drivenRiff,
+        Func<Play, double, bool> drivenRiff,
         Func<int, bool> twinLeads,
         Func<int, int, bool> bassSilent
     )
@@ -454,14 +454,15 @@ internal static class LineDoubling
             || !song.TrackTimelineMap.ContainsKey(riffTrack) || !song.TrackTimelineMap.ContainsKey(bassTrack))
             return song;
         var filled = new List<TimelineItem<StateMap>>();
-        foreach (var (span, index) in map.Plays.Select(x => (x.Span, x.Index)).Where(x => x.Index > 0 && drivenRiff(x.Index) && !twinLeads(x.Index)))
+        foreach (var play in map.Plays.Where(x => x.Index > 0 && !twinLeads(x.Index)))
         {
+            var (span, index) = (play.Span, play.Index);
             var events = song.TrackTimelineMap;
             TimelineItem<StateMap>[] In(int track, double start, double end) => [..events[track].EventTimeline.Where(x => x.IsWithin(start, end))];
             if (In(bassTrack, span.Start, span.End).Length == 0)
                 continue;
             foreach (var (start, end) in span.Phrases.Select(x => (x.Start, x.End)))
-                if (In(bassTrack, start, end).Length == 0)
+                if (In(bassTrack, start, end).Length == 0 && drivenRiff(play, start))
                     filled.AddRange(In(riffTrack, start, end).Where(x => x.Value.GetStateValue(CompositionStateKinds.LineSolo) == 0 && !bassSilent(index, span.PhraseOf(x.Position)))
                         // single notes in its own register, never the twin's raise the riff took nor the octaves it plays in,
                         // as the bass doubling the riff plays it

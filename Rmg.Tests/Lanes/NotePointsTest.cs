@@ -559,7 +559,7 @@ public sealed class NotePointsTest
     }
 
     /// <summary>
-    ///     The edited songs' point lists (<see cref="FormEdits.DrawPoints" />, <see cref="FormEdits.DrawBracketPoints" />), drawn from
+    ///     The edited songs' point lists, but those of choices (<c>ChoicePointsTest</c>) (<see cref="FormEdits.DrawPoints" />, <see cref="FormEdits.DrawBracketPoints" />), drawn from
     ///     streams of their own: how many a song is drawn and the share applied, wholly and in part, and of those in a bracket, of 64
     ///     songs edited from the plain song, the measure printed, its bound wide (seen 22 December 2026: 161 lists, 2.5 a song, 69%
     ///     applied and 4% in part, drawn for the parts the song plays; with those in a bracket, E3d, each drawn into a bracket the song
@@ -573,12 +573,12 @@ public sealed class NotePointsTest
         {
             var plain = TestCorpus.Unedited(song.Seed, SongOverrides.None);
             var edited = TestCorpus.OfSongSeed(plain.SongSeed, FormEdits.Edit(plain.SongSeed, plain.Overrides, plain.Trace));
-            var lists = (edited.Overrides.Sets ?? []).Where(x => SongSets.IsPoints(x.Choice)).ToArray();
+            var lists = (edited.Overrides.Sets ?? []).Where(x => SongSets.IsPoints(x.Choice) && !LaneEntries.OfChoice(x.Choice)!.Value.Entry.IsChoice).ToArray();
             var left = edited.Song.Edits!.NotApplied.Where(x => x.Choice is { } choice && SongSets.IsPoints(choice)).ToArray();
             NotApplied? Of(Set list) => left.FirstOrDefault(x => x.Choice == list.Choice && x.Appearance == list.Appearance
                                                                   && (list.Bracket is { } bracket ? x.Bracket == GenreChoices.Name(bracket.ToString()) : x.Section == list.Section.Value));
             // a list left out whole, every one of its points
-            bool Whole(Set list) => Of(list) is { } of && of.Points == SongSets.PointsOf(list.Option!, LaneEntries.OfChoice(list.Choice)!.Value.Entry.Kind.Aggregation == Aggregation.Additive)!.Value.Length;
+            bool Whole(Set list) => Of(list) is { } of && of.Points == SongSets.CountOf(list);
             bool Some(Set list) => Of(list) is not null;
             var brackets = lists.Where(x => x.Bracket is not null).ToArray();
             return (Lists: lists.Length, Applied: lists.Count(x => !Some(x)), InPart: lists.Count(x => Some(x) && !Whole(x)), Brackets: brackets.Length, BracketsApplied: brackets.Count(x => !Some(x)),

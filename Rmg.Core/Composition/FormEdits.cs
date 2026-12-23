@@ -13,7 +13,7 @@ namespace Rmg.Core.Composition;
 ///     variant of a section (<see cref="Take.Appearance" />); and a take of another kind, a section's chords or who plays,
 ///     a part's across the song or the drums' fill into a section (<see cref="DrawOtherTake" />); and a value set a section,
 ///     for every appearance or one (<see cref="DrawSet" />); and now and then a lane's point list (<see cref="DrawPoints" />), one
-///     in a bracket (<see cref="DrawBracketPoints" />), a part's effect switched (<see cref="DrawEffects" />) and a part's line's
+///     in a bracket (<see cref="DrawBracketPoints" />), a part's instrument changed along an appearance (<see cref="DrawChoices" />), a part's effect switched (<see cref="DrawEffects" />) and a part's line's
 ///     value set (<see cref="DrawLaneSet" />).
 /// </summary>
 public static class FormEdits
@@ -25,7 +25,7 @@ public static class FormEdits
     ///     A song's overrides with a form edit drawn on the form its trace records, from its seed, its plays' lean kept, and a
     ///     take of one appearance drawn after it (<see cref="DrawTake" />) and a take of another kind after that
     ///     (<see cref="DrawOtherTake" />) and a value set a section after those (<see cref="DrawSet" />), and the lanes' point lists
-    ///     from streams of their own (<see cref="DrawPoints" />), as the editor asks for them; the song made with them is the song
+    ///     and the parts' instruments along an appearance from streams of their own (<see cref="DrawPoints" />, <see cref="DrawChoices" />), as the editor asks for them; the song made with them is the song
     ///     edited.
     /// </summary>
     public static SongOverrides Edit(ulong seed, SongOverrides overrides, IReadOnlyList<StateTraceEntry> trace)
@@ -52,13 +52,16 @@ public static class FormEdits
         ImmutableArray<(LaneEntry, TrackRole?)> lanes = [..PointLanes([..SongParts.All.Except(absent)], ((Swing)trace.First(x => x.Point == TracePoints.Swing).Value!).Delay > 0)];
         var points = DrawPoints(seed, form, lanes).Concat(DrawBracketPoints(seed, lanes, ends))
             .Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
+        // and the parts' instruments chosen along an appearance, each part's from a stream of its own, those at an address given one
+        // left out
+        var choices = DrawChoices(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         // and the parts' effects switched, each part's from a stream of its own, those at an address given one left out
         var effects = DrawEffects(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         // and the parts' lines' values, each entry's from a stream of its own, those at an address given one left out
         var lines = DrawLaneSet(seed, form, [..SongParts.All.Except(absent)]).Where(x => !sets.Any(given => SongSets.AddressOf(given) == SongSets.AddressOf(x)));
         return overrides with
         {
-            Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..effects, ..lines]
+            Form = given, PlaysLean = lean, Takes = [..taken, ..(take is null ? (Take[])[] : [take]), ..others], Sets = [..sets, ..drawn, ..points, ..choices, ..effects, ..lines]
         };
     }
 
@@ -145,6 +148,39 @@ public static class FormEdits
             .SelectMany(lane => lane.Owner == LaneOwner.Song
                 ? [(lane, (TrackRole?)null)]
                 : parts.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).Select(x => (lane, (TrackRole?)x)));
+
+    /// <summary>The stream a song's lists of choices are drawn from, by its seed, each lane's and part's keyed from it (<see cref="DrawChoices" />).</summary>
+    private const long ChoiceStream = 0x43686F696365;
+
+    /// <summary>The chance a part's lane of choices is drawn a list, and the chance a point of it returns to the appearance's own, as a user now and then hands a part to another instrument for some bars and back.</summary>
+    private const double ChoiceChance = 1.0 / 16, OwnChoiceChance = 0.25;
+
+    /// <summary>
+    ///     A list of choices drawn for each lane of them (<see cref="LaneEntries.Choices" />) and each part it is for of those the
+    ///     song plays, at its chance, each from a stream of its own, keyed by the lane's name and the part's role, so that every
+    ///     other draw is as it was: on a section the traced form plays, for every appearance of it or one of the traced form's, one
+    ///     to three points placed as <see cref="DrawPoint" />'s are, each an option of the lane's on the part or the appearance's own.
+    /// </summary>
+    /// <param name="parts">The parts the song plays, as its trace records them.</param>
+    public static IEnumerable<Set> DrawChoices(ulong seed, SongStructure form, IReadOnlyCollection<TrackRole> parts) =>
+        from lane in LaneEntries.Choices
+        from part in SongParts.All
+        where parts.Contains(part) && !lane.NotFor.Contains(part) && LaneEntries.ReadOnlyOn(lane, part) is null
+        let context = new GenerationContext(Seeds.Derive(seed, Seeds.Key(ChoiceStream, PointKey(lane, part))))
+        where context.TestProbability(ChoiceChance)
+        select DrawChoice(context, form, lane, part);
+
+    private static Set DrawChoice(IGenerationContext context, SongStructure form, LaneEntry lane, TrackRole part)
+    {
+        int[] ids = [..form.SectionIds.Distinct()];
+        var id = ids[context.GenerateInt(0, ids.Length)];
+        Appearance? appearance = context.GenerateInt(0, 2) == 0 ? null : new Appearance(context.GenerateInt(0, form.SectionIds.Count(x => x == id)), 0);
+        var options = SongSets.OptionsOf(lane, part).Remove(SongSets.OwnChoice);
+        var points = Enumerable.Range(0, context.GenerateInt(1, 4))
+            .Select(_ => (Bar: context.GenerateInt(1, 5), Beat: context.GenerateInt(1, 5), Own: context.TestProbability(OwnChoiceChance), Option: options[context.GenerateInt(0, options.Length)])).ToArray()
+            .DistinctBy(x => (x.Bar, x.Beat)).OrderBy(x => x.Bar).ThenBy(x => x.Beat);
+        return new Set(form.KeyOf(id), LaneEntries.ChoiceOf(lane, part), string.Join(" ", points.Select(x => $"{x.Bar}:{x.Beat}:{(x.Own ? SongSets.OwnChoice : x.Option)}")), null) { Appearance = appearance };
+    }
 
     /// <summary>The stream a song's lists in the brackets are drawn from, each lane's and part's keyed from it (<see cref="DrawBracketPoints" />).</summary>
     private const long BracketStream = 0x427261636B6574;

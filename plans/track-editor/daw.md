@@ -24,8 +24,8 @@ controls" (step 0).
 
 Steps 0 and A1 to D2 are page only (`Rmg.WebApi/Client/`: `map.js`, `app.js`, `app.css`, `sets.js`), tested in
 `Rmg.Tests.Page`, plus one explicit report test over the view (D1): **0 of 256 songs change.** Steps E2a, E3a1, E3a2,
-E3c, E3d, E4, E5 and E6 change the engine, the view, the request and the link; E1 only classes and reports; E2b, E3b1
-and E3b2 are the page's. A song with no points and no E4 values of a user's is made as
+E3c, E3d, E4, E5 and E6 (E6a the engine, E6b the view and the page) change the engine, the view, the request and the
+link; E1 only classes and reports; E2b, E3b1 and E3b2 are the page's. A song with no points and no E4 values of a user's is made as
 now, so they too change **0 of 256 songs**, the fingerprint test their guard. The edited corpus (64 songs) does change
 where it draws points (E3a2), effect switches (E3c), bracket points (E3d), the E4 entries, Swing at E5 and choice
 points (E6), and each such commit counts the edited songs it changed.
@@ -766,54 +766,78 @@ the share of songs and parts where the song itself plays it.
 - **Choice points: the instrument at any beat (E6)** (the owner, 21 December: "isn't an instrument a state? If so I
   should be able to add a point at any time"). It is: the part's `Instrument` state places its lines
   (`Registers.WithinInstrument`), and each note's `Program` is what sounds, the render sending a program change wherever
-  it differs from the one before (Render.cs:328-345). Both come from one plan, `InstrumentsOverTime.Plan`, a
-  `SectionInstrument` per appearance (InstrumentsOverTime.cs:435), which "Instrument plan" makes, "Instrument choices"
-  writes as state, and "Instruments" plays on the notes (SongStages.cs:311, 333, 348, 1147-1153).
-  - **One mechanism**: the section instrument entry's set is the choice point at the appearance's start. The plan's
-    input, `given(index, role)`, becomes a list of (beat, program) per appearance, its set at 0 and its points after,
-    and `SectionInstrument` a list of **stretches**, each with its start, program, whether it is set, and its variant,
-    so the plan's existing rules run once per stretch and no rule is written twice. A stretch's program is one more
-    layer of a lowest-layer-wins kind, which replaces what is above it, as an amount's point is a layer that adds. Its
-    value is one of the entry's options, or "the appearance's own" (what the song plans there, its articulation and
-    variant bars included); its grammar `bar:beat:option`. The value lane's segment is the stretch at 1:1.
-  - **The user wins**, as the owner's "do what we usually don't" has it, and points draw nothing:
-    - a stretch set by a point plays its program where a section's form holds the part to one (the form's hold is a
-      section layer, the point deeper), reported "the chords play the organ over the bridge's form";
-    - keeping apart: the pointed part plays its program and no other part moves, as moving one would draw; a clash is
-      allowed and reported ("the melody also plays the organ here");
-    - a soloist plays its solo on the point's instrument (`Keeps` per stretch), the riff's twin follows the riff's
-      points, a copy in its source's sound follows its source's;
-    - a point's stretch plays its program plain, with no variant, unless it is "the appearance's own".
-  - **Every reader asks at the place it decides**: `ProgramAt(position)` answers by the stretch in force, and the
-    readers that asked at the appearance's start ask where they decide: Figures gates a strummed figure per bar
-    (Figures.cs:577-579); OctaveUp requires the part's own program over every stretch of its span (OctaveUp.cs:45);
-    "Bass under a driven riff" asks per phrase (SongStages.cs:951); `ArticulationChoices` reads whether the note's
-    stretch is set (ArticulationChoices.cs:258-262, a `SetAt(position)` it shares with `Apply`). The guards that skip
-    a part playing its own program everywhere also look at its stretches (SongStages.cs:1058,
-    InstrumentsOverTime.cs:405). The song-wide insertion effect keeps judging parts by their planned programs without
-    points (SongGenerator.cs:91-95), so a point never moves that draw.
-  - **Each play of an appearance**: stretches are placed against each play's own span; the ending play keeps the
-    stretch in force at the appearance's end, in both `StateOf` and `Apply`, so the final chord is voiced and played on
-    the same instrument; an entries intro's window, which replays the first section's first bars, plays their
-    stretches as its source does.
-  - **Classed**: `Aggregation` gains its third value, lowest layer wins, and `LaneKinds` a class, *choice*, keyed on
-    the entry that sets the kind per appearance. The lane is served from the plan's stretches and a form's hold, not
-    from the notes' programs, so a dead note or a pinch (Articulations.cs:264, Expression.cs:1179) is no instrument
-    change.
-  - **One lane, one editing model**: the Instrument value lane keeps a value lane's mouse and keys on its segments
-    (§4: a click places the cursor at the appearance's start, a double click plays from it, Delete removes the
-    override, Shift+Delete is Same as before). Its later stretches start at ticks, named with the instrument from
-    there; a press on a tick selects it and a drag moves it along the lane; its Playing block, beside the Instrument
-    row, lists them with a select in place of a slider, and "Add a point at the cursor" adds one, the cursor placed by
-    the ruler or a playing lane. With a tick selected, Delete removes it and G says "A choice point holds". The keys
-    table has its row.
-  - **Its span**: voices are led per instrument range for the whole song (Realizer.cs:339-363), so an instrument change
-    re-voices that part's chords after it, as an appearance's own instrument already does. The span rule for a choice
-    lane compares every other part whole but for the twin and the copies in its sound, which it compares outside the
-    span; and this part's onsets, velocities and programs outside the span, not its pitches. An explicit report over
-    64 songs prints the share of this part's chords outside the span that are voiced otherwise. The key, read-only for
-    this reason (above), stays read-only, as its points would re-voice every part.
+  it differs from the one before. Both come from one plan, `InstrumentsOverTime.Plan`, a `SectionInstrument` per
+  appearance, which "Instrument plan" makes, "Instrument choices" writes as state, and "Instruments" plays on the notes.
+  The engine as built (E6a):
+  - **One mechanism**: a part's list of choices in an appearance, `lane.instrument.<part>`, its points `bar:beat:option`, an
+    option the part's instrument entry's or `own`, the appearance's own ("5:1:drawbarOrgan 7:1:own"), is laid over the plan
+    as `SectionInstrument.Points`, read through one `SectionInstrument.At(play, position)`. `Plan` runs once an appearance, as
+    without points: a point's program is given, so no rule of the plan's has anything to decide of it. `Check` refuses a `g`,
+    an option there is not, the drums and the riff's twin, which follows the riff's. This and Every are any list's.
+  - **Beside the section entry's set**: the set stays the plan's, what plays before the first point and from an `own`. A point
+    at 1:1 wins over it, told on the set, and the entry's record (`PartProgram.Used`) is what the appearance starts on.
+  - **The user wins**, as the owner's "do what we usually don't" has it, and points draw nothing. A point is a layer at
+    `StateDepths.SectionTrack`, deeper than the form's, written for the part's own instrument too, so it plays over a form's
+    hold; it plays beside a part kept apart, which does not move; a soloist plays its solo on it; and it plays plain, with no
+    variant. The first two are told as notes, and recorded (`TracePoints.InstrumentPoint`).
+  - **Every reader asks at the place it decides** (`SongDraft.ProgramAt`): a strummed figure per bar, given up where the bar
+    starts on an instrument that strums none and taken up where it starts on one that does; the bass under a driven riff per
+    phrase; a line's stacked notes where it would stack them, refused, by that instrument, only where none of them stacks;
+    `ArticulationChoices` and `Apply` by the note's stretch. What is decided for a section or the song is decided as planned,
+    without points, so that a point changes its stretch alone: whether a last return is raised an octave, whose pointed notes
+    are sung as written, and their copies with them; the broken chords' slots and pulse (`SongDraft.AsPlanned`); and the
+    song's insertion effect (`SongDraft.PlannedPrograms`).
+  - **Each play of an appearance**: points are placed against each play's own span, so an entries intro's window and a hook
+    intro play their source's; the ending keeps the last in force, so the final chord is voiced and played on it. No bracket
+    takes a list, and `SongEnds.NotTaken` says why.
+  - **A note sounds the instrument in force where it is struck**: one sounding over a point rings on in its own, and a chord
+    pushed ahead of a point plays the old instrument, placed for the new one, as at a section's start.
+  - **Not applied**, told by "Instruments" once the notes play (`LanePoints.TellChoices`): a list where the part plays no note,
+    and each point naming an instrument the part strikes no note on before the next, or only in another part's sound ("1 of 2
+    points where the chords strike no note before the next in the bridge").
+  - **Classed**: `Aggregation`'s third value, lowest layer wins, and `LaneKinds`' class *choice*, its entry in
+    `LaneEntries.Choices`, apart from `All`, whose readers read numbers.
+  - **What else a point moves**, all of it what is made from the part or the part's own sound: its copies and its twin; the
+    bass, under a riff pointed to a driven guitar or off one, in the phrases that start there; a carried echo, heard on single
+    notes a point leaves of a stack; a guitar's one pinch a phrase, on another held note of it; and a driven guitar given
+    anywhere doubles the part's channel for the song, which drops its auto-pan, as a section's switch does.
+  - **Its span**: voices are led per instrument range for the whole song, so an instrument change re-voices that part's chords
+    after it, as an appearance's own instrument already does; a line's notes keep their pitches. The span rule compares every
+    other part whole but for the above, and the part's own onsets, velocities, programs and, a line's, pitches outside the
+    stretch. Of the chords' notes outside it (64 songs, bars 3 and 4 of one appearance, `RevoicingReport`), 0.1% are placed
+    otherwise on the organ, the strings or the piano, 0.7% on a clean guitar or a flute. The key, read-only for this reason
+    (above), stays read-only, as its points would re-voice every part.
   - **No draws**: 0 of 256; the edited corpus draws choice points on its own stream, counted.
+
+  On the page (E6b), checked against the code:
+  - **One lane, one editing model**: the Instrument value lane keeps a value lane's mouse and keys on its segments (§4). Its
+    points after 1:1 are ticks on it, named with the instrument from there; a press on a tick selects it and a drag moves it
+    along the lane; the Playing block, beside the Instrument row, lists them with a select in place of a slider, and "Add a
+    point at the cursor" adds one, the cursor placed by the ruler or a playing lane. With a tick selected, Delete removes it
+    and G says "A choice point holds". The keys table has its row.
+  - **Where the ticks come from**: the page's own lists, as a playing lane's handles do (`listAt`, `placedPoints`, which leaves
+    out what does not fit, map.js), so no stretch is served: the plan stays on `SongDraft`, and `TracePoints.InstrumentPoint`,
+    which leaves out `own` and silent stretches, is the tests'. The one thing the lists cannot tell is what `own` plays where a
+    point at 1:1 hides it, as `values["section.instrument.<part>"].used` is what the appearance starts on, and its `drawn` knows
+    neither the set nor a set of another part's that moves it. "Instrument plan" records it beside `Used` (`SectionValueTrace`, from
+    `SongDraft.UnpointedAt` at the appearance's start), `SectionValueView` serves it as `own`, left out where it is `used`.
+  - **The options**: `api/songs/options` serves `LaneEntries.All.Concat(LaneEntries.Choices)`. The two are not merged:
+    `LaneViews`, `LanePoints` and the drawn lists read `All`'s kinds as numbers. `LaneOption.Of` gives a choice's
+    `join: "choice"` and `readOnly: false` (`IsLane || IsChoice`), its numbers none as they are nullable already, and no
+    `valueEntry`, which would drop the value lane it is edited on (`isLaneEntry`, lanes.js). No playing lane appears, as
+    those are the view's (`playingLanes`). Its options are not served again: every part's instrument entry names all 128, which
+    the page has as `programs` (sets.js) and labels by `instrumentLabel`; `own` is the page's word, "The section's own (Piano)",
+    the name of what it plays there.
+  - **The grammar**: `laneOf` (sets.js) returns the lane once served as no read-only one. `pointsOf` and `pointsOption` branch on
+    `entry.join === "choice"`: the same place, then an option of `programs` or `own`, no `g`, each point's `value` the
+    option; `adjustmentText`, `putPoints`' message and Changes' row say its label. Before that, a link's list is kept unused.
+  - **A segment whose list has a point at 1:1**: what is heard is the point, and the entry's set beneath it is not, so the
+    segment and its row act on the point: the row's select writes the 1:1 point through `putPoints`, and Delete and the row's box
+    unticked remove it, the set or the drawn heard again, which a second Delete then acts on. A set written there would be told
+    "its points play the organ from its start" and change nothing. `laneMeant`, which Same as before and the `!` read, takes the
+    1:1 point first, and Same as before writes a point where the segment has one. An inherited list's is `pointsTarget`'s: at
+    This it is copied first, and its last point is taken out at Every, as the message says already. With no point at 1:1, all of
+    these act on the set, as now.
 - **Swing along the song (E5)**. The engine sets swing once, for the song (Groove.cs:396-402), and reads it once, at
   0, through `Render.GetSwing` (Render.cs:350-372), which builds the `Swing.Spans` (declared at Groove.cs:76) and is
   called by Render and by "Expression choices", before the notes (SongStages.cs:932). E5:
@@ -976,7 +1000,7 @@ drawn switch, not a form's held program).
 
 Comparable commits: map.js alone +200 to +434 lines (5b21031f, 6c2c6960); the sets' engine 9 to 18 files, +397 to
 +448 (6037c943, b73cb2dd). Each step is one commit. In order: 0, E1, A1, A2, B, C1, C2a, C2b, C2c, C3, D1, D2,
-E2a, E2b, E3a1, E3a2, E3b1, E3b2, E3c, E3d, E4, E5, E6. E1 runs early: it changes no song and no page, and its report confirms which kinds are lanes
+E2a, E2b, E3a1, E3a2, E3b1, E3b2, E3c, E3d, E4, E5, E6a, E6b. E1 runs early: it changes no song and no page, and its report confirms which kinds are lanes
 and where they land before D1 builds the lanes' grid.
 
 0. The song panel's gap, and the plan's rows: ROADMAP's DAW phase row (planned) and interaction.md §10's row. The hidden `#ratings-note` paragraph (added in Phase 2a, ff673648) sits between the song row
@@ -1186,18 +1210,20 @@ E5. Swing along the song: `Render.GetSwing` building (Start, Origin, Warps) span
    point at the bridge swings the bridge only; one in a straight or a lilting, unswung song is not applied;
    a swing point leaves the song's echo as it was; a 7/8 bar's warps unchanged by a point; the
    page: the Swing lane takes a point and its reason is gone.
-E6. Choice points, the instrument at any beat (the owner's answer, 21 December): `Aggregation`'s lowest layer wins,
+E6a. Choice points, the instrument at any beat, the engine (the owner's answer, 21 December): `Aggregation`'s lowest layer wins,
    the *choice* class, `given` as (beat, program) lists and `SectionInstrument` as stretches, the rules once per
    stretch with the user winning (over a form's hold, keeping apart reported), `ProgramAt(position)` and `SetAt`,
    Figures, OctaveUp, Bass under a driven riff and the guards asking where they decide, each play's stretches (the
-   ending, an entries intro), the lane served from the stretches, its ticks, its Playing block and its keys row, the
-   re-voicing report. Tests: an Organ point at the bridge's bar 5 and "the appearance's own" at bar 7 send program
+   ending, an entries intro), the re-voicing report. Built (22 December), otherwise where §5, "The engine as built (E6a)", says so. Tests: an Organ point at the bridge's bar 5 and "the appearance's own" at bar 7 send program
    changes at the first notes from there, bar 7 on playing the appearance's variant bars again; the chords from bar 5
    are placed in the organ's register; a Flute point gives up a line's stacked notes and its bars get no strummed
    figure; a soloist plays its solo on the organ; a point over a form's hold plays, reported; a clash with a part kept
    apart plays, reported, the other part unchanged; a point in the last appearance plays and voices the final chord on
-   its instrument; the twin follows the riff's; the choice span rule; 0 of 256, the edited corpus counted; the page:
-   Add at the cursor on the chords' Instrument lane, its select, a tick dragged, Delete on it, undo.
+   its instrument; the twin follows the riff's; the choice span rule; 0 of 256, the edited corpus counted.
+E6b. Choice points on the page (§5, "On the page (E6b)"): the lane's option and what `own` plays served, the grammar in sets.js,
+   the ticks on the Instrument value lane from the page's lists, its Playing block, a segment's select and Delete on a point at
+   1:1, its keys row. Tests: `own` served where a point at 1:1 hides it; a link's round trip of a list; a segment's select and
+   Delete with a point at 1:1 and with none; Add at the cursor on the chords' Instrument lane, its select, a tick dragged, Delete on it, undo.
 
 ## Beyond the owner's words
 

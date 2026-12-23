@@ -30,13 +30,16 @@ internal static class ArpeggioSlots
         SectionSpan[] own = [..firsts.Where(x => song.VariantAt(x.Index).Own is null).Select(x => x.Span)];
         (SectionVariant Variant, SectionSpan Span)[] variants = [..firsts.Where(x => song.VariantAt(x.Index).Own is not null).Select(x => (song.VariantAt(x.Index), x.Span))];
         (SectionVariant Variant, SectionSpan Span)[] varied = [..song.Form.Map.Plays.Where(x => song.VariantAt(x.Index).Own is not null).Select(x => (song.VariantAt(x.Index), x.Span))];
-        var edits = new Dictionary<int, Func<EventTimeline<StateMap>, EventTimeline<StateMap>>>();
+        var edits = new Dictionary<int, EventStateTimelineMap<StateMap>>();
+        var asPlanned = new Dictionary<int, EventStateTimelineMap<StateMap>>();
         foreach (var (track, _) in song.Playing.Where(x => x.Value.PlaysChords() && draft.Timeline.TrackTimelineMap.ContainsKey(x.Key)))
         {
-            // the notes as they read their state, their own over the track's, its section's arpeggio among it, and each one's
-            // pattern by its place
-            var notes = Realizer.GetNoteStates(draft.Timeline.TrackTimelineMap[track], song.Tracks.Definitions[track], draft.Timeline.CommonStateTimelineMap).ToArray();
-            var patterns = notes.GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => Arpeggios.PatternOf(x.First().Value));
+            // the notes as they read their state, their own over the track's, its section's arpeggio among it
+            TimelineItem<StateMap>[] NotesOf(EventStateTimelineMap<StateMap> of) => [..Realizer.GetNoteStates(of, song.Tracks.Definitions[track], draft.Timeline.CommonStateTimelineMap)];
+            var played = draft.Timeline.TrackTimelineMap[track];
+            // and the slots decided by the notes the part's planned instrument plays, as a choice point changes its own bars alone
+            var planned = draft.AsPlanned(track);
+            var notes = NotesOf(planned);
             // each figure's chords over every section the part plays it in as itself, the notes each breaks into as its first
             // broken note's
             Dictionary<ArpeggioPattern, int> SlotsIn(SectionSpan[] spans) =>
@@ -62,7 +65,7 @@ internal static class ArpeggioSlots
                         StateTrace.RecordSection(TracePoints.ArpeggioSlots, track, span.SectionId, $"{slots.GetValueOrDefault(pattern, count)}", slots.GetValueOrDefault(pattern, count));
 
             // the figure's slots on each of its notes, as the song decides them for its part
-            bool SlotOf(double position, out int count)
+            bool SlotOf(Dictionary<double, ArpeggioPattern> patterns, double position, out int count)
             {
                 count = 0;
                 return patterns.TryGetValue(Math.Round(position, 6), out var pattern)
@@ -70,12 +73,23 @@ internal static class ArpeggioSlots
                            || varied.FirstOrDefault(x => x.Span.IsWithin(position)) is { Span: not null } at && variantSlots[at.Variant].TryGetValue(pattern, out count));
             }
 
-            edits[track] = timeline => EventTimeline.Create(timeline.Duration, timeline.Select(note =>
-                SlotOf(note.Position, out var count)
-                    ? note.Value.With(CompositionStateKinds.ArpeggioSlots, new LayerValue<int>(StateDepths.Section, count)).ToTimelineItem(note.Position)
-                    : note));
+            EventStateTimelineMap<StateMap> Slotted(EventStateTimelineMap<StateMap> of)
+            {
+                var patterns = NotesOf(of).GroupBy(x => Math.Round(x.Position, 6)).ToDictionary(x => x.Key, x => Arpeggios.PatternOf(x.First().Value));
+                return of.WithEvents(EventTimeline.Create(of.EventTimeline.Duration, of.EventTimeline.Select(note =>
+                    SlotOf(patterns, note.Position, out var count)
+                        ? note.Value.With(CompositionStateKinds.ArpeggioSlots, new LayerValue<int>(StateDepths.Section, count)).ToTimelineItem(note.Position)
+                        : note)));
+            }
+            edits[track] = Slotted(played);
+            if (draft.PlannedTracks.ContainsKey(track))
+                asPlanned[track] = Slotted(planned);
         }
 
-        return edits.Count == 0 ? draft : draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
+        return edits.Count == 0 ? draft : draft with
+        {
+            Timeline = TrackEventStateTimelineMap.Create(draft.Timeline.Duration, draft.Timeline.TrackTimelineMap.SetItems(edits), draft.Timeline.CommonStateTimelineMap),
+            PlannedTracks = draft.PlannedTracks.SetItems(asPlanned)
+        };
     }
 }

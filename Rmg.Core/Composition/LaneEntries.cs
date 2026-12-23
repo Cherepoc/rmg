@@ -86,6 +86,9 @@ public sealed record LaneEntry(string Name, IStateKind Kind, string Label, strin
     /// <summary>Whether it takes points: a lane's kind (<see cref="LaneClass.Lane" />); a read-only kind's draws without handles.</summary>
     public bool IsLane => Classed.Class == LaneClass.Lane;
 
+    /// <summary>Whether its points are choices, each an option set outright and held to the next (<see cref="LaneClass.Choice" />), of <see cref="SongSets.OptionsOf" />.</summary>
+    public bool IsChoice => Classed.Class == LaneClass.Choice;
+
     /// <summary>What it is, a lane's, or why it takes no points, a read-only kind's (<see cref="LaneKind.Reason" />).</summary>
     public string Help => Classed.Reason;
 
@@ -258,18 +261,25 @@ public static class LaneEntries
         ["CompositionArpeggioSlots"] = "encoded, drawn with the arpeggio's value lane"
     }.ToImmutableDictionary();
 
-    private static readonly ImmutableDictionary<string, LaneEntry> ByName = All.ToImmutableDictionary(x => x.Name);
+    /// <summary>
+    ///     The lanes of choices (<see cref="LaneEntry.IsChoice" />), a part's instrument alone: their points taken and landed
+    ///     (<see cref="LanePoints.Chosen" />), and apart from <see cref="All" />, as the view does not serve them yet.
+    /// </summary>
+    public static ImmutableArray<LaneEntry> Choices { get; } =
+        [new("instrument", CompositionStateKinds.Instrument, "Instrument", "", 0, LanePlays.EveryNote, Same) { NotFor = Drums, Follows = LaneFollows.Sound }];
+
+    private static readonly ImmutableDictionary<string, LaneEntry> ByName = All.Concat(Choices).ToImmutableDictionary(x => x.Name);
 
     /// <summary>
     ///     Why a lane takes no points on a part beyond its entry, bare, "follows the riff's": the riff's twin's line lanes, as its
-    ///     line is the riff's, struck and placed as the riff's is; none for any other.
+    ///     line is the riff's, struck and placed as the riff's is, and its instrument, which is the riff's; none for any other.
     /// </summary>
-    public static string? ReadOnlyOn(LaneEntry entry, TrackRole part) => part == TrackRole.RiffTwin && entry.Follows == LaneFollows.Line ? "follows the riff's" : null;
+    public static string? ReadOnlyOn(LaneEntry entry, TrackRole part) => part == TrackRole.RiffTwin && (entry.Follows == LaneFollows.Line || entry.IsChoice) ? "follows the riff's" : null;
 
     /// <summary>The lane of the name given, a name no lane has failing.</summary>
     public static LaneEntry Of(string name) => ByName.TryGetValue(name, out var entry) ? entry : throw new ArgumentException($"No lane is named {name}.", nameof(name));
 
-    /// <summary>Whether a lane of the name given is drawn.</summary>
+    /// <summary>Whether a lane of the name given takes points or is drawn.</summary>
     public static bool Has(string name) => ByName.ContainsKey(name);
 
     /// <summary>What a point list's choice starts with, the lane's name after it (<see cref="ChoiceOf" />).</summary>

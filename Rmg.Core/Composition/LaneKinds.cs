@@ -9,6 +9,12 @@ public enum LaneClass
     /// <summary>A lane that takes points, each one more layer of the kind, joined by its own aggregate.</summary>
     Lane,
 
+    /// <summary>
+    ///     A lane of choices, whose points each name one of the options of the entry that sets the kind per appearance, in place
+    ///     of what is above it, as the deepest layer wins, holding to the next (<see cref="LaneEntry.IsChoice" />).
+    /// </summary>
+    Choice,
+
     /// <summary>Drawn as a lane without handles, its reason the lane's description.</summary>
     ReadOnly,
 
@@ -41,6 +47,8 @@ public static class LaneKinds
     private const string C = "Composition";
 
     private static LaneKind Lane(string name, string reason) => new(name, LaneClass.Lane, reason);
+
+    private static LaneKind Choice(string name, string reason) => new(name, LaneClass.Choice, reason);
 
     private static LaneKind ReadOnly(string name, string reason) => new(name, LaneClass.ReadOnly, reason);
 
@@ -135,7 +143,7 @@ public static class LaneKinds
         Note(C + "Cycled", "a chord cycled at a sound chip's rate, " + ASingleNotes),
 
         // sound and instrument
-        Value(C + "Instrument", "the part's section instrument entry"),
+        Choice(C + "Instrument", "the part's instrument, its section instrument entry's, changed at any beat"),
         ReadOnly(C + "Program", "what sounds, set per note from the instrument plan"),
         Note(C + "SoundsAs", "a note played in another part's sound, " + ASingleNotes),
         Value("DrumStroke", "the drum's devices"),

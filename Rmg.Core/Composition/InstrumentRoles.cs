@@ -141,6 +141,10 @@ internal static class InstrumentRoles
         [TrackRole.Solo] = [TrackRole.Melody]
     }.ToImmutableDictionary();
 
+    /// <summary>Whether one of two parts keeps its instrument apart from the other's (<see cref="Apart" />), a twin asked as its riff.</summary>
+    public static bool KeepApart(TrackRole one, TrackRole other) =>
+        Apart.GetValueOrDefault(one, []).Contains(other) || Apart.GetValueOrDefault(other, []).Contains(one);
+
     /// <summary>Whether an instrument plays chords: one the song might give its chords or its rhythm part.</summary>
     public static bool PlaysChords(int program) => Chords.Instruments.Concat(Rhythm.Instruments).Any(x => x.Program == program);
 

@@ -213,6 +213,18 @@ internal static class TestCorpus
     public static CorpusSong Unpointed(CorpusSong song) =>
         song.Overrides.Sets?.Any(x => SongSets.IsPoints(x.Choice)) == true ? Get(song.Seed, Unpointed(song.Overrides)) : song;
 
+    /// <summary>
+    ///     The song made again without the lists of choices it was given, an edited corpus's drawn ones among them
+    ///     (<see cref="FormEdits.DrawChoices" />), every other set kept, for a test of the instruments the song draws its parts, which
+    ///     a point plays otherwise as it is asked, over a form's, beside a part kept apart or under an effect that suits none of it;
+    ///     the song itself where it has none.
+    /// </summary>
+    public static CorpusSong Unchosen(CorpusSong song)
+    {
+        static bool IsChoice(Set set) => LaneEntries.OfChoice(set.Choice)?.Entry.IsChoice == true;
+        return song.Overrides.Sets is { } sets && sets.Any(IsChoice) ? Get(song.Seed, song.Overrides with { Sets = [..sets.Where(x => !IsChoice(x))] }) : song;
+    }
+
     /// <summary>The overrides without the lanes' point lists among their sets (<see cref="Unpointed(CorpusSong)" />).</summary>
     public static SongOverrides Unpointed(SongOverrides overrides) =>
         overrides.Sets is { } sets && sets.Any(x => SongSets.IsPoints(x.Choice)) ? overrides with { Sets = [..sets.Where(x => !SongSets.IsPoints(x.Choice))] } : overrides;

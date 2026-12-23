@@ -46,14 +46,15 @@ internal static class InstrumentsOverTime
     /// <summary>
     ///     Whether a note keeps its program whatever its part switches to: a note in a section's form, calm or heavy
     ///     (<see cref="SectionForm" />), and a soloist's, which plays its solo on the instrument its line was planned for, but
-    ///     where its part's instrument is set there otherwise than drawn, which its solo plays too.
+    ///     where its part's instrument is set there otherwise than drawn, which its solo plays too; and neither where a choice
+    ///     point gives its part its instrument, which plays over the form's and the solo's.
     /// </summary>
-    /// <param name="set">Whether the part's instrument is set in the appearance the note plays in.</param>
-    internal static bool Keeps(StateMap note, bool set) =>
-        note.GetStateValue(CompositionStateKinds.Program) != 0 || !set && note.GetStateValue(CompositionStateKinds.LineSolo) != 0;
+    /// <param name="stretch">The stretch of its part's instrument the note plays in.</param>
+    internal static bool Keeps(StateMap note, InstrumentStretch stretch) =>
+        !stretch.Pointed && (note.GetStateValue(CompositionStateKinds.Program) != 0 || !stretch.Set && note.GetStateValue(CompositionStateKinds.LineSolo) != 0);
 
     /// <summary>Whether a note sounds in the program its part switches to: neither kept (<see cref="Keeps" />) nor in another part's sound, which takes that part's.</summary>
-    private static bool Takes(StateMap note, bool set) => !Keeps(note, set) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
+    private static bool Takes(StateMap note, InstrumentStretch stretch) => !Keeps(note, stretch) && note.GetStateValue(CompositionStateKinds.SoundsAs) == 0;
 
     /// <summary>
     ///     The chance a section switches a part to another instrument of its role, with no lean, the songs' in a louder section
@@ -311,23 +312,30 @@ internal static class InstrumentsOverTime
 
     /// <summary>
     ///     A part's instrument along the song as its track's state, where it switches: in each stretch it plays as a section the
-    ///     instrument it plays there and its octaves on it, unset where it plays its own and outside the sections.
+    ///     instrument it plays there and its octaves on it, unset where it plays its own and outside the sections; and from each
+    ///     choice point of the appearance on its instrument, its own too, a part's own in the section, deeper than its section's
+    ///     form, the ending as the last section ends.
     /// </summary>
     public static StateTimeline<LayerValue<PartInstrument>> StateOf(ImmutableArray<SectionInstrument> sections, PitchInstrumentTrack part, SongMap map, double duration, Genre genre)
     {
-        LayerValue<PartInstrument> On(int program)
+        LayerValue<PartInstrument> On(InstrumentStretch stretch)
         {
-            if (program == part.InstrumentCode)
+            var isOwn = stretch.Program == part.InstrumentCode;
+            if (isOwn && !stretch.Pointed)
                 return LayerValue<PartInstrument>.Unset;
-            var fitted = Registers.WithinInstrument(part, program, genre);
-            return new LayerValue<PartInstrument>(StateDepths.Track, new PartInstrument(program, fitted.MinOctaveOffset, fitted.MaxOctaveOffset));
+            var fitted = isOwn ? part : Registers.WithinInstrument(part, stretch.Program, genre);
+            return new LayerValue<PartInstrument>(stretch.Pointed ? StateDepths.SectionTrack : StateDepths.Track, new PartInstrument(stretch.Program, fitted.MinOctaveOffset, fitted.MaxOctaveOffset));
         }
         Play[] plays = [..map.Plays];
         var at = new SortedDictionary<double, LayerValue<PartInstrument>> { [0] = LayerValue<PartInstrument>.Unset };
         foreach (var play in plays.Where(x => plays.All(y => Math.Abs(y.Span.Start - x.Span.End) > 1e-9)))
             at[play.Span.End] = LayerValue<PartInstrument>.Unset;
         foreach (var play in plays)
-            at[play.Span.Start] = On(sections[play.Index].Program);
+        {
+            at[play.Span.Start] = On(sections[play.Index].At(play, play.Span.Start));
+            foreach (var position in sections[play.Index].Points.Select(x => play.Span.Start + x.Beats).Where(x => !play.IsEnding && x < play.Span.End - TimelineItem.Tolerance))
+                at[position] = On(sections[play.Index].At(play, position));
+        }
         var items = new List<TimelineItem<LayerValue<PartInstrument>>>();
         foreach (var (position, state) in at.Where(x => x.Key < duration - 1e-9))
             if (items.Count == 0 || items[^1].Value != state)
@@ -337,7 +345,9 @@ internal static class InstrumentsOverTime
 
     /// <summary>
     ///     The song's notes with every pitched part's instrument over the song on them (<see cref="CompositionStateKinds.Program" />),
-    ///     as planned (<see cref="Plan" />), its articulation's variant on the bars or the accents it plays them on.
+    ///     as planned (<see cref="Plan" />), its articulation's variant on the bars or the accents it plays them on, and as its
+    ///     choice points have it from each on, plain; so that the program changes at the first note struck from there, one
+    ///     sounding into it ringing on in its own sound.
     /// </summary>
     /// <param name="copied">
     ///     Where a note of a track in another part's sound plays the note it copies, as much earlier as a later copy, an
@@ -355,49 +365,48 @@ internal static class InstrumentsOverTime
         foreach (var (track, definition) in definitions.Where(x => x.Value is PitchInstrumentTrack && notes.ContainsKey(x.Key)))
         {
             var pitched = (PitchInstrumentTrack)definition;
-            var programs = new Dictionary<int, int>();
-            var setAt = new HashSet<int>();
+            var programs = new Dictionary<int, (int Program, InstrumentStretch In)>();
             foreach (var (span, index) in map.Sections.Select((x, i) => (x, i)))
             {
-                var (switches, forced, program, mode, variants, variant, bars) = plan[track][index];
-                var set = plan[track][index].Set;
+                var planned = plan[track][index];
+                var (switches, forced, program, mode, variants, variant, bars) = planned;
                 // the notes it plays, an intro made of it and the ending after the last among them, so that the final chord is
                 // played on the instrument the song ended in
-                var inSpan = notes[track].Select((x, i) => (Note: x, Index: i)).Where(x => map.PlayingAt(x.Note.Position)?.Index == index).ToArray();
+                var inSpan = notes[track].Select((x, i) => (Note: x, Index: i, Play: map.PlayingAt(x.Position))).Where(x => x.Play?.Index == index)
+                    .Select(x => (x.Note, x.Index, Play: x.Play!.Value, In: planned.At(x.Play.Value, x.Note.Position))).ToArray();
                 var accent = inSpan.Length == 0 ? double.MaxValue : inSpan.Select(x => BeatAccent.Of(x.Note.Value.State)).OrderDescending().ElementAt((int)(inSpan.Length * AccentShare));
-                // traced where a note of the section takes it, none where the part rests or every note keeps its own
-                if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => Takes(x.Note.Value.State, set)))
+                // traced where a note of the section takes it, none where the part rests, every note keeps its own or its points
+                // give it another throughout
+                if ((switches || mode != ArticulationMode.None && !variants.IsEmpty) && inSpan.Any(x => !x.In.Pointed && Takes(x.Note.Value.State, x.In)))
                 {
                     StateTrace.RecordSection(TracePoints.InstrumentOverTime, track, span.SectionId, $"{program} {mode} {variant}", (index, pitched.Role, program, variants.IsEmpty ? ArticulationMode.None : mode, variant));
                     if (forced)
                         StateTrace.RecordSection(TracePoints.InstrumentSwitchForced, track, span.SectionId, "forced", index);
                 }
-                foreach (var (note, i) in inSpan)
+                foreach (var (note, i, play, stretch) in inSpan)
                 {
                     // the ending on its last bar's, the final chord as the song ended
-                    var play = map.PlayingAt(note.Position)!.Value;
                     var bar = play.IsEnding ? bars.Length - 1 : Math.Clamp(play.Span.BarOf(note.Position), 0, bars.Length - 1);
-                    var articulated = !variants.IsEmpty && mode switch
+                    var articulated = !stretch.Pointed && !variants.IsEmpty && mode switch
                     {
                         ArticulationMode.Bars => bars[bar],
                         ArticulationMode.Accents => BeatAccent.Of(note.Value.State) > accent + 1e-9,
                         _ => false
                     };
-                    programs[i] = articulated ? variant : program;
-                    if (set)
-                        setAt.Add(i);
+                    programs[i] = (articulated ? variant : stretch.Program, stretch);
                 }
             }
 
-            if (programs.All(x => x.Value == pitched.InstrumentCode))
+            if (programs.Values.All(x => x.Program == pitched.InstrumentCode && !x.In.Pointed))
                 continue;
 
             result[track] = EventTimeline.Create(
                 notes[track].Duration,
                 // but a note in a section's form, calm or heavy (SectionForm), which keeps it, and a soloist's, which plays its
-                // solo on the instrument its line was planned for, its own, but where its instrument is set
-                notes[track].Select((x, i) => programs.TryGetValue(i, out var program) && program != pitched.InstrumentCode && !Keeps(x.Value.State, setAt.Contains(i))
-                    ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(program)) }).ToTimelineItem(x.Position)
+                // solo on the instrument its line was planned for, its own, but where its instrument is set; a choice point's its
+                // part's own too, over its form's
+                notes[track].Select((x, i) => programs.TryGetValue(i, out var played) && (played.In.Pointed || played.Program != pitched.InstrumentCode) && !Keeps(x.Value.State, played.In)
+                    ? (x.Value with { State = x.Value.State.With(CompositionStateKinds.Program, Stated(played.Program)) }).ToTimelineItem(x.Position)
                     : x)
             );
         }
@@ -439,12 +448,38 @@ public sealed record SectionInstrument(bool Switches, bool Forced, int Program, 
     ///     too (<see cref="InstrumentsOverTime.Keeps" />), and a set at what it would play changing nothing.
     /// </summary>
     public bool Set { get; init; }
+
+    /// <summary>
+    ///     The choice points the part plays in the appearance over what is planned (<see cref="LanePoints.Chosen" />), in order, each
+    ///     from its place to the next, the last to the appearance's end; none for the plan's throughout.
+    /// </summary>
+    public ImmutableArray<InstrumentPoint> Points { get; init; } = [];
+
+    /// <summary>
+    ///     The stretch of the part's instrument in force at a position of a play of the appearance (<see cref="SongMap.Plays" />),
+    ///     placed against the play's own start, so that an intro of its bars plays its points as it does, and the ending what is in
+    ///     force at its end: the last point's at or before it, or as planned before the first and from one of the appearance's own.
+    /// </summary>
+    public InstrumentStretch At(Play play, double position) => Points.LastOrDefault(x => x.Beats <= play.BeatsAt(position) + TimelineItem.Tolerance) is { } point
+        ? new InstrumentStretch(point.Beats, point.Program ?? Program, point.Program is not null || Set, point.Program is not null)
+        : new InstrumentStretch(0, Program, Set, false);
 }
+
+/// <summary>A choice point of a part's instrument in an appearance, how many beats into it and its program; none for the appearance's own, what is planned there (<see cref="SectionInstrument.Points" />).</summary>
+public sealed record InstrumentPoint(double Beats, int? Program);
+
+/// <summary>
+///     A stretch of an appearance a part plays on one instrument (<see cref="SectionInstrument.At" />): how many beats into the
+///     appearance it starts, the instrument, whether it is set otherwise than drawn, which its solo plays too, and whether a
+///     choice point gives it, which plays plain, with no variant, over its form's.
+/// </summary>
+public readonly record struct InstrumentStretch(double From, int Program, bool Set, bool Pointed);
 
 /// <summary>
 ///     A part's instrument in an appearance as the editor may set it (<see cref="SongSets.Instruments" />): the program it would
-///     play with none set, the one it plays, and why a set plays otherwise, its appearance's form holding the part to one
-///     (<see cref="StageRule.Held" />), recorded wherever the form holds it; and the entries of another part's whose set there
+///     play with none set, the one it starts on, and why a set plays otherwise, a choice point giving it one from the start
+///     (<see cref="StageRule.Points" />) or its appearance's form holding the part to one (<see cref="StageRule.Held" />),
+///     recorded wherever they do; and the entries of another part's whose set there
 ///     moves it, its instrument's or its variant's (<see cref="SongSets.Instruments" />, <see cref="SongSets.ArticulationModes" />),
 ///     as it keeps apart from that part, or from a part that does, playing another instrument than it would without that one set.
 /// </summary>

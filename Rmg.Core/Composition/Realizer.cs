@@ -109,23 +109,24 @@ internal static class Realizer
     /// <summary>
     ///     A note's range as the realizer placed it, read from its state after the notes, when every note carries the program it
     ///     plays on: that of an instrument its part switches to there, drawn or set, tuned as the part tunes its family, but a
-    ///     solo's and a note's whose appearance's form holds the part to a program of the form's, placed in the part's own
-    ///     (<see cref="PlaysSwitch" />).
+    ///     solo's and a note's whose appearance's form holds the part to a program of the form's and no choice point gives it one
+    ///     over the form's, placed in the part's own (<see cref="PlaysSwitch" />).
     /// </summary>
     /// <param name="formHolds">Whether the note's appearance's form holds its part to a program of its own (<see cref="SectionForm.Programs" />).</param>
     internal static (int Low, int High) RangeAsPlayed(PitchInstrumentTrack part, StateMap state, bool formHolds) =>
-        state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true, Value: var on } && state.GetStateValue(CompositionStateKinds.LineSolo) == 0 && !formHolds
+        state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true, Value: var on, Depth: var depth } && state.GetStateValue(CompositionStateKinds.LineSolo) == 0
+        && (!formHolds || depth == StateDepths.SectionTrack)
             ? RangeOf(on.MinOctave, on.MaxOctave, on.Program, Registers.TuningOn(part, on.Program))
             : GetRange(part);
 
     /// <summary>
     ///     Whether a note plays on an instrument its part switches to there (<see cref="CompositionStateKinds.Instrument" />):
-    ///     its own, as a copy in another's register is, or its section's, but where the note keeps a program of its own, as a
-    ///     section's form gives it, or plays a solo, on the part's.
+    ///     its own, as a copy in another's register is, a choice point's, or its section's, but where the note keeps a program of
+    ///     its own, as a section's form gives it, which a point is deeper than, or plays a solo, on the part's.
     /// </summary>
     internal static bool PlaysSwitch(StateMap state) =>
         state.GetStateValue(CompositionStateKinds.Instrument) is { IsSet: true } playing
-        && (playing.Depth == StateDepths.Note || state.GetStateValue(CompositionStateKinds.Program) == 0) && state.GetStateValue(CompositionStateKinds.LineSolo) == 0;
+        && (playing.Depth >= StateDepths.SectionTrack || state.GetStateValue(CompositionStateKinds.Program) == 0) && state.GetStateValue(CompositionStateKinds.LineSolo) == 0;
 
     /// <summary>
     ///     The chord a note plays over, and its notes, in scale steps above its root, and as pitch classes; a note

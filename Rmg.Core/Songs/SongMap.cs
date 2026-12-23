@@ -69,10 +69,13 @@ public sealed record SongMap(Meter Meter, IntroSpan Intro, ImmutableArray<Sectio
         if (IntroPlay is { } intro)
             yield return intro;
         for (var i = 0; i < Sections.Length; i++)
-            yield return new Play(i, Sections[i], false, Sections[i]);
+            yield return PlayOf(i);
         if (Ending.Duration > 1e-9)
             yield return new Play(Sections.Length - 1, Sections[^1] with { Start = Ending.Start, Duration = Ending.Duration, Cut = 0 }, true, Sections[^1]);
     }
+
+    /// <summary>A section's own play, by its place among the sections, as one of the stretches the song plays as a section (<see cref="Plays" />).</summary>
+    public Play PlayOf(int index) => new(index, Sections[index], false, Sections[index]);
 
     /// <summary>
     ///     An intro played as a section, a hook's as its chorus and an intro of entries' window as the first section, its
@@ -237,6 +240,9 @@ public readonly record struct Play(int Index, SectionSpan Span, bool IsEnding, S
 {
     /// <summary>Whether the stretch is its section's own, rather than an intro or the ending playing it elsewhere.</summary>
     public bool IsOwn => Math.Abs(Span.Start - Source.Start) < 1e-9;
+
+    /// <summary>How many beats into its section a position of the stretch plays, counted from the stretch's start as from its source's, all of the section's in the ending, which goes on from its end.</summary>
+    public double BeatsAt(double position) => IsEnding ? Source.Duration : position - Span.Start;
 }
 
 /// <summary>A part of the band coming in, in an intro of entries.</summary>

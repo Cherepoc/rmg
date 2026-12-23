@@ -68,7 +68,9 @@ public enum SetKind
     ///     A lane's points in an appearance (<see cref="LaneEntries" />), its choice the lane, a part's lane by its part,
     ///     <c>lane.tempo</c>, <c>lane.velocity.bass</c>, and its option the points, spaced, each its bar from 1 and its beat from 1
     ///     in quarters within the appearance and its adjustment, <c>g</c> after it for a glide: "1:1:1.1 3:2.25:0.9g"
-    ///     (<see cref="SongSets.PointsOf" />); kept apart from every other set (<see cref="SongSets.Points" />).
+    ///     (<see cref="SongSets.PointsOf" />); a lane of choices' (<see cref="LaneEntry.IsChoice" />) each an option in place of an
+    ///     adjustment, <c>lane.instrument.chords</c>, "5:1:drawbarOrgan 7:1:own" (<see cref="SongSets.ChoicesOf" />); kept apart
+    ///     from every other set (<see cref="SongSets.Points" />).
     /// </summary>
     Points
 }
@@ -250,7 +252,10 @@ public enum StageRule
     Requires,
 
     /// <summary>A calm or a plucked section, whose broken chords ring, whose guitars pick no tremolo and build none, and which a calm one plays no solo over.</summary>
-    Calm
+    Calm,
+
+    /// <summary>The part's point list, which gives it another instrument throughout the appearance, played plain (<see cref="SectionInstrument.Points" />).</summary>
+    Points
 }
 
 /// <summary>A value as it is set or drawn (<see cref="Set" />): an option, a number, or both, a setting's.</summary>
@@ -1269,7 +1274,7 @@ public sealed class SongSets
     }
 
     /// <summary>
-    ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points, a part's of a part it is
+    ///     Whether a point list is some (<see cref="SetKind.Points" />): of a lane that takes points, one of choices' each an option of its part's and none gliding (<see cref="ChoicesOf" />), a part's of a part it is
     ///     for and the song's of none, but the riff twin's lanes of its line, which follows the riff's, its points by its option alone, each in its grammar (<see cref="PointsOf" />), its place
     ///     no number below 1, its adjustment from its lane's least to its most, a multiplicative lane's a plain factor, one
     ///     point at a place, and one in a bracket with no section and no appearance.
@@ -1278,20 +1283,37 @@ public sealed class SongSets
     {
         if (LaneEntries.OfChoice(set.Choice) is not var (lane, part))
             throw new ArgumentException($"{set.Choice} is no lane a song is given points of.", nameof(set));
-        if (lane.Adjustment is not var (least, most, _))
+        if (lane.Adjustment is null && !lane.IsChoice)
             throw new ArgumentException($"{set.Choice} is drawn read-only: {lane.Help}.", nameof(set));
         if (lane.Owner == LaneOwner.Song ? part is not null : part is not { } role || lane.NotFor.Contains(role) || !SongParts.All.Contains(role))
             throw new ArgumentException($"{set.Choice} is not a lane of {(part is { } named ? $"the {SongDescriptions.PartName(named)}" : "the song")}.", nameof(set));
         if (part is { } on && LaneEntries.ReadOnlyOn(lane, on) is { } follows)
             throw new ArgumentException($"{set.Choice} takes no points: it {follows}.", nameof(set));
-        if (set.Value is not null || set.Option is not { } option || PointsOf(option, lane.Kind.Aggregation == Aggregation.Additive) is not { } points)
-            throw new ArgumentException($"{set.Choice} is set by its option alone, its points spaced, each bar:beat:adjustment, a glide's ending in g, its bar and beat numbers from 1.", nameof(set));
-        if (points.Any(x => !(x.Value >= least && x.Value <= most)))
-            throw new ArgumentException($"{set.Choice}'s points adjust it from {least} to {most}.", nameof(set));
-        if (points.DistinctBy(x => (x.Bar, x.Beat)).Count() < points.Length)
+        ImmutableArray<IPlacedPoint> places = lane.Adjustment is var (least, most, _) ? Adjustments(least, most) : Choices(OptionsOf(lane, part!.Value));
+        if (places.DistinctBy(x => (x.Bar, x.Beat)).Count() < places.Length)
             throw new ArgumentException($"{set.Choice} is given one point at a place.", nameof(set));
         if (set.Bracket is not null && (set.Section != default || set.Appearance is not null))
             throw new ArgumentException($"{set.Choice} in a bracket names no section and no appearance.", nameof(set));
+
+        ImmutableArray<IPlacedPoint> Adjustments(double least, double most)
+        {
+            if (set.Value is not null || set.Option is not { } option || PointsOf(option, lane.Kind.Aggregation == Aggregation.Additive) is not { } points)
+                throw new ArgumentException($"{set.Choice} is set by its option alone, its points spaced, each bar:beat:adjustment, a glide's ending in g, its bar and beat numbers from 1.", nameof(set));
+            return points.All(x => x.Value >= least && x.Value <= most)
+                ? [..points]
+                : throw new ArgumentException($"{set.Choice}'s points adjust it from {least} to {most}.", nameof(set));
+        }
+
+        ImmutableArray<IPlacedPoint> Choices(ImmutableArray<string> options)
+        {
+            if (set.Value is not null || set.Option is not { } option || ChoicesOf(option) is not { } points)
+                throw new ArgumentException($"{set.Choice} is set by its option alone, its points spaced, each bar:beat:option, its bar and beat numbers from 1.", nameof(set));
+            if (points.FirstOrDefault(x => !options.Contains(x.Option)) is not { } unknown)
+                return [..points];
+            throw new ArgumentException(unknown.Option.EndsWith('g') && options.Contains(unknown.Option[..^1])
+                ? $"{set.Choice}'s points are choices, which hold: none glides, as {unknown.Bar}:{unknown.Beat.ToString(CultureInfo.InvariantCulture)}'s g asks."
+                : $"{set.Choice} is given {unknown.Option}, which is none of its options.", nameof(set));
+        }
     }
 
     private static string Capitalized(string words) => $"{char.ToUpperInvariant(words[0])}{words[1..]}";
@@ -1311,18 +1333,55 @@ public sealed class SongSets
             var match = PointGrammar.Match(point);
             if (!match.Success || !signed && match.Groups[3].Value.Length > 0)
                 return null;
-            var (bar, beat, value) = (int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
-                double.Parse(match.Groups[3].Value + match.Groups[4].Value, CultureInfo.InvariantCulture));
-            if (bar < 1 || beat < 1)
+            if (PlaceOf(match) is not var (bar, beat))
                 return null;
-            points.Add(new LanePoint(bar, beat, value, match.Groups[5].Length > 0));
+            points.Add(new LanePoint(bar, beat, double.Parse(match.Groups[3].Value + match.Groups[4].Value, CultureInfo.InvariantCulture), match.Groups[5].Length > 0));
         }
 
         return points.ToImmutable();
     }
 
+    /// <summary>
+    ///     The points a lane of choices' list gives (<see cref="LaneEntry.IsChoice" />), in order: each <c>bar:beat:option</c>, single
+    ///     spaced, its place as an adjustment's (<see cref="PointsOf" />), "5:1:drawbarOrgan 7:1:own"; none where one is not, or
+    ///     where there are none.
+    /// </summary>
+    public static ImmutableArray<ChoicePoint>? ChoicesOf(string option)
+    {
+        var points = ImmutableArray.CreateBuilder<ChoicePoint>();
+        foreach (var point in option.Split(' '))
+        {
+            var match = ChoiceGrammar.Match(point);
+            if (!match.Success || PlaceOf(match) is not var (bar, beat))
+                return null;
+            points.Add(new ChoicePoint(bar, beat, match.Groups[3].Value));
+        }
+
+        return points.ToImmutable();
+    }
+
+    /// <summary>What a point of choices names in place of an option for what its appearance plays with no list: its section entry's set, or what the song planned there, its articulation too.</summary>
+    public const string OwnChoice = "own";
+
+    /// <summary>The options a point of a lane of choices names on a part, its instrument entry's (<see cref="Instruments" />), and the appearance's own (<see cref="OwnChoice" />).</summary>
+    public static ImmutableArray<string> OptionsOf(LaneEntry lane, TrackRole part) => lane.Kind == CompositionStateKinds.Instrument
+        ? [..Instruments[part].Options, OwnChoice]
+        : throw new ArgumentException($"{lane.Name} is no lane of choices.", nameof(lane));
+
+    /// <summary>How many points a checked list gives, of either grammar.</summary>
+    internal static int CountOf(Set list) => list.Option!.Split(' ').Length;
+
+    // a point's bar and beat, each from 1; none below it
+    private static (int Bar, double Beat)? PlaceOf(Match point) =>
+        (int.Parse(point.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(point.Groups[2].Value, CultureInfo.InvariantCulture)) is var (bar, beat) && bar >= 1 && beat >= 1 ? (bar, beat) : null;
+
+    private const string PlaceGrammar = @"^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):";
+
     // a point: its bar, its beat, its adjustment's sign and number, and a glide's g
-    private static readonly Regex PointGrammar = new(@"^([0-9]{1,6}):([0-9]{1,4}(?:\.[0-9]{1,6})?):([+-]?)([0-9]{1,6}(?:\.[0-9]{1,9})?)(g?)$", RegexOptions.CultureInvariant);
+    private static readonly Regex PointGrammar = new(PlaceGrammar + @"([+-]?)([0-9]{1,6}(?:\.[0-9]{1,9})?)(g?)$", RegexOptions.CultureInvariant);
+
+    // a point of choices: its bar, its beat and its option
+    private static readonly Regex ChoiceGrammar = new(PlaceGrammar + "([A-Za-z0-9]+)$", RegexOptions.CultureInvariant);
 
     // what a value set of an entry is, as a set out of it is told
     private static string RangeOf(Settable entry) => entry.Kind switch

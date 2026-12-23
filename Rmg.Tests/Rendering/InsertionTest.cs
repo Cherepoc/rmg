@@ -83,7 +83,7 @@ public sealed class InsertionTest
     public async Task AnInsertion_SuitsEveryInstrumentItsPartPlays(string genre)
     {
         var played = 0;
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre)))))
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 128), seed => TestCorpus.Unchosen(TestCorpus.Get(seed, new SongOverrides(Genre: GenrePresets.Genre(genre))))))
         {
             if (song.Song.Draws!.Insertion is not { } insertion)
                 continue;

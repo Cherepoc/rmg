@@ -342,6 +342,12 @@ internal static class TracePoints
     public const string InstrumentOverTime = "Instrument over time";
 
     /// <summary>
+    ///     A stretch of an appearance a part plays on the instrument a choice point gave it, over its form's or beside another part
+    ///     on the same instrument (a <see cref="Composition.PlayedChoice" />, <see cref="Composition.LanePoints.TellChoices" />).
+    /// </summary>
+    public const string InstrumentPoint = "Instrument point";
+
+    /// <summary>
     ///     Where a part's switch in an appearance was forced, a part it keeps apart from playing its own sound there, which it
     ///     leaves whichever way the energy goes (the appearance's index, an <c>int</c>; <see cref="InstrumentsOverTime.Plan" />).
     /// </summary>

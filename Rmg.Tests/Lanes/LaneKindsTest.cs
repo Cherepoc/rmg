@@ -95,6 +95,28 @@ public sealed class LaneKindsTest
     }
 
     /// <summary>
+    ///     Every kind classed a choice is the rendering's, its deepest layer's, and has one entry among the lanes of choices, the
+    ///     instrument's alone, no part's but one with an instrument entry, whose options its points name.
+    /// </summary>
+    [Test]
+    public async Task ChoiceKind_IsARenderKind_TheLowestLayersOwn_WithAnEntryOfItsOptions()
+    {
+        var choices = Made().Where(x => LaneKinds.Of(x)?.Class == LaneClass.Choice).ToArray();
+        await Assert.That(choices.Select(x => x.Name)).IsEquivalentTo([CompositionStateKinds.Instrument.Name]);
+        await Assert.That(choices.All(x => x is { Scope: StateScope.Render, Aggregation: Aggregation.LowestLayerWins })).IsTrue();
+        await Assert.That(LaneEntries.Choices.Select(x => x.Kind)).IsEquivalentTo(choices);
+        await Assert.That(LaneEntries.Choices.Intersect(LaneEntries.All)).IsEmpty();
+        foreach (var lane in LaneEntries.Choices)
+        {
+            await Assert.That(lane is { IsChoice: true, IsLane: false, Adjustment: null, Owner: LaneOwner.Part }).IsTrue().Because(lane.Name);
+            var parts = SongParts.All.Where(x => !lane.NotFor.Contains(x) && LaneEntries.ReadOnlyOn(lane, x) is null).ToArray();
+            await Assert.That(parts).IsEquivalentTo(SongSets.Instruments.Keys);
+            foreach (var part in parts)
+                await Assert.That(SongSets.OptionsOf(lane, part)).IsEquivalentTo([..SongSets.Instruments[part].Options, SongSets.OwnChoice]);
+        }
+    }
+
+    /// <summary>
     ///     Every kind classed a lane has one lane entry, and every read-only kind the render reads one or a reason it is drawn as no
     ///     lane of its own (<see cref="LaneEntries.NotDrawn" />); every entry's kind a number, a lane's or a read-only kind's, its
     ///     name its own, and the lanes it draws beside it read-only entries.

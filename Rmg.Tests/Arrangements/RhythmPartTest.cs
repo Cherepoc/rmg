@@ -14,7 +14,7 @@ public sealed class RhythmPartTest
     [Test]
     public async Task TheRhythmPart_PlaysTheChordsInASoundOfItsOwn_AsTheChordsPlayThem()
     {
-        var songs = TestCorpus.Range(64).Where(Plays).ToArray();
+        var songs = TestCorpus.Range(64).Select(TestCorpus.Unchosen).Where(Plays).ToArray();
         var (checkedChords, together, driven) = (0, 0, 0);
         foreach (var song in songs)
         {

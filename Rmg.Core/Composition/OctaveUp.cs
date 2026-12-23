@@ -11,7 +11,8 @@ namespace Rmg.Core.Composition;
 ///     louder only where it is the song's last return. Only where the melody plays every note of it on its own instrument
 ///     with room for it an octave up, no higher than a fifth past the part's own range nor past the instrument's top, nor
 ///     past the top of the instrument a copy of it in unison plays on, so that a tune already sitting high is never pushed
-///     shrill; never in octaves (<see cref="LineDoubling.Octaves" />). Before the doublings, so that a copy of the melody in
+///     shrill; but the notes a choice point gives another instrument, sung as written, the return raised around them; never
+///     in octaves (<see cref="LineDoubling.Octaves" />). Before the doublings, so that a copy of the melody in
 ///     unison or an echo of it goes up with it, and a harmony, in its own register, stays under it.
 /// </summary>
 internal static class OctaveUp
@@ -38,22 +39,24 @@ internal static class OctaveUp
         var first = last;
         while (first > 0 && sections[first - 1].SectionId == sections[last].SectionId && Returns(first - 1))
             first--;
-        var spans = map.Plays.Where(x => x.Index >= first && x.Index <= last).Select(x => x.Span).ToArray();
-        // the melody on its own instrument throughout, and every copy of it going up with it, a unison's or an echo's, on an
+        var plays = map.Plays.Where(x => x.Index >= first && x.Index <= last).ToArray();
+        // the melody planned its own instrument throughout, whatever its choice points give it, and every copy of it going up with it, a unison's or an echo's, on an
         // instrument that reaches its top
         var copies = draft.Doublings.Where(x => x.Index >= first && x.Index <= last && x.Unison.IsSet && LineDoubling.Pairs[x.Pair].Source == TrackRole.Melody).ToArray();
-        var room = Enumerable.Range(first, last - first + 1).All(x => draft.ProgramAt(track, x, sections[x].Start).Program == part.InstrumentCode)
-                   && Highest(draft.Timeline, track, part, spans) is { } highest && highest + Realizer.OctaveNoteCount <= Top(part)
+        var room = Enumerable.Range(first, last - first + 1).All(x => draft.UnpointedAt(track, x, sections[x].Start).Program == part.InstrumentCode)
+                   && Highest(draft.Timeline, track, part, [..plays.Select(x => x.Span)]) is { } highest && highest + Realizer.OctaveNoteCount <= Top(part)
                    && copies.All(x => highest + Realizer.OctaveNoteCount <= InstrumentRanges.Of(x.Unison.Value.Program).High);
         for (var index = first; index <= last; index++)
             StateTrace.RecordSection(TracePoints.OctaveUp, SectionGenerator.SectionTrace, sections[index].SectionId, room ? $"{index}" : $"{index}, no room", (index, room));
         if (!room)
             return draft;
         var (timeline, notes) = (draft.Timeline, draft.Timeline.TrackTimelineMap[track]);
+        // but the notes a choice point gives another instrument, which the room was not asked of
+        bool Raises(double position) => plays.Where(x => x.Span.IsWithin(position)).Select(x => draft.Planned[track][x.Index].At(x, position)).Any(x => !x.Pointed || x.Program == part.InstrumentCode);
         return draft with
         {
             Timeline = TrackEventStateTimelineMap.Create(timeline.Duration, timeline.TrackTimelineMap.SetItem(track, notes.WithEvents(notes.EventTimeline.MapValues((position, note) =>
-                spans.Any(x => x.IsWithin(position)) ? note.With(CompositionStateKinds.LineRaise, note.GetStateValue(CompositionStateKinds.LineRaise) + 1) : note))), timeline.CommonStateTimelineMap)
+                Raises(position) ? note.With(CompositionStateKinds.LineRaise, note.GetStateValue(CompositionStateKinds.LineRaise) + 1) : note))), timeline.CommonStateTimelineMap)
         };
     }
 

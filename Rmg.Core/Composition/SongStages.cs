@@ -141,18 +141,52 @@ internal sealed record SongDraft(
     public ImmutableDictionary<int, ImmutableArray<SectionInstrument>> Planned =>
         Instruments ?? throw new InvalidOperationException("The instruments are read before they are planned.");
 
+    /// <summary>The parts' instruments as planned, without their choice points.</summary>
+    public ImmutableDictionary<int, ImmutableArray<SectionInstrument>> WithoutPoints =>
+        Planned.ToImmutableDictionary(x => x.Key, x => (ImmutableArray<SectionInstrument>)[..x.Value.Select(section => section with { Points = [] })]);
+
     /// <summary>
-    ///     The program a part sounds at a position in an appearance before the notes, a section form's own, which its track's
-    ///     state keeps, or the one planned there, and the variant it articulates in there, if any (<see cref="InstrumentsOverTime.Apply" />).
+    ///     The tracks whose figures a choice point lays otherwise, a strum given up or taken up in its bars, by their numbers, as
+    ///     the figures lay them on the instruments planned (<see cref="Composition.Figures" />): what a stage that decides
+    ///     something for a section, or the song, from its notes reads (<see cref="AsPlanned" />), the
+    ///     broken pulse the last (<see cref="Composition.BrokenPulse" />); empty with no such point, and after it.
     /// </summary>
-    /// <param name="index">The appearance's place among the song's sections.</param>
-    public (int Program, int? Variant) ProgramAt(int track, int index, double position)
+    public ImmutableDictionary<int, EventStateTimelineMap<StateMap>> PlannedTracks { get; init; } = ImmutableDictionary<int, EventStateTimelineMap<StateMap>>.Empty;
+
+    /// <summary>A track's notes as its planned instrument plays its figures (<see cref="PlannedTracks" />), its own as they are where no choice point changes them.</summary>
+    public EventStateTimelineMap<StateMap> AsPlanned(int track) => PlannedTracks.GetValueOrDefault(track) ?? Timeline.TrackTimelineMap[track];
+
+    /// <summary>
+    ///     The program a part sounds at a position in an appearance before the notes, a choice point's, a section form's own, which
+    ///     its track's state keeps, or the one planned there, and the variant it articulates in there, if any (<see cref="InstrumentsOverTime.Apply" />).
+    /// </summary>
+    /// <param name="play">The stretch the song plays as the appearance that holds the position (<see cref="SongMap.Plays" />).</param>
+    public (int Program, int? Variant) ProgramAt(int track, Play play, double position) =>
+        Planned[track][play.Index].At(play, position) is { Pointed: true, Program: var pointed } ? (pointed, null) : UnpointedAt(track, play.Index, position);
+
+    /// <summary>The program a part sounds at a position in an appearance and its variant, as <see cref="ProgramAt" />, but for its choice points.</summary>
+    public (int Program, int? Variant) UnpointedAt(int track, int index, double position)
     {
         var planned = Planned[track][index];
         var state = Timeline.TrackTimelineMap.TryGetValue(track, out var map) ? map.GetEffectiveStateMapAt(position) : StateMap.Default;
         var program = InstrumentsOverTime.ProgramOf(state, planned.Program);
         return (program, program == planned.Program && planned.Mode != ArticulationMode.None && !planned.Variants.IsEmpty ? planned.Variant : null);
     }
+
+    /// <summary>
+    ///     The program a part sounds at a position of an appearance's play as the appearance sounds it itself, an intro's or the
+    ///     ending's as its source: a choice point's in force there (<see cref="SectionInstrument.At" />), or what its section starts on.
+    /// </summary>
+    public int SourceProgramAt(int track, Play play, double position) => Planned[track][play.Index].At(play, position) is { Pointed: true, Program: var pointed }
+        ? pointed
+        : UnpointedAt(track, play.Index, play.Source.Start).Program;
+
+    /// <summary>
+    ///     The programs each pitched part's notes sound on as planned, by its track, its choice points left out
+    ///     (<see cref="SectionInstrument.Points" />), which the song's insertion effect is drawn by (<see cref="Insertions.Draw" />),
+    ///     so that a point moves no choice of the whole song's; none before they are played.
+    /// </summary>
+    public ImmutableDictionary<int, ImmutableArray<int>> PlannedPrograms { get; init; } = ImmutableDictionary<int, ImmutableArray<int>>.Empty;
 
     /// <summary>
     ///     Every doubling the sections drew, who doubles whom where and how, planned at the doubling's stage
@@ -786,12 +820,13 @@ internal static class SongStages
     /// <summary>
     ///     The riff landing on a chord where a section starts now and then, its twin as it is, and the melody leaning on double
     ///     stops through a section now and then; each appearance's as the editor sets it (<see cref="SongSets.LineChords" />), what
-    ///     it drew and played recorded: none where the line plays no note in it, or its instrument there plays no chords, as it
-    ///     plays or would with no instrument set.
+    ///     it drew and played recorded: none where the line plays no note in it, or its instrument plays no chords wherever it
+    ///     would stack them there, as it plays, its choice points included, or would with no instrument set, that instrument its cause.
     /// </summary>
     internal static SongDraft LineChordsStage(SongDecisions song, SongDraft draft)
     {
         var decided = new Dictionary<(int, string, string?), SectionValueTrace>();
+        var causes = new Dictionary<(SectionVariant, string, string?, int?), string>();
         var timeline = draft.Timeline;
         foreach (var (role, way, stream) in new[] { (TrackRole.Riff, LineChords.Riff, SongStream.LineChords), (TrackRole.Melody, LineChords.Melody, SongStream.MelodyChords) })
         {
@@ -800,16 +835,26 @@ internal static class SongStages
             // where the line plays a note, a line the song leaves out still playing where an intro's window quotes it or a
             // section is otherwise silent
             var notes = timeline.TrackTimelineMap.GetValueOrDefault(line.Key)?.EventTimeline;
-            var stretches = song.Form.Map.Plays.Where(x => !x.IsEnding).ToLookup(x => x.Index, x => x.Span);
+            var stretches = song.Form.Map.Plays.Where(x => !x.IsEnding).ToLookup(x => x.Index);
+            // the instrument that stacks none where the line would stack in an appearance, at its notes on the places it does, or
+            // where it starts with none on them; none where one of them stacks
+            int? Unstacked(int index)
+            {
+                (Play Play, double At)[] places = [..stretches[index].SelectMany(x => LineChords.Landings(x, way).Where(at => notes!.Any(n => Math.Abs(n.Position - at) < 1e-6)).Select(at => (x, at)))];
+                int?[] stacks = [..(places.Length > 0 ? places : [..stretches[index].Select(x => (x, x.Span.Start))]).Select(x => LineChords.Unstacked(draft, line.Key, part, x.Play, x.At))];
+                return stacks.Contains(null) ? null : stacks[0];
+            }
             StageRule? Rule(int index, bool unset) =>
-                notes is null || !stretches[index].Any(span => notes.Any(x => x.IsWithin(span.Start, span.End))) ? StageRule.Absent
-                : !InstrumentRoles.PlaysChords(part.InstrumentCode) ? StageRule.Requires
-                : draft.PartPrograms?[index].TryGetValue(role, out var program) == true && !InstrumentRoles.PlaysChords(unset ? program.Drawn : program.Used) ? StageRule.Requires
-                : null;
+                notes is null || !stretches[index].Any(x => notes.Any(n => n.IsWithin(x.Span.Start, x.Span.End))) ? StageRule.Absent
+                : unset ? InstrumentRoles.PlaysChords(part.InstrumentCode) && (draft.PartPrograms?[index].GetValueOrDefault(role) is not { } program || InstrumentRoles.PlaysChords(program.Drawn)) ? null : StageRule.Requires
+                : Unstacked(index) is null ? null : StageRule.Requires;
+            foreach (var index in Enumerable.Range(0, song.Form.Map.Sections.Length).Where(x => Rule(x, false) is StageRule.Requires))
+                causes[(song.VariantAt(index), SongSets.LineChords.Name, way.Option, index)] = $"{Articled(GeneralMidi.Programs[Unstacked(index)!.Value].ToLowerInvariant())} plays one note at a time";
             timeline = LineChords.Apply(timeline, line.Key, part, song.Form.Map, index => song.AppearanceStream(stream, index), way, song.Genre, song.Facets[Facet.Melody],
-                AppearanceSwitch(song, SongSets.LineChords, way.Option, decided, Rule));
+                AppearanceSwitch(song, SongSets.LineChords, way.Option, decided, Rule), (play, at) => LineChords.Unstacked(draft, line.Key, part, play, at) is null);
         }
-        return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided) };
+        return draft with { Timeline = timeline, AppearanceDevices = draft.AppearanceDevices.SetItems(decided), DeviceCauses = draft.DeviceCauses.SetItems(causes) };
+        static string Articled(string name) => "aeiou".Contains(name[0]) ? $"an {name}" : $"a {name}";
     }
 
     /// <summary>
@@ -1008,8 +1053,9 @@ internal static class SongStages
 
     /// <summary>
     ///     The bass in every phrase of a section it plays in whose riff sounds a driven guitar (<see cref="LineDoubling.UnderDrivenRiff" />),
-    ///     as the appearance sounds it where it starts: its form's program, a heavy section's guitars driven and a calm one's
-    ///     clean, which its track's state keeps, or else the instrument the riff plays there as planned (<see cref="SongDraft.ProgramAt" />).
+    ///     as the appearance sounds it where the phrase starts: a choice point's, its form's program, a heavy section's guitars
+    ///     driven and a calm one's clean, which its track's state keeps, or else the instrument the riff plays there as planned
+    ///     (<see cref="SongDraft.ProgramAt" />).
     /// </summary>
     internal static SongDraft BassUnderDrivenRiff(SongDecisions song, SongDraft draft) =>
         draft with
@@ -1018,8 +1064,8 @@ internal static class SongStages
                 draft.Timeline,
                 song.Playing,
                 song.Form.Map,
-                index => song.Tracks.Definitions.Any(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Riff }
-                                                          && InstrumentTraits.Has(draft.ProgramAt(x.Key, index, song.Form.Map.Sections[index].Start).Program, InstrumentTrait.Driven)),
+                (play, phrase) => song.Tracks.Definitions.Any(x => x.Value is PitchInstrumentTrack { Role: TrackRole.Riff }
+                                                                   && InstrumentTraits.Has(draft.SourceProgramAt(x.Key, play, phrase), InstrumentTrait.Driven)),
                 index => song.Sections[index].TwinLead,
                 (index, phrase) => song.Sections[index].PhraseSilent is var silent && phrase < silent.Length && silent[phrase].Contains(TrackRole.Bass)
             )
@@ -1030,8 +1076,9 @@ internal static class SongStages
     ///     riff's, from the sections alone, before the stages that read where a part plays its own, a melody raised only on
     ///     its own (<see cref="OctaveUp" />); its tracks' state given after them (<see cref="InstrumentChoices" />). A part plays
     ///     the instrument the editor sets it in an appearance in place of the one it would (<see cref="SongSets.Instruments" />),
-    ///     the riff's twin the riff's, every draw made as it was, and what it would play and plays is recorded, as its option's
-    ///     name, every program's.
+    ///     the riff's twin the riff's, every draw made as it was, and what it would play and plays where it starts is recorded, as
+    ///     its option's name, every program's. The choice points of its list there (<see cref="LanePoints.Chosen" />) are laid over
+    ///     what is planned, the planned instruments of the others as they were, so that a point moves no other part's.
     /// </summary>
     internal static SongDraft InstrumentPlan(SongDecisions song, SongDraft draft)
     {
@@ -1076,8 +1123,15 @@ internal static class SongStages
             .Concat(SongSets.ArticulationModes.Where(x => SetSomewhere(x.Key, (index, part) => ModeSet(index, part)))
                 .Select(x => (x.Value.Name, Plan: Plan(Set, (index, given) => given == x.Key ? null : ModeSet(index, given)))))
             .ToDictionary(x => x.Name, x => x.Plan);
+        // and the choice points over it, which every stage asks where it decides
+        if (LanePoints.Chosen(song) is { IsEmpty: false } chosen)
+            planned = planned.ToImmutableDictionary(x => x.Key, x => (ImmutableArray<SectionInstrument>)
+                [..x.Value.Select((section, index) => section with { Points = chosen.GetValueOrDefault((index, song.Tracks.Definitions[x.Key].Role.Source()), []) })]);
         // and what each appearance would play and plays of each part the song plays, the program its form holds the part to
         // there, which its notes keep, its rule, and the parts whose set moves it there
+        InstrumentStretch StartsOn(int track, int index) => planned[track][index].At(song.Form.Map.PlayOf(index), song.Form.Map.Sections[index].Start);
+        // whether an appearance's points give a part an instrument from its start to its end, one of the appearance's own nowhere
+        bool PointedThroughout(int track, int index) => StartsOn(track, index).Pointed && planned[track][index].Points.All(x => x.Program is not null);
         ImmutableArray<ImmutableDictionary<TrackRole, PartProgram>> programs =
         [
             ..song.Form.Map.Sections.Select((span, index) => SongSets.Instruments.Keys.Where(trackOf.ContainsKey).ToImmutableDictionary(part => part, part =>
@@ -1087,13 +1141,14 @@ internal static class SongStages
                 [
                     ..withoutSet.Where(x => SongSets.PartOfEntry(x.Key, null) != part && x.Value[track][index].Program != planned[track][index].Program).Select(x => x.Key).Order(StringComparer.Ordinal)
                 ];
-                return song.Sections[index].Form.Programs.TryGetValue(track, out var held)
-                    ? new PartProgram(held, held, StageRule.Held, [])
-                    : new PartProgram(unset[track][index].Program, planned[track][index].Program, null, movedBy);
+                var (starts, isHeld) = (StartsOn(track, index), song.Sections[index].Form.Programs.TryGetValue(track, out var held));
+                return new PartProgram(isHeld ? held : unset[track][index].Program, isHeld && !starts.Pointed ? held : starts.Program,
+                    starts.Pointed ? StageRule.Points : isHeld ? StageRule.Held : null, isHeld ? [] : movedBy);
             }))
         ];
         // and how each part the song plays plays its variant there as it would and as it does: none where it rests throughout,
-        // its instrument has none the genre plays, or its appearance's form holds it to a program of its own, which its notes keep
+        // its instrument has none the genre plays, its appearance's form holds it to a program of its own, which its notes keep, or
+        // its choice points give it others throughout, played plain
         var modes = new Dictionary<(int, string, string?), SectionValueTrace>();
         for (var index = 0; index < programs.Length; index++)
         {
@@ -1110,6 +1165,7 @@ internal static class SongStages
                     : PartRests(song, draft, part, at, isUnset) ? (none, StageRule.Absent)
                     : song.Sections[at].Form.Programs.ContainsKey(track) ? (none, StageRule.Held)
                     : (isUnset ? unset : planned)[track][at].Variants.IsEmpty ? (none, StageRule.Requires)
+                    : !isUnset && PointedThroughout(track, at) ? (none, StageRule.Points)
                     : (value, null));
             }
         }
@@ -1126,7 +1182,7 @@ internal static class SongStages
         var plan = draft.Planned;
         var tracks = draft.Timeline.TrackTimelineMap.ToBuilder();
         foreach (var (track, sections) in plan)
-            if (tracks.TryGetValue(track, out var map) && sections.Any(x => x.Program != ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
+            if (tracks.TryGetValue(track, out var map) && sections.Any(x => !x.Points.IsEmpty || x.Program != ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
                 tracks[track] = map.MergeStateTimelineMap(StateTimelineMap.Create(draft.Timeline.Duration,
                     [InstrumentsOverTime.StateOf(sections, (PitchInstrumentTrack)song.Tracks.Definitions[track], song.Form.Map, draft.Timeline.Duration, song.Genre)]));
         // an echo on the instrument its source switches to where it plays the note echoed, as the source plays it there
@@ -1213,7 +1269,8 @@ internal static class SongStages
 
     /// <summary>
     ///     The parts' instruments over the song on their notes, as planned, their articulations' variants played, a copy in
-    ///     its source's sound on the program its source plays the note it copies on, an echo's the note it echoes.
+    ///     its source's sound on the program its source plays the note it copies on, an echo's the note it echoes; and what came of
+    ///     the instruments' choice points told (<see cref="LanePoints.TellChoices" />).
     /// </summary>
     internal static SongDraft Instruments(SongDecisions song, SongDraft draft)
     {
@@ -1221,7 +1278,19 @@ internal static class SongStages
         double Copied(int track, TimelineItem<RealizedNote> note) =>
             draft.LaterCopyOf(trackOf, track, note.Position, note.Value.State) is { } copy ? copy.Copies(note.Position) : note.Position;
 
-        return draft with { Notes = InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, draft.Planned, Copied) };
+        ImmutableSortedDictionary<int, EventTimeline<RealizedNote>> Played(ImmutableDictionary<int, ImmutableArray<SectionInstrument>> plan) =>
+            InstrumentsOverTime.Apply(NotesOf(draft), song.Tracks.Definitions, song.Form.Map, plan, Copied);
+        var played = Played(draft.Planned);
+        var planned = played;
+        if (draft.Planned.Values.Any(x => x.Any(section => !section.Points.IsEmpty)))
+            using (StateTrace.Pause())
+                planned = Played(draft.WithoutPoints);
+        return LanePoints.TellChoices(song, draft with
+        {
+            Notes = played,
+            PlannedPrograms = planned.Where(x => song.Tracks.Definitions[x.Key] is PitchInstrumentTrack).ToImmutableDictionary(x => x.Key, x => (ImmutableArray<int>)
+                [..x.Value.Select(n => InstrumentsOverTime.ProgramOf(n.Value.State, ((PitchInstrumentTrack)song.Tracks.Definitions[x.Key]).InstrumentCode)).Distinct()])
+        });
     }
 
     /// <summary>

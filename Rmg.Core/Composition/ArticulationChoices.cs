@@ -88,17 +88,17 @@ internal static partial class Articulations
         double BeatsPerSecond(double position) => Meter.BeatsPerSecond(tempo.GetEffectiveValueAt(position));
         // whether a part's build is played where it builds, on an instrument a build strikes again, the variant it articulates
         // in too
-        bool PlaysBuild(int track, int index, double position) =>
-            draft.ProgramAt(track, index, position) is var (program, variant) && Articulations.Stutters(program) && (variant is not { } other || Articulations.Stutters(other));
+        bool PlaysBuild(int track, Play play, double position) =>
+            draft.ProgramAt(track, play, position) is var (program, variant) && Articulations.Stutters(program) && (variant is not { } other || Articulations.Stutters(other));
         double BuildStart(int index) => DropBuild(index) is var (from, _) ? from : song.Form.Map.Sections[index].LastBar;
         // a build only where the part's instrument plays it (PlaysBuild) and can pick two steps faster than it starts at, from
         // the step it picks, or an 8th, to the finest of the song's steps at the tempo of its last bar, or into a drop on the
         // roll's grid over the bars it holds, each no quicker than the hand where a hand plays it (ByHand)
         bool CanBuild(int index, double picks, int track)
         {
-            if (!PlaysBuild(track, index, BuildStart(index)))
+            if (!PlaysBuild(track, song.Form.Map.PlayOf(index), BuildStart(index)))
                 return false;
-            var byHand = ByHand(draft.ProgramAt(track, index, BuildStart(index)).Program);
+            var byHand = ByHand(draft.ProgramAt(track, song.Form.Map.PlayOf(index), BuildStart(index)).Program);
             if (DropBuild(index) is var (_, to))
                 return FormLayers.RollBars(song.Form.Map, to).Select(x => BuildStep(x.Step, BeatsPerSecond(x.Start), byHand)).Distinct().Count() >= BuildSteps + 1;
             return StepsUp(picks > 0 ? picks : TremoloSteps[0], steps[^1], BeatsPerSecond(song.Form.Map.Sections[index].LastBar), byHand) >= BuildSteps;
@@ -115,9 +115,9 @@ internal static partial class Articulations
             : index + 1 >= song.Form.Map.Sections.Length ? (StageRule.Requires, "the song ends after it, with no section to build into")
             : !song.LiftsInto(index) ? (StageRule.Requires, "the next section is no louder")
             : !CanBuild(index, picks, track)
-                ? (StageRule.Requires, PlaysBuild(track, index, BuildStart(index))
+                ? (StageRule.Requires, PlaysBuild(track, song.Form.Map.PlayOf(index), BuildStart(index))
                     ? "its picking cannot climb two steps faster at the tempo there"
-                    : $"{Instrument(draft.ProgramAt(track, index, BuildStart(index)).Program)} is not struck again: a build plays nothing on it")
+                    : $"{Instrument(draft.ProgramAt(track, song.Form.Map.PlayOf(index), BuildStart(index)).Program)} is not struck again: a build plays nothing on it")
             : null;
         // an instrument as the words name it, with its article
         static string Instrument(int program) => GeneralMidi.Programs[program].ToLowerInvariant() is var name && "aeiou".Contains(name[0]) ? $"an {name}" : $"a {name}";
@@ -253,15 +253,15 @@ internal static partial class Articulations
         // instrument plays one, the source's choice without it elsewhere
         var trackOf = song.Playing.TrackOf();
         // and a note that keeps its own instrument whatever its part plays there, a soloist's where its part's instrument is not
-        // set or a section form's (InstrumentsOverTime.Keeps), a build only where that instrument plays one, the part's choice
-        // without it elsewhere
-        bool SetAt(int track, double position) => song.Form.Map.PlayingAt(position) is { Index: var at } && draft.Planned.TryGetValue(track, out var plan) && plan[at].Set;
-        bool BuildsOn(int track, StateMap note, double position) => InstrumentsOverTime.Keeps(note, SetAt(track, position))
+        // set or a section form's, but under a choice point (InstrumentsOverTime.Keeps), a build only where that instrument
+        // plays one, the part's choice without it elsewhere
+        InstrumentStretch StretchAt(int track, double position) => song.Form.Map.PlayingAt(position) is { } play && draft.Planned.TryGetValue(track, out var plan) ? plan[play.Index].At(play, position) : default;
+        bool BuildsOn(int track, StateMap note, double position) => InstrumentsOverTime.Keeps(note, StretchAt(track, position))
             ? Articulations.Stutters(InstrumentsOverTime.ProgramOf(note, ((PitchInstrumentTrack)song.Tracks.Definitions[track]).InstrumentCode))
-            : song.Form.Map.PlayingAt(position) is not { Index: var index } || PlaysBuild(track, index, position);
+            : song.Form.Map.PlayingAt(position) is not { } play || PlaysBuild(track, play, position);
         foreach (var (track, map) in tracks.ToArray())
             if (song.Tracks.Definitions.GetValueOrDefault(track) is PitchInstrumentTrack { Role: var role }
-                && map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0 || InstrumentsOverTime.Keeps(x.Value, SetAt(track, x.Position))))
+                && map.EventTimeline.Any(x => x.Value.GetStateValue(CompositionStateKinds.Doubled) > 0 || InstrumentsOverTime.Keeps(x.Value, StretchAt(track, x.Position))))
                 tracks[track] = map.WithEvents(map.EventTimeline.MapValues((position, note) =>
                     note.GetStateValue(CompositionStateKinds.Doubled) is var source and > 0 && choices.TryGetValue((TrackRole)(source - 1), out var of)
                         && (draft.LaterCopyOf(trackOf, track, position, note) is { } copy ? copy.Copies(position) : position) is var played

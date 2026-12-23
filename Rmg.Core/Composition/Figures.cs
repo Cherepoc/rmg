@@ -338,6 +338,16 @@ internal static class Figures
 
     internal static SongDraft Apply(SongDecisions song, SongDraft draft)
     {
+        var laid = Lay(song, draft);
+        // and the chords as laid on the instrument planned, where a choice point gives up or takes up a strum, untraced
+        if (!song.Playing.TrackOf().TryGetValue(TrackRole.Chords, out var chords) || !draft.Timeline.TrackTimelineMap.ContainsKey(chords) || draft.Planned[chords].All(x => x.Points.IsEmpty))
+            return laid;
+        using var pause = StateTrace.Pause();
+        return laid with { PlannedTracks = laid.PlannedTracks.SetItem(chords, Lay(song, draft with { Instruments = draft.WithoutPoints }).Timeline.TrackTimelineMap[chords]) };
+    }
+
+    private static SongDraft Lay(SongDecisions song, SongDraft draft)
+    {
         var players = Enum.GetValues<FigurePlayer>();
         // every section's figure of each player under a solo over the band, drawn apart where a figure of its pool leans to a
         // solo, which its appearances that are solos play, none where it plays the section's own
@@ -476,12 +486,15 @@ internal static class Figures
         // halved, leaves the player its own rhythm
         var laid = new HashSet<(SectionVariant Section, FigurePlayer Player)>();
         var laidApart = new HashSet<(int Index, FigurePlayer Player)>();
+        // and the appearances whose choice points alone let a strum be laid, a guitar's in a piano's section, which are theirs
+        // and not their section's, whose other appearances play as they did
+        var laidByPoint = new HashSet<(int Index, FigurePlayer Player)>();
         // and why a figure set was laid nowhere a section plays it: the first rule found that keeps it out of a whole stretch,
         // its part's instrument, its drums or its time, over the first that kept it out of a bar, its part resting there
         var missed = new Dictionary<(SectionVariant Section, FigurePlayer Player), (StageRule Rule, string Cause, bool Whole)>();
         var plays = song.Form.Map.Plays.Where(x => !x.IsEnding).ToArray();
         if (plays.All(play => players.All(x => FigureAt(play, x) is null)))
-            return Laid(song, draft, drawn, laid, underSolos, laidApart, setRules, missed);
+            return Laid(song, draft, drawn, laid, underSolos, laidApart, laidByPoint, setRules, missed);
 
         // a two-bar figure's side counted from the song's first bar, so that a clave runs on across the sections
         var barsBefore = new Dictionary<SectionSpan, int>();
@@ -573,15 +586,24 @@ internal static class Figures
                             Missed(StageRule.Absent, "what it follows does not play here");
                             continue;
                         }
-                        // a strum only where the part's instrument strums, a piano or an organ keeping its own rhythm
-                        if (figure.Hand > 0 && !InstrumentTraits.Has(planned.ProgramAt(track, play.Index, span.Start).Program, InstrumentTrait.Strums))
+                        // a strum only in the bars that start on an instrument of the part's that strums, its planned one or a choice
+                        // point's, a piano or an organ keeping its own rhythm
+                        bool Strums(int bar) => figure.Hand == 0 || InstrumentTraits.Has(planned.ProgramAt(track, play, span.Bar(bar).Start).Program, InstrumentTrait.Strums);
+                        void Unstrummed(int bar, bool whole) =>
+                            Missed(StageRule.Requires, $"{Article(GeneralMidi.Programs[planned.ProgramAt(track, play, span.Bar(bar).Start).Program].ToLowerInvariant())} strums no figure, keeping its own rhythm", whole);
+                        if (!Enumerable.Range(0, span.BarCount).Any(Strums))
                         {
-                            Missed(StageRule.Requires, $"{Article(GeneralMidi.Programs[planned.ProgramAt(track, play.Index, span.Start).Program].ToLowerInvariant())} strums no figure, keeping its own rhythm");
+                            Unstrummed(0, true);
                             continue;
                         }
                         // every bar, a short last one's figure cut at the section's end
                         for (var index = 0; index < span.BarCount; index++)
                         {
+                            if (!Strums(index))
+                            {
+                                Unstrummed(index, false);
+                                continue;
+                            }
                             var (bar, end) = span.Bar(index);
                             bool In(double position) => Span.Within(position, bar, end);
                             var own = played.Where(x => In(x.Position)).ToArray();
@@ -617,7 +639,12 @@ internal static class Figures
                             // an appearance's figure apart as the appearance lays it, a hook intro's playing it as its source
                             // does without telling of the source's own
                             if (!Apart(play, player))
-                                laid.Add((song.VariantAt(play.Index), player));
+                            {
+                                if (figure.Hand > 0 && !InstrumentTraits.Has(planned.UnpointedAt(track, play.Index, bar).Program, InstrumentTrait.Strums))
+                                    laidByPoint.Add((play.Index, player));
+                                else
+                                    laid.Add((song.VariantAt(play.Index), player));
+                            }
                             else if (play.Span == play.Source)
                                 laidApart.Add((play.Index, player));
                             played.RemoveAll(x => In(x.Position));
@@ -655,7 +682,7 @@ internal static class Figures
             draft = draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
         }
 
-        return Laid(song, StruckWhole(draft, whole), drawn, laid, underSolos, laidApart, setRules, missed);
+        return Laid(song, StruckWhole(draft, whole), drawn, laid, underSolos, laidApart, laidByPoint, setRules, missed);
     }
 
     /// <summary>
@@ -815,10 +842,11 @@ internal static class Figures
 
     /// <summary>
     ///     The song with the figures laid traced and handed on, a section's and, where an appearance under a solo plays one
-    ///     apart, the appearance's, its section's others with it, and a heavy figure's backbeat under them.
+    ///     apart or a choice point alone lets a strum be laid, the appearance's, its section's others with it, and a heavy
+    ///     figure's backbeat under them.
     /// </summary>
     private static SongDraft Laid(SongDecisions song, SongDraft draft, Dictionary<SectionVariant, Dictionary<FigurePlayer, Figure?>> drawn, HashSet<(SectionVariant Section, FigurePlayer Player)> laid,
-        Dictionary<SectionVariant, Dictionary<FigurePlayer, Figure?>> underSolos, HashSet<(int Index, FigurePlayer Player)> laidApart,
+        Dictionary<SectionVariant, Dictionary<FigurePlayer, Figure?>> underSolos, HashSet<(int Index, FigurePlayer Player)> laidApart, HashSet<(int Index, FigurePlayer Player)> laidByPoint,
         Dictionary<(SectionVariant Section, FigurePlayer Player), (string Set, string? Drawn, StageRule? Rule, string? Cause)> setRules,
         Dictionary<(SectionVariant Section, FigurePlayer Player), (StageRule Rule, string Cause, bool Whole)> missed)
     {
@@ -841,6 +869,9 @@ internal static class Figures
             StateTrace.RecordSection(TracePoints.FiguresUnderSolo, SectionGenerator.SectionTrace, variant.Id, $"{index}: {string.Join(", ", played.Select(x => $"{x.Key} {x.Value}"))}", (index, played));
         }
 
+        foreach (var (index, player) in laidByPoint.Where(x => !laid.Contains((song.VariantAt(x.Index), x.Player))))
+            apart[index] = apart.GetValueOrDefault(index, figures[song.VariantAt(index)]).SetItem(player, drawn[song.VariantAt(index)][player]!.Name);
+
         // each figure set that a section plays otherwise where it plays, laid as another or as none, and the rule that played
         // it so: the section's rule as it settled it, or the first that kept it out of its stretches; none where its
         // appearances under a solo lay it apart as set, or play their own apart alone, nor of a part the song leaves out, whose
@@ -852,7 +883,7 @@ internal static class Figures
             int[] at = [..Enumerable.Range(0, song.Played.Count).Where(x => song.VariantAt(x) == variant)];
             var used = figures[variant].GetValueOrDefault(player) ?? Own;
             bool Apart(int index) => song.Solos.TryGetValue(index, out var solo) && !solo.IsDrumSolo && !solo.Soloists.Contains(RoleOf(player)) && underSolos[variant].ContainsKey(player);
-            if (at.Length == 0 || song.Absent.Contains(RoleOf(player)) || used == set.Set || at.Any(x => laidApart.Contains((x, player)) && underSolos[variant][player]?.Name == set.Set)
+            if (at.Length == 0 || song.Absent.Contains(RoleOf(player)) || used == set.Set || at.Any(x => laidByPoint.Contains((x, player))) || at.Any(x => laidApart.Contains((x, player)) && underSolos[variant][player]?.Name == set.Set)
                 || set.Rule is null && !missed.ContainsKey((variant, player)) && at.All(Apart))
                 continue;
             var (rule, cause) = set.Rule is { } settled ? (settled, set.Cause)

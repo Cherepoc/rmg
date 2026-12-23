@@ -77,10 +77,12 @@ internal static class BrokenPulse
             var pulses = new Dictionary<SectionVariant, double>();
             // and each section's rhythm where its figure runs or splits, which lays each chord's pass
             var passes = new Dictionary<SectionVariant, ArpeggioRhythm>();
+            // decided by the notes the part's planned instrument plays, as a choice point changes its own bars alone
+            var planned = Realizer.GetNoteStates(draft.AsPlanned(track), song.Tracks.Definitions[track], draft.Timeline.CommonStateTimelineMap).ToArray();
             foreach (var (index, span, _, _) in plays.Where(x => x.IsOwn).DistinctBy(x => song.VariantAt(x.Index)))
             {
                 var variant = song.VariantAt(index);
-                var own = notes.Where(x => span.IsWithin(x.Position)).ToArray();
+                var own = planned.Where(x => span.IsWithin(x.Position)).ToArray();
                 var broken = own.Where(x => Broken(x.Value)).ToArray();
                 var chordsFigure = role == TrackRole.Chords && draft.Figures.GetValueOrDefault(variant)?.ContainsKey(FigurePlayer.Chords) == true;
                 // a section in a feel other than straight, triplets or another tuplet's, keeps its part's rhythm, though its notes
@@ -208,6 +210,7 @@ internal static class BrokenPulse
             }
         }
 
-        return edits.Count == 0 ? draft : draft with { Timeline = draft.Timeline.MapTrackEvents(edits) };
+        // the last stage that decides by the notes as planned
+        return draft with { Timeline = edits.Count == 0 ? draft.Timeline : draft.Timeline.MapTrackEvents(edits), PlannedTracks = draft.PlannedTracks.Clear() };
     }
 }
