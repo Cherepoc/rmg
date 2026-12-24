@@ -161,8 +161,10 @@ public sealed class StageDeviceValueTest
                 sets++;
                 ruled += rules > 0 ? 1 : 0;
                 await Assert.That(told.Length).IsLessThanOrEqualTo(1).Because($"seed {song.Seed}, {x.Entry.Name} {x.Option}");
+                // one of a part the song leaves out told not applied, for want of the part, in place of played otherwise
+                var isApplied = set.Song.Edits!.NotApplied.All(y => y.Choice != x.Entry.Name || y.Part != x.Option);
                 if (rules > 0)
-                    await Assert.That(told.Length).IsEqualTo(1).Because($"seed {song.Seed}, {x.Entry.Name} {x.Option}");
+                    await Assert.That(told.Length).IsEqualTo(isApplied ? 1 : 0).Because($"seed {song.Seed}, {x.Entry.Name} {x.Option}");
             }
             foreach (var other in PlayedOf(song).Where(x => x != id))
             foreach (var x in Devices.Where(x => x.Entry.Landing == SetLanding.Section))

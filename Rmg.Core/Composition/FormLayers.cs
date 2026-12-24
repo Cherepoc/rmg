@@ -217,9 +217,9 @@ internal static class FormLayers
     {
         { Whole: true } => "The first section whole, a part each pattern",
         { IsBefore: false } => "The first section's phrase",
-        { Bars: 1 } => "A bar of its own",
-        { Bars: 2 } => "Two bars of their own",
-        _ => "Four bars of their own"
+        { Bars: 1 } => "One bar before the first section",
+        { Bars: 2 } => "Two bars before the first section",
+        _ => "Four bars before the first section"
     };
 
     /// <summary>

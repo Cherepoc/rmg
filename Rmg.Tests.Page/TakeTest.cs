@@ -291,7 +291,7 @@ public sealed class TakeTest(Site site)
         request = await Press(page, Cell(page, part, column), "k");
         await Assert.That(Takes(request!)).IsEquivalentTo([$"{section} * 1", $"{section} {part} 0"]);
         await page.Until(async () => await Badge(Cell(page, part, column)) == "kept =", "the badge =");
-        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).StartsWith("Original, kept: its own part, over what the ");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).StartsWith("Original, kept: this part as first made, over what the ");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -913,7 +913,7 @@ public sealed class TakeTest(Site site)
         await Assert.That(state).StartsWith("From the ");
         await Assert.That(state).DoesNotStartWith("From the song's");
         await RowHead(page, "drum").ClickAsync();
-        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).Contains(" keeps its own take ");
+        await Assert.That(await page.Page.Locator(".map-selected .map-take-state").TextContentAsync()).Contains(" keeps take ");
         await Assert.That(page.Errors).IsEmpty();
     }
 

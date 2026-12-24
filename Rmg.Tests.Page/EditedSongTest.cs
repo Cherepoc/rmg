@@ -315,7 +315,7 @@ public sealed class EditedSongTest(Site site)
         await using var page = await SongPage.Open(site, $"?song=7Fq2&edits={text}");
         await page.FirstSong();
 
-        await page.Until(async () => (await page.Status()).Contains("Its order could not be used: the song's own order plays"), "the order said not used");
+        await page.Until(async () => (await page.Status()).Contains("Its order could not be used: the song's original order plays"), "the order said not used");
         await Assert.That(await page.Status()).StartsWith("An edited song: 1 change, 1 not applied.");
         await Assert.That(page.Requests.Any(x => x.Ended == "400" && Order(x) != "none")).IsTrue();
         await Assert.That(Order(page.Requests.Last(x => x.Ended == "200"))).IsEqualTo("none");

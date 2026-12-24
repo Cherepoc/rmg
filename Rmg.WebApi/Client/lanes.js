@@ -1,18 +1,17 @@
 /**
  *     The value lanes (daw §4): a decision the editor can change, one view key each, an entry or an entry's option, along
- *     the song, a value an appearance, as the view gives it. Which of them a song shows unless you say otherwise: the few
- *     that change least often, at least once, by what the song drew, so that an instrument changed in the bridge shows and
- *     a value that moves every section does not, and every one you have overridden; and which lanes a song has, by the
+ *     the song, a value an appearance, as the view gives it. Which of them a song shows unless you say otherwise: one for
+ *     each part, and the few that change least often, at least once, by what the song drew, so that an instrument changed in
+ *     the bridge shows and a value that moves every section does not, and every one you have overridden; and which lanes a song has, by the
  *     entries the server serves. It imports nothing, so that the page's tests import it alone, and measure the page's own
  *     lanes.
  */
 
 /**
- *     How many value lanes a song shows unless you say otherwise: those that change least often, at least once (defaultLanes).
- *     A calibration (LanesTest's report, 21 December 2026): of 64 served songs, 32 change an instrument, which 10 lanes show
- *     in 25 of them (78%), 8 in 21, 6 in 17 and 4 in 8; in the others ten keys or more change as rarely, a section's feel
- *     changing in every part at once often among them. Ties broken by where lanes change gained nothing (23 at 10). The
- *     same with the tempo and the levels left to their playing lanes (isLaneEntry), measured again 21 December 2026.
+ *     How many value lanes a song shows unless you say otherwise (defaultLanes). A calibration (LanesTest's report, 24
+ *     December 2026): of 64 served songs, 32 change an instrument, which 10 lanes show in 29 of them, and every part that
+ *     has a lane has one shown, where 129 of 419 had none while the ten were the song's rarest changes alone, repeats among
+ *     them (the instrument then in 25). About a quarter of the lanes shown never change, a part's instrument to set it on.
  */
 export const DEFAULT_LANES = 10;
 
@@ -117,17 +116,56 @@ export function changePositions(appearances, lane, which) {
 /** How many times a lane changes along the song, by <paramref name="which" /> of its values (changePositions). */
 export const changesOf = (appearances, lane, which) => changePositions(appearances, lane, which).length;
 
+/** The sections' lanes every song shows unless you say otherwise, whether they change or not, where a section's key and mode are set. */
+export const SECTION_LANES = ["section.key", "section.mode"];
+
+/** Whether the map shows a lane's values already, on a lane or a row of its own right above: the energy, and which parts play. */
+const isShownAbove = (key) => key === "section.energy" || key.startsWith("section.plays");
+
 /**
- *     The lanes a song shows unless you say otherwise, by their keys: the <paramref name="n" /> of <paramref name="lanes" />
- *     ({ key, part, restsBy, isOverridden }, in Lanes ▾'s order) that change least often by what the song drew, at least
- *     once, those that change as often in Lanes ▾'s order; and every one you have overridden. Ties broken by where lanes
- *     change, those whose changes fewer others share first, were measured and gained nothing (daw §4).
+ *     What a lane decides, whichever part it decides it for: "feel" of the bass' feel and the kick's, "section.effect.echo" of
+ *     each part's echo; its key, where its entry is no part's.
+ */
+function decisionOf({ key, entry, option }) {
+    if (entry === undefined || (entry.part == null && entry.optionsAre !== "parts")) return key;
+    const name = entry.part == null ? entry.name : entry.name.replace(/\.[^.]+$/, "");
+    return entry.part != null && isKeyedByOption(entry) ? `${name}.${option}` : name;
+}
+
+/**
+ *     Whether a lane says nothing <paramref name="shown" /> does not: the same decision for another part, drawn the same
+ *     wherever both have a value, as a section's feel is in every part at once, and changing as often there as along the
+ *     whole song, so that no change of it goes unshown, as one could while the other part rests.
+ */
+function isRepeatOf(appearances, lane, shown) {
+    if (lane.key === shown.key || decisionOf(lane) !== decisionOf(shown)) return false;
+    const both = appearances.filter((x) => laneValue(x, lane, "drawn") !== undefined && laneValue(x, shown, "drawn") !== undefined);
+    return both.every((x) => isSameLaneValue(laneValue(x, lane, "drawn"), laneValue(x, shown, "drawn")))
+        && changesOf(both, lane, "drawn") === changesOf(appearances, lane, "drawn");
+}
+
+/**
+ *     The lanes a song shows unless you say otherwise, by their keys, but those the map shows already (isShownAbove):
+ *     <paramref name="n" /> of <paramref name="lanes" /> ({ key, entry, option, part, restsBy, isOverridden }, in Lanes ▾'s
+ *     order), and every one you have overridden. One for each part first, its lane that changes least often, at least once, by
+ *     what the song drew, or its instrument where none changes, to set it on; then the song's others that change least often,
+ *     those that change as often in Lanes ▾'s order. One that repeats another (isRepeatOf) is left out. Ties broken by where
+ *     lanes change, those whose changes fewer others share first, were measured and gained nothing (daw §4).
  */
 export function defaultLanes(appearances, lanes, n) {
-    const rarest = lanes.map((lane) => ({ lane, changes: changesOf(appearances, lane, "drawn") }))
+    const shown = lanes.filter((x) => !isShownAbove(x.key));
+    const changing = shown.map((lane) => ({ lane, changes: changesOf(appearances, lane, "drawn") }))
         .filter((x) => x.changes > 0)
         .sort((a, b) => a.changes - b.changes)
-        .slice(0, n)
-        .map((x) => x.lane.key);
-    return new Set([...rarest, ...lanes.filter((x) => x.isOverridden).map((x) => x.key)]);
+        .map((x) => x.lane);
+    const chosen = [];
+    const isFree = (lane) => !chosen.includes(lane) && !chosen.some((x) => isRepeatOf(appearances, lane, x));
+    // a lane for each part first
+    for (const part of new Set(shown.map((x) => x.part).filter((x) => x !== null))) {
+        const own = shown.filter((x) => x.part === part);
+        chosen.push(changing.find((x) => x.part === part && isFree(x)) ?? own.find((x) => x.key.startsWith("section.instrument.")) ?? own[0]);
+    }
+    for (const lane of changing) if (isFree(lane)) chosen.push(lane);
+    const rarest = chosen.slice(0, n);
+    return new Set([...rarest, ...shown.filter((x) => x.isOverridden)].map((x) => x.key));
 }

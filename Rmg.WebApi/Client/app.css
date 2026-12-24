@@ -2598,6 +2598,15 @@ body.editing .map {
     gap: 6px;
 }
 
+/* a line of its own always where the inspector is under the lanes, so that no message moves them under the pointer */
+@media (max-width: 1279px) {
+    .map-message {
+        flex-basis: 100%;
+        min-height: 28px;
+        margin-left: 0;
+    }
+}
+
 .map-message-text {
     min-width: 0;
     overflow: hidden;
@@ -2991,6 +3000,10 @@ body.editing .map {
     z-index: 2;
 }
 
+.map-lanes.is-past-playhead > .map-playhead {
+    visibility: hidden;
+}
+
 .map-overview > .map-playhead {
     left: calc(100% * var(--at, 0));
 }
@@ -3092,7 +3105,103 @@ body.editing .map {
 }
 
 .map-energy .map-track {
-    height: 28px;
+    height: 40px;
+}
+
+/* an appearance's energy, dragged up or down by a mouse, pressed for its row */
+.map-energy-cell {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border-left: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+    cursor: pointer;
+}
+
+/* the energy it plays at, under its line but in the lowest */
+.map-energy-cell .map-value-word {
+    bottom: 0;
+    height: 16px;
+    width: calc(100% - 4px);
+    container-type: inline-size;
+}
+
+/* no number rather than a part of one */
+@container (max-width: 31px) {
+    .map-energy-cell .map-value-text {
+        visibility: hidden;
+    }
+}
+
+.map-energy-cell .map-value-text {
+    color: var(--muted);
+}
+
+.map-energy-cell:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.is-draggable {
+    cursor: ns-resize;
+    user-select: none;
+}
+
+/* the value an amount is dragged to: where it is drawn, and in words */
+.map-amount-level {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    border-top: 2px solid var(--text);
+    pointer-events: none;
+}
+
+/* beside the pointer (sayAtPointer) */
+.map-amount-value {
+    position: absolute;
+    transform: translateY(calc(-100% - 4px));
+    padding: 0 6px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--panel);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+/* a value drawn over a section, on its lane, until it is let go of */
+.map-drawn-value {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 0 3px;
+    background: color-mix(in srgb, var(--accent) 35%, var(--panel));
+    font-size: 11px;
+    line-height: 16px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+/* a curve drawn on a playing lane, until it is let go of */
+.map-curve {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.map-curve svg {
+    width: 100%;
+    height: 100%;
+}
+
+.map-curve polyline {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
 }
 
 .map-energy svg {
@@ -3135,6 +3244,14 @@ body.editing .map {
     text-overflow: clip;
 }
 
+.map-chords .map-chord {
+    cursor: pointer;
+}
+
+.map-chords .map-chord:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
 .map-grid {
     display: flex;
     flex-direction: column;
@@ -3146,40 +3263,58 @@ body.editing .map {
     height: 22px;
 }
 
-/* the value lanes under the grid (daw §4), 20 px each, a part's under its name, its colour on their heads' edge */
+/* an owner's lanes under its row (daw §4), value lanes 20 px each, a part's colour on their heads' edge */
 .map-value-lanes {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-top: 6px;
+    margin-bottom: 4px;
 }
 
 .map-value-lanes[hidden] {
     display: none;
 }
 
-.map-value-group {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+/* a row's head's buttons: its lanes folded away or opened, and which of them it shows */
+/* its name off its tint's edge */
+.map-corner {
+    padding-left: 8px;
 }
 
-.map-value-group-name {
-    position: sticky;
-    left: 0;
-    z-index: 4;
-    width: var(--head);
-    box-sizing: border-box;
-    padding: 4px 0 0 8px;
-    border-left: 4px solid hsl(var(--hue) 65% 50%);
+.map-lanes-tools {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    display: flex;
+    transform: translateY(-50%);
+}
+
+.map-lanes-tools > button {
+    width: 22px;
+    height: 22px;
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
     font-size: 12px;
-    font-weight: 600;
-    background: var(--panel);
+    line-height: 1;
+    justify-content: center;
+}
+
+.map-lanes-tools > button:hover,
+.map-lanes-tools > button[aria-expanded="true"] {
+    color: var(--text);
+}
+
+.map-lanes-tools > button:hover {
+    border-color: var(--border);
 }
 
 .map-lanes .map-value-head {
     display: block;
-    padding-left: 12px;
+    padding-left: 16px;
+    border-left: 4px solid hsl(var(--hue) 65% 50% / 40%);
     font-size: 11px;
     font-weight: 400;
     line-height: 20px;
@@ -3188,6 +3323,10 @@ body.editing .map {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+.map-value-lanes[data-owner="song"] .map-value-head {
+    border-left: 4px solid var(--border);
 }
 
 .map-value-lane .map-track {
@@ -3221,12 +3360,30 @@ body.editing .map {
 .map-value-word {
     position: absolute;
     left: 3px;
-    right: 3px;
+    width: calc(100% - 6px);
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* its words at the lanes' left edge once their start is scrolled past it */
+.map-value-text {
+    position: sticky;
+    left: calc(var(--head) + 3px);
+    display: inline-block;
+    max-width: 100%;
     font-size: 11px;
     line-height: 16px;
+    vertical-align: top;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+/* an amount's value over its line */
+.map-value-line ~ .map-value .map-value-text {
+    padding: 0 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
 }
 
 /* none decided, or the part resting: empty, a dotted line along it; over the song's tail, nothing */
@@ -3513,14 +3670,30 @@ body.editing .map {
     flex-direction: column;
     justify-content: center;
     padding-left: 8px;
+    /* its buttons' room, and a badge's before them */
+    padding-right: 48px;
     border-left: 4px solid hsl(var(--hue) 65% 50%);
     line-height: 1.2;
     min-width: 0;
 }
 
+/* one button's room where it has no lanes to fold */
+.map-row-head:has(.map-lanes-toggle[hidden]) {
+    padding-right: 26px;
+}
+
+/* over the name rather than its buttons */
+.map-row-head > .map-badge,
+.map-row-head > .map-set-badge {
+    right: 48px;
+}
+
 .map-part {
+    overflow: hidden;
     font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .map-instrument {
@@ -3736,7 +3909,8 @@ body.editing .map {
         overflow-y: auto;
         border-top: none;
         border-left: 1px solid var(--border);
-        padding: 8px 0 8px 16px;
+        /* the highlighted row's tint past it on both sides */
+        padding: 8px 6px 8px 16px;
     }
 }
 
@@ -3946,6 +4120,45 @@ body.editing .map {
 .map-menu button {
     text-align: left;
     border: none;
+}
+
+/* a lane's values: its list scrolled, what they are of over it and what else there is under it always in sight */
+.map-values-menu {
+    max-width: min(420px, calc(100vw - 16px));
+}
+
+.map-values-title {
+    margin: 0;
+    padding: 2px 8px 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.map-values-list {
+    max-height: min(320px, 45vh);
+    overflow-y: auto;
+}
+
+.map-values-list .map-lanes-kind {
+    padding: 0 8px;
+}
+
+.map-values-list button,
+.map-values-others button {
+    display: block;
+    width: 100%;
+    padding: 3px 8px;
+}
+
+.map-values-list button[aria-checked="true"] {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    font-weight: 600;
+}
+
+.map-values-others {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
 }
 
 /* an item off that says why, kept in reach of the arrows */
@@ -4316,9 +4529,13 @@ body.editing .map {
 }
 
 /* the row of the value lane's segment selected (daw §4, Selecting) */
-.map-set.is-highlighted {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    box-shadow: inset 2px 0 0 var(--accent);
+.map-set.is-highlighted,
+.map-point-line.is-selected {
+    --map-tint: color-mix(in srgb, var(--accent) 16%, var(--panel));
+    background: var(--map-tint);
+    border-radius: 2px;
+    /* the tint carried past the row, so that its box is not on the edge */
+    box-shadow: 0 0 0 4px var(--map-tint);
 }
 
 .map-set-head {
@@ -4433,11 +4650,6 @@ button.map-set-control {
     margin: 2px 0 2px calc(var(--map-set-box, 20px) + 6px);
     padding: 2px 4px;
     font-size: 13px;
-}
-
-.map-point-line.is-selected {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .map-point-place {

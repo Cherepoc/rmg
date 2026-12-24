@@ -267,8 +267,8 @@ internal static class Figures
         // likelier the louder the section, the busier skank of a later verse or a chorus
         new("doubleSkank", "The double skank, on 2, the 2-and, 4 and the 4-and", FigurePlayer.Chords, [4, 6, 12, 14], 16, null, 1, false),
         // a strummed guitar's down, down-up, up-down-up, its 3 tied over
-        new("strum", "The strum, its section's own, down on every beat, the hand down and up between in 8ths", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 2),
-        new("scratch", "The 16th scratch, a strum in 16ths, its section's own, the hand never stopping, about half its strokes dead", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 1, Mutes: true),
+        new("strum", "The section's strum, down on every beat, the hand down and up between in 8ths", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 2),
+        new("scratch", "The section's 16th scratch, a strum in 16ths, the hand never stopping, about half its strokes dead", FigurePlayer.Chords, [], 0, null, 0, false, Exact: true, Hand: 1, Mutes: true),
         // the comp in clave, a Latin pianist's or guitarist's on the son clave and the bossa nova guitar's batida on its clave
         new("withClave", "With the clave, wherever it strikes", FigurePlayer.Chords, [], 0, FigurePlayer.Claves, 0, false),
         // the boom-chicka's chick, the chords on 2 and 4 over the bass's boom on 1 and 3
@@ -307,7 +307,7 @@ internal static class Figures
     /// <summary>A player's options, its own rhythm first, as its pool shows them, the songs' weight of each: their own always.</summary>
     public static IEnumerable<(string Name, string Label, ByConvention Weight)> OptionsOf(FigurePlayer player) =>
     [
-        (Own, "Its own rhythm", new ByConvention(1, 1, 1)),
+        (Own, "The part's usual rhythm", new ByConvention(1, 1, 1)),
         ..All.Where(x => x.Player == player).Select(x => (x.Name, x.Label, new ByConvention(0, 0, 0)))
     ];
 
@@ -422,7 +422,7 @@ internal static class Figures
                     {
                         Drawn = null,
                         Rule = section.Form.Kind == SectionFormKind.Calm ? StageRule.Calm : player == FigurePlayer.Ground && section.Breakdown ? StageRule.Breakdown : StageRule.Excludes,
-                        Cause = section.Form.Kind == SectionFormKind.Calm ? "a calm section plays its parts' own rhythms"
+                        Cause = section.Form.Kind == SectionFormKind.Calm ? "a calm section plays its parts' usual rhythms"
                             : player == FigurePlayer.Ground && section.Breakdown ? "a breakdown's kick plays with its riff"
                             : $"it plays the {LabelOf(figures.First(x => x.Key != player && x.Value is not null && Of(player, x.Value.Name) is not null).Key).ToLowerInvariant()}, which it shares"
                     };
@@ -590,7 +590,7 @@ internal static class Figures
                         // point's, a piano or an organ keeping its own rhythm
                         bool Strums(int bar) => figure.Hand == 0 || InstrumentTraits.Has(planned.ProgramAt(track, play, span.Bar(bar).Start).Program, InstrumentTrait.Strums);
                         void Unstrummed(int bar, bool whole) =>
-                            Missed(StageRule.Requires, $"{Article(GeneralMidi.Programs[planned.ProgramAt(track, play, span.Bar(bar).Start).Program].ToLowerInvariant())} strums no figure, keeping its own rhythm", whole);
+                            Missed(StageRule.Requires, $"{Article(GeneralMidi.Programs[planned.ProgramAt(track, play, span.Bar(bar).Start).Program].ToLowerInvariant())} strums no figure, keeping its usual rhythm", whole);
                         if (!Enumerable.Range(0, span.BarCount).Any(Strums))
                         {
                             Unstrummed(0, true);

@@ -96,7 +96,7 @@ internal static class InstrumentsOverTime
     /// <summary>How the page names a way of articulating.</summary>
     public static string LabelOf(ArticulationMode mode) => mode switch
     {
-        ArticulationMode.None => "Its own sound throughout",
+        ArticulationMode.None => "The same sound throughout",
         ArticulationMode.Bars => "A variant in a bar now and then",
         ArticulationMode.Accents => "A variant on its accents",
         _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, null)

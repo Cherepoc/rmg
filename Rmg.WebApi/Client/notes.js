@@ -102,7 +102,9 @@ function readTrack(bytes, at, end, tempos, struck) {
             continue;
         }
         if (status === 0xf0 || status === 0xf7) {
-            at += number();
+            // its length read first, as reading it moves the place
+            const length = number();
+            at += length;
             continue;
         }
         const kind = status >> 4;

@@ -254,7 +254,7 @@ internal static class SoloDecision
             "hits" when place.StopTimeSkipped => (StageRule.Requires, "the song is made without its stop time, which strikes the hits"),
             "hits" => (StageRule.Requires, "the band strikes hits under a drum solo alone"),
             "own" or "rolls" or "twins" or "backgrounds" when solo.IsDrumSolo => (StageRule.Requires, "the drums solo here, with no line to play so"),
-            "rolls" => (StageRule.Requires, "the solo plays a line of its own over the chords, with no tune to roll round"),
+            "rolls" => (StageRule.Requires, "the solo plays a new line over the chords, with no tune to roll round"),
             "twins" when composed.Unmarked is { TradesWithDrums: true } => (StageRule.Requires, place.Marks
                 ? "the solo was drawn to trade with the drums, which mark the form, and takes no twin"
                 : "the solo trades with the drums, taking no twin"),

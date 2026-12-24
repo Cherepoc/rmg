@@ -237,7 +237,7 @@ public sealed class SectionValuesTest(Site site)
         var set = $"{section} section.energy - {Text(energy)} -";
         await Assert.That(Sets(request)).IsEquivalentTo([set]);
         await Assert.That(Value(answered, column, "section.energy", "used").GetProperty("value").GetDouble()).IsEqualTo(energy).Within(1e-9);
-        // the lane's step, the appearance's energy, moved by as much as the section's
+        // the lane's step, the appearance's energy as it plays, moved by as much as the section's
         var played = Appearance(answered, column).GetProperty("energy").GetDouble();
         await Assert.That(played - Appearance(view, column).GetProperty("energy").GetDouble()).IsEqualTo(energy - drawn).Within(1e-6);
         await page.Until(async () => (await LaneSteps(page)).ElementAtOrDefault(column) is var y && Math.Abs(y - LaneHeight(played)) < 0.06, "the lane's step moved");

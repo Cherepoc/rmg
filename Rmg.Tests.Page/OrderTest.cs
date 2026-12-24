@@ -284,7 +284,7 @@ public sealed class OrderTest(Site site)
         await page.Page.Keyboard.PressAsync("Delete");
         await Task.Delay(SongPage.PastRemake);
         await Assert.That(page.Since(before).Count).IsEqualTo(0);
-        await Assert.That(await page.Status()).IsEqualTo("No edit of its own here");
+        await Assert.That(await page.Status()).IsEqualTo("Nothing changed here to remove");
 
         await PressOn(page, 1, "r");
         await Task.Delay(SongPage.PastRemake);

@@ -53,6 +53,13 @@ public sealed class InstrumentPointsTest(Site site)
                 $"{x.GetProperty("option").GetString()} {(x.TryGetProperty("appearance", out var at) ? $"{at.GetProperty("ordinal").GetInt32()}/{at.GetProperty("copy").GetInt32()}" : "-")}")]
             : [];
 
+    /// <summary>Enter on the bridge's segment, no point selected, opens its instruments, and the last of them goes to its row.</summary>
+    private static async Task ToTheRow(SongPage page)
+    {
+        await Segment(page, BridgeColumn).PressAsync("Enter");
+        await page.Page.Locator(".map-values-menu").GetByText("Go to its row").ClickAsync();
+    }
+
     [Test]
     public async Task AddAtTheCursor_ItsSelect_ATickDragged_DeleteOnIt_AndUndo()
     {
@@ -69,16 +76,16 @@ public sealed class InstrumentPointsTest(Site site)
 
         // the block beside the row, under its own head, with no slider, and Add on
         await Assert.That(await Block(page).Locator(".map-set-columns").TextContentAsync()).IsEqualTo("Points");
-        await Assert.That(await Block(page).Locator(".map-set-box").GetAttributeAsync("aria-label")).IsEqualTo("Own points: Chords' instrument");
+        await Assert.That(await Block(page).Locator(".map-set-box").GetAttributeAsync("aria-label")).IsEqualTo("Points set here: Chords' instrument");
         await Assert.That(await Block(page).Locator("input[type=range], select").CountAsync()).IsEqualTo(0);
         var add = Block(page).Locator(".map-points-add");
         await Assert.That(await add.GetAttributeAsync("title")).IsEqualTo("Add a point where the cursor is, at the instrument there");
         // added at the instrument in force, the bridge's own, selected, focus on its select
         var request = await Remade(page, () => add.ClickAsync());
         await Assert.That(Lists(request)).IsEquivalentTo([$"{bridge} {Choice} 3:1:own -"]);
-        await Assert.That(await page.Status()).StartsWith("Chords' instrument in the bridge, bar 3 beat 1: the section's own (String Ensemble 1), point added.");
+        await Assert.That(await page.Status()).StartsWith("Chords' instrument in the bridge, bar 3 beat 1: the section's instrument (String Ensemble 1), point added.");
         await page.Until(() => IsFocused(Focused(page, "point:0:value")), "focus on the point's select");
-        await Assert.That(await Focused(page, "point:0:value").Locator("option").First.TextContentAsync()).IsEqualTo("The section's own (String Ensemble 1)");
+        await Assert.That(await Focused(page, "point:0:value").Locator("option").First.TextContentAsync()).IsEqualTo("The section's instrument (String Ensemble 1)");
         await Assert.That(await Lines(page).Locator(".map-point-glide").CountAsync()).IsEqualTo(0);
 
         // its select: the organ from there, its tick named so, the segment as it was at its start
@@ -89,6 +96,18 @@ public sealed class InstrumentPointsTest(Site site)
         await Assert.That(await TitlesOf(page, BridgeColumn)).IsEquivalentTo(["Bar 3 beat 1: Drawbar Organ from here"]);
         await Assert.That(await Segment(page, BridgeColumn).Locator(".map-choice-word").TextContentAsync()).IsEqualTo("Drawbar Organ");
         await Assert.That(await NameOf(page, BridgeColumn)).IsEqualTo("Chords' instrument in the bridge: String Ensemble 1, a point");
+        // its words each cut where the next begins, the last at its segment's end, in the lanes' small letters
+        var words = await Segment(page, BridgeColumn).EvaluateAsync<double[]>("""
+            x => {
+                const [own, choice] = [...x.querySelectorAll(".map-value-word")].map((y) => y.getBoundingClientRect());
+                const text = x.querySelector(".map-choice-word .map-value-text");
+                return [choice.left - own.right, x.getBoundingClientRect().right - choice.right, parseFloat(getComputedStyle(text).fontSize), text.scrollHeight];
+            }
+            """);
+        await Assert.That(words[0]).IsGreaterThanOrEqualTo(0);
+        await Assert.That(words[1]).IsGreaterThanOrEqualTo(0);
+        await Assert.That(words[2]).IsEqualTo(11);
+        await Assert.That(words[3]).IsLessThan(24).Because("one line");
         // the chorus after it a change from the organ it ends on
         await Assert.That(await Segment(page, 5).Locator(".map-value-word").First.TextContentAsync()).IsEqualTo("Tremolo Strings");
 
@@ -129,7 +148,7 @@ public sealed class InstrumentPointsTest(Site site)
         // the organ heard, the set under it said on its row, and named by the tick back to the bridge's own
         await Reach(page, Key, BridgeColumn);
         await Assert.That(await NameOf(page, BridgeColumn)).IsEqualTo("Chords' instrument in the bridge: Drawbar Organ, overridden, 2 points");
-        await Assert.That(await TitlesOf(page, BridgeColumn)).IsEquivalentTo(["Bar 5 beat 1: the section's own (Flute) from here"]);
+        await Assert.That(await TitlesOf(page, BridgeColumn)).IsEquivalentTo(["Bar 5 beat 1: the section's instrument (Flute) from here"]);
         await Assert.That(await Choose(page).InputValueAsync()).IsEqualTo(Organ);
         await Assert.That(await Row(page).Locator(".map-set-box").IsCheckedAsync()).IsTrue();
         await Assert.That(await Row(page).Locator(".map-set-state").TextContentAsync()).IsEqualTo("Drawbar Organ, by a point at its start · hides Flute, set");
@@ -163,7 +182,7 @@ public sealed class InstrumentPointsTest(Site site)
         await Assert.That(page.Requests.Count).IsEqualTo(before + 1);
         await Assert.That(Sets(request)).IsEquivalentTo(["cello -"]);
         await Assert.That(Lists(request)).IsEquivalentTo([$"{bridge} {Choice} 5:1:own -"]);
-        await Assert.That(await TitlesOf(page, BridgeColumn)).IsEquivalentTo(["Bar 5 beat 1: the section's own (Cello) from here"]);
+        await Assert.That(await TitlesOf(page, BridgeColumn)).IsEquivalentTo(["Bar 5 beat 1: the section's instrument (Cello) from here"]);
 
         // the part's cell in the grid: its row says a point changes it there, with no block; and the take keys, said on the
         // lane to be the grid's, take there with the list kept
@@ -235,7 +254,7 @@ public sealed class InstrumentPointsTest(Site site)
         // its select copies the list into the 2nd chorus' own, the others on the organ still
         var request = await Remade(page, () => Choose(page).SelectOptionAsync("cello"));
         await Assert.That(Lists(request)).IsEquivalentTo([every, $"{chorus} {Choice} 1:1:cello {AtOf(view, 3)}"]);
-        await Assert.That(await page.Status()).Contains("The 2nd chorus: its own points, from every chorus'.");
+        await Assert.That(await page.Status()).Contains("The 2nd chorus: points set here only, copied from every chorus'.");
         await Assert.That(await NameOf(page, 3)).Contains(": Cello, overridden");
         await Assert.That(await NameOf(page, 5)).Contains(": Drawbar Organ, overridden");
         await Assert.That(await Row(page).Locator(".map-set-box").IsCheckedAsync()).IsTrue();
@@ -279,7 +298,7 @@ public sealed class InstrumentPointsTest(Site site)
         // the lane shown for its points alone, though hidden by no choice; Changes' rows, one selecting its segment, one removed
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         var rows = page.Page.Locator(".map-points-row .map-take-target");
-        await Assert.That(await rows.AllTextContentsAsync()).IsEquivalentTo(["Chords' instrument in the 2nd chorus: a point (Lead 1 (square))", "Chords' instrument in the bridge: 2 points (Drawbar Organ, the section's own)"]);
+        await Assert.That(await rows.AllTextContentsAsync()).IsEquivalentTo(["Chords' instrument in the 2nd chorus: a point (Lead 1 (square))", "Chords' instrument in the bridge: 2 points (Drawbar Organ, the section's instrument)"]);
         await rows.Nth(1).ClickAsync();
         await page.Until(() => IsFocused(Segment(page, BridgeColumn)), "focus on the bridge's segment");
         await Assert.That(await Lines(page).CountAsync()).IsEqualTo(2);
@@ -307,7 +326,7 @@ public sealed class InstrumentPointsTest(Site site)
         await using var page = await Open($"{Song}#edits={Edits(ListAt(view, 1, Choice, $"2:1:{Organ} 9:1:own"), ListAt(view, 0, Choice, $"2:1:{Organ}", own: true), ListAt(view, 2, Choice, $"2:1:{Organ}", own: true))}");
         await page.Until(async () => await Ticks(page, 1).CountAsync() == 2, "the choruses' ticks");
         await Assert.That(await TitlesOf(page, 3)).IsEquivalentTo(["Bar 2 beat 1: Drawbar Organ from here · The drawbar organ plays over the 2nd chorus's form, which holds the chords to the tremolo strings",
-            "Bar 9 beat 1: the section's own (Tremolo Strings) from here"]);
+            "Bar 9 beat 1: the section's instrument (Tremolo Strings) from here"]);
         await Reach(page, Key, 3);
         await Assert.That(await Block(page).Locator(".map-set .map-set-second .map-note").AllTextContentsAsync())
             .IsEquivalentTo(["The drawbar organ plays over the 2nd chorus's form, which holds the chords to the tremolo strings"]);
@@ -345,7 +364,7 @@ public sealed class InstrumentPointsTest(Site site)
         await Assert.That(Lists(request)).IsEquivalentTo([$"{bridge} {Choice} 2:1:own -"]);
         await page.Until(() => IsFocused(Focused(page, "point:0:value")), "focus on the point's select");
         await Assert.That(await Focused(page, "point:0:value").GetAttributeAsync("aria-label")).IsEqualTo("Instrument from here");
-        await Assert.That(await Lines(page).GetAttributeAsync("aria-label")).IsEqualTo($"Bar 2 ({bar + 1}), beat 1: the section's own (String Ensemble 1)");
+        await Assert.That(await Lines(page).GetAttributeAsync("aria-label")).IsEqualTo($"Bar 2 ({bar + 1}), beat 1: the section's instrument (String Ensemble 1)");
         request = await Remade(page, () => Focused(page, "point:0:value").SelectOptionAsync(Organ));
         request = await Remade(page, () => Focused(page, "point:0:later").PressAsync("Enter"));
         await Assert.That(Lists(request)).IsEquivalentTo([$"{bridge} {Choice} 2:1.5:{Organ} -"]);
@@ -362,7 +381,7 @@ public sealed class InstrumentPointsTest(Site site)
         await Assert.That(await Ticks(page, BridgeColumn).GetAttributeAsync("class")).DoesNotContain("is-selected");
         await Segment(page, BridgeColumn).PressAsync("g");
         await Assert.That(await page.Status()).IsEqualTo("No point selected: press one, or double click it to remove it");
-        await Segment(page, BridgeColumn).PressAsync("Enter");
+        await ToTheRow(page);
         await page.Until(() => IsFocused(Choose(page)), "focus on the row's select");
 
         // the intro and the ending take none, said in the block, with nothing to press
@@ -502,6 +521,19 @@ public sealed class InstrumentPointsTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    /// <summary>The verse after a chorus whose last point is the organ, set to the organ: no change from it, and yet its words are its own, not a run's before the point.</summary>
+    [Test]
+    public async Task AnAppearanceAfterAPoint_SaysItsInstrument_WhereItIsThePointsToo()
+    {
+        var view = await View(site);
+        await using var page = await Open($"{Song}#edits={Edits([ListAt(view, 2, Key, Organ)], [ListAt(view, 1, Choice, $"3:1:{Organ}")])}");
+        await page.Until(async () => await Ticks(page, 1).CountAsync() == 1, "the choruses' ticks");
+        await Assert.That(await NameOf(page, 2)).Contains(": Drawbar Organ, overridden");
+        await Assert.That(await Segment(page, 2).Locator(".map-value-text").AllTextContentsAsync()).IsEquivalentTo(["Drawbar Organ"]);
+        await Assert.That(await Segment(page, 1).EvaluateAsync<bool>("x => [...x.querySelectorAll('.map-value-word')].every((y) => y.getBoundingClientRect().right <= x.getBoundingClientRect().right)")).IsTrue();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     [Test]
     public async Task APointOfTheSectionsOwnAlone_SpeaksOfNoTicks_AndTheGridsRowSaysThePointsAfterAStart()
     {
@@ -543,7 +575,7 @@ public sealed class InstrumentPointsTest(Site site)
         }
 
         await Fold();
-        await Segment(page, BridgeColumn).PressAsync("Enter");
+        await ToTheRow(page);
         await page.Until(() => IsFocused(Choose(page)), "focus on the row's select, its fold open");
         await Choose(page).PressAsync("Escape");
         await Segment(page, BridgeColumn).PressAsync("PageDown");

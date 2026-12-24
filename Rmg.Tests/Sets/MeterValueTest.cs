@@ -431,7 +431,7 @@ public sealed class MeterValueTest
             var expected = new Dictionary<string, string>();
             HashSet<string> either = [];
             if (LoopFlips(id))
-                expected[Loops(set, id) ? $"it loops the {first} now, in the {first}'s meter: its chords, bass and riff the {first}'s" : "it no longer loops the " + first + ", in a meter of its own: its chords, bass and riff its own"] = "loop";
+                expected[Loops(set, id) ? $"it loops the {first} now, in the {first}'s meter: its chords, bass and riff the {first}'s" : "it no longer loops the " + first + ", in a different meter: its chords, bass and riff are written separately"] = "loop";
             if (BreaksDown(set, id) != BreaksDown(reference, id))
                 expected[BreaksDown(set, id) ? "it breaks down now, as it no longer loops" : "it no longer breaks down, as a loop never does"] = "breakdown";
             var (deceives, drawnDeceives) = (AtSection<DeceptiveCadence>(set, TracePoints.DeceptiveCadence, id) is not null, AtSection<DeceptiveCadence>(reference, TracePoints.DeceptiveCadence, id) is not null);

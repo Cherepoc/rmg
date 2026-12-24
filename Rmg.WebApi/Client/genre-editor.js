@@ -468,7 +468,7 @@ export function createGenreEditor({ onPlay, onSave, onDelete, isOwn, onKeepAll, 
         // a choice keeping none beside its parts' own, which a file of families cannot hold apart from them, refused
         // rather than written as another genre
         const lost = Object.keys(genre.choices).find((x) => !x.includes(".") && Object.keys(genre.choices[x]).length === 0 && Object.keys(genre.choices).some((y) => y.startsWith(`${x}.`)));
-        if (lost !== undefined) showProblem(`${choices.get(lost)?.label ?? lost} keeps none of its options beside its parts' own, which a file cannot hold: give it one or take it out before exporting.`, false);
+        if (lost !== undefined) showProblem(`${choices.get(lost)?.label ?? lost} keeps no option except those set for single parts, which a file cannot hold: give it one or take it out before exporting.`, false);
         else downloadJson(`${genre.name.trim() || "genre"}.json`, asFile(genre));
     }, "genre-export");
 

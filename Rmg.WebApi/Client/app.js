@@ -152,7 +152,7 @@ const map = createMap({
     toggleUnedited: () => toggleUnedited(),
     getListen: (part) => ({ mute: muted.has(part), solo: soloed.has(part) }),
     toggleListen: (part, kind) => toggleListening(part, kind),
-    tell: (text) => setStatus(text),
+    tell: (text, actions = []) => sayWith(text, actions),
     // said for a while, then quiet again, never in place of an error the line shows
     announce: (text) => {
         if (!elements.status.classList.contains("error")) announce(text);
@@ -1491,7 +1491,7 @@ async function generate(seed, { isRolled = seed === null, isRemade = false, keep
         let answer = map.isOpen && seed !== null ? keptView(request) : null;
         if (answer === null) {
             let response = await requestSong(request, signal, isViewed);
-            // an order the server refuses, a link's, given up: the song's own order plays
+            // an order the server refuses, a link's, given up: the song's original order plays
             if (response.status === 400 && edited?.fromLink === true && form !== null && !signal?.aborted) {
                 unusedForm = form;
                 form = null;
@@ -2908,7 +2908,7 @@ function showChoice(key) {
 
 
 const GENRE_DESCRIPTION = "What the song's draws keep to: its tempo and feel, its harmony, its instruments, its drums and its rhythm. "
-    + "A preset, or one of your own; none for the songs as they are.";
+    + "A preset, or one you made; none for the songs as they are.";
 
 /**
  *     The genre's row, on the song's panel under the transport: a list of none, the presets and the genres made here, and
@@ -2933,7 +2933,7 @@ function createGenreRow() {
     genreManage.type = "button";
     genreManage.className = "genre-manage";
     genreManage.textContent = "Manage";
-    genreManage.title = "Every genre: make one, duplicate any, edit or remove your own, import and export them";
+    genreManage.title = "Every genre: make one, duplicate any, edit or remove yours, import and export them";
     genreManage.disabled = true;
     genreManage.addEventListener("click", () => genreManager.open());
     return [label, genreManage];
@@ -4029,7 +4029,7 @@ function showMap({ song, report, view }, edit = null) {
     // a part's instrument as it is heard, its own or the one given it, the riff's twin's its own
     const instruments = Object.fromEntries(Object.keys(report.parts).map((part) => [part, songSettings.parts[part]?.instrument.value ?? report.parts[part].instrument]));
     shownView = view;
-    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), seed: songSeed, form: heardEdits().form, edit });
+    const shown = map.show({ view, notes: readNotes(song), report, harmony: songHarmony, values, instruments, file: song, fileName: fileName(), seed: songSeed, genre: settings.genre, form: heardEdits().form, edit });
     showMapButton();
     return shown;
 }
@@ -4708,7 +4708,7 @@ function sayEdited(changed, isRefused) {
     const text = changed !== null
         ? `An edited song, made with an earlier RMG: ${what} may sound different. ${counted}.${isRefused ? "" : songForm !== null ? " Its order plays as given." : ""}`
         : `An edited song: ${counted}.`;
-    sayWith(`${text}${isRefused ? " Its order could not be used: the song's own order plays." : ""}`, [{ label: "Map & edit", action: () => openMapOnChanges() }]);
+    sayWith(`${text}${isRefused ? " Its order could not be used: the song's original order plays." : ""}`, [{ label: "Map & edit", action: () => openMapOnChanges() }]);
 }
 
 /** Two songs' versions by their parts, as the server compares them (SongsVersion.Compare): below 0 where the first is earlier. */

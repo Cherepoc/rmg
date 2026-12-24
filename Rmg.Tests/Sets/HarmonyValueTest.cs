@@ -530,7 +530,7 @@ public sealed class HarmonyValueTest
         await Assert.That(SongGenerator.Words(chords, 0)).IsEqualTo("the chords change 8 times here: give 8, 4, 2 or 1");
         await Assert.That(SongGenerator.Words(chords with { Chords = 6, FirstFourBars = true, Cause = (SongSets.HarmonicRhythm, "halfBar") }, 0))
             .IsEqualTo("with its chords' pace set to two a bar, the chords change 6 times in its phrase's first four bars: give 6, 3, 2 or 1");
-        await Assert.That(SongGenerator.Words(new HarmonyMisfit(HarmonyMisfitKind.OwnChords), 0)).IsEqualTo("your own chords play");
+        await Assert.That(SongGenerator.Words(new HarmonyMisfit(HarmonyMisfitKind.OwnChords), 0)).IsEqualTo("the chords you typed play");
     }
 
     /// <summary>
@@ -1177,7 +1177,7 @@ public sealed class HarmonyValueTest
             await Assert.That((value.Rule, value.Misfit?.Kind, value.Used.Option)).IsEqualTo((StageRule.Fit, HarmonyMisfitKind.OwnChords, Rmg.Core.Composition.Progressions.Drawn))
                 .Because($"seed {song.Seed}");
             await Assert.That(At<string?>(set, TracePoints.NamedProgression, at)).IsNull().Because($"seed {song.Seed}");
-            await Assert.That(ReportedOf(set, key, Progression).Single().Rule).IsEqualTo("your own chords play").Because($"seed {song.Seed}");
+            await Assert.That(ReportedOf(set, key, Progression).Single().Rule).IsEqualTo("the chords you typed play").Because($"seed {song.Seed}");
         }
         Console.WriteLine($"{beaten} templates beaten by a section's own chords, {kept} played with their own degrees set");
         await Assert.That(beaten).IsGreaterThan(8);
@@ -1229,7 +1229,7 @@ public sealed class HarmonyValueTest
                 broken += At<bool>(set, TracePoints.Breakdown, i) == At<bool>(song, TracePoints.Breakdown, i) ? 0 : 1;
                 told.Add(now
                     ? $"the {NameOf(song, last)} that ends the song loops it now: its chords, bass and riff the {NameOf(song, first)}'s, its breakdown and drums with them"
-                    : $"the {NameOf(song, last)} that ends the song no longer loops it: its chords, bass and riff its own, its breakdown and drums with them");
+                    : $"the {NameOf(song, last)} that ends the song no longer loops it: its chords, bass and riff are written separately, its breakdown and drums with them");
                 if (now && !LaidAs(lastDrawn, harmonies[i].Of(SongSets.Chords).Used.Option!))
                     reported.Add($"with your chords on the {NameOf(song, first)} it loops the {NameOf(song, first)}");
                 if (now)

@@ -377,7 +377,7 @@ public sealed class PartValueTest
             await Check(song, id, FigurePlayer.Backbeat, StageRule.Excludes, "the drums play in half time here", Figure(FigurePlayer.Ground, Figures.Own), Figure(FigurePlayer.Backbeat, "blast"),
                 new Set(key, SongSets.TimeFeel.Name, "half", null));
             // a strum on a piano
-            await Check(song, id, FigurePlayer.Chords, StageRule.Requires, "an acoustic grand piano strums no figure, keeping its own rhythm", Figure(FigurePlayer.Chords, "strum"),
+            await Check(song, id, FigurePlayer.Chords, StageRule.Requires, "an acoustic grand piano strums no figure, keeping its usual rhythm", Figure(FigurePlayer.Chords, "strum"),
                 new Set(key, SongSets.Instruments[TrackRole.Chords].Name, SongSets.NameOfProgram(TrackRole.Chords, 0), null));
             // a kick's blast under a cycle across the bar lines, where the section plays the cycle as set
             var cycle = new Set(key, SongSets.Polymeter.Name, "cycle", 1);
@@ -411,7 +411,7 @@ public sealed class PartValueTest
         var calm = GenrePresets.With("blackMetal", GenreChoices.LouderForms, ("quieter", 1));
         foreach (var song in LineDeviceValueTest.SongsOf(calm, null, 24))
             if (LineDeviceValueTest.FreeSection(song, id => At<SectionFormKind>(song, TracePoints.SectionForm, id) == SectionFormKind.Calm) is { } id)
-                await Check(song, id, FigurePlayer.Bass, StageRule.Calm, "a calm section plays its parts' own rhythms", new Set(LineDeviceValueTest.FormOf(song).KeyOf(id), GenreChoices.Figures[FigurePlayer.Bass].Name, "eighths", null));
+                await Check(song, id, FigurePlayer.Bass, StageRule.Calm, "a calm section plays its parts' usual rhythms", new Set(LineDeviceValueTest.FormOf(song).KeyOf(id), GenreChoices.Figures[FigurePlayer.Bass].Name, "eighths", null));
         foreach (var (told, count) in counts)
             Console.WriteLine($"{count}: {told}");
         await Assert.That(counts.Count).IsEqualTo(8);

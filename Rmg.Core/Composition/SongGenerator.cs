@@ -387,7 +387,7 @@ public static class SongGenerator
         if (LoopFlips(own, reach))
             notes.Add(looped
                 ? $"it loops the {first} now, in the {first}'s meter: its chords, bass and riff the {first}'s"
-                : $"it no longer loops the {first}, in a meter of its own: its chords, bass and riff its own");
+                : $"it no longer loops the {first}, in a different meter: its chords, bass and riff are written separately");
         if (made.Breakdown != reach.DrawnBreaksDown)
             notes.Add(made.Breakdown ? "it breaks down now, as it no longer loops" : "it no longer breaks down, as a loop never does");
         foreach (var index in reached)
@@ -527,7 +527,7 @@ public static class SongGenerator
             if (flips && sets.FirstOrDefault(x => x.Section == first && x.Appearance is null && x.Choice == SongSets.Chords.Name) is { } chords)
                 notes.Add((chords, looped
                     ? $"the {Name(index)} that ends the song loops it now: its chords, bass and riff the {firstName}'s, its breakdown and drums with them"
-                    : $"the {Name(index)} that ends the song no longer loops it: its chords, bass and riff its own, its breakdown and drums with them"));
+                    : $"the {Name(index)} that ends the song no longer loops it: its chords, bass and riff are written separately, its breakdown and drums with them"));
         }
         return notes.Distinct().Select(x => new Overridden("note", x.Note) { Section = x.Set.Section.Value, Choice = x.Set.Choice, Appearance = x.Set.Appearance });
     }
@@ -569,7 +569,7 @@ public static class SongGenerator
     private static string? HookNote(SongDraft staged, int index, bool quotesUnset) =>
         staged.Hook is not { } hook || hook.Chorus != index || hook.Quotes == quotesUnset ? null
         : hook.Quotes ? "the hook intro quotes it now, as it starts in the intro's key and at its tempo"
-        : "the hook intro no longer quotes it, as it starts in a key or at a tempo of its own";
+        : "the hook intro no longer quotes it, as it starts in a different key or at a different tempo";
 
     /// <summary>Whether a part plays a note as an appearance, by its place, an intro's window or the ending's as it plays them, by its role and the program it plays the note on.</summary>
     private static bool PartPlays(SongDecisions song, SongDraft staged, int index, Func<TrackRole, int, bool> who) =>
@@ -854,7 +854,7 @@ public static class SongGenerator
         if (misfit.Kind == HarmonyMisfitKind.Phrase)
             return $"a phrase of {misfit.PhraseBars} bars does not divide into chords {Span(misfit.Bars)} long";
         if (misfit.Kind == HarmonyMisfitKind.OwnChords)
-            return "your own chords play";
+            return "the chords you typed play";
         if (misfit.Kind == HarmonyMisfitKind.Home)
         {
             string NumeralOn(int step) => ChordNames.Numeral(step, misfit.Scale!.Offsets, ChordNames.Of(ChordNames.Triad(step, misfit.Scale.Offsets)));
@@ -1270,7 +1270,7 @@ public static class SongGenerator
             return !staged.PolymeterPlans.ContainsKey(source)
                 ? $"it loops the {name}, whose riff and bass play no cycle: the song leaves them out or pins them to their figures"
                 : staged.PolymeterValues[source].Drawn.Value != 1 && staged.PolymeterDrew.Contains(source)
-                ? $"it loops the {name}, whose cycle it plays as the {name} drew it, though the {name}'s own breakdown, stop or resting parts keep it out there"
+                ? $"it loops the {name}, whose cycle it plays as the {name} drew it, though a breakdown, a stop or resting parts in the {name} keep it out there"
                 : $"it loops the {name}, whose cycle it plays: set the {name}'s";
         }
 

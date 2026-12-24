@@ -333,6 +333,78 @@ public sealed class ChordValuesTest(Site site)
     }
 
     /// <summary>
+    ///     A section's chords picked at a chord of its on the Chords lane, or by C on its head, are that section's alone, where
+    ///     it plays more than once too, as the menu names it; there the override is removed again; Your chords… goes to their field.
+    /// </summary>
+    [Test]
+    public async Task AProgression_IsPickedAtTheChord_ForThatSectionAlone()
+    {
+        await using var page = await SongPage.Open(site);
+        static int Repeated(JsonElement view)
+        {
+            var sections = view.GetProperty("appearances").EnumerateArray().Select(x => x.GetProperty("section").GetInt64()).ToArray();
+            return Enumerable.Range(0, sections.Length).FirstOrDefault(c => sections.Count(x => x == sections[c]) > 1 && Fitting(view, c).Length > 1, -1);
+        }
+
+        var view = (await OpenMap(page, x => Repeated(x) >= 0, "preset:rock")).GetProperty("view");
+        var column = Repeated(view);
+        var values = page.Page.Locator(".map-values-menu");
+        var head = page.Page.Locator(".map-head").Nth(column);
+        async Task Press()
+        {
+            await head.ScrollIntoViewIfNeededAsync();
+            var box = (await head.BoundingBoxAsync())!;
+            var chords = (await page.Page.Locator(".map-lane.map-chords").BoundingBoxAsync())!;
+            await page.Page.Mouse.ClickAsync(box.X + 12, chords.Y + chords.Height / 2);
+        }
+
+        await Press();
+        await values.Locator("[data-value='own']").ClickAsync();
+        await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.activeElement.matches('.map-chords-field')")).IsTrue();
+
+        await Press();
+        var place = (await values.GetAttributeAsync("aria-label"))!.Split(" in ", 2)[1];
+        await Assert.That(place).DoesNotContain("every");
+        var template = values.Locator("[role=menuitemradio][aria-checked='false']:not([aria-disabled]):not([data-value='own']):not([data-value='drawn'])").First;
+        var option = await template.GetAttributeAsync("data-value");
+        var asked = page.Requests.Count;
+        await template.ClickAsync();
+        await page.Until(async () => (await page.Status()).StartsWith($"Chords in {place}: ") && (await page.Status()).Contains("overridden"), "the progression set there", 30);
+        var set = page.Since(asked).Last(x => x.Ended == "200").Body.GetProperty("sets").EnumerateArray().Single();
+        await Assert.That(set.GetProperty("option").GetString()).IsEqualTo(option!);
+        await Assert.That(set.TryGetProperty("appearance", out _)).IsTrue();
+
+        // taken out where it was set, by the keys
+        await head.FocusAsync();
+        await page.Page.Keyboard.PressAsync("c");
+        await Assert.That(await values.Locator($"[data-value='{option}']").GetAttributeAsync("aria-checked")).IsEqualTo("true");
+        await values.GetByText("Remove the override").ClickAsync();
+        await page.Until(async () => (await page.Status()).Contains("override removed") || (await page.Status()).Contains("Removed"), "the override removed", 30);
+        await Assert.That(await page.Page.Locator(".map-head .map-set-badge").CountAsync()).IsEqualTo(0);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>A song of a genre that names no progression still offers each that fits its section, marked as outside its genre, and none that does not fit.</summary>
+    [Test]
+    public async Task AProgressionOutsideTheGenre_IsOfferedWhereItFits()
+    {
+        await using var page = await SongPage.Open(site);
+        static string[] Fits(JsonElement view, int column) => [..Offers(view, column).GetProperty("options").EnumerateArray()
+            .Where(x => x.GetProperty("choice").GetString() == "progression" && x.GetProperty("misfit").ValueKind == JsonValueKind.Null).Select(x => x.GetProperty("option").GetString()!)];
+        static string? Drawn(JsonElement view, int column) => Appearance(view, column).GetProperty("values").GetProperty("progression").GetProperty("drawn").GetProperty("option").GetString();
+        var view = (await OpenMap(page, x => OwnColumn(x) >= 0 && Fits(x, OwnColumn(x)).Length > 0 && Drawn(x, OwnColumn(x)) == "drawn")).GetProperty("view");
+        var column = OwnColumn(view);
+        await Assert.That(view.GetProperty("genreOptions").GetProperty("progression").GetArrayLength()).IsEqualTo(1);
+        await page.Page.Locator(".map-head").Nth(column).ClickAsync();
+        if (!await Row(page, "progression").IsVisibleAsync()) await page.Page.Locator(".map-section-values > summary").ClickAsync();
+        var options = Row(page, "progression").Locator("select option:not([value='drawn']):not([value='own'])");
+        await Assert.That(await options.EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)")).IsEquivalentTo(Fits(view, column));
+        await Assert.That(await options.EvaluateAllAsync<bool>("xs => xs.every(x => x.parentElement.label === 'Not one of the usual ones')")).IsTrue();
+        await Assert.That(await options.EvaluateAllAsync<bool>("xs => xs.every(x => !x.disabled)")).IsTrue();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>
     ///     A Rock song's section: its mode's options Rock's first, the others marked "not one of Rock's"; a template of Rock's
     ///     that fits it set, its row and its line in Changes keeping its numerals' case; then its mode set until the template
     ///     no longer fits, which the row says in the server's words, as the mode's doing: the template played before.
@@ -460,12 +532,12 @@ public sealed class ChordValuesTest(Site site)
         // this appearance's own template, its box ticked, said as its override set aside by your own chords
         var state = await Row(page, "progression").Locator(".map-set-state").TextContentAsync();
         await Assert.That(await Row(page, "progression").Locator(".map-set-box").IsCheckedAsync()).IsTrue();
-        await Assert.That(state).Matches($@"^.+, overridden, this {role} only · your own chords in every {role} beat this template$");
+        await Assert.That(state).Matches($@"^.+, overridden, this {role} only · the chords you typed for every {role} play instead of this template$");
         await Assert.That(await Row(page, "progression").Locator(".map-set-popover .map-set-chose").TextContentAsync()).StartsWith("The song chose ");
         await Assert.That(await Row(page, "progression").Locator("select").InputValueAsync()).IsEqualTo("own");
 
         await page.Page.Locator(".map-reach-option[data-reach='every']").ClickAsync();
-        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).Contains("'s own template");
+        await Assert.That(await Row(page, "progression").Locator(".map-set-state").TextContentAsync()).Contains("play instead of the template set for ");
         // the song's own for every appearance, in place of your own chords there, the template at the one kept
         (request, _) = await Asked(page, () => Row(page, "progression").Locator("select").SelectOptionAsync("drawn"));
         await Assert.That(Sets(request)).IsEquivalentTo([$"{section} progression drawn - -", $"{section} progression {template} - {appearance}"]);

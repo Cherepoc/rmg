@@ -25,7 +25,7 @@ public sealed class PlaceTest(Site site)
         Enumerable.Range(0, view.GetProperty("form").GetProperty("sectionIds").GetArrayLength()).First(c => Start(view, c) > seconds);
 
     /// <summary>A part's cell in a column, the first part's.</summary>
-    private static ILocator Cell(SongPage page, int column) => page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").First.Locator(".map-cell").Nth(column);
+    private static ILocator Cell(SongPage page, int column) => page.Page.Locator(".map-grid [role=row]:has(.map-row-head)").First.Locator(".map-cell").Nth(column);
 
     private static ILocator Head(SongPage page, int column) => page.Page.Locator(".map-head").Nth(column);
 

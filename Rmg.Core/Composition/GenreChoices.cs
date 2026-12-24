@@ -132,7 +132,7 @@ public static class GenreChoices
         ("applied", "Applied dominants", Composition.ChordScales.Applied),
         ("borrowed", "Borrowed chords", Composition.ChordScales.Borrowed),
         ("dominant", "Every chord its dominant", Composition.ChordScales.Dominant),
-        ("own", "A chord's own scale", Composition.ChordScales.Own),
+        ("own", "A chord on a scale outside the key", Composition.ChordScales.Own),
         ("mediant", "Chromatic mediants, iii or vi turned major", Composition.ChordScales.Mediant),
         ("minorMediant", "Minor mediants, ♭III or ♭VI turned minor", Composition.ChordScales.MinorMediant)
     ]);
@@ -197,7 +197,7 @@ public static class GenreChoices
     public static GenreChoice Solos { get; } = Chances("solos", "Solos",
         [("sections", "A section soloed", Composition.Solos.Chance), ("trades", "A solo trading with the drums", Composition.Solos.Trade),
             ("twins", "A solo harmonised by a second part", Composition.Solos.Twin), ("hits", "A drum solo over the band's hits", Composition.Solos.Hits),
-            ("own", "A solo of its own, not on the melody", Composition.Solos.OwnChance), ("rolls", "A solo on the melody rolling round the tune", Composition.Solos.Rolls),
+            ("own", "A solo improvised over the chords, not on the melody", Composition.Solos.OwnChance), ("rolls", "A solo on the melody rolling round the tune", Composition.Solos.Rolls),
             ("backgrounds", "A solo's later passes backed by the riff or the counter-melody", Composition.Solos.Backgrounds)]);
 
     /// <summary>Who solos (<see cref="Composition.Solos.Soloists" />).</summary>
@@ -269,12 +269,12 @@ public static class GenreChoices
 
     /// <summary>The chance a section planes, every chord the home's shape moved by semitones, a reharmonisation, which the songs never play at the plain end and a genre may (<see cref="Composition.Planing" />).</summary>
     public static GenreChoice Planing { get; } = Chances("planing", "Planing",
-        [("sections", "Sections planed", Composition.Planing.Chance), ("modes", "Planed chords each in a mode of its own", Composition.Planing.ModesChance)]);
+        [("sections", "Sections planed", Composition.Planing.Chance), ("modes", "Planed chords each in a different mode", Composition.Planing.ModesChance)]);
 
     /// <summary>The chances a song's last section that came back lifts its key, a section plays in a key of its own, and any pattern's start changes it (<see cref="KeyChange" />): a ballad's last chorus up, a blues in one key.</summary>
     public static GenreChoice KeyChanges { get; } = Chances("keyChanges", "Key changes",
         [
-            ("lastSection", "A last section lifted", KeyChange.LastSectionChance), ("sections", "A section in a key of its own", KeyChange.SectionChance),
+            ("lastSection", "A last section lifted", KeyChange.LastSectionChance), ("sections", "A section in a different key", KeyChange.SectionChance),
             ("patterns", "Any pattern's start", KeyChange.ElsewhereChance)
         ]);
 
@@ -282,7 +282,7 @@ public static class GenreChoices
     public static GenreChoice KeyLift { get; } = Pool("keyLift", "A lift's step", KeyChange.Steps.Select(x => (KeyChange.NameOf(x.Step), $"{x.Step} semitones", x.Weight)));
 
     /// <summary>The steps a section's own key is from the song's, in semitones (<see cref="KeyChange.SectionSteps" />): a fourth or a fifth the most often.</summary>
-    public static GenreChoice SectionKey { get; } = Pool("sectionKey", "A section's own key", KeyChange.SectionSteps.Select(x => (KeyChange.NameOf(x.Step), $"{x.Step} semitones", x.Weight)));
+    public static GenreChoice SectionKey { get; } = Pool("sectionKey", "How far a section's key moves", KeyChange.SectionSteps.Select(x => (KeyChange.NameOf(x.Step), $"{x.Step} semitones", x.Weight)));
 
     /// <summary>The chance a section pushes its chord changes, the band an eighth early (<see cref="Pushes.Chance" />).</summary>
     public static GenreChoice Push { get; } = Chances("push", "Pushes", [("sections", "Sections pushing their changes", Pushes.Chance)]);
@@ -611,7 +611,7 @@ public static class GenreChoices
         Composition.LineScales.Weights.Select(x => (Name(x.Scale.ToString()), Composition.LineScales.LabelOf(x.Scale), x.Weight)));
 
     /// <summary>The mode a chord takes on its own root, a colour of its own or a planed chord's quality (<see cref="Composition.ChordScales.OwnModes" />).</summary>
-    public static GenreChoice OwnMode { get; } = Pool("ownMode", "A chord's own mode",
+    public static GenreChoice OwnMode { get; } = Pool("ownMode", "Mode of a single chord",
         Composition.ChordScales.OwnModes.Select(x => (Name(x.Mode.Name), x.Mode.Name, x.Weight)));
 
     /// <summary>The scale a riff's passing notes take where a genre gives it one of its own, the lines' otherwise (<see cref="LineScale" />).</summary>
@@ -665,7 +665,7 @@ public static class GenreChoices
     /// </summary>
     public static GenreChoice SoloPatterns { get; } = Chances("soloPatterns", "A soloist's patterns",
         [
-            ("figures", "A soloist's own figures, turning or wide", Soloist.OwnFigureChances),
+            ("figures", "New solo figures, turning or wide", Soloist.OwnFigureChances),
             ("repeats", "A run's figure played again and again, the rest held", Soloist.RepeatChances),
             ("settles", "Silences after held notes and licks, not between runs", Soloist.SettleChances)
         ]);
@@ -675,10 +675,10 @@ public static class GenreChoices
         Expression.Vibratos.Select(x => (Expression.NameOf(x.Width), Expression.LabelOf(x.Width), x.Weight)));
 
     /// <summary>A section's own tempo, one by a metric ratio, its own meter beside the song's and its last bar cut short (<see cref="Composition.SectionTempo" />, <see cref="Composition.SectionMeter" />, <see cref="Composition.ShortBars" />).</summary>
-    public static GenreChoice SectionChanges { get; } = Chances("sectionChanges", "A section's own time",
+    public static GenreChoice SectionChanges { get; } = Chances("sectionChanges", "Tempo and meter changes",
         [
-            ("tempo", "A section at a tempo of its own", Composition.SectionTempo.Chance), ("modulation", "A tempo by a metric ratio", Composition.SectionTempo.ModulationChance),
-            ("meter", "A section in a meter of its own", Composition.SectionMeter.Chance), ("shortBar", "A section's last bar cut short", Composition.ShortBars.Chance),
+            ("tempo", "A section at a different tempo", Composition.SectionTempo.Chance), ("modulation", "A tempo by a metric ratio", Composition.SectionTempo.ModulationChance),
+            ("meter", "A section in a different meter", Composition.SectionMeter.Chance), ("shortBar", "A section's last bar cut short", Composition.ShortBars.Chance),
             ("eased", "A change of tempo eased into, not taken at once", Composition.SectionTempo.RampChance)
         ]);
 
@@ -805,7 +805,7 @@ public static class GenreChoices
         PhraseLengths.Options.Select(x => (PhraseLengths.NameOf(x.Bars), PhraseLengths.LabelOf(x.Bars), x.Weight)));
 
     /// <summary>Whether a song takes one of the forms songs are written in, or one of its own (<see cref="SongForms" />).</summary>
-    public static GenreChoice FormChances { get; } = Chances("formChances", "Form or its own", [("forms", "One of the forms", SongForms.FormsChance)]);
+    public static GenreChoice FormChances { get; } = Chances("formChances", "Song form or free form", [("forms", "One of the forms", SongForms.FormsChance)]);
 
     /// <summary>The forms songs are written in, a verse and a chorus coming back, with a pre-chorus or a bridge (<see cref="SongForms.Forms" />).</summary>
     public static GenreChoice Form { get; } = Shortened(Pool("form", "Form", SongForms.Forms.Select(x => (SongForms.NameOf(x.Value), SongForms.LabelOf(x.Value), new ByConvention(x.Weight, x.Weight, x.Weight)))),

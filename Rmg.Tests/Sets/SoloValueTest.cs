@@ -462,7 +462,7 @@ public sealed class SoloValueTest
             songs++;
             const string drums = "the drums solo here, with no line to play so";
             await Plays(song, index, [TrackRole.Drum], [("trades", "the drums solo alone here, with no one to trade with"), ("own", drums), ("twins", drums), ("backgrounds", drums), ("rolls", drums), ("hits", null)]);
-            await Plays(song, index, [TrackRole.Melody], [("hits", "the band strikes hits under a drum solo alone"), ("own", null), ("rolls", "the solo plays a line of its own over the chords, with no tune to roll round")]);
+            await Plays(song, index, [TrackRole.Melody], [("hits", "the band strikes hits under a drum solo alone"), ("own", null), ("rolls", "the solo plays a new line over the chords, with no tune to roll round")]);
             await Plays(song, index, [TrackRole.Melody, TrackRole.Bass], [("twins", "its soloists share it already")]);
             await Plays(song, index, [], [..SongSets.SoloWays.Options.Select(x => (x, (string?)"no solo plays here: set a part to solo"))]);
         }

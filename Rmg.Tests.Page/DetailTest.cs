@@ -493,4 +493,27 @@ public sealed class DetailTest(Site site)
             .IsEquivalentTo(carried.Select(Convert.ToHexString).ToArray(), TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(page.Errors).IsEmpty();
     }
+
+    /// <summary>
+    ///     A file whose first track sets the reverb's room (a SysEx, as an echo or an insertion effect is set too) before the
+    ///     tempo, read at its tempo from the start: an IDM song's notes were drawn some seconds from where they sound, the
+    ///     message's last bytes read as a wait of 31 beats before the tempo (23 December 2026).
+    /// </summary>
+    [Test]
+    public async Task ATempoAfterASysEx_IsRead_ANoteAtItsTime()
+    {
+        await using var page = await SongPage.Open(site);
+        var starts = await page.Page.EvaluateAsync<double[]>("""
+            async (source) => {
+                const { readNotes } = await import(URL.createObjectURL(new Blob([source], { type: "text/javascript" })));
+                const track = (bytes) => [0x4d, 0x54, 0x72, 0x6b, 0, 0, 0, bytes.length, ...bytes];
+                // the reverb's room, then a second a beat; a snare on the 3rd beat, at 96 ticks a beat
+                const tempo = [0, 0xf0, 10, 0x41, 0x10, 0x42, 0x12, 0x40, 0x01, 0x30, 0x04, 0x0b, 0xf7, 0, 0xff, 0x51, 3, 0x0f, 0x42, 0x40, 0, 0xff, 0x2f, 0];
+                const drums = [0x81, 0x40, 0x99, 38, 100, 24, 0x89, 38, 0, 0, 0xff, 0x2f, 0];
+                const file = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, 2, 0, 96, ...track(tempo), ...track(drums)];
+                return readNotes(new Uint8Array(file).buffer).flatMap((x) => [x.start, x.end]);
+            }
+            """, File.ReadAllText(Path.Combine(Site.Root().FullName, "Rmg.WebApi", "Client", "notes.js")));
+        await Assert.That(starts).IsEquivalentTo([2.0, 2.25]);
+    }
 }

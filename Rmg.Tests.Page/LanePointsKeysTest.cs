@@ -5,7 +5,7 @@ namespace Rmg.Tests.Page;
 
 /// <summary>
 ///     The playing lanes' points by the keyboard and the inspector (daw §5, Editing with the keyboard and the inspector, step
-///     E3b2): the Playing block of the lane and the cell selected, under its column's head, "Points", its row's box "Own points:
+///     E3b2): the Playing block of the lane and the cell selected, under its column's head, "Points", its row's box "Points set here:
 ///     ‹lane›" ticked where the list it means is there, ticking copying the list in force or adding a point at the start,
 ///     unticking removing it; its second line at This and at Every; its slider while no list plays there; a line for each point
 ///     with its place stepper, its slider, its Glide and its Remove; Add a point at the cursor, off with its reason; the link to
@@ -35,7 +35,7 @@ public sealed class LanePointsKeysTest(Site site)
         // the block under its own head, its box named for points, unticked, a slider while no list plays here
         await page.Until(() => Block(page, Velocity).IsVisibleAsync(), "the Playing block");
         await Assert.That(await Block(page, Velocity).Locator(".map-set-columns").TextContentAsync()).IsEqualTo("Points");
-        await Assert.That(await Box(page, Velocity).GetAttributeAsync("aria-label")).IsEqualTo("Own points: Melody velocity");
+        await Assert.That(await Box(page, Velocity).GetAttributeAsync("aria-label")).IsEqualTo("Points set here: Melody velocity");
         await Assert.That(await Box(page, Velocity).IsCheckedAsync()).IsFalse();
         var slider = Row(page, Velocity).Locator("input[type=range]");
         await Assert.That(await slider.GetAttributeAsync("aria-valuetext")).IsEqualTo("+0");
@@ -112,14 +112,14 @@ public sealed class LanePointsKeysTest(Site site)
         // ticked: every chorus's list copied into the 2nd chorus's own, one change
         var request = await Remade(page, () => Box(page, Velocity).PressAsync("Space"));
         await Assert.That(Lists(request)).IsEquivalentTo([every, $"{chorus} lane.velocity.melody 1:1:+0.5 3:1:-0.5 {AtOf(view, 3)}"]);
-        await Assert.That(await page.Status()).StartsWith("Melody velocity in the 2nd chorus: its own points, from every chorus'.");
+        await Assert.That(await page.Status()).StartsWith("Melody velocity in the 2nd chorus: points set here only, copied from every chorus'.");
         await Assert.That(await Box(page, Velocity).IsCheckedAsync()).IsTrue();
         await Assert.That(await Row(page, Velocity).Locator(".map-set-state").TextContentAsync()).IsEqualTo("2 points");
 
         // at Every: every chorus's, ticked, the 2nd chorus playing its own
         await AtEvery(page);
         await Assert.That(await Box(page, Velocity).IsCheckedAsync()).IsTrue();
-        await Assert.That(await Row(page, Velocity).Locator(".map-set-state").TextContentAsync()).IsEqualTo("2 points · the points below are the 2nd chorus' own");
+        await Assert.That(await Row(page, Velocity).Locator(".map-set-state").TextContentAsync()).IsEqualTo("2 points · the points below are set for the 2nd chorus only");
 
         // unticked at Every, every chorus's removed, the 2nd chorus's own kept; Delete on the row at This, its own
         request = await Remade(page, () => Box(page, Velocity).PressAsync("Space"));
@@ -164,7 +164,7 @@ public sealed class LanePointsKeysTest(Site site)
 
         // unticked, the lines the 2nd chorus's own, which its second line says; Delete on it says there are none for every chorus
         await Assert.That(await Box(page, Velocity).IsCheckedAsync()).IsFalse();
-        await Assert.That(await Row(page, Velocity).Locator(".map-set-state").TextContentAsync()).IsEqualTo("No points for every chorus · the points below are the 2nd chorus' own");
+        await Assert.That(await Row(page, Velocity).Locator(".map-set-state").TextContentAsync()).IsEqualTo("No points for every chorus · the points below are set for the 2nd chorus only");
         await Assert.That(await Lines(page, Velocity).CountAsync()).IsEqualTo(1);
         await Box(page, Velocity).PressAsync("Delete");
         await Assert.That(await page.Status()).IsEqualTo("No points for every chorus");

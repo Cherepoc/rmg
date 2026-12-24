@@ -398,7 +398,7 @@ public sealed class AppearanceTest(Site site)
         await cell.FocusAsync();
         await page.Page.Keyboard.PressAsync("a");
         await Press(page, cell, "r");
-        await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 2 · {name} plays its own take 1");
+        await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 2 · {name} plays take 1");
         await cell.FocusAsync();
         await page.Page.Keyboard.PressAsync("a");
         await Assert.That(await state.TextContentAsync()).IsEqualTo($"Take 1, this {word} only · every {word}: take 2, set aside here");

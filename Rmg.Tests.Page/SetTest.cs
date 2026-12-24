@@ -246,7 +246,7 @@ public sealed class SetTest(Site site)
         await using var page = await SongPage.Open(site);
         // the server's answer to a song with a figure set, made to say a rule of its section played the part's own rhythm,
         // as a calm section does
-        const string rule = "a calm section plays its parts' own rhythms";
+        const string rule = "a calm section plays its parts' usual rhythms";
         await page.Page.RouteAsync("**/api/songs/generate", async route =>
         {
             var response = await route.FetchAsync();
@@ -273,7 +273,7 @@ public sealed class SetTest(Site site)
 
         await Remade(page, () => page.Page.Locator("#map-set-figure-bass").SelectOptionAsync("eighths"));
         var row = page.Page.Locator(".map-selected .map-set").Filter(new() { Has = page.Page.Locator("#map-set-figure-bass") });
-        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Overridden · played otherwise: its own rhythm ("), "the rule said");
+        await page.Until(async () => (await row.Locator(".map-set-state").TextContentAsync() ?? "").StartsWith("Overridden · played otherwise: the part's usual rhythm ("), "the rule said");
         await Assert.That(await row.Locator(".map-set-state").TextContentAsync()).Contains(rule);
         await page.Page.Locator("#map-changes-tab").ClickAsync();
         await Assert.That(await page.Page.Locator("#map-changes .map-set-row").TextContentAsync()).Contains(rule);

@@ -210,7 +210,7 @@ public sealed class AmountSliderTest(Site site)
         await Assert.That(await Output(page).TextContentAsync()).IsEqualTo(EnergyText(drawn));
         await Assert.That(await Slider(page).GetAttributeAsync("aria-valuetext")).IsEqualTo(EnergyText(drawn));
         await Assert.That(await ValueOf(Slider(page))).IsEqualTo(nearest).Within(1e-9);
-        var note = $"The song's {EnergyText(drawn)}; overridden at {EnergyText(nearest)}";
+        var note = $"The song's {EnergyText(drawn)}; ticking sets {EnergyText(nearest)}";
         await Assert.That(await row.Locator(".map-set-second .map-note").AllTextContentsAsync()).Contains(note);
 
         // ticked: overridden at the nearest step, said so, the note gone

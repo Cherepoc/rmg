@@ -89,13 +89,13 @@ public sealed class MapTest(Site site)
         var appearances = view.GetProperty("appearances").EnumerateArray().Select(x => x.GetProperty("plays").EnumerateArray().Select(y => y.GetString()!).ToHashSet()).ToArray();
         var playing = appearances.SelectMany(x => x).ToHashSet();
 
-        var parts = await page.Page.Locator(".map-grid [role=rowheader]").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.part)");
+        var parts = await page.Page.Locator(".map-grid .map-row-head").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.part)");
         await Assert.That(parts.ToHashSet().SetEquals(playing)).IsTrue().Because(string.Join(", ", parts));
         // a row head names its instrument under its part
-        var heads = await page.Page.Locator(".map-grid [role=rowheader]").EvaluateAllAsync<string[]>("xs => xs.map(x => x.getAttribute('aria-label'))");
+        var heads = await page.Page.Locator(".map-grid .map-row-head").EvaluateAllAsync<string[]>("xs => xs.map(x => x.getAttribute('aria-label'))");
         await Assert.That(heads.All(x => x.Split(" · ") is [{ Length: > 0 }, { Length: > 0 }])).IsTrue().Because(string.Join(", ", heads));
 
-        var rows = await page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").EvaluateAllAsync<string[][]>("rows => rows.map(r => [...r.querySelectorAll('[role=gridcell]')].map(x => x.dataset.plays))");
+        var rows = await page.Page.Locator(".map-grid [role=row]:has(.map-row-head)").EvaluateAllAsync<string[][]>("rows => rows.map(r => [...r.querySelectorAll('[role=gridcell]')].map(x => x.dataset.plays))");
         await Assert.That(rows.Length).IsEqualTo(parts.Length);
         for (var r = 0; r < rows.Length; r++)
         {
@@ -184,10 +184,12 @@ public sealed class MapTest(Site site)
         // down into the grid at the section's column head, and through its cells
         await page.Page.Keyboard.PressAsync("ArrowDown");
         await Assert.That(await Focused(page)).StartsWith("map-head");
-        await page.Page.Keyboard.PressAsync("ArrowDown");
+        // past the song's lanes, which are between the heads and the first part
+        var songLanes = await page.Page.Locator(".map-value-lanes[data-owner='song'] [role=row]").CountAsync();
+        for (var i = 0; i <= songLanes; i++) await page.Page.Keyboard.PressAsync("ArrowDown");
         await Assert.That(await Focused(page)).StartsWith("map-cell");
         await page.Page.Keyboard.PressAsync("ArrowRight");
-        var cell = page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").First.Locator("[role=gridcell]").Nth(1);
+        var cell = page.Page.Locator(".map-grid [role=row]:has(.map-row-head)").First.Locator("[role=gridcell]").Nth(1);
         await Assert.That(await cell.GetAttributeAsync("aria-selected")).IsEqualTo("true");
         await Assert.That(await page.Page.Locator(".map-grid [tabindex='0']").CountAsync()).IsEqualTo(1);
         // Home to the row's head, Ctrl+Home to the corner, Escape from a cell to the corner too, and up from a column head to the lane
@@ -221,7 +223,7 @@ public sealed class MapTest(Site site)
         var view = await OpenMap(page);
         var count = view.GetProperty("appearances").GetArrayLength();
         var column = count > 1 ? 1 : 0;
-        var cell = page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").First.Locator("[role=gridcell]").Nth(column);
+        var cell = page.Page.Locator(".map-grid [role=row]:has(.map-row-head)").First.Locator("[role=gridcell]").Nth(column);
 
         await cell.ClickAsync();
 

@@ -218,7 +218,7 @@ must see (below). So a row is one line, two at most.
   different values, the second line says so before ticking ("varies: 3 of 4 choruses play Clean"), as ticking pins
   them all.
 - **The value shown, as a set**: an amount off the entry's steps is overridden at its nearest step ("the song's +0.4;
-  overridden at +0.5"); a drawn tempo, kept as a factor, is mapped to its option as `optionSelect` does, and one no
+  ticking sets +0.5"); a drawn tempo, kept as a factor, is mapped to its option as `optionSelect` does, and one no
   option names leaves the box disabled, the second line saying "the song's 4:3, none of the options; pick one to override";
   the control is still a change.
   Disabled controls are only those the spec disables (the first section's key, tempo and mode: "set it at the song").
@@ -291,12 +291,16 @@ Both are in the one lanes region and in Lanes ▾, the value lanes under **Value
   `values[key].used`; for feel, figure and arpeggio `chosen`. Rhythm settings (relative to an inherited value) are not
   lanes. One formatter, `valueText(key, value)`, gives the rows' and the lanes' words (today's `sectionValueText`,
   `instrumentLabel` and the device words behind it).
-- **Drawn** 20 px tall, as segments, one per appearance, placed as the blocks are: an amount as a step line; a pool or
+- **Drawn** 20 px tall, as segments, one per appearance, placed as the blocks are: an amount as a step line, its value where it changes; a pool or
   switch as a bar with the value's word where it **changes** from the previous appearance, a faint tick at every
   appearance's edge inside a run. A word too long is cut with "…", the whole in its title and name. Where the key is
   undefined or the part has no notes (`plays`), the segment is empty with a dotted baseline (hatching means "being
   remade"); the intro and the ending blank. Marks: `●` overridden (boxed for one appearance), `!` played otherwise.
-- **Where**: in **one region under the grid**, as a DAW's controller lanes sit under its piano roll: the section's
+- **Where, since 23 December 2026** (the owner: "show state timelines for the instrument underneath the instrument",
+  collapsible, chosen by a drop-down): each part's lanes are right under its row, the song's and the sections' under the
+  column heads, folded by the row's ▾ and chosen by its ☰ or Lanes ▾, the grid and its lanes one Tab stop
+  (`interaction.md` §2, §8). The Energy lane is editable by dragging and a chord by clicking. What follows is the first design:
+- **Where, at first**: in **one region under the grid**, as a DAW's controller lanes sit under its piano roll: the section's
   lanes first, then each part's under its part's name, each lane with its label in the head column. The region is the
   last lane in `.map-lanes`, before the playhead (map.js:270): it scrolls across with the grid, its heads are sticky
   as the lanes' are, the playhead crosses it, its width is `laid.width`. The grid is not touched (its rows stay
@@ -306,7 +310,23 @@ Both are in the one lanes region and in Lanes ▾, the value lanes under **Value
   lane whose label is its `rowheader`, a gridcell per segment, roving focus; Escape to the corner and I to the
   inspector as in the grid): ↑ ↓ between lanes, ← → Home / End between appearances. The Energy lane
   stays as it is (energy as it plays); `section.energy` is a lane of its own when chosen.
-- **Which**: **Lanes ▾** in the ruler's head cell, a menu button (`aria-haspopup`, `aria-expanded`), opens a checklist,
+- **Picking and drawing on the lane** (the owner, 24 December 2026: "picking directly on the lane (and adding ability to
+  draw there) is a better thing"; before, a click only highlighted the row beside it):
+  - **Picking**: a click or Enter on a segment of a pool or a switch, and a click on a chord, opens its values there, a
+    menu filled from its row's own list (`openValues`): the same options, marks and reasons, an option picked being the
+    row's list's change, so that a value is set in one way. Under them Remove the override and Go to its row.
+  - **Drawing**: a value is dragged over the sections beside it; an amount moves by how far
+    the pointer has gone up or down since the press, 120 px its whole range, and each section takes it as it is passed. A
+    curve on a playing lane is at the pointer's own height (§5). At the edge of what is in sight, or past it, the lanes
+    scroll on, and nothing is drawn out of sight. One change, and one undo, whatever it passes. Each
+    section is set at This; one that rests is passed over, one its row would not set is left out, said why.
+- **Which, since 24 December 2026** (the owner agreed that a repeated lane shows once, its place given to parts with none):
+  a lane for each part that plays, its rarest change that repeats no lane before it (the same decision of another part,
+  drawn the same wherever both have it), or its instrument where nothing else is left, then the song's rarest changes, ten in
+  all. A lane repeats another where the two are the same wherever both have a value and it has no change the other's rests
+  hide. Of 64 songs' 419 parts, 129 had no lane shown; now 5, each the riff's second row, which has none to show. A
+  changing instrument shows in 29 of 32 songs, where it did in 25; 152 of the 638 lanes shown never change. What follows is the first design:
+- **Which, at first**: **Lanes ▾** in the ruler's head cell, a menu button (`aria-haspopup`, `aria-expanded`), opens a checklist,
   the song's keys then each playing part's (grouped by owner, with Values and Playing under each, as §5 has it), every
   key with a value in this song but those a playing lane names as its value entry (`section.tempo`,
   `levels`, as E1's registry names them: their lanes are the playing lanes, §5; they leave the value lanes in E2b,
@@ -581,6 +601,13 @@ the share of songs and parts where the song itself plays it.
   - **The head** shows the label and the played value at the playhead while playing, at the cursor otherwise.
   - **The (?)** says what the line is and what the points are; on Velocity, that the line is the part's level and the
     stems what each note plays.
+- **A curve drawn** (24 December 2026): a drag on a lane that takes points draws its adjustment along the song, on the
+  points' axis. On release it is set as points at the beats it passes, as few as keep its shape within 4% of the axis
+  (`fewestPoints`), each gliding from the one before, the first stepping to it; the points under it go, and what
+  plays beside it stays: a glide it cuts into is held by a point at the beat before it, and at the beat after it what was in
+  force is put back, so that a dip drawn in bar 3 leaves bars 2 and 4 as they were. As the song is made again meanwhile, it
+  keeps its place in its sections. A list for each section
+  it passes, one change. Escape drops it.
 - **Points are sets.** A lane's points in one appearance are **one set**: its choice is the lane, per part where the
   lane is a part's (`lane.velocity.bass`, as `rhythm.<part>` names a part's entry); its kind a new `SetKind.Points`;
   its option the appearance's point list, spaced, as `SetKind.Degrees` carries chords' degrees:
@@ -691,7 +718,7 @@ the share of songs and parts where the song itself plays it.
   - **Which list an edit writes**: the list the cell plays, at the inspector's switch. A press or click in the
     already-selected cell keeps the switch as it is; only a move to another cell resets it to This. Where the appearance has its own, that one, at either. Where it plays
     its section's every-appearance list, the first edit at This copies that list into the appearance's own, then
-    edits it, in one commit, the message saying so ("2nd chorus: its own points, from every chorus's"); at Every it
+    edits it, in one commit, the message saying so ("points set here only, copied from every chorus's"); at Every it
     edits the section's list. Where there is none, at This the appearance's own. Removing the last point of the
     section's list at This does nothing and says so ("The 2nd chorus plays every chorus' points: remove them at
     Every"), as an appearance's own list is never empty.
@@ -716,8 +743,8 @@ the share of songs and parts where the song itself plays it.
 - **Editing with the keyboard and the inspector**. The lanes grid (§4) holds both kinds in one order, the same as Lanes ▾'s: the song (its values, then its playing lanes),
   then each part (its values, then its playing lanes).
   - **Cells**: every lane's gridcells are its appearances, plus the intro and the ending. A value lane's intro and
-    ending cells are empty but focusable, so ↑ and ↓ always have a target; a playing lane's take points from E3d, read-only before it. The grid's
-    first focus is the first lane's cell at the cursor's appearance.
+    ending cells are empty but focusable, so ↑ and ↓ always have a target; a playing lane's take points from E3d, read-only before it. The grid
+    and its lanes are one Tab stop (since 23 December 2026).
   - **Selecting**:
     - Focusing a cell selects as a value lane's does: a part lane's appearance cell, a song lane's column head. For
       the intro and the ending, it selects the bracket's nearest block; from E3d, its Playing block is the bracket's.
@@ -726,7 +753,7 @@ the share of songs and parts where the song itself plays it.
   - **The inspector's Playing block** is the same for every playing lane, at the inspector's top, for the selected lane
     and cell:
     - **The row**, under a column head of its own, "Points" (not §3's Override: points adjust): `[☐] Bass velocity
-      [slider] (?)`, the box named "Own points: Bass velocity". The box means "this appearance has its own points" (at
+      [slider] (?)`, the box named "Points set here: Bass velocity". The box means "this appearance has its own points" (at
       This) or "every chorus has points" (at Every); its second line counts them, or says "every chorus: 2 points"
       under This, or "varies" at Every, as §3's rows do.
       - Ticking it copies the list in force (every chorus's, at This) or, with none, adds one point at the
@@ -941,7 +968,7 @@ drawn switch, not a form's held program).
    at a bar's start; Play: from there. Double-clicks the 2nd chorus's block: it plays from its start; Stop: back there.
 2. At 64 px/s, the grid scrolled down so the ruler is under the header ("Bridge" on it), drags the bottom scroll bar to
    the bridge; presses − at its left; the part names stay put.
-3. The lanes under the grid already show the chords part's Instrument ("changes 2 times", among the N rarest changes,
+3. The value lanes already show the chords part's Instrument ("changes 2 times", among the N rarest changes,
    as N is at least 4 and few keys change only twice). Opens Lanes ▾, ticks the
    song's Key (Song › Values › Key); Escape.
 4. Clicks the bridge's segment: the bridge's chords cell is selected at This, its Instrument row highlighted in the
@@ -983,7 +1010,8 @@ drawn switch, not a form's held program).
   overview is out of sight once the grid is scrolled down. Kept as the minimap. The second scroller is the price of
   sticky heads inside the lanes' scroller; taking the heads out would split the grid's rows.
 - **Part lanes under each part's row** (v3): an automation lane's place, but rows of the grid that its index-based
-  addressing does not have; a controller-lane region under the grid is a DAW's other convention and leaves the grid
+  addressing does not have; (reversed by the owner, 23 December 2026: each part's lanes
+  are under its row, §4) a controller-lane region under the grid is a DAW's other convention and leaves the grid
   alone.
 - **Editing in a popover on the segment** (v2): a second copy of a row that every commit and arriving song rebuilds.
 - **Ticking writes nothing until a change** (v2): a ticked box that is not an override looks like one, and rebuilds
@@ -1111,7 +1139,7 @@ E2b. Lanes drawn, read-only: the Playing groups in Lanes ▾ with the filter, ev
    - the velocity stems at the notes' MIDI velocities;
    - an overridden `levels` shows the bass Velocity lane by default;
    - the filter's full-path match and its Escape; Hide all with a filter;
-   - the lanes grid's keys across value and playing lanes, its first focus, and the empty intro and ending cells;
+   - the lanes grid's keys across value and playing lanes, and the empty intro and ending cells;
    - a lane made taller and kept; a malformed height dropped.
 E3a1. Points in the engine, the song's: `SetKind.Points` and its grammar, the `SongSets.Points` property (the lists
    kept out of `All`), `Check`'s Points branch (Sets.cs:1080, 1101) and its refusals (a lane not classed or taking none

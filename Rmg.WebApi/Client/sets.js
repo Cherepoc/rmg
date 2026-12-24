@@ -106,8 +106,8 @@ export const servedLineValues = (part) => (served ?? []).filter((x) => isLineVal
 /** Whether a choice is set at a part's cell as one of its Values: who plays, the part's instrument, whether it solos (group "solos"), its line's values and its effects (group "partEffects"). */
 export const isCellValue = (choice) => isPlays(choice) || isInstrument(choice) || isLineValue(choice) || ["solos", "partEffects"].includes(deviceOf(choice)?.group);
 
-/** The grid's row a set is shown on: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (rowOf). */
-export const rowOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : rowOf(set.choice)));
+/** The grid's row a set is shown on, none for the section's effects and tricks, shown at its head, whichever part they are of: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (rowOf). */
+export const rowOfSet = (set) => (isEffect(set.choice) ? null : isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : rowOf(set.choice)));
 
 /** The part or the drum role a set is of: who plays' its part, its option; an instrument's its part; a device's its part's (devicePartOf); another's its choice's (subjectOf). */
 export const subjectOfSet = (set) => (isPlays(set.choice) ? set.option : instrumentPartOf(set.choice) ?? (isDevice(set.choice) ? devicePartOf(deviceOf(set.choice), set.option) : subjectOf(set.choice)));

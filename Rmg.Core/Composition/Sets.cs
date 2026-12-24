@@ -129,7 +129,7 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 
     /// <summary>
     ///     What its options are where the editor places their rows by them (<see cref="SetOptions" />): parts, each option's row
-    ///     at its part's cell, or the drums' roles, a drum's row in the tab of the role it plays; none for any other.
+    ///     at its part's cell, but a section's effect's at its head, or the drums' roles, a drum's row in the tab of the role it plays; none for any other.
     /// </summary>
     public SetOptions? OptionsAre { get; init; }
 
@@ -157,7 +157,7 @@ public sealed record Settable(string Name, SetKind Kind, ImmutableArray<string> 
 /// <summary>What an entry's options are, where the editor places its rows by them (<see cref="Settable.OptionsAre" />).</summary>
 public enum SetOptions
 {
-    /// <summary>Parts, by their names (<see cref="GenreChoices.Name" />), each option's row at its part's cell: a part's level, who solos.</summary>
+    /// <summary>Parts, by their names (<see cref="GenreChoices.Name" />), each option's row at its part's cell, but a section's effect's at its head: a part's level, who solos, a line's chord.</summary>
     Parts,
 
     /// <summary>The drums' roles (<see cref="DrumRole" />), a drum's row in the Drums cell's tab of the role it plays: a drum's role.</summary>
@@ -543,7 +543,7 @@ public sealed class SongSets
             [..GenreChoices.Instruments[x.Role].Options.Select(o => o.Name)], null, null, false, SetLanding.Stage, false)
         {
             Names = NamesOf(GenreChoices.Instruments[x.Role]), Part = x.Role,
-            Words = [new("Instrument", "The instrument the part plays in the section. Its notes move to its register; its rhythm, its voicings and its articulations stay those of its own instrument.", "", [])]
+            Words = [new("Instrument", "The instrument the part plays in the section. Its notes move to its register; its rhythm, its voicings and its articulations stay those written for the instrument the song chose.", "", [])]
         });
 
     /// <summary>
@@ -566,7 +566,7 @@ public sealed class SongSets
     /// <summary>Whether a section's bass plays in octaves, its weak notes after one of the same chord an octave from it (<see cref="GenreChoices.OctaveBass" />).</summary>
     public static Settable OctaveBass { get; } = new("octaveBass", SetKind.Switch, ["octaves"], null, null, false, SetLanding.Section, false) {
         Names = NamesOf(GenreChoices.OctaveBass), Group = SetGroup.Style, Part = TrackRole.Bass, Chances = ChancesOf("octaves", "octaveBass.sections"),
-        Words = [new("Octaves", "Whether the bass plays a weak note after another of the same chord an octave from it; a walk, a doubled line or a note leading into the next chord keeps its own.",
+        Words = [new("Octaves", "Whether the bass plays a weak note after another of the same chord an octave from it; a walk, a doubled line or a note leading into the next chord stays as it is.",
             LineVaries, ["no octaves", "octaves"])]
     };
 
@@ -729,7 +729,7 @@ public sealed class SongSets
     {
         Names = NamesOf(GenreChoices.Planing, "sections"), Group = SetGroup.Effects, Chances = ChancesOf("planing", "planing.sections"),
         Words = [new("Planing", "Whether every chord takes the home chord's shape, slid up or down to its root, as parallel chords slide.",
-            "Its slides and whether its chords take modes of their own still vary as the section draws them.", ["chords in the key", "planed chords"])]
+            "Its slides and whether its chords each take a different mode still vary as the section draws them.", ["chords in the key", "planed chords"])]
     };
 
     /// <summary>
@@ -801,7 +801,7 @@ public sealed class SongSets
     public static Settable SoloAnswers { get; } = new("soloAnswers", SetKind.Switch, ["answers"], null, null, false, SetLanding.Stage, false)
     {
         Names = NamesOf(GenreChoices.SoloAnswers), Group = SetGroup.Effects, Chances = ChancesOf("answers", "soloAnswers.sections"),
-        Words = [new("Solo answers", "Whether the solo part answers the melody in the gaps between its phrases with short lines of its own.",
+        Words = [new("Solo answers", "Whether the solo part answers the melody in the gaps between its phrases with short new lines.",
             "Which gaps it answers and its lines still vary as the song draws them.", ["no answers", "the solo part answers"])]
     };
 
@@ -811,7 +811,7 @@ public sealed class SongSets
     /// </summary>
     public static Settable LineChords { get; } = new("lineChords", SetKind.Switch, ["riff", "melody"], null, null, false, SetLanding.Stage, false)
     {
-        Names = NamesOf(GenreChoices.LineChords), Group = SetGroup.Effects, Chances = ChancesOf("riff", "lineChords.riff").Add("melody", ["lineChords.melody"]),
+        Names = NamesOf(GenreChoices.LineChords), Group = SetGroup.Effects, OptionsAre = SetOptions.Parts, Chances = ChancesOf("riff", "lineChords.riff").Add("melody", ["lineChords.melody"]),
         Words =
         [
             new("Riff's chord", "Whether the riff lands on a chord where the section starts, as a guitar hits one with the crash.", "How many notes it stacks still varies as the song draws it.",
@@ -921,7 +921,7 @@ public sealed class SongSets
     internal static string NameOfEffect(PartEffect effect) => GenreChoices.Name(effect.ToString());
 
     // what may still vary under an effect switched
-    private const string EffectVaries = "Its settings are the part's own, as the song draws them.";
+    private const string EffectVaries = "The song chooses its settings for each part.";
 
     // each effect's words for a part, the bass's echo blurring its low notes
     private static ImmutableDictionary<string, SetWords> EffectWords(TrackRole role) => new Dictionary<string, SetWords>
@@ -991,7 +991,7 @@ public sealed class SongSets
             new("Twin", "Whether a solo of one pitched part is played by a second part with it a third away, a twin-guitar break.", SoloVaries, ["one part", "twinned"]),
             new("Hits", "Whether the band strikes its chord together under a drum solo, every bar or every second, rather than resting.",
                 "Whether it strikes every bar or every second still varies as the song draws it.", ["the band resting", "the band's hits"]),
-            new("Own line", "Whether a pitched solo plays a line of its own over the chords rather than on the melody's.", SoloVaries, ["on the melody", "a line of its own"]),
+            new("Solo's line", "Whether a pitched solo plays a new line over the chords, rather than a variation on the melody.", SoloVaries, ["on the melody", "a new line"]),
             new("Rolls", "Whether a solo on the melody rolls 8ths of its chords round the tune's notes, as a bluegrass break does.", SoloVaries, ["the tune as sung", "rolled round the tune"]),
             new("Backgrounds", "Whether the riff or the counter-melody backs a pitched solo's later passes, where it plays two or more and the part would rest.",
                 "How it backs them still varies as the song draws it.", ["no backing", "backed"])
@@ -1171,7 +1171,7 @@ public sealed class SongSets
         ..GenreChoices.Rhythms.Select(x => RhythmEntry(x.Key, x.Value)),
         ..GenreChoices.PartFeels.Select(x => PartPoolEntry(PartOf(x.Key), x.Value, "Feel", "A bar or a lead may still change it here and there.")),
         ..GenreChoices.Figures.Select(x => PartPoolEntry(Figures.RoleOf(x.Key), x.Value, "Figure", "A rule of the section may still play another figure here.")),
-        ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its own rhythm, or a figure that breaks them.")),
+        ..GenreChoices.PartArpeggios.Select(x => PartPoolEntry(x.Key, x.Value, "Arpeggio", "Heard only where the part breaks its chords: under its usual rhythm, or a figure that breaks them.")),
         ..LineValues
     ];
 
@@ -1198,7 +1198,7 @@ public sealed class SongSets
         PartEntries
             .Append(SectionEntry(GenreChoices.SectionLength, SetLanding.Section, "Bars", null))
             .Append(SectionEntry(GenreChoices.Progression, SetLanding.Section, "Chords",
-                "The section's chords: the song's own, a progression the genre names, or your own numerals, each a degree of the section's mode above its key, the mode making each chord major, minor or diminished. A passing chord, a turnaround or a borrowed chord may still colour it."))
+                "The section's chords: those the song chose, a progression the genre names, or numerals you type, each a degree of the section's mode above its key, the mode making each chord major, minor or diminished. A passing chord, a turnaround or a borrowed chord may still colour it."))
             .Append(SectionEntry(GenreChoices.HarmonicRhythm, SetLanding.Section, "Chords' pace", "How often the section's chords change. A pace its phrase does not share alike is not offered."))
             .Append(SectionEntry(GenreChoices.Texture, SetLanding.Appearance, "How the parts come in", null, GenreChoices.Alone))
             .Concat(ByHand)

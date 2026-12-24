@@ -429,7 +429,7 @@ public sealed class PlayingLanesTest(Site site)
     }
 
     [Test]
-    public async Task TheLanesGridsKeys_CrossValueAndPlayingLanes_ItsFirstFocusAtTheCursor_AndItsIntroAndEndingCells()
+    public async Task TheLanesKeys_CrossValueAndPlayingLanes_AndTheirIntroAndEndingCells()
     {
         var (page, answer) = await Open(site, LongSong, Shown("section.mode", "lane:fade", BassVelocity));
         await using var _page = page;
@@ -440,25 +440,23 @@ public sealed class PlayingLanesTest(Site site)
         // the song's value lanes, the mode among them, then its playing lanes, the fade among them; then the parts' lanes, each part's values before its playing lanes, the bass's velocity among them
         var fade = Array.IndexOf(rows, "lane:fade");
         await Assert.That(Array.IndexOf(rows, "section.mode")).IsBetween(0, fade - 1);
-        await Assert.That(rows.Take(fade).All(x => !x.StartsWith("lane:"))).IsTrue();
+        await Assert.That(rows.Take(fade).SkipWhile(x => !x.StartsWith("lane:")).All(x => x.StartsWith("lane:"))).IsTrue();
         var velocity = Array.IndexOf(rows, BassVelocity);
         await Assert.That(velocity).IsGreaterThan(fade);
 
-        // the cursor put in the 2nd section: Tab from the grid into the lanes at the first lane's cell there
-        var second = view.GetProperty("appearances")[1];
-        await ClickRuler(page, second.GetProperty("start").GetDouble() + 2);
-        await page.Page.Locator(".map-grid [tabindex='0']").FocusAsync();
-        await page.Page.Locator(".map-grid [tabindex='0']").PressAsync("Tab");
+        // down from the 2nd section's head into the song's first lane
+        await page.Page.Locator(".map-head").Nth(1).ClickAsync();
+        await page.Page.Keyboard.PressAsync("ArrowDown");
         await Assert.That(await IsFocused(Cell(page, rows[0], 1))).IsTrue();
 
         // ↓ from a value lane into a playing lane and on, the same appearance
         foreach (var _ in rows.Take(fade)) await page.Page.Keyboard.PressAsync("ArrowDown");
         await Assert.That(await IsFocused(Cell(page, "lane:fade", 1))).IsTrue();
-        foreach (var _ in rows.Take(velocity).Skip(fade)) await page.Page.Keyboard.PressAsync("ArrowDown");
+        await Cell(page, BassVelocity, 1).FocusAsync();
         await Assert.That(await IsFocused(Cell(page, BassVelocity, 1))).IsTrue();
         await Assert.That(await Cell(page, BassVelocity, 1).GetAttributeAsync("aria-selected")).IsEqualTo("true");
         // selecting the bass's cell in the grid
-        await Assert.That(await page.Page.Locator(".map-grid [role=row]:has([role=rowheader][data-part='bass']) [role=gridcell]").Nth(1).GetAttributeAsync("aria-selected")).IsEqualTo("true");
+        await Assert.That(await page.Page.Locator(".map-cell[data-part='bass']").Nth(1).GetAttributeAsync("aria-selected")).IsEqualTo("true");
         await Assert.That((await Cell(page, BassVelocity, 1).GetAttributeAsync("aria-label"))!).Matches(@"^Bass velocity in .+: \d+(\.\d)?(–\d+(\.\d)?)? MIDI$");
 
         // End to the ending's cell, the song's tail in it, Home to the intro's; on a value lane both empty
@@ -468,15 +466,20 @@ public sealed class PlayingLanesTest(Site site)
         await Cell(page, BassVelocity, order).PressAsync("Home");
         await Assert.That(await IsFocused(Cell(page, BassVelocity, -1))).IsTrue();
         await Assert.That(await Cell(page, BassVelocity, -1).GetAttributeAsync("data-place")).IsEqualTo("intro");
-        foreach (var _ in rows.Take(velocity)) await page.Page.Keyboard.PressAsync("ArrowUp");
+        // ↑ from a part's first lane's intro into the part's row, the first section's cell
+        var ofBass = await page.Page.EvaluateAsync<string[]>("() => [...document.querySelectorAll(\".map-value-lanes[data-owner='bass'] [role=row]\")].map(x => x.dataset.key)");
+        foreach (var _ in ofBass.TakeWhile(x => x != BassVelocity)) await page.Page.Keyboard.PressAsync("ArrowUp");
+        await page.Page.Keyboard.PressAsync("ArrowUp");
+        await Assert.That(await IsFocused(page.Page.Locator(".map-cell[data-part='bass']").First)).IsTrue();
+        await Cell(page, rows[0], -1).FocusAsync();
         await Assert.That(await IsFocused(Cell(page, rows[0], -1))).IsTrue();
         await Assert.That(await Cell(page, rows[0], -1).GetAttributeAsync("aria-label")).EndsWith(" in the intro: no value");
         await Assert.That((await Cell(page, rows[0], -1).GetAttributeAsync("class"))!.Split(' ')).Contains("is-blank");
         await Cell(page, rows[0], -1).PressAsync("End");
         await Assert.That(await Cell(page, rows[0], order).GetAttributeAsync("aria-label")).EndsWith(" in the ending: no value");
-        // and ↑ from the first lane's ending into the grid's last row, the song's tail's first column
+        // and ↑ from the first lane's ending into the column heads, the song's tail's first
         await Cell(page, rows[0], order).PressAsync("ArrowUp");
-        var last = page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").Last.Locator("[role=gridcell]").Nth(order);
+        var last = page.Page.Locator(".map-head").Nth(order);
         await Assert.That(await IsFocused(last)).IsTrue();
 
         // on a playing lane, Delete says no point is selected, Shift+Delete no change, the take keys where takes are
@@ -488,7 +491,7 @@ public sealed class PlayingLanesTest(Site site)
             await Assert.That(await page.Status()).IsEqualTo(said).Because(key);
         }
 
-        await Assert.That(await page.Page.Locator(".map-value-lanes [tabindex='0']").CountAsync()).IsEqualTo(1);
+        await Assert.That(await page.Page.Locator(".map-grid [tabindex='0']").CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }
 

@@ -225,7 +225,7 @@ public static class LaneEntries
         ReadOnly("detune", CompositionStateKinds.Detune, "Detune", "cents", 0),
         // as the realizer reads them, each bar's
         ReadOnly("length", StateKinds.NextNoteDurationFactor, "Length", "of the way on", 2, Realizer.NextNoteDurationFactor) with { PerBar = true },
-        ReadOnly("lengthPower", StateKinds.QuarterNoteDurationPower, "Own length", "beats", 2, Realizer.QuarterNoteDuration) with { PerBar = true },
+        ReadOnly("lengthPower", StateKinds.QuarterNoteDurationPower, "Note length", "beats", 2, Realizer.QuarterNoteDuration) with { PerBar = true },
         ReadOnly("legato", CompositionStateKinds.Legato, "Legato", "", 0),
         ReadOnly("palmMute", CompositionStateKinds.PalmMute, "Palm mute", "", 0),
         ReadOnly("strum", CompositionStateKinds.Strum, "Strum", "beats", 3),

@@ -156,7 +156,7 @@ public sealed class LanesTest(Site site)
     }
 
     [Test]
-    public async Task TheDefault_ShowsTheRarestChanges_NotAConstantKey_NorOneMovingEverySection()
+    public async Task TheDefault_ShowsALaneOfEachPart_AndTheRarestChanges_NoneMovingEverySection()
     {
         var (page, view) = await Open(site);
         await using var _page = page;
@@ -165,29 +165,26 @@ public sealed class LanesTest(Site site)
         var shown = await Shown(page);
         await Assert.That(shown).IsNotEmpty();
 
-        // exactly the N that change least often, at least once, those that change as often in Lanes ▾'s order: the song's,
-        // then each part's in the grid's, each in the entries' order
+        // beside the sections' key and mode the N lanes, each part that plays in the song having one of them
+        string[] sections = ["section.key", "section.mode"];
         var parts = RowParts.Where(x => view.GetProperty("appearances").EnumerateArray().Any(a => a.GetProperty("plays").EnumerateArray().Any(y => y.GetString() == x))).ToArray();
-        var order = entries.EnumerateArray().Select(x => x.GetProperty("name").GetString()!).ToList();
-        var listed = changes.Keys.Where(x => PartOf(entries, x) is not { } part || parts.Contains(part))
-            .OrderBy(x => PartOf(entries, x) is { } part ? Array.IndexOf(parts, part) : -1)
-            .ThenBy(x => order.IndexOf(EntryOf(entries, x).Entry.GetProperty("name").GetString()!))
-            .ThenBy(x => EntryOf(entries, x) is (var entry, { } option) ? entry.GetProperty("options").EnumerateArray().Select(y => y.GetString()).ToList().IndexOf(option) : 0)
-            .ToArray();
-        var expected = listed.Where(x => changes[x] > 0).OrderBy(x => changes[x]).Take(DefaultLanes()).ToArray();
-        Console.WriteLine($"expected: {string.Join(", ", expected.Select(x => $"{x} {changes[x]}"))}");
-        await Assert.That(shown).IsEquivalentTo(expected);
-        await Assert.That(shown.Length).IsEqualTo(DefaultLanes());
+        await Assert.That(shown).Contains("section.key").And.Contains("section.mode");
+        await Assert.That(shown.Except(sections).Count()).IsBetween(DefaultLanes() - sections.Length, DefaultLanes());
+        foreach (var part in parts) await Assert.That(shown.Any(x => PartOf(entries, x) == part)).IsTrue().Because(part);
+
+        // each of them changing, or its part's one lane, its instrument
+        foreach (var key in shown.Except(sections).Where(x => changes[x] == 0))
+        {
+            await Assert.That(key).StartsWith("section.instrument.");
+            await Assert.That(shown.Count(x => PartOf(entries, x) == PartOf(entries, key))).IsEqualTo(1);
+        }
 
         // the energy moves every section, and the meter is one value throughout (a key with one value)
         var energies = Order(view).Count(x => ValueAt(x, "section.energy", null, "drawn") is not null);
         await Assert.That(changes["section.energy"]).IsGreaterThanOrEqualTo(energies - 2).Because("the energy moving nearly every section");
-        await Assert.That(changes["section.energy"]).IsGreaterThan(shown.Max(x => changes[x]));
         await Assert.That(changes["section.meter"]).IsEqualTo(0);
         await Assert.That(shown).DoesNotContain("section.energy");
         await Assert.That(shown).DoesNotContain("section.meter");
-        // every key with a value in one appearance alone, or one value throughout, left out
-        foreach (var key in changes.Where(x => x.Value == 0).Select(x => x.Key)) await Assert.That(shown).DoesNotContain(key);
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -343,17 +340,19 @@ public sealed class LanesTest(Site site)
         await page.Until(async () => await Menu(page).Locator(".map-lanes-item:visible").CountAsync() > 1, "the filter showing every lane");
 
         // Show all that change, then Hide all, by the keyboard
+        // beside those the song opened with
+        var all = changing.Union(await Shown(page)).ToArray();
         await filter.PressAsync("Tab");
         await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.textContent")).IsEqualTo("Show all that change");
         await page.Page.Locator(".map-lanes-show").PressAsync("Enter");
-        await page.Until(async () => (await Shown(page)).Length == changing.Length, "every lane that changes shown");
-        await Assert.That(await Shown(page)).IsEquivalentTo(changing);
+        await page.Until(async () => (await Shown(page)).Length == all.Length, "every lane that changes shown");
+        await Assert.That(await Shown(page)).IsEquivalentTo(all);
         foreach (var key in changing) await Assert.That(await Tick(page, key).IsCheckedAsync()).IsTrue().Because(key);
         await page.Page.Locator(".map-lanes-show").PressAsync("Tab");
         await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.textContent")).IsEqualTo("Hide all");
         await page.Page.Locator(".map-lanes-hide").PressAsync("Enter");
         await page.Until(async () => await page.Page.Locator(".map-value-lane").CountAsync() == 0, "every lane hidden");
-        await Assert.That(await Lanes(page).IsVisibleAsync()).IsFalse();
+        await Assert.That(await page.Page.Locator(".map-value-lanes:visible").CountAsync()).IsEqualTo(0);
 
         // Escape closes it, focus back on Lanes ▾
         await page.Page.Locator(".map-lanes-hide").PressAsync("Escape");
@@ -416,6 +415,7 @@ public sealed class LanesTest(Site site)
             }
 
             await Assert.That(await Lane(page, key).Locator("[role=gridcell]").CountAsync()).IsEqualTo(order + 2);
+            var isAfterEmpty = false;
             for (var c = 0; c < order; c++)
             {
                 var segment = Segment(page, key, c);
@@ -431,12 +431,15 @@ public sealed class LanesTest(Site site)
                     await Assert.That(label).EndsWith(plays ? ": no value" : ": rests");
                     if (plays) undecided++;
                     else rests++;
+                    // its words written again after it
+                    isAfterEmpty = true;
                     continue;
                 }
 
                 var isChange = before is null || before != value;
                 await Assert.That(classes).Contains(isChange ? "is-change" : "is-run").Because($"{key} at {c}");
-                await Assert.That(await segment.Locator(".map-value-word").CountAsync()).IsEqualTo(isChange ? 1 : 0).Because($"{key} at {c}");
+                await Assert.That(await segment.Locator(".map-value-word").CountAsync()).IsEqualTo(isChange || isAfterEmpty ? 1 : 0).Because($"{key} at {c}");
+                isAfterEmpty = false;
                 // a tick at its start, a change's solid, a run's faint
                 var (width, alpha) = await TickOf(segment);
                 await Assert.That(width).IsEqualTo("1px");
@@ -474,8 +477,8 @@ public sealed class LanesTest(Site site)
         await Button(page).ClickAsync();
         await Menu(page).GetByRole(AriaRole.Button, new() { Name = "Show all that change" }).ClickAsync();
         await page.Page.Keyboard.PressAsync("Escape");
-        var cut = await page.Page.Locator(".map-value-word").EvaluateAllAsync<string[][]>(
-            "xs => xs.filter(x => x.scrollWidth > x.clientWidth).map(x => [x.textContent, x.parentElement.title, x.parentElement.getAttribute('aria-label'), getComputedStyle(x).textOverflow])");
+        var cut = await page.Page.Locator(".map-value-text").EvaluateAllAsync<string[][]>(
+            "xs => xs.filter(x => x.scrollWidth > x.clientWidth).map(x => [x.textContent, x.closest('.map-value').title, x.closest('.map-value').getAttribute('aria-label'), getComputedStyle(x).textOverflow])");
         await Assert.That(cut).IsNotEmpty().Because("a word too long for its segment at 4 pixels a second");
         foreach (var x in cut)
         {
@@ -488,62 +491,121 @@ public sealed class LanesTest(Site site)
     }
 
     [Test]
-    public async Task TheLanesGrid_IsOneTabStop_BetweenTheGridAndZoomOut_ItsArrows_AndUpIntoTheGridsLastRow()
+    public async Task TheGridAndItsLanes_AreOneTabStop_TheirArrowsCrossingEachRowsLanes()
     {
-        var (page, view) = await Open(site);
+        var (page, _) = await Open(site, script: KeepFirst("""{"shown":["section.mode","feel.melody","figure.chords","feel.chords"],"hidden":[],"heights":{}}"""));
         await using var _page = page;
-        // every lane of the grid, value and playing, in its order
-        var shown = await page.Page.Locator(".map-value-lanes [role=row]").EvaluateAllAsync<string[]>("xs => xs.map(x => x.dataset.key)");
-        await Assert.That(shown.Length).IsGreaterThanOrEqualTo(2);
-        await Assert.That(await Lanes(page).GetAttributeAsync("role")).IsEqualTo("grid");
-        await Assert.That(await Lanes(page).GetAttributeAsync("aria-label")).IsEqualTo("Lanes grid");
-        await Assert.That(await Lanes(page).Locator("[tabindex='0']").CountAsync()).IsEqualTo(1);
-        var head = Lane(page, shown[0]).GetByRole(AriaRole.Rowheader);
-        await Assert.That(await head.CountAsync()).IsEqualTo(1);
+        await page.Until(() => Lane(page, "feel.chords").IsVisibleAsync(), "the lanes chosen shown");
+        var grid = page.Page.Locator(".map-grid");
+        await Assert.That(await grid.Locator("[tabindex='0']").CountAsync()).IsEqualTo(1);
 
-        // Tab from the grid into the lanes, at the first lane's first segment, and on to − Fit +
-        await page.Page.Locator(".map-grid [tabindex='0']").FocusAsync();
-        await page.Page.Locator(".map-grid [tabindex='0']").PressAsync("Tab");
-        var first = Segment(page, shown[0], 0);
-        await Assert.That(await first.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await first.PressAsync("Tab");
+        // the grid's rows and their lanes in the order they are seen: down from the 2nd section's head through every one of them, and back up
+        var column = page.Page.Locator(".map-head").Nth(1);
+        await column.ClickAsync();
+        var order = await page.Page.EvaluateAsync<string[]>(
+            "() => [...document.querySelectorAll('.map-grid [role=row]')].map(x => x.dataset.key ?? x.querySelector('[role=rowheader]')?.dataset.part ?? 'heads')");
+        await Assert.That(order.First()).IsEqualTo("heads");
+        await Assert.That(Array.IndexOf(order, "section.mode")).IsBetween(1, Array.IndexOf(order, "melody") - 1);
+        await Assert.That(Array.IndexOf(order, "feel.melody")).IsBetween(Array.IndexOf(order, "melody") + 1, Array.IndexOf(order, "chords") - 1);
+        const string focused = "() => { const row = document.activeElement.closest('[role=row]'); return row.dataset.key ?? row.querySelector('[role=rowheader]')?.dataset.part ?? 'heads'; }";
+        foreach (var (row, i) in order.Select((x, i) => (x, i)))
+        {
+            await Assert.That(await page.Page.EvaluateAsync<string>(focused)).IsEqualTo(row);
+            await Assert.That(await grid.Locator("[tabindex='0']").CountAsync()).IsEqualTo(1);
+            if (i < order.Length - 1) await page.Page.Keyboard.PressAsync("ArrowDown");
+        }
+
+        foreach (var row in order.Reverse())
+        {
+            await Assert.That(await page.Page.EvaluateAsync<string>(focused)).IsEqualTo(row);
+            if (row != "heads") await page.Page.Keyboard.PressAsync("ArrowUp");
+        }
+
+        // Tab from a lane's segment out of the grid, and back to it
+        var segment = Segment(page, "feel.melody", 1);
+        await segment.FocusAsync();
+        await segment.PressAsync("Tab");
         await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.className")).IsEqualTo("map-zoom-out");
-        await page.Page.Locator(".map-zoom-out").PressAsync("Shift+Tab");
-        await Assert.That(await first.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+        await page.Page.Keyboard.PressAsync("Shift+Tab");
+        await Assert.That(await segment.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
 
-        // ← → Home End along a lane, End to the ending's cell after the song's order and Home to the intro's, ↑ ↓ between lanes
-        await first.PressAsync("ArrowRight");
-        await Assert.That(await Segment(page, shown[0], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Segment(page, shown[0], 1).PressAsync("ArrowDown");
-        await Assert.That(await Segment(page, shown[1], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Segment(page, shown[1], 1).PressAsync("End");
-        var ending = Order(view).Length;
-        await Assert.That(await Segment(page, shown[1], ending).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Assert.That(await Segment(page, shown[1], ending).GetAttributeAsync("data-place")).IsEqualTo("ending");
-        await Segment(page, shown[1], ending).PressAsync("Home");
-        await Assert.That(await Segment(page, shown[1], -1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Assert.That(await Segment(page, shown[1], -1).GetAttributeAsync("data-place")).IsEqualTo("intro");
-        await Segment(page, shown[1], -1).PressAsync("ArrowRight");
-        await Assert.That(await Segment(page, shown[1], 0).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Segment(page, shown[1], 0).PressAsync("ArrowRight");
-        await Segment(page, shown[1], 1).PressAsync("ArrowUp");
-        await Assert.That(await Segment(page, shown[0], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Assert.That(await Lanes(page).Locator("[tabindex='0']").CountAsync()).IsEqualTo(1);
-
-        // ↑ from the first lane into the grid's last row at the same appearance, and ↓ back
-        await Segment(page, shown[0], 1).PressAsync("ArrowUp");
-        var cell = page.Page.Locator(".map-grid [role=row]:has([role=rowheader])").Last.Locator("[role=gridcell]").Nth(1);
-        await Assert.That(await cell.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Assert.That(await cell.GetAttributeAsync("aria-selected")).IsEqualTo("true");
-        await cell.PressAsync("ArrowDown");
-        await Assert.That(await Segment(page, shown[0], 1).EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-
-        // I to the inspector; Escape to the corner
-        await Segment(page, shown[0], 1).PressAsync("i");
+        // End to the ending's cell, Home to the intro's; I to the inspector; Escape to the corner
+        await segment.PressAsync("End");
+        await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.dataset.place")).IsEqualTo("ending");
+        await page.Page.Keyboard.PressAsync("Home");
+        await Assert.That(await page.Page.EvaluateAsync<string>("() => document.activeElement.dataset.place")).IsEqualTo("intro");
+        await page.Page.Keyboard.PressAsync("i");
         await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.querySelector('.map-inspector').contains(document.activeElement)")).IsTrue();
-        await Segment(page, shown[0], 1).FocusAsync();
-        await Segment(page, shown[0], 1).PressAsync("Escape");
+        await segment.FocusAsync();
+        await segment.PressAsync("Escape");
         await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.activeElement === document.querySelector('.map-corner')")).IsTrue();
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    [Test]
+    public async Task ARowsLanes_FoldAway_ByItsButtonAndV_KeptInThisBrowser_ChosenByItsOwnList()
+    {
+        var (page, _) = await Open(site, script: KeepFirst("""{"shown":["section.mode","feel.melody","feel.chords"],"hidden":[],"heights":{}}"""));
+        await using var _page = page;
+        await page.Until(() => Lane(page, "feel.melody").IsVisibleAsync(), "the lanes chosen shown");
+        var head = page.Page.Locator(".map-row-head[data-part='melody']");
+        var toggle = head.Locator(".map-lanes-toggle");
+        await Assert.That(await toggle.GetAttributeAsync("aria-expanded")).IsEqualTo("true");
+
+        // folded by its button, the row not selected by it, another part's lanes left; and so after a reload
+        await toggle.ClickAsync();
+        await Assert.That(await Lane(page, "feel.melody").CountAsync()).IsEqualTo(0);
+        await Assert.That(await Lane(page, "feel.chords").CountAsync()).IsEqualTo(1);
+        await Assert.That(await toggle.GetAttributeAsync("aria-expanded")).IsEqualTo("false");
+        await Assert.That(await head.GetAttributeAsync("aria-selected")).IsNotEqualTo("true");
+        await Assert.That(await page.Page.EvaluateAsync<string>("() => localStorage.getItem('rmg.map.lanes.folded')")).IsEqualTo("""["melody"]""");
+
+        // V on a cell of the row opens them, and on a segment folds them, focus on the row's cell at the same appearance
+        var cell = page.Page.Locator(".map-cell[data-part='melody']").Nth(1);
+        await cell.ClickAsync();
+        await cell.PressAsync("v");
+        await Segment(page, "feel.melody", 1).PressAsync("v");
+        await Assert.That(await Lane(page, "feel.melody").CountAsync()).IsEqualTo(0);
+        await Assert.That(await cell.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+
+        // its list, the melody's lanes alone, one ticked opening them; Escape back to the cell the key was pressed on
+        await cell.PressAsync("Shift+V");
+        var list = page.Page.GetByRole(AriaRole.Dialog, new() { Name = "Choose melody lanes", Exact = true });
+        var keys = await list.Locator("input[type=checkbox]").EvaluateAllAsync<string[]>("xs => xs.map(x => x.value)");
+        await Assert.That(keys).Contains("feel.melody");
+        await Assert.That(keys).DoesNotContain("feel.chords");
+        await Assert.That(await list.Locator("input[value='feel.melody']").IsCheckedAsync()).IsTrue();
+        var other = keys.First(x => x != "feel.melody");
+        await list.Locator($"input[value='{other}']").CheckAsync();
+        await Assert.That(await page.Page.Locator($".map-value-lanes[data-owner='melody'] [data-key='{other}']").CountAsync()).IsEqualTo(1);
+        await Assert.That(await Lane(page, "feel.melody").CountAsync()).IsEqualTo(1);
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(await list.CountAsync()).IsEqualTo(0);
+        await Assert.That(await cell.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+
+        // from a lane's cell too, drawn again by the tick: focus on the same cell again
+        var segment = Segment(page, "feel.melody", 1);
+        await segment.PressAsync("Shift+V");
+        await list.Locator($"input[value='{other}']").UncheckAsync();
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(await segment.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
+
+        // the sections' list, by the button in the corner, which a second press closes
+        var picker = page.Page.Locator(".map-corner .map-lanes-pick");
+        await picker.ClickAsync();
+        list = page.Page.GetByRole(AriaRole.Dialog, new() { Name = "Choose song and section lanes", Exact = true });
+        await Assert.That(await list.Locator("input[value='section.mode']").IsCheckedAsync()).IsTrue();
+        await picker.ClickAsync();
+        await Assert.That(await list.CountAsync()).IsEqualTo(0);
+
+        // with none chosen there is nothing to fold: no button, and V opens the list
+        await picker.ClickAsync();
+        await list.Locator(".map-lanes-hide").ClickAsync();
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(await page.Page.Locator(".map-corner .map-lanes-toggle").IsVisibleAsync()).IsFalse();
+        await page.Page.Locator(".map-corner").ClickAsync(new() { Position = new() { X = 20, Y = 8 } });
+        await page.Page.Keyboard.PressAsync("v");
+        await Assert.That(await list.CountAsync()).IsEqualTo(1);
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -567,7 +629,7 @@ public sealed class LanesTest(Site site)
         await Assert.That(await Segment(page, "feel.counterMelody", rests).GetAttributeAsync("aria-label"))
             .IsEqualTo($"Counter-melody's feel in {char.ToLowerInvariant(restsWhere![0]) + restsWhere[1..]}: rests");
         // its title the same words, as a sentence
-        await Assert.That(await Segment(page, "section.mode", 1).GetAttributeAsync("title")).IsEqualTo(await Segment(page, "section.mode", 1).GetAttributeAsync("aria-label"));
+        await Assert.That(await Segment(page, "section.mode", 1).GetAttributeAsync("title")).IsEqualTo($"{await Segment(page, "section.mode", 1).GetAttributeAsync("aria-label")}. Click to choose it, or drag it over the sections beside it");
         await Assert.That(page.Errors).IsEmpty();
     }
 
@@ -577,7 +639,7 @@ public sealed class LanesTest(Site site)
         var (page, _) = await Open(site);
         await using var _page = page;
         var boxes = await page.Page.EvaluateAsync<double[]>(
-            "() => [document.querySelector('.map-lanes > .map-playhead'), document.querySelector('.map-value-lanes')].map(x => x.getBoundingClientRect()).flatMap(r => [r.top, r.bottom, r.height])");
+            "() => [document.querySelector('.map-lanes > .map-playhead'), document.querySelector('.map-value-lanes:not([hidden])')].map(x => x.getBoundingClientRect()).flatMap(r => [r.top, r.bottom, r.height])");
         await Assert.That(boxes[5]).IsGreaterThan(0);
         await Assert.That(boxes[0]).IsLessThanOrEqualTo(boxes[3]);
         await Assert.That(boxes[1]).IsGreaterThanOrEqualTo(boxes[4] - 0.5);
@@ -598,7 +660,7 @@ public sealed class LanesTest(Site site)
         await page.Until(async () => Math.Abs(await Cursor(page) - start) < 0.02, "the cursor at the appearance's start");
         await page.Until(async () => Math.Abs(await Playhead(page) - start) < 0.05, "the playhead with it, stopped");
         await Assert.That(await segment.EvaluateAsync<bool>("x => x === document.activeElement")).IsTrue();
-        await Assert.That(await Lanes(page).Locator("[tabindex='0']").CountAsync()).IsEqualTo(1);
+        await Assert.That(await page.Page.Locator(".map-grid [tabindex='0']").CountAsync()).IsEqualTo(1);
         await Assert.That(await IsPlaying(page)).IsFalse();
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -611,7 +673,7 @@ public sealed class LanesTest(Site site)
         await page.Until(() => page.Page.Locator("#map").IsVisibleAsync(), "the map offered");
         await page.Page.Locator("#map").ClickAsync();
         await page.Until(async () => await page.Page.Locator(".map-block").CountAsync() > 0, "the map showing the song's sections");
-        await Assert.That(await page.Page.Locator(".map-value-lanes").IsVisibleAsync()).IsFalse();
+        await Assert.That(await page.Page.Locator(".map-grid").IsVisibleAsync()).IsFalse();
         await Assert.That(await Button(page).IsVisibleAsync()).IsFalse();
         await Assert.That(page.Errors).IsEmpty();
     }
@@ -715,6 +777,35 @@ public sealed class LanesTest(Site site)
         await Assert.That(page.Errors).IsEmpty();
     }
 
+    [Test]
+    public async Task ALaneThatRepeatsAnothersValues_IsLeftOut_AndEveryPartHasALane()
+    {
+        await using var page = await SongPage.Open(site);
+        var result = await WithLanes<string[]>(page, """
+            (lanes) => {
+                const value = (option) => ({ drawn: { option, value: null }, used: { option, value: null } });
+                const entry = (name, part, kind = "pool") => ({ name, part, kind, options: ["x"], optionsAre: null });
+                const lane = (name, part) => ({ key: name, entry: entry(name, part), option: null, part, restsBy: null, isOverridden: false });
+                // the feel the same in the bass and the chords, but where the bass has none; another in the pad; the riff's
+                // nothing changing
+                const at = (feel, pad, bass = feel) => ({ plays: [], values: {
+                    "feel.chords": value(feel), ...(bass === null ? {} : { "feel.bass": value(bass) }), "feel.pad": value(pad),
+                    "section.instrument.bass": value("a"), "octave.riff": value("o"), "section.instrument.riff": value("b"), texture: value(feel) } });
+                const appearances = [at("x", "x"), at("y", "x", null), at("y", "y")];
+                const all = [lane("texture", null), lane("feel.chords", "chords"), lane("feel.bass", "bass"), lane("section.instrument.bass", "bass"), lane("feel.pad", "pad"), lane("octave.riff", "riff"), lane("section.instrument.riff", "riff")];
+                return [[...lanes.defaultLanes(appearances, all, 10)].join(), [...lanes.defaultLanes(appearances, all, 4)].join(),
+                    [...lanes.defaultLanes(appearances, all.map((x) => ({ ...x, isOverridden: x.key === "feel.bass" })), 0)].join(),
+                    // the bass's first, the chords' its again though the bass has none in one section; but one that changes there alone is shown
+                    [...lanes.defaultLanes(appearances, [lane("feel.bass", "bass"), lane("feel.chords", "chords"), lane("section.instrument.chords", "chords")], 10)].join(),
+                    [...lanes.defaultLanes([at("x", "x"), at("y", "x", null), at("x", "y")], [lane("feel.bass", "bass"), lane("section.instrument.bass", "bass"), lane("feel.chords", "chords")], 10)].join()];
+            }
+            """);
+        // the bass's feel the chords' again, so its instrument; the riff's instrument, as nothing of it changes; the song's
+        // after a lane for each part; and a repeat you have overridden shown
+        await Assert.That(result).IsEquivalentTo(["feel.chords,section.instrument.bass,feel.pad,section.instrument.riff,texture", "feel.chords,section.instrument.bass,feel.pad,section.instrument.riff", "feel.bass", "feel.bass,section.instrument.chords", "section.instrument.bass,feel.chords"]);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
     /// <summary>The songs the default is measured on, 64 of them, as the server serves their views, and the entries.</summary>
     private static async Task<(string Seed, JsonElement View)[]> Served(SongPage page)
     {
@@ -805,7 +896,7 @@ public sealed class LanesTest(Site site)
             withInstrument++;
             foreach (var n in ns)
             {
-                if (results[i].GetProperty("shown").GetProperty(n.ToString()).EnumerateArray().Any(x => IsInstrument(x.GetString()!))) showing[n]++;
+                if (results[i].GetProperty("shown").GetProperty(n.ToString()).EnumerateArray().Any(x => IsInstrument(x.GetString()!) && changes.ContainsKey(x.GetString()!))) showing[n]++;
                 if (results[i].GetProperty("placed").GetProperty(n.ToString()).EnumerateArray().Any(x => IsInstrument(x.GetString()!))) showingPlaced[n]++;
             }
         }
@@ -836,7 +927,7 @@ public sealed class LanesTest(Site site)
 
     /// <summary>
     ///     The calibration: the default (lanes.js DEFAULT_LANES) shows a changing instrument in most songs whose instrument
-    ///     changes, 25 of 32 (78%) of the report's 64 songs at 10 on 21 December 2026 (8 at 4, 17 at 6, 21 at 8); the bound wide, against
+    ///     changes, 29 of 32 (91%) of the report's 64 songs at 10 on 24 December 2026; the bound wide, against
     ///     the mechanism breaking. And the rule beside it: every song a key changes in shows a lane.
     /// </summary>
     [Test]
@@ -854,14 +945,72 @@ public sealed class LanesTest(Site site)
             if (changing.Length > 0) await Assert.That(shown).IsNotEmpty();
             if (!changing.Any(IsInstrument)) continue;
             withInstrument++;
-            if (shown.Any(IsInstrument)) showing++;
+            if (shown.Any(x => IsInstrument(x) && changing.Contains(x))) showing++;
         }
 
         var share = (double)showing / withInstrument;
         Console.WriteLine($"the default shows a changing instrument in {showing} of {withInstrument} songs whose instrument changes ({share:P0})");
         // 32 of 64 seen
         await Assert.That(withInstrument).IsGreaterThanOrEqualTo(16);
-        // 0.78 seen, 25 of 32
+        // 0.91 seen, 29 of 32
         await Assert.That(share).IsGreaterThanOrEqualTo(0.5);
+    }
+
+    /// <summary>A part's double stops and its riff's chord are its lanes, under its row, as every entry whose options are parts; and the last of a row's lanes hidden from its cell leaves focus on the row.</summary>
+    [Test]
+    public async Task ALaneThatNamesAPart_IsUnderIt_AndItsLastLaneHidden_LeavesFocusOnItsRow()
+    {
+        var (page, _) = await Open(site, script: KeepFirst("""{"shown":["lineChords.melody","lineChords.riff"],"hidden":[],"heights":{}}"""));
+        await using var _page = page;
+        await page.Until(async () => await page.Page.Locator(".map-value-lane").CountAsync() > 0, "the lanes shown");
+        foreach (var part in new[] { "melody", "riff" })
+            if (await Lane(page, $"lineChords.{part}").CountAsync() > 0)
+                await Assert.That(await Lane(page, $"lineChords.{part}").EvaluateAsync<string>("x => x.closest('.map-value-lanes').dataset.owner")).IsEqualTo(part);
+        await Assert.That(await Lane(page, "lineChords.melody").CountAsync()).IsEqualTo(1);
+
+        await Segment(page, "lineChords.melody", 1).FocusAsync();
+        await page.Page.Keyboard.PressAsync("Shift+V");
+        await page.Page.Locator(".map-lanes-hide").ClickAsync();
+        await page.Page.Keyboard.PressAsync("Escape");
+        await Assert.That(await page.Page.EvaluateAsync<bool>("() => document.activeElement === document.querySelectorAll(\".map-cell[data-part='melody']\")[1]")).IsTrue();
+        await Assert.That(await page.Page.Locator(".map-grid [tabindex='0']").CountAsync()).IsEqualTo(1);
+        await Assert.That(page.Errors).IsEmpty();
+    }
+
+    /// <summary>The song made in another genre from its row is another song of the same seed: the lanes it shows are the ones it opens with.</summary>
+    [Test]
+    [Arguments("Ambient")]
+    [Arguments("Any genre")]
+    public async Task AnotherGenreChosen_ShowsTheLanesTheSongOpensWithInIt(string genre)
+    {
+        await using var page = await OpenSong(site, "?song=lanes4", null);
+        await page.Until(async () => await page.Page.Locator(".map-value-lane").CountAsync() > 0, "the lanes shown");
+        var before = page.Requests.Count;
+        if (genre == "Ambient")
+        {
+            await page.Page.Locator(".map-corner").ClickAsync(new() { Position = new() { X = 20, Y = 8 } });
+            await page.Page.Locator(".map-inspector .map-value[data-value='genre'] select").SelectOptionAsync(new SelectOptionValue { Label = genre });
+        }
+        else
+        {
+            // the Composition panel's alone, its first preset drawn, whose settings name no genre
+            await page.Page.EvaluateAsync("() => { Math.random = () => 0; }");
+            await page.Page.Locator(".map-close").ClickAsync();
+            await page.Page.Locator("select[aria-label='Genre']").SelectOptionAsync("any");
+            await page.Until(() => Task.FromResult(page.Requests.Count > before), "the song asked for in a preset drawn");
+            await page.Settled();
+            await page.Page.Locator("#map").ClickAsync();
+        }
+        await page.Until(() => Task.FromResult(page.Requests.Count > before), $"the song asked for in {genre}");
+        await page.Settled();
+        await page.Until(async () => (await page.Page.Locator(".map-chip-button[data-value='genre']").TextContentAsync())! is { } chip && (genre == "Ambient" ? chip.Contains(genre) : !chip.Contains("None")), $"the song in {genre} shown");
+        var lanes = await Shown(page);
+        // chosen again, not those kept for a reload
+        await page.Page.EvaluateAsync("() => sessionStorage.clear()");
+        await page.Page.ReloadAsync();
+        await page.Until(async () => await page.Page.Locator(".map-value-lane").CountAsync() > 0, "the lanes shown again");
+        await page.Settled();
+        await Assert.That(await Shown(page)).IsEquivalentTo(lanes);
+        await Assert.That(page.Errors).IsEmpty();
     }
 }

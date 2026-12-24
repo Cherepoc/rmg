@@ -76,13 +76,13 @@ public static class LaneKinds
 
         // loudness and mix
         Lane("Velocity", "how hard a part's notes are struck, every layer's summed"),
-        ReadOnly(C + "AccentScale", "how a part's beats are accented, the note's own layer's"),
-        ReadOnly(C + "AccentTop", "how a part's beats are accented, the note's own layer's"),
-        ReadOnly(C + "AccentPeriod", "how a part's beats are accented, the note's own layer's"),
-        ReadOnly(C + "AccentPhase", "how a part's beats are accented, the note's own layer's"),
+        ReadOnly(C + "AccentScale", "how a part's beats are accented, set note by note"),
+        ReadOnly(C + "AccentTop", "how a part's beats are accented, set note by note"),
+        ReadOnly(C + "AccentPeriod", "how a part's beats are accented, set note by note"),
+        ReadOnly(C + "AccentPhase", "how a part's beats are accented, set note by note"),
         Lane("Fade", "how far the whole band is faded in"),
         Lane(C + "MixClosed", "how closed the whole mix's filter is"),
-        Lane(C + "Tone", "a part's brightness below its sound's own"),
+        Lane(C + "Tone", "how much darker a part plays than its instrument normally sounds"),
         Lane(C + "Pump", "how deep a pump ducks each beat"),
 
         // pitch and key

@@ -226,7 +226,7 @@ public sealed class OverrideBoxTest(Site site)
         var label = (await Head(page, second).GetAttributeAsync("data-label"))!;
         await Selected(page).Locator(".map-reach-option[data-reach='every']").ClickAsync();
         await Assert.That(await Box(row).IsCheckedAsync()).IsTrue();
-        await Assert.That(await State(row)).EndsWith($" · {char.ToLowerInvariant(label[0])}{label[1..]} plays its own: {said}");
+        await Assert.That(await State(row)).EndsWith($" · {char.ToLowerInvariant(label[0])}{label[1..]} is set separately: {said}");
         await Assert.That(await row.Locator(".map-use-every").CountAsync()).IsEqualTo(0);
 
         // at This, Use in every chorus on its own override's second line, moving it to every appearance

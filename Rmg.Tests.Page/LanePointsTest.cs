@@ -345,7 +345,7 @@ public sealed class LanePointsTest(Site site)
         var own = $"{chorus} lane.velocity.melody 1:1:+0.5 3:1:+0.5g {AtOf(view, 3)}";
         await Assert.That(Lists(request)).IsEquivalentTo([every, own]);
         await Assert.That(await page.Status()).StartsWith("Melody velocity in the 2nd chorus, bar 3 beat 1: +0.5, point added.");
-        await Assert.That(await page.Status()).Contains("The 2nd chorus: its own points, from every chorus'.");
+        await Assert.That(await page.Status()).Contains("The 2nd chorus: points set here only, copied from every chorus'.");
         await Assert.That(await Handles(page, Velocity, 3).CountAsync()).IsEqualTo(2);
         await Assert.That(await Cell(page, Velocity, 3).Locator(".map-playing-handle.is-hollow").CountAsync()).IsEqualTo(0);
         foreach (var column in new[] { 1, 5 })
