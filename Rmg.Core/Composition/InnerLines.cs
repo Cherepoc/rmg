@@ -130,7 +130,15 @@ internal static class InnerLines
         // appearance's own told where others suspend one; which of those it suspends, and how, as its chords draw, which may
         // be none (SongSets.InnerHarmony's words)
         bool Lined(double start, double end, bool unset) => unset && draft.LinedUnset is { } lined ? lined.Contains(start) : held.Lined(start, end);
-        bool Stopped(double start, double end, bool unset) => (unset ? song.Stopping.Unset : song.StopTime).Any(p => p.Start < end - 1e-9 && p.End > start + 1e-9);
+        // and one a hook intro plays as its chorus's, stopped where the chorus's is, whose notes it quotes (SongStages.HookIntro)
+        var intro = song.Form.Map.Intro.Kind == IntroKind.Hook && song.FirstChorus is var (chorus, index) && !song.Solos.ContainsKey(index)
+            ? (End: song.Form.Map.Origin - song.Form.Map.Meter.BarDuration, Source: chorus.Start)
+            : (End: 0.0, Source: 0.0);
+        bool Stopped(double start, double end, bool unset)
+        {
+            var (from, to) = start < intro.End - 1e-9 ? (intro.Source + start, intro.Source + Math.Min(end, intro.End)) : (start, end);
+            return (unset ? song.Stopping.Unset : song.StopTime).Any(p => p.Start < to - 1e-9 && p.End > from + 1e-9);
+        }
         // a chord an inner line set moves inside that it would not unset, whose suspension the chords' state, which holds the
         // line, cannot be asked: taken to suspend as drawn, as its shape is the chords' unlined
         bool Unasked(double start, double end) => held.Lined(start, end);

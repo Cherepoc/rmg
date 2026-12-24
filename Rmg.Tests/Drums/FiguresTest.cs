@@ -219,9 +219,12 @@ public sealed class FiguresTest
             Choices = genre.Choices.SetItem(GenreChoices.Meter.Name, ImmutableDictionary<string, Rmg.Core.Probabilities.ByConvention>.Empty.Add(MeterName(figure.In), new(1, 1, 1)))
         };
         var (notes, broken, brokenElsewhere) = (0, 0, 0);
-        // the wildest chords, which break the most, an edited song's set left out, an instrument that strums not among them
-        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 64), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1)))))))
+        // the wildest chords, which break the most, an edited song's set left out, an instrument that strums not among them; 64
+        // songs, and more until one breaks its chords elsewhere, as one in 16 does and none of 192 did at offset 20811000000
+        foreach (var song in TestCorpus.Streamed(Enumerable.Range(0, 1024), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Genre: genre, Facets: TestCorpus.FacetsOf((Facet.Chords, 1)))))))
         {
+            if (song.Seed >= 64 && brokenElsewhere > 0)
+                break;
             var playing = Playing(song, FigurePlayer.Chords, name);
             // but an appearance under a solo that plays another apart
             var apart = song.Trace.Concat(song.VariantTrace).Where(x => x.Point == TracePoints.FiguresUnderSolo).Select(x => ((int Index, ImmutableDictionary<FigurePlayer, string> Figures))x.Value!)
@@ -261,8 +264,7 @@ public sealed class FiguresTest
 
         Console.WriteLine($"{name}: {broken} of {notes} chords' notes in its sections broken, {brokenElsewhere} elsewhere");
         await Assert.That(notes).IsGreaterThan(0);
-        // seen 103 to 24024 elsewhere over 64 songs, every figure (offsets 0, 20793000000 and 20794000000), none over 32 at the
-        // last
+        // seen 103 to 24024 elsewhere over 64 songs, every figure (offsets 0, 20793000000 and 20794000000)
         await Assert.That(brokenElsewhere).IsGreaterThan(0);
         await Assert.That(broken > 0).IsEqualTo(figure.Broken);
     }

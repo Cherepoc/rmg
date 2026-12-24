@@ -714,7 +714,8 @@ internal static class SongStages
         // arranger keeps the tune and changes the chords around it
         var timeline = Place(draft.Timeline, melody, MelodyLayers.LineOf(song.Genre));
         (timeline, var melodyWalks) = LineFills.Apply(timeline, melody.Key, (PitchInstrumentTrack)melody.Value, chords, draft.Runs, line => song.PlaceStream(SongStream.MelodyFills, line), map, LineFills.Melody, ImmutableHashSet<double>.Empty);
-        timeline = Reharmonisation.Apply(timeline, draft.Reharmonisation, map, melody, MelodyLayers.LineOf(song.Genre));
+        var holds = draft.Holds(song);
+        timeline = Reharmonisation.Apply(timeline, draft.Reharmonisation, map, melody, MelodyLayers.LineOf(song.Genre), position => holds.At(Hold.Solo, position));
         timeline = Place(timeline, bass, BassLeadingLayers.Line);
         (timeline, _) = LineFills.Apply(timeline, bass.Key, (PitchInstrumentTrack)bass.Value, chords, draft.Runs, line => song.PlaceStream(SongStream.BassFills, line), map, LineFills.Bass, ImmutableHashSet<double>.Empty);
         timeline = Place(timeline, counter, CounterLayers.Line);

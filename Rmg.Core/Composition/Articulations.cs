@@ -273,7 +273,9 @@ internal static partial class Articulations
                 // to the next chord, and one after a note of another chord, whose octave is not this chord's
                 var doubled = state.GetStateValue(CompositionStateKinds.Doubled) > 0;
                 var walks = state.GetStateValue(CompositionStateKinds.Walk) > 0;
+                // nor one a pedal starts or stops holding at, as the note before it is not on the pedal's note, or it alone is
                 var sameChordBefore = i > 0 && timeline[i - 1].Value.State.GetStateValue(StateKinds.ChordChange) == state.GetStateValue(StateKinds.ChordChange)
+                                      && timeline[i - 1].Value.State.GetStateValue(CompositionStateKinds.PedalNote) == state.GetStateValue(CompositionStateKinds.PedalNote)
                                       && song.Form.Map.PlayingAt(timeline[i - 1].Position)?.Index == section;
                 var octaves = part.Role == TrackRole.Bass && section >= 0 && song.Sections[section].OctaveBass && !song.Sections[section].Chugs;
                 var candidates = octaves ? octaveBass.TryGetValue(section, out var held) ? held : octaveBass[section] = [] : null;

@@ -458,9 +458,10 @@ public sealed class StageDeviceValueTest
         await Assert.That(lines).IsGreaterThan(4);
     }
 
-    /// <summary>A genre whose every section but the first loops the first, vamping on its home, and holds a dominant pedal under its last phrase.</summary>
+    /// <summary>A genre whose every section but the first loops the first, vamping on its home in one key, as a chord leading into another changes a vamp's, and holds a dominant pedal under its last phrase.</summary>
     private static readonly Genre VampingLoops = GenreOf((GenreChoices.Loop, "sections", 1), (GenreChoices.TimeChanges, "songs", 0), (GenreChoices.Phrases, GenreChoices.PhrasesName(2), 1),
-        (GenreChoices.PhraseBars, PhraseLengths.NameOf(4), 1), (GenreChoices.Vamp, "sections", 1), (GenreChoices.HarmonyDevices, "pedal", 1), (GenreChoices.SectionPedal, "dominant", 1));
+        (GenreChoices.PhraseBars, PhraseLengths.NameOf(4), 1), (GenreChoices.Vamp, "sections", 1), (GenreChoices.HarmonyDevices, "pedal", 1), (GenreChoices.SectionPedal, "dominant", 1),
+        (GenreChoices.KeyChanges, "lastSection", 0), (GenreChoices.KeyChanges, "sections", 0), (GenreChoices.KeyChanges, "patterns", 0));
 
     /// <summary>
     ///     A section that drew a dominant pedal under chords that never change, a vamp's, plays none by its rule, and set none,

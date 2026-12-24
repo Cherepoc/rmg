@@ -230,7 +230,9 @@ public sealed class EffectValueTest
             await Assert.That(SoundAt(song, at, entry, Option(effect))!.Drawn.Value).IsEqualTo(1).Because(because);
             await Assert.That(after.Length).IsEqualTo(before.Length).Because(because);
             await Assert.That(after.Where(x => x.Index == at).All(x => StateOf(x.Note, kind) == 0)).IsTrue().Because(because);
-            await Assert.That(after.Zip(before).Where(x => x.First.Index != at).All(x => StateOf(x.First.Note, kind) == StateOf(x.Second.Note, kind))).IsTrue().Because(because);
+            // but the ending's final chord after the last appearance, which keeps the sound its last notes play in
+            await Assert.That(after.Zip(before).Where(x => x.First.Index != at && (x.First.Index is not null || at != song.Map.Sections.Length - 1))
+                .All(x => StateOf(x.First.Note, kind) == StateOf(x.Second.Note, kind))).IsTrue().Because(because);
         }
         Console.WriteLine($"{songs} songs' {Option(effect)} switched off in an appearance");
         await Assert.That(songs).IsGreaterThan(8);

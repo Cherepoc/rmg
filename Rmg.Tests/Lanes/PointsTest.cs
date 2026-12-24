@@ -76,7 +76,7 @@ public sealed class PointsTest
 
     /// <summary>
     ///     The part lists of an appearance, each from its start, that no note of their part takes, with the reason, as the notes the
-    ///     points land on give it: a part that plays nothing there, a lane whose kind plays on none of its notes, every note one of
+    ///     points land on give it: a part the song leaves out, one that plays nothing there, a lane whose kind plays on none of its notes, every note one of
     ///     the band's hits for the timing, its line the source's for a line lane, played twice for the auto-pan.
     /// </summary>
     private static IEnumerable<(string?, string)> Expected(CorpusSong song, int index, IEnumerable<Set> lists)
@@ -92,6 +92,11 @@ public sealed class PointsTest
             var name = SongDescriptions.PartName(part);
             var tracks = song.Song.TrackDefinitions.Where(x => x.Value.Role == part && draft!.Notes!.ContainsKey(x.Key)).ToArray();
             var all = tracks.SelectMany(x => draft!.Notes![x.Key]).ToArray();
+            if (song.Absent.Contains(part))
+            {
+                yield return (list.Choice, $"the song has no {name}");
+                continue;
+            }
             if (all.Length == 0)
                 continue;
             var inSpan = all.Where(x => x.IsWithin(span.Start, span.End)).ToArray();

@@ -150,6 +150,8 @@ public sealed class ScalesTest
         // a section whose melody or riff takes a line scale of its own, whose notes any part may play as a solo or a doubling,
         // wherever the song plays it, an intro quoting it and the ending among them
         var lineScaled = corpus.Trace.Where(x => x.Point == TracePoints.LineScale && (LineScale)x.Value! > LineScale.Pentatonic).Select(x => x.Section).ToHashSet();
+        // and a section looping its lines, whose own scale recorded is the one it drew
+        lineScaled.UnionWith(corpus.Trace.Where(x => x.Point == TracePoints.LinesFrom && x.Value is int source && lineScaled.Contains(source)).Select(x => x.Section).ToArray());
         var ownLineScales = song.Map!.Plays.Where(x => lineScaled.Contains(x.Span.SectionId)).Select(x => x.Span).ToArray();
 
         // a pedal's, the bass holding the new key's dominant under the old key's last bar on purpose, however swung

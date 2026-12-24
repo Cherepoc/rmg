@@ -1238,7 +1238,7 @@ public static class SongGenerator
             var drums = song.Absent.Contains(TrackRole.Drum);
             return (entry.Name, rule) switch
             {
-                (_, StageRule.Absent) when drums => "the song has no drums",
+                ("ghosts" or "hatRolls", StageRule.Absent) when drums => "the song has no drums",
                 ("ghosts", StageRule.Absent) when !song.Tracks.DrumsOf(DrumRole.Backbeat).Any(x => DrumGroups.SnareHeads.Contains(x)) => "no snare of the song's keeps the backbeat to ghost around",
                 ("hatRolls", StageRule.Absent) when !song.Tracks.DrumsOf(DrumRole.Time).Contains(DrumGroups.GetTrackNumber(DrumDefinitions.HiHat)) => "the song's hi-hat keeps no time to roll",
                 ("ghosts" or "hatRolls", StageRule.Absent) => "the drums rest here",

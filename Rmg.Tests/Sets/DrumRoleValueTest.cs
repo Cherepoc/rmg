@@ -62,7 +62,7 @@ public sealed class DrumRoleValueTest
 
     // songs given the kit and hand drums, as wild as can be, so that half their sections play percussion only
     private static IEnumerable<CorpusSong> Percussive(int count) =>
-        TestCorpus.Streamed(Enumerable.Range(0, count), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 1, DrumPieces: KitAndHands))));
+        TestCorpus.Streamed(Enumerable.Range(0, count), seed => TestCorpus.Unset(TestCorpus.Get(seed, new SongOverrides(Base: 1, DrumPieces: KitAndHands, Parts: PartsOf((TrackRole.Drum, true))))));
 
     /// <summary>
     ///     Every section set every drum's role its kit plays at what it drew plays the song as it was, note for note, and is never
@@ -75,7 +75,7 @@ public sealed class DrumRoleValueTest
     public async Task ARoleSetAtTheDrawn_PlaysTheSongAsItWas()
     {
         var (sets, joined) = (0, 0);
-        foreach (var song in TestCorpus.Stream(24).Select(TestCorpus.Unset).Concat(Percussive(6)).Concat(SongsOf(Breaking, null, 6, form: Bridged)))
+        foreach (var song in TestCorpus.Stream(24).Select(TestCorpus.Unset).Where(x => !x.Absent.Contains(TrackRole.Drum)).Concat(Percussive(6)).Concat(SongsOf(Breaking, null, 6, form: Bridged)))
         {
             foreach (var id in PlayedOf(song))
                 foreach (var drum in DrumsOf(song))

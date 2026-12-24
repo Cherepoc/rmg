@@ -133,7 +133,7 @@ public sealed class NotePointsTest
         foreach (var (song, index) in Middles(16))
         {
             var span = song.Map.Sections[index];
-            bool Plain(int track) => song.Song.TrackDefinitions[track] is PitchInstrumentTrack && song.Song.Notes![track].All(n =>
+            bool Plain(int track) => song.Song.TrackDefinitions[track] is PitchInstrumentTrack && song.Song.Notes!.TryGetValue(track, out var played) && played.All(n =>
                 n.Value.State.GetStateValue(CompositionStateKinds.Tremolo) == 0 && n.Value.State.GetStateValue(CompositionStateKinds.Swell) == 0
                 && n.Value.State.GetStateValue(CompositionStateKinds.Pump) == 0 && n.Value.State.GetStateValue(CompositionStateKinds.Gate) == 0);
             if (Playing(song.Song, span, Parts, Plain) is not { } part || TracksOf(song.Song, part).Length != 1)
@@ -169,7 +169,7 @@ public sealed class NotePointsTest
         foreach (var (song, index) in Middles(16))
         {
             var span = song.Map.Sections[index];
-            bool Still(int track) => song.Song.TrackDefinitions[track] is PitchInstrumentTrack && song.Song.Notes![track].All(n =>
+            bool Still(int track) => song.Song.TrackDefinitions[track] is PitchInstrumentTrack && song.Song.Notes!.TryGetValue(track, out var played) && played.All(n =>
                 n.Value.State.GetStateValue(CompositionStateKinds.Vibrato) == 0 && n.Value.State.GetStateValue(CompositionStateKinds.WideVibrato) == 0
                 && n.Value.State.GetStateValue(CompositionStateKinds.VibratoRate) == 0);
             if (Playing(song.Song, span, Parts, Still) is not { } part || TracksOf(song.Song, part).Length != 1)
@@ -433,9 +433,9 @@ public sealed class NotePointsTest
     ///     as it did, the song's echo too, the hook intro's window and the risers left out; for the tempo the bar after the appearance, which the tempo
     ///     eases into, and the section's other appearances, which a section decides some things from every play of; and for a
     ///     lane of a part's steady sound on the last appearance the ending, whose notes keep the sound its last notes played in. Of
-    ///     the seeds from 1 where the kind plays, as many as asked.
+    ///     the seeds from 1 where the kind plays, as many as asked, a filter's depth playing in one in 50 to 110.
     /// </summary>
-    private static async Task<int> SpanRule(LaneEntry lane, int count, int seeds = 200)
+    private static async Task<int> SpanRule(LaneEntry lane, int count, int seeds = 1024)
     {
         var (checkedSongs, moved) = (0, 0);
         for (var seed = 1; seed <= seeds && checkedSongs < count; seed++)

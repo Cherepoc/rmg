@@ -172,7 +172,8 @@ internal static class Reharmonisation
     /// </summary>
     /// <param name="melody">The melody's track, placed.</param>
     /// <param name="profile">The melody's line, whose strong beats a substitute must fit.</param>
-    public static TrackEventStateTimelineMap<StateMap> Apply(TrackEventStateTimelineMap<StateMap> song, ReharmonisationPlan? plan, SongMap map, KeyValuePair<int, IInstrumentTrack> melody, LineProfile profile)
+    /// <param name="soloed">Whether a solo plays at a position in the melody's place, whose notes there it takes over (<see cref="Solos" />).</param>
+    public static TrackEventStateTimelineMap<StateMap> Apply(TrackEventStateTimelineMap<StateMap> song, ReharmonisationPlan? plan, SongMap map, KeyValuePair<int, IInstrumentTrack> melody, LineProfile profile, Func<double, bool> soloed)
     {
         var common = song.CommonStateTimelineMap;
         var track = song.TrackTimelineMap[melody.Key];
@@ -190,9 +191,12 @@ internal static class Reharmonisation
             bool IsStrong(LineNote note) => (note.State.GetStateValue(StateKinds.HeldDuration) > 0 ? 0 : note.State.GetStateValue(CompositionStateKinds.BeatRank)) <= profile.StrongestWeakRank;
             bool Fits(IReadOnlySet<int> classes, int pitch) => classes.Count == 0 || classes.Contains(pitch.Mod(12)) || !classes.Any(x => (x - pitch).Mod(12) is 1 or 11);
             // a note struck before a substitute and sounding on into it, held or until the next, heard over the substitute's
-            // change: judged by the substitute's chord there, as the note's state reads it at the change
+            // change: judged by the substitute's chord there, as the note's state reads it at the change; the last before a
+            // solo, which takes the melody's next notes over, sounding on into it, no longer than a bar, as the realizer holds it
             double EndOf(int i) => placed[i].State.GetStateValue(StateKinds.HeldDuration) is var held and > 0 ? placed[i].Position + held
-                : i + 1 < placed.Length ? placed[i + 1].Position : common.Duration;
+                : i + 1 >= placed.Length ? common.Duration
+                : soloed(placed[i + 1].Position) ? placed[i].Position + map.PlaceOf(placed[i].Position).Meter.BarDuration
+                : placed[i + 1].Position;
             bool FitsAcross(int i, double at) => Fits(LinePlacement.GetNotes(track.WithEvents(EventTimeline.Create(common.Duration, new[] { placed[i].Note.Value.ToTimelineItem(at) })), melody.Value,
                 substituted)[0].Classes, pitches[i]);
             kept =
